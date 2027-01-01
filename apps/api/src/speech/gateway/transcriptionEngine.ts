@@ -798,8 +798,10 @@ export async function transcribeSpeechChunk(
 		);
 	} else {
 		const isRfOnly = privacyPolicy.privacyMode === "rf_only";
-		const hasYandexStt = resolveYandexSpeechKitConfig() !== null;
-		const hasSaluteStt = resolveSaluteSpeechConfig() !== null;
+		const yandexSttCfg = resolveYandexSpeechKitConfig();
+		const saluteSttCfg = resolveSaluteSpeechConfig();
+		const hasYandexStt = yandexSttCfg !== null;
+		const hasSaluteStt = saluteSttCfg !== null;
 		const hasRfSttConfigured =
 			hasYandexStt ||
 			hasSaluteStt ||
@@ -873,7 +875,7 @@ export async function transcribeSpeechChunk(
 										await recordAiUsage({
 											organizationId: effectiveOrgId,
 											provider: "yandex_speechkit",
-											model: "speechkit-v1",
+											model: yandexRes.model ?? yandexSttCfg?.model ?? "yandex_speechkit",
 											feature: "speech_stt",
 											privacyMode: privacyPolicy.privacyMode,
 											isByok: privacyPolicy.routingMode === "custom_byok",
@@ -903,7 +905,7 @@ export async function transcribeSpeechChunk(
 										await recordAiUsage({
 											organizationId: effectiveOrgId,
 											provider: "salute_speech",
-											model: "salutespeech-v1",
+											model: saluteRes.model ?? saluteSttCfg?.model ?? "salute_speech",
 											feature: "speech_stt",
 											privacyMode: privacyPolicy.privacyMode,
 											isByok: privacyPolicy.routingMode === "custom_byok",

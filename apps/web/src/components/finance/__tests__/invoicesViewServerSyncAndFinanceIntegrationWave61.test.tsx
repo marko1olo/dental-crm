@@ -181,14 +181,32 @@ describe("Wave 61 (Feature 250): Invoices Server Sync, FinanceView Mounting & Ze
 	});
 
 	describe("3. UI & Theme Hygiene (DEF-06, Mandate 8d)", () => {
-		it("All status badges include WCAG AAA dark mode border tokens", () => {
+		it("All status badges use theme-aware semantic CSS token borders for light and dark modes", () => {
 			const paidHtml = renderToString(<InvoiceCardIdentity invoice={sampleInvoices[1]!} isPaid={true} isWarranty={false} />);
 			const warrantyHtml = renderToString(<InvoiceCardIdentity invoice={sampleInvoices[2]!} isPaid={false} isWarranty={true} />);
 			const pendingHtml = renderToString(<InvoiceCardIdentity invoice={sampleInvoices[0]!} isPaid={false} isWarranty={false} />);
 
-			assert.ok(paidHtml.includes("border-emerald-200") && paidHtml.includes("dark:border-emerald-800"));
-			assert.ok(warrantyHtml.includes("border-purple-200") && warrantyHtml.includes("dark:border-purple-800"));
-			assert.ok(pendingHtml.includes("border-amber-200") && pendingHtml.includes("dark:border-amber-800"));
+			assert.ok(
+				paidHtml.includes("bg-[var(--ok-bg)]") &&
+					paidHtml.includes("text-[var(--ok-fg)]") &&
+					paidHtml.includes("border-[var(--ok-border)]"),
+				"Paid badge must use semantic ok theme tokens",
+			);
+			assert.ok(
+				warrantyHtml.includes("bg-[var(--violet-50)]") &&
+					warrantyHtml.includes("text-[var(--violet-700)]") &&
+					warrantyHtml.includes("border-[var(--violet-200)]"),
+				"Warranty badge must use semantic violet theme tokens",
+			);
+			assert.ok(
+				pendingHtml.includes("bg-[var(--warn-bg)]") &&
+					pendingHtml.includes("text-[var(--warn-fg)]") &&
+					pendingHtml.includes("border-[var(--warn-border)]"),
+				"Pending badge must use semantic warn theme tokens",
+			);
+			for (const html of [paidHtml, warrantyHtml, pendingHtml]) {
+				assert.equal(/border-(?:emerald|purple|amber)-200/.test(html), false, "Must not regress to hardcoded light border palette");
+			}
 		});
 
 		it("Toolbar close button, touch targets >= 44px, 0 cartoon emojis & 0 disabled buttons", () => {

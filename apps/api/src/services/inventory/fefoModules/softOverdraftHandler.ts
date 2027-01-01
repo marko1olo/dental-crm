@@ -11,16 +11,31 @@ import type { DbTransaction } from "./types.js";
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export class InventoryItemNotFoundError extends Error {
+	readonly statusCode = 404;
+
+	constructor(inventoryItemId: string) {
+		super(
+			`Складская позиция (${inventoryItemId}) не найдена в текущей клинике. Проверьте выбор материала или оприходуйте накладную.`,
+		);
+		this.name = "InventoryItemNotFoundError";
+	}
+}
+
 /**
- * Обеспечивает наличие карточки номенклатуры при мягком списании (Мандат 8n).
+ * Находит карточку номенклатуры в рамках текущей организации для мягкого списания (Мандат 8n).
+ * Не создаёт карточки «Материал <uuid>» при чужом или несуществующем PK.
  */
 export async function ensureInventoryItemForDeduction(
 	tx: DbTransaction,
 	organizationId: string,
 	inventoryItemId: string,
-	allowOverdraft = true,
+	_allowOverdraft = true,
 ): Promise<typeof inventoryItems.$inferSelect> {
-	let [inv] = await tx
+	if (!UUID_REGEX.test(inventoryItemId)) {
+		throw new InventoryItemNotFoundError(inventoryItemId);
+	}
+	const [inv] = await tx
 		.select()
 		.from(inventoryItems)
 		.where(
@@ -34,40 +49,7 @@ export async function ensureInventoryItemForDeduction(
 		.for("update");
 
 	if (!inv) {
-		const isUuid = UUID_REGEX.test(inventoryItemId);
-		const [created] = await tx
-			.insert(inventoryItems)
-			.values({
-				...(isUuid ? { id: inventoryItemId } : {}),
-				organizationId,
-				name: `Материал ${inventoryItemId}`,
-				stockQuantity: "0",
-				currentQty: "0",
-				criticalThreshold: "0",
-				unitCostKopecks: 0n,
-				pricePerUnitKopecks: 0n,
-			})
-			.returning();
-		if (created) {
-			inv = created;
-		}
-	}
-
-	if (!inv) {
-		const [fallback] = await tx
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.id, inventoryItemId),
-					eq(inventoryItems.organizationId, organizationId),
-				),
-			);
-		if (fallback) {
-			inv = fallback;
-		} else {
-			throw new Error(`Не удалось инициализировать складскую позицию с ID ${inventoryItemId}.`);
-		}
+		throw new InventoryItemNotFoundError(inventoryItemId);
 	}
 
 	return inv;

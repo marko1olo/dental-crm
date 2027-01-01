@@ -711,7 +711,7 @@ describe(
 			assert.equal(idemBody.totalVatKopecks, 50_000);
 			assert.equal(idemBody.totalCostRubles, 3000.5);
 
-			// Re-insert overflow waybill and confirm idempotent POST fails closed (400 AcceptanceWaybillFailed from RangeError)
+			// Re-insert overflow waybill and confirm idempotent POST fails closed with HTTP 500 without leaking raw error text
 			await withFixtureTenant(ORG_A, async (tx) => {
 				await tx.insert(schema.inventorySupplierInvoices).values({
 					id: WAYBILL_OVF_ID,
@@ -741,8 +741,9 @@ describe(
 					],
 				},
 			});
-			assert.equal(idemWaybillOvf.statusCode, 400, idemWaybillOvf.body);
-			assert.match(idemWaybillOvf.body, /out of safe integer range/);
+			assert.equal(idemWaybillOvf.statusCode, 500, idemWaybillOvf.body);
+			assert.equal(/out of safe integer range/.test(idemWaybillOvf.body), false);
+			assert.match(idemWaybillOvf.body, /Не удалось оприходовать накладную/);
 
 			// stockLedgerRoutes batch-adjust: valid succeeds, overflow item fails closed 500
 			const batchOkRes = await app.inject({

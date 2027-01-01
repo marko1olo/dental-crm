@@ -34,6 +34,7 @@ export type ProviderTranscript = {
 	text: string;
 	confidence: number | null;
 	warnings: string[];
+	model?: string | null | undefined;
 };
 
 export class SpeechChunkPayloadError extends Error {

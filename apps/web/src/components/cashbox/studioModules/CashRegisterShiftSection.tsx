@@ -7,7 +7,14 @@
 
 import React, { useCallback, useState } from "react";
 import { AlertTriangle, FileBarChart2, Settings2, ShieldCheck } from "lucide-react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { useIsMobile } from "../../../hooks/useIsMobile.js";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import {
 	fetchCashBoxesRawRequest,
 	fetchFiscalXReportApi,
@@ -15,10 +22,6 @@ import {
 	type FiscalXReportResponse,
 } from "../../../services/cashboxApi.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
-import {
-	formatKopecksForInput,
-	parseNonNegativeRublesDraft,
-} from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
@@ -30,7 +33,7 @@ import { CashRegisterShiftReconciliationPanel } from "./CashRegisterShiftReconci
 import {
 	OFD_UNCONFIGURED_LABEL,
 	KKT_UNCONFIGURED_LABEL,
-	formatKopecksToRub,
+	formatMinorUnitsForInput,
 } from "../cashRegisterCatalogData.js";
 
 export interface CashRegisterShiftSectionProps {
@@ -57,6 +60,8 @@ export interface CashRegisterShiftSectionProps {
 	readonly userRole?: string | null | undefined;
 	readonly fiscalMetaError?: string | null | undefined;
 	readonly onRetryFiscalMeta?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 interface EditableCashBoxItem {
@@ -109,14 +114,30 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	userRole,
 	fiscalMetaError,
 	onRetryFiscalMeta,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const fmtMoney = (minorUnits: bigint | number) => formatMinorDisplayMoney(minorUnits, moneyOpts);
+	const exampleHint = effectiveCurrency === "RUB" ? "15 000" : inputMeta.example;
 	const isCompactScreen = useIsMobile(640);
 	const trimmedCashierName = cashierFullName.trim();
-	const countedCashParsed = parseNonNegativeRublesDraft(countedCashInput);
+	const countedCashParsed = parseNonNegativeMajorDraft(countedCashInput, effectiveCurrency);
 	const isCountedCashInvalid = countedCashParsed.kind === "invalid";
 	const isCountedCashEmpty = countedCashParsed.kind === "empty";
 	const parsedCountedKopecks =
-		countedCashParsed.kind === "valid" ? countedCashParsed.kopecks : 0n;
+		countedCashParsed.kind === "valid" ? countedCashParsed.minorUnits : 0n;
 	const drawerDiffKopecks =
 		isCountedCashInvalid || isCountedCashEmpty
 			? null
@@ -318,19 +339,19 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 						<div>
 							<div className="text-[11px] text-[var(--ink-muted)]">В ящике (X-отчёт)</div>
 							<div className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
-								{formatKopecksToRub(BigInt(xReportSnapshot.totalCashInDrawerKopecks))}
+								{fmtMoney(BigInt(xReportSnapshot.totalCashInDrawerKopecks))}
 							</div>
 						</div>
 						<div>
 							<div className="text-[11px] text-[var(--ink-muted)]">Приход</div>
 							<div className="dente-money font-sans tabular-nums font-semibold text-[var(--success-ink)]">
-								{formatKopecksToRub(BigInt(xReportSnapshot.totalIncomeKopecks))}
+								{fmtMoney(BigInt(xReportSnapshot.totalIncomeKopecks))}
 							</div>
 						</div>
 						<div>
 							<div className="text-[11px] text-[var(--ink-muted)]">Расход</div>
 							<div className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
-								{formatKopecksToRub(BigInt(xReportSnapshot.totalExpenseKopecks))}
+								{fmtMoney(BigInt(xReportSnapshot.totalExpenseKopecks))}
 							</div>
 						</div>
 						<div>
@@ -439,7 +460,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								className="dente-money text-xl sm:text-2xl font-bold font-sans tabular-nums tracking-tight text-right text-[var(--ink)]"
 								data-testid="shift-closing-net-revenue"
 							>
-								{formatKopecksToRub(calculatedNetRevenueKopecks)}
+								{fmtMoney(calculatedNetRevenueKopecks)}
 							</span>
 						</div>
 						<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
@@ -449,7 +470,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Наличные</div>
 								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksToRub(initialCashDrawerKopecks)}
+									{fmtMoney(initialCashDrawerKopecks)}
 								</div>
 							</div>
 							<div
@@ -458,7 +479,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Безнал / карта</div>
 								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksToRub(initialCardSumKopecks)}
+									{fmtMoney(initialCardSumKopecks)}
 								</div>
 							</div>
 							<div
@@ -467,7 +488,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 							>
 								<div className="text-xs text-[var(--ink-muted)]">QR СБП</div>
 								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksToRub(initialSbpSumKopecks)}
+									{fmtMoney(initialSbpSumKopecks)}
 								</div>
 							</div>
 							<div
@@ -476,7 +497,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 							>
 								<div className="text-xs text-[var(--ink-muted)]">Зачёт аванса</div>
 								<div className="dente-money text-sm sm:text-base font-semibold font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksToRub(initialAdvanceSumKopecks)}
+									{fmtMoney(initialAdvanceSumKopecks)}
 								</div>
 							</div>
 						</div>
@@ -486,16 +507,16 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<span className="text-xs font-bold text-[var(--ink)]">Сверка наличности</span>
 							<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums whitespace-nowrap">
-								В ящике: {formatKopecksToRub(initialCashDrawerKopecks)}
+								В ящике: {fmtMoney(initialCashDrawerKopecks)}
 							</span>
 						</div>
 						<div className="flex flex-wrap items-center gap-2">
 							<DenteInput
 								type="text"
-								inputMode="decimal"
+								inputMode={inputMeta.inputMode}
 								data-testid="input-actual-drawer-cash"
 								value={countedCashInput}
-								error={isCountedCashInvalid ? "Введите сумму цифрами, например 15 000" : undefined}
+								error={isCountedCashInvalid ? `Введите сумму цифрами, например ${exampleHint}` : undefined}
 								onChange={(e) => setCountedCashInput(e.target.value)}
 								containerClassName="flex-1 min-w-[96px] sm:flex-none sm:w-36"
 								className="font-sans tabular-nums text-sm font-bold"
@@ -506,7 +527,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								variant="secondary"
 								size="md"
 								data-testid="btn-match-drawer-cash"
-								onClick={() => setCountedCashInput(formatKopecksForInput(initialCashDrawerKopecks))}
+								onClick={() => setCountedCashInput(formatMinorUnitsForInput(initialCashDrawerKopecks, effectiveCurrency))}
 								className="px-3 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl text-xs font-semibold shrink-0"
 							>
 								{isCompactScreen ? "Совпадает" : "Совпадает с кассой"}
@@ -523,7 +544,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								<span className="text-[var(--success-ink)] text-xs font-bold shrink-0">Сходится ✓</span>
 							) : (
 								<span className="text-[var(--warning-ink)] text-xs font-medium font-sans tabular-nums shrink-0">
-									Расхождение: {drawerDiffKopecks < 0n ? "-" : "+"}{formatKopecksToRub(absDrawerDiffKopecks)}
+									Расхождение: {drawerDiffKopecks < 0n ? "-" : "+"}{fmtMoney(absDrawerDiffKopecks)}
 								</span>
 							)}
 						</div>

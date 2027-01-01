@@ -17,6 +17,7 @@ export function resolveYandexSpeechKitConfig(): {
 	apiKey: string;
 	folderId: string | null;
 	endpoint: string;
+	model: string | null;
 } | null {
 	const apiKey =
 		process.env.YANDEX_SPEECHKIT_API_KEY?.trim() ||
@@ -27,12 +28,14 @@ export function resolveYandexSpeechKitConfig(): {
 	const endpoint =
 		process.env.YANDEX_SPEECHKIT_STT_URL?.trim() ||
 		"https://stt.api.cloud.yandex.net/speech/v1/stt:recognize";
-	return { apiKey, folderId, endpoint };
+	const model = process.env.YANDEX_SPEECHKIT_MODEL?.trim() || null;
+	return { apiKey, folderId, endpoint, model };
 }
 
 export function resolveSaluteSpeechConfig(): {
 	accessToken: string;
 	endpoint: string;
+	model: string | null;
 } | null {
 	const accessToken =
 		process.env.SALUTESPEECH_ACCESS_TOKEN?.trim() ||
@@ -42,7 +45,8 @@ export function resolveSaluteSpeechConfig(): {
 	const endpoint =
 		process.env.SALUTESPEECH_STT_URL?.trim() ||
 		"https://smartspeech.sber.ru/rest/v1/speech:recognize";
-	return { accessToken, endpoint };
+	const model = process.env.SALUTESPEECH_MODEL?.trim() || null;
+	return { accessToken, endpoint, model };
 }
 
 export async function transcribeYandexSpeechKit(input: {
@@ -103,10 +107,17 @@ export async function transcribeYandexSpeechKit(input: {
 	}
 
 	const text = typeof payload.result === "string" ? payload.result.trim() : "";
+	const responseModel =
+		typeof payload.model === "string" && payload.model.trim()
+			? payload.model.trim()
+			: typeof payload.modelVersion === "string" && payload.modelVersion.trim()
+				? payload.modelVersion.trim()
+				: cfg?.model ?? null;
 	return {
 		text,
 		confidence: null,
 		warnings: [],
+		model: responseModel,
 	};
 }
 
@@ -163,9 +174,14 @@ export async function transcribeSaluteSpeech(input: {
 	} else if (typeof payload.result === "string") {
 		text = payload.result.trim();
 	}
+	const responseModel =
+		typeof payload.model === "string" && payload.model.trim()
+			? payload.model.trim()
+			: cfg?.model ?? null;
 	return {
 		text,
 		confidence: null,
 		warnings: [],
+		model: responseModel,
 	};
 }

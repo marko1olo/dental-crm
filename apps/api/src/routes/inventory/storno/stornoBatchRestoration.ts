@@ -10,6 +10,7 @@ import {
 	resolveValidIanaTimeZone,
 	toExactKopecks,
 } from "@dental/shared";
+import { isExpiredInClinicTimeZone } from "@dental/shared/time/clinicTime";
 import type { TenantDb } from "../../../db/rls.js";
 import {
 	inventoryItems,
@@ -47,6 +48,30 @@ export const STORNO_DEDUCTION_TX_TYPES = [
 	"manual_writeoff",
 	"shift_batch_deduction",
 ];
+
+const NON_RESTORABLE_BATCH_STATUSES = new Set(["quarantine", "expired", "recalled"]);
+
+export function resolveRestoredBatchStatus(
+	batch: Pick<typeof stockBatches.$inferSelect, "status" | "expirationDate">,
+	newRemainingQty: number,
+	timeZone: string,
+	now: Date,
+): string {
+	const currentStatus = (batch.status ?? "").trim().toLowerCase();
+	if (NON_RESTORABLE_BATCH_STATUSES.has(currentStatus)) {
+		return batch.status;
+	}
+	if (newRemainingQty <= 0) {
+		return batch.status;
+	}
+	if (currentStatus === "depleted" || currentStatus === "active") {
+		if (batch.expirationDate && isExpiredInClinicTimeZone(batch.expirationDate, timeZone, now)) {
+			return "expired";
+		}
+		return "active";
+	}
+	return batch.status;
+}
 
 export async function findOrCreateStornoTargetItem(
 	tx: TenantDb,
@@ -180,8 +205,17 @@ export async function restoreStockAndBatchesForMaterial(
 	let remainingToRestore = Number(m.quantity);
 	const restoredBatchAllocations: PreferredBatchAllocation[] = [];
 	const itemPreferredBatches = preferredBatchesByItem.get(targetItem.id);
+	const restoreNow = new Date();
+	let cachedClinicTz: string | null = null;
+	const getClinicTz = async (): Promise<string> => {
+		if (cachedClinicTz === null) {
+			cachedClinicTz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+		}
+		return cachedClinicTz;
+	};
 
 	if (itemPreferredBatches && itemPreferredBatches.size > 0) {
+		const tz = await getClinicTz();
 		const preferredIds = Array.from(itemPreferredBatches.keys()).sort();
 		const originalBatches: Array<typeof stockBatches.$inferSelect> = [];
 		for (const chunkIds of chunkBatchRows(preferredIds)) {
@@ -212,7 +246,7 @@ export async function restoreStockAndBatchesForMaterial(
 			batchUpdates.push({
 				id: origBatch.id,
 				remainingQty: String(newBatchRemaining),
-				status: newBatchRemaining > 0 ? "active" : origBatch.status,
+				status: resolveRestoredBatchStatus(origBatch, newBatchRemaining, tz, restoreNow),
 			});
 			restoredBatchAllocations.push({ batchId: origBatch.id, qty: takeRestore });
 			const leftOnBatch = Number((maxForBatch - takeRestore).toFixed(4));
@@ -274,14 +308,15 @@ export async function restoreStockAndBatchesForMaterial(
 			.for("update");
 
 		if (existingBatch) {
+			const tz = await getClinicTz();
 			const currentBatchRemaining = Number(existingBatch.remainingQty ?? 0);
 			const newBatchRemaining = Number((currentBatchRemaining + remainingToRestore).toFixed(3));
 			await tx
 				.update(stockBatches)
 				.set({
 					remainingQty: String(newBatchRemaining),
-					status: newBatchRemaining > 0 ? "active" : existingBatch.status,
-					updatedAt: new Date(),
+					status: resolveRestoredBatchStatus(existingBatch, newBatchRemaining, tz, restoreNow),
+					updatedAt: restoreNow,
 				})
 				.where(
 					and(
@@ -291,11 +326,15 @@ export async function restoreStockAndBatchesForMaterial(
 				);
 			restoredBatchAllocations.push({ batchId: existingBatch.id, qty: remainingToRestore });
 		} else {
-			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+			const tz = await getClinicTz();
 			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
 			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
 			const defaultExpDate =
-				targetItem.expirationDate || getDefaultExpirationDate(3, tz);
+				targetItem.expirationDate || getDefaultExpirationDate(3, tz, restoreNow);
+			const initialBatchStatus =
+				targetItem.expirationDate && isExpiredInClinicTimeZone(targetItem.expirationDate, tz, restoreNow)
+					? "expired"
+					: "active";
 			const [createdBatch] = await tx
 				.insert(stockBatches)
 				.values({
@@ -307,7 +346,7 @@ export async function restoreStockAndBatchesForMaterial(
 					remainingQty: String(remainingToRestore),
 					purchasePricePerUnit: resolvedUnitCostRub,
 					purchasePricePerUnitKopecks: itemUnitCostKopecks,
-					status: "active",
+					status: initialBatchStatus,
 				})
 				.returning();
 			if (createdBatch?.id) {

@@ -43,6 +43,53 @@ export function detectPackageMultiplier(_name: string, unit?: string | null): nu
 	return INVENTORY_UNITS_METADATA[canonical]?.standardPackConversionFactor ?? 1;
 }
 
+function extractPgErrorCode(err: unknown): string | null {
+	if (typeof err !== "object" || err === null) return null;
+	if ("code" in err && typeof err.code === "string") return err.code;
+	if (
+		"cause" in err &&
+		typeof err.cause === "object" &&
+		err.cause !== null &&
+		"code" in err.cause &&
+		typeof err.cause.code === "string"
+	) {
+		return err.cause.code;
+	}
+	return null;
+}
+
+function buildAlreadyProcessedWaybillResponse(
+	inv: typeof inventorySupplierInvoices.$inferSelect,
+	data: z.infer<typeof acceptanceWaybillBodySchema>,
+) {
+	const totalCostKopecks = requireSafeKopecksNumber(
+		inv.totalAmountKopecks,
+		"inventorySupplierInvoices.totalAmountKopecks",
+	);
+	const totalVatKopecks = requireSafeKopecksNumber(
+		inv.vatAmountKopecks,
+		"inventorySupplierInvoices.vatAmountKopecks",
+	);
+	return {
+		success: true,
+		alreadyProcessed: true,
+		waybillNumber: inv.invoiceNumber,
+		supplierName: inv.supplierName,
+		supplierInn: inv.supplierInn ?? null,
+		receiptDate: inv.invoiceDate,
+		warehouseId: inv.warehouseId ?? null,
+		warehouseName: data.warehouseName?.trim() || "",
+		totalPositions: data.items.length,
+		totalQuantity: data.items.reduce((acc, it) => acc + it.quantity, 0),
+		totalCostKopecks,
+		totalVatKopecks,
+		totalCostRubles: kopecksToRubles(totalCostKopecks),
+		overdraftResolvedCount: 0,
+		items: [],
+		message: `Накладная №${inv.invoiceNumber} от ${inv.supplierName} уже была проведена ранее (идемпотентный ответ)`,
+	};
+}
+
 export const handleAcceptanceWaybillRequest = async (
 	targetOrgId: string,
 	rawBody: unknown,
@@ -62,6 +109,18 @@ export const handleAcceptanceWaybillRequest = async (
 	}
 
 	const data = parsed.data;
+	if (
+		data.warehouseId !== null &&
+		data.warehouseId !== undefined &&
+		data.warehouseId.trim().length > 0 &&
+		!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.warehouseId.trim())
+	) {
+		return reply.status(400).send({
+			error: "ValidationError",
+			message:
+				"Проверьте идентификаторы склада и материалов — обнаружен некорректный формат. Данные не изменились.",
+		});
+	}
 	const identity = getRequestIdentity(request);
 	const rawUserId =
 		request.user && typeof request.user === "object"
@@ -70,26 +129,99 @@ export const handleAcceptanceWaybillRequest = async (
 	const effectiveUserId =
 		identity.userId ?? (typeof rawUserId === "string" ? rawUserId : null);
 	const rawIdempotencyHeader = request.headers["idempotency-key"];
-	const idempotencyKey =
-		(typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length > 0
+	const headerKey =
+		typeof rawIdempotencyHeader === "string" && rawIdempotencyHeader.trim().length > 0
 			? rawIdempotencyHeader.trim()
-			: null) ||
-		(data.idempotencyKey && data.idempotencyKey.trim().length > 0
+			: null;
+	const bodyIdemKey =
+		data.idempotencyKey && data.idempotencyKey.trim().length > 0
 			? data.idempotencyKey.trim()
-			: null) ||
-		(data.clientMutationId && data.clientMutationId.trim().length > 0
+			: null;
+	const bodyMutationId =
+		data.clientMutationId && data.clientMutationId.trim().length > 0
 			? data.clientMutationId.trim()
-			: null);
+			: null;
+	const idempotencyKey = headerKey || bodyIdemKey || bodyMutationId;
+	const candidateIdempotencyKeys = Array.from(
+		new Set([headerKey, bodyIdemKey, bodyMutationId].filter((k): k is string => k !== null)),
+	).sort();
 
 	try {
 		const runAccept = async (tx: TenantDb) => {
-			// Детерминированная блокировка по (org, supplier, invoiceNumber) исключает гонку двойного прихода
+			// Детерминированные блокировки исключают гонку двойного прихода по всем ключам идемпотентности и по (supplier, invoiceNumber)
+			for (const candidateKey of candidateIdempotencyKeys) {
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${targetOrgId}:waybill_idem:${candidateKey}`}, 0))`,
+				);
+			}
 			if (data.waybillNumber && data.supplierName) {
 				await tx.execute(
 					sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${targetOrgId}:waybill:${data.supplierName}:${data.waybillNumber}`}, 0))`,
 				);
 			}
-			// Дедупликация по номеру накладной и поставщику (идемпотентность HTTP обеспечивается idempotencyPlugin)
+			// Replay-проверка по всем ключам идемпотентности из заголовка и body (idempotencyKey / clientMutationId)
+			if (candidateIdempotencyKeys.length > 0) {
+				const existingByIdem = await tx
+					.select({
+						metadata: inventoryTransactions.metadata,
+					})
+					.from(inventoryTransactions)
+					.where(
+						and(
+							eq(inventoryTransactions.organizationId, targetOrgId),
+							eq(inventoryTransactions.transactionType, "receipt"),
+							inArray(
+								sql`${inventoryTransactions.metadata}->>'idempotencyKey'`,
+								candidateIdempotencyKeys,
+							),
+						),
+					)
+					.limit(1);
+				const prevMeta = existingByIdem[0]?.metadata;
+				if (prevMeta) {
+					const prevWaybill =
+						typeof prevMeta.waybillNumber === "string" && prevMeta.waybillNumber.trim()
+							? prevMeta.waybillNumber.trim()
+							: data.waybillNumber;
+					const prevSupplier =
+						typeof prevMeta.supplierName === "string" && prevMeta.supplierName.trim()
+							? prevMeta.supplierName.trim()
+							: data.supplierName;
+					const [matchedInv] = await tx
+						.select()
+						.from(inventorySupplierInvoices)
+						.where(
+							and(
+								eq(inventorySupplierInvoices.organizationId, targetOrgId),
+								eq(inventorySupplierInvoices.invoiceNumber, prevWaybill),
+								eq(inventorySupplierInvoices.supplierName, prevSupplier),
+							),
+						)
+						.limit(1);
+					if (matchedInv) {
+						return buildAlreadyProcessedWaybillResponse(matchedInv, data);
+					}
+					return {
+						success: true,
+						alreadyProcessed: true,
+						waybillNumber: prevWaybill,
+						supplierName: prevSupplier,
+						supplierInn: typeof prevMeta.supplierInn === "string" ? prevMeta.supplierInn : null,
+						receiptDate: typeof prevMeta.receiptDate === "string" ? prevMeta.receiptDate : data.receiptDate,
+						warehouseId: typeof prevMeta.warehouseId === "string" ? prevMeta.warehouseId : (data.warehouseId ?? null),
+						warehouseName: typeof prevMeta.warehouseName === "string" ? prevMeta.warehouseName : (data.warehouseName?.trim() || ""),
+						totalPositions: data.items.length,
+						totalQuantity: data.items.reduce((acc, it) => acc + it.quantity, 0),
+						totalCostKopecks: 0,
+						totalVatKopecks: 0,
+						totalCostRubles: 0,
+						overdraftResolvedCount: 0,
+						items: [],
+						message: `Накладная №${prevWaybill} от ${prevSupplier} уже была проведена ранее (идемпотентный ответ)`,
+					};
+				}
+			}
+			// Дедупликация по номеру накладной и поставщику
 			let existingInvoice: Array<typeof inventorySupplierInvoices.$inferSelect> = [];
 			if (data.waybillNumber && data.supplierName) {
 				existingInvoice = await tx
@@ -107,32 +239,7 @@ export const handleAcceptanceWaybillRequest = async (
 
 			const inv = existingInvoice[0];
 			if (inv) {
-				const totalCostKopecks = requireSafeKopecksNumber(
-					inv.totalAmountKopecks,
-					"inventorySupplierInvoices.totalAmountKopecks",
-				);
-				const totalVatKopecks = requireSafeKopecksNumber(
-					inv.vatAmountKopecks,
-					"inventorySupplierInvoices.vatAmountKopecks",
-				);
-				return {
-					success: true,
-					alreadyProcessed: true,
-					waybillNumber: inv.invoiceNumber,
-					supplierName: inv.supplierName,
-					supplierInn: inv.supplierInn ?? null,
-					receiptDate: inv.invoiceDate,
-					warehouseId: inv.warehouseId ?? null,
-					warehouseName: data.warehouseName?.trim() || "",
-					totalPositions: data.items.length,
-					totalQuantity: data.items.reduce((acc, it) => acc + it.quantity, 0),
-					totalCostKopecks,
-					totalVatKopecks,
-					totalCostRubles: kopecksToRubles(totalCostKopecks),
-					overdraftResolvedCount: 0,
-					items: [],
-					message: `Накладная №${inv.invoiceNumber} от ${inv.supplierName} уже была проведена ранее (идемпотентный ответ)`,
-				};
+				return buildAlreadyProcessedWaybillResponse(inv, data);
 			}
 
 			const processedItems: Array<{
@@ -147,6 +254,7 @@ export const handleAcceptanceWaybillRequest = async (
 				newStock: number;
 				overdraftExtinguished: boolean;
 				clearedDeficit: number;
+				packRoundingRemainderKopecks: number;
 			}> = [];
 			let totalCostKopecksBig = 0n;
 			let totalVatKopecksBig = 0n;
@@ -235,8 +343,24 @@ export const handleAcceptanceWaybillRequest = async (
 				const itemVatKopecks = percentageOfKopecks(itemSubtotalKopecks, basisPointsFromPercent(vatRate));
 				const itemVatKopecksBig = BigInt(itemVatKopecks);
 				const itemTotalKopecksBig = itemSubtotalKopecksBig + itemVatKopecksBig;
-				const effectiveUnitPriceKopecks =
-					multiplier > 0 ? Math.round(unitPriceKopecks / multiplier) : unitPriceKopecks;
+				const effectiveUnitPriceScaledMult = BigInt(Math.round(multiplier * 1_000));
+				const effectiveQtyScaled = BigInt(Math.round(effectiveReceivedQty * 1_000));
+				const effectiveUnitPriceKopecksBig =
+					effectiveUnitPriceScaledMult > 0n
+						? (BigInt(unitPriceKopecks) * 1_000n) / effectiveUnitPriceScaledMult
+						: BigInt(unitPriceKopecks);
+				const effectiveUnitPriceKopecks = requireSafeKopecksNumber(
+					effectiveUnitPriceKopecksBig,
+					"acceptanceWaybill.effectiveUnitPriceKopecks",
+				);
+				const allocatedLineSubtotalBig =
+					(effectiveUnitPriceKopecksBig * effectiveQtyScaled + 500n) / 1_000n;
+				const packRoundingRemainderKopecksBig =
+					itemSubtotalKopecksBig - allocatedLineSubtotalBig;
+				const packRoundingRemainderKopecks = requireSafeKopecksNumber(
+					packRoundingRemainderKopecksBig,
+					"acceptanceWaybill.packRoundingRemainderKopecks",
+				);
 				const effectivePricePerUnitRub = kopecksToRubles(effectiveUnitPriceKopecks);
 
 				totalCostKopecksBig += itemTotalKopecksBig;
@@ -297,10 +421,17 @@ export const handleAcceptanceWaybillRequest = async (
 				preloadedByName.set(existingItem.name.toLowerCase().trim(), existingItem);
 
 				// 2. Ликвидация мягкого овердрафта (Мандат 8n):
-				const currentStock =
-					parseStrictFiniteNumber(
-						existingItem.stockQuantity ?? existingItem.currentQty,
-					) ?? 0;
+				const rawCurrentStock = existingItem.stockQuantity ?? existingItem.currentQty;
+				let currentStock = 0;
+				if (rawCurrentStock !== null && rawCurrentStock !== undefined) {
+					const parsedStock = parseStrictFiniteNumber(rawCurrentStock);
+					if (parsedStock === null) {
+						throw new RangeError(
+							`Corrupted stock balance for inventory item ${existingItem.id}: ${String(rawCurrentStock)}`,
+						);
+					}
+					currentStock = parsedStock;
+				}
 				const deficit = currentStock < 0 ? Math.abs(currentStock) : 0;
 				if (deficit > 0) {
 					overdraftResolvedCount++;
@@ -419,6 +550,9 @@ export const handleAcceptanceWaybillRequest = async (
 						itemUnit: item.unit ?? existingItem.unit ?? "шт",
 						packageMultiplier: multiplier,
 						vatRate: item.vatRate ?? 0,
+						lineSubtotalKopecks: itemSubtotalKopecksBig.toString(),
+						effectiveUnitPriceKopecks: effectiveUnitPriceKopecksBig.toString(),
+						packRoundingRemainderKopecks: packRoundingRemainderKopecksBig.toString(),
 					},
 					userId: effectiveUserId,
 				});
@@ -435,6 +569,7 @@ export const handleAcceptanceWaybillRequest = async (
 					newStock,
 					overdraftExtinguished: deficit > 0,
 					clearedDeficit: deficit,
+					packRoundingRemainderKopecks,
 				});
 			}
 
@@ -517,13 +652,17 @@ export const handleAcceptanceWaybillRequest = async (
 		return reply.status(201).send(result);
 	} catch (error) {
 		request.log.error({ err: safeLogError(error) }, "Failed to accept waybill");
-		const msg =
-			error instanceof Error
-				? error.message
-				: "Не удалось оприходовать накладную";
-		return reply.status(400).send({
+		if (extractPgErrorCode(error) === "22P02") {
+			return reply.status(400).send({
+				error: "ValidationError",
+				message:
+					"Проверьте идентификаторы склада и материалов — обнаружен некорректный формат. Данные не изменились.",
+			});
+		}
+		return reply.status(500).send({
 			error: "AcceptanceWaybillFailed",
-			message: msg,
+			message:
+				"Не удалось оприходовать накладную из-за ошибки сервера. Данные склада не изменились — повторите попытку.",
 		});
 	}
 };

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -66,7 +66,9 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 				const timeZone = await resolveClinicTimeZone(tx, targetOrgId);
 
 				// 1. Реляционные приходные накладные из SSOT-таблицы inventory_supplier_invoices
-				const relationalRows = await tx
+				// 2-шаговая выборка: сначала ограничиваем заголовки накладных (LIMIT 50), затем грузим все их позиции,
+				// чтобы JOIN ... LIMIT не обрезал строки и не искажал totals/totalPositions.
+				const invoiceHeaders = await tx
 					.select({
 						invoiceId: inventorySupplierInvoices.id,
 						invoiceNumber: inventorySupplierInvoices.invoiceNumber,
@@ -78,23 +80,8 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						createdByName: users.fullName,
 						totalAmountKopecks: inventorySupplierInvoices.totalAmountKopecks,
 						vatAmountKopecks: inventorySupplierInvoices.vatAmountKopecks,
-						itemId: inventorySupplierInvoiceItems.id,
-						inventoryItemId: inventorySupplierInvoiceItems.inventoryItemId,
-						itemName: inventorySupplierInvoiceItems.itemName,
-						category: inventorySupplierInvoiceItems.category,
-						unit: inventorySupplierInvoiceItems.unit,
-						quantity: inventorySupplierInvoiceItems.quantity,
-						unitPriceKopecks: inventorySupplierInvoiceItems.unitPriceKopecks,
-						vatRate: inventorySupplierInvoiceItems.vatRate,
-						lineTotalKopecks: inventorySupplierInvoiceItems.lineTotalKopecks,
-						batchNumber: inventorySupplierInvoiceItems.batchNumber,
-						expirationDate: inventorySupplierInvoiceItems.expirationDate,
 					})
 					.from(inventorySupplierInvoices)
-					.leftJoin(
-						inventorySupplierInvoiceItems,
-						eq(inventorySupplierInvoices.id, inventorySupplierInvoiceItems.invoiceId),
-					)
 					.leftJoin(
 						warehouses,
 						and(
@@ -110,10 +97,34 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						),
 					)
 					.where(eq(inventorySupplierInvoices.organizationId, targetOrgId))
-					.orderBy(sql`${inventorySupplierInvoices.createdAt} DESC`)
-					.limit(200);
+					.orderBy(desc(inventorySupplierInvoices.createdAt), desc(inventorySupplierInvoices.id))
+					.limit(50);
 
-				if (relationalRows.length > 0) {
+				if (invoiceHeaders.length > 0) {
+					const invoiceIds = invoiceHeaders.map((h) => h.invoiceId);
+					const invoiceItemRows = await tx
+						.select({
+							invoiceId: inventorySupplierInvoiceItems.invoiceId,
+							itemId: inventorySupplierInvoiceItems.id,
+							inventoryItemId: inventorySupplierInvoiceItems.inventoryItemId,
+							itemName: inventorySupplierInvoiceItems.itemName,
+							category: inventorySupplierInvoiceItems.category,
+							unit: inventorySupplierInvoiceItems.unit,
+							quantity: inventorySupplierInvoiceItems.quantity,
+							unitPriceKopecks: inventorySupplierInvoiceItems.unitPriceKopecks,
+							vatRate: inventorySupplierInvoiceItems.vatRate,
+							lineTotalKopecks: inventorySupplierInvoiceItems.lineTotalKopecks,
+							batchNumber: inventorySupplierInvoiceItems.batchNumber,
+							expirationDate: inventorySupplierInvoiceItems.expirationDate,
+						})
+						.from(inventorySupplierInvoiceItems)
+						.where(inArray(inventorySupplierInvoiceItems.invoiceId, invoiceIds))
+						.orderBy(
+							asc(inventorySupplierInvoiceItems.invoiceId),
+							asc(inventorySupplierInvoiceItems.createdAt),
+							asc(inventorySupplierInvoiceItems.id),
+						);
+
 					const map = new Map<
 						string,
 						{
@@ -145,73 +156,70 @@ export const registerSupplierInvoiceQueries = (server: FastifyInstance): void =>
 						}
 					>();
 
-					for (const r of relationalRows) {
-						if (!map.has(r.invoiceId)) {
-							map.set(r.invoiceId, {
-								id: r.invoiceId,
-								waybillNumber: r.invoiceNumber,
-								receiptDate: r.invoiceDate,
-								supplier: {
-									id: r.supplierName ? `sup-${r.supplierName}` : `sup-${r.invoiceId}`,
-									name: r.supplierName,
-									inn: r.supplierInn ?? null,
-								},
-								warehouseName: r.warehouseName?.trim() || "",
-								receiverFullName: r.createdByName?.trim() || "",
-								status: "posted",
-								items: [],
-								totalAmountKopecks: requireSafeKopecksNumber(
-									r.totalAmountKopecks,
-									"totalAmountKopecks",
-								),
-								vatAmountKopecks: requireSafeKopecksNumber(
-									r.vatAmountKopecks,
-									"vatAmountKopecks",
-								),
-								postedAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
-							});
-						}
+					for (const h of invoiceHeaders) {
+						map.set(h.invoiceId, {
+							id: h.invoiceId,
+							waybillNumber: h.invoiceNumber,
+							receiptDate: h.invoiceDate,
+							supplier: {
+								id: h.supplierName ? `sup-${h.supplierName}` : `sup-${h.invoiceId}`,
+								name: h.supplierName,
+								inn: h.supplierInn ?? null,
+							},
+							warehouseName: h.warehouseName?.trim() || "",
+							receiverFullName: h.createdByName?.trim() || "",
+							status: "posted",
+							items: [],
+							totalAmountKopecks: requireSafeKopecksNumber(
+								h.totalAmountKopecks,
+								"totalAmountKopecks",
+							),
+							vatAmountKopecks: requireSafeKopecksNumber(
+								h.vatAmountKopecks,
+								"vatAmountKopecks",
+							),
+							postedAt: h.createdAt ? new Date(h.createdAt).toISOString() : new Date().toISOString(),
+						});
+					}
 
-						if (r.itemId) {
-							const doc = map.get(r.invoiceId);
-							if (doc) {
-								const qty = requirePositiveInvoiceQty(
-									r.quantity,
-									"inventorySupplierInvoiceItems.quantity",
-								);
-								const unitPriceKopecks = requireSafeKopecksNumber(
-									r.unitPriceKopecks,
-									"inventorySupplierInvoiceItems.unitPriceKopecks",
-								);
-								const storedLineTotal =
-									r.lineTotalKopecks === null || r.lineTotalKopecks === undefined
-										? requireSafeKopecksNumber(
-												(BigInt(Math.round(qty * 10_000)) * BigInt(unitPriceKopecks) + 5_000n) / 10_000n,
-												"inventorySupplierInvoiceItems.lineTotalKopecks",
-											)
-										: requireSafeKopecksNumber(
-												r.lineTotalKopecks,
-												"inventorySupplierInvoiceItems.lineTotalKopecks",
-											);
-								const vatRate = r.vatRate || 0;
+					for (const r of invoiceItemRows) {
+						const doc = map.get(r.invoiceId);
+						if (!doc) continue;
+						const qty = requirePositiveInvoiceQty(
+							r.quantity,
+							"inventorySupplierInvoiceItems.quantity",
+						);
+						const unitPriceKopecks = requireSafeKopecksNumber(
+							r.unitPriceKopecks,
+							"inventorySupplierInvoiceItems.unitPriceKopecks",
+						);
+						const storedLineTotal =
+							r.lineTotalKopecks === null || r.lineTotalKopecks === undefined
+								? requireSafeKopecksNumber(
+										(BigInt(Math.round(qty * 10_000)) * BigInt(unitPriceKopecks) + 5_000n) / 10_000n,
+										"inventorySupplierInvoiceItems.lineTotalKopecks",
+									)
+								: requireSafeKopecksNumber(
+										r.lineTotalKopecks,
+										"inventorySupplierInvoiceItems.lineTotalKopecks",
+									);
+						const vatRate = r.vatRate || 0;
 
-								doc.items.push({
-									id: r.itemId,
-									...(r.inventoryItemId ? { inventoryItemId: r.inventoryItemId } : {}),
-									name: r.itemName?.trim() || "",
-									category: r.category || "material",
-									unit: r.unit || "шт",
-									batchNumber: r.batchNumber?.trim() || "",
-									expirationDate: r.expirationDate?.trim() || "",
-									quantity: qty,
-									unitPriceKopecks,
-									vatRate,
-									lineSubtotalKopecks: storedLineTotal,
-									vatKopecks: 0,
-									lineTotalKopecks: storedLineTotal,
-								});
-							}
-						}
+						doc.items.push({
+							id: r.itemId,
+							...(r.inventoryItemId ? { inventoryItemId: r.inventoryItemId } : {}),
+							name: r.itemName?.trim() || "",
+							category: r.category || "material",
+							unit: r.unit || "шт",
+							batchNumber: r.batchNumber?.trim() || "",
+							expirationDate: r.expirationDate?.trim() || "",
+							quantity: qty,
+							unitPriceKopecks,
+							vatRate,
+							lineSubtotalKopecks: storedLineTotal,
+							vatKopecks: 0,
+							lineTotalKopecks: storedLineTotal,
+						});
 					}
 
 					const waybills = Array.from(map.values()).map((wb) => {
