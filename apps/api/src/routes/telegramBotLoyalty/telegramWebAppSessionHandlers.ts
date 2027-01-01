@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import { z } from "zod";
@@ -32,6 +32,10 @@ import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
 import { extractPortalPatient } from "../portal/portalAuthStore.js";
 import { PORTAL_TOKEN_KIND, PORTAL_TOKEN_TTL_SECONDS } from "../portal/types.js";
 import { calculateAvailableSlots } from "../publicBooking/bookingModules/publicBookingSlotEngine.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../publicBooking/slotAvailabilityEngine.js";
 import type { TelegramLoyaltyRouteDeps } from "./index.js";
 import {
 	toothComplaintSchema,
@@ -710,21 +714,39 @@ export async function registerTelegramWebAppSessionRoutes(
 
 		try {
 			return await withTenantReadCtx(organizationId, async (tx) => {
-				const doctors = await tx
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, organizationId))
+					.limit(1);
+
+				const candidateDoctors = await tx
 					.select({
 						id: users.id,
 						fullName: users.fullName,
 						specialties: users.specialties,
+						role: users.role,
+						isMedicalWorker: users.isMedicalWorker,
 					})
 					.from(users)
 					.where(
 						and(
 							eq(users.organizationId, organizationId),
-							eq(users.role, "doctor"),
+							inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 							eq(users.isActive, true),
 						),
 					)
-					.limit(10);
+					.orderBy(asc(users.createdAt), asc(users.id))
+					.limit(50);
+
+				const doctors = candidateDoctors
+					.filter(
+						(doc) =>
+							doc.isMedicalWorker !== false &&
+							isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+					)
+					.slice(0, 10)
+					.map(({ id, fullName, specialties }) => ({ id, fullName, specialties }));
 
 				const zone = (await clinicTimeZone(organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 				const todayKey = todayDateKeyInTimeZone(zone);

@@ -55,6 +55,7 @@ const originalWindowDesc = Object.getOwnPropertyDescriptor(globalThis, "window")
 const originalDocumentDesc = Object.getOwnPropertyDescriptor(globalThis, "document");
 const originalNavigatorDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 const originalFetchDesc = Object.getOwnPropertyDescriptor(globalThis, "fetch");
+const originalDOMParserDesc = Object.getOwnPropertyDescriptor(globalThis, "DOMParser");
 
 function setMockWindow(val: unknown): void {
 	Object.defineProperty(globalThis, "window", {
@@ -88,6 +89,14 @@ function setMockFetch(val: unknown): void {
 	});
 }
 
+function setMockDOMParser(val: unknown): void {
+	Object.defineProperty(globalThis, "DOMParser", {
+		value: val,
+		configurable: true,
+		writable: true,
+	});
+}
+
 function restoreGlobals(): void {
 	if (originalWindowDesc) {
 		Object.defineProperty(globalThis, "window", originalWindowDesc);
@@ -111,6 +120,12 @@ function restoreGlobals(): void {
 		Object.defineProperty(globalThis, "fetch", originalFetchDesc);
 	} else {
 		delete (globalThis as { fetch?: unknown }).fetch;
+	}
+
+	if (originalDOMParserDesc) {
+		Object.defineProperty(globalThis, "DOMParser", originalDOMParserDesc);
+	} else {
+		delete (globalThis as { DOMParser?: unknown }).DOMParser;
 	}
 }
 
@@ -326,6 +341,15 @@ test("Omni-Platform Adaptor & Multi-Environment Invariants Suite", async (t) => 
 
 	await t.test("9. Hardware Printing: A4 and Thermal receipt routing", async () => {
 		let printCalled = false;
+		let innerHtmlWritten = false;
+		let parserInput = "";
+		const appendedNodes: unknown[] = [];
+		const fakeBodyNode = {
+			tagName: "DIV",
+			textContent: "Медкарта приёма",
+			cloneNode: () => fakeBodyNode,
+		};
+
 		setMockWindow({
 			focus: () => {},
 			print: () => {
@@ -338,18 +362,56 @@ test("Omni-Platform Adaptor & Multi-Environment Invariants Suite", async (t) => 
 				appendChild: () => {},
 			},
 			getElementById: () => null,
+			importNode: (node: unknown) => node,
 			createElement: () => ({
 				id: "",
 				className: "",
-				innerHTML: "",
+				textContent: "",
+				set innerHTML(_v: string) {
+					innerHtmlWritten = true;
+				},
+				replaceChildren: (...nodes: unknown[]) => {
+					appendedNodes.length = 0;
+					appendedNodes.push(...nodes);
+				},
+				appendChild: (node: unknown) => {
+					appendedNodes.push(node);
+					return node;
+				},
 				remove: () => {},
 			}),
 		});
 
-		const a4Res = await printA4Document("<div>Форма 043/у амбулаторная карта</div>");
+		// Without DOMParser, production sanitizer must fail closed (ROT-047 XSS guard intact)
+		setMockDOMParser(undefined);
+		const failClosedRes = await printA4Document("<div>Медкарта приёма</div><script>alert(1)</script>");
+		assert.equal(failClosedRes.success, false);
+		assert.match(failClosedRes.error ?? "", /DOMParser/);
+		assert.equal(innerHtmlWritten, false);
+		assert.equal(printCalled, false);
+
+		// With DOMParser test shim in Node, A4 print succeeds cleanly without touching innerHTML
+		setMockDOMParser(
+			class TestDOMParserShim {
+				parseFromString(input: string) {
+					parserInput = input;
+					return {
+						head: { querySelectorAll: () => [] },
+						body: { childNodes: [fakeBodyNode] },
+						querySelectorAll: () => [],
+					};
+				}
+			},
+		);
+		const a4Res = await printA4Document("<div>Медкарта приёма</div><script>alert(1)</script>", {
+			cleanupDelayMs: 0,
+		});
 		assert.equal(a4Res.success, true);
 		assert.equal(a4Res.method, "browser_dialog");
 		assert.equal(printCalled, true);
+		assert.equal(innerHtmlWritten, false);
+		assert.equal(/<script\b/i.test(parserInput), false);
+		assert.equal(appendedNodes.length, 1);
 	});
 
 	await t.test("10. OmniPlatform Contract: unified adapter interface", async () => {

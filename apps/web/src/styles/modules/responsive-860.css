@@ -6,8 +6,8 @@
 
 	.sidebar {
 		bottom: 0;
-		left: 0;
-		right: 0;
+		inset-inline-start: 0;
+		inset-inline-end: 0;
 		height: 60px;
 		flex-direction: row;
 		align-items: center;
@@ -468,108 +468,108 @@
 	#payment-capture #payment-checkout-bar,
 	#payment-checkout-bar,
 	.payment-checkout-bar {
-		position: fixed !important;
+		position: fixed;
 		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
-		left: 0 !important;
-		right: 0 !important;
-		background: var(--paper) !important;
-		padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)) 14px !important;
-		margin: 0 !important;
-		border-top: 1px solid var(--line) !important;
-		box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15) !important;
-		z-index: 45 !important;
-		display: flex !important;
-		flex-direction: row !important;
-		flex-wrap: nowrap !important;
-		align-items: center !important;
-		justify-content: space-between !important;
-		gap: 8px !important;
-		width: 100% !important;
-		max-width: 100% !important;
-		box-sizing: border-box !important;
+		inset-inline-start: 0;
+		inset-inline-end: 0;
+		background: var(--paper);
+		padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)) 14px;
+		margin: 0;
+		border-top: 1px solid var(--line);
+		box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
+		z-index: 45;
+		display: flex;
+		flex-direction: row;
+		flex-wrap: nowrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
 	}
 
 	#payment-capture {
-		padding-bottom: 112px !important;
+		padding-bottom: 112px;
 	}
 	#payment-checkout-bar .payment-total-due-banner,
 	.payment-total-due-banner {
-		padding: 0 !important;
-		margin: 0 !important;
-		background: transparent !important;
-		border: none !important;
-		display: flex !important;
-		flex-direction: row !important;
-		align-items: center !important;
-		justify-content: space-between !important;
-		gap: 4px !important;
-		flex: 1 1 auto !important;
-		min-width: 0 !important;
+		padding: 0;
+		margin: 0;
+		background: transparent;
+		border: none;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px;
+		flex: 1 1 auto;
+		min-width: 0;
 	}
 	#payment-checkout-bar .payment-total-due-banner span:first-child,
 	.payment-total-due-banner span:first-child {
-		font-size: 11px !important;
-		line-height: 1.1 !important;
-		color: var(--muted) !important;
-		white-space: nowrap !important;
+		font-size: 11px;
+		line-height: 1.1;
+		color: var(--muted);
+		white-space: nowrap;
 	}
 	#payment-checkout-bar .payment-total-due-banner span:last-child,
 	.payment-total-due-banner span:last-child {
-		font-size: 15px !important;
-		line-height: 1.15 !important;
-		font-weight: 900 !important;
-		white-space: nowrap !important;
+		font-size: 15px;
+		line-height: 1.15;
+		font-weight: 900;
+		white-space: nowrap;
 	}
 	#payment-capture .payment-actions,
 	#payment-checkout-bar .payment-actions,
 	.payment-actions {
-		position: static !important;
-		margin: 0 !important;
-		padding: 0 !important;
-		border: none !important;
-		box-shadow: none !important;
-		background: transparent !important;
-		display: flex !important;
-		flex-direction: row !important;
-		align-items: center !important;
-		justify-content: flex-end !important;
-		gap: 6px !important;
-		flex: 1 1 auto !important;
-		min-width: 0 !important;
-		width: auto !important;
-		max-width: 100% !important;
+		position: static;
+		margin: 0;
+		padding: 0;
+		border: none;
+		box-shadow: none;
+		background: transparent;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 6px;
+		flex: 1 1 auto;
+		min-width: 0;
+		width: auto;
+		max-width: 100%;
 	}
 	#payment-capture .payment-actions .primary-button,
 	#payment-checkout-bar .payment-actions .primary-button,
 	.payment-actions .primary-button {
-		flex: 1 1 auto !important;
-		min-height: 44px !important;
-		height: 44px !important;
-		font-size: 12px !important;
-		font-weight: 800 !important;
-		min-width: 0 !important;
-		width: auto !important;
-		padding: 0 10px !important;
-		white-space: nowrap !important;
-		justify-content: center !important;
+		flex: 1 1 auto;
+		min-height: 44px;
+		height: 44px;
+		font-size: 12px;
+		font-weight: 800;
+		min-width: 0;
+		width: auto;
+		padding: 0 10px;
+		white-space: nowrap;
+		justify-content: center;
 	}
 	#payment-capture .payment-actions .secondary-button:not([aria-label="Дополнительные способы оплаты"]),
 	#payment-checkout-bar .payment-actions .secondary-button:not([aria-label="Дополнительные способы оплаты"]),
 	.payment-actions .secondary-button:not([aria-label="Дополнительные способы оплаты"]) {
-		display: none !important;
+		display: none;
 	}
 	#payment-capture .payment-actions .secondary-button[aria-label="Дополнительные способы оплаты"],
 	#payment-checkout-bar .payment-actions .secondary-button[aria-label="Дополнительные способы оплаты"],
 	.payment-actions .secondary-button[aria-label="Дополнительные способы оплаты"] {
-		flex: 0 0 44px !important;
-		min-height: 44px !important;
-		height: 44px !important;
-		width: 44px !important;
-		min-width: 44px !important;
-		max-width: 44px !important;
-		padding: 0 !important;
-		justify-content: center !important;
-		align-items: center !important;
+		flex: 0 0 44px;
+		min-height: 44px;
+		height: 44px;
+		width: 44px;
+		min-width: 44px;
+		max-width: 44px;
+		padding: 0;
+		justify-content: center;
+		align-items: center;
 	}
 	.clinical-recommendations-accordion {
 		margin: 2px 0 !important;

@@ -5,7 +5,7 @@ import {
 	type GenerateVkkAuditBody,
 	type VkkAuditMode,
 } from "@dental/shared";
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -13,6 +13,7 @@ import {
 	dmsGuaranteeLetters,
 	dmsRegistryItems,
 	imagingStudies,
+	organizations,
 	treatmentItems,
 	users,
 	visits,
@@ -21,6 +22,10 @@ import {
 } from "../../db/schema.js";
 import { getClinicSettingsFromDb } from "../../db/settingsQuery.js";
 import { serializeBigIntValue, toSafeKopecksNumber } from "../../core/safeJson.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../routes/publicBooking/slotAvailabilityEngine.js";
 import { evaluateVisitClinicalEvidenceInTx } from "./clinicalEvidenceScorer.js";
 import { MedLegalDomainError } from "./signingEngine/types.js";
 
@@ -43,19 +48,34 @@ export async function generateVkkAuditInTx(
 	body: GenerateVkkAuditBody,
 ): Promise<VkkQualityAuditRow> {
 	const settings = await getClinicSettingsFromDb(organizationId, tx);
-	const [activeDoctorsRow] = await tx
-		.select({ value: count() })
+	const [orgRow] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	const candidateDoctors = await tx
+		.select({
+			role: users.role,
+			specialties: users.specialties,
+			isMedicalWorker: users.isMedicalWorker,
+		})
 		.from(users)
 		.where(
 			and(
 				eq(users.organizationId, organizationId),
 				eq(users.isActive, true),
-				eq(users.role, "doctor"),
+				inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 			),
-		);
+		)
+		.orderBy(asc(users.createdAt), asc(users.id))
+		.limit(100);
 
 	const innDigits = cleanDigits(settings.profile.inn);
-	const activeDoctorsCount = Number(activeDoctorsRow?.value ?? 1);
+	const activeDoctorsCount = candidateDoctors.filter(
+		(doc) =>
+			doc.isMedicalWorker !== false &&
+			isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+	).length;
 	const resolvedMode: VkkAuditMode =
 		body.auditMode ??
 		(innDigits.length === 12 && activeDoctorsCount <= 1

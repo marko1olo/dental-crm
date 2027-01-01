@@ -3,17 +3,21 @@
  * Mandate 8b (Strict <= 120 lines). Mandates 8e, 8n (No mandatory assistant or chief doctor).
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Appointment } from "@dental/shared";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import type { db } from "../../db/client.js";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
-import { chairs, crmLeads, users } from "../../db/schema.js";
+import { chairs, crmLeads, organizations, users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import type { wsBroker } from "../../services/websocketBroker.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../publicBooking/slotAvailabilityEngine.js";
 import type { ConvertLeadPayload } from "./conversionValidator.js";
 import { extractUtmAttribution } from "./conversionValidator.js";
 import { broadcastLeadConversion, recordLeadStageTransition } from "./leadStageTransition.js";
@@ -31,34 +35,70 @@ export async function resolveDoctorAndChair(tx: TenantDb, orgId: string, payload
 			chairNotFound: false as const,
 		};
 	}
+	const [orgRow] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, orgId))
+		.limit(1);
+
 	if (candDoc) {
 		const [found] = await tx
-			.select({ id: users.id })
+			.select({
+				id: users.id,
+				role: users.role,
+				specialties: users.specialties,
+				isMedicalWorker: users.isMedicalWorker,
+			})
 			.from(users)
 			.where(
 				and(
 					eq(users.id, candDoc),
 					eq(users.organizationId, orgId),
-					eq(users.role, "doctor"),
+					inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 					eq(users.isActive, true),
 				),
 			)
 			.limit(1);
-		doctor = found;
+		if (
+			found &&
+			found.isMedicalWorker !== false &&
+			isBookableClinician(found.role, orgRow?.clinicMode, found.specialties)
+		) {
+			doctor = { id: found.id };
+		}
 	} else {
-		const [fallback] = await tx
-			.select({ id: users.id })
+		const candidates = await tx
+			.select({
+				id: users.id,
+				role: users.role,
+				specialties: users.specialties,
+				isMedicalWorker: users.isMedicalWorker,
+			})
 			.from(users)
 			.where(
 				and(
 					eq(users.organizationId, orgId),
-					eq(users.role, "doctor"),
+					inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 					eq(users.isActive, true),
 				),
 			)
-			.orderBy(users.createdAt)
-			.limit(1);
-		doctor = fallback;
+			.orderBy(asc(users.createdAt), asc(users.id))
+			.limit(100);
+		const eligible = candidates
+			.filter(
+				(doc) =>
+					doc.isMedicalWorker !== false &&
+					isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+			)
+			.sort((a, b) => {
+				const prio = (role: string): number =>
+					role === "doctor" || role === "head_doctor" || role === "chief_doctor" ? 0 : 1;
+				return prio(a.role) - prio(b.role);
+			});
+		const fallback = eligible[0];
+		if (fallback) {
+			doctor = { id: fallback.id };
+		}
 	}
 
 	let resolvedChairId: string | null = null;

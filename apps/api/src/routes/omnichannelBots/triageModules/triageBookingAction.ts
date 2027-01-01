@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Appointment } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -17,6 +17,10 @@ import {
 import { omnichannelBotEngine } from "../../../services/bots/OmnichannelBotEngine.js";
 import { formatBotChannelLabel } from "../../../services/bots/channelLabels.js";
 import type { BotChannel } from "../../../services/bots/types.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../publicBooking/slotAvailabilityEngine.js";
 
 /**
  * Создание записи на приём из чата оператора с авто-подтверждением в мессенджер.
@@ -87,22 +91,39 @@ export async function handleBookAppointment(
 			};
 		}
 
-		// 2. Определяем врача (строго с ролью 'doctor', исключая неврачебный персонал)
+		// 2. Определяем врача (SSOT BOOKABLE_CLINICAL_ROLES + isBookableClinician; solo_doctor owner допустим, неврачебный персонал исключён)
+		const [orgRow] = await tx
+			.select({ clinicMode: organizations.clinicMode })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+
 		let docId = doctorUserId;
 		let docName = "";
 		if (docId) {
 			const [doc] = await tx
-				.select({ id: users.id, fullName: users.fullName, role: users.role })
+				.select({
+					id: users.id,
+					fullName: users.fullName,
+					role: users.role,
+					specialties: users.specialties,
+					isMedicalWorker: users.isMedicalWorker,
+				})
 				.from(users)
 				.where(
 					and(
 						eq(users.organizationId, orgId),
 						eq(users.id, docId),
-						eq(users.role, "doctor"),
+						eq(users.isActive, true),
+						inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 					),
 				)
 				.limit(1);
-			if (doc) {
+			if (
+				doc &&
+				doc.isMedicalWorker !== false &&
+				isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties)
+			) {
 				docName = doc.fullName;
 			} else {
 				return {
@@ -116,32 +137,39 @@ export async function handleBookAppointment(
 				};
 			}
 		} else {
-			const [firstDoc] = await tx
-				.select({ id: users.id, fullName: users.fullName })
+			const candidates = await tx
+				.select({
+					id: users.id,
+					fullName: users.fullName,
+					role: users.role,
+					specialties: users.specialties,
+					isMedicalWorker: users.isMedicalWorker,
+				})
 				.from(users)
 				.where(
 					and(
 						eq(users.organizationId, orgId),
-						eq(users.role, "doctor"),
 						eq(users.isActive, true),
+						inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 					),
 				)
 				.orderBy(asc(users.createdAt), asc(users.id))
-				.limit(1);
+				.limit(100);
+			const eligible = candidates
+				.filter(
+					(doc) =>
+						doc.isMedicalWorker !== false &&
+						isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+				)
+				.sort((a, b) => {
+					const prio = (role: string): number =>
+						role === "doctor" || role === "head_doctor" || role === "chief_doctor" ? 0 : 1;
+					return prio(a.role) - prio(b.role);
+				});
+			const firstDoc = eligible[0];
 			if (firstDoc) {
 				docId = firstDoc.id;
 				docName = firstDoc.fullName;
-			} else {
-				const [anyDoc] = await tx
-					.select({ id: users.id, fullName: users.fullName })
-					.from(users)
-					.where(and(eq(users.organizationId, orgId), eq(users.role, "doctor")))
-					.orderBy(asc(users.createdAt), asc(users.id))
-					.limit(1);
-				if (anyDoc) {
-					docId = anyDoc.id;
-					docName = anyDoc.fullName;
-				}
 			}
 		}
 

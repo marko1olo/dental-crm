@@ -6,7 +6,7 @@
  */
 
 import { escapeHtml, isValidUuid } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
@@ -19,6 +19,10 @@ import {
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { executeBookingTransaction } from "../../../routes/publicBooking/bookingMutationService.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../../routes/publicBooking/slotAvailabilityEngine.js";
 import {
 	DEFAULT_REFERRAL_CONFIG,
 	type ChurnCandidateItem,
@@ -429,16 +433,37 @@ export class TelegramReferralLoyaltyService {
 			const startDateTime = new Date(`${booking.date}T${booking.time}:00`);
 			const endDateTime = new Date(startDateTime.getTime() + 45 * 60_000); // 45 минут дефолт
 
-			// Разрешаем лечащего врача (валидация UUID и поиск реального врача в организации)
+			// Разрешаем лечащего врача (валидация UUID + BOOKABLE_CLINICAL_ROLES + isBookableClinician)
 			let resolvedDoctorUserId: string | null = null;
 			const isUuid = booking.doctorId.trim() === booking.doctorId && isValidUuid(booking.doctorId);
 			if (isUuid) {
-				const [foundDoc] = await tx
-					.select({ id: users.id })
-					.from(users)
-					.where(and(eq(users.organizationId, organizationId), eq(users.id, booking.doctorId), eq(users.isActive, true)))
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, organizationId))
 					.limit(1);
-				if (foundDoc) {
+				const [foundDoc] = await tx
+					.select({
+						id: users.id,
+						role: users.role,
+						specialties: users.specialties,
+						isMedicalWorker: users.isMedicalWorker,
+					})
+					.from(users)
+					.where(
+						and(
+							eq(users.organizationId, organizationId),
+							eq(users.id, booking.doctorId),
+							inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
+							eq(users.isActive, true),
+						),
+					)
+					.limit(1);
+				if (
+					foundDoc &&
+					foundDoc.isMedicalWorker !== false &&
+					isBookableClinician(foundDoc.role, orgRow?.clinicMode, foundDoc.specialties)
+				) {
 					resolvedDoctorUserId = foundDoc.id;
 				}
 			}

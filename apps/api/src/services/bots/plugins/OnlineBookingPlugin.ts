@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { escapeHtml, tomorrowDateKeyInTimeZone } from "@dental/shared";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	clinics,
 	denteTelegramChatLinks,
 	messengerInboundEvents,
+	organizations,
 	patients,
 	users,
 } from "../../../db/schema.js";
@@ -12,7 +13,11 @@ import { hashTelegramChatFingerprint } from "../../../utils/telegramChatHash.js"
 import { wsBroker } from "../../websocketBroker.js";
 import { calculateAvailableSlots } from "../../../routes/publicBooking/bookingModules/publicBookingSlotEngine.js";
 import { DEFAULT_TIMEZONE } from "../../../routes/publicBooking/bookingModules/publicBookingSchemas.js";
-import { localWallTimeToUtc } from "../../../routes/publicBooking/slotAvailabilityEngine.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+	localWallTimeToUtc,
+} from "../../../routes/publicBooking/slotAvailabilityEngine.js";
 import { executeBookingTransaction } from "../../../routes/publicBooking/bookingMutationService.js";
 import { formatBotChannelLabel } from "../channelLabels.js";
 import type {
@@ -69,6 +74,11 @@ export class OnlineBookingPlugin implements BotPlugin {
 				.where(eq(clinics.organizationId, orgId))
 				.limit(1);
 			const clinicTimeZone = clinicRow?.timezone || DEFAULT_TIMEZONE;
+			const [orgRow] = await tx
+				.select({ clinicMode: organizations.clinicMode })
+				.from(organizations)
+				.where(eq(organizations.id, orgId))
+				.limit(1);
 
 			// 1. Шаг: подтверждение слота (booking:confirm:DATE:TIME:DOCTOR_ID)
 			if (payload.startsWith("booking:confirm:")) {
@@ -162,20 +172,71 @@ export class OnlineBookingPlugin implements BotPlugin {
 
 					// Если doctorId не передан: безопасно только для соло-врача (детерминированный выбор).
 					// При наличии 2+ врачей требуем явный выбор специалиста вместо тихого подбора первого попавшегося.
-					let targetDoctorId = doctorId;
-					if (!targetDoctorId) {
-						const activeDoctors = await tx
-							.select({ id: users.id })
+					// При явно переданном doctorId обязательно проверяем BOOKABLE_CLINICAL_ROLES + isBookableClinician.
+					let targetDoctorId: string | null = null;
+					if (doctorId) {
+						const [explicitDoc] = await tx
+							.select({
+								id: users.id,
+								role: users.role,
+								specialties: users.specialties,
+								isMedicalWorker: users.isMedicalWorker,
+							})
+							.from(users)
+							.where(
+								and(
+									eq(users.organizationId, orgId),
+									eq(users.id, doctorId),
+									eq(users.isActive, true),
+									inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
+								),
+							)
+							.limit(1);
+						if (
+							explicitDoc &&
+							explicitDoc.isMedicalWorker !== false &&
+							isBookableClinician(
+								explicitDoc.role,
+								orgRow?.clinicMode,
+								explicitDoc.specialties,
+							)
+						) {
+							targetDoctorId = explicitDoc.id;
+						} else {
+							return {
+								text: "⚠️ Выбранный специалист не найден или не ведёт приём. Выберите другого врача:",
+								keyboard: {
+									inline: true,
+									buttons: [
+										[{ text: "🗓️ Выбрать врача и время", callbackData: "booking:start" }],
+									],
+								},
+								actionExecuted: "booking_failed_no_doctor",
+							};
+						}
+					} else {
+						const candidateDoctors = await tx
+							.select({
+								id: users.id,
+								role: users.role,
+								specialties: users.specialties,
+								isMedicalWorker: users.isMedicalWorker,
+							})
 							.from(users)
 							.where(
 								and(
 									eq(users.organizationId, orgId),
 									eq(users.isActive, true),
-									eq(users.role, "doctor"),
+									inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 								),
 							)
 							.orderBy(asc(users.createdAt), asc(users.id))
-							.limit(2);
+							.limit(50);
+						const activeDoctors = candidateDoctors.filter(
+							(doc) =>
+								doc.isMedicalWorker !== false &&
+								isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+						);
 						if (activeDoctors.length > 1) {
 							return {
 								text: "⚠️ В клинике работает несколько врачей. Пожалуйста, выберите специалиста и свободное время заново:",
@@ -295,22 +356,54 @@ export class OnlineBookingPlugin implements BotPlugin {
 			const dateIso = tomorrowDateKeyInTimeZone(clinicTimeZone);
 			const targetDate = localWallTimeToUtc(dateIso, 12 * 60, clinicTimeZone);
 
-			// Читаем врачей клиники в детерминированном порядке
-			const activeDoctors = await tx
-				.select({ id: users.id, fullName: users.fullName, specialties: users.specialties })
+			// Читаем клиницистов в детерминированном порядке через SSOT BOOKABLE_CLINICAL_ROLES + isBookableClinician
+			const candidateDoctors = await tx
+				.select({
+					id: users.id,
+					fullName: users.fullName,
+					role: users.role,
+					specialties: users.specialties,
+					isMedicalWorker: users.isMedicalWorker,
+				})
 				.from(users)
 				.where(
 					and(
 						eq(users.organizationId, orgId),
 						eq(users.isActive, true),
-						eq(users.role, "doctor"),
+						inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 					),
 				)
 				.orderBy(asc(users.createdAt), asc(users.id))
-				.limit(3);
+				.limit(50);
 
-			const doctorId = activeDoctors[0]?.id || null;
-			const doctorName = activeDoctors[0]?.fullName || "Дежурный стоматолог";
+			const activeDoctors = candidateDoctors
+				.filter(
+					(doc) =>
+						doc.isMedicalWorker !== false &&
+						isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+				)
+				.sort((a, b) => {
+					const prio = (role: string): number =>
+						role === "doctor" || role === "head_doctor" || role === "chief_doctor" ? 0 : 1;
+					return prio(a.role) - prio(b.role);
+				});
+
+			const selectedDoctor = activeDoctors[0];
+			if (!selectedDoctor) {
+				return {
+					text: "⚠️ В клинике сейчас нет доступных врачей для онлайн-записи. Обратитесь к администратору.",
+					keyboard: {
+						inline: true,
+						buttons: [
+							[{ text: "💬 Задать вопрос администратору", callbackData: "triage:human_request" }],
+						],
+					},
+					actionExecuted: "booking_failed_no_doctor",
+				};
+			}
+
+			const doctorId = selectedDoctor.id;
+			const doctorName = selectedDoctor.fullName;
 
 			// Рассчитываем реальные доступные слоты через канонический calculateAvailableSlots
 			const slotsResult = await calculateAvailableSlots(tx, {

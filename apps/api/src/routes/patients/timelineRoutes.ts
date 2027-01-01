@@ -1,15 +1,20 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	appointments,
 	generatedDocuments,
+	organizations,
 	patientInvoices,
 	patients,
 	treatmentPlans,
 	users,
 	visitDiaries,
 } from "../../db/schema.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../publicBooking/slotAvailabilityEngine.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import {
@@ -248,20 +253,38 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 				.orderBy(desc(appointments.startsAt))
 				.limit(100);
 
-			const clinicDoctors = await tx
+			const [orgRow] = await tx
+				.select({ clinicMode: organizations.clinicMode })
+				.from(organizations)
+				.where(eq(organizations.id, orgId))
+				.limit(1);
+
+			const rawClinicDoctors = await tx
 				.select({
 					id: users.id,
 					fullName: users.fullName,
 					specialties: users.specialties,
+					role: users.role,
+					isMedicalWorker: users.isMedicalWorker,
 				})
 				.from(users)
 				.where(
 					and(
 						eq(users.organizationId, orgId),
-						eq(users.role, "doctor"),
+						inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 						eq(users.isActive, true),
 					),
-				);
+				)
+				.orderBy(asc(users.createdAt), asc(users.id))
+				.limit(100);
+
+			const clinicDoctors = rawClinicDoctors
+				.filter(
+					(d) =>
+						d.isMedicalWorker !== false &&
+						isBookableClinician(d.role, orgRow?.clinicMode, d.specialties),
+				)
+				.map(({ id, fullName, specialties }) => ({ id, fullName, specialties }));
 
 			const doctorMap = new Map(clinicDoctors.map((d) => [d.id, d]));
 			const enrichedAppointments = patientAppointments.map((apt) => {
