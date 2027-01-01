@@ -290,6 +290,8 @@ export const oneCCommerceMlPackageSchema = z.object({
 	medicalActs: z.array(oneCMedicalActDocumentSchema).default([]),
 	materialWriteoffDocument: oneCMaterialWriteoffDocumentSchema,
 	payrollDocument: oneCPayrollDocumentSchema.optional().nullable(),
+	currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
+	locale: z.string().min(2).max(35).optional(),
 	sha256Hash: z.string().length(64).optional(),
 }).strict();
 export type OneCCommerceMlPackage = z.infer<typeof oneCCommerceMlPackageSchema>;

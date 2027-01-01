@@ -1,5 +1,5 @@
 import { escapeXml } from "../../cda/c14n.js";
-import { kopecksToNumericString, kopecksToRubles } from "../../money.js";
+import { formatMinorMoney, kopecksToNumericString } from "../../money.js";
 import { canonicalJsonStringify, sha256Hex } from "../../sync/hashing.js";
 import { validateRussianInn, validateRussianKpp, validateRussianOgrn } from "../tax/index.js";
 import type { OneCClinicProfile, OneCCommerceMlPackage, OneCPackageIntegrityResult } from "./types.js";
@@ -125,11 +125,24 @@ export function formatKopToRub(kopecks: number): string {
 	return kopecksToNumericString(Math.max(0, Math.round(kopecks)));
 }
 
-export function formatKopToRubLocale(kopecks: number): string {
-	return `${kopecksToRubles(Math.max(0, Math.round(kopecks))).toLocaleString("ru-RU", {
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-	})} ₽`;
+export function formatKopToRubLocale(
+	kopecks: number | bigint,
+	options?: {
+		readonly currencyCode?: string | undefined;
+		readonly locale?: string | undefined;
+	},
+): string {
+	const safeMinor =
+		typeof kopecks === "bigint"
+			? kopecks < 0n
+				? 0n
+				: kopecks
+			: Math.max(0, Math.round(kopecks));
+	const trimmedCode = options?.currencyCode?.trim().toUpperCase();
+	return formatMinorMoney(safeMinor, {
+		currencyCode: trimmedCode || "RUB",
+		locale: options?.locale?.trim() || (trimmedCode ? undefined : "ru-RU"),
+	});
 }
 
 export const reqVal = (name: string, val: string | number | boolean): string =>

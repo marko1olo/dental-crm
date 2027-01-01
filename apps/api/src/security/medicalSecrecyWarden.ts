@@ -206,17 +206,22 @@ export function evaluateClinicalAccess(
 
 	const role = rawRole.trim().toLowerCase();
 
+	// Fail-closed (152-ФЗ / 323-ФЗ ст. 13): явный признак isMedicalWorker: false
+	// закрывает доступ к врачебной тайне для ЛЮБОЙ роли, включая клинические роли и owner.
+	if (extra?.isMedicalWorker === false) {
+		return {
+			hasClinicalAccess: false,
+			normalizedRole: role === "owner" ? "owner_non_medical" : role,
+			reason:
+				role === "owner"
+					? "Владелец клиники без статуса медицинского работника (152-ФЗ / 323-ФЗ ст. 13)"
+					: `Сотрудник с ролью «${role}» без статуса медицинского работника (152-ФЗ / 323-ФЗ ст. 13)`,
+		};
+	}
+
 	// Владелец клиники: соло-врач/владелец-стоматолог по умолчанию имеет доступ,
-	// а владелец-инвестор с явным isMedicalWorker: false аппаратно ограничен по 152-ФЗ / 323-ФЗ ст. 13.
+	// а владелец-инвестор с явным isMedicalWorker: false уже отсечён выше.
 	if (role === "owner") {
-		if (extra?.isMedicalWorker === false) {
-			return {
-				hasClinicalAccess: false,
-				normalizedRole: "owner_non_medical",
-				reason:
-					"Владелец клиники без статуса медицинского работника (152-ФЗ / 323-ФЗ ст. 13)",
-			};
-		}
 		return {
 			hasClinicalAccess: true,
 			normalizedRole: "owner",
@@ -233,16 +238,6 @@ export function evaluateClinicalAccess(
 			hasClinicalAccess: true,
 			normalizedRole: role,
 			reason: `Медицинский работник: роль «${role}»`,
-		};
-	}
-
-	// Fail-closed: явный признак isMedicalWorker: false закрывает доступ к врачебной тайне
-	// для любых неклинических ролей (admin, curator, manager и др.) независимо от specialties/canSignMedicalRecords.
-	if (extra?.isMedicalWorker === false) {
-		return {
-			hasClinicalAccess: false,
-			normalizedRole: role,
-			reason: `Сотрудник с ролью «${role}» без статуса медицинского работника (152-ФЗ / 323-ФЗ ст. 13)`,
 		};
 	}
 

@@ -47,7 +47,14 @@ export function canAccessClinicalTemplatesFromToken(
 	if (!staffToken) return false;
 	const claims = extractStaffTokenClaims(staffToken);
 	if (!claims.role) return false;
+	// Fail-closed (152-ФЗ / 323-ФЗ ст. 13): explicit isMedicalWorker === false blocks clinical
+	// template caching for EVERY role, matching medicalSecrecyWarden.evaluateClinicalAccess.
+	if (claims.isMedicalWorker === false) {
+		return false;
+	}
 	if (claims.role === "owner") {
+		// Intentionally keep `!== false` (not `=== true`) until DDL 0365+ changes users.is_medical_worker
+		// DEFAULT true and legacy 7-day owner JWTs + handleDemoRoleSwitch emit explicit boolean claim.
 		return claims.isMedicalWorker !== false;
 	}
 	if (CLINICAL_TEMPLATE_ROLES.has(claims.role)) {

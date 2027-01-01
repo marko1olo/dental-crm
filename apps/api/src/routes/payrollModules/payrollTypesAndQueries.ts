@@ -28,6 +28,7 @@ import {
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
+import { BOOKABLE_CLINICAL_ROLES } from "../publicBooking/slotAvailabilityEngine.js";
 import {
 	type DoctorCompletedServiceItem,
 	type DoctorRefundDeductionItem,
@@ -601,9 +602,12 @@ export async function fetchActiveDoctorProfiles(
 				and(
 					eq(users.organizationId, orgId),
 					includeInactive
-						? or(eq(users.isActive, true), inactiveActivityPredicate)
-						: eq(users.isActive, true),
-					or(eq(users.role, "doctor"), eq(users.role, "owner")),
+						? or(
+								and(eq(users.isActive, true), eq(users.isMedicalWorker, true)),
+								inactiveActivityPredicate,
+							)
+						: and(eq(users.isActive, true), eq(users.isMedicalWorker, true)),
+					inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 				),
 			);
 

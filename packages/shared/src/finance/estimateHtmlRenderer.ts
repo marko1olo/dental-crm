@@ -4,7 +4,7 @@
  */
 
 import { escapeXml } from "../cda/c14n.js";
-import { kopecksToRub } from "../fiscal/kopecksArithmetic.js";
+import { formatMinorMoney, type WorldCurrencyCode } from "../money.js";
 import { amountToWordsRu } from "./taxDeduction.js";
 
 export interface EstimateStageItem {
@@ -52,16 +52,34 @@ export interface EstimateRenderData {
 	readonly subtotalKopecks: number;
 	readonly discountKopecks: number;
 	readonly totalPayableKopecks: number;
-	readonly currencySymbol?: string;
+	readonly currencyCode?: WorldCurrencyCode | string | undefined;
+	readonly currencySymbol?: string | undefined;
+	readonly locale?: string | undefined;
 	readonly notes?: string | null;
 }
 
 /**
- * Formats money with thousands separators.
+ * Formats integer minor currency units via SSOT `formatMinorMoney`, respecting
+ * `currencyCode` (0/2/3 minor digits), `locale`, and legacy `currencySymbol` override.
  */
-function formatRub(kopecks: number): string {
-	const rub = kopecksToRub(kopecks);
-	return rub.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function formatEstimateMoney(kopecks: number, data: EstimateRenderData): string {
+	if (!Number.isFinite(kopecks)) {
+		throw new Error(`Некорректная сумма в смете: ${kopecks}`);
+	}
+	const rounded = Math.round(kopecks);
+	const trimmedCode = data.currencyCode?.trim().toUpperCase();
+	const trimmedSymbol = data.currencySymbol?.trim();
+	const effectiveCode = trimmedCode || "RUB";
+	const effectiveLocale = data.locale?.trim() || (trimmedCode ? undefined : "ru-RU");
+	const formatted = formatMinorMoney(rounded, {
+		currencyCode: effectiveCode,
+		locale: effectiveLocale,
+	});
+	const withSymbol =
+		!trimmedCode && trimmedSymbol && trimmedSymbol !== "₽"
+			? formatted.replace(/₽/g, trimmedSymbol)
+			: formatted;
+	return escapeXml(withSymbol);
 }
 
 /**
@@ -83,24 +101,30 @@ export function renderEstimatePrintableHtml(data: EstimateRenderData): string {
 	const doctorName = escapeXml(data.attendingDoctor?.fullName?.trim() || "—");
 	const specialty = escapeXml(data.attendingDoctor?.specialty || "Врач-стоматолог");
 
-	const subtotalRub = formatRub(data.subtotalKopecks);
-	const discountRub = formatRub(data.discountKopecks);
-	const totalPayableRub = formatRub(data.totalPayableKopecks);
-	const amountInWords = escapeXml(amountToWordsRu(data.totalPayableKopecks));
+	const trimmedCode = data.currencyCode?.trim().toUpperCase();
+	const trimmedSymbol = data.currencySymbol?.trim();
+	const isRub =
+		(!trimmedCode || trimmedCode === "RUB") &&
+		(!trimmedSymbol || trimmedSymbol === "₽");
+
+	const subtotalFormatted = formatEstimateMoney(data.subtotalKopecks, data);
+	const discountFormatted = formatEstimateMoney(data.discountKopecks, data);
+	const totalPayableFormatted = formatEstimateMoney(data.totalPayableKopecks, data);
+	const amountInWords = isRub ? escapeXml(amountToWordsRu(data.totalPayableKopecks)) : "";
 
 	let stagesHtml = "";
 	let itemCounter = 1;
 
 	for (const stage of data.stages) {
-		const stageTotalRub = formatRub(stage.totalKopecks);
+		const stageTotalFormatted = formatEstimateMoney(stage.totalKopecks, data);
 		let rowsHtml = "";
 
 		for (const item of stage.items) {
 			const toothStr = item.toothNumber ? `Зуб ${item.toothNumber}` : "—";
 			const codeStr = item.code804n ? `[${escapeXml(item.code804n)}] ` : "";
 			const itemName = escapeXml(item.name);
-			const priceRub = formatRub(item.priceKopecks);
-			const itemTotalRub = formatRub(item.totalKopecks);
+			const priceFormatted = formatEstimateMoney(item.priceKopecks, data);
+			const itemTotalFormatted = formatEstimateMoney(item.totalKopecks, data);
 			const discountStr = item.discountPercent ? `${item.discountPercent}%` : "—";
 
 			rowsHtml += `
@@ -109,9 +133,9 @@ export function renderEstimatePrintableHtml(data: EstimateRenderData): string {
 					<td class="col-tooth">${toothStr}</td>
 					<td class="col-name">${codeStr}${itemName}</td>
 					<td class="col-qty">${item.quantity}</td>
-					<td class="col-price">${priceRub} ₽</td>
+					<td class="col-price">${priceFormatted}</td>
 					<td class="col-disc">${discountStr}</td>
-					<td class="col-total">${itemTotalRub} ₽</td>
+					<td class="col-total">${itemTotalFormatted}</td>
 				</tr>`;
 		}
 
@@ -119,7 +143,7 @@ export function renderEstimatePrintableHtml(data: EstimateRenderData): string {
 			<div class="estimate-stage-block">
 				<div class="stage-header">
 					<span class="stage-title">Этап ${stage.stageNumber}: ${escapeXml(stage.name)}</span>
-					<span class="stage-total">Итого по этапу: ${stageTotalRub} ₽</span>
+					<span class="stage-total">Итого по этапу: ${stageTotalFormatted}</span>
 				</div>
 				${stage.description ? `<div class="stage-desc">${escapeXml(stage.description)}</div>` : ""}
 				<table class="estimate-table">
@@ -378,24 +402,24 @@ export function renderEstimatePrintableHtml(data: EstimateRenderData): string {
 		<div class="totals-summary">
 			<div class="totals-line">
 				<span>Сумма без учета скидок:</span>
-				<strong style="width: 120px; text-align: right;">${subtotalRub} ₽</strong>
+				<strong style="width: 120px; text-align: right;">${subtotalFormatted}</strong>
 			</div>
 			${data.discountKopecks > 0 ? `
 			<div class="totals-line" style="color: #b91c1c;">
 				<span>Скидка:</span>
-				<strong style="width: 120px; text-align: right;">-${discountRub} ₽</strong>
+				<strong style="width: 120px; text-align: right;">-${discountFormatted}</strong>
 			</div>` : ""}
 			<div class="totals-grand">
 				<span>ИТОГО К ОПЛАТЕ:</span>
-				<span style="width: 140px; text-align: right;">${totalPayableRub} ₽</span>
+				<span style="width: 140px; text-align: right;">${totalPayableFormatted}</span>
 			</div>
-			<div class="amount-words">Сумма прописью: ${amountInWords}</div>
+			${amountInWords ? `<div class="amount-words">Сумма прописью: ${amountInWords}</div>` : ""}
 		</div>
 
 		${data.notes ? `<div style="margin-top: 12px; font-size: 11px; color: #4b5563;"><strong>Примечание:</strong> ${escapeXml(data.notes)}</div>` : ""}
 
 		<div class="legal-disclaimer">
-			* Настоящая смета является предварительным расчетом стоимости стоматологических услуг. Окончательная стоимость может быть скорректирована в процессе лечения в зависимости от анатомических особенностей, клинической картины и выбранных материалов с обязательным предварительным согласованием с пациентом. Услуги НДС не облагаются (пп. 2 п. 2 ст. 149 НК РФ).
+			* Настоящая смета является предварительным расчетом стоимости стоматологических услуг. Окончательная стоимость может быть скорректирована в процессе лечения в зависимости от анатомических особенностей, клинической картины и выбранных материалов с обязательным предварительным согласованием с пациентом.${isRub ? " Услуги НДС не облагаются (пп. 2 п. 2 ст. 149 НК РФ)." : ""}
 		</div>
 
 		<div class="signatures-block">

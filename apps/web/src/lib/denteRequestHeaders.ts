@@ -99,22 +99,48 @@ export function extractStaffTokenClaims(
 			.replace("demo-token-", "")
 			.toLowerCase()
 			.trim();
-		const role =
-			hint === "owner"
-				? "owner"
-				: hint === "admin" || hint === "administrator"
-					? "administrator"
-					: hint === "marketer" || hint === "marketing"
-						? "marketer"
-						: hint === "receptionist"
-							? "receptionist"
-							: "doctor";
+		const DEMO_ROLE_BY_HINT: Readonly<Record<string, string>> = {
+			owner: "owner",
+			admin: "administrator",
+			administrator: "administrator",
+			marketer: "marketer",
+			marketing: "marketer",
+			receptionist: "receptionist",
+			registrar: "receptionist",
+			accountant: "accountant",
+			finance: "accountant",
+			bookkeeper: "accountant",
+			curator: "curator",
+			call_center: "call_center",
+			callcenter: "call_center",
+			operator: "call_center",
+			head_doctor: "head_doctor",
+			chief_doctor: "head_doctor",
+			chiefdoctor: "head_doctor",
+			assistant: "assistant",
+			nurse: "nurse",
+			senior_nurse: "senior_nurse",
+			head_nurse: "senior_nurse",
+			dental_technician: "dental_technician",
+			lab_technician: "dental_technician",
+		};
+		const DEMO_SIGNING_CLINICAL_ROLES = new Set(["owner", "doctor", "head_doctor"]);
+		const DEMO_MEDICAL_ROLES = new Set([
+			"owner",
+			"doctor",
+			"head_doctor",
+			"assistant",
+			"nurse",
+			"senior_nurse",
+			"dental_technician",
+		]);
+		const role = DEMO_ROLE_BY_HINT[hint] ?? "doctor";
 		return {
 			role,
 			userId: null,
 			clinicalRole: null,
-			canSignMedicalRecords: role === "owner" || role === "doctor",
-			isMedicalWorker: role === "owner" || role === "doctor",
+			canSignMedicalRecords: DEMO_SIGNING_CLINICAL_ROLES.has(role),
+			isMedicalWorker: DEMO_MEDICAL_ROLES.has(role),
 			specialtiesCount: 0,
 		};
 	}

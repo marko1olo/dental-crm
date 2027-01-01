@@ -52,14 +52,33 @@ export function generateCombinedCsvBundle(pkg: OneCCommerceMlPackage): {
 	};
 }
 
-export function generateAccountantExecutiveSummary(pkg: OneCCommerceMlPackage): string {
-	const salesTotal = formatKopToRubLocale(pkg.retailSalesDocument.totalRevenueKopecks);
-	const materialsTotal = formatKopToRubLocale(pkg.materialWriteoffDocument.totalCostKopecks);
-	const payrollTotal = pkg.payrollDocument ? formatKopToRubLocale(pkg.payrollDocument.totalGrossKopecks) : "0,00 ₽";
-	const ndflTotal = pkg.payrollDocument ? formatKopToRubLocale(pkg.payrollDocument.totalNdflKopecks) : "0,00 ₽";
-	const netTotal = pkg.payrollDocument ? formatKopToRubLocale(pkg.payrollDocument.totalNetPayoutKopecks) : "0,00 ₽";
+export function generateAccountantExecutiveSummary(
+	pkg: OneCCommerceMlPackage,
+	options?: {
+		readonly currencyCode?: string | undefined;
+		readonly locale?: string | undefined;
+	},
+): string {
+	const resolvedCode = (options?.currencyCode ?? pkg.currencyCode)?.trim().toUpperCase();
+	const resolvedLocale = (options?.locale ?? pkg.locale)?.trim();
+	const fmtOpts = {
+		currencyCode: resolvedCode || "RUB",
+		locale: resolvedLocale || (resolvedCode ? undefined : "ru-RU"),
+	};
+	const salesTotal = formatKopToRubLocale(pkg.retailSalesDocument.totalRevenueKopecks, fmtOpts);
+	const materialsTotal = formatKopToRubLocale(pkg.materialWriteoffDocument.totalCostKopecks, fmtOpts);
+	const zeroFormatted = formatKopToRubLocale(0, fmtOpts);
+	const payrollTotal = pkg.payrollDocument ? formatKopToRubLocale(pkg.payrollDocument.totalGrossKopecks, fmtOpts) : zeroFormatted;
+	const ndflTotal = pkg.payrollDocument ? formatKopToRubLocale(pkg.payrollDocument.totalNdflKopecks, fmtOpts) : zeroFormatted;
+	const netTotal = pkg.payrollDocument ? formatKopToRubLocale(pkg.payrollDocument.totalNetPayoutKopecks, fmtOpts) : zeroFormatted;
 
-	const tenderSum = (t: string) => formatKopToRubLocale(pkg.retailSalesDocument.payments.filter((p) => p.tenderType === t).reduce((s, p) => s + p.amountKopecks, 0));
+	const tenderSum = (t: string) =>
+		formatKopToRubLocale(
+			pkg.retailSalesDocument.payments
+				.filter((p) => p.tenderType === t)
+				.reduce((s, p) => s + p.amountKopecks, 0),
+			fmtOpts,
+		);
 
 	const clinicHeaderName = pkg.clinic.fullName.trim() || pkg.clinic.name.trim() || "—";
 	const clinicInn = pkg.clinic.inn.trim() || "—";

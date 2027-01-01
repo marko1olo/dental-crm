@@ -3,12 +3,13 @@
  * Создаёт и безопасно удаляет только учебные записи без затрагивания живых пациентов, кассы и ККТ.
  */
 
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
 	fiscalReceiptQueue,
 	invoiceItems,
+	organizations,
 	patientInvoices,
 	patients,
 	payments,
@@ -19,6 +20,10 @@ import {
 	visitDiaries,
 	visits,
 } from "../../db/schema.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../publicBooking/slotAvailabilityEngine.js";
 
 export interface TrainingSandboxSnapshot {
 	readonly active: boolean;
@@ -130,16 +135,48 @@ export async function ensureTrainingSandboxInTx(
 		throw new Error("Не удалось создать учебного пациента песочницы");
 	}
 
-	const sandboxDoctors = await tx
-		.select({ id: users.id })
-		.from(users)
-		.where(
-			userId
-				? and(eq(users.organizationId, orgId), eq(users.id, userId), eq(users.isActive, true))
-				: and(eq(users.organizationId, orgId), eq(users.role, "doctor"), eq(users.isActive, true)),
-		)
-		.orderBy(asc(users.createdAt));
-	const firstDoctor = sandboxDoctors[0];
+	let firstDoctor: { id: string } | undefined;
+	if (userId) {
+		const [actorUser] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.organizationId, orgId), eq(users.id, userId), eq(users.isActive, true)))
+			.limit(1);
+		firstDoctor = actorUser;
+	} else {
+		const [orgRow] = await tx
+			.select({ clinicMode: organizations.clinicMode })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+		const sandboxDoctors = await tx
+			.select({
+				id: users.id,
+				role: users.role,
+				specialties: users.specialties,
+				isMedicalWorker: users.isMedicalWorker,
+			})
+			.from(users)
+			.where(
+				and(
+					eq(users.organizationId, orgId),
+					eq(users.isActive, true),
+					eq(users.isMedicalWorker, true),
+					inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
+				),
+			)
+			.orderBy(
+				sql`CASE WHEN ${users.role} = 'doctor' THEN 0 ELSE 1 END`,
+				asc(users.createdAt),
+				asc(users.id),
+			)
+			.limit(200);
+		firstDoctor = sandboxDoctors.find(
+			(doc) =>
+				doc.isMedicalWorker !== false &&
+				isBookableClinician(doc.role, orgRow?.clinicMode, doc.specialties),
+		);
+	}
 
 	const startsAt = new Date(now);
 	startsAt.setMinutes(0, 0, 0);

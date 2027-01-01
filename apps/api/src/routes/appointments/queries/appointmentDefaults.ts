@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { chairs, clinics, organizations, users } from "../../../db/schema.js";
 import {
@@ -7,6 +7,10 @@ import {
 	isMissingOrDefaultDoctorId,
 	normalizeAppointmentFieldAliases,
 } from "../appointmentsHelpers.js";
+import {
+	BOOKABLE_CLINICAL_ROLES,
+	isBookableClinician,
+} from "../../publicBooking/slotAvailabilityEngine.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import type { DbClientOrTransaction } from "../types.js";
 
@@ -92,39 +96,41 @@ export async function resolveDefaultDoctorForCreate(
 	tx: DbClientOrTransaction = db,
 	orgId: string,
 ): Promise<string | undefined> {
-	const [firstActiveDoctor] = await tx
-		.select({ id: users.id })
+	const [orgRow] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, orgId))
+		.limit(1);
+
+	const candidates = await tx
+		.select({
+			id: users.id,
+			role: users.role,
+			specialties: users.specialties,
+			isMedicalWorker: users.isMedicalWorker,
+		})
 		.from(users)
 		.where(
 			and(
 				eq(users.organizationId, orgId),
 				eq(users.isActive, true),
-				eq(users.role, "doctor"),
+				eq(users.isMedicalWorker, true),
+				inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 			),
 		)
-		.orderBy(asc(users.createdAt), asc(users.id))
-		.limit(1);
-	if (firstActiveDoctor) {
-		return firstActiveDoctor.id;
-	}
-
-	const [firstActiveClinicalLead] = await tx
-		.select({ id: users.id })
-		.from(users)
-		.where(
-			and(
-				eq(users.organizationId, orgId),
-				eq(users.isActive, true),
-				inArray(users.role, ["head_doctor", "chief_doctor", "owner"]),
-			),
+		.orderBy(
+			sql`CASE WHEN ${users.role} = 'doctor' THEN 0 ELSE 1 END`,
+			asc(users.createdAt),
+			asc(users.id),
 		)
-		.orderBy(asc(users.createdAt), asc(users.id))
-		.limit(1);
-	if (firstActiveClinicalLead) {
-		return firstActiveClinicalLead.id;
-	}
+		.limit(200);
 
-	return undefined;
+	const matched = candidates.find(
+		(candidate) =>
+			candidate.isMedicalWorker !== false &&
+			isBookableClinician(candidate.role, orgRow?.clinicMode, candidate.specialties),
+	);
+	return matched?.id;
 }
 
 function cloneRecordIfObject(value: unknown): Record<string, unknown> | null {

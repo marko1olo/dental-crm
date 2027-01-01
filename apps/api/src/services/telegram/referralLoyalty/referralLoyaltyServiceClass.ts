@@ -5,7 +5,12 @@
  * unified access to WebApp validation, referrals, family cards, NPS, and online booking.
  */
 
-import { escapeHtml, isValidUuid } from "@dental/shared";
+import {
+	escapeHtml,
+	isValidDateParts,
+	isValidUuid,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
@@ -21,8 +26,14 @@ import { wsBroker } from "../../websocketBroker.js";
 import { executeBookingTransaction } from "../../../routes/publicBooking/bookingMutationService.js";
 import {
 	BOOKABLE_CLINICAL_ROLES,
+	clockToMinutes,
 	isBookableClinician,
+	localWallTimeToUtc,
 } from "../../../routes/publicBooking/slotAvailabilityEngine.js";
+import {
+	clinicTimeZone,
+	DEFAULT_CLINIC_TIME_ZONE,
+} from "../../reports/managerReports/timezone.js";
 import {
 	DEFAULT_REFERRAL_CONFIG,
 	type ChurnCandidateItem,
@@ -429,8 +440,38 @@ export class TelegramReferralLoyaltyService {
 				return { success: false, appointmentId: "", message: "Пациент для записи не найден." };
 			}
 
-			// Вычисляем время начала и окончания
-			const startDateTime = new Date(`${booking.date}T${booking.time}:00`);
+			// Вычисляем время начала и окончания строго в часовом поясе клиники (clinicTimezone),
+			// а не в TZ хоста ОС (на UTC-сервере это сдвигало приём на 3–10 часов).
+			const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(booking.date.trim());
+			if (
+				!dateMatch ||
+				!isValidDateParts(Number(dateMatch[1]), Number(dateMatch[2]), Number(dateMatch[3]))
+			) {
+				return {
+					success: false,
+					appointmentId: "",
+					message: "Некорректная дата записи.",
+					errorCode: "APPOINTMENT_DATE_INVALID",
+				};
+			}
+			const minuteOfDay = clockToMinutes(booking.time);
+			if (minuteOfDay === null || minuteOfDay >= 1440) {
+				return {
+					success: false,
+					appointmentId: "",
+					message: "Некорректное время записи.",
+					errorCode: "APPOINTMENT_TIME_INVALID",
+				};
+			}
+			const resolvedTimeZone = resolveValidIanaTimeZone(
+				(await clinicTimeZone(organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE,
+				DEFAULT_CLINIC_TIME_ZONE,
+			);
+			const startDateTime = localWallTimeToUtc(
+				booking.date.trim(),
+				minuteOfDay,
+				resolvedTimeZone,
+			);
 			const endDateTime = new Date(startDateTime.getTime() + 45 * 60_000); // 45 минут дефолт
 
 			// Разрешаем лечащего врача (валидация UUID + BOOKABLE_CLINICAL_ROLES + isBookableClinician)
