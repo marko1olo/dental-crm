@@ -76,10 +76,7 @@ export function canAccessManagerialPnl(
 ): boolean {
 	if (!selectedWorkspaceRole) return false;
 	if (PNL_ALLOWED_ROLES.has(selectedWorkspaceRole)) return true;
-	if (
-		selectedWorkspaceRole === "doctor" &&
-		(clinicMode === "solo_doctor" || clinicMode === "one_chair")
-	) {
+	if (selectedWorkspaceRole === "doctor" && clinicMode === "solo_doctor") {
 		return true;
 	}
 	return false;

@@ -32,6 +32,7 @@ import {
 	denteTelegramBotSettings,
 	denteTelegramChatLinks,
 	denteTelegramOutboxDeliveryReceipts,
+	getDefaultClinicProfile,
 	inMemoryDomainState,
 	resolveDenteTelegramOutboxRuntimeScope,
 	type DenteTelegramOutboxRuntimeScope,
@@ -181,8 +182,8 @@ export function renderDenteTelegramMessagePreview(
 ): DenteTelegramMessagePreview {
 	const demoFallbackClinicName =
 		isDemoShowcaseMode() && isDemoOrganizationId(settings.organizationId)
-			? defaultClinicProfile.clinicName
-			: "";
+			? getDefaultClinicProfile(true, settings.organizationId).clinicName
+			: defaultClinicProfile.clinicName;
 	const clinicName = repairMojibakeText(
 		state.clinicProfile?.clinicName || demoFallbackClinicName || "",
 	).trim();
@@ -259,8 +260,8 @@ function buildDenteTelegramPaymentReminderItems(
 	const organizationScope = runtime.settings.organizationId;
 	const demoFallbackClinicName =
 		isDemoShowcaseMode() && isDemoOrganizationId(organizationScope)
-			? defaultClinicProfile.clinicName
-			: "";
+			? getDefaultClinicProfile(true, organizationScope).clinicName
+			: defaultClinicProfile.clinicName;
 	const clinicName = repairMojibakeText(
 		state.clinicProfile?.clinicName || demoFallbackClinicName || "нашей клиники",
 	);

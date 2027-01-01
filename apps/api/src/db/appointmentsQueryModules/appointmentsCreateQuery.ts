@@ -127,6 +127,73 @@ export function computeRebookingAttribution(
 	};
 }
 
+/**
+ * Определяет, работает ли клиника в чистом соло-режиме без администратора на ресепшене.
+ * В режиме `one_chair` (дефолт новой клиники!) не считаем клинику соло автоматически:
+ * клиника с 1 креслом может иметь 2 врачей в смены и администратора.
+ * Для `one_chair` авто-атрибуция врачу допустима только при <= 1 активном сотруднике-враче
+ * и отсутствии активных администраторов/регистраторов/кураторов/колл-центра.
+ */
+const FRONTDESK_ATTRIBUTION_ROLES: ReadonlySet<string> = new Set([
+	"administrator",
+	"admin",
+	"senior_admin",
+	"registrar",
+	"curator",
+	"call_center_operator",
+]);
+
+export async function resolveRebookingSoloDoctorMode(
+	tx: Pick<DbClientOrTransaction, "select">,
+	organizationId: string,
+): Promise<boolean> {
+	const [orgRecord] = await tx
+		.select({ clinicMode: schema.organizations.clinicMode })
+		.from(schema.organizations)
+		.where(eq(schema.organizations.id, organizationId))
+		.limit(1);
+
+	if (orgRecord?.clinicMode === "solo_doctor") {
+		return true;
+	}
+	if (
+		orgRecord?.clinicMode === "small_clinic" ||
+		orgRecord?.clinicMode === "network_clinic"
+	) {
+		return false;
+	}
+
+	// `one_chair` (или не задано): проверяем реальный состав активного штата без слепой эвристики по числу кресел.
+	const activeStaff = await tx
+		.select({ role: schema.users.role })
+		.from(schema.users)
+		.where(
+			and(
+				eq(schema.users.organizationId, organizationId),
+				eq(schema.users.isActive, true),
+			),
+		)
+		.limit(20);
+
+	if (activeStaff.length === 0) {
+		return false;
+	}
+	let doctorCount = 0;
+	for (const member of activeStaff) {
+		const role = (member.role ?? "").trim().toLowerCase();
+		if (FRONTDESK_ATTRIBUTION_ROLES.has(role)) {
+			return false;
+		}
+		if (role === "doctor") {
+			doctorCount++;
+			if (doctorCount > 1) {
+				return false;
+			}
+		}
+	}
+	return doctorCount === 1;
+}
+
 export async function createAppointmentInDb(
 	organizationId: string,
 	input: CreateAppointmentDbInput,
@@ -287,29 +354,8 @@ export async function createAppointmentInDb(
 		let finalDeltaMinutes = input.rebookingDeltaMinutes ?? null;
 
 		if (!finalAttributedRole && input.patientId) {
-			// Проверка соло-режима клиники (Мандат 8n)
-			let isSoloDoctor = false;
-			const [orgRecord] = await executor
-				.select({ clinicMode: schema.organizations.clinicMode })
-				.from(schema.organizations)
-				.where(eq(schema.organizations.id, organizationId))
-				.limit(1);
-
-			if (
-				orgRecord?.clinicMode === "solo_doctor" ||
-				orgRecord?.clinicMode === "one_chair"
-			) {
-				isSoloDoctor = true;
-			} else {
-				const chairsList = await executor
-					.select({ id: schema.chairs.id })
-					.from(schema.chairs)
-					.where(eq(schema.chairs.organizationId, organizationId))
-					.limit(2);
-				if (chairsList.length <= 1) {
-					isSoloDoctor = true;
-				}
-			}
+			// Проверка соло-режима клиники (Мандат 8n): one_chair !== solo_doctor
+			const isSoloDoctor = await resolveRebookingSoloDoctorMode(executor, organizationId);
 
 			if (isSoloDoctor) {
 				const computed = computeRebookingAttribution({

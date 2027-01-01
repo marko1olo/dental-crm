@@ -8,6 +8,7 @@ import {
 } from "../../core/routeFactories.js";
 import { attachApiContainerToFastify, getApiContainerForFastify } from "../../di/createApiContainer.js";
 import type { DenteApiContainer } from "../../di/types.js";
+import { isDemoOrganizationId } from "@dental/shared";
 import {
 	isDemoShowcaseMode,
 	namedDevelopmentModeActive,
@@ -391,13 +392,18 @@ export async function registerOmnichannelBotRoutes(
 		authOptions: BOTS_AUTH_OPTIONS,
 		handler: async ({ organizationId, request, reply }) => {
 			// Канон bypass.ts: послабление только для серверной конфигурации или
-			// ЯВНО НАЗВАННОГО режима разработки. Клиентские заголовки (x-demo-mode)
-			// и «не production»-снифы запрещены: владелец communications.write
-			// не может включать симуляцию входящих в боевом омниканальном ящике.
+			// ЯВНО НАЗВАННОГО режима разработки. Демо-флаг открывает симуляцию
+			// исключительно для демо-организации (не для боевой org при DENTE_DEMO_SHOWCASE=1).
+			// Клиентские заголовки (x-demo-mode) и «не production»-снифы запрещены.
+			const isDemoOrg = isDemoOrganizationId(organizationId);
+			const demoBlockedForRealOrg = isDemoShowcaseMode() && !isDemoOrg;
 			const simulationAllowed =
-				options?.allowTestIncomingSimulation ??
-				container?.policies.allowOmnichannelTestSimulation ??
-				(namedDevelopmentModeActive() || isDemoShowcaseMode());
+				options?.allowTestIncomingSimulation !== undefined
+					? options.allowTestIncomingSimulation
+					: demoBlockedForRealOrg
+						? false
+						: (container?.policies.allowOmnichannelTestSimulation ??
+							(namedDevelopmentModeActive() || (isDemoShowcaseMode() && isDemoOrg)));
 			if (!simulationAllowed) {
 				return reply.status(403).send({
 					error: "Forbidden",

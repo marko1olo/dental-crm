@@ -270,7 +270,6 @@ function resolveRuntimePolicies(
 ): DenteApiRuntimePolicies {
 	const isProdEnv = explicitProductionModeActive();
 	const isNamedDev = namedDevelopmentModeActive();
-	const isDemoEnv = isDemoShowcaseMode();
 
 	const strictFromOverride = explicitAllowSyntheticOverride === false;
 	const permissiveFromOverride = explicitAllowSyntheticOverride === true;
@@ -302,7 +301,7 @@ function resolveRuntimePolicies(
 		allowSberLocalhostReturnUrl:
 			overrides?.allowSberLocalhostReturnUrl ?? envOrStrict(false),
 		allowUnconfiguredSbpQrFallback:
-			overrides?.allowUnconfiguredSbpQrFallback ?? envOrStrict(!isProdEnv || isDemoEnv),
+			overrides?.allowUnconfiguredSbpQrFallback ?? envOrStrict(!isProdEnv),
 		allowSbpPayloadFallback:
 			overrides?.allowSbpPayloadFallback ?? envOrStrict(!isProdEnv),
 		allowOmnichannelTestSimulation:

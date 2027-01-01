@@ -11,13 +11,12 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import { requireExecutiveAccess } from "./executiveAccessGuard.js";
 import {
 	appointments,
-	chairs,
-	organizations,
 	patients,
 	rebookingConversionRules,
 	users,
 	visits,
 } from "../../db/schema.js";
+import { resolveRebookingSoloDoctorMode } from "../../db/appointmentsQueryModules/appointmentsCreateQuery.js";
 import {
 	type RebookingEvent,
 	rebookingConversionBodySchema,
@@ -141,10 +140,10 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 				const targetDoctorId = qDoctorId || qDoctorIdSnake || undefined;
 				const targetSpecialty = qSpecialty?.trim() || undefined;
 
-				// Определение соло-режима (Мандат 8n: Solo Doctor & Small Clinic):
+				// Определение соло-режима (Мандат 8n: Solo Doctor vs one_chair):
 				// 1) Явный флаг из query (?isSoloDoctor=true)
-				// 2) Режим клиники (solo_doctor | one_chair) из таблицы organizations
-				// 3) Количество кабинетов/кресел <= 1 в таблице chairs
+				// 2) solo_doctor -> true; small_clinic/network_clinic -> false
+				// 3) one_chair -> реальный штат (ровно 1 активный врач и 0 админов/регистраторов/кураторов)
 				let isSoloDoctor =
 					qIsSoloDoctor === true ||
 					qIsSoloDoctor === "true" ||
@@ -210,31 +209,9 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						startDate = boundedPeriod.startDate;
 						endDate = boundedPeriod.endDate;
 
-						let soloFlag = isSoloDoctor;
-						if (!soloFlag) {
-							const [orgRecord] = await tx
-								.select({ clinicMode: organizations.clinicMode })
-								.from(organizations)
-								.where(eq(organizations.id, orgId))
-								.limit(1);
-
-							if (
-								orgRecord?.clinicMode === "solo_doctor" ||
-								orgRecord?.clinicMode === "one_chair"
-							) {
-								soloFlag = true;
-							} else {
-								const chairsList = await tx
-									.select({ id: chairs.id })
-									.from(chairs)
-									.where(eq(chairs.organizationId, orgId))
-									.limit(2);
-
-								if (chairsList.length <= 1) {
-									soloFlag = true;
-								}
-							}
-						}
+						const soloFlag = isSoloDoctor
+							? true
+							: await resolveRebookingSoloDoctorMode(tx, orgId);
 
 					// 1. Загружаем уже зафиксированные правила из таблицы rebooking_conversion_rules
 					const rulesRows = await tx
@@ -580,21 +557,27 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					};
 				});
 
-			// Добавляем администраторов отдельной строкой
-			byStaff.push({
-				staffId: null,
-				staffName: "",
-				role: "administrator" as const,
-				specialty: "Регистратура / Колл-центр",
-				completedVisitsCount: 0,
-				doctorRebookingsCount: 0,
-				adminRebookingsCount: adminRebookingsCount,
-				rebookingCount: adminRebookingsCount,
-				conversionRate: adminConversionRate,
-				chairsideRetentionRate: 0,
-				retentionKpiStatus: "target_met" as const,
-				targetKpiPercent: 70,
-			});
+			// Добавляем администраторов отдельной строкой (только когда строка несёт реальную информацию,
+			// и без фантомного "target_met" при 0 записей / 0 завершённых визитов).
+			if (adminRebookingsCount > 0 || !isSoloDoctor) {
+				byStaff.push({
+					staffId: null,
+					staffName: "Администратор и ресепшен",
+					role: "administrator" as const,
+					specialty: "Регистратура / Колл-центр",
+					completedVisitsCount: 0,
+					doctorRebookingsCount: 0,
+					adminRebookingsCount: adminRebookingsCount,
+					rebookingCount: adminRebookingsCount,
+					conversionRate: adminConversionRate,
+					chairsideRetentionRate: 0,
+					retentionKpiStatus:
+						totalCompletedVisits > 0 && adminConversionRate >= 70
+							? ("target_met" as const)
+							: ("needs_improvement" as const),
+					targetKpiPercent: 70,
+				});
+			}
 
 			return {
 				success: true,
@@ -702,28 +685,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 
 				let isSoloDoctor = body.isSoloDoctor;
 				if (isSoloDoctor === undefined) {
-					const [orgRecord] = await tx
-						.select({ clinicMode: organizations.clinicMode })
-						.from(organizations)
-						.where(eq(organizations.id, orgId))
-						.limit(1);
-
-					if (
-						orgRecord?.clinicMode === "solo_doctor" ||
-						orgRecord?.clinicMode === "one_chair"
-					) {
-						isSoloDoctor = true;
-					} else {
-						const chairsList = await tx
-							.select({ id: chairs.id })
-							.from(chairs)
-							.where(eq(chairs.organizationId, orgId))
-							.limit(2);
-
-						if (chairsList.length <= 1) {
-							isSoloDoctor = true;
-						}
-					}
+					isSoloDoctor = await resolveRebookingSoloDoctorMode(tx, orgId);
 				}
 
 				let timeDeltaMinutes = body.timeDeltaMinutes;

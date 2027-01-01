@@ -1,9 +1,4 @@
-import {
-	kopecksToRubles,
-	SbpNotConfiguredError,
-	SbpQrEngine,
-	type SbpBankProvider,
-} from "@dental/shared";
+import { isDemoOrganizationId, kopecksToRubles, SbpNotConfiguredError, SbpQrEngine, type SbpBankProvider } from "@dental/shared";
 import { z } from "zod";
 import type { SystemClock } from "../../di/types.js";
 import { parseSafeHttpUrl } from "../../lib/publicOrigin.js";
@@ -218,9 +213,16 @@ export async function generateSbpDynamicQrAsyncService(
 			process.env.SBP_MERCHANT_ID?.trim() ||
 			cleanBankMemberId,
 	);
+	// В `sbpQrRouteHandlers.ts` `container.policies.allowUnconfiguredSbpQrFallback` приходит из DI
+	// (`!isProdEnv` в createApiContainer); в демо-режиме fallback допустим строго для демо-организации.
+	const isDemoOrg = isDemoOrganizationId(providerConfig.organizationId);
+	const demoBlockedForRealOrg = isDemoShowcaseMode() && !isDemoOrg;
 	const allowUnconfiguredFallback =
-		providerConfig.allowUnconfiguredFallback ??
-		(!explicitProductionModeActive() || isDemoShowcaseMode());
+		providerConfig.allowUnconfiguredFallback !== undefined
+			? providerConfig.allowUnconfiguredFallback
+			: demoBlockedForRealOrg
+				? false
+				: !explicitProductionModeActive() || (isDemoShowcaseMode() && isDemoOrg);
 	if (!allowUnconfiguredFallback && !hasConfiguredClinicSbp) {
 		throw new SbpNotConfiguredError(
 			"Платёжный шлюз СБП не настроен для клиники. Добавьте учётные данные эквайринга СБП в Vault.",

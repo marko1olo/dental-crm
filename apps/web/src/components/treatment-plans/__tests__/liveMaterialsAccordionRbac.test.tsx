@@ -4,8 +4,9 @@
  *
  * Проверяется:
  * 1. RBAC 8n (analytics.pnl): doctor (в многокресельной клинике), registrar, curator -> 0px в DOM.
- * 2. owner, accountant, head_doctor (и solo_doctor / one_chair) -> видят себестоимость, маржу,
+ * 2. owner, accountant, head_doctor (и solo_doctor) -> видят себестоимость, маржу,
  *    "Нет на складе", "Списание в минус разрешено".
+ *    Наёмный doctor в one_chair -> 0px в DOM (fail-closed паритет с ExecutiveDashboard и AnalyticsHeaderBar).
  * 3. Express-режим в StudioTiersAndStagesTab не светит себестоимость пациенту даже под owner.
  * 4. Адаптер инвентаря не подменяет отсутствующую цену на 0 ₽; serviceCode-этапы находят нормы.
  * 5. Копирайт-хвосты Roadmap R3: "Не хватает материалов" и "с учётом".
@@ -198,7 +199,8 @@ describe("Live materials accordion RBAC & helpers", () => {
 			);
 		}
 		assert.equal(canViewStageMaterialEconomics("doctor", "solo_doctor"), true);
-		assert.equal(canViewStageMaterialEconomics("doctor", "one_chair"), true);
+		assert.equal(canViewStageMaterialEconomics("doctor", "one_chair"), false);
+		assert.equal(canViewStageMaterialEconomics("owner", "one_chair"), true);
 		assert.equal(canViewStageMaterialEconomics("registrar", "solo_doctor"), false);
 		assert.equal(canViewStageMaterialEconomics("doctor", "small_clinic", true), true);
 		assert.equal(canViewStageMaterialEconomics("owner", "small_clinic", false), false);

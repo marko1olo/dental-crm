@@ -1,4 +1,5 @@
 import {
+	isDemoOrganizationId,
 	resolveValidIanaTimeZone,
 	type ClinicProfile,
 	ClinicScheduleDefaults,
@@ -12,7 +13,6 @@ import {
 } from "@dental/shared";
 import type { DomainState } from "../../../types/domainState.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
-import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
 	normalizeDenteTelegramVisualCardUrls,
 	normalizeExistingDenteTelegramVisualCardUrls,
@@ -87,25 +87,16 @@ const DEMO_CLINIC_PROFILE: ClinicProfile = {
 };
 
 export function getDefaultClinicProfile(
-	includeDemo: boolean = isDemoShowcaseMode(),
+	includeDemo: boolean = false,
+	organizationId?: string | null,
 ): ClinicProfile {
-	return includeDemo ? DEMO_CLINIC_PROFILE : EMPTY_CLINIC_PROFILE;
+	if (includeDemo && (organizationId === undefined || isDemoOrganizationId(organizationId))) {
+		return DEMO_CLINIC_PROFILE;
+	}
+	return EMPTY_CLINIC_PROFILE;
 }
 
-export const defaultClinicProfile: ClinicProfile = new Proxy(EMPTY_CLINIC_PROFILE, {
-	get(_target, prop) {
-		return Reflect.get(getDefaultClinicProfile(), prop);
-	},
-	has(_target, prop) {
-		return Reflect.has(getDefaultClinicProfile(), prop);
-	},
-	ownKeys() {
-		return Reflect.ownKeys(getDefaultClinicProfile());
-	},
-	getOwnPropertyDescriptor(_target, prop) {
-		return Reflect.getOwnPropertyDescriptor(getDefaultClinicProfile(), prop);
-	},
-});
+export const defaultClinicProfile: ClinicProfile = EMPTY_CLINIC_PROFILE;
 
 export const denteTelegramBotSettings: DenteTelegramBotSettings = {
 	version: 1,

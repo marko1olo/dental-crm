@@ -264,7 +264,7 @@ describe("ManagerialPnlDashboardModal Behavioral & Decomposition Suite", () => {
 		assert.equal(canAccessManagerialPnl("head_doctor", "standard"), true);
 		assert.equal(canAccessManagerialPnl("accountant", "standard"), true);
 		assert.equal(canAccessManagerialPnl("doctor", "solo_doctor"), true);
-		assert.equal(canAccessManagerialPnl("doctor", "one_chair"), true);
+		assert.equal(canAccessManagerialPnl("doctor", "one_chair"), false);
 		assert.equal(canAccessManagerialPnl("doctor", "standard"), false);
 		assert.equal(canAccessManagerialPnl("registrar", "standard"), false);
 		assert.equal(canAccessManagerialPnl("administrator", "standard"), false);

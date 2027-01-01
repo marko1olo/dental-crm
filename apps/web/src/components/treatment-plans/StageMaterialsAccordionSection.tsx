@@ -4,7 +4,7 @@
  *
  * Мандат 8n: использует единый SSOT canAccessManagerialPnl (analytics.pnl).
  * doctor (в многокресельной клинике), registrar, curator -> 0px в DOM и 0 сетевых запросов склада.
- * owner, manager, accountant, head_doctor (и solo_doctor / one_chair) -> живая себестоимость и остатки.
+ * owner, manager, accountant, head_doctor (и solo_doctor) -> живая себестоимость и остатки.
  * Мандат 8v/8aa: тихое списание в минус без блокировки приёма; 0px шума, если по этапу нет норм расхода.
  */
 

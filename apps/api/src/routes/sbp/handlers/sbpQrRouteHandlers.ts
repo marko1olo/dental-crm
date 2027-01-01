@@ -1,6 +1,7 @@
 import {
 	computePayloadHash,
 	generateSbpDynamicQrSchema,
+	isDemoOrganizationId,
 	SbpNotConfiguredError,
 	type SbpBankProvider,
 } from "@dental/shared";
@@ -18,6 +19,7 @@ import {
 } from "../../../db/schema.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { isLockStale } from "../../../plugins/idempotencyModules/idempotencyStorageEngine.js";
+import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { resolveOperationalVaultSecret } from "../../../services/settings/clinicSecretVaultService.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
@@ -424,13 +426,18 @@ export async function handleGenerateQr(
 
 	let result;
 	try {
+		const isDemoOrg = isDemoOrganizationId(orgId);
+		const demoBlockedForRealOrg = isDemoShowcaseMode() && !isDemoOrg;
 		result = await generateSbpDynamicQrAsyncService(parsed.data, {
 			...preflight.providerConfig,
 			organizationId: orgId,
 			idempotencyKey,
 			allowUnconfiguredFallback:
-				deps?.allowUnconfiguredFallback ??
-				container?.policies.allowUnconfiguredSbpQrFallback,
+				deps?.allowUnconfiguredFallback !== undefined
+					? deps.allowUnconfiguredFallback
+					: demoBlockedForRealOrg
+						? false
+						: container?.policies.allowUnconfiguredSbpQrFallback,
 			clock: deps?.clock ?? container?.clock,
 		});
 	} catch (err: unknown) {

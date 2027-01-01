@@ -34,7 +34,7 @@ export function resolveAnalyticsHeaderVisibility(params: {
 	const showBranches = !isSoloDoctor && params.hasMultipleChairs;
 	const showPnl =
 		canViewFinancialReports(params.selectedWorkspaceRole) ||
-		(params.selectedWorkspaceRole === "doctor" && (isSoloDoctor || params.clinicMode === "one_chair"));
+		(params.selectedWorkspaceRole === "doctor" && isSoloDoctor);
 	return { isSoloDoctor, showCurators, showMarketing, showBranches, showPnl };
 }
 
