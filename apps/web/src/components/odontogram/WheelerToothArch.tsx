@@ -330,13 +330,15 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 									: "!bg-[var(--paper-soft)] !text-[var(--ink-muted)] hover:!text-[var(--ink)]"
 							}`}
 						>
-							<span
-								className={`inline-block align-middle w-1.5 h-1.5 rounded-full shrink-0 ${
-									effectiveShowGingivalMargin ? "bg-[var(--primary)]" : "bg-[var(--ink-muted)]/40"
-								}`}
-								aria-hidden="true"
-							/>
-							<span>Десна</span>
+							<span className="inline-flex items-center gap-1.5">
+								<span
+									className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${
+										effectiveShowGingivalMargin ? "bg-[var(--primary)]" : "bg-[var(--ink-muted)]/40"
+									}`}
+									aria-hidden="true"
+								/>
+								<span>Десна</span>
+							</span>
 						</DenteButton>
 					</div>
 				)}

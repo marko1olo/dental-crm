@@ -52,7 +52,7 @@ export const UNMEASURED_OHI_S_STATE: UnmeasuredOhiSState = {
 	debris: null,
 	calculus: null,
 	label: "Не измерено",
-	statusDescription: "Оцените налёт и камень на индексных зубах или нажмите «Норма (0.0)».",
+	statusDescription: "Оцените налёт и камень на индексных зубах или нажмите «Отметить норму».",
 	colorHex: "var(--muted)",
 	badgeClass: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]",
 	ratingText: "OHI-S: не измерено",
@@ -496,7 +496,7 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 		idempotencyKey: params.warehouseIdempotencyKey,
 	}).then((warehouseResult) => {
 		if (warehouseResult.status !== "failed") {
-			showToast("✓ Протокол гигиены записан в карту приёма и кассу", "success", 3500);
+			showToast("Протокол гигиены записан в карту приёма и кассу", "success", 3500);
 			return { ok: true, warehouseStatus: warehouseResult.status };
 		}
 		return { ok: false, warehouseStatus: "failed" };

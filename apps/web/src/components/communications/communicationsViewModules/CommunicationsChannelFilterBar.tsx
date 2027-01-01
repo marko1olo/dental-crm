@@ -10,7 +10,7 @@ const SECTIONS: { id: CommunicationActiveSection; label: string; icon: LucideIco
 	{ id: "omnichannel", label: "Диалоги", icon: MessageSquare, testId: "communications-tab-omnichannel", title: "Диалоги и мессенджеры с пациентами" },
 	{ id: "autopilot", label: "Автопилот", icon: Zap, testId: "communications-tab-autopilot", title: "Автопилот возврата и записи пациентов" },
 	{ id: "notifications", label: "Уведомления", icon: Bell, testId: "communications-tab-notifications", title: "Пропущенные звонки, отмены и уведомления" },
-	{ id: "staff_chat", label: "Интерком", icon: Radio, testId: "communications-tab-staff-chat", title: "Внутренний чат клиники и интерком" },
+	{ id: "staff_chat", label: "Чат клиники", icon: Radio, testId: "communications-tab-staff-chat", title: "Внутренний чат команды клиники" },
 ];
 
 export function CommunicationsChannelFilterBar({

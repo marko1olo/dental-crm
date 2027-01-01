@@ -43,14 +43,14 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 				<div className="relative flex-1 min-w-0">
 					<div
 						ref={scrollContainerRef}
-						className="w-full overflow-x-auto no-scrollbar pr-6"
+						className="w-full overflow-x-auto no-scrollbar snap-x snap-proximity scroll-px-2"
 					>
 						<DenteSegmented<ActiveSection>
 						size="sm"
 						value={activeSection}
 						onChange={setActiveSection}
 						ariaLabel="Разделы коммуникаций"
-						className="w-max min-w-full flex-nowrap [&_[role=tab]]:whitespace-nowrap [&_[role=tab]]:shrink-0 [&_[role=tab]]:px-3 [&_[role=tab]]:min-h-[44px] [&_[role=tab]]:text-xs [&_[role=tab]]:gap-1"
+						className="w-max min-w-full flex-nowrap gap-0.5 [&_[role=tab]]:whitespace-nowrap [&_[role=tab]]:shrink-0 [&_[role=tab]]:snap-start [&_[role=tab]]:px-2 [&_[role=tab]]:min-h-[44px] [&_[role=tab]]:h-11 [&_[role=tab]]:text-xs [&_[role=tab]]:gap-1"
 						options={[
 							{
 								value: "tasks",
@@ -76,7 +76,8 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 							},
 							{
 								value: "staff_chat",
-								label: "Интерком",
+								label: "Чат клиники",
+								shortLabel: "Чаты",
 								testId: "tab-mobile-staff-chat",
 							},
 							{
@@ -88,10 +89,6 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 						]}
 					/>
 					</div>
-					<div
-						aria-hidden="true"
-						className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--paper)] to-transparent"
-					/>
 				</div>
 
 				{hasActions && (

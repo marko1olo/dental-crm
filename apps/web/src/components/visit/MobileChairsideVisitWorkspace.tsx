@@ -84,6 +84,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
   const smartMicNode =
     ws.currentStep !== "checkout" ? (
       <ChairsideSmartMicrophone
+        currentStep={ws.currentStep}
         isRecording={ws.isRecording}
         onToggleRecording={ws.toggleVoiceRecording}
         onAppendPhrase={ws.appendQuickPhrase}
@@ -102,7 +103,7 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
         handlePrintForm043uFast={onPrintMedicalCard}
         handleOpenPrescription={handleOpenPrescription}
         handleOpenLabOrder={handleOpenLabOrder} onOpenWarrantyModal={onOpenWarrantyModal}
-        onOpenDiarySheet={() => ws.setIsDiarySheetOpen(true)} onClose={onClose}
+        onOpenDiarySheet={() => ws.setIsDiarySheetOpen(true)} onClose={undefined}
         onPrevStep={ws.handlePrevStep} testId={testId}
       />
 

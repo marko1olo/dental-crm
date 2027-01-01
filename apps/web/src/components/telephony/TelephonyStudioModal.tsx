@@ -246,10 +246,12 @@ export interface TelephonySoftphoneDialpadProps {
 	dialedNumber: string;
 	onDigitClick: (digit: string) => void;
 	onBackspace: () => void;
+	onDialCall?: (() => void) | undefined;
+	isPrimaryAction?: boolean | undefined;
 }
 
 export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps> = ({
-	dialedNumber, onDigitClick, onBackspace,
+	dialedNumber, onDigitClick, onBackspace, onDialCall, isPrimaryAction = false,
 }) => {
 	const handlePress = useCallback((digit: string) => {
 		playSafeWebAudioTone(600, 100);
@@ -257,31 +259,55 @@ export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps>
 	}, [onDigitClick]);
 
 	return (
-		<div className="bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl p-2.5 sm:p-3 shadow-xs">
-			<div className="flex items-center justify-between mb-2 px-1">
-				<span className="text-xs font-semibold text-[var(--ink-muted)]">Быстрый набор</span>
-				<div className="flex items-center gap-2">
+		<div className="bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl p-3 sm:p-4 shadow-xs">
+			<div className="max-w-[320px] mx-auto space-y-3">
+				<div className="w-full max-w-[320px] mx-auto space-y-3">
+					<div className="flex items-center justify-between gap-2">
+						<span className="text-xs font-semibold text-[var(--ink-muted)]">Быстрый набор</span>
+						{dialedNumber && (
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								type="button"
+								onClick={onBackspace}
+								aria-label="Стереть последнюю цифру"
+								leftIcon={<Delete className="w-4 h-4" />}
+								className="h-7 w-7 px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+							/>
+						)}
+					</div>
 					<DenteInput
 						type="text"
 						readOnly
 						value={dialedNumber ? formatPhoneRu(dialedNumber) : ""}
-						placeholder="Например: +7 999 123-45-67"
+						placeholder="Введите номер телефона"
 						data-testid="telephony-dialed-display"
-						containerClassName="w-44 shrink-0"
-						className="text-right font-mono font-semibold bg-transparent border-transparent shadow-none"
+						containerClassName="w-full"
+						className="text-center font-mono text-base font-semibold tabular-nums bg-[var(--paper)]"
 					/>
-					{dialedNumber && (
-						<DenteButton variant="ghost" size="sm" type="button" onClick={onBackspace} aria-label="Стереть" leftIcon={<Delete className="w-4 h-4" />} className="h-7 w-7 px-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] text-[var(--ink-muted)] hover:text-[var(--ink)]" />
-					)}
 				</div>
-			</div>
-			<div className="grid grid-cols-3 gap-1.5 max-w-[280px] mx-auto">
-				{DIALPAD_KEYS.map((keyDef) => (
-					<DenteButton key={keyDef.digit} variant="secondary" size="md" multiline type="button" onClick={() => handlePress(keyDef.digit)} data-testid={`dialpad-key-${keyDef.digit}`} className="dnt-telephony-dialpad-btn flex-col">
-						<span className="dnt-telephony-dialpad-digit">{keyDef.digit}</span>
-						{keyDef.sub && <span className="dnt-telephony-dialpad-sub">{keyDef.sub}</span>}
+				<div className="grid grid-cols-3 gap-1.5">
+					{DIALPAD_KEYS.map((keyDef) => (
+						<DenteButton key={keyDef.digit} variant="secondary" size="md" multiline type="button" onClick={() => handlePress(keyDef.digit)} data-testid={`dialpad-key-${keyDef.digit}`} className="dnt-telephony-dialpad-btn flex-col">
+							<span className="dnt-telephony-dialpad-digit">{keyDef.digit}</span>
+							{keyDef.sub && <span className="dnt-telephony-dialpad-sub">{keyDef.sub}</span>}
+						</DenteButton>
+					))}
+				</div>
+				{onDialCall && (
+					<DenteButton
+						variant={isPrimaryAction ? "primary" : "secondary"}
+						size="md"
+						type="button"
+						fullWidth
+						onClick={onDialCall}
+						data-testid="telephony-dialpad-call-btn"
+						leftIcon={<PhoneCall className="w-4 h-4 shrink-0" />}
+						className={isPrimaryAction ? "dnt-telephony-primary-cta font-semibold" : "font-semibold max-md:min-h-[44px]"}
+					>
+						{dialedNumber.trim() ? `Позвонить на ${formatPhoneRu(dialedNumber)}` : "Позвонить"}
 					</DenteButton>
-				))}
+				)}
 			</div>
 		</div>
 	);
@@ -398,14 +424,16 @@ export interface TelephonyStudioFooterProps {
 	hasDialed: boolean;
 	dialedNumber: string;
 	isNoteSaved: boolean;
+	hasSelectedCall?: boolean | undefined;
 	inModalFooter?: boolean | undefined;
 	onBookAction: () => void;
 	onPrimaryAction: () => void;
 }
 
 export const TelephonyStudioFooter: React.FC<TelephonyStudioFooterProps> = ({
-	hasDialed, dialedNumber, isNoteSaved, inModalFooter = false, onBookAction, onPrimaryAction,
+	hasDialed, dialedNumber, isNoteSaved, hasSelectedCall = true, inModalFooter = false, onBookAction, onPrimaryAction,
 }) => {
+	const showPrimaryAction = hasDialed || hasSelectedCall;
 	const primaryCtaLabel = hasDialed
 		? `Позвонить на ${formatPhoneRu(dialedNumber)}`
 		: isNoteSaved ? "Заметка сохранена" : "Сохранить заметку звонка";
@@ -423,17 +451,19 @@ export const TelephonyStudioFooter: React.FC<TelephonyStudioFooterProps> = ({
 			>
 				Записать на приём
 			</DenteButton>
-			<DenteButton
-				variant="primary"
-				size="md"
-				type="button"
-				onClick={onPrimaryAction}
-				data-testid="telephony-primary-cta-btn"
-				leftIcon={hasDialed ? <PhoneCall className="w-4 h-4" /> : isNoteSaved ? <Check className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
-				className="dnt-telephony-primary-cta w-full sm:w-auto font-bold"
-			>
-				{primaryCtaLabel}
-			</DenteButton>
+			{showPrimaryAction && (
+				<DenteButton
+					variant="primary"
+					size="md"
+					type="button"
+					onClick={onPrimaryAction}
+					data-testid="telephony-primary-cta-btn"
+					leftIcon={hasDialed ? <PhoneCall className="w-4 h-4" /> : isNoteSaved ? <Check className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
+					className="dnt-telephony-primary-cta w-full sm:w-auto font-bold"
+				>
+					{primaryCtaLabel}
+				</DenteButton>
+			)}
 		</>
 	);
 
@@ -576,11 +606,10 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 	}, [selectedCall, onOpenPatientCard, onClose]);
 
 	const handleBookAction = useCallback(() => {
-		if (!selectedCall) return;
 		useScheduleStore.getState().setPendingStageBooking({
-			patientId: selectedCall.patientId || null,
-			patientName: selectedCall.callerName || "",
-			patientPhone: selectedCall.phone || "",
+			patientId: selectedCall?.patientId || null,
+			patientName: selectedCall?.callerName || "",
+			patientPhone: selectedCall?.phone || dialedNumber.trim() || "",
 			startsAt: new Date().toISOString(),
 			reason: "Запись по звонку из студии телефонии",
 		});
@@ -588,11 +617,22 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 			useAppStore.getState().setCurrentView("schedule");
 		}
 		useUiSurfaceStore.getState().openDrawer("quick_booking");
-		if (onBookAppointment && selectedCall.patientId) {
+		if (onBookAppointment && selectedCall?.patientId) {
 			onBookAppointment(selectedCall.patientId, selectedCall.phone, selectedCall.callerName);
 		}
 		onClose();
-	}, [selectedCall, onBookAppointment, onClose]);
+	}, [selectedCall, dialedNumber, onBookAppointment, onClose]);
+
+	const handleDialNumber = useCallback(() => {
+		playSafeWebAudioTone(880, 160);
+		void initiateOutboundCall({
+			phone: dialedNumber,
+			patientName: selectedCall?.callerName,
+			patientId: selectedCall?.patientId,
+		}).then((started) => {
+			if (started) onClose();
+		});
+	}, [dialedNumber, selectedCall, onClose]);
 
 	const handleCallPatient = useCallback(() => {
 		if (!selectedCall) return;
@@ -697,6 +737,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 					hasDialed={hasDialed}
 					dialedNumber={dialedNumber}
 					isNoteSaved={isNoteSaved}
+					hasSelectedCall={Boolean(selectedCall)}
 					inModalFooter
 					onBookAction={handleBookAction}
 					onPrimaryAction={handlePrimaryAction}
@@ -711,9 +752,15 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 					activeFilter={activeFilter} onFilterChange={setActiveFilter} activeMobileTab={activeMobileTab}
 				/>
 				<div className={`dnt-telephony-details-pane ${activeMobileTab === "dialer" ? "" : "is-mobile-hidden"}`}>
-					<div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-2.5 space-y-2">
+					<div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-2.5 space-y-2.5">
 						<TelephonyCallHistoryList selectedCall={selectedCall} callNote={callNote} onCallNoteChange={setCallNote} onOpenCard={handleOpenCard} onCallPatient={handleCallPatient} />
-						<TelephonySoftphoneDialpad dialedNumber={dialedNumber} onDigitClick={handleDigitClick} onBackspace={handleBackspace} />
+						<TelephonySoftphoneDialpad
+							dialedNumber={dialedNumber}
+							onDigitClick={handleDigitClick}
+							onBackspace={handleBackspace}
+							onDialCall={handleDialNumber}
+							isPrimaryAction={!selectedCall && !hasDialed}
+						/>
 					</div>
 				</div>
 			</div>

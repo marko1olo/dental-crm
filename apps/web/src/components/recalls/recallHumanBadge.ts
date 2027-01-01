@@ -35,13 +35,13 @@ export function formatHumanRecallBadge(params: {
 	readonly referenceDate?: (Date | string) | undefined;
 }): HumanRecallBadgeInfo {
 	if (params.status === "completed" || params.urgencyStatus === "completed") {
-		return { badgeText: "Визит завершен", badgeClass: "completed", badgeTitle: "Контрольный осмотр успешно проведен" };
+		return { badgeText: "Визит завершён", badgeClass: "completed", badgeTitle: "Контрольный осмотр проведён" };
 	}
 	if (params.status === "scheduled") {
-		return { badgeText: "Записан на прием", badgeClass: "scheduled", badgeTitle: "Пациент записан в расписание клиники" };
+		return { badgeText: "Записан на приём", badgeClass: "scheduled", badgeTitle: "Пациент записан в расписание клиники" };
 	}
 	if (params.urgencyStatus === "due_now") {
-		return { badgeText: "Срок подошел", badgeClass: "due_now", badgeTitle: `Плановый срок осмотра наступил (${params.dueDate})` };
+		return { badgeText: "Срок подошёл", badgeClass: "due_now", badgeTitle: `Плановый срок осмотра наступил (${params.dueDate})` };
 	}
 	if (params.urgencyStatus === "overdue_30" || params.urgencyStatus === "overdue_90") {
 		const overdueDays = Math.max(1, params.daysOverdue);

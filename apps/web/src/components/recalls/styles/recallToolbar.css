@@ -17,10 +17,17 @@
 	gap: 10px;
 	flex-wrap: wrap;
 }
+.recall-filters-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: nowrap;
+	padding: 0;
+}
 .recall-search-input-wrap {
 	position: relative;
-	flex: 1;
-	min-width: 220px;
+	flex: 1 1 0%;
+	min-width: 180px;
 }
 .recall-search-input-wrap .recall-search-input {
 	width: 100%;
@@ -62,21 +69,22 @@
 .recall-status-chips {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 6px;
 	overflow-x: auto;
-	padding-bottom: 2px;
+	padding-bottom: 0;
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
 }
 .recall-status-chips::-webkit-scrollbar { display: none; }
 .recall-chip {
-	min-height: 32px;
-	padding: 4px 12px;
+	min-height: 28px;
+	height: 28px;
+	padding: 2px 10px;
 	border-radius: 9999px;
 	border: 1px solid var(--rm-border);
 	background: var(--rm-bg);
 	color: var(--rm-text-muted);
-	font-size: 0.8125rem;
+	font-size: 0.75rem;
 	font-weight: 600;
 	display: inline-flex;
 	align-items: center;
@@ -84,14 +92,17 @@
 	cursor: pointer;
 	white-space: nowrap;
 	flex-shrink: 0;
-	transition: all 0.15s ease;
+	box-shadow: none;
+	transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 	touch-action: manipulation;
 }
 .recall-chip:hover { background: var(--rm-surface-hover); color: var(--rm-text-main); }
 .recall-chip.active {
-	background: var(--primary-soft, rgba(13, 148, 136, 0.14));
-	border-color: var(--primary);
+	background: var(--primary-soft);
+	border: 1px solid var(--primary);
 	color: var(--rm-text-main);
+	outline: none;
+	box-shadow: none;
 }
 .recall-chip-count {
 	font-size: 0.75rem;
@@ -107,13 +118,14 @@
 @media (max-width: 768px) {
 	.recall-toolbar { padding: 8px 12px; gap: 8px; }
 	.recall-toolbar-top { gap: 6px; }
-	.recall-search-input-wrap { min-width: 100%; }
+	.recall-filters-row { flex-direction: column; align-items: stretch; gap: 8px; }
+	.recall-search-input-wrap { min-width: 0; width: 100%; }
 	.recall-search-input-wrap .recall-search-input,
 	.recall-filter-select,
 	.recall-cycle-select { min-height: 44px; height: 44px; }
-	.recall-status-chips { flex-wrap: wrap; overflow-x: visible; }
+	.recall-status-chips { flex-wrap: nowrap; overflow-x: auto; gap: 8px; scroll-snap-type: x proximity; }
 }
 @media (max-width: 768px) {
 	.recall-chip,
-	.recall-cycle-chip { min-height: 44px; }
+	.recall-cycle-chip { min-height: 44px; height: 44px; }
 }

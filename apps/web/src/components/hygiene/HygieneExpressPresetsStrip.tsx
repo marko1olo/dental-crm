@@ -127,9 +127,9 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 					>
 						<div className="flex items-center gap-1">
 							<AlertTriangle size={14} className="text-[var(--warn-fg)] shrink-0" />
-							<span>Удовл.</span>
+							<span>Удовлетворительно</span>
 						</div>
-						<span className="text-[11px] font-mono text-[var(--muted)] shrink-0">1.8</span>
+						<span className="text-[11px] font-mono text-[var(--muted)] shrink-0">1,8</span>
 					</DenteButton>
 
 					{/* 4. Неудовлетворительная (OHI-S = 3.2) */}
@@ -144,9 +144,9 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 					>
 						<div className="flex items-center gap-1">
 							<ShieldAlert size={14} className="text-[var(--danger)] shrink-0" />
-							<span>Неудовл.</span>
+							<span>Плохая</span>
 						</div>
-						<span className="text-[11px] font-mono font-bold text-[var(--danger)] shrink-0">3.2</span>
+						<span className="text-[11px] font-mono font-bold text-[var(--danger)] shrink-0">3,2</span>
 					</DenteButton>
 				</div>
 

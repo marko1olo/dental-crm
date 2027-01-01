@@ -134,7 +134,6 @@
 	width: 100%;
 	display: flex;
 	flex-direction: column;
-	border-right: 1px solid var(--line, #e2e8f0);
 	min-height: 0;
 	background-color: var(--paper, #f8fafc);
 }
@@ -142,6 +141,7 @@
 @media (min-width: 640px) {
 	.dnt-telephony-journal-pane {
 		width: 48%;
+		border-right: 1px solid var(--line, #e2e8f0);
 		display: flex !important;
 	}
 }

@@ -547,18 +547,6 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						<span className="text-xs font-medium text-[var(--ink-muted)]">
 							Быстрые статусы:
 						</span>
-						{compact && activeCategory === "all" && (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => setShowAllQuickStamps((prev) => !prev)}
-								className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11 max-md:px-3"
-								data-testid="toggle-all-quick-stamps-btn"
-							>
-								<span>{showAllQuickStamps ? "Свернуть" : `Ещё (+${STAMP_OPTIONS.length - CORE_QUICK_STAMP_STATES.size})`}</span>
-							</DenteButton>
-						)}
 					</div>
 				)}
 			</div>
@@ -584,13 +572,14 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							variant="secondary"
 							size="sm"
 							data-testid="odontogram-all-defects-trigger"
+							data-defect-count={catalogDefects.length}
 							aria-expanded={isCatalogOpen}
 							onClick={() => setIsCatalogOpen((prev) => !prev)}
 							className="max-md:!min-h-[44px] max-md:!h-11"
 							rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							title="Полный клинический классификатор дефектов зубного ряда"
 						>
-							<span>Классификатор ({catalogDefects.length})</span>
+							<span>Диагнозы и услуги</span>
 						</DenteButton>
 
 						{isCatalogOpen && (() => {
@@ -884,16 +873,16 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						</div>
 					);
 				})}
-				{compact && activeCategory === "all" && showAllQuickStamps && (
+				{compact && activeCategory === "all" && (
 					<DenteButton
 						type="button"
-						variant="ghost"
+						variant={showAllQuickStamps ? "ghost" : "secondary"}
 						size="sm"
 						onClick={() => setShowAllQuickStamps((prev) => !prev)}
-						className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
+						className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11 max-md:px-3"
 						data-testid="toggle-all-quick-stamps-btn"
 					>
-						<span>Свернуть</span>
+						<span>{showAllQuickStamps ? "Свернуть" : `Ещё (+${STAMP_OPTIONS.length - CORE_QUICK_STAMP_STATES.size})`}</span>
 					</DenteButton>
 				)}
 			</div>

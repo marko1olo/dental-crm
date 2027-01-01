@@ -35,7 +35,7 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 		assert.equal(html.includes("SIP АТС подключена"), false);
 		assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
 		assert.ok(html.includes('data-testid="telephony-search-input"'));
-		assert.ok(html.includes('data-testid="telephony-primary-cta-btn"'));
+		assert.ok(html.includes('data-testid="telephony-dialpad-call-btn"'));
 		assert.ok(html.includes('data-testid="telephony-secondary-book-btn"'));
 	});
 
@@ -51,18 +51,22 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 		assert.strictEqual(hasDisabledButtonAttr(html), false);
 	});
 
-	it("MANDATE 8am (Single CTA Law): Exactly ONE primary CTA button with var(--teal) styling", () => {
-		const html = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
+	it("MANDATE 8am (Single CTA Law): Exactly ONE primary CTA button without hanging note CTA on empty journal", () => {
+		const emptyHtml = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
+		assert.equal(emptyHtml.includes("Сохранить заметку звонка"), false, "Empty journal must NOT show hanging note save CTA");
+		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-call-btn"'), "Dialpad must provide real Позвонить button");
+		assert.ok(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'));
+		assert.ok(emptyHtml.includes("Записать на приём"));
 
-		// Primary CTA button must exist and contain note save label
-		assert.ok(html.includes('data-testid="telephony-primary-cta-btn"'));
-		assert.ok(html.includes("Сохранить заметку звонка"));
-		assert.ok(html.includes("dnt-telephony-primary-cta"));
-
-		// Secondary action button is neutral secondary
-		assert.ok(html.includes('data-testid="telephony-secondary-book-btn"'));
-		assert.ok(html.includes("Записать на приём"));
-		assert.ok(html.includes("dnt-telephony-secondary-btn"));
+		setRuntimeDemoMode(true);
+		try {
+			const populatedHtml = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
+			assert.ok(populatedHtml.includes('data-testid="telephony-primary-cta-btn"'));
+			assert.ok(populatedHtml.includes("Сохранить заметку звонка"));
+			assert.ok(populatedHtml.includes("dnt-telephony-primary-cta"));
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("MANDATE 8x (Domain Purity): Zero raw bureaucratic codes (043/у, 804н, 54-ФЗ) in telephony studio", () => {

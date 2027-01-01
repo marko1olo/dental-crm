@@ -68,9 +68,6 @@ export const RecallHubHeader: React.FC<RecallHubHeaderProps> = ({
 						<h2 id="recalls-hub-title" className="recall-header-title">
 							Плановые профосмотры и профгигиена
 						</h2>
-						<p className="recall-header-subtitle">
-							Плановые осмотры, профессиональная гигиена и контроль лечения
-						</p>
 					</div>
 				</div>
 			</div>

@@ -590,7 +590,7 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 					handleQuickTriggerState={() => {}}
 				/>,
 			);
-			assert.ok(paletteHtml.includes("Классификатор"));
+			assert.ok(paletteHtml.includes("Диагнозы и услуги"));
 			assert.strictEqual(paletteHtml.includes("Классификатор (91)"), false);
 			const stampButtons = [...paletteHtml.matchAll(/<button[^>]*odontogram-stamp-tool-btn[\s\S]*?<\/button>/g)];
 			assert.ok(stampButtons.length >= 7, "Stamp palette must render clinical stamp buttons");

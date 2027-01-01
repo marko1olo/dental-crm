@@ -23,6 +23,8 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 	const visibleDialogs = filteredDialogs.slice(0, visibleLimit);
 	const remainingCount = Math.max(0, filteredDialogs.length - visibleDialogs.length);
 
+	const showChannelFilters = filteredDialogs.length > 0 || Boolean(searchQuery) || channelFilter !== "all";
+
 	return (
 		<>
 			{isSearchOpen && (
@@ -39,37 +41,39 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 				</div>
 			)}
 
-			<div className="mobile-channels-filter-strip" role="group" aria-label="Фильтр каналов">
-				{(["all", "whatsapp", "telegram", "sms"] as const).map((ch) => {
-					const isActive = channelFilter === ch;
-					const label =
-						ch === "all"
-							? "Все"
-							: ch === "whatsapp"
-								? "WhatsApp"
-								: ch === "telegram"
-									? "Telegram"
-									: "SMS";
-					return (
-						<DenteButton
-							key={ch}
-							type="button"
-							variant="secondary"
-							size="sm"
-							role="tab"
-							aria-selected={isActive}
-							className={`rounded-full shrink-0 border ${
-								isActive
-									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold shadow-xs"
-									: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-							}`}
-							onClick={() => setChannelFilter(ch)}
-						>
-							{label}
-						</DenteButton>
-					);
-				})}
-			</div>
+			{showChannelFilters && (
+				<div className="mobile-channels-filter-strip" role="group" aria-label="Фильтр каналов">
+					{(["all", "whatsapp", "telegram", "sms"] as const).map((ch) => {
+						const isActive = channelFilter === ch;
+						const label =
+							ch === "all"
+								? "Все"
+								: ch === "whatsapp"
+									? "WhatsApp"
+									: ch === "telegram"
+										? "Telegram"
+										: "SMS";
+						return (
+							<DenteButton
+								key={ch}
+								type="button"
+								variant="secondary"
+								size="md"
+								role="tab"
+								aria-selected={isActive}
+								className={`rounded-full shrink-0 border max-md:min-h-[44px] max-md:h-11 px-3.5 ${
+									isActive
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold shadow-xs"
+										: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+								}`}
+								onClick={() => setChannelFilter(ch)}
+							>
+								{label}
+							</DenteButton>
+						);
+					})}
+				</div>
+			)}
 
 			<main className="mobile-dialogs-container">
 				{filteredDialogs.length > 0 ? (

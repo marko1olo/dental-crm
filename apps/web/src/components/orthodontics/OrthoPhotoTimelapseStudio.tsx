@@ -73,7 +73,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 				}
 				clientLogger.warn("[OrthoPhotoTimelapseStudio] Failed to load timelapse history", err);
 				setHistoryError(
-					err instanceof Error ? err.message : "Не удалось загрузить историю таймлапсов.",
+					err instanceof Error ? err.message : "Не удалось загрузить историю подборок динамики.",
 				);
 			}
 		},
@@ -101,7 +101,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 					return;
 				}
 				setStatusMessage("Коллаж динамики «До и После» подготовлен с защитой приватности");
-				showToast("Таймлапс лечения сформирован", "success");
+				showToast("Динамика лечения сформирована", "success");
 				return;
 			}
 
@@ -115,15 +115,15 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 				frameIds: ["baseline-step-1", "current-step"],
 				exportFormat: "collage_png",
 			});
-			setStatusMessage("Таймлапс сохранён в карточке пациента");
+			setStatusMessage("Подборка динамики сохранена в карточке пациента");
 			void loadSavedTimelapses();
-			showToast("Таймлапс сформирован и сохранён в карте", "success");
+			showToast("Динамика сформирована и сохранена в карте", "success");
 		} catch (err) {
 			clientLogger.warn("[OrthoPhotoTimelapseStudio] Export failed", err);
 			const errMsg =
 				err instanceof Error && err.message
 					? err.message
-					: "Не удалось сформировать таймлапс";
+					: "Не удалось сформировать динамику";
 			setErrorMessage(errMsg);
 		} finally {
 			setExporting(false);
@@ -154,7 +154,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 					<Film className="w-4 h-4 text-[var(--primary-text)]" />
 					<div>
 						<h4 className="text-sm font-semibold text-[var(--ink)]">
-							Фото-таймлапс динамики лечения
+							Динамика лечения по фото
 						</h4>
 						<p className="text-xs text-[var(--ink-muted)]">
 							Серия снимков по этапам лечения с выбором кадрирования и доступа
@@ -323,7 +323,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 						step={1}
 						value={activeMilestoneIdx}
 						onChange={setActiveMilestoneIdx}
-						ariaLabel="Этап таймлапса лечения"
+						ariaLabel="Этап динамики лечения"
 						showValueBadge={false}
 					/>
 				</div>
@@ -375,7 +375,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 					className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-2.5 space-y-1.5 text-xs"
 				>
 					<div className="font-semibold text-[var(--ink)]">
-						Сохранённые таймлапсы ({savedExports.length})
+						Сохранённые подборки динамики ({savedExports.length})
 					</div>
 					<ul className="m-0 p-0 list-none space-y-1">
 						{savedExports.slice(0, 5).map((item) => (
@@ -407,7 +407,7 @@ export const OrthoPhotoTimelapseStudio: React.FC<OrthoPhotoTimelapseStudioProps>
 						leftIcon={<Film className="w-4 h-4" />}
 						className="w-full sm:w-auto max-md:min-h-[44px]"
 					>
-						Сформировать таймлапс
+						Сформировать динамику
 					</DenteButton>
 				</div>
 			) : null}

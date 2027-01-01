@@ -7,6 +7,7 @@
  */
 
 import React from "react";
+import { Check } from "lucide-react";
 import { CANONICAL_OHI_S_TEETH } from "./hygieneCatalogData";
 import { DenteButton } from "../ui/DenteButton";
 
@@ -51,9 +52,14 @@ export const HygieneOhisTab: React.FC<HygieneOhisTabProps> = ({
 					size="sm"
 					data-testid="hygiene-btn-ideal-ohis"
 					onClick={onSetIdealOhis}
-					className="max-md:min-h-[44px] px-2.5 py-1 h-auto text-xs font-semibold rounded-lg border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
+					leftIcon={ohisResult.score === 0 ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : undefined}
+					className={`max-md:min-h-[44px] px-2.5 py-1 h-auto text-xs font-semibold rounded-lg ${
+						ohisResult.score === 0
+							? "border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
+							: ""
+					}`}
 				>
-					✓ Идеальная гигиена (все 0.0)
+					{ohisResult.score === 0 ? "Норма (0,0)" : "Отметить норму"}
 				</DenteButton>
 			</div>
 

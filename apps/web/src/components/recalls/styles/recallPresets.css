@@ -5,8 +5,8 @@
 .recall-solo-presets {
 	display: flex;
 	align-items: center;
-	gap: 6px;
-	padding: 10px 20px;
+	gap: 8px;
+	padding: 6px 16px;
 	background: var(--rm-surface);
 	border-bottom: 1px solid var(--rm-border);
 	overflow-x: auto;
@@ -19,17 +19,20 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	padding: 8px 12px;
+	min-height: 32px;
+	height: 32px;
+	padding: 4px 10px;
 	border-radius: var(--rm-radius-sm);
 	border: 1px solid var(--rm-border);
 	background: var(--rm-bg);
 	color: var(--rm-text-muted);
-	font-size: 0.8125rem;
+	font-size: 0.78125rem;
 	font-weight: 600;
 	cursor: pointer;
 	white-space: nowrap;
 	flex-shrink: 0;
-	transition: all 0.15s ease;
+	box-shadow: none;
+	transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 	touch-action: manipulation;
 }
 .recall-preset-btn:hover {
@@ -37,10 +40,12 @@
 	color: var(--rm-text-main);
 }
 .recall-preset-btn.active {
-	background: var(--primary-soft, rgba(13, 148, 136, 0.14));
-	border-color: var(--primary);
+	background: var(--primary-soft);
+	border: 1px solid var(--primary);
 	color: var(--rm-text-main);
 	font-weight: 700;
+	outline: none;
+	box-shadow: none;
 }
 .recall-preset-label-short { display: none; }
 .recall-preset-label-full { display: inline; }
@@ -49,17 +54,20 @@
 	.recall-preset-label-full { display: none; }
 	.recall-preset-label-short { display: inline; }
 	.recall-solo-presets {
-		padding: 8px 12px;
-		gap: 6px;
-		overflow-x: visible;
-		flex-wrap: wrap;
+		padding: 6px 12px;
+		gap: 8px;
+		overflow-x: auto;
+		flex-wrap: nowrap;
 		justify-content: flex-start;
+		scroll-snap-type: x proximity;
 	}
 	.recall-preset-btn {
 		min-height: 44px;
-		padding: 6px 10px;
+		height: 44px;
+		padding: 6px 12px;
 		font-size: 0.8125rem;
-		flex-shrink: 1;
-		white-space: normal;
+		flex-shrink: 0;
+		white-space: nowrap;
+		scroll-snap-align: start;
 	}
 }

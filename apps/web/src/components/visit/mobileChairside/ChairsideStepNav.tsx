@@ -60,6 +60,7 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
 							role="tab"
 							aria-selected={isActive}
 							aria-current={isActive ? "step" : undefined}
+							aria-label={`${step.number}. ${step.label}`}
 							onClick={() => {
 								triggerHaptic("selection");
 								onStepSelect(step.id);
@@ -71,8 +72,8 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
 							rightIcon={isCompleted && !isActive ? <Check className="w-3 h-3 stroke-[2.5] shrink-0" /> : undefined}
 						>
 							<span className="whitespace-nowrap">
-								<span className="hidden sm:inline">{`${step.number}. ${step.label}`}</span>
-								<span className="sm:hidden">{step.id === "checkout" ? "Чек" : step.label}</span>
+								<span aria-hidden="true" className="hidden sm:inline">{`${step.number}. ${step.label}`}</span>
+								<span aria-hidden="true" className="sm:hidden">{step.id === "checkout" ? "Чек" : step.label}</span>
 							</span>
 						</DenteButton>
 					);

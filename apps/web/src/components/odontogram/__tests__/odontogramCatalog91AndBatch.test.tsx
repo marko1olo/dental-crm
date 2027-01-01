@@ -43,7 +43,8 @@ describe("Odontogram 91 Defects Catalog, Single-Fire Stamp & Batch Quick Input",
 			/>,
 		);
 		assert.ok(paletteHtml.includes('data-testid="odontogram-all-defects-trigger"'), "Trigger button must render");
-		assert.ok(paletteHtml.includes("Классификатор (91)"), `Expected 91 defects in trigger`);
+		assert.ok(paletteHtml.includes('data-defect-count="91"'), `Expected 91 defects metadata on trigger`);
+		assert.ok(paletteHtml.includes("Диагнозы и услуги"), "Trigger label must use human clinical wording");
 		assert.ok(paletteHtml.includes('data-testid="odontogram-all-defects-popover"'), "Popover must render when opened");
 		assert.ok(paletteHtml.includes('data-testid="catalog-defect-item-D90"'), "Item #90 must render in catalog popover");
 

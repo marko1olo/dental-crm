@@ -67,7 +67,7 @@ describe("H-71A ZG-NEON-06: Communications Tab Sync, Unified Empty State & Cross
 			)
 			.join("\n");
 
-		for (const sharedTab of ["Задачи", "Диалоги", "Автопилот", "Уведомления", "Интерком"]) {
+		for (const sharedTab of ["Задачи", "Диалоги", "Автопилот", "Уведомления", "Чат клиники"]) {
 			assert.ok(desktopHtml.includes(sharedTab), `Desktop missing shared tab: ${sharedTab}`);
 			assert.ok(mobileHtml.includes(sharedTab), `Mobile missing shared tab: ${sharedTab}`);
 		}

@@ -25,6 +25,7 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteSelect } from "../ui/DenteSelect";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { countLabel } from "../../lib/russianPlural";
 
@@ -290,7 +291,25 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 				</header>
 
 				<div className="ortho-tabs-bar">
-					<div className="ortho-tabs-scroll flex-nowrap overflow-x-auto no-scrollbar whitespace-nowrap">
+					{/* На мобильном — компактный переключатель разделов без обрезки слова «Биометрия» */}
+					<div className="sm:hidden w-full">
+						<DenteSelect
+							testId="ortho-mobile-tab-select"
+							ariaLabel="Раздел ортодонтической студии"
+							value={activeTab}
+							onChange={(val) => setActiveTab(val as OrthoStudioTabId)}
+							options={[
+								{ value: "brackets", label: "Брекеты" },
+								{ value: "aligners", label: "Элайнеры" },
+								{ value: "remote_inbox", label: "Фотоконтроль" },
+								{ value: "photo_trg", label: "Фото и ТРГ" },
+								{ value: "timelapse", label: "Динамика" },
+								{ value: "biometrics", label: "Биометрия" },
+								{ value: "diary", label: "Дневник" },
+							]}
+						/>
+					</div>
+					<div className="ortho-tabs-scroll hidden sm:flex flex-nowrap overflow-x-auto no-scrollbar whitespace-nowrap">
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("brackets")} leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "brackets" ? "active" : ""}`}>
 							Брекеты
 						</DenteButton>
@@ -298,14 +317,13 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							Элайнеры
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("remote_inbox")} aria-label="Фотоконтроль" leftIcon={<Inbox className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn ${activeTab === "remote_inbox" ? "active" : ""}`}>
-							<span className="max-sm:hidden" aria-hidden="true">Фотоконтроль</span>
-							<span className="sm:hidden" aria-hidden="true">Фото</span>
+							Фотоконтроль
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "photo_trg" ? "active" : ""}`}>
 							Фото и ТРГ
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("timelapse")} leftIcon={<Film className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "timelapse" ? "active" : ""}`}>
-							Таймлапс
+							Динамика
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("biometrics")} leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "biometrics" ? "active" : ""}`}>
 							Биометрия
@@ -368,9 +386,9 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 											: protocol.alignerTracking.currentStep > 0
 												? `Элайнеры: шаг ${protocol.alignerTracking.currentStep}`
 												: "Элайнеры: план капп не задан"
-									: protocol.currentMonth > 0
-										? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths} · визит через ${protocol.nextVisitWeeks} нед.`
-										: `Первичный этап · визит через ${protocol.nextVisitWeeks} нед.`}
+									: protocol.upperSection || protocol.lowerSection
+										? `Дуги: ВЧ ${protocol.upperSection || "—"} · НЧ ${protocol.lowerSection || "—"}`
+										: "Параметры дуг не выбраны"}
 							</span>
 						</div>
 						<div className="flex flex-row items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-end">
@@ -399,7 +417,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 									leftIcon={<Film className="w-4 h-4 shrink-0" />}
 									className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
 								>
-									Сформировать таймлапс
+									Сформировать динамику
 								</DenteButton>
 							) : (
 								<DenteButton

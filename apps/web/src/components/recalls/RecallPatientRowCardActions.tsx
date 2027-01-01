@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { CalendarCheck, ChevronRight, Eye, Lightbulb, MessageCircle, MoreHorizontal, Phone, Send } from "lucide-react";
+import { CalendarCheck, Eye, Lightbulb, MessageCircle, MoreHorizontal, Phone, Send } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { sanitizeTelHref } from "../../utils/inputSanitation";
 import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEngine";
@@ -57,7 +57,6 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 				data-testid={`recall-book-btn-${candidate.id}`}
 				title="Запланировать осмотр"
 				leftIcon={<CalendarCheck size={16} className="shrink-0" />}
-				rightIcon={<ChevronRight size={14} className="shrink-0" />}
 			>
 				Запланировать осмотр
 			</DenteButton>

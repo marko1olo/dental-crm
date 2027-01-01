@@ -104,7 +104,7 @@ describe("Competitor Parity UI Core Regression Suite", () => {
 			/>,
 		);
 		assert.ok(html.includes("odontogram-all-defects-trigger"));
-		assert.ok(html.includes("Классификатор ("));
+		assert.ok(html.includes("Диагнозы и услуги"));
 
 		assert.ok(estimatorRulesForTooth("Veneer", 11).some((r) => r.key === "veneer"));
 		assert.ok(estimatorRulesForTooth("Bridge", 16).some((r) => r.key === "bridge"));

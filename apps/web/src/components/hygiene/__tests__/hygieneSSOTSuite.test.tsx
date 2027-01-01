@@ -311,7 +311,7 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.ok(html.includes("data-testid=\"hygiene-commit-protocol-btn\""));
 			assert.ok(html.includes("data-testid=\"hygiene-print-memo-btn\""));
 			assert.equal(html.includes("data-testid=\"ohi-s-dynamics-banner\""), false);
-			assert.ok(html.includes("OHI-S: не измерено"));
+			assert.ok(html.includes("Не измерено"));
 		});
 
 		it("Mandate 8e: ZERO disabled buttons across the entire studio", () => {
@@ -344,9 +344,10 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				"Primary CTA button must use bg-[var(--primary)] or bg-teal-600",
 			);
 			assert.ok(
-				html.includes("✓ Зафиксировать протокол гигиены"),
-				"Primary CTA must read '✓ Зафиксировать протокол гигиены'",
+				html.includes("Зафиксировать протокол гигиены"),
+				"Primary CTA must read 'Зафиксировать протокол гигиены'",
 			);
+			assert.equal(html.includes("✓ Зафиксировать"), false, "Must use vector Check icon instead of raw ✓ text glyph");
 
 			// Count occurrences of Primary CTA styling
 			const primaryCtaMatches = html.match(/bg-\[var\(--primary\)\]/g) || html.match(/bg-teal-600/g) || [];
@@ -413,7 +414,8 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 
 			assert.equal(unmeasuredHtml.includes('data-testid="ohi-s-dynamics-banner"'), false, "Must NOT fabricate 100% improvement on unmeasured Day 1");
 			assert.equal(unmeasuredHtml.includes("Улучшение на 100%"), false, "Must NOT show fake 100% improvement before measurement");
-			assert.ok(unmeasuredHtml.includes("OHI-S: не измерено"), "Day 1 must display honest unmeasured status");
+			assert.ok(unmeasuredHtml.includes("Не измерено"), "Day 1 must display honest unmeasured status");
+			assert.equal(unmeasuredHtml.includes("✓ Норма (0.0)"), false, "Must NOT display green ✓ Норма (0.0) when unmeasured");
 			assert.equal(unmeasuredHtml.includes("➔"), false, "Must not render decorative arrow glyph ➔");
 			assert.equal(unmeasuredHtml.includes("🟢"), false, "Must not render cartoon emoji 🟢");
 			assert.equal(unmeasuredHtml.includes("⚠️"), false, "Must not render cartoon emoji ⚠️");

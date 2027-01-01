@@ -18,7 +18,7 @@ export function TelephonyPopoverHistory({
 		return (
 			<div className="py-6 text-center text-xs text-[var(--muted)] flex flex-col items-center gap-1.5">
 				<Clock size={20} className="opacity-40" />
-				<span>Журнал звонков пуст</span>
+				<span>Звонков пока нет</span>
 			</div>
 		);
 	}

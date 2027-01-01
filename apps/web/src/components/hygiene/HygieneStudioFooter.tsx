@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { Check } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 
 export interface HygieneStudioFooterProps {
@@ -51,11 +52,11 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 				<div className="flex-1 sm:hidden">
 					<DenteButton
 						type="button"
-						variant="ghost"
+						variant="secondary"
 						size="md"
 						fullWidth
 						onClick={onClose}
-						className="px-2 rounded-xl text-xs border border-[var(--line)] min-h-[44px] whitespace-nowrap"
+						className="px-2 rounded-xl text-xs min-h-[44px] whitespace-nowrap"
 					>
 						Отмена
 					</DenteButton>
@@ -81,15 +82,17 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 					variant="primary"
 					size="lg"
 					data-testid="hygiene-commit-protocol-btn"
+					aria-label={isSubmitting ? "Фиксируем протокол гигиены" : "Зафиксировать протокол гигиены"}
 					onClick={handleCommit}
+					leftIcon={!isSubmitting ? <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> : undefined}
 					className="w-full sm:w-auto px-5 py-2 text-sm font-semibold rounded-xl sm:rounded-lg shadow-sm min-h-[44px]"
 				>
 					{isSubmitting ? (
 						"Фиксируем"
 					) : (
 						<>
-							<span className="hidden sm:inline">✓ Зафиксировать протокол гигиены</span>
-							<span className="sm:hidden">✓ Зафиксировать протокол</span>
+							<span aria-hidden="true" className="hidden sm:inline">Зафиксировать протокол гигиены</span>
+							<span aria-hidden="true" className="sm:hidden">Зафиксировать протокол</span>
 						</>
 					)}
 				</DenteButton>

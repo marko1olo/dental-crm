@@ -70,23 +70,32 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 					leftIcon={<Search className="w-4 h-4 shrink-0" />}
 				/>
 
-				<div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-					{TELEPHONY_FILTER_TABS.map((tab) => (
-						<DenteButton
-							key={tab.id}
-							variant={activeFilter === tab.id ? "secondary" : "ghost"}
-							size="sm"
-							type="button"
-							onClick={() => onFilterChange(tab.id)}
-							className={`px-2.5 py-1 h-7 max-md:min-h-[44px] min-h-0 text-xs font-medium rounded-lg border shrink-0 ${
-								activeFilter === tab.id
-									? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
-									: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-secondary)] hover:bg-[var(--paper-secondary)]"
-							}`}
-						>
-							{tab.label}
-						</DenteButton>
-					))}
+				<div
+					role="tablist"
+					aria-label="Фильтр звонков"
+					className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex items-center gap-1 overflow-x-auto no-scrollbar"
+				>
+					{TELEPHONY_FILTER_TABS.map((tab) => {
+						const isActive = activeFilter === tab.id;
+						return (
+							<DenteButton
+								key={tab.id}
+								variant={isActive ? "secondary" : "ghost"}
+								size="sm"
+								role="tab"
+								aria-selected={isActive}
+								type="button"
+								onClick={() => onFilterChange(tab.id)}
+								className={`flex-1 min-w-fit px-2.5 py-1 md:h-7 md:min-h-[28px] max-md:min-h-[44px] max-md:h-11 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 ${
+									isActive
+										? "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] font-semibold shadow-xs"
+										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
+								}`}
+							>
+								{tab.label}
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 
@@ -95,9 +104,9 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 				{calls.length === 0 ? (
 					<div className="py-10 px-4 flex flex-col items-center text-center gap-2 text-[var(--ink-muted)]">
 						<PhoneIncoming className="w-8 h-8 text-[var(--ink-muted)]/60" />
-						<div className="text-sm font-semibold text-[var(--ink)]">Журнал звонков пуст</div>
+						<div className="text-sm font-semibold text-[var(--ink)]">Звонков пока нет</div>
 						<p className="text-xs max-w-xs">
-							Входящие и исходящие вызовы регистратуры отобразятся здесь автоматически. Для исходящего звонка переключитесь на вкладку «Набор».
+							Входящие и исходящие звонки появятся здесь автоматически. Для исходящего вызова используйте блок быстрого набора.
 						</p>
 					</div>
 				) : (

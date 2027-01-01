@@ -143,6 +143,7 @@ export interface ChairsideTeethQuickSelectorProps {
 }
 
 export interface ChairsideSmartMicrophoneProps {
+  currentStep?: MobileChairsideStep | undefined;
   isRecording: boolean;
   onToggleRecording: () => void;
   onAppendPhrase: (phrase: string) => void;

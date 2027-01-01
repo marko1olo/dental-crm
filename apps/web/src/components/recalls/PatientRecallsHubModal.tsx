@@ -1,6 +1,7 @@
 import type React from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
+import { countLabel } from "../../lib/russianPlural";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 import { mapRecallCandidateToRecord } from "./recallCandidateAdapter";
 import { useRecallHubState } from "./useRecallHubState";
@@ -134,7 +135,11 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 			open={isOpen}
 			onClose={handleClose}
 			title="Плановые профосмотры и профгигиена"
-			subtitle="Плановые осмотры, профессиональная гигиена и контроль лечения"
+			subtitle={
+				hub.candidates.length > 0
+					? countLabel(hub.candidates.length, "пациент в очереди", "пациента в очереди", "пациентов в очереди")
+					: undefined
+			}
 			hideSubtitleOnMobile
 			titleId="recalls-hub-title"
 			size="studio"

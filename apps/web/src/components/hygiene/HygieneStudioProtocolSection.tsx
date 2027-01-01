@@ -9,6 +9,7 @@ import React from "react";
 import type { WorldCurrencyCode } from "@dental/shared";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
+import { countLabel } from "../../lib/russianPlural";
 import { CLEANING_PROTOCOLS, type CleaningProtocol } from "./hygieneCatalogData";
 import { DenteButton } from "../ui/DenteButton";
 
@@ -37,7 +38,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 						Экспресс-протокол чистки у кресла
 					</span>
 					<span className="text-xs text-[var(--ink-muted)]">
-						Автоматическое добавление услуги и списание расходников
+						Услуга и расходники добавятся при сохранении
 					</span>
 				</div>
 
@@ -77,7 +78,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 								</div>
 
 								<div className="w-full flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-1 border-t border-[var(--line-subtle)] mt-1">
-									<span>Код: {proto.primaryService.code}</span>
+									<span>{countLabel(proto.consumables.length, "расходник", "расходника", "расходников")}</span>
 									<span>{proto.durationMinutes} мин</span>
 								</div>
 							</DenteButton>
@@ -87,10 +88,10 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 			</div>
 
 			{/* Сводка списания расходников */}
-			<div className="p-2 sm:p-2.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl text-xs space-y-1">
-				<div className="font-semibold text-[var(--ink)] flex items-center justify-between">
-					<span>Пакетное списание расходников:</span>
-					<span className="text-[var(--ok-fg)] font-medium">100% автономия</span>
+			<div className="p-2.5 sm:p-3 bg-[var(--paper-soft)] rounded-xl text-xs space-y-1">
+				<div className="font-semibold text-[var(--ink)] flex items-center justify-between gap-2">
+					<span>Пакетное списание расходников</span>
+					<span className="text-[var(--ink-muted)] font-medium">Спишутся при сохранении</span>
 				</div>
 				<div className="flex flex-wrap gap-1.5 pt-1">
 					{selectedProtocol.consumables.map((item, idx) => (

@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from "react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import {
 	OHI_S_PRESETS,
@@ -26,169 +27,219 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 	selectedOhiS,
 }) => {
 	const [mobileActiveTooth, setMobileActiveTooth] = useState<number>(CANONICAL_OHI_S_TEETH[0]?.toothNumber ?? 16);
+	const [isDetailedOpen, setIsDetailedOpen] = useState<boolean>(false);
+	const isUnmeasured = selectedOhiS.score === null;
+	const isIdealMeasured = selectedOhiS.score === 0;
+	const formattedRatingText = selectedOhiS.ratingText.replace(/\./g, ",");
+	const formattedDebris = selectedOhiS.debris !== null ? selectedOhiS.debris.toFixed(1).replace(".", ",") : "";
+	const formattedCalculus = selectedOhiS.calculus !== null ? selectedOhiS.calculus.toFixed(1).replace(".", ",") : "";
 
 	return (
-		<div className="space-y-1 sm:space-y-2 p-1.5 sm:p-2.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl">
-			<div className="flex items-center justify-between flex-wrap gap-1.5">
-				<div className="flex items-center flex-wrap gap-1.5">
+		<div className="space-y-2.5 p-2.5 sm:p-3 bg-[var(--paper-soft)] rounded-xl">
+			<div className="flex items-center justify-between flex-wrap gap-2">
+				<div className="flex items-center flex-wrap gap-2">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
 						Индекс OHI-S
 					</span>
-					<span className={`text-xs px-2 py-0.5 rounded-full border font-bold ${selectedOhiS.badgeClass}`}>
-						{selectedOhiS.ratingText}
+					<span
+						data-testid="hygiene-ohis-status-badge"
+						className={`text-xs px-2.5 py-0.5 rounded-full border font-semibold ${
+							isUnmeasured
+								? "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"
+								: selectedOhiS.badgeClass
+						}`}
+					>
+						{isUnmeasured ? "Не измерено" : formattedRatingText}
 					</span>
 					{selectedOhiS.debris !== null && selectedOhiS.calculus !== null && (
 						<span className="text-xs text-[var(--ink-muted)]">
-							(DI: {selectedOhiS.debris.toFixed(1)}, CI: {selectedOhiS.calculus.toFixed(1)})
+							(DI: {formattedDebris}, CI: {formattedCalculus})
 						</span>
 					)}
 				</div>
 
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					data-testid="hygiene-btn-ideal-ohis-studio"
-					onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
-					className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-bold rounded-lg border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
-				>
-					✓ Норма (0.0)
-				</DenteButton>
+				<div className="flex items-center gap-1.5 flex-wrap">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						data-testid="hygiene-btn-ideal-ohis-studio"
+						onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
+						leftIcon={isIdealMeasured ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : undefined}
+						className={`max-md:min-h-[44px] px-2.5 py-1 text-xs font-semibold rounded-lg ${
+							isIdealMeasured
+								? "border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
+								: ""
+						}`}
+					>
+						{isIdealMeasured ? "Норма (0,0)" : "Отметить норму"}
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						aria-expanded={isDetailedOpen}
+						data-testid="hygiene-toggle-tooth-matrix-btn"
+						onClick={() => setIsDetailedOpen((prev) => !prev)}
+						rightIcon={
+							isDetailedOpen
+								? <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+								: <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+						}
+						className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					>
+						{isDetailedOpen ? "Скрыть расчёт по зубам" : "Позубный расчёт"}
+					</DenteButton>
+				</div>
 			</div>
 
-			{/* Мобильный переключатель индексных зубов */}
-			<div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="radiogroup" aria-label="Индексные зубы OHI-S">
-				{CANONICAL_OHI_S_TEETH.map((t) => {
-					const cur = ohisTeeth[t.toothNumber];
-					const isSelected = mobileActiveTooth === t.toothNumber;
-					const displayDebris = cur?.debris !== undefined ? String(cur.debris) : "—";
-					const displayCalculus = cur?.calculus !== undefined ? String(cur.calculus) : "—";
+			{/* Быстрый выбор итога OHI-S на первом слое */}
+			<div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 text-xs">
+				{OHI_S_PRESETS.map((preset) => {
+					const isPresetActive = selectedOhiS.score !== null && selectedOhiS.id === preset.id;
+					const presetLabel =
+						preset.id === "ideal"
+							? "Норма (0,0)"
+							: preset.id === "fair"
+								? "Хорошая (0,8)"
+								: preset.id === "poor"
+									? "Удовлетворительно (1,8)"
+									: "Плохая (3,2)";
 					return (
 						<DenteButton
-							key={t.toothNumber}
+							key={preset.id}
 							type="button"
-							variant="ghost"
+							variant="secondary"
 							size="sm"
-							role="radio"
-							aria-checked={isSelected}
-							onClick={() => setMobileActiveTooth(t.toothNumber)}
-							className={`min-h-[44px] h-auto px-1 py-1 rounded-lg text-xs font-semibold justify-center [&>span]:w-full [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:leading-tight [&>span]:overflow-visible ${
-								isSelected
-									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-									: "text-[var(--ink-muted)]"
+							multiline
+							data-testid={`hygiene-preset-${preset.id}`}
+							aria-pressed={isPresetActive}
+							onClick={() => {
+								if (preset.id === "ideal") {
+									setOhisTeeth(createIdealOhiSTeethScores());
+								} else if (preset.id === "fair") {
+									setOhisTeeth({ 16: { debris: 1, calculus: 0 }, 11: { debris: 1, calculus: 0 }, 26: { debris: 1, calculus: 0 }, 31: { debris: 1, calculus: 0 }, 36: { debris: 1, calculus: 0 }, 46: { debris: 0, calculus: 0 } });
+								} else if (preset.id === "poor") {
+									setOhisTeeth({ 16: { debris: 1, calculus: 1 }, 11: { debris: 1, calculus: 1 }, 26: { debris: 1, calculus: 1 }, 31: { debris: 1, calculus: 1 }, 36: { debris: 1, calculus: 0 }, 46: { debris: 1, calculus: 1 } });
+								} else {
+									setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
+								}
+							}}
+							className={`w-full sm:w-auto h-auto! min-h-[44px] md:min-h-[32px] px-2.5 py-1.5 rounded-lg font-medium text-xs shrink-0 text-center leading-tight ${
+								isPresetActive
+									? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] font-semibold"
+									: "bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)]"
 							}`}
 						>
-							<span className="font-mono text-[11px]">{t.toothNumber}</span>
-							<span className="text-[11px] text-[var(--primary-text)] leading-tight">{displayDebris}/{displayCalculus}</span>
+							{presetLabel}
 						</DenteButton>
 					);
 				})}
 			</div>
 
-			{/* Сетка 6 индексных зубов: компактно на мобильном через селектор, 3 на sm, 6 на lg */}
-			<div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-				{CANONICAL_OHI_S_TEETH.map((t) => {
-					const current = ohisTeeth[t.toothNumber];
-					const isMobileActive = mobileActiveTooth === t.toothNumber;
-					return (
-						<div
-							key={t.toothNumber}
-							className={`p-1.5 sm:p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-center flex-col gap-1 sm:gap-1.5 ${isMobileActive ? "flex" : "hidden sm:flex"}`}
-						>
-							<div className="text-xs font-bold text-[var(--ink)]">{t.surfaceLabelRu}</div>
+			{isDetailedOpen && (
+				<div className="space-y-2 pt-2 border-t border-[var(--line-subtle)]" data-testid="hygiene-ohis-tooth-matrix">
+					{/* Мобильный переключатель индексных зубов */}
+					<div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-[var(--paper)] sm:hidden" role="radiogroup" aria-label="Индексные зубы OHI-S">
+						{CANONICAL_OHI_S_TEETH.map((t) => {
+							const cur = ohisTeeth[t.toothNumber];
+							const isSelected = mobileActiveTooth === t.toothNumber;
+							const displayDebris = cur?.debris !== undefined ? String(cur.debris) : "—";
+							const displayCalculus = cur?.calculus !== undefined ? String(cur.calculus) : "—";
+							return (
+								<DenteButton
+									key={t.toothNumber}
+									type="button"
+									variant="ghost"
+									size="sm"
+									multiline
+									role="radio"
+									aria-checked={isSelected}
+									onClick={() => setMobileActiveTooth(t.toothNumber)}
+									className={`min-h-[44px] h-auto px-1 py-1 rounded-lg text-xs font-semibold justify-center [&>span]:w-full [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:leading-tight [&>span]:overflow-visible ${
+										isSelected
+											? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs"
+											: "text-[var(--ink-muted)]"
+									}`}
+								>
+									<span className="font-mono text-[11px]">{t.toothNumber}</span>
+									<span className="text-[11px] text-[var(--primary-text)] leading-tight">{displayDebris}/{displayCalculus}</span>
+								</DenteButton>
+							);
+						})}
+					</div>
 
-							<div className="flex flex-col gap-1 text-left sm:text-center">
-								<div className="text-[11px] text-[var(--ink-muted)] font-medium">
-									Налет DI (0..3):
-								</div>
-								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
-									{[0, 1, 2, 3].map((val) => (
-										<DenteButton
-											key={`d-${val}`}
-											type="button"
-											variant="secondary"
-											size="sm"
-											onClick={() => setOhisTeeth((p) => {
-												const prevEntry = p[t.toothNumber] ?? {};
-												return { ...p, [t.toothNumber]: { ...prevEntry, debris: val } };
-											})}
-											aria-pressed={current?.debris === val}
-											className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
-												current?.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-[var(--primary-fg)] border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
-											}`}
-											aria-label={`${t.surfaceLabelRu} налет ${val}`}
-										>
-											{val}
-										</DenteButton>
-									))}
-								</div>
-							</div>
+					{/* Сетка 6 индексных зубов без лишней вложенности рамок */}
+					<div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+						{CANONICAL_OHI_S_TEETH.map((t) => {
+							const current = ohisTeeth[t.toothNumber];
+							const isMobileActive = mobileActiveTooth === t.toothNumber;
+							return (
+								<div
+									key={t.toothNumber}
+									className={`p-2 rounded-lg bg-[var(--paper)] text-center flex-col gap-1.5 ${isMobileActive ? "flex" : "hidden sm:flex"}`}
+								>
+									<div className="text-xs font-semibold text-[var(--ink)]">{t.surfaceLabelRu}</div>
 
-							<div className="flex flex-col gap-1 text-left sm:text-center">
-								<div className="text-[11px] text-[var(--ink-muted)] font-medium">
-									Камень CI (0..3):
-								</div>
-								<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
-									{[0, 1, 2, 3].map((val) => (
-										<DenteButton
-											key={`c-${val}`}
-											type="button"
-											variant="secondary"
-											size="sm"
-											onClick={() => setOhisTeeth((p) => {
-												const prevEntry = p[t.toothNumber] ?? {};
-												return { ...p, [t.toothNumber]: { ...prevEntry, calculus: val } };
-											})}
-											aria-pressed={current?.calculus === val}
-											className={`h-auto! min-h-[44px] md:h-7! md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
-												current?.calculus === val ? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! ring-1 ring-[var(--warn-fg)]/35 shadow-2xs" : "hover:bg-[var(--paper-soft)]"
-											}`}
-											aria-label={`${t.surfaceLabelRu} камень ${val}`}
-										>
-											{val}
-										</DenteButton>
-									))}
-								</div>
-							</div>
-						</div>
-					);
-				})}
-			</div>
+									<div className="flex flex-col gap-1 text-left sm:text-center">
+										<div className="text-[11px] text-[var(--ink-muted)] font-medium">
+											Налёт DI (0–3)
+										</div>
+										<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
+											{[0, 1, 2, 3].map((val) => (
+												<DenteButton
+													key={`d-${val}`}
+													type="button"
+													variant="secondary"
+													size="sm"
+													onClick={() => setOhisTeeth((p) => {
+														const prevEntry = p[t.toothNumber] ?? {};
+														return { ...p, [t.toothNumber]: { ...prevEntry, debris: val } };
+													})}
+													aria-pressed={current?.debris === val}
+													className={`h-11 min-h-[44px] md:h-7 md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
+														current?.debris === val ? "bg-[var(--primary-strong)] hover:bg-[var(--primary-strong)] text-[var(--primary-fg)] border-[var(--primary-strong)]" : "hover:bg-[var(--paper-soft)]"
+													}`}
+													aria-label={`${t.surfaceLabelRu} налёт ${val}`}
+												>
+													{val}
+												</DenteButton>
+											))}
+										</div>
+									</div>
 
-			{/* Быстрые пресеты для совместимости с автотестами */}
-			<div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 sm:gap-1.5 pt-1 border-t border-[var(--line-subtle)] text-xs">
-				{OHI_S_PRESETS.map((preset) => (
-					<DenteButton
-						key={preset.id}
-						type="button"
-						variant="secondary"
-						size="sm"
-						multiline
-						data-testid={`hygiene-preset-${preset.id}`}
-						onClick={() => {
-							if (preset.id === "ideal") {
-								setOhisTeeth(createIdealOhiSTeethScores());
-							} else if (preset.id === "fair") {
-								setOhisTeeth({ 16: { debris: 1, calculus: 0 }, 11: { debris: 1, calculus: 0 }, 26: { debris: 1, calculus: 0 }, 31: { debris: 1, calculus: 0 }, 36: { debris: 1, calculus: 0 }, 46: { debris: 0, calculus: 0 } });
-							} else if (preset.id === "poor") {
-								setOhisTeeth({ 16: { debris: 1, calculus: 1 }, 11: { debris: 1, calculus: 1 }, 26: { debris: 1, calculus: 1 }, 31: { debris: 1, calculus: 1 }, 36: { debris: 1, calculus: 0 }, 46: { debris: 1, calculus: 1 } });
-							} else {
-								setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
-							}
-						}}
-						className="w-full sm:w-auto h-auto! min-h-[44px] md:min-h-[28px] px-2 py-1 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-xs md:text-[11px] shrink-0 text-center leading-tight"
-					>
-						<span className="hidden sm:inline">{preset.label}</span>
-						<span className="sm:hidden">
-							{preset.id === "poor"
-								? "Удовл. (1.8)"
-								: preset.id === "severe"
-									? "Плохая (3.2)"
-									: preset.label}
-						</span>
-					</DenteButton>
-				))}
-			</div>
+									<div className="flex flex-col gap-1 text-left sm:text-center">
+										<div className="text-[11px] text-[var(--ink-muted)] font-medium">
+											Камень CI (0–3)
+										</div>
+										<div className="grid grid-cols-4 gap-1 sm:gap-0.5">
+											{[0, 1, 2, 3].map((val) => (
+												<DenteButton
+													key={`c-${val}`}
+													type="button"
+													variant="secondary"
+													size="sm"
+													onClick={() => setOhisTeeth((p) => {
+														const prevEntry = p[t.toothNumber] ?? {};
+														return { ...p, [t.toothNumber]: { ...prevEntry, calculus: val } };
+													})}
+													aria-pressed={current?.calculus === val}
+													className={`h-11 min-h-[44px] md:h-7 md:min-h-[28px] min-w-[28px] px-0 text-xs md:text-[11px] font-bold rounded ${
+														current?.calculus === val ? "bg-[var(--warn-bg)]! hover:bg-[var(--warn-bg)]! text-[var(--warn-fg)]! border-[var(--warn-fg)]/70! shadow-2xs" : "hover:bg-[var(--paper-soft)]"
+													}`}
+													aria-label={`${t.surfaceLabelRu} камень ${val}`}
+												>
+													{val}
+												</DenteButton>
+											))}
+										</div>
+									</div>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			)}
 		</div>
 	);
 };

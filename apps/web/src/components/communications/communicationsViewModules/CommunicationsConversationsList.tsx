@@ -46,7 +46,7 @@ export function CommunicationsConversationsList({
 						title="Подключите каналы связи с пациентами"
 						description="Подключите Telegram, WhatsApp или SMS в настройках клиники — здесь появятся задачи подтверждения визитов, журнал доставки сообщений и рассылки."
 					>
-						<div className="pt-2 flex justify-center">
+						<div className="pt-2 flex flex-wrap items-center justify-center gap-2">
 							<DenteButton
 								variant={showDeliveryTools ? "secondary" : "primary"}
 								type="button"
@@ -55,18 +55,17 @@ export function CommunicationsConversationsList({
 							>
 								Подключить канал связи
 							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="md"
+								type="button"
+								data-testid="communications-templates-toggle-btn"
+								onClick={() => setShowDeliveryTools((prev) => !prev)}
+							>
+								{showDeliveryTools ? "Скрыть шаблоны сообщений" : "Шаблоны сообщений"}
+							</DenteButton>
 						</div>
 					</DenteEmptyState>
-					<div className="flex justify-center">
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							type="button"
-							onClick={() => setShowDeliveryTools((prev) => !prev)}
-						>
-							{showDeliveryTools ? "Скрыть пульт рассылок" : "Открыть пульт отправки и шаблонов"}
-						</DenteButton>
-					</div>
 				</div>
 			) : (
 				<div className="communication-layout mb-5">

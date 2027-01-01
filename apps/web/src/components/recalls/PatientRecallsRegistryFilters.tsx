@@ -26,6 +26,7 @@ export interface PatientRecallsRegistryFiltersProps {
 	readonly onPeriodChange: (p: RecallPeriodFilter) => void;
 	readonly viewMode?: "list" | "kanban" | undefined;
 	readonly onViewModeChange?: ((mode: "list" | "kanban") => void) | undefined;
+	readonly hideSearchOnMobile?: boolean | undefined;
 }
 
 export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFiltersProps> = ({
@@ -38,10 +39,11 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 	onPeriodChange,
 	viewMode = "list",
 	onViewModeChange,
+	hideSearchOnMobile = false,
 }) => {
 	return (
 		<div className="recall-filters-row">
-			<div className="recall-search-input-wrap">
+			<div className={`recall-search-input-wrap ${hideSearchOnMobile ? "hidden md:block" : ""}`}>
 				<DenteInput
 					type="search"
 					leftIcon={<Search size={15} aria-hidden="true" />}

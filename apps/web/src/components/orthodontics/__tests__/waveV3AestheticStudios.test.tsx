@@ -115,7 +115,8 @@ describe("Wave V3-A1..A4 UI Components: Perio Voice, DSD 2.0, Ceph MINE-10, Orth
 			/>,
 		);
 		assert.ok(orthoHtml.includes("Фотоконтроль"));
-		assert.ok(orthoHtml.includes("Таймлапс"));
+		assert.ok(orthoHtml.includes("Динамика"));
+		assert.equal(orthoHtml.includes("Таймлапс"), false);
 		assert.equal(orthoHtml.includes("ceph_modal"), false, "Nested Depth=2 Ceph modal must not render");
 
 		const cephHtml = renderToString(
@@ -127,7 +128,7 @@ describe("Wave V3-A1..A4 UI Components: Perio Voice, DSD 2.0, Ceph MINE-10, Orth
 		assert.ok(inboxHtml.includes("Домашние фотоотчёты пациентов"));
 
 		const timelapseHtml = renderToString(<OrthoPhotoTimelapseStudio patientId="demo-patient" />);
-		assert.ok(timelapseHtml.includes("Фото-таймлапс динамики лечения"));
+		assert.ok(timelapseHtml.includes("Динамика лечения по фото"));
 		assert.ok(timelapseHtml.includes("ortho-timelapse-preview"));
 		assert.ok(timelapseHtml.includes("Месяц 3"));
 
