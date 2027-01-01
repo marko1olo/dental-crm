@@ -336,8 +336,13 @@ describe("Batch472 Audit28-RO Electron P0 fixes", () => {
 		const futureMs = Date.parse("2099-01-01T00:00:00Z");
 		assert.equal(lanTls.saveTrustedLanCaCert({ userDataDir, caCertPem: ca.caCertPem, nowMs: futureMs }).code, "CA_CERTIFICATE_EXPIRED");
 		assert.equal(lanTls.saveTrustedLanCaCert({ userDataDir, caCertPem: ca.caCertPem, nowMs: pastMs }).code, "CA_CERTIFICATE_EXPIRED");
+		assert.equal(lanTls.saveTrustedLanCaCert({ userDataDir, caCertPem: ca.caCertPem }).code, "CA_FINGERPRINT_REQUIRED");
 
-		const saved = lanTls.saveTrustedLanCaCert({ userDataDir, caCertPem: ca.caCertPem });
+		const saved = lanTls.saveTrustedLanCaCert({
+			userDataDir,
+			caCertPem: ca.caCertPem,
+			expectedFingerprintSha256: ca.caFingerprintSha256,
+		});
 		assert.equal(saved.ok, true);
 		assert.equal(lanTls.loadTrustedLanCaCert(userDataDir, { nowMs: futureMs }), null);
 		assert.equal(lanTls.loadTrustedLanCaCert(userDataDir, { nowMs: pastMs }), null);

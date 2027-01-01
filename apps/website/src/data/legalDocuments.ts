@@ -33,6 +33,25 @@ export function formatRequisiteValue(value: string | null): string {
 	return trimmed && trimmed.length > 0 ? trimmed : UNPUBLISHED_REQUISITE_PLACEHOLDER;
 }
 
+/**
+ * Pre-launch gate: live orders and invoices MUST NOT be accepted until all operator
+ * and personal-data requisites are filled in and published.
+ */
+export function hasPublishedLegalRequisites(
+	config: LegalOperatorConfig = LEGAL_OPERATOR_CONFIG,
+): boolean {
+	const requiredFields: readonly (string | null)[] = [
+		config.fullName,
+		config.inn,
+		config.ogrn,
+		config.legalAddress,
+		config.privacyEmail,
+		config.rknRegistryNumber,
+		config.publishedDate,
+	];
+	return requiredFields.every((value) => typeof value === "string" && value.trim().length > 0);
+}
+
 export type LegalDocumentSlug =
 	| "privacy"
 	| "offer"

@@ -513,7 +513,7 @@ test("RT-R2-24: denteHwAgentServer uses injected activePrinterBridge on /api/hw/
 		const r1 = await fetch(`${agent.baseUrl}/api/hw/print-escpos`, {
 			method: "POST",
 			headers,
-			body: JSON.stringify({ clinicName: "DENTE" }),
+			body: JSON.stringify({ text: "DENTE" }),
 		});
 		assert.equal(r1.status, 200);
 		assert.equal((await r1.json()).jobId, "mock-escpos-1");

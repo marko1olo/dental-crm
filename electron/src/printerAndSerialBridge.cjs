@@ -8,9 +8,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
+const { pathToFileURL } = require("node:url");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { isAllowedKktHost } = require("./lanBeaconDesktopBridge.cjs");
+const { encodeCp866Buffer } = require("./posTerminalBridge.cjs");
 const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
@@ -19,7 +21,51 @@ const logger = createDesktopLogger("PrinterSerialBridge");
 const MIN_THERMAL_MM = 10;
 const MAX_THERMAL_MM = 300;
 const ALLOWED_PRINT_PAGE_SIZES = new Set(["A4", "A5", "Letter", "Legal"]);
-const STRICT_BASE64_RE = /^[A-Za-z0-9+/=\s]+$/;
+const STRICT_BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+const MAX_RAW_ESCPOS_BASE64_CHARS = 1_400_000;
+const MIN_PRINT_TIMEOUT_MS = 100;
+const MAX_PRINT_TIMEOUT_MS = 60_000;
+const PRINT_CSP_META =
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; font-src 'self' data:; object-src 'self' file:;\">";
+
+function validatePrintTimeoutMs(timeoutMs) {
+	if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs)) return false;
+	return timeoutMs >= MIN_PRINT_TIMEOUT_MS && timeoutMs <= MAX_PRINT_TIMEOUT_MS;
+}
+
+function sanitizePrintHtml(rawHtml) {
+	let html = String(rawHtml || "");
+	// Remove executable scripts and nested browsing contexts before loading in hidden BrowserWindow.
+	html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+	html = html.replace(/<script\b[^>]*\/?>/gi, "");
+	html = html.replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "");
+	html = html.replace(/<iframe\b[^>]*\/?>/gi, "");
+	html = html.replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, "");
+	html = html.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+	if (!/http-equiv\s*=\s*["']?content-security-policy/i.test(html)) {
+		if (/<head\b[^>]*>/i.test(html)) {
+			html = html.replace(/<head\b[^>]*>/i, (match) => `${match}${PRINT_CSP_META}`);
+		} else {
+			html = `<!DOCTYPE html><html><head><meta charset="utf-8">${PRINT_CSP_META}</head><body>${html}</body></html>`;
+		}
+	}
+	return html;
+}
+
+function unlinkTempFileQuietly(filePath) {
+	if (!filePath) return;
+	try {
+		fs.unlinkSync(filePath);
+	} catch (unlinkErr) {
+		const code = unlinkErr && typeof unlinkErr === "object" && "code" in unlinkErr ? String(unlinkErr.code) : "";
+		if (code !== "ENOENT") {
+			logger.debug("Failed to remove temporary print file", {
+				filePath,
+				error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr),
+			});
+		}
+	}
+}
 
 function isValidThermalDimensionMm(value) {
 	return typeof value === "number" && Number.isFinite(value) && value >= MIN_THERMAL_MM && value <= MAX_THERMAL_MM;
@@ -120,7 +166,7 @@ async function getWindowsSerialPorts(deps = {}) {
 				"-Command",
 				"Get-CimInstance Win32_PnPEntity -Filter \"Name LIKE '%(COM%'\" | Select-Object Name,Manufacturer,DeviceID | ConvertTo-Json -Compress",
 			],
-			{ encoding: "utf8", timeout: 2500, windowsHide: true },
+			{ encoding: "utf8", timeout: 8000, windowsHide: true },
 		);
 		const trimmedPnp = String(pnpStdout || "").trim();
 		if (trimmedPnp) {
@@ -153,7 +199,7 @@ async function getWindowsSerialPorts(deps = {}) {
 		const { stdout } = await runExecFile(
 			"reg.exe",
 			["query", "HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM"],
-			{ encoding: "utf8", timeout: 1500, windowsHide: true },
+			{ encoding: "utf8", timeout: 3000, windowsHide: true },
 		);
 		for (const line of String(stdout || "").split(/\r?\n/)) {
 			const match = line.trim().match(/\s+REG_SZ\s+(COM\d+)/i);
@@ -252,7 +298,7 @@ async function getSystemPrinters(getMainWindow) {
 					"-Command",
 					"Get-Printer | Select-Object Name,Default,PrinterStatus | ConvertTo-Json -Compress",
 				],
-				{ encoding: "utf8", timeout: 2000, windowsHide: true },
+				{ encoding: "utf8", timeout: 10000, windowsHide: true },
 			);
 			const trimmed = stdout.trim();
 			if (trimmed) {
@@ -287,9 +333,12 @@ async function printWithHiddenWindow({
 	timeoutMs,
 	errorPrefix,
 	fallbackPrinterName,
+	tempFilesToClean = [],
 }) {
+	const extraTempFiles = Array.isArray(tempFilesToClean) ? [...tempFilesToClean] : [];
 	const BrowserWindow = getElectronBrowserWindow();
 	if (!BrowserWindow) {
+		for (const f of extraTempFiles) unlinkTempFileQuietly(f);
 		return {
 			success: false,
 			error: `${errorPrefix}: системный спулер Electron BrowserWindow недоступен вне графической оболочки`,
@@ -297,6 +346,24 @@ async function printWithHiddenWindow({
 			silent: true,
 		};
 	}
+
+	const safeTimeoutMs = validatePrintTimeoutMs(timeoutMs) ? Math.round(timeoutMs) : 6000;
+	const safeHtml = sanitizePrintHtml(contentHtml);
+	const tempHtmlPath = path.join(os.tmpdir(), `dente_print_${crypto.randomBytes(6).toString("hex")}.html`);
+	try {
+		writeBufferDurableSync(tempHtmlPath, safeHtml, { mode: 0o600, encoding: "utf8" });
+	} catch (writeErr) {
+		unlinkTempFileQuietly(tempHtmlPath);
+		for (const f of extraTempFiles) unlinkTempFileQuietly(f);
+		return {
+			success: false,
+			error: `${errorPrefix}: не удалось подготовить временный файл печати (${writeErr instanceof Error ? writeErr.message : String(writeErr)})`,
+			printerName: printerName || fallbackPrinterName,
+			silent: true,
+		};
+	}
+	const allTempFiles = [tempHtmlPath, ...extraTempFiles];
+	const printFileUrl = pathToFileURL(tempHtmlPath).href;
 
 	return new Promise((resolve) => {
 		let printWin = new BrowserWindow({
@@ -306,15 +373,24 @@ async function printWithHiddenWindow({
 			webPreferences: {
 				nodeIntegration: false,
 				contextIsolation: true,
+				sandbox: true,
 			},
 		});
 		let settled = false;
+
+		printWin.webContents?.on?.("will-navigate", (event, navUrl) => {
+			if (navUrl !== printFileUrl) {
+				event.preventDefault();
+			}
+		});
+		printWin.webContents?.setWindowOpenHandler?.(() => ({ action: "deny" }));
 
 		const cleanup = () => {
 			if (printWin) {
 				printWin.destroy();
 				printWin = null;
 			}
+			for (const f of allTempFiles) unlinkTempFileQuietly(f);
 		};
 
 		const finish = (res) => {
@@ -328,10 +404,10 @@ async function printWithHiddenWindow({
 		const timeout = setTimeout(() => {
 			finish({
 				success: false,
-				error: `${errorPrefix}: таймаут ожидания спулера печати (${timeoutMs}мс)`,
+				error: `${errorPrefix}: таймаут ожидания спулера печати (${safeTimeoutMs}мс)`,
 				printerName: printerName || fallbackPrinterName,
 			});
-		}, timeoutMs);
+		}, safeTimeoutMs);
 		if (typeof timeout.unref === "function") timeout.unref();
 
 		printWin.webContents.on("did-fail-load", (_event, errorCode, errorDescription) => {
@@ -366,8 +442,7 @@ async function printWithHiddenWindow({
 			);
 		});
 
-		const encodedHtml = `data:text/html;charset=utf-8,${encodeURIComponent(contentHtml)}`;
-		printWin.loadURL(encodedHtml).catch((err) => {
+		printWin.loadURL(printFileUrl).catch((err) => {
 			finish({
 				success: false,
 				error: `${errorPrefix}: ошибка загрузки печатной формы (${err instanceof Error ? err.message : String(err)})`,
@@ -454,33 +529,58 @@ async function printDocumentSilent({
 			error: "Недопустимый формат страницы. Разрешены A4, A5, Letter, Legal.",
 		};
 	}
-	let cleanPdfBase64 = null;
+	let cleanPdfBuffer = null;
 	if (pdfBase64 !== undefined && pdfBase64 !== null && pdfBase64 !== "") {
-		if (typeof pdfBase64 !== "string" || !STRICT_BASE64_RE.test(pdfBase64)) {
+		const compactPdf = typeof pdfBase64 === "string" ? pdfBase64.replace(/\s+/g, "") : "";
+		if (!compactPdf || compactPdf.length % 4 !== 0 || !STRICT_BASE64_RE.test(compactPdf)) {
 			return {
 				success: false,
 				code: "INVALID_PDF_BASE64",
 				error: "Некорректные данные PDF для печати.",
 			};
 		}
-		cleanPdfBase64 = pdfBase64.replace(/\s+/g, "");
+		cleanPdfBuffer = Buffer.from(compactPdf, "base64");
+		if (cleanPdfBuffer.length === 0) {
+			return {
+				success: false,
+				code: "INVALID_PDF_BASE64",
+				error: "Некорректные данные PDF для печати.",
+			};
+		}
 	}
 	const safeCopies = Number.isInteger(copies) && copies >= 1 && copies <= 999 ? copies : 1;
 	const orientationStyle = landscape ? `size: ${safePageSize} landscape;` : `size: ${safePageSize} portrait;`;
 	const titleText = escapeHtml(title || "Документ DENTE");
-	const contentHtml =
-		htmlContent ||
-		(cleanPdfBase64
-			? [
-					`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleText}</title>`,
-					`<style>@page{${orientationStyle}margin:10mm;}body{margin:0;}</style></head>`,
-					`<body><embed width="100%" height="100%" src="data:application/pdf;base64,${cleanPdfBase64}" type="application/pdf" /></body></html>`,
-				].join("")
-			: [
-					`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleText}</title>`,
-					`<style>@page{${orientationStyle}margin:10mm;}body{margin:0;font-family:sans-serif;}</style></head>`,
-					"<body><div>Пустой документ</div></body></html>",
-				].join(""));
+	const tempFilesToClean = [];
+	let contentHtml = htmlContent;
+	if (!contentHtml) {
+		if (cleanPdfBuffer) {
+			const tempPdfPath = path.join(os.tmpdir(), `dente_print_${crypto.randomBytes(6).toString("hex")}.pdf`);
+			try {
+				writeBufferDurableSync(tempPdfPath, cleanPdfBuffer, { mode: 0o600 });
+			} catch (pdfErr) {
+				unlinkTempFileQuietly(tempPdfPath);
+				return {
+					success: false,
+					code: "PDF_TEMP_WRITE_FAILED",
+					error: `Ошибка подготовки временного PDF-файла: ${pdfErr instanceof Error ? pdfErr.message : String(pdfErr)}`,
+				};
+			}
+			tempFilesToClean.push(tempPdfPath);
+			const pdfFileUrl = pathToFileURL(tempPdfPath).href;
+			contentHtml = [
+				`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleText}</title>`,
+				`<style>@page{${orientationStyle}margin:10mm;}body{margin:0;}</style></head>`,
+				`<body><embed width="100%" height="100%" src="${pdfFileUrl}" type="application/pdf" /></body></html>`,
+			].join("");
+		} else {
+			contentHtml = [
+				`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleText}</title>`,
+				`<style>@page{${orientationStyle}margin:10mm;}body{margin:0;font-family:sans-serif;}</style></head>`,
+				"<body><div>Пустой документ</div></body></html>",
+			].join("");
+		}
+	}
 
 	const res = await printWithHiddenWindow({
 		contentHtml,
@@ -491,6 +591,7 @@ async function printDocumentSilent({
 		timeoutMs: 6000,
 		errorPrefix: "Ошибка печати документа",
 		fallbackPrinterName: "Default System Printer",
+		tempFilesToClean,
 		printOptions: {
 			pageSize: safePageSize,
 			landscape: Boolean(landscape),
@@ -526,7 +627,7 @@ async function printRawSpoolerBytes(
 			"powershell.exe",
 			["-NoProfile", "-NonInteractive", "-Command", WIN32_RAW_WRITEPRINTER_PS],
 			{
-				timeout: 5000,
+				timeout: 15000,
 				windowsHide: true,
 				env: {
 					...process.env,
@@ -575,14 +676,52 @@ async function printEscPosReceipt({
 	cutPaper = true,
 	timeoutMs = 3000,
 } = {}, deps = {}) {
+	if (!validatePrintTimeoutMs(timeoutMs)) {
+		return {
+			success: false,
+			code: "INVALID_PRINT_TIMEOUT",
+			error: `Таймаут печати должен быть числом от ${MIN_PRINT_TIMEOUT_MS} до ${MAX_PRINT_TIMEOUT_MS} мс.`,
+		};
+	}
+	const safeTimeoutMs = Math.round(timeoutMs);
+
 	let rawBuffer = null;
-	if (rawEscPosBase64) {
-		rawBuffer = Buffer.from(rawEscPosBase64, "base64");
+	if (rawEscPosBase64 !== undefined && rawEscPosBase64 !== null && rawEscPosBase64 !== "") {
+		if (typeof rawEscPosBase64 !== "string") {
+			return {
+				success: false,
+				code: "INVALID_RAW_BASE64",
+				error: "Данные ESC/POS должны быть строкой base64.",
+			};
+		}
+		const compact = rawEscPosBase64.replace(/\s+/g, "");
+		if (
+			!compact ||
+			compact.length > MAX_RAW_ESCPOS_BASE64_CHARS ||
+			compact.length % 4 !== 0 ||
+			!STRICT_BASE64_RE.test(compact)
+		) {
+			return {
+				success: false,
+				code: "INVALID_RAW_BASE64",
+				error: "Некорректный формат или размер данных ESC/POS base64.",
+			};
+		}
+		rawBuffer = Buffer.from(compact, "base64");
+		if (rawBuffer.length === 0) {
+			return {
+				success: false,
+				code: "INVALID_RAW_BASE64",
+				error: "Пустые данные ESC/POS base64.",
+			};
+		}
 	} else if (!html && text !== undefined) {
 		const initCmd = Buffer.from([0x1b, 0x40]);
-		const textBuf = Buffer.from(text || "", "utf8");
+		// ESC t 17 selects DOS CP866 code page for Cyrillic receipt printers.
+		const cp866Cmd = Buffer.from([0x1b, 0x74, 0x11]);
+		const textBuf = encodeCp866Buffer(text || "");
 		const cutCmd = cutPaper ? Buffer.from([0x1d, 0x56, 0x00]) : Buffer.alloc(0);
-		rawBuffer = Buffer.concat([initCmd, textBuf, cutCmd]);
+		rawBuffer = Buffer.concat([initCmd, cp866Cmd, textBuf, cutCmd]);
 	}
 
 	if (host !== undefined && host !== null && host !== "") {
@@ -617,7 +756,7 @@ async function printEscPosReceipt({
 					success: false,
 					error: `Таймаут подключения к LAN принтеру ${host}:${port}`,
 				});
-			}, timeoutMs);
+			}, safeTimeoutMs);
 			if (typeof timeout.unref === "function") timeout.unref();
 
 			socket.connect(port, host, () => {
@@ -652,8 +791,18 @@ async function printEscPosReceipt({
 		};
 	}
 
-	if (printerName && rawBuffer && (deps.platform || process.platform) === "win32") {
-		return await printRawSpoolerBytes({ printerName, rawBuffer }, deps);
+	if (printerName && rawBuffer) {
+		const platform = deps.platform || process.platform;
+		if (platform === "win32") {
+			return await printRawSpoolerBytes({ printerName, rawBuffer }, deps);
+		}
+		if (!html && text === undefined) {
+			return {
+				success: false,
+				code: "RAW_SPOOLER_UNSUPPORTED_PLATFORM",
+				error: `Прямая RAW-печать на системный принтер не поддерживается на ${platform}; укажите сетевой адрес (host:9100) или передайте текст/HTML.`,
+			};
+		}
 	}
 
 	const fallbackHtml = text
@@ -681,6 +830,7 @@ module.exports = {
 	getPosixSerialPorts,
 	getSystemPrinters,
 	escapeHtml,
+	sanitizePrintHtml,
 	printRawSpoolerBytes,
 	printThermalLabel,
 	printDocumentSilent,

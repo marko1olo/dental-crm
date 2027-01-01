@@ -216,7 +216,14 @@ function createOsControlBridge(deps = {}) {
 				};
 			}
 			const inspected = await inspectProcess(targetPid);
-			if (inspected.ok && inspected.process?.protected) {
+			if (!inspected.ok) {
+				return {
+					ok: false,
+					code: "WINDOW_PID_CHECK_FAILED",
+					error: `Не удалось проверить процесс окна перед закрытием (PID ${targetPid}).`,
+				};
+			}
+			if (inspected.process?.protected) {
 				return {
 					ok: false,
 					code: "PROTECTED_PID",
@@ -423,11 +430,90 @@ function createOsControlBridge(deps = {}) {
 		return { ok: true, typed: true, length: safeText.length, method: "send_input_unicode" };
 	}
 
+	function isFiniteInRange(value, min, max) {
+		return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+	}
+
 	async function performInputAction(action, params = {}) {
-		if (action === "mouse_move") return await worker.call("input.mouse_move", { x: Number(params.x ?? 0), y: Number(params.y ?? 0) });
-		if (action === "mouse_click") return await worker.call("input.mouse_click", params);
-		if (action === "mouse_drag") return await worker.call("input.mouse_drag", params);
-		if (action === "scroll") return await worker.call("input.scroll", params);
+		const MIN_COORD = -32768;
+		const MAX_COORD = 32768;
+		const MIN_SCROLL = -10_000;
+		const MAX_SCROLL = 10_000;
+		if (action === "mouse_move") {
+			const x = Number(params.x);
+			const y = Number(params.y);
+			if (!isFiniteInRange(x, MIN_COORD, MAX_COORD) || !isFiniteInRange(y, MIN_COORD, MAX_COORD)) {
+				return { ok: false, code: "INVALID_COORDINATES", error: "Координаты x/y должны быть конечными числами (-32768..32768)." };
+			}
+			return await worker.call("input.mouse_move", { x: Math.round(x), y: Math.round(y) });
+		}
+		if (action === "mouse_click") {
+			const hasX = params.x !== undefined && params.x !== null;
+			const hasY = params.y !== undefined && params.y !== null;
+			const nextParams = {};
+			if (hasX || hasY) {
+				const x = Number(params.x);
+				const y = Number(params.y);
+				if (!isFiniteInRange(x, MIN_COORD, MAX_COORD) || !isFiniteInRange(y, MIN_COORD, MAX_COORD)) {
+					return { ok: false, code: "INVALID_COORDINATES", error: "Координаты x/y должны быть конечными числами (-32768..32768)." };
+				}
+				nextParams.x = Math.round(x);
+				nextParams.y = Math.round(y);
+			}
+			if (params.button !== undefined) {
+				const btn = String(params.button).toLowerCase();
+				if (btn !== "left" && btn !== "right" && btn !== "middle") {
+					return { ok: false, code: "INVALID_MOUSE_BUTTON", error: "Кнопка мыши должна быть left, right или middle." };
+				}
+				nextParams.button = btn;
+			}
+			if (params.clicks !== undefined) {
+				const clicks = Number(params.clicks);
+				if (!Number.isInteger(clicks) || clicks < 1 || clicks > 3) {
+					return { ok: false, code: "INVALID_CLICKS", error: "Число кликов должно быть целым от 1 до 3." };
+				}
+				nextParams.clicks = clicks;
+			}
+			return await worker.call("input.mouse_click", nextParams);
+		}
+		if (action === "mouse_drag") {
+			const fromX = Number(params.fromX);
+			const fromY = Number(params.fromY);
+			const toX = Number(params.toX);
+			const toY = Number(params.toY);
+			if (
+				!isFiniteInRange(fromX, MIN_COORD, MAX_COORD) ||
+				!isFiniteInRange(fromY, MIN_COORD, MAX_COORD) ||
+				!isFiniteInRange(toX, MIN_COORD, MAX_COORD) ||
+				!isFiniteInRange(toY, MIN_COORD, MAX_COORD)
+			) {
+				return { ok: false, code: "INVALID_COORDINATES", error: "Координаты перетаскивания должны быть конечными числами (-32768..32768)." };
+			}
+			return await worker.call("input.mouse_drag", {
+				fromX: Math.round(fromX),
+				fromY: Math.round(fromY),
+				toX: Math.round(toX),
+				toY: Math.round(toY),
+			});
+		}
+		if (action === "scroll") {
+			const nextParams = {};
+			if (params.x !== undefined && params.x !== null || params.y !== undefined && params.y !== null) {
+				const x = Number(params.x);
+				const y = Number(params.y);
+				if (!isFiniteInRange(x, MIN_COORD, MAX_COORD) || !isFiniteInRange(y, MIN_COORD, MAX_COORD)) {
+					return { ok: false, code: "INVALID_COORDINATES", error: "Координаты прокрутки должны быть конечными числами (-32768..32768)." };
+				}
+				nextParams.x = Math.round(x);
+				nextParams.y = Math.round(y);
+			}
+			const deltaY = params.deltaY === undefined ? -120 : Number(params.deltaY);
+			if (!isFiniteInRange(deltaY, MIN_SCROLL, MAX_SCROLL)) {
+				return { ok: false, code: "INVALID_SCROLL_DELTA", error: "Шаг прокрутки должен быть конечным числом (-10000..10000)." };
+			}
+			nextParams.deltaY = Math.round(deltaY);
+			return await worker.call("input.scroll", nextParams);
+		}
 		if (action === "type_text") return await typeTextCyrillicSafe(params.text);
 		if (action === "press_key") return await worker.call("input.press_key", { key: String(params.key || "") });
 		if (action === "hotkey") {
@@ -884,7 +970,9 @@ function createOsControlBridge(deps = {}) {
 		}
 		const [printers, serialPorts] = await Promise.all([
 			printerBridge.getSystemPrinters(getMainWindow),
-			printerBridge.getWindowsSerialPorts({ platform }),
+			platform === "win32"
+				? printerBridge.getWindowsSerialPorts({ platform })
+				: printerBridge.getPosixSerialPorts({ platform }),
 		]);
 		return {
 			ok: true,
@@ -916,7 +1004,28 @@ function createOsControlBridge(deps = {}) {
 	};
 }
 
-const defaultOsControlBridge = createOsControlBridge();
+let defaultOsControlBridgeInstance = null;
+function getDefaultOsControlBridge() {
+	if (!defaultOsControlBridgeInstance) {
+		defaultOsControlBridgeInstance = createOsControlBridge();
+	}
+	return defaultOsControlBridgeInstance;
+}
+
+const defaultOsControlBridge = {
+	listWindows: (...args) => getDefaultOsControlBridge().listWindows(...args),
+	performWindowAction: (...args) => getDefaultOsControlBridge().performWindowAction(...args),
+	performClipboardAction: (...args) => getDefaultOsControlBridge().performClipboardAction(...args),
+	performInputAction: (...args) => getDefaultOsControlBridge().performInputAction(...args),
+	performUiAutomationAction: (...args) => getDefaultOsControlBridge().performUiAutomationAction(...args),
+	captureScreen: (...args) => getDefaultOsControlBridge().captureScreen(...args),
+	performProcessAction: (...args) => getDefaultOsControlBridge().performProcessAction(...args),
+	getSystemStatus: (...args) => getDefaultOsControlBridge().getSystemStatus(...args),
+	dispose: async () => {
+		if (!defaultOsControlBridgeInstance) return;
+		await defaultOsControlBridgeInstance.dispose();
+	},
+};
 
 module.exports = {
 	createOsControlBridge,

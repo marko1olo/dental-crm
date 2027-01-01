@@ -82,9 +82,58 @@ const MAX_DOC_NAME_LENGTH = 128;
 const MAX_TWAIN_DEVICE_ID_LENGTH = 256;
 const MAX_TWAIN_OPTIONS_JSON_BYTES = 16 * 1024;
 const MAX_RAW_LABEL_BASE64_CHARS = 1_400_000;
+const MAX_BARCODE_LENGTH = 512;
+const MAX_SYMBOLOGY_LENGTH = 64;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 const STRICT_BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function hasForbiddenProtoKeyDeep(value, depth = 0) {
+	if (depth > 8) return true;
+	if (!value || typeof value !== "object") return false;
+	if (Array.isArray(value)) {
+		return value.some((item) => hasForbiddenProtoKeyDeep(item, depth + 1));
+	}
+	for (const key of Object.keys(value)) {
+		if (FORBIDDEN_PROTO_KEYS.has(key)) return true;
+		if (hasForbiddenProtoKeyDeep(value[key], depth + 1)) return true;
+	}
+	return false;
+}
+
+function pickEscPosParams(body, printerName) {
+	const out = {};
+	for (const key of ["host", "port", "rawEscPosBase64", "text", "html", "silent", "widthMm", "cutPaper", "timeoutMs"]) {
+		if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+			out[key] = body[key];
+		}
+	}
+	if (printerName !== undefined) out.printerName = printerName;
+	return out;
+}
+
+function pickThermalLabelParams(body, printerName) {
+	const out = {};
+	for (const key of ["html", "text", "silent", "widthMm", "heightMm", "copies"]) {
+		if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+			out[key] = body[key];
+		}
+	}
+	if (printerName !== undefined) out.printerName = printerName;
+	return out;
+}
+
+function pickSecondDisplayScene(rawScene) {
+	if (!isPlainObject(rawScene)) return null;
+	if (hasForbiddenProtoKeyDeep(rawScene)) return null;
+	const out = {};
+	for (const key of ["mode", "title", "subtitle", "amountKopecks", "qrPayload", "imageUrl", "documentSummary"]) {
+		if (Object.prototype.hasOwnProperty.call(rawScene, key) && rawScene[key] !== undefined) {
+			out[key] = rawScene[key];
+		}
+	}
+	return out;
+}
 
 function validatePrinterName(rawPrinterName) {
 	if (rawPrinterName === undefined || rawPrinterName === null || rawPrinterName === "") {
@@ -162,10 +211,8 @@ function validateTwainRequestBody(body) {
 		if (!isPlainObject(body.options)) {
 			return { ok: false, status: 400, errorCode: "INVALID_TWAIN_OPTIONS", error: "Параметры сканирования должны быть JSON-объектом." };
 		}
-		for (const key of Object.keys(body.options)) {
-			if (FORBIDDEN_PROTO_KEYS.has(key)) {
-				return { ok: false, status: 400, errorCode: "INVALID_TWAIN_OPTIONS", error: "Обнаружен недопустимый ключ параметров сканирования." };
-			}
+		if (hasForbiddenProtoKeyDeep(body.options)) {
+			return { ok: false, status: 400, errorCode: "INVALID_TWAIN_OPTIONS", error: "Обнаружен недопустимый ключ параметров сканирования." };
 		}
 		const serialized = JSON.stringify(body.options);
 		if (Buffer.byteLength(serialized, "utf8") > MAX_TWAIN_OPTIONS_JSON_BYTES) {
@@ -304,14 +351,16 @@ function readJsonBody(req, maxBytes = MAX_REQUEST_BODY_BYTES) {
 	});
 }
 
-function sendJson(res, statusCode, payload, originHeader) {
+function sendJson(res, statusCode, payload, originHeader, options = {}) {
 	const headers = {
 		"Content-Type": "application/json; charset=utf-8",
 		"Cache-Control": "no-store",
 	};
 	if (originHeader) {
 		headers["Access-Control-Allow-Origin"] = originHeader;
-		headers["Access-Control-Allow-Private-Network"] = "true";
+		if (options.allowPna === true) {
+			headers["Access-Control-Allow-Private-Network"] = "true";
+		}
 		headers["Vary"] = "Origin, Access-Control-Request-Private-Network";
 	}
 	res.writeHead(statusCode, headers);
@@ -467,6 +516,7 @@ function startDenteHwAgentServer({
 					secondDisplayMode: secondDisplay.getSecondDisplayScene().mode,
 				},
 				origin,
+				{ allowPna: true },
 			);
 			return;
 		}
@@ -556,16 +606,25 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/scanner/last") {
 				const body = await readJsonBody(req);
-				const rawBarcode = typeof body?.barcode === "string" ? body.barcode : "";
-				if (!rawBarcode.trim()) {
-					sendJson(res, 400, { ok: false, error: "EmptyBarcode" }, origin);
+				if (!isPlainObject(body)) {
+					sendJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin, { allowPna: true });
+					return;
+				}
+				const rawBarcode = typeof body.barcode === "string" ? body.barcode : "";
+				if (!rawBarcode.trim() || rawBarcode.length > MAX_BARCODE_LENGTH || CONTROL_CHAR_RE.test(rawBarcode)) {
+					sendJson(res, 400, { ok: false, error: "InvalidBarcode" }, origin, { allowPna: true });
+					return;
+				}
+				const rawSymbology = body.symbology === undefined ? "GS1 DataMatrix" : body.symbology;
+				if (typeof rawSymbology !== "string" || !rawSymbology.trim() || rawSymbology.length > MAX_SYMBOLOGY_LENGTH || CONTROL_CHAR_RE.test(rawSymbology)) {
+					sendJson(res, 400, { ok: false, error: "InvalidSymbology" }, origin, { allowPna: true });
 					return;
 				}
 				const record = barcodeBridge.recordLastScannedBarcode(
 					rawBarcode,
-					typeof body?.symbology === "string" ? body.symbology : "GS1 DataMatrix",
+					rawSymbology.trim(),
 				);
-				sendJson(res, 200, { ok: true, record }, origin);
+				sendJson(res, 200, { ok: true, record }, origin, { allowPna: true });
 				return;
 			}
 
@@ -626,78 +685,78 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/print-escpos") {
 				const body = await readJsonBody(req);
-				if (!isPlainObject(body)) {
-					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати." }, origin);
+				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
+					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати." }, origin, { allowPna: true });
 					return;
 				}
 				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
 					if (!isAllowedKktHost(String(body.host))) {
-						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
+						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin, { allowPna: true });
 						return;
 					}
 					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
-						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
+						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin, { allowPna: true });
 						return;
 					}
 				}
 				const printerCheck = validatePrinterName(body.printerName);
 				if (!printerCheck.ok) {
-					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
+					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin, { allowPna: true });
 					return;
 				}
-				const result = await activePrinterBridge.printEscPosReceipt({
-					...body,
-					...(printerCheck.value !== undefined ? { printerName: printerCheck.value } : {}),
-				});
-				sendJson(res, result.success ? 200 : 502, result, origin);
+				const escPosParams = pickEscPosParams(body, printerCheck.value);
+				const result = await activePrinterBridge.printEscPosReceipt(escPosParams);
+				sendJson(res, result.success ? 200 : 502, result, origin, { allowPna: true });
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/hw/print-label") {
 				const body = await readJsonBody(req);
-				if (!isPlainObject(body)) {
-					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати этикетки." }, origin);
+				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
+					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати этикетки." }, origin, { allowPna: true });
 					return;
 				}
 				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
 					if (!isAllowedKktHost(String(body.host))) {
-						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера этикеток должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
+						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера этикеток должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin, { allowPna: true });
 						return;
 					}
 					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
-						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
+						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin, { allowPna: true });
 						return;
 					}
 				}
 				const printerCheck = validatePrinterName(body.printerName);
 				if (!printerCheck.ok) {
-					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
+					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin, { allowPna: true });
 					return;
 				}
 				const docNameCheck = validateDocName(body.docName);
 				if (!docNameCheck.ok) {
-					sendJson(res, docNameCheck.status, { success: false, errorCode: docNameCheck.errorCode, error: docNameCheck.error }, origin);
+					sendJson(res, docNameCheck.status, { success: false, errorCode: docNameCheck.errorCode, error: docNameCheck.error }, origin, { allowPna: true });
 					return;
 				}
 				const rawCheck = validateRawBase64(body.rawBase64);
 				if (!rawCheck.ok) {
-					sendJson(res, rawCheck.status, { success: false, errorCode: rawCheck.errorCode, error: rawCheck.error }, origin);
+					sendJson(res, rawCheck.status, { success: false, errorCode: rawCheck.errorCode, error: rawCheck.error }, origin, { allowPna: true });
 					return;
 				}
-				if (rawCheck.buffer && printerCheck.value) {
+				if (rawCheck.buffer) {
+					if (!printerCheck.value) {
+						sendJson(res, 400, { success: false, errorCode: "PRINTER_NAME_REQUIRED_FOR_RAW", error: "Для прямой печати этикетки укажите имя принтера." }, origin, { allowPna: true });
+						return;
+					}
 					const result = await activePrinterBridge.printRawSpoolerBytes({
 						printerName: printerCheck.value,
 						rawBuffer: rawCheck.buffer,
 						docName: docNameCheck.value,
 					});
-					sendJson(res, result.success ? 200 : 502, result, origin);
+					sendJson(res, result.success ? 200 : 502, result, origin, { allowPna: true });
 					return;
 				}
-				const result = await activePrinterBridge.printThermalLabel({
-					...body,
-					...(printerCheck.value !== undefined ? { printerName: printerCheck.value } : {}),
-				});
-				sendJson(res, result.success ? 200 : 502, result, origin);
+				const labelParams = pickThermalLabelParams(body, printerCheck.value);
+				const result = await activePrinterBridge.printThermalLabel(labelParams);
+				sendJson(res, result.success ? 200 : 502, result, origin, { allowPna: true });
 				return;
 			}
 
@@ -782,12 +841,28 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/second-display") {
 				const body = await readJsonBody(req);
-				const scene = body.reset
-					? secondDisplay.resetSecondDisplayToIdle(body.clinicBrandTitle)
-					: secondDisplay.updateSecondDisplayScene(body.scene || body, {
-							patientId: body.patientId,
-						});
-				sendJson(res, 200, { success: true, scene }, origin);
+				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
+					sendJson(res, 400, { success: false, errorCode: "INVALID_SECOND_DISPLAY_REQUEST", error: "Ожидался JSON-объект параметров второго экрана." }, origin, { allowPna: true });
+					return;
+				}
+				let scene;
+				if (body.reset === true) {
+					const clinicBrandTitle = typeof body.clinicBrandTitle === "string" ? body.clinicBrandTitle : undefined;
+					scene = secondDisplay.resetSecondDisplayToIdle(clinicBrandTitle);
+				} else {
+					const safeScene = pickSecondDisplayScene(body.scene !== undefined ? body.scene : body);
+					if (!safeScene) {
+						sendJson(res, 400, { success: false, errorCode: "INVALID_SECOND_DISPLAY_SCENE", error: "Некорректные параметры сцены второго экрана." }, origin, { allowPna: true });
+						return;
+					}
+					const patientId = typeof body.patientId === "string" ? body.patientId : undefined;
+					const clinicBrandTitle = typeof body.clinicBrandTitle === "string" ? body.clinicBrandTitle : undefined;
+					scene = secondDisplay.updateSecondDisplayScene(safeScene, {
+						...(patientId !== undefined ? { patientId } : {}),
+						...(clinicBrandTitle !== undefined ? { clinicBrandTitle } : {}),
+					});
+				}
+				sendJson(res, 200, { success: true, scene }, origin, { allowPna: true });
 				return;
 			}
 
@@ -798,16 +873,15 @@ function startDenteHwAgentServer({
 				error: err instanceof Error ? err.message : String(err),
 			});
 			if (res.writableEnded || res.destroyed) return;
-			const statusCode = err && err.statusCode === 413 ? 413 : 400;
-			sendJson(
-				res,
-				statusCode,
-				{
-					error: statusCode === 413 ? "PayloadTooLarge" : "HwAgentError",
-					message: err instanceof Error ? err.message : String(err),
-				},
-				origin,
-			);
+			if (err && err.statusCode === 413) {
+				sendJson(res, 413, { error: "PayloadTooLarge", message: "Размер запроса превышает допустимый лимит." }, origin);
+				return;
+			}
+			if (err instanceof SyntaxError || (err && err.statusCode === 400)) {
+				sendJson(res, 400, { error: "InvalidRequest", message: "Некорректный формат запроса JSON." }, origin);
+				return;
+			}
+			sendJson(res, 500, { error: "HwAgentError", message: "Внутренняя ошибка локального аппаратного агента." }, origin);
 		}
 	});
 

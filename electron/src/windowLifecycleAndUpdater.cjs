@@ -124,14 +124,14 @@ async function fetchActiveUpdateBlockers(apiBaseUrl, { authToken = "", timeoutMs
 		const hasSagas = typeof data.activeFiscalSagasCount === "number" && Number.isFinite(data.activeFiscalSagasCount);
 		const hasPrints = typeof data.activeKktPrintsCount === "number" && Number.isFinite(data.activeKktPrintsCount);
 		const hasLeases = typeof data.activeOfflineLeasesCount === "number" && Number.isFinite(data.activeOfflineLeasesCount);
-		if (!hasSagas && !hasPrints && !hasLeases) {
-			return { available: false, reason: "counters_absent" };
+		if (!hasSagas || !hasPrints || !hasLeases) {
+			return { available: false, reason: "counters_incomplete" };
 		}
 		return {
 			available: true,
-			activeFiscalSagasCount: hasSagas ? Math.max(0, Math.trunc(data.activeFiscalSagasCount)) : 0,
-			activeKktPrintsCount: hasPrints ? Math.max(0, Math.trunc(data.activeKktPrintsCount)) : 0,
-			activeOfflineLeasesCount: hasLeases ? Math.max(0, Math.trunc(data.activeOfflineLeasesCount)) : 0,
+			activeFiscalSagasCount: Math.max(0, Math.trunc(data.activeFiscalSagasCount)),
+			activeKktPrintsCount: Math.max(0, Math.trunc(data.activeKktPrintsCount)),
+			activeOfflineLeasesCount: Math.max(0, Math.trunc(data.activeOfflineLeasesCount)),
 		};
 	} catch (err) {
 		logger.warn("Failed to probe local API active operation counters before update", {
@@ -870,26 +870,55 @@ async function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir, options =
 		return { restored: false, reason: "pgDataDir_missing" };
 	}
 
+	const resolvedSnapshotDir = path.resolve(pgDataSnapshotDir);
+	const resolvedPgDataDir = path.resolve(pgDataDir);
+	try {
+		const snapStat = await fsp.lstat(resolvedSnapshotDir);
+		if (snapStat.isSymbolicLink() || !snapStat.isDirectory()) {
+			return { restored: false, reason: "snapshot_symlink_forbidden" };
+		}
+	} catch (err) {
+		return {
+			restored: false,
+			reason: "snapshot_missing",
+			error: err instanceof Error ? err.message : String(err),
+		};
+	}
+	try {
+		const pgStat = await fsp.lstat(resolvedPgDataDir);
+		if (pgStat.isSymbolicLink() || !pgStat.isDirectory()) {
+			return { restored: false, reason: "pgdata_symlink_forbidden" };
+		}
+	} catch (err) {
+		if (!err || err.code !== "ENOENT") {
+			return {
+				restored: false,
+				reason: "pgdata_stat_failed",
+				error: err instanceof Error ? err.message : String(err),
+			};
+		}
+	}
+
 	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-	const stagingDir = `${pgDataDir}.rollback-${stamp}`;
+	const stagingDir = `${resolvedPgDataDir}.rollback-${stamp}`;
 	let brokenBackupDir = null;
 	let oldRenamed = false;
 	try {
-		await fs.promises.mkdir(path.dirname(pgDataDir), { recursive: true });
+		await fs.promises.mkdir(path.dirname(resolvedPgDataDir), { recursive: true });
 		// Stage snapshot into a sibling temp directory FIRST with HDD throttle so a mid-copy crash never corrupts live pgDataDir.
-		await copyDirectoryThrottled(pgDataSnapshotDir, stagingDir, {
+		await copyDirectoryThrottled(resolvedSnapshotDir, stagingDir, {
 			minFloorBytes: 512 * 1024 * 1024,
 			requiredSpaceMultiplier: 1.15,
 			...options,
 		});
 
-		if (await pathExistsAsync(pgDataDir)) {
-			brokenBackupDir = `${pgDataDir}.failed-update-${stamp}`;
-			await fs.promises.rename(pgDataDir, brokenBackupDir);
+		if (await pathExistsAsync(resolvedPgDataDir)) {
+			brokenBackupDir = `${resolvedPgDataDir}.failed-update-${stamp}`;
+			await fs.promises.rename(resolvedPgDataDir, brokenBackupDir);
 			oldRenamed = true;
 		}
-		await fs.promises.rename(stagingDir, pgDataDir);
-		return { restored: true, pgDataDir, brokenBackupDir };
+		await fs.promises.rename(stagingDir, resolvedPgDataDir);
+		return { restored: true, pgDataDir: resolvedPgDataDir, brokenBackupDir };
 	} catch (err) {
 		const errorMsg = err instanceof Error ? err.message : String(err);
 		logger.error("Failed to restore cold PGDATA snapshot", {
@@ -1214,8 +1243,31 @@ async function verifyPostUpdateHealthOrRecover(options = {}) {
 	try {
 		if (typeof options.restoreSnapshot === "function") {
 			snapshotRestore = await options.restoreSnapshot(flagData);
+		} else if (!flagData.pgDataSnapshotDir) {
+			snapshotRestore = {
+				restored: false,
+				reason: flagData.backupFilePath
+					? "snapshot_missing_manual_backup_available"
+					: "snapshot_missing",
+				...(flagData.backupFilePath ? { backupFilePath: flagData.backupFilePath } : {}),
+			};
 		} else {
-			snapshotRestore = await restoreColdPgDataSnapshot(flagData.pgDataSnapshotDir, flagData.pgDataDir);
+			const expectedSnapshotsRoot = path.join(resolvedUserData, "backups", "pre-update");
+			const resolvedSnap = path.resolve(String(flagData.pgDataSnapshotDir));
+			const resolvedTargetPg = flagData.pgDataDir ? path.resolve(String(flagData.pgDataDir)) : "";
+			if (
+				!isPathStrictlyInside(expectedSnapshotsRoot, resolvedSnap) ||
+				!resolvedTargetPg ||
+				!isPathStrictlyInside(resolvedUserData, resolvedTargetPg)
+			) {
+				snapshotRestore = {
+					restored: false,
+					reason: "untrusted_recovery_path",
+					error: "Путь восстановления в update-in-progress.flag выходит за пределы каталога данных клиники.",
+				};
+			} else {
+				snapshotRestore = await restoreColdPgDataSnapshot(resolvedSnap, resolvedTargetPg);
+			}
 		}
 	} catch (err) {
 		restoreError = err instanceof Error ? err.message : String(err);
@@ -1391,6 +1443,32 @@ async function downloadUpdateArtifactWithResume({
 	const metaPath = `${partPath}.meta.json`;
 	await fsp.mkdir(path.dirname(resolvedDest), { recursive: true });
 
+	const assertNotSymlinkIfExists = async (candidatePath) => {
+		try {
+			const st = await fsp.lstat(candidatePath);
+			if (st.isSymbolicLink()) {
+				return { ok: false, code: "SYMLINK_FORBIDDEN", error: "Символическая ссылка в пути загрузки обновления запрещена." };
+			}
+			return { ok: true, stat: st };
+		} catch (err) {
+			if (err && err.code === "ENOENT") {
+				return { ok: true, stat: null };
+			}
+			return {
+				ok: false,
+				code: "STAT_FAILED",
+				error: err instanceof Error ? err.message : "Не удалось проверить файл загрузки обновления.",
+			};
+		}
+	};
+
+	const destCheck = await assertNotSymlinkIfExists(resolvedDest);
+	if (!destCheck.ok) return destCheck;
+	const partCheck = await assertNotSymlinkIfExists(partPath);
+	if (!partCheck.ok) return partCheck;
+	const metaCheck = await assertNotSymlinkIfExists(metaPath);
+	if (!metaCheck.ok) return metaCheck;
+
 	const readMeta = () => {
 		const raw = readJsonSafely(metaPath);
 		if (!raw || typeof raw.etag !== "string" || !raw.etag.trim()) return null;
@@ -1403,19 +1481,17 @@ async function downloadUpdateArtifactWithResume({
 
 	let existingBytes = 0;
 	let savedMeta = readMeta();
-	try {
-		const st = await fsp.stat(partPath);
-		if (st.isFile() && st.size > 0) {
+	if (partCheck.stat) {
+		if (!partCheck.stat.isFile()) {
+			return { ok: false, code: "SYMLINK_FORBIDDEN", error: "Временный файл загрузки должен быть обычным файлом." };
+		}
+		if (partCheck.stat.size > 0) {
 			if (savedMeta && savedMeta.url && savedMeta.url !== url) {
 				await resetPartial();
 				savedMeta = null;
 			} else {
-				existingBytes = st.size;
+				existingBytes = partCheck.stat.size;
 			}
-		}
-	} catch (err) {
-		if (!err || err.code !== "ENOENT") {
-			logger.debug("Partial update stat skipped", { error: err instanceof Error ? err.message : String(err) });
 		}
 	}
 
@@ -1448,7 +1524,8 @@ async function downloadUpdateArtifactWithResume({
 
 		if (response.status === 206 && existingBytes > 0) {
 			const contentRange = parseContentRangeHeader(response.headers?.get?.("content-range"));
-			const etagChanged = Boolean(savedMeta?.etag && (!responseEtag || savedMeta.etag !== responseEtag));
+			const missingEtag = !savedMeta?.etag || !responseEtag;
+			const etagChanged = missingEtag || savedMeta.etag !== responseEtag;
 			if (!contentRange || contentRange.start !== existingBytes || etagChanged) {
 				logger.warn("Update Range resume mismatch (ETag/Content-Range); restarting from byte 0", {
 					existingBytes,
@@ -1516,7 +1593,18 @@ async function downloadUpdateArtifactWithResume({
 		writeJsonAtomically(metaPath, { etag: finalResponse.responseEtag, url, updatedAt: new Date().toISOString() });
 	}
 
-	const writeStream = fs.createWriteStream(partPath, { flags: finalResponse.isAppend ? "a" : "w" });
+	const preWritePartCheck = await assertNotSymlinkIfExists(partPath);
+	if (!preWritePartCheck.ok) return preWritePartCheck;
+	if (!finalResponse.isAppend && preWritePartCheck.stat) {
+		await fsp.rm(partPath, { force: true });
+	}
+	const noFollowFlag = typeof fs.constants.O_NOFOLLOW === "number" ? fs.constants.O_NOFOLLOW : 0;
+	const writeStream = fs.createWriteStream(
+		partPath,
+		finalResponse.isAppend
+			? { flags: fs.constants.O_WRONLY | fs.constants.O_APPEND | noFollowFlag, mode: 0o600 }
+			: { flags: "wx", mode: 0o600 },
+	);
 	const nodeReadable =
 		typeof finalResponse.response.body.getReader === "function"
 			? Readable.fromWeb(finalResponse.response.body)

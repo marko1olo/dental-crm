@@ -420,7 +420,10 @@ describe("Batch517 Audit35-RO: Backup auth backoff, cold pgdata throttle, HW/OS 
 			capturesDir: tmpCapturesDir,
 			maxCaptureFiles: 2,
 			getProtectedPids: () => [55555],
-			execFileAsyncFn: async () => ({ stdout: "", stderr: "" }),
+			execFileAsyncFn: async () => ({
+				stdout: JSON.stringify({ Id: 66666, ProcessName: "notepad", MainWindowTitle: "Notepad", MemoryMb: 12 }),
+				stderr: "",
+			}),
 			electronApi: {
 				clipboard: {
 					readText: () => "same text",

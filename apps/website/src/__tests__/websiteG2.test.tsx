@@ -229,7 +229,7 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		);
 		assert.ok(baseline.annualRecoverableKopecks > baseline.totalMonthlyLeakKopecks);
 		assert.ok(baseline.annualTcoSavingsVsCompetitorKopecks > 0);
-		assert.equal(baseline.recommendedTariffName, "Соло и кабинет");
+		assert.equal(baseline.recommendedTariffName, "Личная практика");
 
 		const clamped = calculateClinicLoss({
 			chairsCount: 99,
@@ -1015,7 +1015,7 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			"Ссылка на примеры расчёта должна иметь мобильную высоту >=44px",
 		);
 		assert.ok(visible.includes("Частые вопросы перед переходом на DENTE"), "Отсутствует блок FAQ на главной");
-		assert.ok(visible.includes("Соло и кабинет") && visible.includes("Клиника Про") && visible.includes("Сеть и центр"));
+		assert.ok(visible.includes("Личная практика") && visible.includes("Клиника Про") && visible.includes("Клиника или сеть"));
 		assert.ok(visible.includes("2 465") && visible.includes("6 715") && visible.includes("16 915"));
 		assert.ok(!visible.includes("Иллюстративный расчёт потерь"), "Убрать шаблонную карточку «Иллюстративный расчёт потерь» с главной");
 

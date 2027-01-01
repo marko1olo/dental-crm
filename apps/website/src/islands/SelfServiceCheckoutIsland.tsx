@@ -3,6 +3,10 @@ import { z } from "zod";
 import { validateRussianInn } from "../../../../packages/shared/src/finance/tax/validators";
 import { ArrowRight, CheckCircle2, FileText, ShieldCheck } from "../components/Icons";
 import {
+	LEGAL_OPERATOR_CONFIG,
+	hasPublishedLegalRequisites,
+} from "../data/legalDocuments";
+import {
 	type BillingPeriodMonths,
 	type DeploymentMode,
 	TARIFF_PLANS,
@@ -377,6 +381,13 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 		const mappedPlan = mapTariffToControlPlanePlan(tariffCode);
 		if (!mappedPlan) {
 			setErrorMsg("Тариф «Старт» открывается через бесплатную песочницу без оформления счёта.");
+			return;
+		}
+
+		if (!hasPublishedLegalRequisites(LEGAL_OPERATOR_CONFIG)) {
+			setErrorMsg(
+				"Приём заявок и выставление счетов откроются после публикации реквизитов оператора. Пока проверьте программу в живом демо.",
+			);
 			return;
 		}
 
@@ -950,6 +961,16 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										Ссылка на оплату по СБП появится после подключения платёжного шлюза. Статус заказа можно проверить кнопкой ниже.
 									</p>
 								) : null}
+							</div>
+						)}
+
+						{!hasPublishedLegalRequisites(LEGAL_OPERATOR_CONFIG) && (
+							<div
+								role="status"
+								data-testid="checkout-prelaunch-notice"
+								className="rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs text-[var(--ink-2)] leading-snug"
+							>
+								Реквизиты оператора ещё не опубликованы: расчёт стоимости работает, а отправка счёта откроется перед запуском приёма платежей.
 							</div>
 						)}
 

@@ -112,13 +112,19 @@ function derOctetString(buf) {
 	return derWrap(0x04, buf);
 }
 
-function derUtcTime(date) {
-	const yy = String(date.getUTCFullYear() % 100).padStart(2, "0");
+function derAsn1Time(date) {
+	const year = date.getUTCFullYear();
 	const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
 	const dd = String(date.getUTCDate()).padStart(2, "0");
 	const hh = String(date.getUTCHours()).padStart(2, "0");
 	const min = String(date.getUTCMinutes()).padStart(2, "0");
 	const ss = String(date.getUTCSeconds()).padStart(2, "0");
+	// RFC 5280 §4.1.2.5: UTCTime (0x17) through 2049, GeneralizedTime (0x18) from 2050 onward.
+	if (year >= 2050 || year < 1950) {
+		const yyyy = String(year).padStart(4, "0");
+		return derWrap(0x18, Buffer.from(`${yyyy}${mm}${dd}${hh}${min}${ss}Z`, "ascii"));
+	}
+	const yy = String(year % 100).padStart(2, "0");
 	return derWrap(0x17, Buffer.from(`${yy}${mm}${dd}${hh}${min}${ss}Z`, "ascii"));
 }
 
@@ -139,34 +145,98 @@ function isCertificateCurrentlyValid(x509, nowMs = Date.now()) {
 	return Number.isFinite(validFrom) && Number.isFinite(validTo) && nowMs >= validFrom && nowMs <= validTo;
 }
 
+function resolveWindowsCurrentUserSid(runExecFileSync = execFileSync) {
+	const raw = String(
+		runExecFileSync("whoami.exe", ["/user", "/fo", "csv", "/nh"], {
+			encoding: "utf8",
+			windowsHide: true,
+			timeout: 3000,
+			stdio: ["ignore", "pipe", "ignore"],
+		}) || "",
+	);
+	const match = raw.match(/\b(S-1-\d+(?:-\d+)+)\b/);
+	return match ? match[1] : null;
+}
+
 /**
  * Best-effort Windows NTFS ACL hardening for local TLS private keys (no shell).
+ * Uses the current user's SID from `whoami.exe /user` so Cyrillic/Unicode Windows
+ * account names are never skipped.
  * Note: full DPAPI / safeStorage wrapping of `ca-key.pem` requires a separate migration
  * so Fastify HTTPS startup and legacy installs remain backwards-compatible.
  */
-function restrictWindowsPrivateKeyAcl(filePath) {
-	if (process.platform !== "win32" || !filePath) return;
+function restrictWindowsPrivateKeyAcl(filePath, deps = {}) {
+	const platform = deps.platform || process.platform;
+	if (platform !== "win32" || !filePath) return { applied: false, reason: "non_win32_or_empty" };
+	const runExecFileSync = typeof deps.execFileSyncFn === "function" ? deps.execFileSyncFn : execFileSync;
 	try {
-		const username = os.userInfo().username;
-		if (!username || !/^[A-Za-z0-9._ -]+$/.test(username)) {
-			logger.warn("Skipped icacls hardening due to unexpected username", { filePath });
-			return;
+		const sid = resolveWindowsCurrentUserSid(runExecFileSync);
+		if (!sid) {
+			logger.warn("Skipped icacls hardening because current user SID could not be resolved", { filePath });
+			return { applied: false, reason: "sid_unresolved" };
 		}
-		const domain = process.env.USERDOMAIN && /^[A-Za-z0-9._-]+$/.test(process.env.USERDOMAIN)
-			? process.env.USERDOMAIN
-			: "";
-		const principal = domain ? `${domain}\\${username}` : username;
-		execFileSync(
+		runExecFileSync(
 			"icacls.exe",
-			[filePath, "/inheritance:r", "/grant:r", `${principal}:(F)`, "*S-1-5-18:(F)", "*S-1-5-32-544:(F)"],
-			{ windowsHide: true, timeout: 2000, stdio: "ignore" },
+			[filePath, "/inheritance:r", "/grant:r", `*${sid}:(F)`, "*S-1-5-18:(F)", "*S-1-5-32-544:(F)"],
+			{ windowsHide: true, timeout: 5000, stdio: "ignore" },
 		);
+		return { applied: true, sid };
 	} catch (err) {
 		logger.warn("Best-effort Windows ACL restriction on TLS private key failed", {
 			filePath,
 			error: err instanceof Error ? err.message : String(err),
 		});
+		return { applied: false, reason: "icacls_failed" };
 	}
+}
+
+function parseIpv6ToBytes(rawIp) {
+	const clean = String(rawIp || "").trim().replace(/^\[|\]$/g, "");
+	if (!clean || net.isIPv6(clean) === 0) return null;
+	// Drop optional zone index (e.g. %eth0) before binary SAN encoding
+	const withoutZone = clean.split("%")[0];
+	if (!withoutZone) return null;
+	const halves = withoutZone.split("::");
+	if (halves.length > 2) return null;
+
+	const parsePart = (part) => {
+		if (!part) return [];
+		const tokens = part.split(":");
+		const words = [];
+		for (let i = 0; i < tokens.length; i += 1) {
+			const tok = tokens[i];
+			if (tok.includes(".")) {
+				if (i !== tokens.length - 1 || !net.isIPv4(tok)) return null;
+				const oct = tok.split(".").map((n) => Number.parseInt(n, 10));
+				words.push((oct[0] << 8) | oct[1], (oct[2] << 8) | oct[3]);
+			} else {
+				const parsed = Number.parseInt(tok, 16);
+				if (!Number.isInteger(parsed) || parsed < 0 || parsed > 0xffff) return null;
+				words.push(parsed);
+			}
+		}
+		return words;
+	};
+
+	const left = parsePart(halves[0]);
+	if (!left) return null;
+	let words;
+	if (halves.length === 2) {
+		const right = parsePart(halves[1]);
+		if (!right) return null;
+		const missing = 8 - (left.length + right.length);
+		if (missing < 1) return null;
+		words = [...left, ...new Array(missing).fill(0), ...right];
+	} else {
+		if (left.length !== 8) return null;
+		words = left;
+	}
+
+	const bytes = Buffer.alloc(16);
+	for (let i = 0; i < 8; i += 1) {
+		bytes.writeUInt16BE(words[i], i * 2);
+	}
+	return bytes;
 }
 
 function buildSanExtension(dnsNames, ipAddresses) {
@@ -176,13 +246,20 @@ function buildSanExtension(dnsNames, ipAddresses) {
 		generalNames.push(derWrap(0x82, Buffer.from(dns, "ascii")));
 	}
 	for (const ip of ipAddresses) {
-		const cleanIp = typeof ip === "string" ? ip.trim() : "";
-		if (!net.isIPv4(cleanIp)) {
-			throw new Error(`INVALID_SAN_IPV4:${String(ip)}`);
+		const cleanIp = typeof ip === "string" ? ip.trim().replace(/^\[|\]$/g, "") : "";
+		if (net.isIPv4(cleanIp)) {
+			const octets = cleanIp.split(".").map((n) => Number.parseInt(n, 10));
+			// iPAddress [7] IMPLICIT OCTET STRING (4 bytes)
+			generalNames.push(derWrap(0x87, Buffer.from(octets)));
+			continue;
 		}
-		const octets = cleanIp.split(".").map((n) => Number.parseInt(n, 10));
-		// iPAddress [7] IMPLICIT OCTET STRING
-		generalNames.push(derWrap(0x87, Buffer.from(octets)));
+		const ipv6Bytes = parseIpv6ToBytes(cleanIp);
+		if (ipv6Bytes) {
+			// iPAddress [7] IMPLICIT OCTET STRING (16 bytes)
+			generalNames.push(derWrap(0x87, ipv6Bytes));
+			continue;
+		}
+		throw new Error(`INVALID_SAN_IPV4_OR_IPV6:${String(ip)}`);
 	}
 	return derSeq([
 		derOid("2.5.29.17"), // subjectAltName
@@ -261,7 +338,7 @@ function buildSignedX509Cert({
 		derInt(serialBuf),
 		ecdsaWithSha256Alg,
 		derName(issuerCn),
-		derSeq([derUtcTime(notBefore), derUtcTime(expires)]),
+		derSeq([derAsn1Time(notBefore), derAsn1Time(expires)]),
 		derName(subjectCn),
 		publicKeySpkiDer,
 		derExplicitTag(3, derSeq(extensions)),
@@ -475,11 +552,12 @@ function ensureClinicLanTlsFiles({
 	const resolvedPort = Number(httpsPort) || DEFAULT_LAN_HTTPS_PORT;
 	const rawActiveIps = Array.from(new Set(["127.0.0.1", ...(lanIps || getActiveLanIpv4Addresses())]));
 	for (const ip of rawActiveIps) {
-		if (typeof ip !== "string" || !net.isIPv4(ip.trim())) {
-			throw new Error(`INVALID_SAN_IPV4:${String(ip)}`);
+		const cleanIp = typeof ip === "string" ? ip.trim().replace(/^\[|\]$/g, "") : "";
+		if (!cleanIp || net.isIP(cleanIp) === 0) {
+			throw new Error(`INVALID_SAN_IPV4_OR_IPV6:${String(ip)}`);
 		}
 	}
-	const activeIps = rawActiveIps.map((ip) => ip.trim());
+	const activeIps = rawActiveIps.map((ip) => ip.trim().replace(/^\[|\]$/g, ""));
 	const existingState = readJsonDurableSync(tlsStatePath);
 
 	const leafMissing = !fs.existsSync(leafCertPath) || !fs.existsSync(leafKeyPath);
@@ -649,8 +727,15 @@ function saveTrustedLanCaCert({ userDataDir, caCertPem, expectedFingerprintSha25
 	const expectedClean =
 		typeof expectedFingerprintSha256 === "string" && expectedFingerprintSha256.trim()
 			? expectedFingerprintSha256.trim().toLowerCase().replace(/:/g, "")
-			: null;
-	if (expectedClean && expectedClean !== actualFingerprint) {
+			: "";
+	if (!/^[a-f0-9]{64}$/.test(expectedClean)) {
+		return {
+			ok: false,
+			code: "CA_FINGERPRINT_REQUIRED",
+			error: "Для сохранения сертификата локальной сети требуется 64-символьный SHA-256 отпечаток (pin).",
+		};
+	}
+	if (expectedClean !== actualFingerprint) {
 		return {
 			ok: false,
 			code: "CA_FINGERPRINT_MISMATCH",
@@ -762,6 +847,9 @@ module.exports = {
 	computeCaFingerprintSha256,
 	isCertificateCurrentlyValid,
 	derInt,
+	derAsn1Time,
+	parseIpv6ToBytes,
+	restrictWindowsPrivateKeyAcl,
 	generatePositiveSerialBuffer,
 	generateLocalClinicCa,
 	issueLanLeafCertificate,

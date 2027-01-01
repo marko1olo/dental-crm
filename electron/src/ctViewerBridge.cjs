@@ -375,6 +375,16 @@ async function extractCtZipWithMeta(zipPath, options = {}) {
 									}
 								}
 							}
+							try {
+								const leafStat = await fs.promises.lstat(containment.resolvedPath);
+								if (leafStat.isSymbolicLink() || leafStat.isDirectory()) {
+									throw new Error(`ZIP_SYMLINK_BLOCKED:${entryName}`);
+								}
+								throw new Error(`ZIP_DUPLICATE_ENTRY_BLOCKED:${entryName}`);
+							} catch (leafErr) {
+								const code = leafErr && typeof leafErr === "object" && "code" in leafErr ? String(leafErr.code) : "";
+								if (code !== "ENOENT") throw leafErr;
+							}
 							await fs.promises.mkdir(targetDir, { recursive: true });
 							let entryBytes = 0;
 							readStream.on("data", (chunk) => {
@@ -384,7 +394,7 @@ async function extractCtZipWithMeta(zipPath, options = {}) {
 									readStream.destroy(new Error("ZIP_BOMB_LIMIT_EXCEEDED"));
 								}
 							});
-							await pipeline(readStream, fs.createWriteStream(containment.resolvedPath, { mode: 0o600 }));
+							await pipeline(readStream, fs.createWriteStream(containment.resolvedPath, { flags: "wx", mode: 0o600 }));
 							zipfile.readEntry();
 						} catch (pipeErr) {
 							done(pipeErr);
@@ -511,6 +521,8 @@ async function launchExternalCtViewer({
 	viewerId,
 	exePath,
 	studyPath,
+	organizationId,
+	orgId,
 	getLoopbackBaseUrl,
 	getMainWindow,
 	tempRootDir,
@@ -518,6 +530,7 @@ async function launchExternalCtViewer({
 } = {}, deps = {}) {
 	if (exePath === "internal://cbct-studio" || viewerId === "dente-cbct-studio") {
 		return await openCbctPopoutWindow({
+			organizationId: organizationId ?? orgId,
 			studyId: studyPath,
 			title: "3D-студия КТ",
 			getLoopbackBaseUrl,
@@ -697,6 +710,7 @@ async function launchExternalCtViewer({
 				createdAtMs: Date.now(),
 			});
 			if (typeof child?.once === "function") {
+				const graceMs = Number.isFinite(deps.tempCleanupGraceMs) ? Math.max(0, Number(deps.tempCleanupGraceMs)) : 5000;
 				const releasePidLock = () => {
 					const existing = activeCtTempDirs.get(resolvedRoot);
 					if (existing) {
@@ -705,6 +719,14 @@ async function launchExternalCtViewer({
 							pid: null,
 							exitedAtMs: Date.now(),
 						});
+					}
+					if (graceMs === 0) {
+						void removeCtTempDirQuietly(resolvedRoot);
+					} else {
+						const timer = setTimeout(() => {
+							void removeCtTempDirQuietly(resolvedRoot);
+						}, graceMs);
+						if (typeof timer.unref === "function") timer.unref();
 					}
 				};
 				child.once("exit", releasePidLock);
@@ -744,7 +766,14 @@ async function launchExternalCtViewer({
 
 async function openCbctPopoutWindow(params = {}) {
 	const rawOrgId = params?.organizationId ?? params?.orgId ?? "";
-	const orgId = typeof rawOrgId === "string" && rawOrgId.trim() ? rawOrgId.trim() : "default";
+	const orgId = typeof rawOrgId === "string" ? rawOrgId.trim() : "";
+	if (!orgId) {
+		return {
+			success: false,
+			code: "ORGANIZATION_ID_REQUIRED",
+			error: "Не указана организация для открытия отдельного окна 3D-студии КТ.",
+		};
+	}
 	const studyId = params?.studyId || "default";
 	const windowKey = `${orgId}:${studyId}`;
 	const query = new URLSearchParams();

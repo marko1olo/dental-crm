@@ -171,10 +171,10 @@ export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorR
 
 	const recommendedTariffName =
 		tariffCode === "solo_1_3"
-			? "Соло и кабинет"
+			? "Личная практика"
 			: tariffCode === "clinic_pro"
 			? "Клиника Про"
-			: "Сеть и центр";
+			: "Клиника или сеть";
 
 	// Срок окупаемости годовой лицензии в месяцах = стоимость годовой лицензии / консервативный ежемесячный возврат (45% от утечки)
 	const monthlyRecoverableKopecks = percentageOfKopecks(

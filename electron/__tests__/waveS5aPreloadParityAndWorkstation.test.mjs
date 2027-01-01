@@ -332,6 +332,7 @@ test("Security: openCbctPopoutWindow omits preload script and blocks navigation/
 
 	try {
 		const res = await openCbctPopoutWindow({
+			organizationId: "org-sec-test",
 			studyId: "sec-popout-test-1",
 			patientId: "pat-1",
 			getLoopbackBaseUrl: () => "http://127.0.0.1:4199",

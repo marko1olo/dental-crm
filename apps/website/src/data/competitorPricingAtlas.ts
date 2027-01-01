@@ -207,10 +207,10 @@ export function calculateCompetitorTco(input: CompetitorTcoInput): CompetitorTco
 
 	const denteTariffName =
 		denteTariffCode === "solo_1_3"
-			? "Соло и кабинет"
+			? "Личная практика"
 			: denteTariffCode === "clinic_pro"
 			? "Клиника Про"
-			: "Сеть и центр";
+			: "Клиника или сеть";
 
 	return {
 		vendor: input.vendor,
@@ -504,7 +504,7 @@ export const COMPETITOR_COMPARISONS: readonly CompetitorComparisonSpec[] = [
 			{
 				axis: "ЕГИСЗ (РЭМД) и маркировка",
 				competitor: "Поддерживается (сильная сторона многопрофильной МИС)",
-				dente: "Поддерживается: ЕГИСЗ (РЭМД), Честный ЗНАК, онлайн-кассы и ДМС",
+				dente: "Контуры обмена: ЕГИСЗ (РЭМД), Честный ЗНАК, онлайн-кассы и ДМС (по готовности подключения)",
 			},
 			{
 				axis: "Демо до оплаты",

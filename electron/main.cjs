@@ -574,6 +574,7 @@ const installDesktopUpdate = async (options = {}) => {
 		pgDataDir: userDataDir ? path.join(userDataDir, "pgdata") : null,
 		targetVersion,
 		installOnQuit: effectiveInstallOnQuit,
+		strictActiveOpsGate: options.strictActiveOpsGate !== false,
 		apiBaseUrl: process.env.DENTE_API_URL || (localStatus ? `${localStatus}` : undefined),
 		authToken: process.env.DENTE_VAULT_AUTH_TOKEN || process.env.DENTE_STAFF_TOKEN || secrets?.vaultServiceToken || "",
 		encryptionKey: secrets?.clinicEncryptionKey || process.env.CLINIC_ENCRYPTION_KEY,
