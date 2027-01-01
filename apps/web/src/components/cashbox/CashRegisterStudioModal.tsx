@@ -161,7 +161,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 					/>
 				</div>
 
-				<div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pb-1">
+				<div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 pb-6 pr-0.5">
 				{state.errorMessage && (
 					<div
 						className="p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-150"
@@ -266,6 +266,8 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						setCertificateNumber={state.setCertificateNumber}
 						onExecutePayment={state.handleExecutePayment}
 						appliedDmsSplit={state.appliedDmsSplit}
+						isShiftActive={state.isShiftActive}
+						shiftStatusLoaded={state.shiftStatusLoaded}
 						invoiceId={props.invoiceId}
 						orderId={props.orderId}
 						clinicId={props.clinicId}

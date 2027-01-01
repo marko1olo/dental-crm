@@ -2,6 +2,7 @@ import { kopecksMul, kopecksToRubles, rublesToKopecks, type Dashboard } from "@d
 import { ClipboardList, CreditCard, FileText } from "lucide-react";
 import { useMemo } from "react";
 import { DenteButton, DenteVirtualList } from "./components/ui/index.js";
+import { useClinicLocale } from "./i18n/ClinicLocaleContext";
 
 type TreatmentPlanItem = Dashboard["treatmentPlanItems"][number];
 type Payment = Dashboard["payments"][number];
@@ -45,6 +46,8 @@ export function FinanceLedger({
 	onOpenTaxCertificate,
 	canGoToVisit = true,
 }: FinanceLedgerProps) {
+	const clinicLocale = useClinicLocale();
+	const isRubClinic = clinicLocale.currencyCode === "RUB";
 	const safeTreatmentItems = treatmentItems || [];
 	const safePayments = payments || [];
 	const safeCatalog = serviceCatalog || [];
@@ -76,13 +79,13 @@ export function FinanceLedger({
 	if (safeTreatmentItems.length === 0 && safePayments.length === 0) {
 		return (
 			<section
-				className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+				className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
 				aria-label="План лечения и платежи"
 				data-testid="finance-combined-empty-state"
 			>
 				<div className="flex items-start sm:items-center gap-3 min-w-0">
-					<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center shrink-0">
-						<ClipboardList className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+					<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] flex items-center justify-center shrink-0">
+						<ClipboardList className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
 						<div className="text-sm font-semibold text-[var(--ink)]">
@@ -96,18 +99,6 @@ export function FinanceLedger({
 					</div>
 				</div>
 				<div className="flex items-center gap-2 shrink-0 flex-wrap">
-					{handleTaxCertificate && (
-						<DenteButton
-							variant="secondary"
-							size="sm"
-							type="button"
-							title="Оформить справку для налогового вычета"
-							onClick={handleTaxCertificate}
-							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-						>
-							Справка в налоговую
-						</DenteButton>
-					)}
 					{canGoToVisit && (
 						<DenteButton variant="secondary" size="sm" type="button" onClick={onGoToVisit}>
 							Открыть приём
@@ -193,16 +184,16 @@ export function FinanceLedger({
 							{safePayments.length}
 						</span>
 					</div>
-					{(handleTaxCertificate && (onOpenTaxCertificate || safePayments.some((p) => p.taxDeductionCode))) && (
+					{(isRubClinic && safePayments.length > 0 && handleTaxCertificate && (onOpenTaxCertificate || safePayments.some((p) => p.taxDeductionCode))) && (
 						<DenteButton
 							variant="secondary"
 							size="sm"
 							type="button"
-							title="Сформировать справку для налогового вычета"
+							title="Сформировать справку для налогового вычета (13%)"
 							onClick={handleTaxCertificate}
 							leftIcon={<FileText className="w-3.5 h-3.5" aria-hidden="true" />}
 						>
-							Справка в налоговую
+							Справка для вычета (13%)
 						</DenteButton>
 					)}
 				</div>

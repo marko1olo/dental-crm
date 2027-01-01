@@ -61,8 +61,9 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 	const moneyOpts = {
 		currencyCode: effectiveCurrency,
 		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
 	};
-	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const zeroLabel = formatMinorDisplayMoney(0n, moneyOpts);
 	const warrantyLabel = `Оформить по гарантии (${zeroLabel})`;
 	const formattedDue = formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts);
 	const checkoutButtonLabel = isWarranty
@@ -101,9 +102,9 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 
 				<DenteButton
 					variant="secondary"
-					size="lg"
+					size={isMobile ? "lg" : "md"}
 					onClick={onClose}
-					className="px-4 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl font-semibold text-xs shrink-0"
+					className="px-4 max-md:min-h-[52px] max-md:h-[52px] md:min-h-[36px] md:h-9 rounded-xl md:rounded-lg font-semibold md:font-medium text-sm shrink-0"
 				>
 					Отмена
 				</DenteButton>
@@ -111,7 +112,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 				{(activeTab === "checkout" || activeTab === "shift") && (
 					<DenteButton
 						variant="primary"
-						size="lg"
+						size={isMobile ? "lg" : "md"}
 						data-testid={
 							activeTab === "checkout"
 								? submitButtonTestId
@@ -138,7 +139,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 							)
 						}
 						style={{ backgroundColor: "var(--primary)", color: "var(--primary-fg)" }}
-						className="cashier-primary-cta flex-1 sm:flex-none px-4 sm:px-6 max-[769px]:min-h-[44px] max-[769px]:h-11 rounded-xl font-semibold text-xs sm:text-sm shadow-md dente-btn-primary"
+						className="cashier-primary-cta flex-1 sm:flex-none px-4 sm:px-5 max-md:min-h-[52px] max-md:h-[52px] md:min-h-[36px] md:h-9 rounded-xl md:rounded-lg font-semibold md:font-medium text-sm shadow-md dente-btn-primary"
 					>
 						{activeTab === "checkout" ? (
 							<>

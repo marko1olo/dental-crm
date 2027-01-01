@@ -22,7 +22,7 @@ export const FamilyWalletTabBody: React.FC<FamilyWalletTabBodyProps> =
 		const isInfoTab = activeTab === "info" || activeTab === "overview";
 
 		return (
-			<div className="p-3 pb-4 sm:p-5 overflow-y-auto flex-1 min-h-0 flex flex-col gap-3 sm:gap-4">
+			<div className="p-3 pb-3 sm:px-4 sm:py-3 overflow-y-auto flex-1 min-h-0 flex flex-col gap-2.5 sm:gap-3">
 				{isInfoTab && (
 					<FamilyMembersBalanceList
 						familyData={logic.familyData}

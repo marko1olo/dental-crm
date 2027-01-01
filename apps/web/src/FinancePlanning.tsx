@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, ClipboardList } from "lucide-react";
 import React, { useState } from "react";
 import { FinanceTaxDeductionCard } from "./components/finance/FinanceTaxDeductionCard";
 import { DenteButton } from "./components/ui/index.js";
+import { useClinicLocale } from "./i18n/ClinicLocaleContext";
 import type { PatientDebtBreakdown } from "./views/financeView/useFinanceView.js";
 
 type TreatmentPlanScenario = Dashboard["treatmentPlanScenarios"][number];
@@ -78,6 +79,8 @@ export function FinancePlanningOverview({
 	onOpenTaxCertificateModal,
 }: FinancePlanningOverviewProps) {
 	const [showScenarios, setShowScenarios] = useState(false);
+	const clinicLocale = useClinicLocale();
+	const isRubClinic = clinicLocale.currencyCode === "RUB";
 
 	return (
 		<>
@@ -131,7 +134,7 @@ export function FinancePlanningOverview({
 				</div>
 			)}
 			<section
-				className={`finance-summary-grid text-[var(--ink)] mb-2 sm:mb-4 ${billingSummary === null ? "hidden sm:grid" : ""}`}
+				className={`finance-summary-grid ${isRubClinic ? "" : "finance-summary-grid--3"} text-[var(--ink)] mb-2 sm:mb-3 ${billingSummary === null ? "hidden sm:grid" : ""}`}
 				aria-label="Финансовая сводка"
 				data-testid="finance-planning"
 			>

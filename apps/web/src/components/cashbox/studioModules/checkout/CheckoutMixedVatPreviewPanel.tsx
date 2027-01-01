@@ -15,6 +15,7 @@ import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteMoney } from "../../../ui/DenteMoney.js";
 import { DenteSelect } from "../../../ui/DenteSelect.js";
 import { DenteStatusBanner } from "../../../ui/DenteStatusBanner.js";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
 import {
 	formatFiscalCategoryHumanLabel,
 	formatTaxSystemHumanLabel,
@@ -29,6 +30,8 @@ export interface CheckoutMixedVatPreviewPanelProps {
 	readonly serviceTitle?: string | undefined;
 	readonly clinicId?: string | null | undefined;
 	readonly receiptItems?: readonly MixedReceiptLineInputSchemaType[] | undefined;
+	readonly embedded?: boolean | undefined;
+	readonly onHasVatChange?: ((hasVat: boolean) => void) | undefined;
 	readonly tenders: {
 		readonly cashKopecks: bigint;
 		readonly cardKopecks: bigint;
@@ -44,8 +47,12 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 	serviceTitle,
 	clinicId,
 	receiptItems,
+	embedded = false,
+	onHasVatChange,
 	tenders,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const isRubClinic = clinicLocale.currencyCode === "RUB";
 	const [expanded, setExpanded] = useState(false);
 	const [singleItemMode, setSingleItemMode] = useState<"medical_service" | "retail_goods">(
 		"medical_service",
@@ -107,7 +114,7 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 	const requestTendersKey = `${normalizedTenders.cashKopecks}:${normalizedTenders.cardKopecks}:${normalizedTenders.sbpKopecks}:${normalizedTenders.advanceKopecks}:${normalizedTenders.creditKopecks}`;
 
 	const loadPreview = useCallback(async () => {
-		if (!fiscalize || totalNumber <= 0 || requestItems.length === 0) {
+		if (!isRubClinic || !fiscalize || totalNumber <= 0 || requestItems.length === 0) {
 			setPreview(null);
 			setErrorText(null);
 			return;
@@ -132,10 +139,10 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 		} finally {
 			setLoading(false);
 		}
-	}, [fiscalize, totalNumber, clinicId, requestItems, normalizedTenders]);
+	}, [isRubClinic, fiscalize, totalNumber, clinicId, requestItems, normalizedTenders]);
 
 	useEffect(() => {
-		if (typeof fetch !== "function" || !fiscalize || totalNumber <= 0) {
+		if (!isRubClinic || typeof fetch !== "function" || !fiscalize || totalNumber <= 0) {
 			setPreview(null);
 			setErrorText(null);
 			return;
@@ -150,22 +157,32 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [fiscalize, totalNumber, requestTendersKey, retryCounter, loadPreview]);
+	}, [isRubClinic, fiscalize, totalNumber, requestTendersKey, retryCounter, loadPreview]);
 
-	if (!fiscalize || totalNumber <= 0) {
+	const hasVatCharge = Boolean(fiscalize && totalNumber > 0 && preview && preview.totals.totalVatKopecks > 0);
+	const hasMixedCategories = Boolean(
+		fiscalize &&
+			totalNumber > 0 &&
+			preview &&
+			new Set(preview.lines.map((line) => line.vatRate)).size > 1,
+	);
+	useEffect(() => {
+		onHasVatChange?.(hasVatCharge);
+	}, [hasVatCharge, onHasVatChange]);
+
+	if (!fiscalize || totalNumber <= 0 || !isRubClinic) {
 		return null;
 	}
 
-	const hasVatCharge = Boolean(preview && preview.totals.totalVatKopecks > 0);
-	const hasMixedCategories = Boolean(
-		preview &&
-			new Set(preview.lines.map((line) => line.vatRate)).size > 1,
-	);
 	const isDetailedVisible = expanded || hasVatCharge || hasMixedCategories;
 
 	return (
 		<div
-			className="py-1 px-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2 text-xs"
+			className={
+				embedded
+					? "pt-2 border-t border-[var(--line-subtle)] space-y-2 text-xs"
+					: "py-1 px-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-2 text-xs"
+			}
 			data-testid="checkout-mixed-vat-preview"
 		>
 			<div className="flex items-center justify-between gap-2">
@@ -274,7 +291,7 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 												<span>{formatFiscalCategoryHumanLabel(line.fiscalCategory)}</span>
 												<span aria-hidden="true">·</span>
 												<span>{formatVatRateHumanLabel(line.vatRate)}</span>
-												{line.isMedicalTaxDeductible ? (
+												{isRubClinic && line.isMedicalTaxDeductible ? (
 													<>
 														<span aria-hidden="true">·</span>
 														<span className="text-[var(--ok-fg)]">Для вычета НДФЛ</span>
@@ -302,15 +319,17 @@ export const CheckoutMixedVatPreviewPanel: React.FC<CheckoutMixedVatPreviewPanel
 							</div>
 
 							<div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[var(--ink-muted)]">
-								<span className="inline-flex items-center gap-1">
-									<span>База налогового вычета по медуслугам:</span>
-									<DenteMoney
-										kopecks={preview.totals.knd1151156MedicalBaseKopecks}
-										showKopecks
-										size="xs"
-										emphasize="positive"
-									/>
-								</span>
+								{isRubClinic ? (
+									<span className="inline-flex items-center gap-1">
+										<span>База налогового вычета по медуслугам:</span>
+										<DenteMoney
+											kopecks={preview.totals.knd1151156MedicalBaseKopecks}
+											showKopecks
+											size="xs"
+											emphasize="positive"
+										/>
+									</span>
+								) : <span />}
 								<span className="inline-flex items-center gap-1">
 									<span>Всего НДС в чеке:</span>
 									<DenteMoney

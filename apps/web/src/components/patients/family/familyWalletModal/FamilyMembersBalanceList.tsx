@@ -92,7 +92,7 @@ export const FamilyMembersBalanceList: React.FC<FamilyMembersBalanceListProps> =
 		};
 
 		return (
-			<div className="flex flex-col gap-4">
+			<div className="flex flex-col gap-2.5">
 				<FamilyPooledBalanceCard
 					familyBalanceNumeric={familyBalanceNumeric}
 					onNavigateTab={onNavigateTab}
@@ -198,7 +198,7 @@ export const FamilyMembersBalanceList: React.FC<FamilyMembersBalanceListProps> =
 					</div>
 				)}
 
-				<div className="flex flex-col gap-2">
+				<div className="flex flex-col gap-1.5">
 					{familyData && (
 						<>
 							<div className="flex items-center justify-between">

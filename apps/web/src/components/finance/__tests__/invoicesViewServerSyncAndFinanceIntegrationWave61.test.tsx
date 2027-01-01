@@ -161,8 +161,9 @@ describe("Wave 61 (Feature 250): Invoices Server Sync, FinanceView Mounting & Ze
 			assert.ok(ownerHtml.includes('data-testid="menuitem-upload-bank-statement"'), "Owner must see bank statement upload menuitem");
 			assert.ok(ownerHtml.includes("Акт работ и гарантия"), "Owner menu shows concise act label");
 			assert.equal(ownerHtml.includes("Акт выполненных работ и гарантии"), false);
-			assert.equal(ownerHtml.includes("Справка ФНС"), false, "Menu must use unified 'Справка в налоговую'");
-			assert.ok(ownerHtml.includes("Справка в налоговую"), "Menu shows 'Справка в налоговую'");
+			assert.equal(ownerHtml.includes("Справка ФНС"), false, "Menu must use unified 'Справка для вычета (13%)'");
+			assert.equal(ownerHtml.includes("Справка в налоговую"), false, "Menu must replace 'Справка в налоговую' with 'Справка для вычета (13%)'");
+			assert.ok(ownerHtml.includes("Справка для вычета (13%)"), "Menu shows 'Справка для вычета (13%)'");
 			assert.ok(ownerHtml.includes("gap-2.5"), "Menu items must keep >=10px gap between leftIcon and text");
 			assert.ok(ownerHtml.includes("border-t border-[var(--line-subtle)]"), "Menu must separate sections with subtle borders");
 			assert.equal(/lucide-more-horizontal|lucide-ellipsis/.test(ownerHtml), false, "Trigger must not use ellipsis icon");

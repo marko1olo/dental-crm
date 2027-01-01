@@ -212,8 +212,9 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	const moneyOpts = {
 		currencyCode: effectiveCurrency,
 		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
 	};
-	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const zeroLabel = formatMinorDisplayMoney(0n, moneyOpts);
 	const availableBalanceKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
 	const [cashReceivedDraft, setCashReceivedDraft] = useState<string | null>(null);
 	const [cashReceivedError, setCashReceivedError] = useState<string | undefined>(undefined);
@@ -303,7 +304,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 					onOpenSplitPayment?.();
 				}
 			}}
-			className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
+			className={`px-2.5 sm:px-3 max-md:min-h-[48px] max-md:h-12 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
 				method === t.id
 					? "dente-pill-active"
 					: ""
@@ -343,7 +344,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						size="md"
 						data-testid="btn-toggle-more-tenders"
 						onClick={() => setShowMoreMethods((prev) => !prev)}
-						className={`px-2.5 sm:px-3 max-md:min-h-[44px] max-md:h-11 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
+						className={`px-2.5 sm:px-3 max-md:min-h-[48px] max-md:h-12 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-medium [&>span]:overflow-visible ${
 							showMoreMethods || isSecondaryMethod
 								? "border-[var(--teal-border)] text-[var(--primary-text)]"
 								: "text-[var(--ink-muted)]"
@@ -367,8 +368,8 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			</div>
 
 			{method === "card" && (
-				<div className="py-1 px-2.5 sm:py-1.5 sm:px-3 rounded-xl border border-[var(--line-subtle)] bg-[var(--paper-soft)] flex items-center gap-2 text-xs text-[var(--ink-muted)]" data-testid="card-pos-panel">
-					<CreditCard className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
+				<div className="px-1 py-0.5 flex items-center gap-2 text-xs text-[var(--ink-muted)]" data-testid="card-pos-panel">
+					<CreditCard className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 					<span>Оплата картой через терминал</span>
 				</div>
 			)}

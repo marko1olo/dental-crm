@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { ChevronDown } from "lucide-react";
 import type { MixedReceiptLineInputSchemaType, WorldCurrencyCode } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
 import {
@@ -97,6 +98,8 @@ export interface CashRegisterCheckoutSectionProps {
 	readonly certificateNumber?: string | undefined;
 	readonly setCertificateNumber?: ((val: string) => void) | undefined;
 	readonly appliedDmsSplit?: AppliedDmsSplitKopecks | null | undefined;
+	readonly isShiftActive?: boolean | undefined;
+	readonly shiftStatusLoaded?: boolean | undefined;
 	readonly invoiceId?: string | undefined;
 	readonly orderId?: string | undefined;
 	readonly clinicId?: string | undefined;
@@ -166,6 +169,8 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 	certificateNumber,
 	setCertificateNumber,
 	appliedDmsSplit,
+	isShiftActive = true,
+	shiftStatusLoaded = false,
 	invoiceId,
 	orderId,
 	clinicId,
@@ -184,8 +189,9 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 	const moneyOpts = {
 		currencyCode: effectiveCurrency,
 		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
 	};
-	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const zeroLabel = formatMinorDisplayMoney(0n, moneyOpts);
 	const previewTenders = React.useMemo(() => {
 		if (method === "split") {
 			return {
@@ -223,6 +229,59 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			setFreeAmountDraft("");
 		}
 	}, [isFreeCheckoutAmountEditable, isWarranty, invoiceId, patientId]);
+	const hasPatientAdvanceOrFamily =
+		patientDepositKopecks > 0n ||
+		patientFamilyBalanceKopecks > 0n ||
+		Boolean(patientFamilyGroupId);
+	const hasActiveExtraOption =
+		isWarranty || discountPercent > 0 || payerType !== "physical_person";
+	const [isExtraOpen, setIsExtraOpen] = React.useState(hasActiveExtraOption);
+	const [hasVatInSummary, setHasVatInSummary] = React.useState(false);
+	const prevHasActiveExtraRef = React.useRef(hasActiveExtraOption);
+	React.useEffect(() => {
+		if (hasActiveExtraOption && !prevHasActiveExtraRef.current) {
+			setIsExtraOpen(true);
+		}
+		prevHasActiveExtraRef.current = hasActiveExtraOption;
+	}, [hasActiveExtraOption]);
+	const receiptFormatShort =
+		printFormat === "tape_58mm" || printFormat === "58mm"
+			? "58 мм"
+			: printFormat === "act_a4" || printFormat === "a4"
+				? "А4"
+				: "80 мм";
+	const extraSummaryParts = [
+		isWarranty ? "Гарантия" : discountPercent > 0 ? `Скидка ${discountPercent}%` : null,
+		payerType === "legal_entity"
+			? "Юрлицо"
+			: payerType === "sole_proprietor"
+				? "ИП"
+				: null,
+		hasVatInSummary ? "с НДС" : null,
+		fiscalize ? `Чек ${receiptFormatShort}` : "Без чека",
+	].filter((part): part is string => Boolean(part));
+	const advancePanelNode = (
+		<CashRegisterPatientAdvancePanel
+			patientId={patientId}
+			patientName={patientName}
+			doctorFullName={doctorFullName}
+			visitId={visitId}
+			invoiceId={invoiceId}
+			serviceTitle={serviceTitle}
+			effectiveTotalKopecks={effectiveTotalKopecks}
+			patientDepositKopecks={patientDepositKopecks}
+			patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
+			pastDebtKopecks={effectivePastDebtKopecks}
+			familyGroupId={patientFamilyGroupId}
+			familyGroupName={patientFamilyGroupName}
+			onRefreshBalance={onRefreshPatientBalance}
+			currencyCode={effectiveCurrency}
+			locale={effectiveLocale}
+			embedded={true}
+			showPastDebtBadge={false}
+			showZeroBalanceRow={hasPatientAdvanceOrFamily}
+		/>
+	);
 	const allergiesList = Array.isArray(patientAllergies)
 		? patientAllergies.filter(Boolean)
 		: patientAllergies
@@ -230,83 +289,59 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			: [];
 
 	return (
-		<div className="space-y-1 sm:space-y-2 pb-4">
-			{appliedDmsSplit && (
-				<div
-					className="p-3 rounded-xl border flex items-center justify-between gap-3 text-xs"
-					style={{
-						background: "var(--teal-surface)",
-						borderColor: "var(--teal-border)",
-						color: "var(--ink)",
-					}}
-					data-testid="cashbox-dms-split-badge"
-				>
-					<div className="flex items-center gap-2">
-						<span className="font-bold text-[var(--primary-text)]">Полис ДМС:</span>
-						<span>
-							{appliedDmsSplit.insurerName || "Страховая компания"} покрывает{" "}
-							<span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(appliedDmsSplit.dmsKopecks, moneyOpts)}</span>
-						</span>
-						{appliedDmsSplit.letterNumber && (
-							<span className="text-[var(--ink-muted)]">
-								({appliedDmsSplit.letterNumber})
+		<div className="space-y-5 pb-4" data-testid="checkout-zones-container">
+			{/* Zone 1: К оплате (пациент, сумма, активный аванс/долг/ДМС в одной спокойной карточке) */}
+			<section
+				aria-label="К оплате"
+				data-testid="checkout-zone-amount"
+				className="p-3.5 sm:p-4 rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] space-y-3"
+			>
+				{appliedDmsSplit && (
+					<div
+						className="pb-2.5 border-b border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink)]"
+						data-testid="cashbox-dms-split-badge"
+					>
+						<div className="flex flex-wrap items-center gap-1.5">
+							<span className="font-semibold text-[var(--primary-text)]">Полис ДМС:</span>
+							<span>
+								{appliedDmsSplit.insurerName || "Страховая компания"} покрывает{" "}
+								<span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(appliedDmsSplit.dmsKopecks, moneyOpts)}</span>
 							</span>
-						)}
-					</div>
-					<div className="font-semibold text-right">
-						Доплата на кассе:{" "}
-						<span className="dente-money font-bold font-sans tabular-nums text-[var(--primary-text)]">
-							{formatMinorDisplayMoney(appliedDmsSplit.patientKopecks, moneyOpts)}
-						</span>
-					</div>
-				</div>
-			)}
-
-			{patientName ? (
-				<div className="py-1 px-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
-					<div>
-						<div className="font-semibold text-sm text-[var(--ink)] flex items-center gap-2">
-							<span>{patientName}</span>
-							{allergiesList.length > 0 && (
-								<span
-									className="text-[var(--warning-ink)] font-medium text-xs flex items-center gap-1"
-									title="Аллергостатус пациента"
-								>
-									⚠️ Аллергия: {allergiesList.join(", ")}
-								</span>
+							{appliedDmsSplit.letterNumber && (
+								<span className="text-[var(--ink-muted)]">({appliedDmsSplit.letterNumber})</span>
 							)}
 						</div>
-						<div className="text-[var(--ink-muted)]">
-							{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}Врач: {doctorFullName || "не назначен"}
+						<div className="font-semibold text-right">
+							Доплата:{" "}
+							<span className="dente-money font-bold font-sans tabular-nums text-[var(--primary-text)]">
+								{formatMinorDisplayMoney(appliedDmsSplit.patientKopecks, moneyOpts)}
+							</span>
 						</div>
 					</div>
-					<div className="text-right space-y-0.5">
-						<div className="text-[var(--ink-muted)]">{serviceTitle || "Приём стоматолога"}</div>
-						{patientId && patientId !== "pat-walkin" && effectivePastDebtKopecks > 0n && (
-							<div className="flex flex-wrap items-center justify-end gap-1.5">
-								<span
-									className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
-									data-testid="cashbox-past-debt-badge"
-								>
-									<span>Долг:</span>
-									<span className="dente-money font-sans tabular-nums">
-										{formatMinorDisplayMoney(effectivePastDebtKopecks, moneyOpts)}
+				)}
+
+				{patientName ? (
+					<div className="flex flex-wrap items-start justify-between gap-2 text-xs">
+						<div className="min-w-0 space-y-0.5">
+							<div className="font-semibold text-sm text-[var(--ink)] flex flex-wrap items-center gap-2">
+								<span>{patientName}</span>
+								{allergiesList.length > 0 && (
+									<span
+										className="text-[var(--warning-ink)] font-medium text-xs"
+										title="Аллергостатус пациента"
+									>
+										Аллергия: {allergiesList.join(", ")}
 									</span>
-								</span>
+								)}
 							</div>
-						)}
-					</div>
-				</div>
-			) : (
-				<div
-					className="py-1 px-2.5 rounded-xl bg-[var(--paper-soft)] border border-dashed border-[var(--line)] flex items-center justify-between gap-2 text-xs"
-					data-testid="cashbox-empty-patient-state"
-				>
-					<div className="flex flex-wrap items-center gap-2 text-[var(--ink-muted)] min-w-0">
-						<span>Выберите пациента или счёт для расчёта — без выбора оформим свободный чек кассы</span>
+							<div className="text-[var(--ink-muted)] break-words">
+								{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}Врач: {doctorFullName || "не назначен"}
+								{serviceTitle ? ` · ${serviceTitle}` : ""}
+							</div>
+						</div>
 						{patientId && patientId !== "pat-walkin" && effectivePastDebtKopecks > 0n && (
 							<span
-								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
+								className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] text-[var(--danger-ink)] font-semibold shrink-0"
 								data-testid="cashbox-past-debt-badge"
 							>
 								<span>Долг:</span>
@@ -316,207 +351,256 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 							</span>
 						)}
 					</div>
-					<DenteButton
-						variant="secondary"
-						size="md"
-						onClick={() => {
-							if (typeof window !== "undefined") {
-								useAppStore.getState().setOmnibarOpen(true);
-							}
-						}}
-						className="text-xs font-medium max-md:min-h-[44px] max-md:h-11 shrink-0"
-					>
-						Выбрать пациента
-					</DenteButton>
-				</div>
-			)}
-
-			<CashRegisterPatientAdvancePanel
-				patientId={patientId}
-				patientName={patientName}
-				doctorFullName={doctorFullName}
-				visitId={visitId}
-				invoiceId={invoiceId}
-				serviceTitle={serviceTitle}
-				effectiveTotalKopecks={effectiveTotalKopecks}
-				patientDepositKopecks={patientDepositKopecks}
-				patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
-				pastDebtKopecks={effectivePastDebtKopecks}
-				familyGroupId={patientFamilyGroupId}
-				familyGroupName={patientFamilyGroupName}
-				onRefreshBalance={onRefreshPatientBalance}
-				currencyCode={effectiveCurrency}
-				locale={effectiveLocale}
-			/>
-
-			<div className="py-1.5 px-2.5 sm:py-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center gap-1">
-				<span className="text-xs font-semibold text-[var(--ink-muted)]">
-					{isFreeCheckoutAmountEditable && !isWarranty ? "Сумма свободного чека" : "Сумма счёта к оплате"}
-				</span>
-				{isFreeCheckoutAmountEditable && !isWarranty && onChangeBaseDueKopecks ? (
-					<div className="w-full max-w-[240px] flex flex-col items-center gap-1">
-						<DenteInput
-							type="text"
-							inputMode={inputMeta.inputMode}
-							value={freeAmountDraft}
-							error={freeAmountError}
-							onChange={(e) => {
-								const raw = e.target.value;
-								setFreeAmountDraft(raw);
-								const parsed = parseNonNegativeMajorDraft(raw, effectiveCurrency);
-								if (parsed.kind === "empty") {
-									setFreeAmountError(undefined);
-									onChangeBaseDueKopecks(null);
-									return;
-								}
-								if (parsed.kind === "valid") {
-									setFreeAmountError(undefined);
-									onChangeBaseDueKopecks(parsed.minorUnits);
-									return;
-								}
-								setFreeAmountError(
-									effectiveCurrency === "RUB"
-										? "Введите сумму цифрами, например 2 500"
-										: `Введите сумму цифрами, например ${inputMeta.example}`,
-								);
-							}}
-							placeholder={inputMeta.placeholder}
-							rightSlot={
-								<span
-									aria-hidden="true"
-									className="pr-2.5 text-base font-semibold text-[var(--ink-muted)] select-none"
-								>
-									{inputMeta.symbol}
-								</span>
-							}
-							aria-label={`Сумма свободного чека (${inputMeta.symbol})`}
-							data-testid="input-free-checkout-amount"
-							className="text-center text-xl sm:text-2xl font-bold font-sans tabular-nums min-h-[44px] border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] placeholder:opacity-65"
-						/>
-						<span className="sr-only" data-testid="display-total-amount-due">
-							{formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)}
-						</span>
-					</div>
 				) : (
 					<div
-						className="dente-money text-lg sm:text-3xl font-bold font-sans tabular-nums text-[var(--ink)] tracking-tight leading-none mt-0.5"
-						data-testid="checkout-total-amount"
+						className="flex flex-wrap items-center justify-between gap-2 text-xs"
+						data-testid="cashbox-empty-patient-state"
 					>
-						<span data-testid="display-total-amount-due">{formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)}</span>
+						<div className="flex flex-wrap items-center gap-2 text-[var(--ink-muted)] min-w-0">
+							<span>Без выбранного пациента оформим свободный чек</span>
+							{patientId && patientId !== "pat-walkin" && effectivePastDebtKopecks > 0n && (
+								<span
+									className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] text-[var(--danger-ink)] font-semibold"
+									data-testid="cashbox-past-debt-badge"
+								>
+									<span>Долг:</span>
+									<span className="dente-money font-sans tabular-nums">
+										{formatMinorDisplayMoney(effectivePastDebtKopecks, moneyOpts)}
+									</span>
+								</span>
+							)}
+						</div>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => {
+								if (typeof window !== "undefined") {
+									useAppStore.getState().setOmnibarOpen(true);
+								}
+							}}
+							className="text-xs font-medium max-md:min-h-[44px] max-md:h-11 shrink-0"
+						>
+							Выбрать пациента
+						</DenteButton>
 					</div>
 				)}
-				{isWarranty ? (
-					<div className="mt-1 px-3 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
-						100% Гарантийный расчёт врача ({zeroLabel}) · Чек не пробивается
-					</div>
-				) : effectiveTotalKopecks === 0n ? (
-					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-0.5">
-						{isFreeCheckoutAmountEditable
-							? "Введите сумму выше для оплаты"
-							: invoiceId
-								? "У счёта нулевая сумма — задайте цену в счёте или отметьте гарантию"
-								: "Свободный чек кассы"}
-					</div>
-				) : (
-					<div className="hidden sm:block text-xs text-[var(--ink-muted)] mt-0.5">
-						Кассовый чек формируется после оплаты
-					</div>
-				)}
-			</div>
 
-			<CheckoutDiscountAndPayerControls
-				isWarranty={isWarranty}
-				setIsWarranty={setIsWarranty}
-				discountPercent={discountPercent}
-				setDiscountPercent={setDiscountPercent}
-				setCashReceivedKopecks={setCashReceivedKopecks}
-				setSplitCashKopecks={setSplitCashKopecks}
-				setSplitCardKopecks={setSplitCardKopecks}
-				setMethod={setMethod}
-				payerType={payerType}
-				setPayerType={setPayerType}
-				buyerInn={buyerInn}
-				setBuyerInn={setBuyerInn}
-			/>
+				<div className="pt-3 border-t border-[var(--line-subtle)] flex flex-col items-center justify-center text-center gap-1">
+					<span className="text-xs font-medium text-[var(--ink-muted)]">
+						{isFreeCheckoutAmountEditable && !isWarranty ? "Сумма свободного чека" : "К оплате"}
+					</span>
+					{isFreeCheckoutAmountEditable && !isWarranty && onChangeBaseDueKopecks ? (
+						<div className="w-full max-w-[240px] flex flex-col items-center gap-1">
+							<DenteInput
+								type="text"
+								inputMode={inputMeta.inputMode}
+								value={freeAmountDraft}
+								error={freeAmountError}
+								onChange={(e) => {
+									const raw = e.target.value;
+									setFreeAmountDraft(raw);
+									const parsed = parseNonNegativeMajorDraft(raw, effectiveCurrency);
+									if (parsed.kind === "empty") {
+										setFreeAmountError(undefined);
+										onChangeBaseDueKopecks(null);
+										return;
+									}
+									if (parsed.kind === "valid") {
+										setFreeAmountError(undefined);
+										onChangeBaseDueKopecks(parsed.minorUnits);
+										return;
+									}
+									setFreeAmountError(
+										effectiveCurrency === "RUB"
+											? "Введите сумму цифрами, например 2 500"
+											: `Введите сумму цифрами, например ${inputMeta.example}`,
+									);
+								}}
+								placeholder={inputMeta.placeholder}
+								rightSlot={
+									<span
+										aria-hidden="true"
+										className="pr-2.5 text-base font-semibold text-[var(--ink-muted)] select-none"
+									>
+										{inputMeta.symbol}
+									</span>
+								}
+								aria-label={`Сумма свободного чека (${inputMeta.symbol})`}
+								data-testid="input-free-checkout-amount"
+								className="text-center text-xl sm:text-2xl font-bold font-sans tabular-nums min-h-[44px] border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] placeholder:opacity-65"
+							/>
+							<span className="sr-only" data-testid="display-total-amount-due">
+								{formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)}
+							</span>
+						</div>
+					) : (
+						<div
+							className={`dente-money text-2xl sm:text-3xl font-bold font-sans tabular-nums tracking-tight leading-tight ${
+								effectiveTotalKopecks === 0n ? "text-[var(--ink-muted)]" : "text-[var(--ink)]"
+							}`}
+							data-testid="checkout-total-amount"
+						>
+							<span data-testid="display-total-amount-due">{formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)}</span>
+						</div>
+					)}
+					{isWarranty ? (
+						<div className="mt-0.5 text-xs font-semibold text-[var(--success-ink)]">
+							100% Гарантийный расчёт врача ({zeroLabel}) · чек не пробивается
+						</div>
+					) : effectiveTotalKopecks === 0n ? (
+						<div className="text-xs text-[var(--ink-muted)]">
+							{isFreeCheckoutAmountEditable
+								? "Введите сумму выше для оплаты"
+								: invoiceId
+									? "У счёта нулевая сумма — задайте цену в счёте или отметьте гарантию"
+									: "Свободный чек"}
+						</div>
+					) : shiftStatusLoaded && !isShiftActive ? (
+						<div className="text-xs text-[var(--ink-muted)]" data-testid="checkout-closed-shift-hint">
+							Смена закрыта — оплата запишется без привязки к смене
+						</div>
+					) : (
+						<div className="text-xs text-[var(--ink-muted)]">
+							Чек сформируется после оплаты
+						</div>
+					)}
+				</div>
 
-			<CheckoutPaymentMethods
-				method={method}
-				setMethod={setMethod}
-				isWarranty={isWarranty}
-				setIsWarranty={setIsWarranty}
-				discountPercent={discountPercent}
-				setDiscountPercent={setDiscountPercent}
-				baseDueKopecks={baseDueKopecks}
-				effectiveTotalKopecks={effectiveTotalKopecks}
-				onOpenSplitPayment={onOpenSplitPayment}
-				cashReceivedKopecks={cashReceivedKopecks}
-				setCashReceivedKopecks={setCashReceivedKopecks}
-				changeResult={changeResult}
-				patientDepositKopecks={patientDepositKopecks}
-				patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
-				setSplitCardKopecks={setSplitCardKopecks}
-				setSplitCashKopecks={setSplitCashKopecks}
-				setSplitSbpKopecks={setSplitSbpKopecks}
-				setSplitDepositKopecks={setSplitDepositKopecks}
-				installmentMonths={installmentMonths}
-				setInstallmentMonths={setInstallmentMonths}
-				onExecutePayment={onExecutePayment}
-				invoiceId={invoiceId}
-				orderId={orderId}
-				patientId={patientId}
-				patientName={patientName}
-				certificateNumber={certificateNumber}
-				setCertificateNumber={setCertificateNumber}
-				currencyCode={effectiveCurrency}
-				locale={effectiveLocale}
-			/>
+				{hasPatientAdvanceOrFamily ? advancePanelNode : null}
+			</section>
 
-			{method === "split" && (
-				<CheckoutSplitPaymentPanel
+			{/* Zone 2: Способ оплаты */}
+			<section aria-label="Способ оплаты" data-testid="checkout-zone-methods" className="space-y-2.5">
+				<CheckoutPaymentMethods
+					method={method}
+					setMethod={setMethod}
+					isWarranty={isWarranty}
+					setIsWarranty={setIsWarranty}
+					discountPercent={discountPercent}
+					setDiscountPercent={setDiscountPercent}
+					baseDueKopecks={baseDueKopecks}
 					effectiveTotalKopecks={effectiveTotalKopecks}
-					isSplitBalanced={isSplitBalanced}
-					splitDiffKopecks={splitDiffKopecks}
-					splitCardKopecks={splitCardKopecks}
-					setSplitCardKopecks={setSplitCardKopecks}
-					splitCashKopecks={splitCashKopecks}
-					setSplitCashKopecks={setSplitCashKopecks}
-					splitSbpKopecks={splitSbpKopecks}
-					setSplitSbpKopecks={setSplitSbpKopecks}
-					splitDepositKopecks={splitDepositKopecks}
-					setSplitDepositKopecks={setSplitDepositKopecks}
-					splitBonusKopecks={splitBonusKopecks}
-					setSplitBonusKopecks={setSplitBonusKopecks}
-					splitCertificateKopecks={splitCertKopecks}
-					setSplitCertificateKopecks={setSplitCertKopecks}
-					certificateNumber={certificateNumber}
-					setCertificateNumber={setCertificateNumber}
-					patientBonusPoints={patientBonusPoints}
-					splitCashReceivedKopecks={splitCashReceivedKopecks}
-					setSplitCashReceivedKopecks={setSplitCashReceivedKopecks}
-					splitCashChange={splitCashChange}
-					handleBalanceSplit={handleBalanceSplit}
+					onOpenSplitPayment={onOpenSplitPayment}
+					cashReceivedKopecks={cashReceivedKopecks}
+					setCashReceivedKopecks={setCashReceivedKopecks}
+					changeResult={changeResult}
 					patientDepositKopecks={patientDepositKopecks}
 					patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
+					setSplitCardKopecks={setSplitCardKopecks}
+					setSplitCashKopecks={setSplitCashKopecks}
+					setSplitSbpKopecks={setSplitSbpKopecks}
+					setSplitDepositKopecks={setSplitDepositKopecks}
+					installmentMonths={installmentMonths}
+					setInstallmentMonths={setInstallmentMonths}
+					onExecutePayment={onExecutePayment}
+					invoiceId={invoiceId}
+					orderId={orderId}
+					patientId={patientId}
+					patientName={patientName}
+					certificateNumber={certificateNumber}
+					setCertificateNumber={setCertificateNumber}
 					currencyCode={effectiveCurrency}
 					locale={effectiveLocale}
 				/>
-			)}
 
-			<CheckoutMixedVatPreviewPanel
-				effectiveTotalKopecks={effectiveTotalKopecks}
-				fiscalize={fiscalize && !isWarranty}
-				serviceTitle={serviceTitle}
-				clinicId={clinicId}
-				receiptItems={receiptItems}
-				tenders={previewTenders}
-			/>
+				{method === "split" && (
+					<CheckoutSplitPaymentPanel
+						effectiveTotalKopecks={effectiveTotalKopecks}
+						isSplitBalanced={isSplitBalanced}
+						splitDiffKopecks={splitDiffKopecks}
+						splitCardKopecks={splitCardKopecks}
+						setSplitCardKopecks={setSplitCardKopecks}
+						splitCashKopecks={splitCashKopecks}
+						setSplitCashKopecks={setSplitCashKopecks}
+						splitSbpKopecks={splitSbpKopecks}
+						setSplitSbpKopecks={setSplitSbpKopecks}
+						splitDepositKopecks={splitDepositKopecks}
+						setSplitDepositKopecks={setSplitDepositKopecks}
+						splitBonusKopecks={splitBonusKopecks}
+						setSplitBonusKopecks={setSplitBonusKopecks}
+						splitCertificateKopecks={splitCertKopecks}
+						setSplitCertificateKopecks={setSplitCertKopecks}
+						certificateNumber={certificateNumber}
+						setCertificateNumber={setCertificateNumber}
+						patientBonusPoints={patientBonusPoints}
+						splitCashReceivedKopecks={splitCashReceivedKopecks}
+						setSplitCashReceivedKopecks={setSplitCashReceivedKopecks}
+						splitCashChange={splitCashChange}
+						handleBalanceSplit={handleBalanceSplit}
+						patientDepositKopecks={patientDepositKopecks}
+						patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
+						currencyCode={effectiveCurrency}
+						locale={effectiveLocale}
+					/>
+				)}
+			</section>
 
-			<CheckoutFiscalReceiptOptions
-				fiscalize={fiscalize}
-				setFiscalize={setFiscalize}
-				printFormat={printFormat}
-				setPrintFormat={setPrintFormat}
-			/>
+			{/* Zone 3: Дополнительно (свёрнутый блок — скидка, плательщик, НДС, параметры чека и аванс при нуле) */}
+			<details
+				open={isExtraOpen}
+				onToggle={(e) => setIsExtraOpen(e.currentTarget.open)}
+				data-testid="checkout-zone-extra-details"
+				className="group rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden"
+			>
+				<summary
+					data-testid="checkout-extra-options-summary"
+					onClick={(e) => {
+						e.preventDefault();
+						setIsExtraOpen((prev) => !prev);
+					}}
+					className="min-h-[48px] md:min-h-[42px] px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden text-xs"
+				>
+					<span className="font-semibold text-[var(--ink)]">Скидка и параметры чека</span>
+					<span className="flex items-center gap-1.5 text-[var(--ink-muted)] min-w-0">
+						<span className="truncate">{extraSummaryParts.join(" · ")}</span>
+						<ChevronDown
+							className={`w-4 h-4 shrink-0 transition-transform duration-150 ${isExtraOpen ? "rotate-180" : ""}`}
+							aria-hidden="true"
+						/>
+					</span>
+				</summary>
+
+				<div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--line-subtle)] space-y-3.5">
+					<CheckoutDiscountAndPayerControls
+						isWarranty={isWarranty}
+						setIsWarranty={setIsWarranty}
+						discountPercent={discountPercent}
+						setDiscountPercent={setDiscountPercent}
+						setCashReceivedKopecks={setCashReceivedKopecks}
+						setSplitCashKopecks={setSplitCashKopecks}
+						setSplitCardKopecks={setSplitCardKopecks}
+						setMethod={setMethod}
+						payerType={payerType}
+						setPayerType={setPayerType}
+						buyerInn={buyerInn}
+						setBuyerInn={setBuyerInn}
+						embedded={true}
+					/>
+
+					{!hasPatientAdvanceOrFamily ? advancePanelNode : null}
+
+					<div className="pt-2.5 border-t border-[var(--line-subtle)] space-y-2.5">
+						<CheckoutFiscalReceiptOptions
+							fiscalize={fiscalize}
+							setFiscalize={setFiscalize}
+							printFormat={printFormat}
+							setPrintFormat={setPrintFormat}
+							embedded={true}
+						/>
+
+						<CheckoutMixedVatPreviewPanel
+							effectiveTotalKopecks={effectiveTotalKopecks}
+							fiscalize={fiscalize && !isWarranty}
+							serviceTitle={serviceTitle}
+							clinicId={clinicId}
+							receiptItems={receiptItems}
+							tenders={previewTenders}
+							embedded={true}
+							onHasVatChange={setHasVatInSummary}
+						/>
+					</div>
+				</div>
+			</details>
 		</div>
 	);
 };

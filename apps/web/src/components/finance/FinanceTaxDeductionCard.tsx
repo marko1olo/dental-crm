@@ -1,5 +1,6 @@
 import React from "react";
 import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import { DenteButton } from "../ui";
 
 export interface FinanceTaxDeductionCardProps {
@@ -19,6 +20,11 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 	className = "",
 	onOpenCertificateModal,
 }) => {
+	const clinicLocale = useClinicLocale();
+	if (clinicLocale.currencyCode !== "RUB") {
+		return null;
+	}
+
 	const displayValue =
 		taxDeductionEligibleRub !== null && taxDeductionEligibleRub !== undefined
 			? money(taxDeductionEligibleRub)
@@ -36,9 +42,9 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 				{displayValue}
 			</strong>
 			<p className="leading-relaxed text-[var(--muted)] m-0">
-				Услуги для справки в налоговую
+				Услуги для вычета (13%)
 			</p>
-			{onOpenCertificateModal && (
+			{onOpenCertificateModal && taxDeductionEligibleRub !== 0 && (
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -47,7 +53,7 @@ export const FinanceTaxDeductionCard: React.FC<FinanceTaxDeductionCardProps> = (
 					onClick={onOpenCertificateModal}
 					className="finance-tax-cert-btn mt-1.5"
 				>
-					Справка в налоговую
+					Справка для вычета (13%)
 				</DenteButton>
 			)}
 		</article>

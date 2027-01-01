@@ -99,8 +99,9 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 	const moneyOpts = {
 		currencyCode: effectiveCurrency,
 		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
 	};
-	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const zeroLabel = formatMinorDisplayMoney(0n, moneyOpts);
 	const invalidMoneyMsg =
 		effectiveCurrency === "RUB"
 			? "Введите сумму цифрами, например 1 500 или 1 500,50"

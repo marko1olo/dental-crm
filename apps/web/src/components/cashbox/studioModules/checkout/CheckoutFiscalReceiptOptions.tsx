@@ -29,6 +29,7 @@ export interface CheckoutFiscalReceiptOptionsProps {
 	readonly onDeliveryModeChange?: ((mode: ReceiptDeliveryOption) => void) | undefined;
 	readonly electronicChannel?: ElectronicChannel | undefined;
 	readonly onElectronicChannelChange?: ((channel: ElectronicChannel) => void) | undefined;
+	readonly embedded?: boolean | undefined;
 }
 
 export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptionsProps> = ({
@@ -40,6 +41,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 	onDeliveryModeChange,
 	electronicChannel: controlledChannel,
 	onElectronicChannelChange,
+	embedded = false,
 }) => {
 	const [localMode, setLocalMode] = useState<ReceiptDeliveryOption>(
 		fiscalize ? "paper" : "none"
@@ -51,9 +53,9 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 	const mode = controlledMode ?? localMode;
 	const channel = controlledChannel ?? localChannel;
 	const selectedFormatLabel =
-		printFormat === "58mm"
+		printFormat === "58mm" || printFormat === "tape_58mm"
 			? "58 мм"
-			: printFormat === "a4"
+			: printFormat === "a4" || printFormat === "act_a4"
 				? "А4"
 				: "80 мм";
 	const summaryContent =
@@ -82,7 +84,13 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 	};
 
 	return (
-		<div className="py-2 px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs">
+		<div
+			className={
+				embedded
+					? "space-y-2 text-xs"
+					: "py-2 px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs"
+			}
+		>
 			<div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
 				<DenteCheckbox
 					containerClassName="flex-1 min-w-[180px]"

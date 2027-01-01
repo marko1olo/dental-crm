@@ -43,7 +43,7 @@ export function FinanceTransactionsSection({ s }: FinanceTransactionsSectionProp
 				treatmentStatusLabels={s.treatmentStatusLabels}
 			/>
 
-			<div className={`mt-3 grid gap-3 items-start ${hasPatient && services.length > 0 ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
+			<div className={`mt-2.5 grid gap-3 items-start ${hasPatient && services.length > 0 ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
 				{hasPatient && (
 					<div className={services.length > 0 ? "lg:order-2" : ""}>
 						<FamilyWalletModal

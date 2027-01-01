@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { StaffRole } from "@dental/shared";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
 import { DenteButton } from "../../ui";
@@ -89,6 +90,8 @@ export function FinanceToolbarMenuItems(
 	const rawClinicMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
 	const clinicMode = resolveClinicMode(rawClinicMode);
 	const featureFlags = useWorkspaceProfile();
+	const clinicLocale = useClinicLocale();
+	const isRubClinic = clinicLocale.currencyCode === "RUB";
 	const isSoloMode = clinicMode === "solo_doctor";
 	const effectiveRole = p.userRole ?? selectedWorkspaceRole;
 	const canViewPnl = PNL_ALLOWED_ROLES.has(effectiveRole);
@@ -149,8 +152,8 @@ export function FinanceToolbarMenuItems(
 				<MenuSectionLabel>Документы</MenuSectionLabel>
 				<MenuItemBtn onClick={wrap(p.onGoToDocuments)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Все документы" />
 				<MenuItemBtn onClick={wrap(() => p.onOpenBillingAct?.())} icon={<FileCheck className="w-4 h-4 shrink-0 text-current" />} label="Акт работ и гарантия" testId="btn-finance-open-billing-act" />
-				{p.onOpenTaxCertificate && (
-					<MenuItemBtn onClick={wrap(p.onOpenTaxCertificate)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Справка в налоговую" testId="btn-finance-open-tax-cert" />
+				{isRubClinic && p.onOpenTaxCertificate && (
+					<MenuItemBtn onClick={wrap(p.onOpenTaxCertificate)} icon={<FileText className="w-4 h-4 shrink-0 text-current" />} label="Справка для вычета (13%)" testId="btn-finance-open-tax-cert" />
 				)}
 				{canViewTimesheet && p.onOpenT13Timesheet && (
 					<MenuItemBtn onClick={wrap(p.onOpenT13Timesheet)} icon={<Calendar className="w-4 h-4 shrink-0 text-current" />} label="Табель рабочего времени" testId="btn-finance-open-timesheet-t13" />

@@ -1,12 +1,13 @@
 import React, { useMemo } from "react";
 import { Banknote, Coins, CreditCard, QrCode } from "lucide-react";
 import {
-	formatKopecksToRub,
 	rublesToKopecks,
 	sumKopecks,
 	type Payment,
 	type PaymentMethod,
 } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { countLabel } from "../../lib/russianPlural";
 
 export interface ShiftChannelsTotals {
@@ -80,6 +81,13 @@ export const FinanceShiftChannelsStrip: React.FC<FinanceShiftChannelsStripProps>
 	dayPayments,
 	methodLabels,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const fmtMoney = (kopecks: number) =>
+		formatMinorDisplayMoney(kopecks, {
+			currencyCode: clinicLocale.currencyCode,
+			locale: clinicLocale.staffUiLocale,
+			trimWholeFraction: true,
+		});
 	const totals = useMemo(() => computeShiftChannelsTotals(dayPayments), [dayPayments]);
 
 	// 0px шума: если за смену нет реальных оплат, не рисуем пустую «0 ₽» полосу.
@@ -111,7 +119,7 @@ export const FinanceShiftChannelsStrip: React.FC<FinanceShiftChannelsStripProps>
 					className="dente-money font-sans tabular-nums text-lg sm:text-xl font-extrabold text-[var(--ink)]"
 					data-testid="finance-shift-channels-total"
 				>
-					{formatKopecksToRub(totals.totalKopecks)}
+					{fmtMoney(totals.totalKopecks)}
 				</strong>
 			</div>
 
@@ -132,7 +140,7 @@ export const FinanceShiftChannelsStrip: React.FC<FinanceShiftChannelsStripProps>
 								<span className="truncate">{channel.label}</span>
 							</span>
 							<strong className="dente-money font-sans tabular-nums text-sm font-bold text-[var(--ink)] text-left">
-								{formatKopecksToRub(channel.kopecks)}
+								{fmtMoney(channel.kopecks)}
 							</strong>
 						</div>
 					);

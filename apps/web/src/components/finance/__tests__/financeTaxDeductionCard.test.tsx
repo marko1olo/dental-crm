@@ -18,7 +18,7 @@ describe("FinanceTaxDeductionCard Component", () => {
 		assert.ok(html.includes("150"), "Should render 150k amount");
 		assert.ok(html.includes("pb-3"), "Should contain pb-3 safe bottom padding");
 		assert.ok(html.includes("leading-relaxed"), "Should contain leading-relaxed typography");
-		assert.ok(html.includes("Услуги для справки в налоговую"), "Should render description");
+		assert.ok(html.includes("Услуги для вычета (13%)"), "Should render description");
 	});
 
 	it("renders fallback dash when amount is null", () => {
@@ -37,7 +37,7 @@ describe("FinanceTaxDeductionCard Component", () => {
 			/>
 		);
 		assert.ok(
-			htmlWithAction.includes("Справка в налоговую"),
+			htmlWithAction.includes("Справка для вычета (13%)"),
 			"Should render action button to open certificate modal"
 		);
 
@@ -45,7 +45,7 @@ describe("FinanceTaxDeductionCard Component", () => {
 			<FinanceTaxDeductionCard taxDeductionEligibleRub={85000} />
 		);
 		assert.ok(
-			!htmlWithoutAction.includes("Справка в налоговую"),
+			!htmlWithoutAction.includes("Справка для вычета (13%)"),
 			"Should not render action button when callback is omitted"
 		);
 	});

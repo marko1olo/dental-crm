@@ -10,6 +10,7 @@ import {
 	Wallet,
 } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
 import { DenteButton } from "../../../ui";
 import type { FamilyWalletTab } from "./types";
 
@@ -28,6 +29,8 @@ const TAB_INACTIVE =
 
 export const FamilyWalletNavTabs: React.FC<FamilyWalletNavTabsProps> =
 	React.memo(function FamilyWalletNavTabs({ activeTab, setActiveTab, inline = false }) {
+		const clinicLocale = useClinicLocale();
+		const isRubClinic = clinicLocale.currencyCode === "RUB";
 		const isInfoActive = activeTab === "info" || activeTab === "overview";
 
 		return (
@@ -65,7 +68,7 @@ export const FamilyWalletNavTabs: React.FC<FamilyWalletNavTabsProps> =
 					>
 						<span>История</span>
 					</DenteButton>
-					{!inline && (
+					{!inline && isRubClinic && (
 						<DenteButton
 							type="button"
 							variant="ghost"
@@ -77,7 +80,7 @@ export const FamilyWalletNavTabs: React.FC<FamilyWalletNavTabsProps> =
 							className={`${TAB_BTN_BASE} ${activeTab === "tax" ? TAB_ACTIVE : TAB_INACTIVE}`}
 							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<span className="hidden sm:inline">Справки ФНС</span>
+							<span className="hidden sm:inline">Справки (13%)</span>
 							<span className="sm:hidden inline">Справки</span>
 						</DenteButton>
 					)}

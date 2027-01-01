@@ -124,16 +124,16 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 
 		if (!familyGroupId) {
 			return (
-				<div className="p-3 sm:p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-col gap-2.5 sm:gap-3">
-					<div className="flex items-start gap-2.5 sm:gap-3">
-						<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
+				<div className="pt-2.5 border-t border-[var(--line-subtle)] flex flex-col gap-2">
+					<div className="flex items-center gap-2.5">
+						<div className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] flex items-center justify-center shrink-0">
 							<Users className="w-4 h-4" />
 						</div>
-						<div>
-							<h4 className="text-xs font-bold text-[var(--ink)] leading-snug">
+						<div className="min-w-0">
+							<h4 className="text-xs font-bold text-[var(--ink)] leading-snug m-0">
 								Создать семейный кошелёк
 							</h4>
-							<p className="text-[11px] text-[var(--muted)] leading-snug mt-0.5">
+							<p className="text-[11px] text-[var(--muted)] leading-snug m-0 mt-0.5">
 								Объедините балансы родственников для совместной оплаты лечения.
 							</p>
 						</div>

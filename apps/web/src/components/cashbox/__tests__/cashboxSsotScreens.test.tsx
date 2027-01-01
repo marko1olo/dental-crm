@@ -161,7 +161,7 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 				/>,
 			);
 			const headerIdx = html.indexOf("Приём оплаты");
-			const scrollBodyIdx = html.indexOf("flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pb-1");
+			const scrollBodyIdx = html.indexOf("flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4 pb-6 pr-0.5");
 			assert.ok(headerIdx > 0 && scrollBodyIdx > 0, "Both header and scrollable body must render");
 			assert.ok(headerIdx < scrollBodyIdx, "CashRegisterStudioHeader must stay pinned above the scroll container");
 		});

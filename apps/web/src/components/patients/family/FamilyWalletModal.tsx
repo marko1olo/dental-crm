@@ -39,7 +39,7 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 					data-testid="family-wallet-modal"
 					role="region"
 					aria-label="Семейный депозит"
-					className={`family-wallet-inline-view mt-3 border border-[var(--line)] rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-xs flex flex-col text-[var(--ink)] ${className}`}
+					className={`family-wallet-inline-view mt-2 border border-[var(--line)] rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-xs flex flex-col text-[var(--ink)] ${className}`}
 				>
 					<FamilyWalletModalHeader
 						familyData={logic.familyData}
@@ -54,7 +54,7 @@ export const FamilyWalletModal: React.FC<FamilyWalletModalProps> = React.memo(
 						inline={true}
 						hostedInModalSurface={true}
 					/>
-					<div className="px-4 py-3 border-t border-[var(--line)] bg-[var(--paper-soft)]">
+					<div className="px-4 py-2.5 border-t border-[var(--line)] bg-[var(--paper-soft)]">
 						<FamilyWalletModalFooterActions
 							activeTab={logic.activeTab}
 							savingPermissions={logic.savingPermissions}

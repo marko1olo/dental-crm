@@ -1,8 +1,10 @@
 import type React from "react";
 import { Award } from "lucide-react";
-import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
 import { DenteButton, DenteMoney } from "../../components/ui";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import type { PatientDebtBreakdown } from "./useFinanceView.js";
 
 export interface CashboxQuickCardProps {
@@ -26,31 +28,45 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 	onOpenInvoices,
 }) => {
 	const isMediumOrSmaller = useIsMobile(768);
+	const clinicLocale = useClinicLocale();
+	const moneyOpts = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+		trimWholeFraction: true,
+	};
 	const isZeroDue = summaryAmount <= 0;
 	const paymentCtaLabel = "Принять оплату";
 	const normalizedInvoiceNumber = selectedInvoiceNumber?.trim() || "";
 	const headerLabel =
 		!isZeroDue && normalizedInvoiceNumber
 			? `К оплате по счёту ${normalizedInvoiceNumber}`
-			: "Быстрый расчёт пациента";
+			: isZeroDue
+				? "Оплата или аванс"
+				: "К оплате";
 	const showBreakdown =
 		Boolean(debtBreakdown) &&
 		(debtBreakdown?.openInvoicesKopecks ?? 0) > 0 &&
 		(debtBreakdown?.unbilledPlanKopecks ?? 0) > 0;
 
 	return (
-		<div className="payment-quick-card mb-3 sm:mb-4 p-3 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-sm">
+		<div className="payment-quick-card mb-2.5 sm:mb-3 p-3 sm:p-4 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-sm">
 			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
 				<div className="min-w-0">
 					<div className="text-xs font-semibold text-[var(--ink-muted)]">{headerLabel}</div>
 					<div className="my-0.5">
-						<DenteMoney kopecks={rublesToKopecks(summaryAmount)} size="hero" align="left" />
+						<DenteMoney
+							kopecks={rublesToKopecks(summaryAmount)}
+							size={isZeroDue ? "md" : "hero"}
+							emphasize={isZeroDue ? "muted" : "default"}
+							align="left"
+							className={isZeroDue ? "text-xl font-semibold" : ""}
+						/>
 					</div>
 					<div className="text-xs text-[var(--ink-muted)] break-words">
 						{patientName ? (
 							isZeroDue ? (
 								<>
-									Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> · Задолженности нет · Приём оплаты или аванса
+									Пациент: <strong className="text-[var(--ink)]">{patientName}</strong> · Долгов нет · Оплата или аванс
 								</>
 							) : (
 								<>
@@ -66,19 +82,19 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 							<span className="whitespace-nowrap">
 								{"Открытые\u00A0счета:\u00A0"}
 								<strong className="dente-money font-sans tabular-nums text-[var(--ink)] whitespace-nowrap">
-									{formatKopecksHumanRu(debtBreakdown.openInvoicesKopecks).replace(/ /g, "\u00A0")}
+									{formatMinorDisplayMoney(debtBreakdown.openInvoicesKopecks, moneyOpts).replace(/ /g, "\u00A0")}
 								</strong>
 							</span>
 							<span className="whitespace-nowrap">
 								{"В\u00A0плане:\u00A0"}
 								<strong className="dente-money font-sans tabular-nums text-[var(--ink)] whitespace-nowrap">
-									{formatKopecksHumanRu(debtBreakdown.unbilledPlanKopecks).replace(/ /g, "\u00A0")}
+									{formatMinorDisplayMoney(debtBreakdown.unbilledPlanKopecks, moneyOpts).replace(/ /g, "\u00A0")}
 								</strong>
 							</span>
 							<span className="whitespace-nowrap">
 								{"Всего:\u00A0"}
 								<strong className="dente-money font-sans tabular-nums text-[var(--ink)] whitespace-nowrap">
-									{formatKopecksHumanRu(debtBreakdown.totalRemainingKopecks).replace(/ /g, "\u00A0")}
+									{formatMinorDisplayMoney(debtBreakdown.totalRemainingKopecks, moneyOpts).replace(/ /g, "\u00A0")}
 								</strong>
 							</span>
 							{onOpenInvoices ? (
@@ -105,7 +121,7 @@ export const CashboxQuickCard: React.FC<CashboxQuickCardProps> = ({
 						className="whitespace-nowrap shrink-0 max-[769px]:min-h-[44px] max-[769px]:h-11"
 						data-testid="btn-open-cashbox-loyalty-modal"
 						title="Списание бонусов и сертификаты пациента"
-						leftIcon={<Award className="w-4 h-4 text-[var(--primary)]" />}
+						leftIcon={<Award className="w-4 h-4 text-current" />}
 					>
 						{isMediumOrSmaller ? "Бонусы" : "Бонусы и сертификаты"}
 					</DenteButton>

@@ -49,6 +49,9 @@ export interface CashRegisterPatientAdvancePanelProps {
 	readonly onRefreshBalance?: (() => void) | undefined;
 	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly locale?: string | undefined;
+	readonly embedded?: boolean | undefined;
+	readonly showPastDebtBadge?: boolean | undefined;
+	readonly showZeroBalanceRow?: boolean | undefined;
 }
 
 interface FamilyGroupSummary {
@@ -86,6 +89,9 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 	onRefreshBalance,
 	currencyCode,
 	locale,
+	embedded = false,
+	showPastDebtBadge = true,
+	showZeroBalanceRow = true,
 }) => {
 	const clinicLocale = useClinicLocale();
 	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
@@ -98,8 +104,9 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 	const moneyOpts = {
 		currencyCode: effectiveCurrency,
 		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
 	};
-	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const zeroLabel = formatMinorDisplayMoney(0n, moneyOpts);
 	const [isAdvanceOpen, setIsAdvanceOpen] = useState(false);
 	const [advanceMode, setAdvanceMode] = useState<"credit" | "debit">("credit");
 	const [advanceAmountRub, setAdvanceAmountRub] = useState("");
@@ -261,19 +268,40 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 
 	if (!hasRealPatient) return null;
 
+	const hasAnyBalance =
+		patientDepositKopecks > 0n || patientFamilyBalanceKopecks > 0n || Boolean(familySummary);
+	const showBalanceText = hasAnyBalance || showZeroBalanceRow;
+	const advanceToggleLabel = isAdvanceOpen
+		? "Скрыть"
+		: hasAnyBalance
+			? "Операции"
+			: "Пополнить аванс";
+
 	return (
 		<div
-			className="py-1.5 px-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs"
+			className={
+				embedded
+					? "pt-2.5 border-t border-[var(--line-subtle)] space-y-2 text-xs"
+					: "py-1.5 px-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs"
+			}
 			data-testid="cashbox-patient-advance-panel"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2 min-w-0">
-					<span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
-						<Wallet className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
-						<span>Аванс:</span>
-						<span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(patientDepositKopecks, moneyOpts)}</span>
-					</span>
-					{pastDebtKopecks > 0n && (
+					{showBalanceText && (
+						<span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
+							<Wallet className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+							<span>Аванс:</span>
+							<span
+								className={`dente-money font-sans tabular-nums ${
+									patientDepositKopecks > 0n ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"
+								}`}
+							>
+								{formatMinorDisplayMoney(patientDepositKopecks, moneyOpts)}
+							</span>
+						</span>
+					)}
+					{showPastDebtBadge && pastDebtKopecks > 0n && (
 						<span
 							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-soft)] border border-[var(--danger-line)]/40 text-[var(--danger-ink)] font-semibold"
 							data-testid="cashbox-past-debt-badge"
@@ -286,7 +314,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 					)}
 					{(patientFamilyBalanceKopecks > 0n || familySummary) && (
 						<span className="inline-flex items-center gap-1 text-[var(--ink-muted)]" data-testid="cashbox-family-group-summary">
-							<Users className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
+							<Users className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 							<span>{familySummary?.name || familyGroupName || "Семейный счёт"}:</span>
 							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
 								{formatMinorDisplayMoney(patientFamilyBalanceKopecks, moneyOpts)}
@@ -309,7 +337,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 						className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 						leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 					>
-						Сверить
+						Сверить с планом
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -320,7 +348,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 						className="max-[769px]:min-h-[44px] max-[769px]:h-11"
 						rightIcon={isAdvanceOpen ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 					>
-						Аванс
+						{advanceToggleLabel}
 					</DenteButton>
 				</div>
 			</div>

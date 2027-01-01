@@ -29,7 +29,7 @@ export const FamilyWalletModalHeader: React.FC<FamilyWalletModalHeaderProps> =
 			: "Общий семейный депозит и баланс родственников";
 
 		return (
-			<div className="flex items-center justify-between px-4 py-3.5 border-b border-[var(--glass-border)] bg-[var(--paper-strong)] gap-3 shrink-0">
+			<div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--glass-border)] bg-[var(--paper-strong)] gap-3 shrink-0">
 				<div className="flex items-center gap-3 min-w-0">
 					<div className="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] flex items-center justify-center shrink-0 shadow-xs">
 						<Users className="w-5 h-5" />
