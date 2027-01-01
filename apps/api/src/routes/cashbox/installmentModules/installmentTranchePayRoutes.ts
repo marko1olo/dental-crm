@@ -10,7 +10,7 @@ import {
 } from "@dental/shared";
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
 	defineTenantMutation,
@@ -23,19 +23,29 @@ import {
 	fiscalReceiptQueue,
 	installmentContracts,
 	installmentTranches,
+	invoiceItems,
 	payments,
+	serviceCatalogItems,
 } from "../../../db/schema.js";
+import {
+	recordAuditWithMetaInTx,
+	serializeAuditMetaKopecks,
+} from "../../../db/auditQuery.js";
 import { CASHBOX_WRITE_PERMISSION } from "../../../security/cashboxAccessGuard.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { resolveEffectiveCashierFullName } from "../../../services/kkt/resolveCashierFullName.js";
-import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
+import {
+	resolveAcquiringFiscalTaxationInTx,
+	resolvePatientFiscalContactInTx,
+} from "../../sberbankRoutes/fiscalTaxation.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import {
 	bigintToSafeInstallmentKopecks,
 	computeContractOverdueSummary,
+	normalizeInstallmentPaymentMethod,
 	parseHeaderIdempotencyKey,
 	resolveCashBoxPaymentMethod,
 	resolveLockedCashBoxForInstallment,
@@ -51,18 +61,49 @@ const trancheIdParamsSchema = z
 const payTrancheBodySchema = z
 	.object({
 		cashBoxId: z.string().uuid().optional(),
+		paymentMethod: z.enum(["cash", "card", "sbp", "online"]).optional(),
 		operatorId: z.string().uuid().optional(),
 		amountPaidKopecks: z.number().int().positive().optional(),
 		amountRub: positiveMoneyRubSchema.optional(),
 		notes: z.string().trim().optional(),
-		clientMutationId: z.string().trim().optional(),
-		idempotencyKey: z.string().trim().optional(),
 	})
 	.strict();
+
+class InstallmentTranchePayError extends Error {
+	readonly statusCode: number;
+	readonly code: string;
+	readonly details?: Record<string, unknown> | undefined;
+
+	constructor(
+		statusCode: number,
+		code: string,
+		message: string,
+		details?: Record<string, unknown>,
+	) {
+		super(message);
+		this.name = "InstallmentTranchePayError";
+		this.statusCode = statusCode;
+		this.code = code;
+		this.details = details;
+	}
+}
+
+function handleTranchePayMutationError(err: unknown, reply: FastifyReply): boolean {
+	if (err instanceof InstallmentTranchePayError) {
+		void reply.code(err.statusCode).send({
+			error: err.code,
+			message: err.message,
+			...(err.details ? { details: err.details } : {}),
+		});
+		return true;
+	}
+	return false;
+}
 
 export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void {
 	const handlePayTranche = async ({
 		organizationId,
+		principal,
 		tx,
 		params,
 		body: payData,
@@ -70,23 +111,49 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		reply,
 	}: TenantMutationContext<typeof trancheIdParamsSchema, undefined, typeof payTrancheBodySchema>) => {
 		if (!organizationId) {
-			return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
+			throw new InstallmentTranchePayError(401, "AuthRequired", "Требуется авторизация.");
 		}
 		const orgId = organizationId;
 
 		const idempotencyKey = parseHeaderIdempotencyKey(request);
 		if (!idempotencyKey) {
-			return reply.code(400).send({
-				error: "IdempotencyKeyRequired",
-				message:
-					"Для проведения оплаты транша рассрочки обязателен заголовок Idempotency-Key (UUIDv7).",
-			});
+			throw new InstallmentTranchePayError(
+				400,
+				"IdempotencyKeyRequired",
+				"Для оплаты взноса рассрочки обязателен заголовок Idempotency-Key (UUIDv7).",
+			);
 		}
 		if (!isValidUuid(idempotencyKey)) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
-			});
+			throw new InstallmentTranchePayError(
+				400,
+				"ValidationError",
+				"Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7).",
+			);
+		}
+
+		if (
+			payData.operatorId !== undefined &&
+			principal.userId !== null &&
+			payData.operatorId !== principal.userId
+		) {
+			throw new InstallmentTranchePayError(
+				403,
+				"OperatorMismatch",
+				"Нельзя оплатить взнос от имени другого сотрудника.",
+			);
+		}
+		const effectiveOperatorId = principal.userId ?? null;
+
+		if (
+			payData.amountPaidKopecks !== undefined &&
+			payData.amountRub !== undefined &&
+			BigInt(payData.amountPaidKopecks) !== BigInt(rublesToKopecks(payData.amountRub))
+		) {
+			throw new InstallmentTranchePayError(
+				400,
+				"AmountConflict",
+				"Указаны разные значения суммы оплаты в копейках и рублях — оставьте одно поле.",
+			);
 		}
 
 		const { id } = params;
@@ -177,6 +244,22 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 						? resolveSafeKopecks(existingOp.amountKopecks)
 						: 0;
 				const replayAmountRub = kopecksToRubles(replayAmountKopecks);
+
+				const requestedReplayKop =
+					payData.amountPaidKopecks !== undefined
+						? BigInt(payData.amountPaidKopecks)
+						: payData.amountRub !== undefined
+							? BigInt(rublesToKopecks(payData.amountRub))
+							: null;
+				if (
+					(requestedReplayKop !== null && requestedReplayKop !== BigInt(replayAmountKopecks)) ||
+					(payData.cashBoxId !== undefined && existingOp && existingOp.cashBoxId !== payData.cashBoxId) ||
+					(payData.paymentMethod !== undefined &&
+						existingPayment &&
+						existingPayment.method !== normalizeInstallmentPaymentMethod(payData.paymentMethod))
+				) {
+					return { kind: "idempotency_conflict" as const };
+				}
 
 				return {
 					kind: "ok" as const,
@@ -375,6 +458,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				orgId,
 				payData.cashBoxId,
 				"cashless",
+				payData.paymentMethod,
 			);
 			if (!boxRes.ok) {
 				return { kind: boxRes.kind };
@@ -465,7 +549,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 					patientId: contract.patientId,
 					invoiceId: linkedInvoiceId ?? null,
 					installmentTrancheId: tranche.id,
-					operatorId: payData.operatorId ?? null,
+					operatorId: effectiveOperatorId,
 					metadata: { idempotencyKey },
 				})
 				.returning();
@@ -474,7 +558,9 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				throw new Error("Не удалось создать кассовую операцию оплаты транша");
 			}
 
-			const paymentMethodCode = resolveCashBoxPaymentMethod(targetBox);
+			const paymentMethodCode = payData.paymentMethod
+				? normalizeInstallmentPaymentMethod(payData.paymentMethod)
+				: resolveCashBoxPaymentMethod(targetBox);
 			const [paymentRecord] = await tx
 				.insert(payments)
 				.values({
@@ -498,12 +584,51 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 
 			const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId, null);
 			const cashierFullName = await resolveEffectiveCashierFullName(tx, orgId);
+			const patientContact = await resolvePatientFiscalContactInTx(
+				tx,
+				orgId,
+				contract.patientId,
+			);
+			let trancheVatRate = taxation.advanceVatRate;
+			if (linkedInvoiceId) {
+				const invCategoryRows = await tx
+					.select({
+						itemCategory: invoiceItems.fiscalCategory,
+						catalogCategory: serviceCatalogItems.fiscalCategory,
+					})
+					.from(invoiceItems)
+					.leftJoin(
+						serviceCatalogItems,
+						and(
+							eq(invoiceItems.priceListItemId, serviceCatalogItems.id),
+							eq(serviceCatalogItems.organizationId, orgId),
+						),
+					)
+					.where(
+						and(
+							eq(invoiceItems.organizationId, orgId),
+							eq(invoiceItems.invoiceId, linkedInvoiceId),
+						),
+					);
+				const isPureMedicalInvoice =
+					invCategoryRows.length > 0 &&
+					invCategoryRows.every((row) => {
+						const category =
+							row.itemCategory !== "medical_service"
+								? row.itemCategory
+								: (row.catalogCategory ?? row.itemCategory);
+						return category === "medical_service" || category === "lab_work";
+					});
+				if (isPureMedicalInvoice) {
+					trancheVatRate = taxation.vatRate;
+				}
+			}
 			const trancheFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 				patientId: contract.patientId,
 				operationType: "income",
 				taxationSystem: taxation.taxationSystem,
 				cashierFullName,
-				customerContact: "",
+				customerContact: patientContact ?? "",
 				totalKopecks: paymentKop,
 				cashKopecks: paymentMethodCode === "cash" ? paymentKop : 0,
 				electronicCardKopecks: paymentMethodCode === "card" ? paymentKop : 0,
@@ -517,7 +642,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 						amountKopecks: paymentKop,
 						subject: "payment",
 						method: "credit_payment",
-						vatRate: taxation.advanceVatRate,
+						vatRate: trancheVatRate,
 						measure: "piece",
 					},
 				],
@@ -542,17 +667,19 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			});
 
 			// Номинал amountKopecks сохраняется неизменным; факт оплаты фиксируется в paidAmountKopecks по FIFO
+			const existingTranchesById = new Map(allTranchesOrdered.map((t) => [t.id, t]));
 			const updatedTranchesMap = new Map<string, typeof installmentTranches.$inferSelect>();
 			for (const upd of plannedTrancheUpdates) {
+				const prevTr = existingTranchesById.get(upd.id);
 				const [savedTr] = await tx
 					.update(installmentTranches)
 					.set({
 						amountKopecks: upd.nominalKop,
 						paidAmountKopecks: upd.nextPaidKop,
 						isPaid: upd.isPaid,
-						paidAt: now,
+						paidAt: upd.isPaid ? now : (prevTr?.paidAt ?? null),
 						status: upd.status,
-						cashOperationId: operation.id,
+						cashOperationId: prevTr?.cashOperationId ?? operation.id,
 					})
 					.where(
 						and(
@@ -595,6 +722,25 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				await reconcileInvoiceBalanceInDb(tx, orgId, linkedInvoiceId);
 			}
 
+			await recordAuditWithMetaInTx(tx, orgId, {
+				entityType: "payment",
+				entityId: paymentRecord.id,
+				action: "installment_tranche_pay",
+				reason: operationReasonText,
+				actorUserId: effectiveOperatorId,
+				patientId: contract.patientId,
+				meta: {
+					contractId: contract.id,
+					trancheId: tranche.id,
+					cashBoxId: targetBox.id,
+					cashOperationId: operation.id,
+					paymentMethod: paymentMethodCode,
+					amountKopecks: serializeAuditMetaKopecks(paymentKopBig),
+					isFullyPaid: isTrancheFullyPaid,
+					affectedTranchesCount: plannedTrancheUpdates.length,
+				},
+			});
+
 			return {
 				kind: "ok" as const,
 				tranche: updatedTranche,
@@ -612,69 +758,93 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		})();
 
 		if (result.kind === "tranche_not_found") {
-			return reply.code(404).send({
-				error: "TrancheNotFound",
-				message: "Транш рассрочки не найден.",
-			});
+			throw new InstallmentTranchePayError(
+				404,
+				"TrancheNotFound",
+				"Транш рассрочки не найден.",
+			);
 		}
 		if (result.kind === "already_paid") {
-			return reply.code(409).send({
-				error: "AlreadyPaid",
-				message: "Этот взнос рассрочки уже оплачен.",
-			});
+			throw new InstallmentTranchePayError(
+				409,
+				"AlreadyPaid",
+				"Этот взнос рассрочки уже оплачен.",
+			);
 		}
 		if (result.kind === "idempotency_conflict") {
-			return reply.code(409).send({
-				error: "IdempotencyKeyConflict",
-				message: "Этот Idempotency-Key уже использован для оплаты другого взноса или договора рассрочки.",
-			});
+			throw new InstallmentTranchePayError(
+				409,
+				"IdempotencyKeyConflict",
+				"Этот Idempotency-Key уже использован для оплаты другого взноса или договора рассрочки.",
+			);
 		}
 		if (result.kind === "contract_cancelled") {
-			return reply.code(409).send({
-				error: "ContractCancelled",
-				message: "Договор рассрочки отменён — оплата по нему недоступна.",
-			});
+			throw new InstallmentTranchePayError(
+				409,
+				"ContractCancelled",
+				"Договор рассрочки отменён — оплата по нему недоступна.",
+			);
 		}
 		if (result.kind === "invalid_amount") {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Сумма оплаты по рассрочке должна быть больше 0 ₽.",
-			});
+			throw new InstallmentTranchePayError(
+				400,
+				"ValidationError",
+				"Сумма оплаты по рассрочке должна быть больше 0 ₽.",
+			);
 		}
 		if (result.kind === "overpayment") {
-			return reply.code(422).send({
-				error: "InstallmentOverpayment",
-				message: `Сумма оплаты (${formatKopecksToRub(result.requestedKop)}) превышает остаток по договору рассрочки (${formatKopecksToRub(result.remainingContractKop)}).`,
-				details: {
+			throw new InstallmentTranchePayError(
+				422,
+				"InstallmentOverpayment",
+				`Сумма оплаты (${formatKopecksToRub(result.requestedKop)}) превышает остаток по договору рассрочки (${formatKopecksToRub(result.remainingContractKop)}).`,
+				{
 					requestedKopecks: bigintToSafeInstallmentKopecks(result.requestedKop),
 					remainingContractKopecks: bigintToSafeInstallmentKopecks(result.remainingContractKop),
 					remainingTrancheKopecks: bigintToSafeInstallmentKopecks(result.remainingTrancheKop),
 				},
-			});
+			);
 		}
 		if (result.kind === "contract_not_found") {
-			return reply.code(404).send({
-				error: "ContractNotFound",
-				message: "Договор рассрочки не найден.",
-			});
+			throw new InstallmentTranchePayError(
+				404,
+				"ContractNotFound",
+				"Договор рассрочки не найден.",
+			);
 		}
 		if (result.kind === "explicit_box_not_found") {
-			return reply.code(404).send({
-				error: "CashBoxNotFound",
-				message: "Указанный кассовый счет не найден.",
-			});
+			throw new InstallmentTranchePayError(
+				404,
+				"CashBoxNotFound",
+				"Указанный кассовый счёт не найден.",
+			);
+		}
+		if (result.kind === "cash_box_method_mismatch") {
+			throw new InstallmentTranchePayError(
+				422,
+				"CashBoxPaymentMethodMismatch",
+				"Выбранный кассовый счёт не подходит для указанного способа оплаты.",
+			);
+		}
+		if (result.kind === "no_compatible_cash_box") {
+			throw new InstallmentTranchePayError(
+				422,
+				"NoCompatibleCashBox",
+				"Для выбранного способа оплаты нет подходящего открытого кассового счёта.",
+			);
 		}
 		if (result.kind === "no_cash_box") {
-			return reply.code(400).send({
-				error: "NoCashBox",
-				message: "Кассовые счета организации не найдены.",
-			});
+			throw new InstallmentTranchePayError(
+				400,
+				"NoCashBox",
+				"Кассовые счета организации не найдены.",
+			);
 		}
 		if (result.kind !== "ok") {
-			return reply.code(500).send({
-				error: "InstallmentPayError",
-				message: "Не удалось оплатить транш рассрочки.",
-			});
+			throw new InstallmentTranchePayError(
+				500,
+				"InstallmentPayError",
+				"Не удалось оплатить транш рассрочки.",
+			);
 		}
 
 		if (result.isReplay) {
@@ -736,6 +906,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		bodySchema: payTrancheBodySchema,
 		validationErrorCode: "ValidationError",
 		validationErrorMessage: "Некорректные параметры оплаты транша рассрочки.",
+		onHandlerError: handleTranchePayMutationError,
 		handler: handlePayTranche,
 	});
 }

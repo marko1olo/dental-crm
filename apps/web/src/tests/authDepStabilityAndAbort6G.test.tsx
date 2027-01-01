@@ -727,6 +727,7 @@ describe("Auth dependency stability & AbortController lifecycle (6G regression, 
 		assert.equal(payBodies.length, 1);
 		assert.equal(payBodies[0]?.amountPaidKopecks, 10_050, "100,50 must parse cleanly to 10050 kopecks");
 
+		latestStateBox.current?.setSelectedPaymentItemId(trancheUuid);
 		latestStateBox.current?.setCustomPayAmountRub("15 000,50");
 		runner.rerender();
 		await latestStateBox.current?.handleExecutePayment();

@@ -641,10 +641,16 @@ function buildCashboxMutHeaders(options?: CashboxRequestOptions): Record<string,
 		cleanedHeaders,
 		options?.idempotencyKey,
 	);
+	const dedupedHeaders: Record<string, string> = {};
+	for (const [key, value] of Object.entries(cleanedHeaders)) {
+		if (key.toLowerCase() !== "idempotency-key") {
+			dedupedHeaders[key] = value;
+		}
+	}
 	return denteClinicalMutationHeaders({
 		Accept: "application/json",
 		"Content-Type": "application/json",
-		...cleanedHeaders,
+		...dedupedHeaders,
 		"Idempotency-Key": idempotencyKey,
 	});
 }
@@ -1577,6 +1583,42 @@ export async function createCashboxPaymentRawRequest(
 	});
 }
 
+export type InstallmentTranchePaymentMethod = "cash" | "card" | "sbp" | "online";
+
+export interface PayInstallmentTranchePayload {
+	readonly cashBoxId?: string | undefined;
+	readonly paymentMethod?: InstallmentTranchePaymentMethod | undefined;
+	readonly amountPaidKopecks?: number | undefined;
+}
+
+/**
+ * Канонический GET /api/installments?patientId=... (SSOT для списка договоров рассрочки пациента).
+ */
+export async function fetchInstallmentContractsRawRequest(
+	patientId: string,
+	options?: ReadApiRequestOptions,
+): Promise<Response> {
+	return fetch(`/api/installments?patientId=${encodeURIComponent(patientId)}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Канонический GET /api/installments/:id (SSOT для деталей договора и графика траншей).
+ */
+export async function fetchInstallmentContractByIdRawRequest(
+	contractId: string,
+	options?: ReadApiRequestOptions,
+): Promise<Response> {
+	return fetch(`/api/installments/${encodeURIComponent(contractId)}`, {
+		method: "GET",
+		headers: buildCleanReadHeaders(options?.headers),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
 /**
  * Канонический POST /api/installments (SSOT для внутренней и банковской рассрочки).
  * Сохраняет переданный вызывающим UUIDv7 Idempotency-Key без перегенерации на ретраях.
@@ -1589,6 +1631,30 @@ export async function createInstallmentContractRawRequest(
 		method: "POST",
 		headers: buildCashboxMutHeaders(options),
 		body: JSON.stringify(payload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+}
+
+/**
+ * Канонический POST /api/installments/tranches/:id/pay (SSOT для оплаты взноса рассрочки).
+ * Сохраняет переданный вызывающим UUIDv7 Idempotency-Key и явно передаёт способ оплаты.
+ */
+export async function payInstallmentTrancheRawRequest(
+	trancheId: string,
+	payload: PayInstallmentTranchePayload,
+	options?: CashboxRequestOptions,
+): Promise<Response> {
+	const body: Record<string, unknown> = {
+		...(payload.cashBoxId !== undefined ? { cashBoxId: payload.cashBoxId } : {}),
+		...(payload.paymentMethod !== undefined ? { paymentMethod: payload.paymentMethod } : {}),
+		...(payload.amountPaidKopecks !== undefined
+			? { amountPaidKopecks: payload.amountPaidKopecks }
+			: {}),
+	};
+	return fetch(`/api/installments/tranches/${encodeURIComponent(trancheId)}/pay`, {
+		method: "POST",
+		headers: buildCashboxMutHeaders(options),
+		body: JSON.stringify(body),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 }

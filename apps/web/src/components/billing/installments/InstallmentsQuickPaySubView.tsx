@@ -6,7 +6,7 @@
 
 import React from "react";
 import { Check, CreditCard } from "lucide-react";
-import { formatKopecksRu } from "@dental/shared";
+import { formatMinorDisplayMoney, getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney.js";
 import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../../ui";
 import type { InstallmentPlan } from "../installmentsEngine.js";
 
@@ -39,9 +39,10 @@ export const InstallmentsQuickPaySubView: React.FC<InstallmentsQuickPaySubViewPr
 	onCancel,
 	onExecutePayment,
 }) => {
+	const currencyMeta = getCurrencyInputMeta();
 	const itemOptions = plan.schedule.map((item) => ({
 		value: item.id,
-		label: `${item.title} — ${formatKopecksRu(item.amountKopecks)}${item.paidKopecks >= item.amountKopecks ? " (Оплачен)" : ""}`,
+		label: `${item.title} — ${formatMinorDisplayMoney(item.amountKopecks)}${item.paidKopecks >= item.amountKopecks ? " (Оплачен)" : ""}`,
 		disabled: item.paidKopecks >= item.amountKopecks,
 	}));
 
@@ -66,8 +67,10 @@ export const InstallmentsQuickPaySubView: React.FC<InstallmentsQuickPaySubViewPr
 				/>
 
 				<DenteInput
-					label="Сумма к оплате (₽)"
-					type="number"
+					label={`Сумма к оплате (${currencyMeta.symbol})`}
+					type="text"
+					inputMode={currencyMeta.inputMode}
+					placeholder={currencyMeta.placeholder}
 					value={customPayAmountRub}
 					onChange={(e) => setCustomPayAmountRub(e.target.value)}
 					className="font-mono font-bold text-xs"
@@ -96,7 +99,7 @@ export const InstallmentsQuickPaySubView: React.FC<InstallmentsQuickPaySubViewPr
 					data-testid="btn-confirm-installment-payment"
 					leftIcon={<Check className="w-4 h-4" />}
 				>
-					Пробить чек и закрыть взнос
+					Принять взнос
 				</DenteButton>
 			</div>
 		</div>

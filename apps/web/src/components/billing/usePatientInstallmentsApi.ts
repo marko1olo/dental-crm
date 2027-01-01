@@ -17,8 +17,15 @@ import {
 	type InternalInstallmentScheduleItem,
 	evaluateInstallmentStatus,
 } from "./installmentsEngine.js";
-import { generateUuidV7, rublesToKopecks, toExactKopecks } from "@dental/shared";
-import { parseStrictRublesToKopecks } from "../../utils/strictNumberParsing.js";
+import { type Kopecks, generateUuidV7, toExactKopecks } from "@dental/shared";
+import {
+	isExpiredInClinicTimeZone,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
+	parseStrictKopecksBigInt,
+	parseStrictRublesToKopecks,
+} from "../../utils/strictNumberParsing.js";
 import {
 	isPlainRecord,
 	parseJsonEnvelope,
@@ -29,7 +36,13 @@ import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders.js";
-import { createInstallmentContractRawRequest } from "../../services/cashboxApi.js";
+import {
+	createInstallmentContractRawRequest,
+	fetchInstallmentContractByIdRawRequest,
+	fetchInstallmentContractsRawRequest,
+	payInstallmentTrancheRawRequest,
+	type InstallmentTranchePaymentMethod,
+} from "../../services/cashboxApi.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
 
@@ -46,9 +59,12 @@ export interface ServerTrancheRecord {
 	readonly id: string;
 	readonly contractId: string;
 	readonly trancheNumber: number;
-	readonly amountRub: number;
+	readonly amountRub: number | string;
+	readonly paidAmountRub?: number | string | null | undefined;
+	readonly paidAmountKopecks?: number | string | null | undefined;
 	readonly dueDate: string | Date;
 	readonly isPaid: boolean;
+	readonly isOverdue?: boolean | undefined;
 	readonly status: string;
 	readonly paidAt?: string | Date | null | undefined;
 	readonly cashOperationId?: string | null | undefined;
@@ -59,11 +75,11 @@ export interface ServerContractRecord {
 	readonly contractNumber: string;
 	readonly patientId: string;
 	readonly treatmentPlanId?: string | null | undefined;
-	readonly totalAmountRub: number;
-	readonly downPaymentRub: number;
+	readonly totalAmountRub: number | string;
+	readonly downPaymentRub: number | string;
 	readonly monthsCount: number;
-	readonly paidAmountRub: number;
-	readonly remainingAmountRub: number;
+	readonly paidAmountRub: number | string;
+	readonly remainingAmountRub: number | string;
 	readonly status: string;
 	readonly signedAt: string | Date;
 	readonly notes?: string | null | undefined;
@@ -133,7 +149,46 @@ function isContractDetailPayload(value: unknown): value is ContractDetailPayload
 
 interface CreateContractPayload {
 	readonly contract: ServerContractRecord;
+	readonly patientName?: string | undefined;
+	readonly patientPhone?: string | undefined;
+	readonly doctorName?: string | undefined;
 	readonly tranches: ServerTrancheRecord[];
+}
+
+export interface PayInstallmentTrancheResult {
+	readonly success: true;
+	readonly isDuplicate: boolean;
+	readonly isFullyPaid: boolean;
+	readonly paymentKopecks: number | null;
+	readonly message: string | null;
+	readonly updatedPlan: InstallmentPlan | null;
+}
+
+function readCaseInsensitiveHeader(
+	headers: Readonly<Record<string, string>>,
+	targetName: string,
+): string | undefined {
+	const lowered = targetName.toLowerCase();
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() === lowered && value.trim().length > 0) {
+			return value.trim();
+		}
+	}
+	return undefined;
+}
+
+function stripHeaderCaseInsensitive(
+	headers: Readonly<Record<string, string>>,
+	targetName: string,
+): Record<string, string> {
+	const lowered = targetName.toLowerCase();
+	const out: Record<string, string> = {};
+	for (const [key, value] of Object.entries(headers)) {
+		if (key.toLowerCase() !== lowered) {
+			out[key] = value;
+		}
+	}
+	return out;
 }
 
 function isCreateContractPayload(value: unknown): value is CreateContractPayload {
@@ -146,7 +201,10 @@ function isCreateContractPayload(value: unknown): value is CreateContractPayload
 	);
 }
 
-function parseContractMoneyKopecks(value: number | string | null | undefined, field: string) {
+export function parseContractMoneyKopecks(
+	value: number | string | null | undefined,
+	field: string,
+): Kopecks | null {
 	const parsed = parseStrictRublesToKopecks(value);
 	if (parsed !== null) return parsed;
 	clientLogger.warn(
@@ -154,7 +212,20 @@ function parseContractMoneyKopecks(value: number | string | null | undefined, fi
 		{ field, value },
 		{ module: "Billing" },
 	);
-	return toExactKopecks(0);
+	return null;
+}
+
+function requireContractMoneyKopecks(
+	value: number | string | null | undefined,
+	field: string,
+): Kopecks {
+	const parsed = parseContractMoneyKopecks(value, field);
+	if (parsed === null) {
+		throw new Error(
+			"Не удалось прочитать сумму по договору рассрочки из ответа сервера. Обновите окно или обратитесь в поддержку.",
+		);
+	}
+	return parsed;
 }
 
 export function mapServerContractToInstallmentPlan(serverData: {
@@ -163,15 +234,35 @@ export function mapServerContractToInstallmentPlan(serverData: {
 	readonly patientPhone?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly tranches: readonly ServerTrancheRecord[];
+	readonly clinicTimezone?: string | null | undefined;
 }): InstallmentPlan {
 	const c = serverData.contract;
+	const resolvedTz = resolveClinicTimeZone(serverData.clinicTimezone);
 	const tranches = serverData.tranches || [];
 	const schedule: InternalInstallmentScheduleItem[] = tranches.map((t) => {
-		const amountKop = parseContractMoneyKopecks(t.amountRub, "tranche.amountRub");
+		const amountKop = requireContractMoneyKopecks(t.amountRub, "tranche.amountRub");
 		const isPaid = Boolean(t.isPaid);
-		const dueTime = new Date(t.dueDate).getTime();
-		const isOverdue = !isPaid && dueTime < Date.now();
-		const status: InstallmentItemStatus = isPaid
+		let paidKop: Kopecks;
+		if (t.paidAmountKopecks !== undefined && t.paidAmountKopecks !== null) {
+			const parsedBig = parseStrictKopecksBigInt(t.paidAmountKopecks);
+			if (parsedBig === null || parsedBig < 0n || parsedBig > BigInt(Number.MAX_SAFE_INTEGER)) {
+				throw new Error(
+					"Не удалось прочитать оплаченную сумму по взносу рассрочки из ответа сервера.",
+				);
+			}
+			paidKop = toExactKopecks(Number(parsedBig));
+		} else if (t.paidAmountRub !== undefined && t.paidAmountRub !== null) {
+			paidKop = requireContractMoneyKopecks(t.paidAmountRub, "tranche.paidAmountRub");
+		} else {
+			paidKop = isPaid ? amountKop : toExactKopecks(0);
+		}
+		const isTranchePaid = isPaid || (amountKop > 0 && paidKop >= amountKop);
+		const isOverdue =
+			!isTranchePaid &&
+			(t.isOverdue === true ||
+				t.status === "overdue" ||
+				isExpiredInClinicTimeZone(t.dueDate, resolvedTz));
+		const status: InstallmentItemStatus = isTranchePaid
 			? "paid"
 			: isOverdue
 				? "overdue"
@@ -185,7 +276,7 @@ export function mapServerContractToInstallmentPlan(serverData: {
 					: `Платёж №${t.trancheNumber}`,
 			dueDateIso: new Date(t.dueDate).toISOString(),
 			amountKopecks: amountKop,
-			paidKopecks: isPaid ? amountKop : rublesToKopecks(0),
+			paidKopecks: paidKop,
 			status,
 			...(t.paidAt ? { paidAtIso: new Date(t.paidAt).toISOString() } : {}),
 		};
@@ -196,6 +287,10 @@ export function mapServerContractToInstallmentPlan(serverData: {
 		new Date().toISOString(),
 	);
 
+	const firstRegularTranche = [...schedule]
+		.filter((item) => item.paymentNumber >= 1)
+		.sort((a, b) => a.paymentNumber - b.paymentNumber)[0];
+
 	return {
 		id: c.id,
 		contractNumber: c.contractNumber,
@@ -204,14 +299,14 @@ export function mapServerContractToInstallmentPlan(serverData: {
 		patientPhone: serverData.patientPhone || "",
 		doctorName: serverData.doctorName?.trim() || "",
 		treatmentTitle: "Лечение по рассрочке клиники (0%)",
-		totalAmountKopecks: parseContractMoneyKopecks(c.totalAmountRub, "contract.totalAmountRub"),
-		downPaymentKopecks: parseContractMoneyKopecks(c.downPaymentRub, "contract.downPaymentRub"),
+		totalAmountKopecks: requireContractMoneyKopecks(c.totalAmountRub, "contract.totalAmountRub"),
+		downPaymentKopecks: requireContractMoneyKopecks(c.downPaymentRub, "contract.downPaymentRub"),
 		monthsCount: c.monthsCount,
-		monthlyPaymentKopecks: schedule[0]?.amountKopecks ?? 0,
+		monthlyPaymentKopecks: firstRegularTranche?.amountKopecks ?? toExactKopecks(0),
 		startDateIso: new Date(c.signedAt).toISOString(),
 		schedule: evalResult.updatedSchedule,
-		paidAmountKopecks: parseContractMoneyKopecks(c.paidAmountRub, "contract.paidAmountRub"),
-		remainingDebtKopecks: parseContractMoneyKopecks(c.remainingAmountRub, "contract.remainingAmountRub"),
+		paidAmountKopecks: requireContractMoneyKopecks(c.paidAmountRub, "contract.paidAmountRub"),
+		remainingDebtKopecks: requireContractMoneyKopecks(c.remainingAmountRub, "contract.remainingAmountRub"),
 		overdueDebtKopecks: evalResult.overdueDebtKopecks,
 		status: evalResult.status,
 		nextPaymentDueItem: evalResult.nextPaymentDueItem,
@@ -223,12 +318,18 @@ export function mapServerContractToInstallmentPlan(serverData: {
 
 export function usePatientInstallmentsApi(options: {
 	readonly patientId?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly getMutationHeaders?: () => Record<string, string>;
 	readonly getReadHeaders?: () => Record<string, string>;
 }) {
-	const { patientId, getMutationHeaders, getReadHeaders } = options;
+	const { patientId, clinicTimezone, getMutationHeaders, getReadHeaders } = options;
 	const [isLoading, setIsLoading] = useState(false);
+	const [lastError, setLastError] = useState<string | null>(null);
 	const activeFetchIdRef = useRef(0);
+	const payInFlightRef = useRef(false);
+	const createInFlightRef = useRef(false);
+	const clinicTzRef = useRef(clinicTimezone);
+	clinicTzRef.current = clinicTimezone;
 	const getReadHeadersRef = useRef(getReadHeaders);
 	const getMutationHeadersRef = useRef(getMutationHeaders);
 	getReadHeadersRef.current = getReadHeaders;
@@ -239,11 +340,12 @@ export function usePatientInstallmentsApi(options: {
 		const fetchId = activeFetchIdRef.current + 1;
 		activeFetchIdRef.current = fetchId;
 		setIsLoading(true);
+		setLastError(null);
 		try {
 			const headers = getReadHeadersRef.current
 				? getReadHeadersRef.current()
 				: denteClinicalReadHeaders();
-			const res = await fetch(`/api/installments?patientId=${patientId}`, {
+			const res = await fetchInstallmentContractsRawRequest(patientId, {
 				headers,
 				...(signal ? { signal } : {}),
 			});
@@ -251,6 +353,7 @@ export function usePatientInstallmentsApi(options: {
 			if (!res.ok) {
 				const errMsg = await readApiErrorMessage(res, "Ошибка загрузки договоров рассрочки");
 				clientLogger.warn("[usePatientInstallmentsApi] Ошибка загрузки договоров рассрочки", { status: res.status, message: errMsg }, { module: "Billing" });
+				setLastError(errMsg);
 				showToast(errMsg, "error");
 				return null;
 			}
@@ -261,10 +364,14 @@ export function usePatientInstallmentsApi(options: {
 			);
 			if (signal?.aborted || contractList.length === 0) return null;
 
-			// Grab the latest contract and fetch detailed tranches
-			const latest = contractList[0];
-			if (!latest?.contract?.id) return null;
-			const detailRes = await fetch(`/api/installments/${latest.contract.id}`, {
+			const preferred =
+				contractList.find(
+					(entry) =>
+						entry.contract.status === "active" ||
+						entry.contract.status === "overdue",
+				) ?? contractList[0];
+			if (!preferred?.contract?.id) return null;
+			const detailRes = await fetchInstallmentContractByIdRawRequest(preferred.contract.id, {
 				headers,
 				...(signal ? { signal } : {}),
 			});
@@ -272,6 +379,7 @@ export function usePatientInstallmentsApi(options: {
 			if (!detailRes.ok) {
 				const errMsg = await readApiErrorMessage(detailRes, "Ошибка загрузки деталей договора рассрочки");
 				clientLogger.warn("[usePatientInstallmentsApi] Ошибка загрузки деталей договора рассрочки", { status: detailRes.status, message: errMsg }, { module: "Billing" });
+				setLastError(errMsg);
 				showToast(errMsg, "error");
 				return null;
 			}
@@ -284,14 +392,23 @@ export function usePatientInstallmentsApi(options: {
 			const normalizedDetail = parseContractDetailPayload(detailPayload);
 			if (!normalizedDetail) return null;
 
-			return mapServerContractToInstallmentPlan(normalizedDetail);
+			return mapServerContractToInstallmentPlan({
+				...normalizedDetail,
+				clinicTimezone: clinicTzRef.current,
+			});
 		} catch (err: unknown) {
 			if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) {
 				return null;
 			}
+			const msg =
+				err instanceof Error && err.message
+					? err.message
+					: "Не удалось загрузить договор рассрочки — проверьте связь и откройте окно снова.";
 			clientLogger.warn("[usePatientInstallmentsApi] Не удалось загрузить активный договор рассрочки", err, {
 				module: "Billing",
 			});
+			setLastError(msg);
+			showToast(msg, "error");
 			return null;
 		} finally {
 			if (activeFetchIdRef.current === fetchId) {
@@ -303,21 +420,30 @@ export function usePatientInstallmentsApi(options: {
 	const createContract = useCallback(
 		async (params: {
 			patientId: string;
+			patientName?: string | undefined;
+			patientPhone?: string | undefined;
 			totalAmountRub: number;
 			downPaymentRub: number;
 			monthsCount: 3 | 6 | 10 | 12 | 18 | 24;
 			cashBoxId?: string | undefined;
 			notes?: string;
 		}): Promise<InstallmentPlan | null> => {
-			if (!isUuid(params.patientId)) return null;
+			if (!isUuid(params.patientId) || createInFlightRef.current) return null;
+			createInFlightRef.current = true;
 			setIsLoading(true);
+			setLastError(null);
 			try {
 				const existingMutationHeaders = getMutationHeadersRef.current
 					? getMutationHeadersRef.current()
 					: denteClinicalMutationHeaders();
-				const existingKey =
-					existingMutationHeaders["Idempotency-Key"] ||
-					existingMutationHeaders["idempotency-key"];
+				const existingKey = readCaseInsensitiveHeader(
+					existingMutationHeaders,
+					"Idempotency-Key",
+				);
+				const cleanHeaders = stripHeaderCaseInsensitive(
+					existingMutationHeaders,
+					"Idempotency-Key",
+				);
 				const res = await createInstallmentContractRawRequest(
 					{
 						patientId: params.patientId,
@@ -328,8 +454,8 @@ export function usePatientInstallmentsApi(options: {
 						notes: params.notes,
 					},
 					{
-						headers: existingMutationHeaders,
-						idempotencyKey: existingKey?.trim() || generateUuidV7(),
+						headers: cleanHeaders,
+						idempotencyKey: existingKey || generateUuidV7(),
 					},
 				);
 				if (!res.ok) {
@@ -338,6 +464,7 @@ export function usePatientInstallmentsApi(options: {
 						"Ошибка оформления рассрочки",
 					);
 					clientLogger.warn("[usePatientInstallmentsApi] Ошибка создания договора рассрочки", { status: res.status, errMsg }, { module: "Billing" });
+					setLastError(errMsg);
 					showToast(errMsg, "error");
 					return null;
 				}
@@ -348,20 +475,25 @@ export function usePatientInstallmentsApi(options: {
 				);
 				return mapServerContractToInstallmentPlan({
 					contract: payload.contract,
+					patientName: payload.patientName ?? params.patientName,
+					patientPhone: payload.patientPhone ?? params.patientPhone,
+					doctorName: payload.doctorName,
 					tranches: payload.tranches ?? [],
+					clinicTimezone: clinicTzRef.current,
 				});
 			} catch (err: unknown) {
+				const msg =
+					err instanceof Error && err.message
+						? err.message
+						: "Сетевой сбой при оформлении рассрочки. Повторите попытку.";
 				clientLogger.warn("[usePatientInstallmentsApi] Не удалось создать договор рассрочки", err, {
 					module: "Billing",
 				});
-				showToast(
-					err instanceof Error && err.message
-						? err.message
-						: "Сетевой сбой при оформлении рассрочки. Повторите попытку.",
-					"error",
-				);
+				setLastError(msg);
+				showToast(msg, "error");
 				return null;
 			} finally {
+				createInFlightRef.current = false;
 				setIsLoading(false);
 			}
 		},
@@ -371,43 +503,111 @@ export function usePatientInstallmentsApi(options: {
 	const payTranche = useCallback(
 		async (
 			trancheId: string,
-			options?: { cashBoxId?: string; amountPaidKopecks?: number } | string,
-		): Promise<boolean> => {
-			if (!isUuid(trancheId)) return false;
+			options?:
+				| {
+						readonly cashBoxId?: string | undefined;
+						readonly paymentMethod?: InstallmentTranchePaymentMethod | undefined;
+						readonly amountPaidKopecks?: number | undefined;
+						readonly patientName?: string | undefined;
+						readonly patientPhone?: string | undefined;
+				  }
+				| string,
+		): Promise<PayInstallmentTrancheResult | null> => {
+			if (!isUuid(trancheId) || payInFlightRef.current) return null;
 			const cashBoxId = typeof options === "string" ? options : options?.cashBoxId;
+			const paymentMethod = typeof options === "object" ? options?.paymentMethod : undefined;
 			const amountPaidKopecks = typeof options === "object" ? options?.amountPaidKopecks : undefined;
+			const patientName = typeof options === "object" ? options?.patientName : undefined;
+			const patientPhone = typeof options === "object" ? options?.patientPhone : undefined;
+			payInFlightRef.current = true;
 			setIsLoading(true);
+			setLastError(null);
 			try {
 				const existingMutationHeaders = getMutationHeadersRef.current
 					? getMutationHeadersRef.current()
 					: denteClinicalMutationHeaders();
-				const headers: Record<string, string> = {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-					...existingMutationHeaders,
-				};
-				if (!headers["Idempotency-Key"] && !headers["idempotency-key"]) {
-					headers["Idempotency-Key"] = generateUuidV7();
-				}
-				const res = await fetch(`/api/installments/tranches/${trancheId}/pay`, {
-					method: "POST",
-					headers,
-					body: JSON.stringify({ cashBoxId, amountPaidKopecks }),
-				});
+				const existingKey = readCaseInsensitiveHeader(
+					existingMutationHeaders,
+					"Idempotency-Key",
+				);
+				const cleanHeaders = stripHeaderCaseInsensitive(
+					existingMutationHeaders,
+					"Idempotency-Key",
+				);
+				const res = await payInstallmentTrancheRawRequest(
+					trancheId,
+					{
+						...(cashBoxId !== undefined ? { cashBoxId } : {}),
+						...(paymentMethod !== undefined ? { paymentMethod } : {}),
+						...(amountPaidKopecks !== undefined ? { amountPaidKopecks } : {}),
+					},
+					{
+						headers: cleanHeaders,
+						idempotencyKey: existingKey || generateUuidV7(),
+					},
+				);
 				if (!res.ok) {
 					const errMsg = await readApiErrorMessage(
 						res,
 						"Ошибка оплаты транша рассрочки",
 					);
+					setLastError(errMsg);
 					throw new Error(errMsg);
 				}
-				return true;
+				let rawJson: unknown = null;
+				try {
+					rawJson = await res.json();
+				} catch (parseErr: unknown) {
+					clientLogger.warn(
+						"[usePatientInstallmentsApi] Не удалось прочитать JSON ответа оплаты транша",
+						parseErr,
+						{ module: "Billing" },
+					);
+				}
+				const unwrapped = rawJson !== null ? unwrapApiEnvelope(rawJson) : null;
+				const rec = isPlainRecord(unwrapped) ? unwrapped : null;
+				const updatedPlan =
+					rec &&
+					isServerContractRecord(rec.contract) &&
+					Array.isArray(rec.tranches) &&
+					rec.tranches.every(isServerTrancheRecord)
+						? mapServerContractToInstallmentPlan({
+								contract: rec.contract,
+								patientName:
+									typeof rec.patientName === "string"
+										? rec.patientName
+										: patientName,
+								patientPhone:
+									typeof rec.patientPhone === "string"
+										? rec.patientPhone
+										: patientPhone,
+								tranches: rec.tranches,
+								clinicTimezone: clinicTzRef.current,
+							})
+						: null;
+				return {
+					success: true,
+					isDuplicate: Boolean(rec?.isDuplicate),
+					isFullyPaid: Boolean(rec?.isFullyPaid),
+					paymentKopecks:
+						typeof rec?.paymentKopecks === "number" && Number.isFinite(rec.paymentKopecks)
+							? rec.paymentKopecks
+							: null,
+					message: typeof rec?.message === "string" ? rec.message : null,
+					updatedPlan,
+				};
 			} catch (err: unknown) {
+				const msg =
+					err instanceof Error && err.message
+						? err.message
+						: "Ошибка оплаты транша рассрочки";
+				setLastError(msg);
 				clientLogger.warn("[usePatientInstallmentsApi] Не удалось оплатить транш рассрочки", err, {
 					module: "Billing",
 				});
 				throw err;
 			} finally {
+				payInFlightRef.current = false;
 				setIsLoading(false);
 			}
 		},
@@ -417,10 +617,11 @@ export function usePatientInstallmentsApi(options: {
 	return useMemo(
 		() => ({
 			isLoading,
+			lastError,
 			fetchActiveContract,
 			createContract,
 			payTranche,
 		}),
-		[isLoading, fetchActiveContract, createContract, payTranche],
+		[isLoading, lastError, fetchActiveContract, createContract, payTranche],
 	);
 }

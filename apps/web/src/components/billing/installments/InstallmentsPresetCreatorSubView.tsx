@@ -9,19 +9,20 @@ import { Check, Plus } from "lucide-react";
 import {
 	basisPointsFromPercent,
 	kopecksSub,
+	parseStrictRublesToKopecks,
 	percentageOfKopecks,
-	rublesToKopecks,
 	splitKopecks,
 	toExactKopecks,
 } from "@dental/shared";
+import { getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney.js";
 import { DenteButton, DenteInput, DenteMoney, DenteSelect } from "../../ui";
 import { TREATMENT_INSTALLMENT_PRESETS, type TreatmentPresetType } from "../installmentsEngine.js";
 
 interface InstallmentsPresetCreatorSubViewProps {
 	readonly selectedPreset: TreatmentPresetType;
 	readonly setSelectedPreset: (p: TreatmentPresetType) => void;
-	readonly newTotalRubles: number;
-	readonly setNewTotalRubles: (r: number) => void;
+	readonly newTotalRubles: string;
+	readonly setNewTotalRubles: (r: string) => void;
 	readonly newDownPaymentPercent: number;
 	readonly setNewDownPaymentPercent: (p: number) => void;
 	readonly newMonthsCount: number;
@@ -35,10 +36,10 @@ function isTreatmentPresetType(val: string): val is TreatmentPresetType {
 }
 
 const PRESET_OPTIONS = [
-	{ value: "aligners", label: "Ортодонтические элайнеры (360 000 ₽)" },
-	{ value: "all_on_4", label: "Протезирование на 4 имплантатах (450 000 ₽)" },
-	{ value: "braces", label: "Самолигирующие брекеты (240 000 ₽)" },
-	{ value: "total_rehab", label: "Тотальный цирконий (600 000 ₽)" },
+	{ value: "aligners", label: "Ортодонтические элайнеры" },
+	{ value: "all_on_4", label: "Протезирование на 4 имплантатах" },
+	{ value: "braces", label: "Самолигирующие брекеты" },
+	{ value: "total_rehab", label: "Тотальный цирконий" },
 ] as const;
 
 const DOWN_PAYMENT_OPTIONS = [
@@ -69,11 +70,15 @@ export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreato
 	onCancel,
 	onCreatePlan,
 }) => {
-	const safeTotalRubles = Number.isFinite(newTotalRubles) ? Math.max(0, newTotalRubles) : 0;
+	const currencyMeta = getCurrencyInputMeta();
+	const parsedTotalKopecks = parseStrictRublesToKopecks(newTotalRubles);
+	const totalKopecks =
+		parsedTotalKopecks !== null && parsedTotalKopecks > 0
+			? toExactKopecks(parsedTotalKopecks)
+			: toExactKopecks(0);
 	const safeDownPaymentPercent = Number.isFinite(newDownPaymentPercent)
 		? Math.max(0, Math.min(100, newDownPaymentPercent))
 		: 0;
-	const totalKopecks = rublesToKopecks(safeTotalRubles);
 	const downPaymentKopecks = percentageOfKopecks(totalKopecks, basisPointsFromPercent(safeDownPaymentPercent));
 	const remainingKopecks = kopecksSub(totalKopecks, downPaymentKopecks);
 	const [monthlyKopecks] = newMonthsCount > 0 ? splitKopecks(remainingKopecks, newMonthsCount) : [toExactKopecks(0)];
@@ -98,7 +103,6 @@ export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreato
 						if (isTreatmentPresetType(val)) {
 							setSelectedPreset(val);
 							const cfg = TREATMENT_INSTALLMENT_PRESETS[val];
-							setNewTotalRubles(cfg.totalRubles);
 							setNewDownPaymentPercent(cfg.downPaymentPercent);
 							setNewMonthsCount(cfg.months);
 						}
@@ -107,10 +111,12 @@ export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreato
 				/>
 
 				<DenteInput
-					label="Сумма договора (₽)"
-					type="number"
+					label={`Сумма договора (${currencyMeta.symbol})`}
+					type="text"
+					inputMode={currencyMeta.inputMode}
+					placeholder={currencyMeta.placeholder}
 					value={newTotalRubles}
-					onChange={(e) => setNewTotalRubles(Number(e.target.value))}
+					onChange={(e) => setNewTotalRubles(e.target.value)}
 					className="font-mono font-bold text-xs"
 					containerClassName="min-w-0"
 				/>
@@ -132,9 +138,9 @@ export const InstallmentsPresetCreatorSubView: React.FC<InstallmentsPresetCreato
 
 			<div className="flex items-center justify-between flex-wrap gap-2 pt-2">
 				<span className="text-xs text-[var(--ink-muted)] inline-flex items-center gap-1">
-					Ежемесячный платеж составит:{" "}
+					Ежемесячный платёж составит:{" "}
 					<strong className="text-[var(--ink)] inline-flex items-center">
-						<DenteMoney kopecks={monthlyKopecks} size="xs" />
+						<DenteMoney kopecks={monthlyKopecks} currencyCode={currencyMeta.currencyCode} size="xs" />
 						<span>/мес</span>
 					</strong>
 				</span>

@@ -396,6 +396,14 @@ export function resolveSafeKopecks(
 	return requireSafeKopecksNumber(kopecksVal, "installment.amountKopecks");
 }
 
+export type InstallmentPaymentMethod = "cash" | "card" | "sbp" | "online";
+
+export function normalizeInstallmentPaymentMethod(
+	method: InstallmentPaymentMethod,
+): "cash" | "card" | "online" {
+	return method === "sbp" ? "online" : method;
+}
+
 export function resolveCashBoxPaymentMethod(
 	box: typeof cashBoxes.$inferSelect,
 ): "cash" | "card" | "online" {
@@ -404,15 +412,40 @@ export function resolveCashBoxPaymentMethod(
 	return "cash";
 }
 
+export function isCashBoxCompatibleWithPaymentMethod(
+	box: typeof cashBoxes.$inferSelect,
+	method: InstallmentPaymentMethod,
+): boolean {
+	const normalized = normalizeInstallmentPaymentMethod(method);
+	if (box.type === "dms" || box.type === "account" || box.type === "expenses") {
+		return false;
+	}
+	if (normalized === "cash") {
+		return !box.isCashless && box.type !== "sbp";
+	}
+	if (normalized === "online") {
+		return box.type === "sbp" || box.type === "cashless" || box.isCashless;
+	}
+	return (box.type === "cashless" || box.isCashless) && box.type !== "sbp";
+}
+
 export type ResolveTargetBoxOutcome =
 	| { ok: true; box: typeof cashBoxes.$inferSelect }
-	| { ok: false; kind: "explicit_box_not_found" | "no_cash_box" };
+	| {
+			ok: false;
+			kind:
+				| "explicit_box_not_found"
+				| "no_cash_box"
+				| "cash_box_method_mismatch"
+				| "no_compatible_cash_box";
+	  };
 
 export async function resolveLockedCashBoxForInstallment(
 	tx: TenantDb,
 	orgId: string,
 	cashBoxId: string | undefined,
 	defaultType: "main" | "cashless",
+	paymentMethod?: InstallmentPaymentMethod | undefined,
 ): Promise<ResolveTargetBoxOutcome> {
 	await ensureOrganizationCashBoxes(tx, orgId);
 
@@ -427,45 +460,60 @@ export async function resolveLockedCashBoxForInstallment(
 		if (!found) {
 			return { ok: false, kind: "explicit_box_not_found" };
 		}
+		if (
+			paymentMethod !== undefined &&
+			!isCashBoxCompatibleWithPaymentMethod(found, paymentMethod)
+		) {
+			return { ok: false, kind: "cash_box_method_mismatch" };
+		}
 		return { ok: true, box: found };
 	}
 
-	const [preferred] = await tx
+	const requiredMethod: InstallmentPaymentMethod =
+		paymentMethod ?? (defaultType === "cashless" ? "card" : "cash");
+
+	const unlockedBoxes = await tx
 		.select()
 		.from(cashBoxes)
 		.where(
 			and(
 				eq(cashBoxes.organizationId, orgId),
-				eq(cashBoxes.type, defaultType),
 				eq(cashBoxes.isLocked, false),
 			),
 		)
 		.orderBy(asc(cashBoxes.id))
-		.for("update")
-		.limit(1);
-	if (preferred) {
-		return { ok: true, box: preferred };
+		.for("update");
+
+	const compatibleBoxes = unlockedBoxes.filter((box) =>
+		isCashBoxCompatibleWithPaymentMethod(box, requiredMethod),
+	);
+
+	if (compatibleBoxes.length === 0) {
+		return {
+			ok: false,
+			kind: paymentMethod !== undefined ? "no_compatible_cash_box" : "no_cash_box",
+		};
 	}
 
-	const preferCashlessRank =
-		defaultType === "cashless"
-			? sql`case when ${cashBoxes.isCashless} or ${cashBoxes.type} in ('cashless', 'sbp') then 0 else 1 end`
-			: sql`case when not ${cashBoxes.isCashless} and ${cashBoxes.type} = 'main' then 0 when not ${cashBoxes.isCashless} then 1 else 2 end`;
+	const rankBox = (box: typeof cashBoxes.$inferSelect): number => {
+		const normalized = normalizeInstallmentPaymentMethod(requiredMethod);
+		if (normalized === "cash") {
+			if (box.type === "main") return 0;
+			if (box.type === "extra") return 1;
+			if (box.isMain) return 2;
+			return 3;
+		}
+		if (normalized === "online") {
+			if (box.type === "sbp") return 0;
+			if (box.type === "cashless") return 1;
+			return 2;
+		}
+		if (box.type === "cashless") return 0;
+		return 1;
+	};
 
-	const [fallback] = await tx
-		.select()
-		.from(cashBoxes)
-		.where(
-			and(
-				eq(cashBoxes.organizationId, orgId),
-				eq(cashBoxes.isLocked, false),
-			),
-		)
-		.orderBy(preferCashlessRank, asc(cashBoxes.id))
-		.for("update")
-		.limit(1);
-	if (!fallback) {
-		return { ok: false, kind: "no_cash_box" };
-	}
-	return { ok: true, box: fallback };
+	const bestBox = compatibleBoxes.reduce((best, candidate) =>
+		rankBox(candidate) < rankBox(best) ? candidate : best,
+	);
+	return { ok: true, box: bestBox };
 }

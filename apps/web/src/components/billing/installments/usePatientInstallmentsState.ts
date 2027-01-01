@@ -12,7 +12,6 @@ import {
 	recordInstallmentPayment, TREATMENT_INSTALLMENT_PRESETS,
 } from "../installmentsEngine.js";
 import {
-	rublesToKopecks,
 	kopecksToRubles,
 	parseStrictRublesToKopecks,
 	percentageOfKopecks,
@@ -28,6 +27,7 @@ import { readDenteClinicToken, readDenteStaffToken } from "../../../lib/safeLoca
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { usePatientInstallmentsApi, isUuid } from "../usePatientInstallmentsApi.js";
 import type { PatientInstallmentsModalProps, InstallmentsSubView } from "./installmentsTypes.js";
 
@@ -41,34 +41,56 @@ function toInstallmentMonths(months: number): 3 | 6 | 10 | 12 | 18 | 24 {
 	return 24;
 }
 
-interface ClinicCashBoxItem {
+export interface ClinicCashBoxItem {
 	readonly id: string;
 	readonly type: string;
 	readonly isMain?: boolean | undefined;
 	readonly isCashless?: boolean | undefined;
+	readonly isLocked?: boolean | undefined;
 }
 
-function pickCashBoxIdForMethod(
+export function pickCashBoxIdForMethod(
 	boxes: readonly ClinicCashBoxItem[],
 	method: "card" | "cash" | "sbp",
 ): string | undefined {
-	if (boxes.length === 0) return undefined;
+	const available = boxes.filter((b) => !b.isLocked);
+	if (available.length === 0) return undefined;
 	if (method === "cash") {
-		return boxes.find((b) => b.isMain || b.type === "main" || b.type === "extra")?.id ?? boxes[0]?.id;
+		return (
+			available.find((b) => b.type === "main" && !b.isCashless)?.id ??
+			available.find((b) => b.type === "extra" && !b.isCashless)?.id ??
+			available.find((b) => b.isMain && !b.isCashless)?.id
+		);
 	}
 	if (method === "sbp") {
 		return (
-			boxes.find((b) => b.type === "sbp")?.id ??
-			boxes.find((b) => b.isCashless || b.type === "cashless")?.id ??
-			boxes[0]?.id
+			available.find((b) => b.type === "sbp")?.id ??
+			available.find((b) => b.type === "cashless")?.id ??
+			available.find(
+				(b) =>
+					b.isCashless &&
+					b.type !== "dms" &&
+					b.type !== "account" &&
+					b.type !== "expenses",
+			)?.id
 		);
 	}
-	return boxes.find((b) => b.isCashless || b.type === "cashless")?.id ?? boxes[0]?.id;
+	return (
+		available.find((b) => b.type === "cashless")?.id ??
+		available.find(
+			(b) =>
+				b.isCashless &&
+				b.type !== "dms" &&
+				b.type !== "account" &&
+				b.type !== "sbp" &&
+				b.type !== "expenses",
+		)?.id
+	);
 }
 
 export function usePatientInstallmentsState(props: PatientInstallmentsModalProps) {
 	const {
-		isOpen, patientId = "", patientName = "",
+		isOpen, patientId = "", patientName = "", patientPhone = "",
 		clinicName = "",
 		initialPlan, onPlanUpdate,
 	} = props;
@@ -82,7 +104,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 	const [customPayAmountRub, setCustomPayAmountRub] = useState<string>("");
 	const [lastReceipt, setLastReceipt] = useState<FiscalReceipt54FzResult | null>(null);
 	const [selectedPreset, setSelectedPreset] = useState<TreatmentPresetType>("aligners");
-	const [newTotalRubles, setNewTotalRubles] = useState<number>(360000);
+	const [newTotalRubles, setNewTotalRubles] = useState<string>("");
 	const [newDownPaymentPercent, setNewDownPaymentPercent] = useState<number>(30);
 	const [newMonthsCount, setNewMonthsCount] = useState<number>(10);
 
@@ -94,9 +116,11 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 	const orgId = appLogic?.dashboard?.clinicSettings?.profile?.organizationId ?? "";
 	const staffToken = readDenteStaffToken();
 	const clinicToken = readDenteClinicToken();
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const hasInitialPlan = Boolean(initialPlan);
 	const installmentsApi = usePatientInstallmentsApi({
 		patientId,
+		clinicTimezone,
 		getMutationHeaders: () => authRef.current?.denteClinicalMutationHeaders?.() ?? {},
 		getReadHeaders: () => authRef.current?.denteClinicalReadHeaders?.() ?? {},
 	});
@@ -106,6 +130,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 		setActiveSubView("schedule");
 		setSelectedPaymentItemId(null);
 		setCustomPayAmountRub("");
+		setNewTotalRubles("");
 		setLastReceipt(null);
 		setPlan(initialPlan ?? null);
 	}, [isOpen, patientId, initialPlan]);
@@ -124,6 +149,25 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 						onPlanUpdateRef.current?.(serverPlan);
 					}
 				}
+			})
+			.catch((err: unknown) => {
+				if (
+					controller.signal.aborted ||
+					(err instanceof Error && err.name === "AbortError")
+				) {
+					return;
+				}
+				clientLogger.warn(
+					"[usePatientInstallmentsState] Ошибка загрузки договора рассрочки",
+					err,
+					{ module: "Billing" },
+				);
+				showToast(
+					err instanceof Error && err.message
+						? err.message
+						: "Не удалось загрузить договор рассрочки — проверьте связь и откройте окно снова.",
+					"error",
+				);
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) {
@@ -173,6 +217,7 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 								type: String(b.type ?? "main"),
 								isMain: Boolean(b.isMain),
 								isCashless: Boolean(b.isCashless),
+								isLocked: Boolean(b.isLocked),
 							}))
 							.filter((b) => b.id.length > 0),
 					);
@@ -228,12 +273,46 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 				throw new Error("Сначала сохраните договор рассрочки, чтобы принять по нему оплату.");
 			}
 			const cashBoxId = pickCashBoxIdForMethod(cashBoxes, selectedPaymentMethod);
-			const ok = await installmentsApi.payTranche(selectedPaymentItemId, {
+			if (cashBoxes.length > 0 && !cashBoxId) {
+				showToast(
+					"Для выбранного способа оплаты нет подходящего кассового счёта. Выберите другой способ оплаты или добавьте нужную кассу в настройках.",
+					"error",
+				);
+				return;
+			}
+			const payResult = await installmentsApi.payTranche(selectedPaymentItemId, {
 				amountPaidKopecks: enteredKop,
+				paymentMethod: selectedPaymentMethod,
 				...(cashBoxId ? { cashBoxId } : {}),
+				patientName,
+				patientPhone,
 			});
-			if (!ok) {
+			if (!payResult) {
 				throw new Error("Не удалось сохранить платёж — проверьте связь и нажмите «Оплатить» ещё раз.");
+			}
+			if (payResult.isDuplicate) {
+				const syncedPlan =
+					payResult.updatedPlan ??
+					(await fetchActiveContract().catch((reloadErr: unknown) => {
+						clientLogger.warn(
+							"[usePatientInstallmentsState] Не удалось обновить график рассрочки после повтора оплаты",
+							reloadErr,
+							{ module: "Billing" },
+						);
+						return null;
+					}));
+				if (syncedPlan) {
+					setPlan(syncedPlan);
+					onPlanUpdateRef.current?.(syncedPlan);
+				}
+				setActiveSubView("schedule");
+				setSelectedPaymentItemId(null);
+				setCustomPayAmountRub("");
+				showToast(
+					"Этот платёж уже был записан раньше — повторно деньги не списаны.",
+					"info",
+				);
+				return;
 			}
 			try {
 				const { updatedPlan, receipt } = recordInstallmentPayment({
@@ -246,7 +325,26 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 				// S55 P1: без реквизитов реальной ККТ чек не выпускается — платёж
 				// на сервере зафиксирован, но синтетический чек не показываем.
 				if (receiptErr instanceof Error && receiptErr.message.startsWith("FISCAL_RECEIPT_NOT_ISSUED")) {
-					showToast("Платёж записали, но чек не вышел: подключите кассу и напечатайте его снова.", "success");
+					try {
+						const refreshedPlan = payResult.updatedPlan ?? (await fetchActiveContract());
+						if (refreshedPlan) {
+							setPlan(refreshedPlan);
+							onPlanUpdateRef.current?.(refreshedPlan);
+						}
+					} catch (reloadErr: unknown) {
+						clientLogger.warn(
+							"[usePatientInstallmentsState] Не удалось обновить график рассрочки после оплаты",
+							reloadErr,
+							{ module: "Billing" },
+						);
+					}
+					setActiveSubView("schedule");
+					setSelectedPaymentItemId(null);
+					setCustomPayAmountRub("");
+					showToast(
+						"Платёж принят, но чек не напечатался. Проверьте подключение кассы и распечатайте чек из истории оплат.",
+						"warning",
+					);
 					return;
 				}
 				throw receiptErr;
@@ -257,11 +355,19 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 	};
 
 	const reminderData = plan
-		? generateInstallmentReminder({ patientName, clinicName, plan, sbpQrUrl: "https://qr.nspk.ru/pay-installment-0pct" })
+		? generateInstallmentReminder({ patientName, clinicName, plan })
 		: null;
 
 	const handleCreateNewPlan = async () => {
-		const totalKop = rublesToKopecks(newTotalRubles);
+		const totalKop = parseStrictRublesToKopecks(newTotalRubles);
+		if (totalKop === null || totalKop <= 0) {
+			showToast("Укажите сумму договора больше нуля — например, 120 000.", "error");
+			return;
+		}
+		if (newDownPaymentPercent < 0 || newDownPaymentPercent >= 100) {
+			showToast("Первоначальный взнос должен быть меньше 100% суммы договора.", "error");
+			return;
+		}
 		const downPaymentKop = percentageOfKopecks(totalKop, basisPointsFromPercent(newDownPaymentPercent));
 		const validMonths = toInstallmentMonths(newMonthsCount);
 		const presetCfg = TREATMENT_INSTALLMENT_PRESETS[selectedPreset];
@@ -273,9 +379,18 @@ export function usePatientInstallmentsState(props: PatientInstallmentsModalProps
 
 		try {
 			const cashBoxId = pickCashBoxIdForMethod(cashBoxes, selectedPaymentMethod);
+			if (downPaymentKop > 0 && cashBoxes.length > 0 && !cashBoxId) {
+				showToast(
+					"Для выбранного способа оплаты нет подходящего кассового счёта. Выберите другой способ оплаты или добавьте нужную кассу в настройках.",
+					"error",
+				);
+				return;
+			}
 			const serverPlan = await installmentsApi.createContract({
 				patientId,
-				totalAmountRub: newTotalRubles,
+				patientName,
+				patientPhone,
+				totalAmountRub: kopecksToRubles(totalKop),
 				downPaymentRub: kopecksToRubles(downPaymentKop),
 				monthsCount: validMonths,
 				...(cashBoxId ? { cashBoxId } : {}),

@@ -43,9 +43,10 @@ describe("PLN-03: Partial installment tranche payment and debt reduction", () =>
 	it("processes partial tranche payment: decreases tranche debt, keeps isPaid: false, records actual amount in cash box, and completes tranche on final payment", async () => {
 		const app = await buildTestApp();
 
-		const orgId = fixtureUuid("instPartialTest", 1);
-		const userId = fixtureUuid("instPartialTest", 2);
-		const patientId = fixtureUuid("instPartialTest", 3);
+		const testNs = `instPartialTest_${Date.now()}`;
+		const orgId = fixtureUuid(testNs, 1);
+		const userId = fixtureUuid(testNs, 2);
+		const patientId = fixtureUuid(testNs, 3);
 
 		await purgeFixtureOrganizations([orgId]);
 
