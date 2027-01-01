@@ -322,6 +322,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				chairsCount,
 				periodMonths,
 				hasValidTradeIn,
+				tradeInVerified: false,
 			}),
 		[tariffCode, chairsCount, periodMonths, hasValidTradeIn],
 	);
@@ -615,7 +616,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				{tradeInVendor !== "none" && !isStartFree && (
 					<label className="flex flex-col gap-1 text-sm">
 						<span className="font-medium text-[var(--ink-2)]">
-							Номер договора или счёта старой программы (скидка 20% за переезд)
+							Номер договора или счёта старой программы (заявка на скидку до 20% после проверки)
 						</span>
 						<input
 							type="text"
@@ -761,6 +762,17 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							<span>Скидка 20% за переезд с другой программы</span>
 							<span className="dente-money font-semibold">
 								−{formatWebsiteRubles(quote.tradeInDiscountKopecks)}
+							</span>
+						</div>
+					)}
+					{quote.potentialTradeInDiscountKopecks > 0 && (
+						<div
+							className="flex items-baseline justify-between gap-2 text-xs text-[var(--ink-2)]"
+							data-testid="checkout-tradein-potential"
+						>
+							<span>Возможная скидка Trade-In до −20% после проверки счёта или договора</span>
+							<span className="dente-money font-semibold shrink-0">
+								−{formatWebsiteRubles(quote.potentialTradeInDiscountKopecks)}
 							</span>
 						</div>
 					)}

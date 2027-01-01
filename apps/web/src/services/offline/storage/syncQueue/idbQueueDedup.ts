@@ -18,7 +18,11 @@ export function createMutationEnvelope<T>(input: EnqueueMutationInput<T>): Offli
 	const timestampMs = new Date(timestamp).getTime() || getAdjustedNowMs();
 	const mutationId = input.mutationId || generateMutationUuid();
 	const payloadHash = computePayloadHash(input.payload);
-	const idempotencyKey = input.idempotencyKey || createCompositeIdempotencyKey(mutationId, input.payload);
+	const idempotencyKey =
+		input.idempotencyKey ||
+		(input.entityType === "DOCUMENT_DRAFT"
+			? mutationId
+			: createCompositeIdempotencyKey(mutationId, input.payload));
 	const payloadSchemaVersion =
 		input.payloadSchemaVersion ?? getCurrentOutboxSchemaVersion(input.entityType);
 	const clientAppVersion = input.clientAppVersion ?? DENTE_OUTBOX_CLIENT_APP_VERSION;

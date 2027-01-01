@@ -216,7 +216,11 @@ async function replayDirectDocumentBatch(params: BatchProcessOptions): Promise<S
 				abortTimer = setTimeout(() => controller.abort(), timeoutMs);
 				unrefTimerIfSupported(abortTimer);
 			}
-			const idemKey = mut.idempotencyKey?.trim() || mut.mutationId;
+			const rawIdemKey = mut.idempotencyKey?.trim() || "";
+			const isCompositeKey =
+				rawIdemKey.includes("#") ||
+				(typeof mut.payloadHash === "string" && rawIdemKey === `${mut.mutationId}#${mut.payloadHash}`);
+			const idemKey = !rawIdemKey || isCompositeKey ? mut.mutationId : rawIdemKey;
 			const sanitizedHeaders = omitHeaderCaseInsensitive(headers, "idempotency-key");
 			const res = await fetchImpl(endpoint, {
 				method: "POST",

@@ -90,6 +90,7 @@ export function verifyEd25519SaasLicense(
 	options?: {
 		readonly now?: Date | undefined;
 		readonly logger?: ControlPlaneLogger | undefined;
+		readonly rejectExpired?: boolean | undefined;
 	},
 ): Ed25519SaasLicenseClaims | null {
 	return verifyEd25519SaasLicenseAny(token, publicKeyOrKeyRing, options);

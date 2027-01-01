@@ -1,7 +1,16 @@
 import React from "react";
 import { ArrowRight, Check } from "./Icons";
-import { TARIFF_PLANS } from "../data/tariffsConfig";
+import { TARIFF_PLANS, type TariffCode } from "../data/tariffsConfig";
 import { formatWebsiteRubles } from "../lib/money";
+
+function buildPlanCheckoutHref(checkoutHref: string, planCode: TariffCode): string {
+	if (planCode === "start_free") return "/demo";
+	const hashIdx = checkoutHref.indexOf("#");
+	const base = hashIdx >= 0 ? checkoutHref.slice(0, hashIdx) : checkoutHref;
+	const hash = hashIdx >= 0 ? checkoutHref.slice(hashIdx) : "";
+	const sep = base.includes("?") ? "&" : "?";
+	return `${base}${sep}plan=${encodeURIComponent(planCode)}${hash}`;
+}
 
 export interface TariffCardsGridProps {
 	readonly mode?: "compact" | "full" | undefined;
@@ -65,7 +74,7 @@ export const TariffCardsGrid: React.FC<TariffCardsGridProps> = ({
 										<span>Бесплатно без срока</span>
 									) : (
 										<span>
-											За год · помесячно{" "}
+											При оплате за год · помесячно{" "}
 											<span className="dente-money font-semibold text-[var(--ink-2)]">
 												{formatWebsiteRubles(plan.monthlyPriceKopecks)}
 											</span>
@@ -87,7 +96,7 @@ export const TariffCardsGrid: React.FC<TariffCardsGridProps> = ({
 						</div>
 
 						<a
-							href={plan.code === "start_free" ? "/demo" : checkoutHref}
+							href={buildPlanCheckoutHref(checkoutHref, plan.code)}
 							className={plan.highlighted ? "dente-btn-primary w-full" : "dente-btn-secondary w-full"}
 						>
 							{plan.ctaLabel}

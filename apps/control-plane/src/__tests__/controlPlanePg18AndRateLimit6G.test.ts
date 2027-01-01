@@ -180,7 +180,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 		const created = await svc1.createCheckoutOrder(
 			{
 				clinicName: "ООО Клиника Рестарт",
-				inn: "6316000999",
+				inn: "7700000016",
 				contactEmail: "owner@restart-clinic.ru",
 				contactPhone: "+79175551234",
 				planCode: "clinic",
@@ -211,7 +211,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 		const replayed = await svc1.createCheckoutOrder(
 			{
 				clinicName: "ООО Клиника Рестарт",
-				inn: "6316000999",
+				inn: "7700000016",
 				contactEmail: "owner@restart-clinic.ru",
 				contactPhone: "+79175551234",
 				planCode: "clinic",
@@ -446,7 +446,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 				tenantId: randomUUID(),
 				orderId: randomUUID(),
 				clinicName: "Сеть Клиник Тест",
-				inn: "7701234567",
+				inn: "7707083893",
 				planCode: "network",
 				chairsLimit: 18,
 				issuedAt,
@@ -591,7 +591,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 			await svc.createCheckoutOrder(
 				{
 					clinicName: "ООО Идемпотент Тест",
-					inn: "7701000222",
+					inn: "7700000016",
 					contactEmail: "idem@clinic.ru",
 					contactPhone: "+79175550011",
 					planCode: "solo",
@@ -610,7 +610,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 					svc.createCheckoutOrder(
 						{
 							clinicName: "ООО Идемпотент Тест",
-							inn: "7701000222",
+							inn: "7700000016",
 							contactEmail: "idem@clinic.ru",
 							contactPhone: "+79175550011",
 							planCode: "network",
@@ -662,7 +662,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 						tenantId: randomUUID(),
 						orderId: randomUUID(),
 						clinicName: "ООО Прототип",
-						inn: "7701234567",
+						inn: "7707083893",
 						planCode: "solo",
 						chairsLimit: 2,
 						issuedAt: "2026-01-01T00:00:00.000Z",
@@ -688,7 +688,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 					tenantId: randomUUID(),
 					orderId: randomUUID(),
 					clinicName: "ООО Инверсия",
-					inn: "7701234567",
+					inn: "7707083893",
 					planCode: "solo",
 					chairsLimit: 2,
 					issuedAt: "2027-02-01T00:00:00.000Z",

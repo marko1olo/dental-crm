@@ -112,88 +112,198 @@ const LEGACY_DB_MAPPINGS: readonly LegacyStoreMapping[] = [
 	},
 ];
 
+const LEGACY_MIGRATION_BATCH_SIZE = 100;
+
+interface LegacyStoreCopyResult {
+	readonly count: number;
+	readonly hadError: boolean;
+}
+
+export interface LegacyOutboxMigrationResult {
+	readonly migratedTotal: number;
+	readonly hadErrors: boolean;
+}
+
+function readLegacyStoreBatch(
+	legacyDb: IDBDatabase,
+	sourceStoreName: string,
+	afterKey: IDBValidKey | null,
+	batchSize: number,
+): Promise<{
+	readonly entries: Array<{ readonly key: IDBValidKey; readonly value: unknown }>;
+	readonly hasMore: boolean;
+	readonly hadError: boolean;
+}> {
+	return new Promise((resolve) => {
+		try {
+			const rTx = legacyDb.transaction(sourceStoreName, "readonly");
+			const rStore = rTx.objectStore(sourceStoreName);
+			if (typeof rStore.openCursor !== "function") {
+				resolve({ entries: [], hasMore: false, hadError: true });
+				return;
+			}
+			const canRange =
+				afterKey !== null &&
+				typeof IDBKeyRange !== "undefined" &&
+				typeof IDBKeyRange.lowerBound === "function";
+			const cursorReq = canRange
+				? rStore.openCursor(IDBKeyRange.lowerBound(afterKey, true))
+				: rStore.openCursor();
+			const entries: Array<{ readonly key: IDBValidKey; readonly value: unknown }> = [];
+			let skipping = afterKey !== null && !canRange;
+			let settled = false;
+			const finish = (hasMore: boolean, hadError: boolean) => {
+				if (settled) return;
+				settled = true;
+				resolve({ entries, hasMore, hadError });
+			};
+			cursorReq.onsuccess = () => {
+				const cursor = cursorReq.result;
+				if (!cursor) {
+					finish(false, false);
+					return;
+				}
+				if (skipping) {
+					if (cursor.key === afterKey) {
+						skipping = false;
+					}
+					cursor.continue();
+					return;
+				}
+				entries.push({ key: cursor.key, value: cursor.value });
+				if (entries.length >= batchSize) {
+					finish(true, false);
+					return;
+				}
+				cursor.continue();
+			};
+			cursorReq.onerror = () => finish(false, true);
+			rTx.onerror = () => finish(false, true);
+			rTx.onabort = () => finish(false, true);
+		} catch (readErr: unknown) {
+			logger.debug(
+				`[OfflineStorage] Legacy store cursor read skipped (${sourceStoreName}):`,
+				readErr,
+			);
+			resolve({ entries: [], hasMore: false, hadError: true });
+		}
+	});
+}
+
+function writeLegacyStoreBatch(
+	targetDb: IDBDatabase,
+	targetStoreName: string,
+	entries: ReadonlyArray<{ readonly key: IDBValidKey; readonly value: unknown }>,
+	keyPrefix?: string,
+): Promise<boolean> {
+	if (entries.length === 0) return Promise.resolve(true);
+	return new Promise<boolean>((resolve) => {
+		let settled = false;
+		const finish = (ok: boolean) => {
+			if (settled) return;
+			settled = true;
+			resolve(ok);
+		};
+		try {
+			const wTx = targetDb.transaction(targetStoreName, "readwrite");
+			const wStore = wTx.objectStore(targetStoreName);
+			const hasInlineKeyPath = wStore.keyPath !== null && wStore.keyPath !== undefined;
+			for (const item of entries) {
+				if (keyPrefix) {
+					const rawKey = String(item.key);
+					const targetKey = rawKey.startsWith(keyPrefix) ? rawKey : `${keyPrefix}${rawKey}`;
+					wStore.put(item.value, targetKey);
+				} else if (hasInlineKeyPath) {
+					wStore.put(item.value);
+				} else {
+					wStore.put(item.value, item.key);
+				}
+			}
+			wTx.oncomplete = () => finish(true);
+			wTx.onerror = () => finish(false);
+			wTx.onabort = () => finish(false);
+		} catch (writeErr: unknown) {
+			logger.debug(
+				`[OfflineStorage] Legacy store batch write skipped (${targetStoreName}):`,
+				writeErr,
+			);
+			finish(false);
+		}
+	});
+}
+
 async function copyLegacyStoreIntoTarget(
 	legacyDb: IDBDatabase,
 	sourceStoreName: string,
 	targetDb: IDBDatabase,
 	targetStoreName: string,
 	keyPrefix?: string,
-): Promise<number> {
+): Promise<LegacyStoreCopyResult> {
 	if (!legacyDb.objectStoreNames.contains(sourceStoreName) || !targetDb.objectStoreNames.contains(targetStoreName)) {
-		return 0;
+		return { count: 0, hadError: false };
 	}
-	return new Promise<number>((resolve) => {
-		try {
-			const rTx = legacyDb.transaction(sourceStoreName, "readonly");
-			const rStore = rTx.objectStore(sourceStoreName);
-			if (keyPrefix) {
-				const cursorReq = rStore.openCursor();
-				const entries: Array<{ key: IDBValidKey; value: unknown }> = [];
-				cursorReq.onsuccess = () => {
-					const cursor = cursorReq.result;
-					if (cursor) {
-						entries.push({ key: cursor.key, value: cursor.value });
-						cursor.continue();
-						return;
-					}
-					if (entries.length === 0) {
-						resolve(0);
-						return;
-					}
-					const wTx = targetDb.transaction(targetStoreName, "readwrite");
-					const wStore = wTx.objectStore(targetStoreName);
-					for (const item of entries) {
-						const rawKey = String(item.key);
-						const targetKey = rawKey.startsWith(keyPrefix) ? rawKey : `${keyPrefix}${rawKey}`;
-						wStore.put(item.value, targetKey);
-					}
-					wTx.oncomplete = () => resolve(entries.length);
-					wTx.onerror = () => resolve(0);
-				};
-				cursorReq.onerror = () => resolve(0);
-				return;
-			}
-			const getAllReq = rStore.getAll();
-			getAllReq.onsuccess = () => {
-				const rows: unknown[] = Array.isArray(getAllReq.result) ? getAllReq.result : [];
-				if (rows.length === 0) {
-					resolve(0);
-					return;
-				}
-				const wTx = targetDb.transaction(targetStoreName, "readwrite");
-				const wStore = wTx.objectStore(targetStoreName);
-				for (const row of rows) {
-					wStore.put(row);
-				}
-				wTx.oncomplete = () => resolve(rows.length);
-				wTx.onerror = () => resolve(0);
-			};
-			getAllReq.onerror = () => resolve(0);
-		} catch (copyErr: unknown) {
-			logger.debug(`[OfflineStorage] Legacy store copy skipped (${sourceStoreName} -> ${targetStoreName}):`, copyErr);
-			resolve(0);
+	let copied = 0;
+	let afterKey: IDBValidKey | null = null;
+	while (true) {
+		const page = await readLegacyStoreBatch(
+			legacyDb,
+			sourceStoreName,
+			afterKey,
+			LEGACY_MIGRATION_BATCH_SIZE,
+		);
+		if (page.hadError) {
+			return { count: copied, hadError: true };
 		}
-	});
+		if (page.entries.length === 0) {
+			return { count: copied, hadError: false };
+		}
+		const wroteOk = await writeLegacyStoreBatch(
+			targetDb,
+			targetStoreName,
+			page.entries,
+			keyPrefix,
+		);
+		if (!wroteOk) {
+			return { count: copied, hadError: true };
+		}
+		copied += page.entries.length;
+		if (!page.hasMore) {
+			return { count: copied, hadError: false };
+		}
+		const lastEntry = page.entries[page.entries.length - 1];
+		if (!lastEntry) {
+			return { count: copied, hadError: false };
+		}
+		afterKey = lastEntry.key;
+	}
 }
 
-export async function migrateLegacyOutboxDatabases(
+export async function migrateLegacyOutboxDatabasesWithStatus(
 	idb: IDBFactory,
 	targetDb: IDBDatabase,
 	knownDbNames?: readonly string[],
-): Promise<number> {
+): Promise<LegacyOutboxMigrationResult> {
 	let dbNames = knownDbNames;
 	if (!dbNames) {
-		if (typeof idb.databases !== "function") return 0;
-		const dbs = await idb.databases();
-		dbNames = dbs.map((d) => d.name).filter((n): n is string => typeof n === "string");
+		if (typeof idb.databases !== "function") {
+			return { migratedTotal: 0, hadErrors: false };
+		}
+		try {
+			const dbs = await idb.databases();
+			dbNames = dbs.map((d) => d.name).filter((n): n is string => typeof n === "string");
+		} catch (listErr: unknown) {
+			logger.warn("[OfflineStorage] Failed to enumerate legacy outbox databases:", listErr);
+			return { migratedTotal: 0, hadErrors: true };
+		}
 	}
 
 	let migratedTotal = 0;
+	let hadErrors = false;
 
 	if (dbNames.includes(LEGACY_OFFLINE_DB_NAME)) {
-		migratedTotal += await new Promise<number>((resolve) => {
+		const legacyResult = await new Promise<LegacyStoreCopyResult>((resolve) => {
 			const legacyReq = idb.open(LEGACY_OFFLINE_DB_NAME);
-			legacyReq.onerror = () => resolve(0);
+			legacyReq.onerror = () => resolve({ count: 0, hadError: true });
 			legacyReq.onsuccess = () => {
 				const legacyDb = legacyReq.result;
 				const stores = Array.from(legacyDb.objectStoreNames).filter((name) =>
@@ -201,42 +311,67 @@ export async function migrateLegacyOutboxDatabases(
 				);
 				void (async () => {
 					let count = 0;
-					for (const storeName of stores) {
-						count += await copyLegacyStoreIntoTarget(legacyDb, storeName, targetDb, storeName);
+					let storeFailed = false;
+					try {
+						for (const storeName of stores) {
+							const res = await copyLegacyStoreIntoTarget(legacyDb, storeName, targetDb, storeName);
+							count += res.count;
+							if (res.hadError) storeFailed = true;
+						}
+					} finally {
+						legacyDb.close();
 					}
-					legacyDb.close();
-					resolve(count);
+					resolve({ count, hadError: storeFailed });
 				})();
 			};
 		});
+		migratedTotal += legacyResult.count;
+		if (legacyResult.hadError) hadErrors = true;
 	}
 
 	for (const mapping of LEGACY_DB_MAPPINGS) {
 		if (!dbNames.includes(mapping.dbName)) continue;
-		migratedTotal += await new Promise<number>((resolve) => {
+		const mappingResult = await new Promise<LegacyStoreCopyResult>((resolve) => {
 			const legacyReq = idb.open(mapping.dbName);
-			legacyReq.onerror = () => resolve(0);
+			legacyReq.onerror = () => resolve({ count: 0, hadError: true });
 			legacyReq.onsuccess = () => {
 				const legacyDb = legacyReq.result;
 				void (async () => {
 					let count = 0;
-					for (const [srcStore, destStore] of Object.entries(mapping.storeMap)) {
-						count += await copyLegacyStoreIntoTarget(
-							legacyDb,
-							srcStore,
-							targetDb,
-							destStore,
-							mapping.keyPrefix,
-						);
+					let storeFailed = false;
+					try {
+						for (const [srcStore, destStore] of Object.entries(mapping.storeMap)) {
+							const res = await copyLegacyStoreIntoTarget(
+								legacyDb,
+								srcStore,
+								targetDb,
+								destStore,
+								mapping.keyPrefix,
+							);
+							count += res.count;
+							if (res.hadError) storeFailed = true;
+						}
+					} finally {
+						legacyDb.close();
 					}
-					legacyDb.close();
-					resolve(count);
+					resolve({ count, hadError: storeFailed });
 				})();
 			};
 		});
+		migratedTotal += mappingResult.count;
+		if (mappingResult.hadError) hadErrors = true;
 	}
 
-	return migratedTotal;
+	return { migratedTotal, hadErrors };
+}
+
+export async function migrateLegacyOutboxDatabases(
+	idb: IDBFactory,
+	targetDb: IDBDatabase,
+	knownDbNames?: readonly string[],
+): Promise<number> {
+	const result = await migrateLegacyOutboxDatabasesWithStatus(idb, targetDb, knownDbNames);
+	return result.migratedTotal;
 }
 
 async function migrateLegacyOutboxIfPresent(
@@ -249,7 +384,13 @@ async function migrateLegacyOutboxIfPresent(
 	) {
 		return;
 	}
-	await migrateLegacyOutboxDatabases(idb, targetDb);
+	const result = await migrateLegacyOutboxDatabasesWithStatus(idb, targetDb);
+	if (result.hadErrors) {
+		logger.warn(
+			`[OfflineStorage] Legacy outbox migration had errors (migrated=${result.migratedTotal}); will retry on next open`,
+		);
+		return;
+	}
 	if (typeof localStorage !== "undefined") {
 		localStorage.setItem(LEGACY_MIGRATION_DONE_KEY, "1");
 	}

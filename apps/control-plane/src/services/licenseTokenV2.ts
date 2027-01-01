@@ -287,11 +287,15 @@ export function verifyEd25519SaasLicenseAny(
 	options?: {
 		readonly now?: Date | undefined;
 		readonly logger?: ControlPlaneLogger | undefined;
+		/** Defaults to false to preserve 323-FZ / Mandate 8e clinical read & export access after expiry. */
+		readonly rejectExpired?: boolean | undefined;
 	},
 ): Ed25519SaasLicenseClaims | null {
 	if (token.startsWith("DENTE2.")) {
 		const res = verifyLicenseTokenV2(token, publicKeyOrKeyRing, options);
-		return res.ok ? res.claims : null;
+		if (!res.ok) return null;
+		if (options?.rejectExpired === true && res.status === "expired") return null;
+		return res.claims;
 	}
 	if (!token.startsWith("DENTE1.")) {
 		return null;
@@ -318,7 +322,17 @@ export function verifyEd25519SaasLicenseAny(
 	try {
 		const raw: unknown = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
 		const parsed = licenseClaimsV1Schema.safeParse(raw);
-		return parsed.success ? parsed.data : null;
+		if (!parsed.success) return null;
+		const issuedMs = Date.parse(parsed.data.issuedAt);
+		const expiresMs = Date.parse(parsed.data.expiresAt);
+		if (!Number.isFinite(issuedMs) || !Number.isFinite(expiresMs) || issuedMs > expiresMs) {
+			return null;
+		}
+		if (options?.rejectExpired === true) {
+			const nowMs = (options.now ?? new Date()).getTime();
+			if (nowMs > expiresMs) return null;
+		}
+		return parsed.data;
 	} catch (err) {
 		logger.warn(
 			{ err: err instanceof Error ? err.message : String(err) },

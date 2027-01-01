@@ -319,7 +319,7 @@ export const PartnerCabinetIsland: React.FC = () => {
 									readOnly
 									value={registered.partnerAccessToken}
 									onFocus={(e) => e.currentTarget.select()}
-									className="dente-input dente-money text-xs flex-1 min-w-0"
+									className="dente-input font-mono text-xs flex-1 min-w-0"
 									data-testid="partner-issued-access-key"
 								/>
 								<button

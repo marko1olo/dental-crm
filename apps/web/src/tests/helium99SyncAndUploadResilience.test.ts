@@ -449,7 +449,7 @@ describe("Helium-99: Chunked Upload, SyncNetworkWatcher & IDB Cursor Resilience"
 		assert.equal(stats.storeGetAllCalls, 0);
 		assert.equal(storeData.get("pending-1")?.status, "quarantined");
 
-		const removedSynced = await clearSyncedOfflineMutations();
+		const removedSynced = await clearSyncedOfflineMutations("org-h99");
 		assert.equal(removedSynced, 400);
 		assert.equal(stats.cursorDeleteCalls, 400);
 		assert.equal(stats.storeGetAllCalls, 0);

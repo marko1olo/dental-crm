@@ -214,7 +214,6 @@
 	}
 
 	function getOrCreateMarketingSessionKey() {
-		var fallback = "01950000-0000-7000-8000-000000000000";
 		try {
 			if (typeof sessionStorage !== "undefined") {
 				var saved = sessionStorage.getItem("dente_mkt_session");
@@ -234,37 +233,34 @@
 			warn("[dente-website] crypto.randomUUID unavailable", uuidErr);
 		}
 		if (!generated) {
-			var hex = "0123456789abcdef";
-			var bytes = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-			if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function" && typeof Uint8Array !== "undefined") {
+			if (
+				typeof crypto !== "undefined" &&
+				typeof crypto.getRandomValues === "function" &&
+				typeof Uint8Array !== "undefined"
+			) {
+				var hex = "0123456789abcdef";
 				var arr = new Uint8Array(16);
 				crypto.getRandomValues(arr);
-				for (var b = 0; b < 16; b++) bytes[b] = arr[b];
-			} else {
-				var seed = Date.now();
-				for (var s = 0; s < 16; s++) {
-					seed = (seed * 1664525 + 1013904223) >>> 0;
-					bytes[s] = (seed >>> 24) & 255;
+				arr[6] = (arr[6] & 15) | 64;
+				arr[8] = (arr[8] & 63) | 128;
+				var parts = [];
+				for (var idx = 0; idx < 16; idx++) {
+					parts.push(hex[(arr[idx] >>> 4) & 15] + hex[arr[idx] & 15]);
+					if (idx === 3 || idx === 5 || idx === 7 || idx === 9) parts.push("-");
 				}
+				generated = parts.join("");
+			} else {
+				return "";
 			}
-			bytes[6] = (bytes[6] & 15) | 64;
-			bytes[8] = (bytes[8] & 63) | 128;
-			var parts = [];
-			for (var idx = 0; idx < 16; idx++) {
-				parts.push(hex[(bytes[idx] >>> 4) & 15] + hex[bytes[idx] & 15]);
-				if (idx === 3 || idx === 5 || idx === 7 || idx === 9) parts.push("-");
-			}
-			generated = parts.join("");
 		}
-		var finalKey = generated || fallback;
 		try {
 			if (typeof sessionStorage !== "undefined") {
-				sessionStorage.setItem("dente_mkt_session", finalKey);
+				sessionStorage.setItem("dente_mkt_session", generated);
 			}
 		} catch (writeSessErr) {
 			warn("[dente-website] marketing session persist skipped", writeSessErr);
 		}
-		return finalKey;
+		return generated;
 	}
 
 	function resolveSafeLandingPath() {
@@ -286,6 +282,19 @@
 
 	function sendZeroPhiMarketingEvent(eventName, attr, extra) {
 		if (!eventName || sentMarketingEvents[eventName]) return;
+		var hasBeaconTransport =
+			(typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") ||
+			typeof fetch === "function";
+		if (!hasBeaconTransport) {
+			sentMarketingEvents[eventName] = true;
+			return;
+		}
+		var sessionKey = getOrCreateMarketingSessionKey();
+		if (!sessionKey) {
+			sentMarketingEvents[eventName] = true;
+			warn("[dente-website] marketing beacon skipped: crypto unavailable");
+			return;
+		}
 		sentMarketingEvents[eventName] = true;
 
 		var variantRaw = attr && typeof attr.ab_variant === "string" ? attr.ab_variant.toLowerCase() : "direct";
@@ -295,7 +304,7 @@
 				: "direct";
 		var payload = {
 			eventName: eventName,
-			sessionKey: getOrCreateMarketingSessionKey(),
+			sessionKey: sessionKey,
 			variant: variant,
 			landingPath: resolveSafeLandingPath(),
 			deviceClass: resolveDeviceClass(),

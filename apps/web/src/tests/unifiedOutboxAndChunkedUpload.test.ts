@@ -406,6 +406,7 @@ describe("Unified Offline Outbox SSOT & 4MB Chunked Upload", () => {
 					const tx: Record<string, unknown> = {
 						oncomplete: null,
 						onerror: null,
+						onabort: null,
 						objectStore: (name: string) => {
 							const targetName = name || list[0] || "";
 							let map = stores!.get(targetName);
@@ -414,6 +415,7 @@ describe("Unified Offline Outbox SSOT & 4MB Chunked Upload", () => {
 								stores!.set(targetName, map);
 							}
 							return {
+								keyPath: null,
 								put: (val: unknown, explicitKey?: unknown) => {
 									const k =
 										explicitKey !== undefined
@@ -427,6 +429,33 @@ describe("Unified Offline Outbox SSOT & 4MB Chunked Upload", () => {
 									return makeReq(k);
 								},
 								getAll: () => makeReq(Array.from(map!.values())),
+								openCursor: () => {
+									const entries = Array.from(map!.entries());
+									let idx = 0;
+									const req: Record<string, unknown> = {
+										result: null,
+										error: null,
+										onsuccess: null,
+										onerror: null,
+									};
+									const emit = () => {
+										if (idx >= entries.length) {
+											req.result = null;
+										} else {
+											const [key, value] = entries[idx++]!;
+											req.result = {
+												key,
+												value,
+												continue: () => queueMicrotask(emit),
+											};
+										}
+										if (typeof req.onsuccess === "function") {
+											req.onsuccess({ target: req });
+										}
+									};
+									queueMicrotask(emit);
+									return req;
+								},
 							};
 						},
 					};

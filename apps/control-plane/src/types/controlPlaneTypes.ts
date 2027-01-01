@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateRussianInn } from "@dental/shared/finance";
 
 export const SaasPlanCodeSchema = z.enum(["solo", "clinic", "network"]);
 export type SaasPlanCode = z.infer<typeof SaasPlanCodeSchema>;
@@ -152,9 +153,70 @@ export const LicenseFeatureFlagSchema = z.enum([
 ]);
 export type LicenseFeatureFlag = z.infer<typeof LicenseFeatureFlagSchema>;
 
+export const PLAN_CHAIR_LIMITS: Readonly<
+	Record<SaasPlanCode, { readonly min: number; readonly max: number }>
+> = {
+	solo: { min: 1, max: 3 },
+	clinic: { min: 1, max: 10 },
+	network: { min: 11, max: 200 },
+};
+
+export function resolveLegalBasisForCountry(countryCode?: string): {
+	readonly countryCode: string;
+	readonly legalBasis: string;
+} {
+	const normalized = (countryCode ?? "RU").trim().toUpperCase() || "RU";
+	return {
+		countryCode: normalized,
+		legalBasis: normalized === "RU" ? "152-ФЗ ч. 3 ст. 6" : "contract_dpa",
+	};
+}
+
+const CountryCodeSchema = z
+	.string()
+	.trim()
+	.regex(/^[A-Za-z]{2}$/, "Код страны должен содержать 2 латинские буквы (например, RU, KZ, DE)")
+	.transform((v) => v.toUpperCase());
+
+function validateTaxIdentifierForCountry(
+	value: string,
+	countryCode: string | undefined,
+	ctx: z.RefinementCtx,
+	path: readonly (string | number)[],
+): void {
+	const resolvedCountry = (countryCode ?? "RU").toUpperCase();
+	if (resolvedCountry === "RU") {
+		if (!/^\d{10}(\d{2})?$/.test(value)) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: [...path],
+				message: "ИНН РФ должен содержать 10 цифр (ООО) или 12 цифр (ИП).",
+			});
+			return;
+		}
+		const check = validateRussianInn(value);
+		if (!check.isValid) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: [...path],
+				message: check.errorMessageRu ?? "Неверная контрольная сумма ИНН РФ.",
+			});
+		}
+		return;
+	}
+	if (!/^[A-Za-z0-9-]{4,32}$/.test(value)) {
+		ctx.addIssue({
+			code: z.ZodIssueCode.custom,
+			path: [...path],
+			message: "Налоговый идентификатор должен содержать от 4 до 32 символов (латиница, цифры, дефис).",
+		});
+	}
+}
+
 export const SaasCheckoutInputSchema = z.object({
 	clinicName: z.string().min(2).max(160),
-	inn: z.string().regex(/^\d{10}(\d{2})?$/),
+	countryCode: CountryCodeSchema.optional(),
+	inn: z.string().trim().min(4).max(32),
 	contactEmail: z.string().email().max(160),
 	contactPhone: z.string().min(7).max(32),
 	planCode: SaasPlanCodeSchema,
@@ -174,14 +236,27 @@ export const SaasCheckoutInputSchema = z.object({
 	dpaAccepted: z.literal(true),
 	dpaVersion: z.string().min(1).max(32).default("152fz-art6-2026.1"),
 	dpaTextSha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
-}).strict();
+}).strict().superRefine((data, ctx) => {
+	const limits = PLAN_CHAIR_LIMITS[data.planCode];
+	if (data.chairsCount < limits.min || data.chairsCount > limits.max) {
+		ctx.addIssue({
+			code: z.ZodIssueCode.custom,
+			path: ["chairsCount"],
+			message: `Для тарифа "${data.planCode}" допустимо от ${limits.min} до ${limits.max} кресел.`,
+		});
+	}
+	validateTaxIdentifierForCountry(data.inn, data.countryCode, ctx, ["inn"]);
+});
 export type SaasCheckoutInput = z.infer<typeof SaasCheckoutInputSchema>;
 
 export const PartnerRegisterInputSchema = z.object({
 	partnerCode: z.string().regex(/^[A-Z0-9_-]{3,32}$/),
 	partnerName: z.string().min(2).max(160),
-	partnerInn: z.string().regex(/^\d{10}(\d{2})?$/),
-}).strict();
+	countryCode: CountryCodeSchema.optional(),
+	partnerInn: z.string().trim().min(4).max(32),
+}).strict().superRefine((data, ctx) => {
+	validateTaxIdentifierForCountry(data.partnerInn, data.countryCode, ctx, ["partnerInn"]);
+});
 export type PartnerRegisterInput = z.infer<typeof PartnerRegisterInputSchema>;
 
 export const PartnerPayoutInputSchema = z.object({

@@ -38,6 +38,15 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			controlPlaneAllowInMemory: true,
 			controlPlaneAdminSecret: adminSecret,
 			saasLicensePrivateKeyPem: licenseKeys.privateKeyPem,
+			controlPlaneLegalOperatorConfig: {
+				fullName: "ООО «Тест Оператор»",
+				inn: "7707083893",
+				ogrn: "1027700132195",
+				legalAddress: "123456, г. Москва, ул. Тестовая, д. 1",
+				privacyEmail: "privacy@dentecrm.test",
+				rknRegistryNumber: "77-00-000001",
+				publishedDate: "2026-01-01",
+			},
 			clinicPublicKeys: {
 				[tenantA]: nodeKeysA.publicKeyPem,
 				[tenantB]: nodeKeysB.publicKeyPem,
@@ -123,7 +132,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
 				clinicName: "ООО Смайл Плюс",
-				inn: "6316000123",
+				inn: "7700000016",
 				contactEmail: "director@smileplus.ru",
 				contactPhone: "+79170001122",
 				planCode: "clinic",
@@ -167,12 +176,14 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		const reward = Number(getField(order, "partnerRewardKopecks"));
 
 		// Clinic base (790_000) + 1 extra chair (150_000) = 940_000 * 12 = 11_280_000 -> -15% annual = 9_588_000
+		// Unverified Trade-In claim MUST keep tradeInDiscountKopecks = 0 (fail-closed 0-DDL guard)
 		assert.equal(gross, 9_588_000);
-		assert.equal(tradeInDiscount, Math.floor((gross * 20) / 100));
-		assert.equal(net, gross - tradeInDiscount);
+		assert.equal(tradeInDiscount, 0);
+		assert.equal(net, gross);
 		assert.equal(reward, Math.floor((net * 2000) / 10_000));
 		assert.equal(getField(dpa, "legalBasis"), "152-ФЗ ч. 3 ст. 6");
 		assert.equal(getField(tradeIn, "sourceCrm"), "IDENT");
+		assert.equal(getField(tradeIn, "discountKopecks"), 0);
 
 		// 3. Admin confirmation fail-closed without header
 		const unauthConfirm = await fetch(
@@ -201,7 +212,7 @@ describe("Cloud Relay §9.2 White-Label Routes & Zero-PHI Control Plane SaaS Bil
 		);
 		assert.ok(verifiedClaims);
 		assert.equal(verifiedClaims.orderId, orderId);
-		assert.equal(verifiedClaims.inn, "6316000123");
+		assert.equal(verifiedClaims.inn, "7700000016");
 		assert.equal(verifiedClaims.chairsLimit, 6);
 		assert.ok("schemaVersion" in verifiedClaims && verifiedClaims.schemaVersion === 2);
 		assert.equal(verifiedClaims.monthlyAiTokenQuota, 5_000_000);

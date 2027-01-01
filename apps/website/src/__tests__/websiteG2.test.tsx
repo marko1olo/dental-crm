@@ -148,12 +148,13 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			for (const chairsCount of row.chairs) {
 				for (const periodMonths of [1, 6, 12] as const) {
 					for (const hasValidTradeIn of [false, true] as const) {
-						const siteQuote = calculateTariffQuote({
-							tariffCode: row.tariff,
-							chairsCount,
-							periodMonths,
-							hasValidTradeIn,
-						});
+		const siteQuote = calculateTariffQuote({
+			tariffCode: row.tariff,
+			chairsCount,
+			periodMonths,
+			hasValidTradeIn,
+			tradeInVerified: hasValidTradeIn,
+		});
 						const serverQuote = calculateSaasOrderPricingKopecksBigInt({
 							planCode: row.plan,
 							chairsCount,
@@ -202,11 +203,23 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			chairsCount: 4,
 			periodMonths: 12,
 			hasValidTradeIn: true,
+			tradeInVerified: true,
 		});
 		assert.equal(pro12TradeIn.totalBeforeDiscountKopecks, 9_480_000);
 		assert.equal(pro12TradeIn.periodDiscountKopecks, 1_422_000);
 		assert.equal(pro12TradeIn.tradeInDiscountKopecks, 1_611_600);
+		assert.equal(pro12TradeIn.potentialTradeInDiscountKopecks, 0);
 		assert.equal(pro12TradeIn.totalPayableKopecks, 6_446_400);
+
+		const pro12TradeInPending = calculateTariffQuote({
+			tariffCode: "clinic_pro",
+			chairsCount: 4,
+			periodMonths: 12,
+			hasValidTradeIn: true,
+		});
+		assert.equal(pro12TradeInPending.tradeInDiscountKopecks, 0);
+		assert.equal(pro12TradeInPending.potentialTradeInDiscountKopecks, 1_611_600);
+		assert.equal(pro12TradeInPending.totalPayableKopecks, 8_058_000);
 
 		const net12 = calculateTariffQuote({ tariffCode: "network_enterprise", chairsCount: 14, periodMonths: 12 });
 		assert.equal(net12.effectiveMonthlyKopecks, 1_895_500);

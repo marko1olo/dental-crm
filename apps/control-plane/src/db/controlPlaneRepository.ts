@@ -14,6 +14,7 @@ import {
 	loadControlPlaneLegalOperatorConfig,
 	resolveControlPlanePaymentBaseUrl,
 	resolveIpHashSalt,
+	resolveLegalBasisForCountry,
 	resolveOrderTokenHmacSecret,
 	type B2BPartnerRecord,
 	type ControlPlaneLogger,
@@ -399,6 +400,9 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 							existingTradeIn,
 							existingDeploymentMode: persistedMode,
 							input,
+							expectedLegalBasis:
+								context?.legalBasis?.trim() ||
+								resolveLegalBasisForCountry(context?.countryCode ?? input.countryCode).legalBasis,
 						})
 					) {
 						throw new ControlPlaneBillingError(
@@ -515,10 +519,10 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 			const ipHash = createHmac("sha256", this.ipHashSalt)
 				.update(normalizedClientIp ? normalizedClientIp : `unprovided:${orderId}`, "utf8")
 				.digest("hex");
-			const normalizedCountry = (context?.countryCode ?? "RU").trim().toUpperCase();
-			const resolvedLegalBasis =
-				context?.legalBasis?.trim() ||
-				(normalizedCountry === "RU" ? "152-ФЗ ч. 3 ст. 6" : "contract_dpa");
+			const { legalBasis: countryLegalBasis } = resolveLegalBasisForCountry(
+				context?.countryCode ?? input.countryCode,
+			);
+			const resolvedLegalBasis = context?.legalBasis?.trim() || countryLegalBasis;
 			const dpaSha256 = resolveAndVerifyDpaTextSha256(
 				input.dpaVersion,
 				context?.dpaTextSha256 ?? input.dpaTextSha256,

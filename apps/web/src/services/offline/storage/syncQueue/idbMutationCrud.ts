@@ -25,7 +25,7 @@ import { matchesOfflineEntityTypeFilter } from "../../types";
 import type { MutationEntityType, MutationStatus, OfflineMutation } from "./types";
 
 const PENDING_STATUSES: readonly MutationStatus[] = ["pending", "failed"];
-const NON_SYNCED_STATUSES: readonly MutationStatus[] = ["pending", "failed", "syncing", "quarantined"];
+const REWRITABLE_NON_SYNCED_STATUSES: readonly MutationStatus[] = ["pending", "failed", "quarantined"];
 
 export interface OfflineMutationFilter {
 	readonly entityType?: MutationEntityType | undefined;
@@ -116,12 +116,13 @@ function readMutationsByStatuses(
 	const statusIdx = getStatusIndex(store);
 	const canUseIndex = statusIdx !== null && hasKeyRangeOnly();
 
-	if (canUseIndex && typeof statusIdx.openCursor === "function" && typeof filter?.limit === "number" && filter.limit > 0) {
+	if (canUseIndex && typeof statusIdx.openCursor === "function") {
+		// Scan full status bucket(s) WITHOUT truncating on filter.limit so callers sort by timestampMs first.
 		return new Promise<OfflineMutation[]>((resolve, reject) => {
 			const collected: OfflineMutation[] = [];
 			let idxCursor = 0;
 			const nextStatus = () => {
-				if (collected.length >= (filter.limit ?? 0) || idxCursor >= statuses.length) {
+				if (idxCursor >= statuses.length) {
 					resolve(collected);
 					return;
 				}
@@ -139,10 +140,6 @@ function readMutationsByStatuses(
 					}
 					if (isOfflineMutation(cursor.value) && matchesFilter(cursor.value, statuses, filter)) {
 						collected.push(cursor.value);
-						if (collected.length >= (filter.limit ?? 0)) {
-							resolve(collected);
-							return;
-						}
 					}
 					cursor.continue();
 				};
@@ -414,7 +411,7 @@ function rewriteSingleMutationTempIds(
 	item: OfflineMutation,
 	tempToRealMap: ReadonlyMap<string, string>,
 ): boolean {
-	if (item.status === "synced" || tempToRealMap.size === 0) return false;
+	if (item.status === "synced" || item.status === "syncing" || tempToRealMap.size === 0) return false;
 	let changed = false;
 
 	if (isTempOfflineId(item.entityId)) {
@@ -440,7 +437,12 @@ function rewriteSingleMutationTempIds(
 			const oldHash = item.payloadHash;
 			const nextHash = computePayloadHash(rewrittenPayload);
 			item.payloadHash = nextHash;
-			if (!item.idempotencyKey || (oldHash && item.idempotencyKey === `${item.mutationId}#${oldHash}`)) {
+			const isDirectRestDoc = item.entityType === "DOCUMENT_DRAFT";
+			if (isDirectRestDoc) {
+				if (!item.idempotencyKey || (oldHash && item.idempotencyKey === `${item.mutationId}#${oldHash}`)) {
+					item.idempotencyKey = item.mutationId;
+				}
+			} else if (!item.idempotencyKey || (oldHash && item.idempotencyKey === `${item.mutationId}#${oldHash}`)) {
 				item.idempotencyKey = createCompositeIdempotencyKey(item.mutationId, rewrittenPayload);
 			}
 			changed = true;
@@ -455,8 +457,13 @@ export async function rewriteTempIdsInPendingMutations(
 ): Promise<string[]> {
 	if (tempToRealMap.size === 0) return [];
 	const rewrittenIds = new Set<string>();
+	const syncingIds = new Set<string>();
 
 	for (const memMut of inMemoryMutationsMap.values()) {
+		if (memMut.status === "syncing") {
+			syncingIds.add(memMut.mutationId);
+			continue;
+		}
 		if (rewriteSingleMutationTempIds(memMut, tempToRealMap)) {
 			rewrittenIds.add(memMut.mutationId);
 		}
@@ -470,6 +477,7 @@ export async function rewriteTempIdsInPendingMutations(
 
 			const handleCandidate = (raw: unknown, updateFn?: (item: OfflineMutation) => void) => {
 				if (!isOfflineMutation(raw)) return;
+				if (syncingIds.has(raw.mutationId)) return;
 				if (rewriteSingleMutationTempIds(raw, tempToRealMap)) {
 					rewrittenIds.add(raw.mutationId);
 					if (updateFn) updateFn(raw);
@@ -480,8 +488,8 @@ export async function rewriteTempIdsInPendingMutations(
 			if (statusIdx !== null && hasKeyRangeOnly() && typeof statusIdx.openCursor === "function") {
 				let sIdx = 0;
 				const nextStatus = () => {
-					if (sIdx >= NON_SYNCED_STATUSES.length) return;
-					const status = NON_SYNCED_STATUSES[sIdx++];
+					if (sIdx >= REWRITABLE_NON_SYNCED_STATUSES.length) return;
+					const status = REWRITABLE_NON_SYNCED_STATUSES[sIdx++];
 					if (!status) return;
 					const req = statusIdx.openCursor(IDBKeyRange.only(status));
 					req.onsuccess = () => {
@@ -528,6 +536,7 @@ export async function rewriteTempIdsInPendingMutations(
 		const list = getLocalStorageMutations();
 		let lsChanged = false;
 		for (const item of list) {
+			if (syncingIds.has(item.mutationId)) continue;
 			if (rewriteSingleMutationTempIds(item, tempToRealMap)) {
 				rewrittenIds.add(item.mutationId);
 				lsChanged = true;
@@ -677,11 +686,26 @@ export async function purgeOfflineMutations(
 				let deleted = 0;
 
 				if (keepOrgId === null && typeof store.clear === "function") {
-					const req = store.clear();
-					req.onsuccess = () => {
-						deleted = Math.max(deleted, 0);
-					};
-					req.onerror = () => reject(req.error ?? new Error("Failed to clear mutations store"));
+					if (typeof store.count === "function") {
+						const countReq = store.count();
+						countReq.onsuccess = () => {
+							deleted = typeof countReq.result === "number" && Number.isFinite(countReq.result)
+								? countReq.result
+								: 0;
+							const clearReq = store.clear();
+							clearReq.onsuccess = () => {
+								// deleted already holds pre-clear store.count()
+							};
+							clearReq.onerror = () => reject(clearReq.error ?? new Error("Failed to clear mutations store"));
+						};
+						countReq.onerror = () => reject(countReq.error ?? new Error("Failed to count mutations before clear"));
+					} else {
+						const req = store.clear();
+						req.onsuccess = () => {
+							deleted = Math.max(deleted, 0);
+						};
+						req.onerror = () => reject(req.error ?? new Error("Failed to clear mutations store"));
+					}
 				} else if (typeof store.openCursor === "function") {
 					const req = store.openCursor();
 					req.onsuccess = () => {

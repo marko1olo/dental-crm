@@ -126,6 +126,7 @@ export interface TariffQuoteResult {
 	readonly totalBeforeDiscountKopecks: Kopecks;
 	readonly periodDiscountKopecks: Kopecks;
 	readonly tradeInDiscountKopecks: Kopecks;
+	readonly potentialTradeInDiscountKopecks: Kopecks;
 	readonly totalPayableKopecks: Kopecks;
 	readonly formattedMonthly: string;
 	readonly formattedTotal: string;
@@ -164,6 +165,8 @@ export function calculateTariffQuote(params: {
 	readonly chairsCount: number;
 	readonly periodMonths: BillingPeriodMonths;
 	readonly hasValidTradeIn?: boolean | undefined;
+	/** Only true after server/manager verifies the prior CRM invoice or contract. */
+	readonly tradeInVerified?: boolean | undefined;
 }): TariffQuoteResult {
 	const plan = getTariffPlan(params.tariffCode);
 	const clampedChairs = Math.max(1, Math.min(200, Math.round(params.chairsCount)));
@@ -180,6 +183,7 @@ export function calculateTariffQuote(params: {
 			totalBeforeDiscountKopecks: zero,
 			periodDiscountKopecks: zero,
 			tradeInDiscountKopecks: zero,
+			potentialTradeInDiscountKopecks: zero,
 			totalPayableKopecks: zero,
 			formattedMonthly: formatWebsiteRubles(zero),
 			formattedTotal: formatWebsiteRubles(zero),
@@ -199,8 +203,14 @@ export function calculateTariffQuote(params: {
 		params.periodMonths >= 12 ? (totalBeforeDiscountBig * 8500n) / 10_000n : totalBeforeDiscountBig;
 	const periodDiscountBig = totalBeforeDiscountBig - grossAfterPeriodBig;
 
-	// Зачёт переезда (trade-in): скидка 20% (2000 bps) при подтверждённом счёте/договоре старой программы
-	const tradeInDiscountBig = params.hasValidTradeIn ? (grossAfterPeriodBig * 2000n) / 10_000n : 0n;
+	// Зачёт переезда (trade-in): до 20% (2000 bps) вычитается из totalPayable только после проверки документа.
+	const candidateTradeInDiscountBig = params.hasValidTradeIn
+		? (grossAfterPeriodBig * 2000n) / 10_000n
+		: 0n;
+	const tradeInDiscountBig =
+		params.hasValidTradeIn && params.tradeInVerified === true ? candidateTradeInDiscountBig : 0n;
+	const potentialTradeInDiscountBig =
+		params.hasValidTradeIn && params.tradeInVerified !== true ? candidateTradeInDiscountBig : 0n;
 	const totalPayableBig =
 		grossAfterPeriodBig > tradeInDiscountBig ? grossAfterPeriodBig - tradeInDiscountBig : 0n;
 	const effectiveMonthlyBig = totalPayableBig / monthsBig;
@@ -220,6 +230,7 @@ export function calculateTariffQuote(params: {
 		totalBeforeDiscountKopecks: bigIntToExactKopecks(totalBeforeDiscountBig),
 		periodDiscountKopecks: bigIntToExactKopecks(periodDiscountBig),
 		tradeInDiscountKopecks: bigIntToExactKopecks(tradeInDiscountBig),
+		potentialTradeInDiscountKopecks: bigIntToExactKopecks(potentialTradeInDiscountBig),
 		totalPayableKopecks: totalPayable,
 		formattedMonthly: formatWebsiteRubles(effectiveMonthly),
 		formattedTotal: formatWebsiteRubles(totalPayable),

@@ -93,6 +93,8 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 		patientDirection,
 		t,
 		tPatient,
+		formatDate,
+		formatTime,
 		formatDateTime,
 		formatPersonName,
 		formatPhone,
@@ -156,7 +158,8 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 	const staffPatientName = formatPersonName(activeSamplePatient, { forPatient: false });
 
 	const staffVisitDate = formatDateTime(SAMPLE_APPOINTMENT_ISO, { forPatient: false });
-	const patientVisitDate = formatDateTime(SAMPLE_APPOINTMENT_ISO, { forPatient: true });
+	const patientVisitDatePart = formatDate(SAMPLE_APPOINTMENT_ISO, { forPatient: true });
+	const patientVisitTimePart = formatTime(SAMPLE_APPOINTMENT_ISO, { forPatient: true });
 	const patientMeta = UI_LOCALE_METADATA[patientPreferredLocale];
 
 	return (
@@ -270,7 +273,7 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 										key={fdi}
 										data-fdi={fdi}
 										data-testid={`i18n-tooth-chip-${fdi}`}
-										className="inline-flex items-center justify-center min-w-[44px] h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-mono font-semibold text-[var(--ink)]"
+										className="inline-flex items-center justify-center min-w-[44px] h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-sans tabular-nums font-semibold text-[var(--ink)]"
 									>
 										{formatTooth(fdi)}
 									</span>
@@ -307,15 +310,15 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 							<span data-testid="i18n-patient-name" className="text-sm font-semibold text-[var(--ink)]">
 								{patientDisplayName}
 							</span>
-							<span data-testid="i18n-patient-phone" className="text-xs font-mono text-[var(--ink-muted)]" dir="ltr">
+							<span data-testid="i18n-patient-phone" className="text-xs font-sans tabular-nums text-[var(--ink-muted)]" dir="ltr">
 								{formatPhone(getSamplePhoneForCountry(patientMeta.countryCode), patientMeta.countryCode)}
 							</span>
 						</div>
 
-						<div className="text-xs text-[var(--ink-2)]">
+						<div className="text-xs text-[var(--ink-2)]" data-testid="i18n-patient-upcoming-visit">
 							{tPatient("portal.upcomingVisit", {
-								date: patientVisitDate.split(" ")[0] ?? patientVisitDate,
-								time: patientVisitDate.split(" ").slice(1).join(" ") || patientVisitDate,
+								date: patientVisitDatePart,
+								time: patientVisitTimePart,
 							})}
 						</div>
 

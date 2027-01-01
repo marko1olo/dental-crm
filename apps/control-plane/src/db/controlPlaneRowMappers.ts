@@ -163,9 +163,11 @@ export function isCheckoutOrderPayloadMatch(params: {
 		readonly tradeInProofRef?: string | undefined;
 		readonly dpaVersion: string;
 		readonly dpaTextSha256?: string | undefined;
+		readonly countryCode?: string | undefined;
 	};
+	readonly expectedLegalBasis?: string | undefined;
 }): boolean {
-	const { existingOrder, existingDpa, existingTradeIn, existingDeploymentMode, input } = params;
+	const { existingOrder, existingDpa, existingTradeIn, existingDeploymentMode, input, expectedLegalBasis } = params;
 	const requestedRef = input.referralCode?.toUpperCase() ?? null;
 	const requestedMode: DeploymentMode = input.deploymentMode ?? "cloud_saas";
 	const hasValidTradeIn = Boolean(
@@ -190,6 +192,7 @@ export function isCheckoutOrderPayloadMatch(params: {
 		(existingTradeIn?.sourceCrm ?? null) === reqTradeInCrm &&
 		(existingTradeIn?.proofRef ?? null) === reqTradeInRef &&
 		existingDpa.dpaVersion === input.dpaVersion &&
+		(expectedLegalBasis === undefined || existingDpa.legalBasis === expectedLegalBasis) &&
 		(expectedDpaSha === undefined || existingDpa.dpaTextSha256.toLowerCase() === expectedDpaSha)
 	);
 }

@@ -31,7 +31,9 @@ import {
 	parseTrustedProxyCidrsFromEnv,
 	ReleaseManagerService,
 	resolveClientIpWithTrustedProxies,
+	resolveLegalBasisForCountry,
 	type ControlPlaneRepository,
+	type LegalOperatorRequisites,
 } from "@dental/control-plane";
 import {
 	parseEd25519PrivateKey,
@@ -87,6 +89,7 @@ export interface CloudRelayServerConfig {
 	readonly controlPlaneAdminSecret?: string | undefined;
 	readonly saasLicensePrivateKeyPem?: string | undefined;
 	readonly saasLicenseKeyId?: string | undefined;
+	readonly controlPlaneLegalOperatorConfig?: LegalOperatorRequisites | undefined;
 	readonly controlPlaneDatabaseUrl?: string | undefined;
 	readonly controlPlaneRepository?: ControlPlaneRepository | undefined;
 	readonly controlPlaneAllowInMemory?: boolean | undefined;
@@ -373,6 +376,7 @@ export class CloudRelayServer {
 					silentLogs: config.silentLogs,
 					logger: this.logger,
 					defaultLicenseKeyId: config.saasLicenseKeyId,
+					legalOperatorConfig: config.controlPlaneLegalOperatorConfig,
 				})
 			: null;
 		this.releaseManager = this.saasBilling
@@ -1807,9 +1811,18 @@ export class CloudRelayServer {
 					return;
 				}
 				const clientIp = resolveClientIpWithTrustedProxies(req, this.trustedProxyCidrs);
+				const resolvedJurisdiction = parsed.data.countryCode
+					? resolveLegalBasisForCountry(parsed.data.countryCode)
+					: undefined;
 				const result = await this.saasBilling.createCheckoutOrder(parsed.data, {
 					clientIp,
 					idempotencyKey,
+					...(resolvedJurisdiction
+						? {
+								countryCode: resolvedJurisdiction.countryCode,
+								legalBasis: resolvedJurisdiction.legalBasis,
+							}
+						: {}),
 				});
 				sendJson(res, 201, { ok: true, data: result });
 				return;
