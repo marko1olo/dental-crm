@@ -125,6 +125,43 @@ export async function lockAndValidateRefundTargets(
 	invoiceId?: string,
 ): Promise<LockTargetsOutcome> {
 	let linkedPayment: typeof payments.$inferSelect | undefined;
+	let linkedInvoice: typeof patientInvoices.$inferSelect | undefined;
+
+	// Canonical global lock order: advisory_lock -> cashBoxes -> cashBoxShifts -> patientInvoices -> payments -> installmentContracts.
+	// Resolve targetInvoiceId without locking payments first so concurrent invoiceBalanceReconciler calls never ABBA deadlock (40P01).
+	let targetInvoiceId = invoiceId;
+	if (!targetInvoiceId && paymentId) {
+		const [payHint] = await tx
+			.select({ invoiceId: payments.invoiceId, documentId: payments.documentId })
+			.from(payments)
+			.where(and(eq(payments.id, paymentId), eq(payments.organizationId, orgId)))
+			.limit(1);
+		targetInvoiceId = payHint?.invoiceId ?? payHint?.documentId ?? undefined;
+	}
+	if (targetInvoiceId && isValidUuid(targetInvoiceId)) {
+		const [inv] = await tx
+			.select()
+			.from(patientInvoices)
+			.where(and(eq(patientInvoices.id, targetInvoiceId), eq(patientInvoices.organizationId, orgId)))
+			.orderBy(asc(patientInvoices.id))
+			.for("update")
+			.limit(1);
+		if (!inv) {
+			if (invoiceId) {
+				return {
+					ok: false,
+					failure: { kind: "invoice_not_found", invoiceId },
+				};
+			}
+		} else {
+			linkedInvoice = inv;
+		}
+	} else if (invoiceId) {
+		return {
+			ok: false,
+			failure: { kind: "invoice_not_found", invoiceId },
+		};
+	}
 
 	if (paymentId) {
 		const [p] = await tx
@@ -160,13 +197,17 @@ export async function lockAndValidateRefundTargets(
 			.where(
 				and(
 					eq(payments.organizationId, orgId),
+					isNotSandboxPaymentSql(),
+					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 					sql`${payments.amountKopecks} < 0`,
 					or(
 						eq(payments.parentPaymentId, linkedPayment.id),
 						sql`strpos(coalesce(${payments.note}, ''), ${paymentRefTag}) > 0`,
 					),
 				),
-			);
+			)
+			.orderBy(asc(payments.id))
+			.limit(500);
 		const fiscalLinkedRefunds = await tx
 			.select({ paymentId: fiscalReceiptQueue.paymentId })
 			.from(fiscalReceiptQueue)
@@ -221,31 +262,29 @@ export async function lockAndValidateRefundTargets(
 		}
 	}
 
-	let linkedInvoice: typeof patientInvoices.$inferSelect | undefined;
 	let inferredPayment: typeof payments.$inferSelect | undefined;
 	const inferredAllocations: RefundPaymentAllocation[] = [];
-	const targetInvoiceId =
-		invoiceId || linkedPayment?.invoiceId || linkedPayment?.documentId;
-	if (targetInvoiceId) {
-		const [inv] = await tx
+	const resolvedInvoiceIdForLookup =
+		linkedInvoice?.id ?? linkedPayment?.invoiceId ?? linkedPayment?.documentId;
+	if (!linkedInvoice && resolvedInvoiceIdForLookup && isValidUuid(resolvedInvoiceIdForLookup)) {
+		const [lateInv] = await tx
 			.select()
 			.from(patientInvoices)
-			.where(and(eq(patientInvoices.id, targetInvoiceId), eq(patientInvoices.organizationId, orgId)))
+			.where(
+				and(
+					eq(patientInvoices.id, resolvedInvoiceIdForLookup),
+					eq(patientInvoices.organizationId, orgId),
+				),
+			)
 			.orderBy(asc(patientInvoices.id))
 			.for("update")
 			.limit(1);
-
-		if (!inv) {
-			if (invoiceId) {
-				return {
-					ok: false,
-					failure: { kind: "invoice_not_found", invoiceId },
-				};
-			}
-		} else {
-			linkedInvoice = inv;
-
-			const invoiceLinkCond = sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`;
+		if (lateInv) {
+			linkedInvoice = lateInv;
+		}
+	}
+	if (linkedInvoice) {
+		const invoiceLinkCond = sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${linkedInvoice.id}`;
 			const MAX_INVOICE_PAYMENT_ROWS = 500;
 			const paidRows = await tx
 				.select()
@@ -462,7 +501,6 @@ export async function lockAndValidateRefundTargets(
 				}
 				inferredPayment = inferredAllocations[0]?.payment;
 			}
-		}
 	}
 
 	return {

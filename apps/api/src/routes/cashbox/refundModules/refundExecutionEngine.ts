@@ -410,11 +410,39 @@ export async function executeCashRefundTransaction(
 
 		await ensureOrganizationCashBoxes(tx, orgId);
 
+		const isPaymentDepositLike = (
+			p: typeof payments.$inferSelect | undefined,
+		): boolean => {
+			if (!p) return false;
+			if (p.method === "family_wallet" || String(p.method ?? "") === "deposit") {
+				return true;
+			}
+			return (
+				p.method === "other" &&
+				typeof p.fiscalReceipt === "object" &&
+				p.fiscalReceipt !== null &&
+				Reflect.get(p.fiscalReceipt, "isPersonalAdvanceOffset") === true
+			);
+		};
+		const isPaymentFamilyWallet = (
+			p: typeof payments.$inferSelect | undefined,
+		): boolean => Boolean(p && p.method === "family_wallet");
+
+		if (!method && refundAllocations.length > 1) {
+			const hasDepositAlloc = refundAllocations.some((a) => isPaymentDepositLike(a.payment));
+			const hasCashLikeAlloc = refundAllocations.some((a) => !isPaymentDepositLike(a.payment));
+			if (hasDepositAlloc && hasCashLikeAlloc) {
+				return {
+					kind: "mixed_refund_requires_split",
+					message:
+						"Счёт оплачен сплитом (депозит/семейный кошелёк + деньги). Оформите возврат депозита и денежный возврат отдельными операциями.",
+				};
+			}
+		}
+
 		const isDepositRefund =
 			method === "advance_deposit" ||
-			(!method &&
-				(effectivePayment?.method === "family_wallet" ||
-					String(effectivePayment?.method ?? "") === "deposit"));
+			(!method && isPaymentDepositLike(effectivePayment));
 
 		const methodHint =
 			method ?? (typeof effectivePayment?.method === "string" ? effectivePayment.method : undefined);
@@ -515,8 +543,9 @@ export async function executeCashRefundTransaction(
 
 		// Предварительно проверяем пациента и семейный кошелёк ДО любых изменений кассы/смен/проводок,
 		// чтобы при отсутствующей семейной группе вернуть 409 без записи в личный аванс пациента.
+		const hasFamilyWalletAlloc = refundAllocations.some((a) => isPaymentFamilyWallet(a.payment));
 		const isFamilyWalletRefund =
-			isDepositRefund && effectivePayment?.method === "family_wallet";
+			isDepositRefund && (isPaymentFamilyWallet(effectivePayment) || hasFamilyWalletAlloc);
 		let effectivePatientId = patientId || effectivePayment?.patientId || linkedInvoice?.patientId || null;
 		let patientName = "Розничный покупатель";
 		let lockedFamilyGroup: { id: string; balanceKopecks: bigint; balance: string } | null = null;
@@ -864,6 +893,26 @@ export async function executeCashRefundTransaction(
 			// never falsely revert an under-refunded item (replaces subset-sum `coveredAgg`).
 			const itemPoolForAlloc: Array<{ id: string; remainingKop: bigint }> = [];
 			if (refundedItemIds && refundedItemIds.length > 0) {
+				const selectedItemScopeConds = [
+					eq(treatmentItems.organizationId, orgId),
+					inArray(treatmentItems.id, [...refundedItemIds]),
+					eq(treatmentItems.status, "completed"),
+				];
+				if (effectivePatientId) {
+					selectedItemScopeConds.push(eq(treatmentItems.patientId, effectivePatientId));
+				}
+				if (linkedInvoice) {
+					const scopeVisitId = linkedPayment?.visitId ?? linkedInvoice.visitId;
+					const invScope = scopeVisitId
+						? or(
+								eq(treatmentItems.invoiceId, linkedInvoice.id),
+								eq(treatmentItems.visitId, scopeVisitId),
+							)
+						: eq(treatmentItems.invoiceId, linkedInvoice.id);
+					if (invScope) selectedItemScopeConds.push(invScope);
+				} else if (linkedPayment?.visitId) {
+					selectedItemScopeConds.push(eq(treatmentItems.visitId, linkedPayment.visitId));
+				}
 				const selectedItemRows = await tx
 					.select({
 						id: treatmentItems.id,
@@ -873,13 +922,7 @@ export async function executeCashRefundTransaction(
 						quantity: treatmentItems.quantity,
 					})
 					.from(treatmentItems)
-					.where(
-						and(
-							eq(treatmentItems.organizationId, orgId),
-							inArray(treatmentItems.id, [...refundedItemIds]),
-							eq(treatmentItems.status, "completed"),
-						),
-					)
+					.where(and(...selectedItemScopeConds))
 					.orderBy(asc(treatmentItems.id));
 				if (selectedItemRows.length > 0) {
 					const priorScopeCond = linkedInvoice
@@ -961,9 +1004,14 @@ export async function executeCashRefundTransaction(
 				const allocMutationId =
 					allocIdx === 0 ? effectiveMutationId : `${effectiveMutationId}:fifo:${allocIdx}`;
 				const allocTargetPayment = alloc.payment;
+				const allocIsDeposit =
+					method === "advance_deposit" || (!method && isPaymentDepositLike(allocTargetPayment));
+				const allocIsFamilyWallet =
+					allocIsDeposit &&
+					(allocTargetPayment ? isPaymentFamilyWallet(allocTargetPayment) : isFamilyWalletRefund);
 				const allocMethodInfo = resolveRefundMethodForPayment({
-					isFamilyWalletRefund,
-					isDepositRefund,
+					isFamilyWalletRefund: allocIsFamilyWallet,
+					isDepositRefund: allocIsDeposit,
 					explicitMethod: method,
 					paymentMethod: allocTargetPayment?.method ?? effectivePayment?.method,
 					targetBoxType: targetBox.type,
@@ -1030,8 +1078,8 @@ export async function executeCashRefundTransaction(
 						fiscalReceiptIssuedAt: null,
 						fiscalReceipt: {
 							operationType: "income_return",
-							...(isFamilyWalletRefund ? { isFamilyWallet: true } : {}),
-							...(isDepositRefund && !isFamilyWalletRefund ? { isPersonalAdvanceRefund: true } : {}),
+							...(allocIsFamilyWallet ? { isFamilyWallet: true } : {}),
+							...(allocIsDeposit && !allocIsFamilyWallet ? { isPersonalAdvanceRefund: true } : {}),
 							...(origGuaranteeLetterId ? { guaranteeLetterId: origGuaranteeLetterId } : {}),
 							...(refundedItemIds && refundedItemIds.length > 0 ? { refundedItemIds: [...refundedItemIds] } : {}),
 							...(serializedItemAllocs.length > 0
@@ -1042,7 +1090,7 @@ export async function executeCashRefundTransaction(
 						note: (() => {
 							const baseNote =
 								reasonText ||
-								(isDepositRefund
+								(allocIsDeposit
 									? `Возврат на депозит на сумму -${allocAmountRubStr} ₽`
 									: `Возврат денежных средств на сумму -${allocAmountRubStr} ₽`);
 							return allocTargetPayment ? `${baseNote} [ref:${allocTargetPayment.id}]` : baseNote;
@@ -1058,7 +1106,7 @@ export async function executeCashRefundTransaction(
 				// Internal deposit / family_wallet refunds restore patient credit without paying cash/card out of KKT drawer.
 				// Online acquiring payments owned by acquirer_cloud_kkt MUST NOT enqueue a duplicate local KKT return receipt.
 				let isAcquirerFiscalizedOriginal = false;
-				if (!isDepositRefund && allocTargetPayment?.id) {
+				if (!allocIsDeposit && allocTargetPayment?.id) {
 					const owner = await resolveOriginalPaymentFiscalizationOwnerInTx(
 						tx,
 						orgId,
@@ -1069,7 +1117,7 @@ export async function executeCashRefundTransaction(
 						isAcquirerFiscalizedOriginal = true;
 					}
 				}
-				if (!isDepositRefund && !isAcquirerFiscalizedOriginal) {
+				if (!allocIsDeposit && !isAcquirerFiscalizedOriginal) {
 					if (!fiscalizedRefundPaymentId) {
 						fiscalizedRefundPaymentId = insertedPayment.id;
 					}

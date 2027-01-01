@@ -24,6 +24,7 @@ import {
 	installmentContracts,
 	installmentTranches,
 	invoiceItems,
+	patientInvoices,
 	payments,
 	serviceCatalogItems,
 } from "../../../db/schema.js";
@@ -277,8 +278,33 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				};
 			}
 
-			// Canonical lock order: contract FIRST, then all tranches ORDER BY id ASC FOR UPDATE
-			// (prevents deadlocks under Promise.all across tranches of the same contract and guarantees atomic FIFO)
+			// Canonical lock order: advisory -> cashBoxes -> cashBoxShifts -> patientInvoices -> payments -> installmentContracts
+			const boxRes = await resolveLockedCashBoxForInstallment(
+				tx,
+				orgId,
+				payData.cashBoxId,
+				"cashless",
+				payData.paymentMethod,
+			);
+			if (!boxRes.ok) {
+				return { kind: boxRes.kind };
+			}
+			const targetBox = boxRes.box;
+
+			const [activeShift] = await tx
+				.select()
+				.from(cashBoxShifts)
+				.where(
+					and(
+						eq(cashBoxShifts.organizationId, orgId),
+						eq(cashBoxShifts.cashBoxId, targetBox.id),
+						eq(cashBoxShifts.status, "open"),
+					),
+				)
+				.orderBy(asc(cashBoxShifts.id))
+				.for("update")
+				.limit(1);
+
 			const [trancheRef] = await tx
 				.select({
 					id: installmentTranches.id,
@@ -290,6 +316,60 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 
 			if (!trancheRef) {
 				return { kind: "tranche_not_found" as const };
+			}
+
+			// Read linked invoice id BEFORE locking contract so we lock patientInvoices -> payments -> installmentContracts
+			const [contractHint] = await tx
+				.select({
+					id: installmentContracts.id,
+					invoiceId: installmentContracts.invoiceId,
+					notes: installmentContracts.notes,
+				})
+				.from(installmentContracts)
+				.where(
+					and(
+						eq(installmentContracts.id, trancheRef.contractId),
+						eq(installmentContracts.organizationId, orgId),
+					),
+				)
+				.limit(1);
+
+			if (!contractHint) {
+				return { kind: "contract_not_found" as const };
+			}
+
+			const hintNoteInvoiceMatch =
+				/\[invoice:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\]/.exec(
+					contractHint.notes || "",
+				);
+			let preLinkedInvoiceId = contractHint.invoiceId ?? hintNoteInvoiceMatch?.[1];
+			if (!preLinkedInvoiceId) {
+				const [contractOpHint] = await tx
+					.select({ invoiceId: cashOperations.invoiceId })
+					.from(cashOperations)
+					.where(
+						and(
+							eq(cashOperations.organizationId, orgId),
+							sql`${cashOperations.metadata}->>'contractId' = ${contractHint.id}`,
+							sql`${cashOperations.invoiceId} IS NOT NULL`,
+						),
+					)
+					.limit(1);
+				preLinkedInvoiceId = contractOpHint?.invoiceId ?? undefined;
+			}
+			if (preLinkedInvoiceId && isValidUuid(preLinkedInvoiceId)) {
+				await tx
+					.select({ id: patientInvoices.id })
+					.from(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.id, preLinkedInvoiceId),
+							eq(patientInvoices.organizationId, orgId),
+						),
+					)
+					.orderBy(asc(patientInvoices.id))
+					.for("update")
+					.limit(1);
 			}
 
 			const [contract] = await tx
@@ -452,32 +532,6 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				: trancheRemainingKop;
 			const remainingTrancheKop = bigintToSafeInstallmentKopecks(remainingTrancheKopBig);
 			const affectedMultiTranches = plannedTrancheUpdates.length > 1;
-
-			const boxRes = await resolveLockedCashBoxForInstallment(
-				tx,
-				orgId,
-				payData.cashBoxId,
-				"cashless",
-				payData.paymentMethod,
-			);
-			if (!boxRes.ok) {
-				return { kind: boxRes.kind };
-			}
-			const targetBox = boxRes.box;
-
-			const [activeShift] = await tx
-				.select()
-				.from(cashBoxShifts)
-				.where(
-					and(
-						eq(cashBoxShifts.organizationId, orgId),
-						eq(cashBoxShifts.cashBoxId, targetBox.id),
-						eq(cashBoxShifts.status, "open"),
-					),
-				)
-				.orderBy(asc(cashBoxShifts.id))
-				.for("update")
-				.limit(1);
 
 			const beforeKop = BigInt(targetBox.balanceKopecks ?? 0n);
 			const afterKop = beforeKop + paymentKopBig;

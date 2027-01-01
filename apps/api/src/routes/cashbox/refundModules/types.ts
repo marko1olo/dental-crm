@@ -66,6 +66,10 @@ export type CashRefundTxResult =
 			readonly method: string;
 	  }
 	| {
+			readonly kind: "mixed_refund_requires_split";
+			readonly message?: string | undefined;
+	  }
+	| {
 			readonly kind: "family_group_not_found";
 			readonly patientId?: string | undefined;
 	  }

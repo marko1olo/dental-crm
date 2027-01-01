@@ -3,7 +3,7 @@
  */
 
 import { formatShortEntityCode, kopecksToRub } from "@dental/shared";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import {
@@ -320,6 +320,7 @@ export async function handleSbpStatus(
 		let amountKopecks: number | null = null;
 		let paidAtIso: string | null = null;
 
+		let isRefundedTarget = false;
 		// 1. Check sberbankTransactions by orderId or qrId
 		if (orderId || qrId || clientMutationId) {
 			const txConds = [
@@ -344,6 +345,7 @@ export async function handleSbpStatus(
 				amountKopecks = Number(sbTx.amountKopecks);
 				const sbStatusLower = sbTx.status.toLowerCase();
 				if (sbStatusLower === "refunded" || sbStatusLower === "reversed") {
+					isRefundedTarget = true;
 					if (isConfirmManual) {
 						return reply.code(409).send({
 							error: "SbpTransactionAlreadyRefunded",
@@ -363,6 +365,41 @@ export async function handleSbpStatus(
 							error: "TrainingSandboxBlocked",
 							message: "Учебные счета песочницы нельзя подтверждать как реальную оплату СБП.",
 						});
+					}
+					// Only credit/reject when invoice is open and remaining balance > 0
+					if (sbTx.invoiceId && isValidUuid(sbTx.invoiceId)) {
+						const [sbInv] = await tx
+							.select({ id: patientInvoices.id, status: patientInvoices.status })
+							.from(patientInvoices)
+							.where(
+								and(
+									eq(patientInvoices.organizationId, orgId),
+									eq(patientInvoices.id, sbTx.invoiceId),
+								),
+							)
+							.orderBy(asc(patientInvoices.id))
+							.for("update")
+							.limit(1);
+						if (sbInv) {
+							if (
+								sbInv.status === "voided" ||
+								sbInv.status === "cancelled" ||
+								sbInv.status === "refunded" ||
+								sbInv.status === "paid_warranty"
+							) {
+								return reply.code(409).send({
+									error: "InvoiceNotPayable",
+									message: `Счёт со статусом «${sbInv.status}» нельзя подтвердить как оплаченный по СБП.`,
+								});
+							}
+							const sbInvBal = await reconcileInvoiceBalanceInDb(tx, orgId, sbInv.id);
+							if (sbInvBal.remainingKopecks <= 0) {
+								return reply.code(409).send({
+									error: "InvoiceAlreadyPaid",
+									message: "Этот счёт уже полностью оплачен.",
+								});
+							}
+						}
 					}
 					const now = new Date();
 					await tx
@@ -472,6 +509,21 @@ export async function handleSbpStatus(
 					if (inv.status === "paid") {
 						isPaid = true;
 						paidAtIso = inv.paidAt ? inv.paidAt.toISOString() : new Date().toISOString();
+					} else if (
+						inv.status === "voided" ||
+						inv.status === "cancelled" ||
+						inv.status === "refunded" ||
+						inv.status === "paid_warranty"
+					) {
+						if (inv.status === "refunded") {
+							isRefundedTarget = true;
+						}
+						if (isConfirmManual) {
+							return reply.code(409).send({
+								error: "InvoiceNotPayable",
+								message: `Счёт со статусом «${inv.status}» нельзя подтвердить как оплаченный по СБП.`,
+							});
+						}
 					} else if (isConfirmManual) {
 						if (await isTrainingSandboxRecordInTx(tx, orgId, { patientId: inv.patientId, visitId: inv.visitId, invoiceId: inv.id })) {
 							return reply.code(403).send({
@@ -535,7 +587,7 @@ export async function handleSbpStatus(
 			const q = queueRows[0];
 			if (q) {
 				resolvedFiscalReceiptId = q.id;
-				if (q.status === "printed" || String(q.status) === "completed") {
+				if (!isRefundedTarget && (q.status === "printed" || String(q.status) === "completed")) {
 					isPaid = true;
 					paidAtIso = q.printedAt ? q.printedAt.toISOString() : q.createdAt.toISOString();
 				}
@@ -552,7 +604,7 @@ export async function handleSbpStatus(
 		const responseData: Record<string, unknown> = {
 			success: true,
 			paid: isPaid,
-			status: isPaid ? "paid" : "pending",
+			status: isRefundedTarget ? "refunded" : isPaid ? "paid" : "pending",
 			orderId: resolvedOrderId,
 			qrId: qrId || null,
 			paymentId: resolvedPaymentId,

@@ -70,6 +70,8 @@ export interface ShiftReconciliationResult {
 		insuranceTotalKop: bigint;
 		returnTotalKop: bigint;
 		operationalExpenseKop: bigint;
+		totalIntroductionsKop: bigint;
+		totalWithdrawalsKop: bigint;
 	};
 	zReportNumber: string;
 	zReportData: ZReportDataPayload;
@@ -210,6 +212,7 @@ export async function calculateShiftTenderTotals(
 	let absorbCashlessInMain = false;
 	let absorbSbpInMain = false;
 	let absorbDmsInMain = false;
+	const boxById = new Map<string, { id: string; type: string; isCashless: boolean }>();
 	if (isMainBox) {
 		const openShiftsRes = await tx
 			.select({
@@ -230,9 +233,9 @@ export async function calculateShiftTenderTotals(
 			})
 			.from(cashBoxes)
 			.where(eq(cashBoxes.organizationId, orgId));
-		const boxById = new Map(
-			(Array.isArray(orgBoxesRes) ? orgBoxesRes : []).map((b) => [b.id, b]),
-		);
+		for (const b of Array.isArray(orgBoxesRes) ? orgBoxesRes : []) {
+			boxById.set(b.id, b);
+		}
 		const otherShifts = (Array.isArray(openShiftsRes) ? openShiftsRes : []).filter(
 			(s) => s.cashBoxId !== shift.cashBoxId,
 		);
@@ -278,7 +281,21 @@ export async function calculateShiftTenderTotals(
 				(p.id ? paymentBoxAttribution.get(p.id) : undefined) ??
 				(p.clientMutationId ? mutationBoxAttribution.get(p.clientMutationId) : undefined);
 			if (attributedBoxId && attributedBoxId !== shift.cashBoxId) {
-				continue;
+				const attributedBox = isMainBox ? boxById.get(attributedBoxId) : undefined;
+				const canAbsorbInMain =
+					isMainBox &&
+					attributedBox !== undefined &&
+					((attributedBox.type === "sbp" && absorbSbpInMain) ||
+						(attributedBox.type === "dms" && absorbDmsInMain) ||
+						((attributedBox.type === "cashless" || attributedBox.isCashless === true) &&
+							attributedBox.type !== "sbp" &&
+							attributedBox.type !== "dms" &&
+							attributedBox.type !== "account" &&
+							attributedBox.type !== "expenses" &&
+							absorbCashlessInMain));
+				if (!canAbsorbInMain) {
+					continue;
+				}
 			}
 
 			const amtKop = p.amountKopecks ?? 0n;
@@ -604,6 +621,8 @@ export async function reconcileSingleShift(
 	const returnTotalKopBig = BigInt(rubToKopecks(returnTotalRub));
 	const operationalExpenseKopBig = BigInt(rubToKopecks(calculatedTotals.operationalExpenseRub));
 	const netRevenueKopBig = BigInt(rubToKopecks(netRevenueRub));
+	const totalIntroductionsKopBig = BigInt(rubToKopecks(calculatedTotals.totalIntroductionsRub));
+	const totalWithdrawalsKopBig = BigInt(rubToKopecks(calculatedTotals.totalWithdrawalsRub));
 	const grossInflowKopBig = netRevenueKopBig + returnTotalKopBig;
 
 	// Gross inflow equals netRevenue + returns; validateTenderParity sums gross positive tenders
@@ -710,6 +729,8 @@ export async function reconcileSingleShift(
 			insuranceTotalKop: insuranceTotalKopBig,
 			returnTotalKop: returnTotalKopBig,
 			operationalExpenseKop: operationalExpenseKopBig,
+			totalIntroductionsKop: totalIntroductionsKopBig,
+			totalWithdrawalsKop: totalWithdrawalsKopBig,
 		},
 		zReportNumber,
 		zReportData,

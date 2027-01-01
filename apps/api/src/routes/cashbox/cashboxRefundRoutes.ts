@@ -180,6 +180,15 @@ export async function handleCashRefund(
 		});
 	}
 
+	if (result.kind === "mixed_refund_requires_split") {
+		return reply.code(422).send({
+			error: "MixedRefundRequiresSplit",
+			message:
+				result.message ||
+				"Нельзя объединить возврат на депозит или семейный кошелёк с денежным возвратом в одной операции — оформите их раздельно.",
+		});
+	}
+
 	if (result.kind === "family_group_not_found") {
 		return reply.code(409).send({
 			error: "FamilyGroupNotFound",

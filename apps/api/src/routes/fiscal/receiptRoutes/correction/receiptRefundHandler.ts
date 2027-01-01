@@ -38,6 +38,11 @@ import { isValidUuid } from "../../../../utils/httpIdempotency.js";
 import { revertTreatmentItemsOnFullRefundTx } from "../../../billingRoutes/invoiceBalanceReconciler.js";
 import { reconcileInvoiceBalanceInDb } from "../../../payments/sberWebhook/paymentStateTransition.js";
 import type { ApplyCashBoxRefundParams, DbClientOrTransaction, PrintResultMetadata } from "../types.js";
+import {
+	AccountingPeriodClosedError,
+	assertAccountingPeriodOpen,
+} from "../../../../services/finance/accountingPeriodsService.js";
+import { buildTransientOfflinePatch } from "../../../../services/hardware/queueModules/fiscalQueueWorker.js";
 import { resolvePatientCustomerContact } from "./receiptCorrectionValidation.js";
 import { isTrainingSandboxRecordInTx } from "../../../../services/finance/trainingSandboxIsolation.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../../sberbankRoutes/fiscalTaxation.js";
@@ -68,6 +73,8 @@ export async function applyCashBoxFiscalRefund(
 	data: ApplyCashBoxRefundParams,
 	printResult: PrintResultMetadata,
 ): Promise<void> {
+	// Verify accounting period is open before calling external/offline KKT or cashbox mutations
+	await assertAccountingPeriodOpen(tx, orgId, new Date());
 	await ensureOrganizationCashBoxes(tx, orgId);
 	const allBoxes = await tx
 		.select()
@@ -97,8 +104,7 @@ export async function applyCashBoxFiscalRefund(
 		allBoxes.find((b) => b.type === "cashless") ??
 		allBoxes.find((b) => b.isCashless && b.type !== "sbp" && b.type !== "account") ??
 		allBoxes.find((b) => b.isCashless) ??
-		sbpBox ??
-		mainBox;
+		sbpBox;
 	const electronicTargetBox =
 		data.refundMethod === "online" ? (sbpBox ?? cashlessBox) : cashlessBox;
 
@@ -171,6 +177,11 @@ export async function applyCashBoxFiscalRefund(
 	const electronicKop = data.refundElectronicKopecks || 0;
 	const electronicKopBig = BigInt(electronicKop);
 	if (electronicKop > 0) {
+		if (!electronicTargetBox) {
+			throw new InsufficientCashBoxBalanceError(
+				"Не найден безналичный счёт кассы для проведения безналичного возврата (наличный ящик не затрагивается).",
+			);
+		}
 		const balanceBeforeKop = resolveSafeBoxBalanceKop(electronicTargetBox);
 		const balanceAfterKop = balanceBeforeKop - electronicKopBig;
 		if (balanceAfterKop < 0n) {
@@ -494,11 +505,21 @@ export async function handleFiscalRefund(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':' || ${mutationId}))`,
 		);
 
+		try {
+			await assertAccountingPeriodOpen(tx, orgId, new Date());
+		} catch (err: unknown) {
+			if (err instanceof AccountingPeriodClosedError) {
+				return { kind: "period_closed" as const, message: err.message };
+			}
+			throw err;
+		}
+
 		let originalPaymentMethod: string | null = null;
 		if (data.originalPaymentId && isValidUuid(data.originalPaymentId)) {
 			const [orig] = await tx
 				.select({
 					id: payments.id,
+					patientId: payments.patientId,
 					status: payments.status,
 					invoiceId: payments.invoiceId,
 					documentId: payments.documentId,
@@ -516,6 +537,9 @@ export async function handleFiscalRefund(
 				.for("update")
 				.limit(1);
 			if (orig) {
+				if (data.patientId && orig.patientId !== data.patientId) {
+					return { kind: "patient_mismatch" as const };
+				}
 				if (orig.status === "refunded") {
 					return {
 						kind: "already_refunded" as const,
@@ -570,8 +594,7 @@ export async function handleFiscalRefund(
 					allBoxes.find((b) => b.type === "cashless") ??
 					allBoxes.find((b) => b.isCashless && b.type !== "sbp" && b.type !== "account") ??
 					allBoxes.find((b) => b.isCashless) ??
-					sbpBox ??
-					mainBox;
+					sbpBox;
 				const electronicTargetBox =
 					originalPaymentMethod === "online" ? (sbpBox ?? cashlessBox) : cashlessBox;
 
@@ -584,8 +607,16 @@ export async function handleFiscalRefund(
 						message: "Недостаточно наличных средств в кассовом ящике для проведения возврата.",
 					};
 				}
+				if (data.refundElectronicKopecks > 0 && !electronicTargetBox) {
+					return {
+						kind: "insufficient_cashbox_balance" as const,
+						message:
+							"Не найден безналичный счёт кассы для проведения безналичного возврата.",
+					};
+				}
 				if (
 					data.refundElectronicKopecks > 0 &&
+					electronicTargetBox &&
 					resolveSafeBoxBalanceKop(electronicTargetBox) < BigInt(data.refundElectronicKopecks)
 				) {
 					return {
@@ -711,6 +742,20 @@ export async function handleFiscalRefund(
 		});
 	}
 
+	if (preflight.kind === "period_closed") {
+		return reply.status(409).send({
+			error: "AccountingPeriodClosed",
+			message: preflight.message,
+		});
+	}
+
+	if (preflight.kind === "patient_mismatch") {
+		return reply.status(409).send({
+			error: "PaymentPatientMismatch",
+			message: "Исходный платёж принадлежит другому пациенту.",
+		});
+	}
+
 	if (preflight.kind === "validation_error") {
 		return reply.status(400).send({
 			error: "ValidationError",
@@ -760,7 +805,7 @@ export async function handleFiscalRefund(
 		return reply.status(200).send(preflight.responseData);
 	}
 
-	if (!preflight.queueRow) {
+	if (preflight.kind === "buffered" && !preflight.queueRow) {
 		return reply.status(500).send({
 			error: "FiscalBufferError",
 			message: "Не удалось буферизовать возвратный чек в очереди фискализации.",
@@ -771,10 +816,56 @@ export async function handleFiscalRefund(
 	const compiled = preflight.compiled;
 
 	// Phase 2: Physical KKT network I/O strictly OUTSIDE database transaction
-	const printResult = await LanKktDriverService.printFiscalReceipt(
-		compiled,
-		preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
-	);
+	let printResult: Awaited<ReturnType<typeof LanKktDriverService.printFiscalReceipt>>;
+	try {
+		printResult = await LanKktDriverService.printFiscalReceipt(
+			compiled,
+			preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
+		);
+	} catch (kktErr: unknown) {
+		const errMsg = kktErr instanceof Error ? kktErr.message : String(kktErr);
+		request.log.warn(
+			{ err: kktErr, orgId, queueId: queueRow.id },
+			"LanKktDriverService.printFiscalReceipt threw during fiscal refund; persisting hardware_offline",
+		);
+		const failNow = new Date();
+		const offlinePatch = buildTransientOfflinePatch(
+			{
+				...compiled,
+				clientMutationId: effectiveMutationId,
+				originalReceiptNumber: data.originalReceiptNumber ?? null,
+			},
+			failNow,
+		);
+		await withTenantWriteCtx(orgId, async (tx) => {
+			await tx
+				.update(fiscalReceiptQueue)
+				.set({
+					status: "hardware_offline",
+					payloadJson: offlinePatch.payloadJson,
+					lastError: errMsg || "Ошибка связи с кассовым аппаратом при возврате",
+					retryCount: offlinePatch.offlineAttempts,
+					printedAt: null,
+					updatedAt: failNow,
+				})
+				.where(
+					and(
+						eq(fiscalReceiptQueue.id, queueRow.id),
+						eq(fiscalReceiptQueue.organizationId, orgId),
+					),
+				);
+		});
+		printResult = {
+			success: false,
+			status: "hardware_offline",
+			fnSerial: null,
+			fiscalDocumentNumber: null,
+			fiscalSign: null,
+			ofdVerificationUrl: null,
+			receiptIssuedAt: null,
+			errorMessage: errMsg || "Ошибка связи с кассовым аппаратом при возврате",
+		};
+	}
 	const isOffline = printResult.status === "hardware_offline";
 	const now = new Date();
 
@@ -828,7 +919,7 @@ export async function handleFiscalRefund(
 				}
 			}
 
-			const payloadToStore: Record<string, unknown> = {
+			const basePayloadToStore: Record<string, unknown> = {
 				...compiled,
 				clientMutationId: effectiveMutationId,
 				originalReceiptNumber: data.originalReceiptNumber ?? null,
@@ -838,6 +929,10 @@ export async function handleFiscalRefund(
 				ofdVerificationUrl: printResult.ofdVerificationUrl,
 				receiptIssuedAt: printResult.receiptIssuedAt,
 			};
+			const offlinePatch = isOffline ? buildTransientOfflinePatch(basePayloadToStore, now) : null;
+			const payloadToStore: Record<string, unknown> = offlinePatch
+				? offlinePatch.payloadJson
+				: { ...basePayloadToStore, offlineAttempts: 0, nextRetryAt: null };
 
 			await tx
 				.update(fiscalReceiptQueue)
@@ -846,7 +941,7 @@ export async function handleFiscalRefund(
 					status: printResult.status,
 					payloadJson: payloadToStore,
 					lastError: isOffline ? printResult.errorMessage || "Касса оффлайн при возврате" : null,
-					retryCount: isOffline ? 1 : 0,
+					retryCount: isOffline ? (offlinePatch?.offlineAttempts ?? 1) : 0,
 					printedAt: isOffline ? null : now,
 					updatedAt: now,
 				})
@@ -897,6 +992,47 @@ export async function handleFiscalRefund(
 				error: err.code,
 				message: err.message,
 			});
+		}
+		// Persist physical KKT FD/FP in an isolated micro-commit so retry never prints a duplicate 54-FZ return receipt.
+		const hasFiscalDoc = Boolean(printResult.fiscalDocumentNumber && printResult.fiscalSign);
+		if (hasFiscalDoc || isOffline) {
+			try {
+				await withTenantWriteCtx(orgId, async (tx) => {
+					const fallbackBase: Record<string, unknown> = {
+						...compiled,
+						clientMutationId: effectiveMutationId,
+						originalReceiptNumber: data.originalReceiptNumber ?? null,
+						fnSerial: printResult.fnSerial,
+						fiscalDocumentNumber: printResult.fiscalDocumentNumber,
+						fiscalSign: printResult.fiscalSign,
+						ofdVerificationUrl: printResult.ofdVerificationUrl,
+						receiptIssuedAt: printResult.receiptIssuedAt,
+						needsLedgerReconciliation: true,
+					};
+					const fallbackOffline = isOffline ? buildTransientOfflinePatch(fallbackBase, now) : null;
+					await tx
+						.update(fiscalReceiptQueue)
+						.set({
+							status: hasFiscalDoc ? "printed" : "hardware_offline",
+							payloadJson: fallbackOffline ? fallbackOffline.payloadJson : fallbackBase,
+							lastError: err instanceof Error ? err.message : String(err),
+							retryCount: isOffline ? (fallbackOffline?.offlineAttempts ?? 1) : 1,
+							printedAt: hasFiscalDoc ? now : null,
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(fiscalReceiptQueue.id, queueRow.id),
+								eq(fiscalReceiptQueue.organizationId, orgId),
+							),
+						);
+				});
+			} catch (persistErr: unknown) {
+				request.log.error(
+					{ err: persistErr, orgId, queueId: queueRow.id, originalErr: err },
+					"Failed to micro-commit fiscal refund receipt metadata after Phase 3 error",
+				);
+			}
 		}
 		throw err;
 	}

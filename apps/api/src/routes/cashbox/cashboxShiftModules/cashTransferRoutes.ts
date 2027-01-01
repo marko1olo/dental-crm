@@ -106,6 +106,15 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				.limit(1);
 
 			if (existingOp) {
+				const requestedKop = BigInt(rublesToKopecks(amountRub));
+				const boxMismatch = Boolean(cashBoxId && existingOp.cashBoxId !== cashBoxId);
+				if (
+					existingOp.operationType !== "introduction" ||
+					existingOp.amountKopecks !== requestedKop ||
+					boxMismatch
+				) {
+					return { kind: "idempotency_conflict" as const };
+				}
 				const [currentBox] = await tx
 					.select()
 					.from(cashBoxes)
@@ -208,6 +217,13 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		const result = externalCtx
 			? await runIntro(externalCtx.tx)
 			: await withTenantWriteCtx(orgId, runIntro);
+
+		if (result.kind === "idempotency_conflict") {
+			return reply.code(409).send({
+				error: "IdempotencyKeyConflict",
+				message: "Этот ключ операции уже использован для другой кассовой операции.",
+			});
+		}
 
 		if (result.kind === "box_not_found" || !result.cashBox) {
 			return reply.code(404).send({
@@ -312,6 +328,15 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				.limit(1);
 
 			if (existingOp) {
+				const requestedKop = BigInt(rublesToKopecks(amountRub));
+				const boxMismatch = Boolean(cashBoxId && existingOp.cashBoxId !== cashBoxId);
+				if (
+					existingOp.operationType !== "withdrawal" ||
+					existingOp.amountKopecks !== requestedKop ||
+					boxMismatch
+				) {
+					return { kind: "idempotency_conflict" as const };
+				}
 				const [currentBox] = await tx
 					.select()
 					.from(cashBoxes)
@@ -419,6 +444,13 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		const result = externalCtx
 			? await runWithdrawal(externalCtx.tx)
 			: await withTenantWriteCtx(orgId, runWithdrawal);
+
+		if (result.kind === "idempotency_conflict") {
+			return reply.code(409).send({
+				error: "IdempotencyKeyConflict",
+				message: "Этот ключ операции уже использован для другой кассовой операции.",
+			});
+		}
 
 		if (result.kind === "box_not_found") {
 			return reply.code(404).send({
@@ -670,7 +702,9 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 						inArray(cashBoxShifts.cashBoxId, [fromBox.id, toBox.id]),
 						eq(cashBoxShifts.status, "open"),
 					),
-				);
+				)
+				.orderBy(asc(cashBoxShifts.id))
+				.for("update");
 			const fromShift = openShifts.find((s) => s.cashBoxId === fromBox.id);
 			const toShift = openShifts.find((s) => s.cashBoxId === toBox.id);
 

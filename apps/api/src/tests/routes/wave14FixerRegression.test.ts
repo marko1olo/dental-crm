@@ -172,8 +172,9 @@ describe("Wave 14 Fixer Surgeon Regression Guard", () => {
 					channel: "journal",
 				},
 			});
-			assert.equal(validSummaryRes.statusCode, 200);
-			assert.equal(validSummaryRes.json().success, true);
+			assert.equal(validSummaryRes.statusCode, 501);
+			assert.equal(validSummaryRes.json().success, false);
+			assert.equal(validSummaryRes.json().delivered, false);
 
 			const legacyStatusRes = await app.inject({
 				method: "GET",

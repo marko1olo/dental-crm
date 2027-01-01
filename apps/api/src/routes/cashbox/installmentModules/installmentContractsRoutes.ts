@@ -71,6 +71,7 @@ const createContractBodySchema = z
 			.default(6),
 		notes: z.string().trim().max(1000).optional().nullable(),
 		startDateIso: z.string().optional(),
+		paymentMethod: z.enum(["cash", "card", "sbp", "online"]).optional(),
 		cashBoxId: z.string().uuid().optional(),
 		operatorId: z.string().uuid().optional(),
 		clientMutationId: z.string().trim().optional(),
@@ -142,6 +143,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 			monthsCount,
 			notes,
 			startDateIso,
+			paymentMethod,
 			cashBoxId,
 			operatorId,
 			clientMutationId,
@@ -248,8 +250,25 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				return { kind: "patient_not_found" as const };
 			}
 
+			// Canonical lock order: cashBoxes -> cashBoxShifts -> patientInvoices -> payments -> installmentContracts
+			let targetBox: typeof cashBoxes.$inferSelect | undefined;
+			if (downPaymentKop > 0) {
+				const boxRes = await resolveLockedCashBoxForInstallment(
+					tx,
+					orgId,
+					cashBoxId,
+					"main",
+					paymentMethod,
+				);
+				if (!boxRes.ok) {
+					return { kind: boxRes.kind };
+				}
+				targetBox = boxRes.box;
+			}
+
 			let lockedInvoice: {
 				id: string;
+				patientId: string;
 				status: string;
 				totalPriceKopecks: bigint | null;
 			} | null = null;
@@ -257,6 +276,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				const [inv] = await tx
 					.select({
 						id: patientInvoices.id,
+						patientId: patientInvoices.patientId,
 						status: patientInvoices.status,
 						totalPriceKopecks: patientInvoices.totalPriceKopecks,
 					})
@@ -270,7 +290,7 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					.orderBy(asc(patientInvoices.id))
 					.for("update")
 					.limit(1);
-				if (!inv) {
+				if (!inv || inv.patientId !== patientId) {
 					return { kind: "invoice_not_found" as const, invoiceId };
 				}
 				if (
@@ -287,16 +307,6 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 					};
 				}
 				lockedInvoice = inv;
-			}
-
-			// Проверяем и блокируем кассовый счет заранее (при наличии первоначального взноса)
-			let targetBox: typeof cashBoxes.$inferSelect | undefined;
-			if (downPaymentKop > 0) {
-				const boxRes = await resolveLockedCashBoxForInstallment(tx, orgId, cashBoxId, "main");
-				if (!boxRes.ok) {
-					return { kind: boxRes.kind };
-				}
-				targetBox = boxRes.box;
 			}
 
 			await assertAccountingPeriodOpen(tx, orgId, now);
@@ -550,6 +560,20 @@ export function registerInstallmentContractsRoutes(app: FastifyInstance): void {
 				409,
 				"InvoiceAlreadySettled",
 				`Невозможно оформить рассрочку на счёт со статусом «${result.status}».`,
+			);
+		}
+		if (result.kind === "cash_box_method_mismatch") {
+			throw new InstallmentDomainError(
+				422,
+				"CashBoxPaymentMethodMismatch",
+				"Выбранный кассовый счёт не подходит для указанного способа оплаты.",
+			);
+		}
+		if (result.kind === "no_compatible_cash_box") {
+			throw new InstallmentDomainError(
+				422,
+				"NoCompatibleCashBox",
+				"Для выбранного способа оплаты нет подходящего открытого кассового счёта.",
 			);
 		}
 		if (result.kind === "explicit_box_not_found" || result.kind === "no_cash_box") {

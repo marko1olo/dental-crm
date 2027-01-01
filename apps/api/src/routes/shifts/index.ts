@@ -6,17 +6,22 @@
  * - POST /api/shifts/send-shift-summary: Dispatches doctor shift summary report.
  */
 
-import { formatDateRu } from "@dental/shared";
+import { formatDateRu, kopecksToRub } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
 } from "../../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
+import { appointments, payments, users } from "../../db/schema.js";
+import { CASHBOX_WRITE_PERMISSION } from "../../security/cashboxAccessGuard.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
 import { sendTelegramTextMessage } from "../../telegramTransport.js";
+import { resolveScheduleDateBounds } from "../appointments/appointmentsQueryRoutes.js";
 import { resolveTelegramRuntimeContextWithDb } from "../telegram/telegramRuntimeResolver.js";
 import {
 	checkAndAutoCloseExpiredShifts,
@@ -61,7 +66,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 		// R2-06: «finance.write» попадал в DEMO_FORBIDDEN_WRITE_PERMISSIONS, из-за чего в Демо-Туре
 		// POST /api/shifts/auto-close-check всегда падал 403 DemoWriteForbidden при открытии #shift.
 		// Автозакрытие просроченных смен — операционная синхронизация расписания/клиники.
-		permission: { anyOf: ["schedule.write", "clinical.write"] },
+		permission: CASHBOX_WRITE_PERMISSION,
 		authOptions: SHIFTS_AUTH,
 		idempotency: "optional_header",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
@@ -102,7 +107,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 		path: "/api/shifts/send-shift-summary",
 		permission: { anyOf: ["schedule.write", "clinical.write", "communications.write"] },
 		authOptions: SHIFTS_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		handler: async ({ organizationId: orgId, principal, runReadTx, request, reply }) => {
 
 			const parsed = sendShiftSummarySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
@@ -113,17 +118,82 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 				});
 			}
 
-			const doctorFullName = parsed.data.doctorFullName?.trim() || "";
-			const shiftDateLabel =
-				parsed.data.shiftDateLabel ||
-				formatDateRu(
-					new Date(),
-					(await clinicTimeZone(orgId)) ?? DEFAULT_CLINIC_TIMEZONE,
-				);
-			const totalRevenueRub = parsed.data.totalRevenueRub ?? 0;
-			const calculatedPayoutRub = parsed.data.calculatedPayoutRub ?? 0;
-			const completedCount = parsed.data.completedCount ?? 0;
 			const channel = parsed.data.channel;
+			if (channel === "journal" || channel === "email") {
+				return reply.code(501).send({
+					success: false,
+					delivered: false,
+					configured: false,
+					channel,
+					error: "ChannelNotImplemented",
+					message:
+						channel === "email"
+							? "Отправка сводки смены по электронной почте пока не подключена."
+							: "Сохранение текстовой сводки смены в серверный журнал пока не подключено.",
+				});
+			}
+
+			// Compute authoritative shift figures from PG18 (never trust client-spoofed revenue/counts)
+			const dbSummary = await runReadTx(async (tx) => {
+				const tz = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
+				const todayYmd = new Intl.DateTimeFormat("en-CA", {
+					timeZone: tz,
+					year: "numeric",
+					month: "2-digit",
+					day: "2-digit",
+				}).format(new Date());
+				const { dayStart, dayEnd } = resolveScheduleDateBounds(todayYmd, tz);
+
+				let resolvedDoctorName = "";
+				if (principal?.userId) {
+					const [u] = await tx
+						.select({ fullName: users.fullName })
+						.from(users)
+						.where(and(eq(users.id, principal.userId), eq(users.organizationId, orgId)))
+						.limit(1);
+					resolvedDoctorName = u?.fullName?.trim() || "";
+				}
+
+				const completedConds = [
+					eq(appointments.organizationId, orgId),
+					eq(appointments.status, "completed"),
+					gte(appointments.startsAt, dayStart),
+					lte(appointments.startsAt, dayEnd),
+					...(principal?.userId ? [eq(appointments.doctorUserId, principal.userId)] : []),
+				];
+				const [apptAgg] = await tx
+					.select({ cnt: sql<number>`count(*)::int` })
+					.from(appointments)
+					.where(and(...completedConds));
+
+				const [payAgg] = await tx
+					.select({
+						totalKop: sql<string>`coalesce(sum(${payments.amountKopecks})::bigint, 0)::text`,
+					})
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							gte(payments.paidAt, dayStart),
+							lte(payments.paidAt, dayEnd),
+							sql`${payments.status} IN ('paid', 'refunded')`,
+						),
+					);
+
+				const totalRevenueKop = requireSafeKopecksNumber(
+					BigInt(payAgg?.totalKop ?? "0"),
+					"shift_summary.total_revenue_kopecks",
+				);
+				return {
+					doctorFullName: resolvedDoctorName || parsed.data.doctorFullName?.trim() || "",
+					shiftDateLabel: formatDateRu(new Date(), tz),
+					completedCount: apptAgg?.cnt ?? 0,
+					totalRevenueRub: kopecksToRub(totalRevenueKop),
+				};
+			});
+
+			const { doctorFullName, shiftDateLabel, completedCount, totalRevenueRub } = dbSummary;
+			const calculatedPayoutRub: number | null = null;
 
 			if (channel === "telegram") {
 				const runtimeResult = await resolveTelegramRuntimeContextWithDb(orgId);
@@ -146,8 +216,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 						`Врач: ${doctorFullName}`,
 						`Дата: ${shiftDateLabel}`,
 						`Принято пациентов: ${completedCount}`,
-						`Выручка за смену: ${totalRevenueRub.toLocaleString("ru-RU")} руб.`,
-						`Расчетная выплата: ${calculatedPayoutRub.toLocaleString("ru-RU")} руб.`,
+						`Выручка за смену: ${totalRevenueRub}`,
 					].join("\n");
 
 					try {
@@ -174,7 +243,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 						}
 
 						return reply.send({
-							success: true,
+							success: false,
 							delivered: false,
 							configured: true,
 							channel: "telegram",
@@ -185,12 +254,12 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 							completedCount,
 							totalRevenueRub,
 							calculatedPayoutRub,
-							message: `Не удалось доставить сводку в Telegram: ${sendResult.details || "ошибка шлюза"}. Сводка сохранена локально.`,
+							message: `Не удалось доставить сводку в Telegram: ${sendResult.details || "ошибка шлюза"}.`,
 						});
 					} catch (err: unknown) {
 						const errMsg = err instanceof Error ? err.message : String(err);
 						return reply.send({
-							success: true,
+							success: false,
 							delivered: false,
 							configured: true,
 							channel: "telegram",
@@ -199,13 +268,13 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 							completedCount,
 							totalRevenueRub,
 							calculatedPayoutRub,
-							message: `Ошибка отправки в Telegram: ${errMsg}. Сводка сохранена локально.`,
+							message: `Ошибка отправки в Telegram: ${errMsg}.`,
 						});
 					}
 				}
 
 				return reply.send({
-					success: true,
+					success: false,
 					delivered: false,
 					configured: false,
 					channel: "telegram",
@@ -214,21 +283,9 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 					completedCount,
 					totalRevenueRub,
 					calculatedPayoutRub,
-					message: "Telegram-канал клиники не настроен: подключите бота и укажите чат руководства в настройках. Сводку смены сохранили локально.",
+					message: "Telegram-канал клиники не настроен: подключите бота и укажите чат руководства в настройках.",
 				});
 			}
-
-			return reply.send({
-				success: true,
-				delivered: true,
-				channel,
-				doctorFullName,
-				shiftDateLabel,
-				completedCount,
-				totalRevenueRub,
-				calculatedPayoutRub,
-				message: "Сводку смены сохранили в журнал.",
-			});
 		},
 	});
 }

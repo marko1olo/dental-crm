@@ -7,7 +7,7 @@
  * taking Z-report and releasing cashbox locks WITHOUT blocking next working day.
  */
 
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { kopecksToRub } from "@dental/shared";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/rls.js";
@@ -16,6 +16,7 @@ import {
 	cashBoxes,
 	cashBoxShifts,
 } from "../../db/schema.js";
+import { assertAccountingPeriodOpen } from "../../services/finance/accountingPeriodsService.js";
 import { reconcileSingleShift } from "../cashbox/cashboxShiftModules/shiftReconciliationEngine.js";
 import {
 	DEFAULT_CLINIC_TIME_ZONE,
@@ -80,6 +81,33 @@ export async function checkAndAutoCloseExpiredShifts(
 	const maxHours = options.maxHours ?? DEFAULT_MAX_SHIFT_HOURS;
 	const bufferMinutes = options.bufferMinutesAfterSchedule ?? DEFAULT_SHIFT_BUFFER_MINUTES;
 
+	// Also lock all boxes BEFORE shifts (global lock order: advisory -> cashBoxes -> cashBoxShifts)
+	const preOpenShifts = await tx
+		.select({ id: cashBoxShifts.id, cashBoxId: cashBoxShifts.cashBoxId })
+		.from(cashBoxShifts)
+		.where(
+			and(
+				eq(cashBoxShifts.organizationId, orgId),
+				eq(cashBoxShifts.status, "open"),
+			),
+		)
+		.orderBy(asc(cashBoxShifts.id));
+
+	if (preOpenShifts.length === 0) {
+		return { closedShifts: [], hasExpiredShifts: false };
+	}
+
+	const preBoxIds = [...new Set(preOpenShifts.map((s) => s.cashBoxId))].sort();
+	const boxes = preBoxIds.length > 0
+		? await tx
+				.select()
+				.from(cashBoxes)
+				.where(and(eq(cashBoxes.organizationId, orgId), inArray(cashBoxes.id, preBoxIds)))
+				.orderBy(asc(cashBoxes.id))
+				.for("update")
+		: [];
+	const boxMap = new Map(boxes.map((b) => [b.id, b]));
+
 	const openShifts = await tx
 		.select()
 		.from(cashBoxShifts)
@@ -99,16 +127,13 @@ export async function checkAndAutoCloseExpiredShifts(
 	const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 	const nowDateStr = formatShiftDateInTimeZone(now, zone);
 
-	const boxIds = [...new Set(openShifts.map((s) => s.cashBoxId))];
-	const boxes = boxIds.length > 0
-		? await tx
-				.select()
-				.from(cashBoxes)
-				.where(and(eq(cashBoxes.organizationId, orgId), inArray(cashBoxes.id, boxIds)))
-		: [];
-	const boxMap = new Map(boxes.map((b) => [b.id, b]));
-
 	const closedSummaries: AutoClosedShiftSummary[] = [];
+	const shiftsToClose: Array<{
+		shift: typeof cashBoxShifts.$inferSelect;
+		box: typeof cashBoxes.$inferSelect | undefined;
+		reason: AutoClosedShiftSummary["reason"];
+		closingBalKop: number;
+	}> = [];
 
 	for (const shift of openShifts) {
 		const openedAt = new Date(shift.openedAt);
@@ -125,7 +150,7 @@ export async function checkAndAutoCloseExpiredShifts(
 		// Condition 3: Schedule ended with buffer check
 		let isScheduleEnded = false;
 		if (!isPastMidnight && !isMaxDurationExceeded && elapsedHours >= 2) {
-			// Query latest appointment on the shift's calendar day in clinic timezone
+			// Query latest active appointment on the shift's calendar day in clinic timezone
 			const { dayStart: startOfDay, dayEnd: endOfDay } = resolveScheduleDateBounds(
 				shiftDateStr,
 				zone,
@@ -143,12 +168,20 @@ export async function checkAndAutoCloseExpiredShifts(
 						eq(appointments.organizationId, orgId),
 						gte(appointments.startsAt, startOfDay),
 						lte(appointments.startsAt, endOfDay),
+						sql`${appointments.status} NOT IN ('cancelled', 'no_show')`,
 					),
 				)
 				.orderBy(desc(appointments.endsAt))
 				.limit(20);
 
-			if (dayAppointments.length > 0) {
+			const hasActiveInTreatment = dayAppointments.some(
+				(appt) =>
+					appt.status === "in_treatment" &&
+					appt.endsAt &&
+					new Date(appt.endsAt).getTime() > now.getTime(),
+			);
+
+			if (dayAppointments.length > 0 && !hasActiveInTreatment) {
 				const latestAppointment = dayAppointments[0];
 				if (latestAppointment?.endsAt) {
 					const latestEndMs = new Date(latestAppointment.endsAt).getTime();
@@ -184,18 +217,45 @@ export async function checkAndAutoCloseExpiredShifts(
 			box?.balanceKopecks,
 			"cash_boxes.balance_kopecks",
 		);
+		shiftsToClose.push({ shift, box, reason, closingBalKop });
+	}
+
+	if (shiftsToClose.length === 0) {
+		return { closedShifts: [], hasExpiredShifts: false };
+	}
+
+	// Ensure accounting period is open before closing any expired shift
+	await assertAccountingPeriodOpen(tx, orgId, now);
+
+	// Two-pass close: reconcile ALL expired shifts BEFORE flipping any status to "closed"
+	const reconciledToClose: Array<{
+		shift: typeof cashBoxShifts.$inferSelect;
+		reason: AutoClosedShiftSummary["reason"];
+		closingBalKop: number;
+		reconciliationResult: Awaited<ReturnType<typeof reconcileSingleShift>>;
+	}> = [];
+	for (const entry of shiftsToClose) {
 		const reconciliationResult = await reconcileSingleShift(
 			tx,
 			orgId,
-			shift,
-			box,
+			entry.shift,
+			entry.box,
 			{
-				countedCashRub: box?.type === "main" ? undefined : kopecksToRub(closingBalKop),
+				countedCashRub:
+					entry.box?.type === "main" ? undefined : kopecksToRub(entry.closingBalKop),
 			},
-			shift.openedByUserId,
+			entry.shift.openedByUserId,
 			now,
 		);
+		reconciledToClose.push({
+			shift: entry.shift,
+			reason: entry.reason,
+			closingBalKop: entry.closingBalKop,
+			reconciliationResult,
+		});
+	}
 
+	for (const { shift, reason, closingBalKop, reconciliationResult } of reconciledToClose) {
 		const updatedZReportData = {
 			...reconciliationResult.zReportData,
 			autoClosedBySchedule: true,
@@ -203,8 +263,24 @@ export async function checkAndAutoCloseExpiredShifts(
 			autoClosedAt: now.toISOString(),
 		};
 
-		const incomeKop = BigInt(shift.incomeTotalKopecks ?? 0n);
-		const expenseKop = BigInt(shift.expenseTotalKopecks ?? 0n);
+		const grossShiftIncomeKop =
+			reconciliationResult.totalsKopecks.incomeCashKop +
+			reconciliationResult.totalsKopecks.incomeElectronicKop +
+			reconciliationResult.totalsKopecks.incomeSbpKop +
+			reconciliationResult.totalsKopecks.advanceOffsetKop +
+			reconciliationResult.totalsKopecks.insuranceTotalKop +
+			reconciliationResult.totalsKopecks.totalIntroductionsKop;
+		const existingIncomeKop = BigInt(shift.incomeTotalKopecks ?? 0n);
+		const incomeKop =
+			existingIncomeKop > grossShiftIncomeKop ? existingIncomeKop : grossShiftIncomeKop;
+
+		const combinedExpenseKop =
+			reconciliationResult.totalsKopecks.returnTotalKop +
+			reconciliationResult.totalsKopecks.operationalExpenseKop +
+			reconciliationResult.totalsKopecks.totalWithdrawalsKop;
+		const existingExpenseKop = BigInt(shift.expenseTotalKopecks ?? 0n);
+		const expenseKop =
+			existingExpenseKop > combinedExpenseKop ? existingExpenseKop : combinedExpenseKop;
 
 		await tx
 			.update(cashBoxShifts)
@@ -230,14 +306,14 @@ export async function checkAndAutoCloseExpiredShifts(
 			shiftId: shift.id,
 			cashBoxId: shift.cashBoxId,
 			shiftNumber: shift.shiftNumber,
-			openedAt,
+			openedAt: new Date(shift.openedAt),
 			closedAt: now,
 			reason,
 			zReportNumber: reconciliationResult.zReportNumber,
 		});
 	}
 
-	if (closedSummaries.length > 0) {
+	if (closedSummaries.length > 0 && !options.force) {
 		// Закрываем только реально истекшие приёмы (endsAt <= now), не затрагивая активные приёмы текущего часа
 		await tx
 			.update(appointments)

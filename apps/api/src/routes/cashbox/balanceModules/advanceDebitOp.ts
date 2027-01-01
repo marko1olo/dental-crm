@@ -6,7 +6,7 @@ import {
 	kopecksToNumericString,
 	kopecksToRubles,
 } from "@dental/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber, toSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import {
@@ -145,6 +145,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 				eq(advanceDepositTaggings.organizationId, organizationId),
 				eq(advanceDepositTaggings.patientId, patientId),
 				inArray(advanceDepositTaggings.allocationStatus, ["pinned", "unallocated"]),
+				ne(advanceDepositTaggings.taggedTargetType, "family_wallet_refund"),
 			),
 		)
 		.orderBy(asc(advanceDepositTaggings.id))

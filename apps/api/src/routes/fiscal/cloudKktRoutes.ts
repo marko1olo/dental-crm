@@ -681,34 +681,41 @@ export async function registerCloudKktRoutes(
 									const prevFiscal = isPlainRecord(payment.fiscalReceipt)
 										? payment.fiscalReceipt
 										: {};
-									const issuedAtStr = nextPrintedAt
-										? nextPrintedAt.toISOString()
-										: new Date().toISOString();
-									await tx
-										.update(payments)
-										.set({
-											fiscalReceiptNumber:
-												payment.fiscalReceiptNumber ??
-												event.fiscalDocumentNumber ??
-												null,
-											fiscalReceiptIssuedAt:
-												payment.fiscalReceiptIssuedAt ?? issuedAtStr,
-											fiscalReceipt: {
-												...prevFiscal,
-												fn: event.fnSerial,
-												fd: event.fiscalDocumentNumber,
-												fpd: event.fiscalSign,
-												provider: event.providerCode,
-												providerReceiptId: event.providerReceiptId,
-											},
-											updatedAt: new Date(),
-										})
-										.where(
-											and(
-												eq(payments.organizationId, organizationId),
-												eq(payments.id, payment.id),
-											),
-										);
+									const alreadyStampedSame =
+										prevFiscal.fd === event.fiscalDocumentNumber &&
+										prevFiscal.fpd === event.fiscalSign &&
+										prevFiscal.fn === event.fnSerial &&
+										Boolean(payment.fiscalReceiptNumber);
+									if (!alreadyStampedSame) {
+										const issuedAtStr = nextPrintedAt
+											? nextPrintedAt.toISOString()
+											: new Date().toISOString();
+										await tx
+											.update(payments)
+											.set({
+												fiscalReceiptNumber:
+													payment.fiscalReceiptNumber ??
+													event.fiscalDocumentNumber ??
+													null,
+												fiscalReceiptIssuedAt:
+													payment.fiscalReceiptIssuedAt ?? issuedAtStr,
+												fiscalReceipt: {
+													...prevFiscal,
+													fn: event.fnSerial,
+													fd: event.fiscalDocumentNumber,
+													fpd: event.fiscalSign,
+													provider: event.providerCode,
+													providerReceiptId: event.providerReceiptId,
+												},
+												updatedAt: new Date(),
+											})
+											.where(
+												and(
+													eq(payments.organizationId, organizationId),
+													eq(payments.id, payment.id),
+												),
+											);
+									}
 								}
 							}
 						});

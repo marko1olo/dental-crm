@@ -152,7 +152,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 							.where(
 								and(
 									eq(cashBoxShifts.organizationId, orgId),
-									eq(cashBoxShifts.status, "open"),
+									inArray(cashBoxShifts.status, ["open", "closing"]),
 									inArray(cashBoxShifts.cashBoxId, boxIds),
 								),
 							)

@@ -36,12 +36,18 @@ export async function validateAndLockDmsCoverage(
 		resolvedPatientId,
 	} = ctx;
 
+	const noteLower = (body.note ?? "").toLowerCase();
+	const hasNegatedUrgency =
+		/(?:^|[\s,.;:()\-])(?:не|без)\s+(?:экстрен|неотлож|острой\s+бол|urgent|emergency|overdraft)/i.test(
+			noteLower,
+		);
 	const isUrgentCarePayment = Boolean(
 		body.allowOverdraft ||
 			body.isUrgentCare ||
 			body.isEmergency ||
 			body.hasAcutePain ||
 			(body.note &&
+				!hasNegatedUrgency &&
 				/(острая боль|экстрен|неотлож|urgent|emergency|overdraft)/i.test(body.note)),
 	);
 

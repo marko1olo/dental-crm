@@ -49,12 +49,15 @@ export async function acquireLockAndResolvePatient(
 					eq(payments.clientMutationId, `${effectiveMutationId}:electronic`),
 					eq(payments.clientMutationId, `${effectiveMutationId}:cash`),
 					eq(payments.clientMutationId, `${effectiveMutationId}:deposit`),
+					eq(payments.clientMutationId, `${effectiveMutationId}:family_wallet`),
 					eq(payments.clientMutationId, `${effectiveMutationId}:bonus`),
 					eq(payments.clientMutationId, `${effectiveMutationId}:certificate`),
 					eq(payments.clientMutationId, `${effectiveMutationId}:dms`),
 				),
 			),
-		);
+		)
+		.orderBy(asc(payments.id))
+		.limit(20);
 
 	const existingPayment = matchedExistingPayments[0];
 	if (existingPayment) {
@@ -67,6 +70,7 @@ export async function acquireLockAndResolvePatient(
 						existingPayment.clientMutationId.endsWith(":electronic") ||
 						existingPayment.clientMutationId.endsWith(":cash") ||
 						existingPayment.clientMutationId.endsWith(":deposit") ||
+						existingPayment.clientMutationId.endsWith(":family_wallet") ||
 						existingPayment.clientMutationId.endsWith(":bonus") ||
 						existingPayment.clientMutationId.endsWith(":certificate") ||
 						existingPayment.clientMutationId.endsWith(":dms")),

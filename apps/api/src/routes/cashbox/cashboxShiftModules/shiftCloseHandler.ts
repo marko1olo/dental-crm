@@ -164,7 +164,80 @@ export async function handleCloseCashShift(
 			if (hasAnyClosing) {
 				return { kind: "in_progress" };
 			}
-			return { kind: "replay", shifts: existingByIdem };
+			const allClosed = existingByIdem.every((s) => s.status === "closed");
+			if (allClosed) {
+				return { kind: "replay", shifts: existingByIdem };
+			}
+			// Prior Phase 3 rolled back to "open" while keeping closeIdempotencyKey:
+			// resume Phase 2/3 (Phase 2 skips KKT closeShift if kktZReportPrinted / FD+FP persisted).
+			const resumableOpenShifts = existingByIdem.filter((s) => s.status === "open");
+			if (resumableOpenShifts.length > 0) {
+				await assertAccountingPeriodOpen(tx, orgId, new Date());
+				const resumeBoxIds = [...new Set(resumableOpenShifts.map((s) => s.cashBoxId))].sort();
+				if (resumeBoxIds.length > 0) {
+					await tx
+						.select({ id: cashBoxes.id })
+						.from(cashBoxes)
+						.where(and(eq(cashBoxes.organizationId, orgId), inArray(cashBoxes.id, resumeBoxIds)))
+						.orderBy(asc(cashBoxes.id))
+						.for("update");
+				}
+				const lockedResumeShifts = await tx
+					.select()
+					.from(cashBoxShifts)
+					.where(
+						and(
+							eq(cashBoxShifts.organizationId, orgId),
+							inArray(cashBoxShifts.id, resumableOpenShifts.map((s) => s.id)),
+							eq(cashBoxShifts.status, "open"),
+						),
+					)
+					.orderBy(asc(cashBoxShifts.id))
+					.for("update");
+				if (lockedResumeShifts.length === 0) {
+					return { kind: "in_progress" };
+				}
+				const resumeNow = new Date();
+				const resumeNowIso = resumeNow.toISOString();
+				const resumeUserId = await resolveEffectiveCashierUserId(
+					tx,
+					orgId,
+					requestedUserId,
+					currentUserId,
+				);
+				const resumeCashierFullName = await resolveEffectiveCashierFullName(
+					tx,
+					orgId,
+					inputData.cashierFullName || identity.fullName,
+				);
+				for (const s of lockedResumeShifts) {
+					const prevZ = s.zReportData;
+					const nextZ: ZReportDataPayload = isZReportDataPayload(prevZ)
+						? {
+								...prevZ,
+								closeIdempotencyKey: idempotencyKey,
+								closingStartedAt: resumeNowIso,
+							}
+						: buildInitialZReportStub(resumeNowIso, resumeCashierFullName || null, idempotencyKey);
+					await tx
+						.update(cashBoxShifts)
+						.set({
+							status: "closing",
+							zReportData: nextZ,
+							updatedAt: resumeNow,
+						})
+						.where(and(eq(cashBoxShifts.id, s.id), eq(cashBoxShifts.organizationId, orgId)));
+				}
+				const resumeTimeZone = await clinicTimeZone(orgId, tx);
+				return {
+					kind: "claimed",
+					effectiveUserId: resumeUserId,
+					claimedShiftIds: lockedResumeShifts.map((s) => s.id),
+					firstShiftNumber: lockedResumeShifts[0]?.shiftNumber ?? 1,
+					effectiveCashierFullName: resumeCashierFullName,
+					timeZone: resumeTimeZone,
+				};
+			}
 		}
 
 		const activeClosingShifts = await tx
@@ -331,6 +404,9 @@ export async function handleCloseCashShift(
 				),
 			);
 		return rows.some((r) => {
+			if (r.zReportData && typeof r.zReportData === "object" && Reflect.get(r.zReportData, "kktZReportPrinted") === true) {
+				return true;
+			}
 			const fd = readZReportStringField(r.zReportData, "fiscalDocNumber");
 			const fp = readZReportStringField(r.zReportData, "fiscalSign");
 			return Boolean(fd && fp);
@@ -489,13 +565,38 @@ export async function handleCloseCashShift(
 
 				reconciliationResult.zReportData.closeIdempotencyKey = idempotencyKey;
 
-				if (kktZResult?.success && kktZResult.fiscalDocumentNumber) {
-					reconciliationResult.fiscalDocNumber = kktZResult.fiscalDocumentNumber;
-					if (kktZResult.fiscalSign) reconciliationResult.fiscalSign = kktZResult.fiscalSign;
-					if (kktZResult.qrString) reconciliationResult.qrString = kktZResult.qrString;
-					reconciliationResult.zReportData.fiscalDocNumber = kktZResult.fiscalDocumentNumber;
-					if (kktZResult.fiscalSign) reconciliationResult.zReportData.fiscalSign = kktZResult.fiscalSign;
-					if (kktZResult.qrString) reconciliationResult.zReportData.qrString = kktZResult.qrString;
+				const prevZForPreserve = isZReportDataPayload(shift.zReportData)
+					? shift.zReportData
+					: null;
+				const persistedFd =
+					kktZResult?.success && kktZResult.fiscalDocumentNumber
+						? kktZResult.fiscalDocumentNumber
+						: prevZForPreserve?.fiscalDocNumber;
+				const persistedFp =
+					kktZResult?.success && kktZResult.fiscalSign
+						? kktZResult.fiscalSign
+						: prevZForPreserve?.fiscalSign;
+				const persistedQr =
+					kktZResult?.success && kktZResult.qrString
+						? kktZResult.qrString
+						: prevZForPreserve?.qrString;
+				if (persistedFd) {
+					reconciliationResult.fiscalDocNumber = persistedFd;
+					reconciliationResult.zReportData.fiscalDocNumber = persistedFd;
+				}
+				if (persistedFp) {
+					reconciliationResult.fiscalSign = persistedFp;
+					reconciliationResult.zReportData.fiscalSign = persistedFp;
+				}
+				if (persistedQr) {
+					reconciliationResult.qrString = persistedQr;
+					reconciliationResult.zReportData.qrString = persistedQr;
+				}
+				if (
+					(kktZResult?.success && persistedFd) ||
+					(shift.zReportData && typeof shift.zReportData === "object" && Reflect.get(shift.zReportData, "kktZReportPrinted") === true)
+				) {
+					Reflect.set(reconciliationResult.zReportData, "kktZReportPrinted", true);
 				}
 
 				if (!primaryResult || box?.type === "main") {
@@ -508,29 +609,31 @@ export async function handleCloseCashShift(
 					reconciliationResult.totalsKopecks.incomeSbpKop +
 					reconciliationResult.totalsKopecks.advanceOffsetKop +
 					reconciliationResult.totalsKopecks.insuranceTotalKop;
-				const incomeTotalKop =
-					grossShiftIncomeKop > 0n
-						? requireSafeKopecksNumber(
-								grossShiftIncomeKop,
-								"cash_box_shifts.income_total_kopecks",
-							)
-						: requireSafeKopecksNumber(
-								shift.incomeTotalKopecks,
-								"cash_box_shifts.income_total_kopecks",
-							);
+				const existingShiftIncomeKop = BigInt(shift.incomeTotalKopecks ?? 0n);
+				const computedShiftIncomeKop =
+					grossShiftIncomeKop + reconciliationResult.totalsKopecks.totalIntroductionsKop;
+				const effectiveIncomeKop =
+					existingShiftIncomeKop > computedShiftIncomeKop
+						? existingShiftIncomeKop
+						: computedShiftIncomeKop;
+				const incomeTotalKop = requireSafeKopecksNumber(
+					effectiveIncomeKop,
+					"cash_box_shifts.income_total_kopecks",
+				);
 				const combinedExpenseKop =
 					reconciliationResult.totalsKopecks.returnTotalKop +
 					reconciliationResult.totalsKopecks.operationalExpenseKop;
-				const expenseTotalKop =
-					combinedExpenseKop > 0n
-						? requireSafeKopecksNumber(
-								combinedExpenseKop,
-								"cash_box_shifts.expense_total_kopecks",
-							)
-						: requireSafeKopecksNumber(
-								shift.expenseTotalKopecks,
-								"cash_box_shifts.expense_total_kopecks",
-							);
+				const existingShiftExpenseKop = BigInt(shift.expenseTotalKopecks ?? 0n);
+				const computedShiftExpenseKop =
+					combinedExpenseKop + reconciliationResult.totalsKopecks.totalWithdrawalsKop;
+				const effectiveExpenseKop =
+					existingShiftExpenseKop > computedShiftExpenseKop
+						? existingShiftExpenseKop
+						: computedShiftExpenseKop;
+				const expenseTotalKop = requireSafeKopecksNumber(
+					effectiveExpenseKop,
+					"cash_box_shifts.expense_total_kopecks",
+				);
 
 				const [updatedShift] = await tx
 					.update(cashBoxShifts)
@@ -613,7 +716,7 @@ export async function handleCloseCashShift(
 			try {
 				await withTenantWriteCtx(orgId, async (tx) => {
 					const hasKktDoc = Boolean(
-						kktZResult?.fiscalDocNumber && kktZResult?.fiscalSign,
+						kktZResult?.fiscalDocumentNumber && kktZResult?.fiscalSign,
 					);
 					await tx
 						.update(cashBoxShifts)
@@ -621,7 +724,7 @@ export async function handleCloseCashShift(
 							status: "open",
 							...(hasKktDoc && kktZResult
 								? {
-										zReportData: sql`jsonb_set(jsonb_set(jsonb_set(coalesce(${cashBoxShifts.zReportData}, '{}'::jsonb), '{kktZReportPrinted}', 'true'::jsonb), '{fiscalDocNumber}', to_jsonb(${String(kktZResult.fiscalDocNumber)}::text)), '{fiscalSign}', to_jsonb(${String(kktZResult.fiscalSign)}::text))`,
+										zReportData: sql`jsonb_set(jsonb_set(jsonb_set(coalesce(${cashBoxShifts.zReportData}, '{}'::jsonb), '{kktZReportPrinted}', 'true'::jsonb), '{fiscalDocNumber}', to_jsonb(${String(kktZResult.fiscalDocumentNumber)}::text)), '{fiscalSign}', to_jsonb(${String(kktZResult.fiscalSign)}::text))`,
 									}
 								: {}),
 							updatedAt: new Date(),
