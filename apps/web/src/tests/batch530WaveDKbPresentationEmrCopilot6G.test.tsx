@@ -94,7 +94,15 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 				`KB hub must not leak banned term: ${banned}`,
 			);
 		}
-		assert.ok(visibleText.includes("с пояснениями на экранах"));
+		assert.ok(visibleText.includes("Пошаговые инструкции со схемами экранов"));
+		assert.ok(visibleText.includes("Ресепшен"));
+		assert.ok(visibleText.includes("Заявки и маркетинг"));
+		assert.equal(visibleText.includes("Лиды и маркетинг"), false);
+		assert.equal(hubHtml.includes('data-testid="kb-mobile-more-menu"'), false);
+		const footerStart = hubHtml.indexOf("modal-footer");
+		const footerSlice = footerStart >= 0 ? hubHtml.slice(footerStart) : "";
+		assert.ok(footerSlice.length > 0, "Expected KB modal-footer");
+		assert.equal(footerSlice.includes("<kbd"), false, "KB modal footer must drop redundant Esc kbd badge");
 		assert.ok(visibleText.includes("Показать подсказки"));
 		assert.ok(visibleText.includes("Открыть тренажёр"));
 		assert.ok(hubHtml.includes('aria-label="Отметить пройденным"'));
@@ -149,6 +157,10 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.ok(emptyHtml.includes("Снимков для показа пока нет"));
 		assert.equal(emptyHtml.includes("Фотографий для показа ещё нет"), false);
 		assert.ok(emptyHtml.includes("Подойдут файлы с компьютера или съёмка с камеры телефона."));
+		assert.equal(emptyHtml.includes("hidden sm:flex h-72"), false, "Both empty presentation slots must show on mobile");
+		assert.ok(emptyHtml.includes("grid grid-cols-2"));
+		assert.ok(emptyHtml.includes("max-w-[660px]"));
+		assert.ok(emptyHtml.includes("После лечения"));
 		assert.ok(
 			emptyHtml.includes(
 				"Добавьте кадры «до» и «после» в фотопротокол — они сразу появятся здесь для сравнения.",
@@ -318,6 +330,9 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.ok(modeToggleIdx > telemetryIdx, "Mode toggle must render inside telemetry bar");
 		assert.ok(tabsWrapIdx > modeToggleIdx, "Mode toggle must live above the single tabs row");
 
+		assert.ok(html.includes("pt-2.5 pb-1"), "Mobile drag handle must have generous top spacing");
+		assert.ok(html.includes("max-md:pb-[max(20px,"), "Mobile composer must reserve space above Home Bar");
+		assert.ok(html.includes("copilot-tabs-segmented"));
 		const historyBtnTag =
 			findButtonTags(html).find((tag) => tag.includes('data-testid="copilot-history-trigger"')) ?? "";
 		assert.ok(historyBtnTag.length > 0);

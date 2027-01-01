@@ -154,10 +154,10 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 					>
 						<div
 							aria-hidden="true"
-							className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 w-full mt-2 md:mt-0"
+							className="grid grid-cols-2 gap-3 sm:gap-5 w-full mt-1 md:mt-0"
 						>
 							<div
-								className="h-44 sm:h-72 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 p-6"
+								className="h-44 sm:h-72 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 p-4 sm:p-6"
 								style={{
 									backgroundColor: state.colors.cardBg,
 									borderColor: state.colors.frameBorder,
@@ -169,7 +169,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 								</span>
 							</div>
 							<div
-								className="hidden sm:flex h-72 rounded-2xl border-2 border-dashed flex-col items-center justify-center gap-2 p-6"
+								className="h-44 sm:h-72 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 p-4 sm:p-6"
 								style={{
 									backgroundColor: state.colors.cardBg,
 									borderColor: state.colors.frameBorder,
@@ -183,7 +183,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 						</div>
 
 						<div
-							className="flex flex-col items-center text-center gap-3 p-5 sm:p-6 rounded-2xl border w-full max-w-[600px] mx-auto shadow-xs mt-auto md:mt-0 mb-[max(8px,env(safe-area-inset-bottom))] md:mb-0"
+							className="flex flex-col items-center text-center gap-3 p-5 sm:p-6 rounded-2xl border w-full max-w-[660px] mx-auto shadow-xs mt-auto md:mt-0 mb-[max(8px,env(safe-area-inset-bottom))] md:mb-0"
 							style={{
 								backgroundColor: state.colors.cardBg,
 								borderColor: state.colors.frameBorder,

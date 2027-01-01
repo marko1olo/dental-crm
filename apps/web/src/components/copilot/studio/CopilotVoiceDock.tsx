@@ -181,7 +181,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
       <div
         className={[
           "copilot-bottom-composer px-3 sm:px-5 pt-2 pb-5",
-          "max-md:pb-[calc(16px+env(safe-area-inset-bottom,0px))]",
+          "max-md:pb-[max(20px,calc(16px+env(safe-area-inset-bottom,0px)))]",
           "border-t border-[var(--line)] bg-[var(--paper)] shrink-0 space-y-1.5",
         ].join(" ")}
       >

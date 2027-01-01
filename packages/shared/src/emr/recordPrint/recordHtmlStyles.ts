@@ -34,7 +34,7 @@ export function getMedicalRecordPrintStyles(fontSizePt = 8.5): string {
     .clinic-info { width: 58%; font-family: "PT Astra Sans", Arial, sans-serif; font-size: 9pt; line-height: 1.35; color: #334155; }
     .clinic-title { font-weight: 800; font-size: 10.5pt; color: #0f172a; margin-bottom: 2px; }
     .doc-requisites { width: 40%; text-align: right; font-family: "PT Astra Sans", Arial, sans-serif; font-size: 9pt; line-height: 1.35; color: #334155; }
-    .form-badge { display: inline-block; font-weight: 700; font-size: 9pt; color: #0f172a; border: 1pt solid #0f172a; padding: 2pt 6pt; margin-bottom: 3pt; background: #f8fafc; }
+    .form-badge { display: inline-block; font-weight: 600; font-size: 8.5pt; color: #475569; margin-bottom: 2pt; }
     .doc-title-block { text-align: center; margin: 8px 0; }
     .doc-main-title { font-family: "PT Astra Sans", Arial, sans-serif; font-size: 11.5pt; font-weight: 800; color: #0f172a !important; margin: 0; line-height: 1.3; }
     .doc-sub-title { font-size: 9pt; margin: 4px 0 0 0; font-style: italic; color: #475569; line-height: 1.35; }
@@ -90,7 +90,7 @@ export function getMedicalRecordPrintStyles(fontSizePt = 8.5): string {
       table.data-table tr:nth-child(even) td, table.data-table-dense tr:nth-child(even) td { background: transparent !important; }
       .header-grid { border-bottom-color: #000 !important; }
       .sig-line { border-bottom-color: #000 !important; }
-      .form-badge { border-color: #000 !important; color: #000 !important; background: #fff !important; }
+      .form-badge { color: #000 !important; background: transparent !important; border: none !important; }
       .soap-diary-card { border-color: #000 !important; background: #fff !important; page-break-inside: avoid !important; break-inside: avoid !important; }
       .signature-row, .sig-box, .ukep-stamp-card, .stamp-seal { page-break-inside: avoid !important; break-inside: avoid !important; }
     }

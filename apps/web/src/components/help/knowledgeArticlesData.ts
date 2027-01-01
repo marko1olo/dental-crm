@@ -60,7 +60,7 @@ export const KNOWLEDGE_ROLE_FILTERS: readonly {
 }[] = [
 	{ value: "all", label: "Все", shortLabel: "Все" },
 	{ value: "doctor", label: "Врач", shortLabel: "Врач" },
-	{ value: "admin", label: "Администратор", shortLabel: "Админ" },
+	{ value: "admin", label: "Администратор", shortLabel: "Ресепшен" },
 	{ value: "assistant", label: "Ассистент", shortLabel: "Ассистент" },
 	{ value: "owner", label: "Руководитель", shortLabel: "Владелец" },
 ];
@@ -752,7 +752,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		roleLabels: ["Администратор", "Руководитель"],
 		readTimeLabel: "2 мин",
 		title: "Лиды, воронка обращений и маркетинг",
-		shortTitle: "Лиды и маркетинг",
+		shortTitle: "Заявки и маркетинг",
 		navSummary: "Заявки, источники и повторные визиты",
 		summary:
 			"Собирает входящие обращения с сайта, звонков и мессенджеров в одну воронку, привязывает каждую запись к источнику и помогает звать пациентов на повторный осмотр только при активном согласии.",

@@ -24,7 +24,6 @@ import {
 	Keyboard,
 	Megaphone,
 	Monitor,
-	MoreHorizontal,
 	Network,
 	PlayCircle,
 	Printer,
@@ -49,7 +48,6 @@ import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
 import {
 	DenteButton,
-	DenteDropdownMenu,
 	DenteEmptyState,
 	DenteInput,
 	DenteSegmented,
@@ -258,7 +256,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			onClose={onClose}
 			title="Обучение и База знаний DENTE"
 			mobileTitle="База знаний"
-			subtitle="Пошаговые разборы с пояснениями на экранах и схемами"
+			subtitle="Пошаговые инструкции со схемами экранов"
 			hideSubtitleOnMobile
 			inlineMobileHeaderActions
 			fillBody
@@ -318,44 +316,6 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							data-testid="kb-print-btn"
 						/>
 					</div>
-					<div className="sm:hidden">
-						<DenteDropdownMenu
-							title="Действия"
-							testId="kb-mobile-more-menu"
-							trigger={
-								<DenteButton
-									type="button"
-									variant="ghost"
-									size="sm"
-									leftIcon={<MoreHorizontal className="w-5 h-5 shrink-0" />}
-									aria-label="Ещё действия"
-									title="Ещё действия"
-									className="w-11 h-11 min-w-[44px] min-h-[44px]"
-									data-testid="kb-mobile-more-btn"
-								/>
-							}
-							items={[
-								{
-									id: "overview",
-									label: "Обзор программы",
-									icon: <PlayCircle className="w-4 h-4" />,
-									onSelect: handleOpenOverviewSlideshow,
-								},
-								{
-									id: "shortcuts",
-									label: "Клавиши",
-									icon: <Keyboard className="w-4 h-4" />,
-									onSelect: handleOpenShortcutsOverlay,
-								},
-								{
-									id: "print",
-									label: "Распечатать инструкцию",
-									icon: <Printer className="w-4 h-4" />,
-									onSelect: handlePrint,
-								},
-							]}
-						/>
-					</div>
 				</div>
 			}
 			footer={
@@ -386,9 +346,6 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						>
 							Открыть тренажёр
 						</DenteButton>
-						<kbd className="hidden sm:inline-block px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
-							Esc
-						</kbd>
 					</div>
 				</div>
 			}
@@ -402,10 +359,10 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							: mobileView === "detail"
 								? "hidden sm:flex"
 								: "flex sm:flex"
-					} w-full sm:w-[320px] md:w-[348px] border-r border-[var(--line)] bg-[var(--paper-soft)]/55 flex-col shrink-0 min-h-0 h-full overflow-hidden`}
+					} w-full sm:w-[348px] md:w-[388px] border-r border-[var(--line)] bg-[var(--paper-soft)]/55 flex-col shrink-0 min-h-0 h-full overflow-hidden`}
 					data-testid="kb-sidebar"
 				>
-					<div className="p-2.5 sm:p-3 border-b border-[var(--line)] space-y-2 shrink-0 bg-[var(--paper)]">
+					<div className="p-2 sm:p-2.5 border-b border-[var(--line)] space-y-2 shrink-0 bg-[var(--paper)]">
 						<DenteInput
 							ref={searchInputRef}
 							type="text"
@@ -424,12 +381,12 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							onChange={setSelectedRole}
 							size="sm"
 							ariaLabel="Фильтр статей по роли"
-							className="w-full"
+							className="w-full [&_[role=tab]]:px-2 [&_[role=tab]]:text-[11px]"
 						/>
 					</div>
 
 					<div className="relative flex-1 min-h-0 flex flex-col">
-					<div className="flex-1 overflow-y-auto px-2 py-2 pb-10 space-y-4 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto px-2 py-2 pb-6 space-y-3 min-h-0 overscroll-contain">
 						{filteredArticles.length === 0 ? (
 							<DenteEmptyState
 								icon={<HelpCircle className="w-6 h-6" />}
@@ -461,11 +418,11 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 									});
 								}
 								return renderedGroups.map((group) => (
-									<div key={group.id} className="space-y-2" data-testid={`kb-sidebar-group-${group.id}`}>
-										<div className="px-2.5 text-[11px] font-semibold text-[var(--ink-muted)] tracking-wide">
+									<div key={group.id} className="space-y-1.5" data-testid={`kb-sidebar-group-${group.id}`}>
+										<div className="px-2.5 text-[11px] font-semibold text-[var(--ink-muted)] tracking-wide leading-4">
 											{group.label}
 										</div>
-										<div className="space-y-2">
+										<div className="space-y-1">
 											{group.items.map((article) => {
 												const isActive = activeArticle.id === article.id;
 												const Icon = getArticleIcon(article.id);
@@ -481,7 +438,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 															setActiveArticleId(article.id);
 															setMobileView("detail");
 														}}
-														className={`justify-start px-2.5 py-2 min-h-[46px] rounded-xl transition-colors ${
+														className={`justify-start px-2.5 py-1.5 min-h-[44px] sm:min-h-[42px] rounded-xl transition-colors ${
 															isActive
 																? "bg-[var(--teal-soft)]/55 text-[var(--ink)]"
 																: "hover:bg-[var(--paper-soft)]"
@@ -528,7 +485,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					</div>
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--paper-soft)] via-[var(--paper-soft)]/80 to-transparent"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[var(--paper-soft)]/70 to-transparent"
 					/>
 					</div>
 				</aside>
@@ -539,7 +496,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						mobileView === "list" ? "hidden" : "flex"
 					} sm:flex relative flex-1 flex-col min-w-0 overflow-hidden bg-[var(--paper)]`}
 				>
-					<div className="flex-1 overflow-y-auto px-1 py-1 pb-6 sm:px-5 sm:py-3 sm:pb-8 space-y-4 sm:space-y-5 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto px-2 py-2 pb-8 sm:px-5 sm:py-3 sm:pb-8 space-y-4 min-h-0 overscroll-contain">
 						{activeArticle.id === "quick_start" ? (
 							<RoleOnboardingPanel
 								role={currentRole}
@@ -591,7 +548,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					</div>
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--paper)] via-[var(--paper)]/80 to-transparent"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[var(--paper)]/70 to-transparent"
 					/>
 				</main>
 			</div>

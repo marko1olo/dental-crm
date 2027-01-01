@@ -68,7 +68,7 @@
   background-color: #ffffff !important; color: #0f172a !important;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-a4-sheet :is(th, .section-title, .form-badge) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-a4-sheet :is(th, .section-title) {
   background: #f1f5f9 !important; background-color: #f1f5f9 !important; color: #0f172a !important;
 }
 

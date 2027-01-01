@@ -238,7 +238,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 								data-completed={isDone ? "true" : "false"}
 								className={[
 									compactCards
-										? "rounded-xl p-2.5 flex flex-col justify-between gap-2 min-w-0 transition-colors"
+										? "rounded-xl p-2 flex flex-col justify-between gap-1.5 min-w-0 transition-colors"
 										: "rounded-xl p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors",
 									isDone
 										? "bg-[var(--ok-bg)]/45 border border-[var(--ok-border)]"

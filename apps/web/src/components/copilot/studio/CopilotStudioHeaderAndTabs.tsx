@@ -171,7 +171,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
   return (
     <>
-      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-1 pb-0.5 shrink-0">
+      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-2.5 pb-1 shrink-0">
         <div className="copilot-studio-drag-handle w-9 h-1 touch-none rounded-full bg-[var(--line)]" />
       </div>
 
@@ -412,7 +412,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
               onChange={setActiveTab}
               fullWidth
               ariaLabel="Вкладки кабинета ассистента ДЕНТА"
-              className="copilot-tabs-segmented p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-strong,var(--line))]"
+              className="copilot-tabs-segmented p-1 bg-[var(--surface-l2,var(--paper-soft))] rounded-xl border border-[var(--line)]"
             />
           </div>
         </>

@@ -66,7 +66,7 @@
 @layer components {
   .copilot-studio-drag-handle-wrap {
     justify-content: center;
-    padding-top: 4px; padding-bottom: 2px; touch-action: none;
+    padding-top: 10px; padding-bottom: 4px; touch-action: none;
   }
 }
 .copilot-studio-drag-handle {
@@ -173,8 +173,12 @@
   padding: 4px;
   gap: 4px;
   border-radius: 12px;
-  background-color: var(--paper-soft, #f4f7f6);
-  border: 1px solid var(--line-strong, var(--line, rgba(15, 118, 110, 0.2)));
+  background-color: var(--surface-l2, var(--paper-soft));
+  border: 1px solid var(--line);
+}
+:root:not([data-theme="dark"]):not([data-theme="night"]):not([data-theme="oled"]):not([data-theme="ocean"]):not([data-theme="emerald"]):not([data-theme="cyber_xray"]):not(.dark) .copilot-tabs-segmented .dente-segmented-pill {
+  background-color: var(--paper);
+  box-shadow: 0 1px 3px rgba(15, 30, 27, 0.14), 0 0 0 1px var(--line);
 }
 
 /* Баннер записи голоса */
@@ -254,7 +258,7 @@
 }
 @media (max-width: 767.98px) {
   .copilot-bottom-composer {
-    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(20px, calc(16px + env(safe-area-inset-bottom, 0px)));
   }
 }
 
