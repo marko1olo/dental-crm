@@ -4,7 +4,7 @@ import { Headphones, PhoneCall, PhoneIncoming, PhoneOff } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
 import { useTranslation } from "../../../i18n";
 import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
-import { formatDurationTimer, useTelephonyStore, type IncomingCallPayload } from "../../../store/telephonyStore";
+import { formatDurationTimer, isTelephonyAtsConnected, useTelephonyStore, type IncomingCallPayload } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
 import { TelephonySoftphonePopover } from "./TelephonySoftphonePopover";
 
@@ -47,6 +47,12 @@ export function TelephonyHeaderCapsule({
 		typeof window === "undefined"
 			? useTelephonyStore.getState().agentState
 			: storeAgentState;
+	const storeSipStatus = useTelephonyStore((s) => s.sipStatus);
+	const sipStatus =
+		typeof window === "undefined"
+			? useTelephonyStore.getState().sipStatus
+			: storeSipStatus;
+	const isAtsConnected = isTelephonyAtsConnected(sipStatus);
 	const activeLineId = useTelephonyStore((s) => s.activeLineId);
 	const answerCall = useTelephonyStore((s) => s.answerCall);
 	const rejectCall = useTelephonyStore((s) => s.rejectCall);
@@ -136,17 +142,35 @@ export function TelephonyHeaderCapsule({
 
 	const dotClass = activeCall
 		? isRinging
-			? "bg-[var(--ok-fg)]"
+			? isAtsConnected
+				? "bg-[var(--ok-fg)]"
+				: "bg-[var(--muted)] opacity-60"
 			: "bg-[var(--primary-text)]"
-		: agentState === "online"
-			? "bg-[var(--ok-fg)]"
-			: agentState === "dnd"
-				? "bg-[var(--bad-fg)]"
-				: "bg-[var(--warn-fg)]";
+		: !isAtsConnected
+			? "bg-[var(--muted)] opacity-60"
+			: agentState === "online"
+				? "bg-[var(--ok-fg)]"
+				: agentState === "dnd"
+					? "bg-[var(--bad-fg)]"
+					: "bg-[var(--warn-fg)]";
 
 	const buttonStyle = activeCall
-		? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-fg)] font-medium shadow-xs"
+		? isAtsConnected
+			? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-fg)] font-medium shadow-xs"
+			: "border-[var(--line-strong)] bg-[var(--paper-soft)] text-[var(--ink)] font-medium shadow-xs"
 		: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]";
+
+	const idleLabel = !isAtsConnected
+		? t("nav.topbarPhoneLabel")
+		: agentState === "online"
+			? t("nav.topbarPhoneLabel")
+			: agentState === "dnd"
+				? t("nav.ccAgentBusy")
+				: t("nav.ccAgentPause");
+
+	const idleTitle = isAtsConnected
+		? t("nav.topbarPhoneOnlineTitle")
+		: "АТС не подключена";
 
 	return (
 		<div className="relative inline-flex items-center rounded-lg bg-[var(--paper)]" ref={capsuleRef}>
@@ -154,8 +178,9 @@ export function TelephonyHeaderCapsule({
 				id={id}
 				data-testid="topbar-chairside-telephony-btn"
 				data-telephony-header-capsule="true"
+				data-ats-connected={isAtsConnected ? "true" : "false"}
 				className={`hidden md:inline-flex h-8 min-h-[32px] ${shouldShowActionButtons || isAnswered ? "pe-1.5" : "pe-0"} ps-0 rounded-lg items-center gap-1.5 text-xs transition-all border select-none ${buttonStyle} ${className || ""}`}
-				title={activeCall ? t("nav.topbarPhoneActiveTitle", { caller: activeCall.patientName || activeCall.phone }) : t("nav.topbarPhoneOnlineTitle")}
+				title={activeCall ? t("nav.topbarPhoneActiveTitle", { caller: activeCall.patientName || activeCall.phone }) : idleTitle}
 			>
 				<DenteButton
 					variant="ghost"
@@ -167,7 +192,7 @@ export function TelephonyHeaderCapsule({
 					aria-label={
 						activeCall
 							? t("nav.topbarPhoneActiveTitle", { caller: activeCall.patientName || activeCall.phone })
-							: t("nav.topbarPhoneOnlineTitle")
+							: idleTitle
 					}
 					leftIcon={
 						<span className="inline-flex items-center gap-1.5 shrink-0">
@@ -198,7 +223,7 @@ export function TelephonyHeaderCapsule({
 							? isAnswered
 								? `${activeCall.patientName ? `${activeCall.patientName} (${formatDurationTimer(durationSeconds)})` : formatDurationTimer(durationSeconds)}`
 								: activeCall.patientName || activeCall.phone || t("nav.topbarPhoneIncomingFallback")
-							: agentState === "online" ? t("nav.topbarPhoneLabel") : agentState === "dnd" ? t("nav.ccAgentBusy") : t("nav.ccAgentPause")}
+							: idleLabel}
 					</span>
 				</DenteButton>
 

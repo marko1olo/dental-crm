@@ -362,7 +362,11 @@ describe("Batch 403 — Telephony/Lab semantic tails & 2FP header removals (6G)"
 			useAppStore.setState({ selectedWorkspaceRole: "administrator", currentView: "schedule" });
 			if (typeof window !== "undefined") window.location.hash = "";
 
-			useTelephonyStore.setState({ activeCall: null, agentState: "online" });
+			useTelephonyStore.setState({
+				activeCall: null,
+				agentState: "online",
+				sipStatus: { localPbxOnline: true, cloudWebhookActive: false },
+			});
 			const onlineHtml = renderToStaticMarkup(React.createElement(TelephonyHeaderCapsule));
 			assert.ok(onlineHtml.includes("bg-[var(--paper)]"));
 			assert.ok(onlineHtml.includes("bg-[var(--ok-fg)]"));
@@ -411,7 +415,7 @@ describe("Batch 403 — Telephony/Lab semantic tails & 2FP header removals (6G)"
 			assert.equal(renderToStaticMarkup(React.createElement(TelephonyHeaderCapsule)), "");
 		} finally {
 			useAppStore.setState({ selectedWorkspaceRole: prevRole, currentView: prevView });
-			useTelephonyStore.setState({ activeCall: null, agentState: "online" });
+			useTelephonyStore.setState({ activeCall: null, agentState: "online", sipStatus: null });
 			if (typeof window !== "undefined") window.location.hash = prevHash;
 		}
 	});

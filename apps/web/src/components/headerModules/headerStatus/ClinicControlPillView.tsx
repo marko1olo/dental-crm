@@ -66,7 +66,9 @@ export function ClinicControlPillView({
 									? "dnt-pill-dot--online"
 									: agentState === "dnd"
 										? "dnt-pill-dot--busy"
-										: "dnt-pill-dot--pause"
+										: agentState === "pause"
+											? "dnt-pill-dot--pause"
+											: "dnt-pill-dot--offline"
 							}`}
 						/>
 						<span className="hidden 2xl:inline text-[10px] opacity-90">{agentStateLabel}</span>

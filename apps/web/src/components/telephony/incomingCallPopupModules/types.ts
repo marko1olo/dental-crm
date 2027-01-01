@@ -13,6 +13,8 @@ export interface IncomingCallPopupController extends IncomingCallDataResult {
 	secondaryLine: TelephonyLineSlot;
 	isMuted: boolean;
 	isDndActive: boolean;
+	/** Real PBX/cloud-webhook connectivity (localPbxOnline || cloudWebhookActive === true). */
+	isAtsConnected?: boolean | undefined;
 	/** Fastify realtime WebSocket connection state (NOT PBX connectivity). */
 	isRealtimeWsConnected?: boolean | undefined;
 	/** @deprecated Alias for isRealtimeWsConnected (Fastify WS only, NOT PBX connectivity). */

@@ -127,20 +127,36 @@ describe("Telephony Quiet UI Dynamic Island & Header/Footer Render Contracts", (
 	});
 
 	it("3. IncomingCallHeaderBar and IncomingCallActionFooter enforce clean header actions and single primary footer CTA", () => {
+		const headerOfflineHtml = renderToStaticMarkup(
+			React.createElement(IncomingCallHeaderBar, {
+				ctrl: buildCtrl({ isPopupExpanded: true, isRealtimeWsConnected: true, isAtsConnected: false }),
+			}),
+		);
+		assert.ok(headerOfflineHtml.includes('data-testid="badge-header-answer-btn"'));
+		assert.ok(headerOfflineHtml.includes('data-testid="badge-collapse-btn"'));
+		assert.ok(headerOfflineHtml.includes("АТС не подключена"));
+		assert.equal(headerOfflineHtml.includes("bg-emerald-500"), false);
+		assert.equal(headerOfflineHtml.includes("bg-[var(--ok-fg)]"), false);
+		assert.equal(headerOfflineHtml.includes("animate-ping"), false);
+		assert.equal(headerOfflineHtml.includes("animate-pulse"), false);
+
 		const headerHtml = renderToStaticMarkup(
-			React.createElement(IncomingCallHeaderBar, { ctrl: buildCtrl({ isPopupExpanded: true, isRealtimeWsConnected: true }) }),
+			React.createElement(IncomingCallHeaderBar, {
+				ctrl: buildCtrl({ isPopupExpanded: true, isRealtimeWsConnected: true, isAtsConnected: true }),
+			}),
 		);
 		assert.ok(headerHtml.includes('data-testid="badge-header-answer-btn"'));
 		assert.ok(headerHtml.includes('data-testid="badge-collapse-btn"'));
 		assert.ok(headerHtml.includes("Канал уведомлений о звонках активен"));
 		assert.equal(headerHtml.includes("Телефония клиники подключена"), false);
-		assert.equal(headerHtml.includes("АТС подключена"), false);
+		assert.equal(headerHtml.includes("bg-emerald-500"), false);
 
 		const unknownProviderHtml = renderToStaticMarkup(
 			React.createElement(IncomingCallHeaderBar, {
 				ctrl: buildCtrl({
 					isPopupExpanded: true,
 					isRealtimeWsConnected: false,
+					isAtsConnected: false,
 					activeCall: {
 						callId: "quiet-call-unknown",
 						direction: "inbound",
@@ -153,7 +169,7 @@ describe("Telephony Quiet UI Dynamic Island & Header/Footer Render Contracts", (
 				}),
 			}),
 		);
-		assert.ok(unknownProviderHtml.includes("Подключение к уведомлениям о звонках"));
+		assert.ok(unknownProviderHtml.includes("АТС не подключена"));
 		assert.equal(unknownProviderHtml.includes(">Unknown<"), false);
 		assert.ok(unknownProviderHtml.includes(">АТС<"));
 

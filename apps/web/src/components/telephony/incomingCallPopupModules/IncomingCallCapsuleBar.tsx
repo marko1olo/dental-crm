@@ -8,10 +8,12 @@ import type { IncomingCallHeaderBarProps } from "./types";
 export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): React.JSX.Element {
 	const {
 		isCallAnswered, isCallEnded, elapsedSeconds, callerName, formattedPhone,
+		isAtsConnected,
 		secondaryLine, handleSwitchAndAnswerSecondaryLine, handleResumeSecondaryLine,
 		handleAnswerCall, handleReject, handleEndCall, dismissCall, closeCallDrawer, setIsExpanded,
 		lastVisitSummary, isKnownPatient, handleToggleCardDrawer, handleQuickBook,
 	} = ctrl;
+	const atsConnected = isAtsConnected === true;
 
 	const hasAcutePain = Boolean(ctrl.acutePainAlerts?.length) || Boolean(ctrl.currentCall?.acutePain);
 	const lastVisitDateVal = lastVisitSummary?.formattedLastVisit || lastVisitSummary?.lastVisitDate;
@@ -26,9 +28,13 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 			data-testid="incoming-call-capsule"
 		>
 			<div className="flex items-center gap-1.5 min-w-0 shrink-0">
-				<span className="relative flex h-2.5 w-2.5 ml-0.5 shrink-0">
-					<span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isCallAnswered ? "bg-[var(--primary)]" : "bg-emerald-400"}`} />
-					<span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isCallAnswered ? "bg-[var(--primary)]" : "bg-emerald-500"}`} />
+				<span
+					className="relative flex h-2.5 w-2.5 ml-0.5 shrink-0"
+					data-testid="capsule-ats-status-dot"
+					data-ats-connected={atsConnected ? "true" : "false"}
+					title={atsConnected ? (isCallAnswered ? "Идёт разговор" : "АТС подключена") : "АТС не подключена"}
+				>
+					<span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isCallAnswered ? "bg-[var(--primary)]" : atsConnected ? "bg-[var(--ok-fg)]" : "bg-[var(--muted)] opacity-60"}`} />
 				</span>
 				<div className="flex items-center gap-1 min-w-0 shrink-0">
 					<span className="text-xs font-black text-[var(--ink)] truncate max-w-[110px] sm:max-w-[200px] whitespace-nowrap" title={callerName}>
@@ -64,7 +70,7 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 				{!isCallAnswered ? (
 					<>
 						<DenteButton variant="primary" size="sm" type="button" onClick={handleAnswerCall} className="px-2 sm:px-3 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold" title="Принять вызов" data-testid="capsule-answer-call-btn">
-							<PhoneCall size={12} className="animate-pulse" /><span>Принять</span>
+							<PhoneCall size={12} /><span>Принять</span>
 						</DenteButton>
 						<DenteButton variant="destructive" size="sm" type="button" onClick={handleReject} className="px-2 sm:px-2.5 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold" title="Сбросить вызов" data-testid="capsule-reject-call-btn">
 							<PhoneOff size={12} /><span className="hidden sm:inline">Сброс</span>

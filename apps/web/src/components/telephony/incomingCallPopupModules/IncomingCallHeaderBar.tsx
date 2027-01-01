@@ -24,14 +24,19 @@ function formatProviderBadge(provider?: string): string {
 }
 
 export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): React.JSX.Element {
-	const { activeCall, isCallAnswered, isCallEnded, providerLabel, isConnected, isRealtimeWsConnected, elapsedSeconds, handleAnswerCall, handleReject, handleEndCall, dismissCall, setIsExpanded } = ctrl;
+	const { activeCall, isCallAnswered, isCallEnded, providerLabel, isAtsConnected, isConnected, isRealtimeWsConnected, elapsedSeconds, handleAnswerCall, handleReject, handleEndCall, dismissCall, setIsExpanded } = ctrl;
+	const atsConnected = isAtsConnected === true;
 	const wsConnected = isRealtimeWsConnected ?? isConnected;
 	return (
 		<div className="flex items-center justify-between gap-1.5 h-9 min-h-[36px] pb-1 border-b border-[var(--line,#e2e8f0)]">
 			<div className="flex items-center gap-1.5 min-w-0">
-				<span className="relative flex h-2.5 w-2.5 shrink-0" title={isCallEnded ? "Звонок завершён" : isCallAnswered ? "Идёт разговор" : "Входящий вызов"}>
-					<span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isCallAnswered ? "bg-[var(--primary)]" : "bg-emerald-400"}`} />
-					<span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isCallAnswered ? "bg-[var(--primary)]" : "bg-emerald-500"}`} />
+				<span
+					className="relative flex h-2.5 w-2.5 shrink-0"
+					data-testid="badge-header-ats-dot"
+					data-ats-connected={atsConnected ? "true" : "false"}
+					title={isCallEnded ? "Звонок завершён" : isCallAnswered ? "Идёт разговор" : atsConnected ? "АТС подключена" : "АТС не подключена"}
+				>
+					<span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isCallAnswered ? "bg-[var(--primary)]" : atsConnected ? "bg-[var(--ok-fg)]" : "bg-[var(--muted)] opacity-60"}`} />
 				</span>
 				<span className="hidden sm:inline text-xs font-semibold text-[var(--ink)] shrink-0 whitespace-nowrap">
 					{isCallEnded ? "Завершён" : isCallAnswered ? "Разговор" : "Входящий"}
@@ -39,7 +44,18 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 				<span className="hidden md:inline-flex text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] shrink-0 whitespace-nowrap items-center" title={`Провайдер телефонии: ${providerLabel}`}>
 					{formatProviderBadge(activeCall?.provider)}
 				</span>
-				<span className={`hidden md:inline-block w-2 h-2 rounded-full shrink-0 ${wsConnected ? "bg-emerald-500" : "bg-amber-400 animate-pulse"}`} title={wsConnected ? "Канал уведомлений о звонках активен" : "Подключение к уведомлениям о звонках"} />
+				<span
+					className={`hidden md:inline-block w-2 h-2 rounded-full shrink-0 ${atsConnected ? "bg-[var(--ok-fg)]" : "bg-[var(--muted)] opacity-60"}`}
+					data-testid="badge-header-ws-ats-dot"
+					data-ats-connected={atsConnected ? "true" : "false"}
+					title={
+						atsConnected
+							? wsConnected
+								? "Канал уведомлений о звонках активен"
+								: "АТС подключена"
+							: "АТС не подключена"
+					}
+				/>
 			</div>
 
 			<div className="flex items-center gap-1 shrink-0">
@@ -49,7 +65,7 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 				{!isCallAnswered ? (
 					<>
 						<DenteButton variant="primary" size="sm" type="button" onClick={handleAnswerCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl text-xs font-bold shrink-0" title="Принять входящий звонок" data-testid="badge-header-answer-btn">
-							<PhoneCall size={13} className="animate-pulse" />
+							<PhoneCall size={13} />
 							<span>Ответить</span>
 						</DenteButton>
 						<DenteButton variant="destructive-ghost" size="sm" type="button" onClick={handleReject} className="min-h-[34px] max-sm:min-h-[44px] px-2 sm:px-2.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger-soft)] text-xs font-bold shrink-0" title="Отклонить звонок" data-testid="badge-header-reject-btn">
@@ -59,7 +75,7 @@ export function IncomingCallHeaderBar({ ctrl }: IncomingCallHeaderBarProps): Rea
 					</>
 				) : isCallEnded ? (
 					<DenteButton variant="secondary" size="sm" type="button" onClick={dismissCall} className="min-h-[34px] max-sm:min-h-[44px] px-2.5 rounded-xl text-xs font-bold shrink-0" title="Закрыть карточку завершённого звонка" data-testid="badge-header-close-ended-btn">
-						<Check size={13} className="text-emerald-600" />
+						<Check size={13} className="text-[var(--ok-fg)]" />
 						<span>Закрыть</span>
 					</DenteButton>
 				) : (

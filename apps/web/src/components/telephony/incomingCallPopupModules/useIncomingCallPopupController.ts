@@ -11,6 +11,7 @@ import { useScheduleStore } from "../../../store/scheduleStore";
 import {
 	type CallOutcome,
 	generateAppointmentConfirmationMessage,
+	isTelephonyAtsConnected,
 	openWhatsAppChat,
 	useTelephonyStore,
 } from "../../../store/telephonyStore";
@@ -74,6 +75,8 @@ export function useIncomingCallPopupController(
 	const line1 = useTelephonyStore((s) => s.line1);
 	const line2 = useTelephonyStore((s) => s.line2);
 	const isRealtimeWsConnected = useTelephonyStore((s) => s.isWsConnected);
+	const sipStatus = useTelephonyStore((s) => s.sipStatus);
+	const isAtsConnected = isTelephonyAtsConnected(sipStatus);
 	const secondaryLine = activeLineId === 1 ? line2 : line1;
 
 	const ctx = useOptionalAppLogicContext();
@@ -516,6 +519,7 @@ export function useIncomingCallPopupController(
 		secondaryLine,
 		isMuted,
 		isDndActive,
+		isAtsConnected,
 		isRealtimeWsConnected,
 		isConnected: isRealtimeWsConnected,
 		isDoctorMode,

@@ -209,6 +209,17 @@ export const CALL_OUTCOME_REGISTRY: Record<CallOutcome, CallOutcomeConfig> = {
 
 export const CALL_OUTCOME_PRESETS = CALL_OUTCOME_REGISTRY;
 
+export interface TelephonyAtsConnectionSnapshot {
+	readonly localPbxOnline: boolean;
+	readonly cloudWebhookActive: boolean;
+	readonly activeMode?: string | undefined;
+	readonly primaryProvider?: string | undefined;
+	readonly fallbackProvider?: string | null | undefined;
+	readonly localPbxLatencyMs?: number | undefined;
+	readonly lastEvaluatedAt?: string | undefined;
+	readonly fallbackReason?: string | null | undefined;
+}
+
 export interface TelephonyStore {
 	activeCall: IncomingCallPayload | null;
 	callHistory: CallHistoryItem[];
@@ -226,10 +237,12 @@ export interface TelephonyStore {
 	isPlayingRecording: boolean;
 	transferState: CallTransferState;
 	isWsConnected: boolean;
+	sipStatus: TelephonyAtsConnectionSnapshot | null;
 	isIncomingCallPopupExpanded: boolean;
 
 	// Actions
 	setWsConnected: (connected: boolean) => void;
+	setSipStatus: (status: TelephonyAtsConnectionSnapshot | null) => void;
 	setIsIncomingCallPopupExpanded: (expanded: boolean) => void;
 	setAgentState: (agentState: TelephonyAgentState) => void;
 	switchLine: (lineId: 1 | 2) => void;

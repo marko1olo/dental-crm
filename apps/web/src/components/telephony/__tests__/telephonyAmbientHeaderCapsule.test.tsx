@@ -12,18 +12,38 @@ import { useTelephonyStore } from "../../../store/telephonyStore";
 import { createMockIncomingCallController } from "./telephonyTestFixtures";
 
 describe("Telephony Ambient Header Capsule & Dynamic Island Suite (Mandates 8e, 8n, Apple HIG)", () => {
-	it("1. TelephonyHeaderCapsule renders discreet 32px topbar pill with online state", () => {
-		useTelephonyStore.setState({ activeCall: null, agentState: "online", activeLineId: 1 });
+	it("1. TelephonyHeaderCapsule renders discreet 32px topbar pill with honest offline/online ATS state", () => {
+		useTelephonyStore.setState({ activeCall: null, agentState: "online", activeLineId: 1, sipStatus: null, isWsConnected: true });
+		const offlineHtml = renderToString(<TelephonyHeaderCapsule />);
+		assert.ok(offlineHtml.includes('data-testid="topbar-chairside-telephony-btn"'), "Must render header telephony button");
+		assert.ok(offlineHtml.includes('data-ats-connected="false"'), "Bare WS without ATS must stay disconnected");
+		assert.ok(offlineHtml.includes("bg-[var(--muted)]"), "Disconnected ATS must render calm muted dot");
+		assert.equal(offlineHtml.includes("bg-[var(--ok-fg)]"), false, "Must not render green dot when ATS is disconnected");
+		assert.equal(offlineHtml.includes("bg-emerald-500"), false, "Must not use raw emerald dot class");
+		assert.ok(offlineHtml.includes("АТС не подключена"));
+
+		useTelephonyStore.setState({
+			activeCall: null,
+			agentState: "online",
+			activeLineId: 1,
+			sipStatus: { localPbxOnline: true, cloudWebhookActive: false },
+		});
 		const html = renderToString(<TelephonyHeaderCapsule />);
 		assert.ok(html.includes('data-testid="topbar-chairside-telephony-btn"'), "Must render header telephony button");
 		assert.ok(html.includes("h-8") && html.includes("min-h-[32px]"), "Must enforce discreet 32px height");
-		assert.ok(html.includes("bg-[var(--ok-fg)]"), "Must show semantic online status dot");
+		assert.ok(html.includes("bg-[var(--ok-fg)]"), "Must show semantic online status dot when ATS is connected");
 		assert.equal(html.includes("bg-emerald-500"), false, "Must not use raw emerald dot class");
 		assert.ok(html.includes("Телефон"), "Must display calm clinical phone label");
 		assert.ok(!html.includes("Линия 1"), "Must not expose PBX line dev-jargon in TopBar");
 	});
 
 	it("2. TelephonyHeaderCapsule displays active call with timer without blocking UI", () => {
+		useTelephonyStore.setState({
+			activeCall: null,
+			agentState: "online",
+			activeLineId: 1,
+			sipStatus: { localPbxOnline: true, cloudWebhookActive: false },
+		});
 		const mockCall = {
 			id: "call-1", patientId: null, phone: "+7 (999) 000-11-22", patientName: "Иванов И.И.",
 			status: "answered" as const, callStartedAt: Date.now() - 35000,
@@ -48,9 +68,28 @@ describe("Telephony Ambient Header Capsule & Dynamic Island Suite (Mandates 8e, 
 	});
 
 	it("3. TelephonySoftphonePopover provides line controls, dialpad, and recent calls", () => {
-		useTelephonyStore.setState({ activeCall: null, agentState: "online", activeLineId: 1, callHistory: [] });
+		useTelephonyStore.setState({
+			activeCall: null,
+			agentState: "online",
+			activeLineId: 1,
+			callHistory: [],
+			sipStatus: null,
+			isWsConnected: true,
+		});
+		const offlineHtml = renderToString(<TelephonySoftphonePopover onClose={() => {}} isMobile={false} />);
+		assert.ok(offlineHtml.includes("АТС не подключена"), "Must stay honest when ATS is disconnected");
+		assert.equal(offlineHtml.includes("bg-emerald-500"), false);
+		assert.equal(offlineHtml.includes("bg-[var(--ok-fg)]"), false, "Online button dot must stay muted when ATS is disconnected");
+
+		useTelephonyStore.setState({
+			activeCall: null,
+			agentState: "online",
+			activeLineId: 1,
+			callHistory: [],
+			sipStatus: { localPbxOnline: true, cloudWebhookActive: false },
+		});
 		const html = renderToString(<TelephonySoftphonePopover onClose={() => {}} isMobile={false} />);
-		assert.ok(html.includes("АТС · Л1"), "Must display PBX connection info");
+		assert.ok(html.includes("АТС · Л1"), "Must display PBX connection info when ATS is online");
 		assert.ok(html.includes("Онлайн") && html.includes("Занят") && html.includes("Пауза"), "Must offer agent state pills");
 		assert.ok(html.includes("Вызов"), "Must provide call action button");
 		assert.ok(html.includes("Набор") && html.includes("Журнал"), "Must provide softphone tabs");

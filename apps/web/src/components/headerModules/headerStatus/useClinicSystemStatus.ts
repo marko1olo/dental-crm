@@ -9,7 +9,7 @@ import { globalCircuitBreaker } from "../../../lib/resilience/apiClientResilienc
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { probeServerHealthApi } from "../../../services/systemStatusApi.js";
 import { useOfflineStore } from "../../../store/offlineStore.js";
-import { useTelephonyStore } from "../../../store/telephonyStore.js";
+import { useTelephonyStore, isTelephonyAtsConnected } from "../../../store/telephonyStore.js";
 import { useL2StorageStatus } from "../../../services/storage/clinicalIndexedDbL2.js";
 import { showToast } from "../../GlobalToast.js";
 import { executeCloseShiftDbTransaction, executeOpenShiftDbTransaction } from "../../shift/cashShiftService.js";
@@ -266,9 +266,9 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 			: isOnline
 				? t("nav.ccClinicOnline")
 				: t("nav.ccOfflineMode");
-	// Local Fastify realtime WS state (does NOT guarantee physical/cloud PBX connectivity)
-	const isRealtimeWsConnected = Boolean(tel.isWsConnected || tel.activeCall);
-	const effectiveAgentState = resolveAgentTelephonyState(tel.agentState, isRealtimeWsConnected);
+	// Real PBX/cloud-webhook ATS connectivity (bare Fastify WS does NOT prove PBX is connected)
+	const isAtsConnected = isTelephonyAtsConnected(tel.sipStatus);
+	const effectiveAgentState = resolveAgentTelephonyState(tel.agentState, isAtsConnected);
 	const agentStateLabel =
 		effectiveAgentState === "online"
 			? t("common.online")
@@ -282,7 +282,7 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 		isOnline, isReconnecting, connectionLabel, syncLatencyMs, isSyncing: isLocalSyncing || isStoreSyncing, lastSyncTime,
 		formattedLastSync, pendingMutationCount, l2PatientSnapshotsCount: l2Status.patientSnapshotsCount,
 		isShiftOpen, shiftNumber, shiftDurationSeconds, formattedShiftTime, activeCall: tel.activeCall,
-		agentState: effectiveAgentState, agentStateLabel, isTelephonyConnected: isRealtimeWsConnected, isFiscalVerified: false, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
+		agentState: effectiveAgentState, agentStateLabel, isTelephonyConnected: isAtsConnected, isFiscalVerified: false, activeLineId: tel.activeLineId, isMuted: tel.isMuted,
 		handleManualSync, handleToggleShift, setAgentState: tel.setAgentState, switchLine: tel.switchLine, toggleMute: tel.toggleMute,
 	};
 }

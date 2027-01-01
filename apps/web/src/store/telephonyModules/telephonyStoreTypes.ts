@@ -18,6 +18,7 @@ import type {
 	TelephonyLineSession,
 	TelephonyProvider,
 	TelephonyStore,
+	TelephonyAtsConnectionSnapshot,
 } from "../telephonyTypes";
 
 export type {
@@ -40,7 +41,24 @@ export type {
 	TelephonyLineSession,
 	TelephonyProvider,
 	TelephonyStore,
+	TelephonyAtsConnectionSnapshot,
 };
+
+/**
+ * Единый предикат реального подключения АТС/телефонии (SSOT).
+ * Голый realtime WebSocket НЕ означает подключение локальной или облачной АТС.
+ */
+export function isTelephonyAtsConnected(
+	status:
+		| {
+				readonly localPbxOnline?: boolean | undefined;
+				readonly cloudWebhookActive?: boolean | undefined;
+		  }
+		| null
+		| undefined,
+): boolean {
+	return status?.localPbxOnline === true || status?.cloudWebhookActive === true;
+}
 
 export type SipWebRtcLineStatus =
 	| "unregistered"

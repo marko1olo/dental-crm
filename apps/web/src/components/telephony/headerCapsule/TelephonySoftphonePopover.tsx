@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import { Headphones, PhoneCall, PhoneOff, Volume2, VolumeX, X } from "lucide-react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
-import { useTelephonyStore, formatDurationTimer } from "../../../store/telephonyStore";
+import { useTelephonyStore, formatDurationTimer, isTelephonyAtsConnected } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
 import { TelephonyPopoverDialer } from "./TelephonyPopoverDialer";
 import { TelephonyPopoverHistory } from "./TelephonyPopoverHistory";
@@ -12,9 +12,9 @@ import { getSharedTelephonyAudioStreamManager } from "../../../store/telephonyMo
 import { useShallow } from "zustand/react/shallow";
 
 const AGENT_STATES = [
-	{ id: "online" as const, label: "Онлайн", dot: "bg-emerald-500", active: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]" },
-	{ id: "dnd" as const, label: "Занят", dot: "bg-rose-500", active: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]" },
-	{ id: "pause" as const, label: "Пауза", dot: "bg-amber-500", active: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]" },
+	{ id: "online" as const, label: "Онлайн", dot: "bg-[var(--ok-fg)]", active: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]" },
+	{ id: "dnd" as const, label: "Занят", dot: "bg-[var(--bad-fg)]", active: "bg-[var(--bad-bg)] text-[var(--bad-fg)] border-[var(--bad-line)]" },
+	{ id: "pause" as const, label: "Пауза", dot: "bg-[var(--warn-fg)]", active: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]" },
 ];
 
 export interface TelephonySoftphonePopoverProps {
@@ -26,6 +26,11 @@ export interface TelephonySoftphonePopoverProps {
 
 export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, className }: TelephonySoftphonePopoverProps): React.JSX.Element {
 	const tel = useTelephonyStore(useShallow((s) => s));
+	const effectiveSipStatus =
+		typeof window === "undefined"
+			? useTelephonyStore.getState().sipStatus
+			: tel.sipStatus;
+	const isAtsConnected = isTelephonyAtsConnected(effectiveSipStatus);
 	const [activeTab, setActiveTab] = useState<"dialer" | "history">("dialer");
 	const [dialNumber, setDialNumber] = useState("");
 	const dialInputRef = useRef<HTMLInputElement | null>(null);
@@ -69,8 +74,13 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 			{isMobile && <div className="w-9 h-[5px] rounded-full bg-[var(--line-strong,var(--line))] mx-auto -mt-1 mb-1.5 shrink-0" aria-hidden="true" />}
 			<div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--line)]">
 				<div className="flex items-center gap-1.5">
+					<span
+						className={`inline-block w-2 h-2 rounded-full shrink-0 ${isAtsConnected ? "bg-[var(--ok-fg)]" : "bg-[var(--muted)] opacity-60"}`}
+						title={isAtsConnected ? "АТС подключена" : "АТС не подключена"}
+						data-testid="softphone-ats-status-dot"
+					/>
 					<Headphones size={15} className="text-[var(--primary-text)]" />
-					<span className="text-xs font-bold text-[var(--ink)]">{`АТС · Л${tel.activeLineId}`}</span>
+					<span className="text-xs font-bold text-[var(--ink)]">{isAtsConnected ? `АТС · Л${tel.activeLineId}` : "АТС не подключена"}</span>
 				</div>
 				<div className="flex items-center gap-1">
 					<DenteButton variant="secondary" size="sm" type="button" onClick={() => tel.switchLine(tel.activeLineId === 1 ? 2 : 1)} className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-[36px] md:h-8 md:w-auto px-2.5 py-0.5 text-[11px] font-mono shrink-0" title="Переключить линию">
@@ -100,23 +110,33 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 			</div>
 
 			<div className="grid grid-cols-3 gap-1">
-				{AGENT_STATES.map((st) => (
-					<DenteButton
-						key={st.id}
-						variant="secondary"
-						size="sm"
-						type="button"
-						onClick={() => tel.setAgentState(st.id)}
-						leftIcon={<span className={`w-2 h-2 rounded-full ${st.dot}`} />}
-						className={`min-h-[48px] md:min-h-[32px] px-2 py-1 text-xs font-bold ${
-							tel.agentState === st.id
-								? st.active
-								: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
-						}`}
-					>
-						{st.label}
-					</DenteButton>
-				))}
+				{AGENT_STATES.map((st) => {
+					const dotClass =
+						st.id === "online" && !isAtsConnected
+							? "bg-[var(--muted)] opacity-60"
+							: st.dot;
+					const activeClass =
+						st.id === "online" && !isAtsConnected
+							? "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line-strong)]"
+							: st.active;
+					return (
+						<DenteButton
+							key={st.id}
+							variant="secondary"
+							size="sm"
+							type="button"
+							onClick={() => tel.setAgentState(st.id)}
+							leftIcon={<span className={`w-2 h-2 rounded-full ${dotClass}`} />}
+							className={`min-h-[48px] md:min-h-[32px] px-2 py-1 text-xs font-bold ${
+								tel.agentState === st.id
+									? activeClass
+									: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
+							}`}
+						>
+							{st.label}
+						</DenteButton>
+					);
+				})}
 			</div>
 
 			{tel.activeCall && (

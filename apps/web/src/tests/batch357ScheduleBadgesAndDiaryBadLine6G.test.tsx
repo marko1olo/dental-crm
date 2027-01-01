@@ -431,7 +431,13 @@ describe("Batch 357 — 12 non-radiology semantic badge modules, --bad-line & oc
 		assertNoRawTints("PatientSearchResultCard(selected)", cardSelectedHtml);
 		assert.ok(cardSelectedHtml.includes("bg-[var(--paper)] shrink-0"));
 
-		useTelephonyStore.setState({ agentState: "online", activeCall: null, activeLineId: 1, callHistory: [] });
+		useTelephonyStore.setState({
+			agentState: "online",
+			activeCall: null,
+			activeLineId: 1,
+			callHistory: [],
+			sipStatus: { localPbxOnline: true, cloudWebhookActive: false },
+		});
 		const phoneHtml = renderToStaticMarkup(React.createElement(TelephonySoftphonePopover, { onClose: NOOP }));
 		assertNoRawTints("TelephonySoftphonePopover", phoneHtml);
 		assert.ok(phoneHtml.includes("bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-border)]"));

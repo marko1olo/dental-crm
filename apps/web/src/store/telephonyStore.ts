@@ -38,9 +38,11 @@ export const useTelephonyStore = create<TelephonyStore>((set, get) => ({
 	isPlayingRecording: false,
 	transferState: initialTransferState,
 	isWsConnected: false,
+	sipStatus: null,
 	isIncomingCallPopupExpanded: false,
 
 	setWsConnected: (isWsConnected) => set({ isWsConnected }),
+	setSipStatus: (sipStatus) => set({ sipStatus }),
 	setIsIncomingCallPopupExpanded: (isIncomingCallPopupExpanded) => set({ isIncomingCallPopupExpanded }),
 	setAgentState: (agentState) => set({ agentState }),
 
