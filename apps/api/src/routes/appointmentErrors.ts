@@ -1,8 +1,20 @@
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt, lte } from "drizzle-orm";
 import type { FastifyReply } from "fastify";
 import { areIntervalsOverlapping, clinicScheduleDefaultsSchema, parseStrictInteger } from "@dental/shared";
+import { PatientDeceasedError } from "../db/appointmentsQueryModules/emergencyBookingCheck.js";
+import {
+	isReservationMatchingChair,
+	parseReservationInstant,
+} from "../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { withTenantReadCtx } from "../db/rls.js";
-import { appointments, clinics, organizations } from "../db/schema.js";
+import {
+	appointments,
+	chairs,
+	clinics,
+	organizations,
+	scheduleSlotLeases,
+	scheduleTimeReservations,
+} from "../db/schema.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import { createApiLogger } from "../observability/logger.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../services/reports/managerReports/timezone.js";
@@ -27,11 +39,12 @@ export type AppointmentRejectionReason =
 	| "resource_overlap"
 	| "outside_operational_hours"
 	| "patient_blacklisted"
+	| "patient_deceased"
 	| "mutation_rejected";
 
 export type AppointmentRejectionResponse = {
 	statusCode: 403 | 404 | 409;
-	code: AppointmentMutationCode | "CHAIR_OVERBOOKING_COLLISION";
+	code: AppointmentMutationCode | "CHAIR_OVERBOOKING_COLLISION" | "PatientDeceased";
 	reason: AppointmentRejectionReason;
 	message: string;
 	collisionCode?: "CHAIR_OVERBOOKING_COLLISION" | undefined;
@@ -188,6 +201,9 @@ export function classifyAppointmentRejection(
 		return "resource_overlap";
 	}
 	const message = normalizedAppointmentException(error);
+	if (error instanceof PatientDeceasedError || message.includes("в связи со смертью")) {
+		return "patient_deceased";
+	}
 	if (
 		message.includes("черный список") ||
 		message.includes("черном списке") ||
@@ -199,6 +215,8 @@ export function classifyAppointmentRejection(
 	if (
 		message.includes("не найден") ||
 		message.includes("не активен") ||
+		message.includes("не активно") ||
+		message.includes("не является практикующим врачом") ||
 		message.includes("не относится к вашей клинике")
 	)
 		return "reference_missing";
@@ -225,7 +243,9 @@ export function classifyAppointmentRejection(
 		message.includes("23P01") ||
 		message.includes("exclusion constraint") ||
 		message.includes("удерживается другим пользователем") ||
-		message.includes("резервирования слота")
+		message.includes("резервирования слота") ||
+		message.includes("чужой токен резервирования") ||
+		message.includes("не соответствует выбранному времени или ресурсу")
 	)
 		return "resource_overlap";
 	if (
@@ -294,6 +314,7 @@ function clockToHour(value: string | undefined): number | null {
 
 export async function readClinicWorkdayWindow(
 	orgId: string,
+	branchClinicId?: string | null,
 ): Promise<ClinicWorkdayWindow> {
 	try {
 		// Канон tenant-доступа (мандат 8bo): под FORCE RLS чтение вне
@@ -308,7 +329,12 @@ export async function readClinicWorkdayWindow(
 			const clinicRows = await tx
 				.select({ timezone: clinics.timezone })
 				.from(clinics)
-				.where(eq(clinics.organizationId, orgId))
+				.where(
+					branchClinicId
+						? and(eq(clinics.organizationId, orgId), eq(clinics.id, branchClinicId))
+						: eq(clinics.organizationId, orgId),
+				)
+				.orderBy(asc(clinics.createdAt), asc(clinics.id))
 				.limit(1);
 			return [orgRows, clinicRows] as const;
 		});
@@ -414,28 +440,80 @@ export async function findSuggestedAvailableSlots(
 		const dayStart = new Date(reqStart.getTime() - 36 * 60 * 60 * 1000);
 		const dayEnd = new Date(reqEnd.getTime() + 36 * 60 * 60 * 1000);
 
-		// Чтение расписания дня — только в RLS-контексте организации: иначе
-		// под FORCE RLS запрос молча пуст, а без политики — риск чужих записей.
-		const dayAppointments = await withTenantReadCtx(orgId, async (tx) =>
-			tx
-				.select({
-					id: appointments.id,
-					doctorUserId: appointments.doctorUserId,
-					chairId: appointments.chairId,
-					startsAt: appointments.startsAt,
-					endsAt: appointments.endsAt,
-					status: appointments.status,
-				})
-				.from(appointments)
-				.where(
-					and(
-						eq(appointments.organizationId, orgId),
-						gte(appointments.startsAt, dayStart),
-						lte(appointments.startsAt, dayEnd),
-					),
-				),
+		// Чтение расписания дня, резервов и активных лизов — только в RLS-контексте организации.
+		const now = new Date();
+		const { dayAppointments, reservations, activeLeases, chairName } = await withTenantReadCtx(
+			orgId,
+			async (tx) => {
+				const appts = await tx
+					.select({
+						id: appointments.id,
+						doctorUserId: appointments.doctorUserId,
+						chairId: appointments.chairId,
+						startsAt: appointments.startsAt,
+						endsAt: appointments.endsAt,
+						status: appointments.status,
+					})
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, orgId),
+							gte(appointments.endsAt, dayStart),
+							lte(appointments.startsAt, dayEnd),
+						),
+					)
+					.orderBy(asc(appointments.startsAt), asc(appointments.id))
+					.limit(500);
+				const resRows = await tx
+					.select({
+						chairName: scheduleTimeReservations.chairName,
+						startTime: scheduleTimeReservations.startTime,
+						endTime: scheduleTimeReservations.endTime,
+					})
+					.from(scheduleTimeReservations)
+					.where(
+						and(
+							eq(scheduleTimeReservations.organizationId, orgId),
+							eq(scheduleTimeReservations.bookingLocked, true),
+						),
+					)
+					.orderBy(asc(scheduleTimeReservations.startTime))
+					.limit(500);
+				const leaseRows = await tx
+					.select({
+						doctorUserId: scheduleSlotLeases.doctorUserId,
+						chairId: scheduleSlotLeases.chairId,
+						startsAt: scheduleSlotLeases.startsAt,
+						endsAt: scheduleSlotLeases.endsAt,
+					})
+					.from(scheduleSlotLeases)
+					.where(
+						and(
+							eq(scheduleSlotLeases.organizationId, orgId),
+							gt(scheduleSlotLeases.expiresAt, now),
+							lt(scheduleSlotLeases.startsAt, dayEnd),
+							gt(scheduleSlotLeases.endsAt, dayStart),
+						),
+					)
+					.orderBy(asc(scheduleSlotLeases.startsAt))
+					.limit(500);
+				let targetChairName: string | null = null;
+				if (params.chairId) {
+					const [chairRow] = await tx
+						.select({ name: chairs.name })
+						.from(chairs)
+						.where(and(eq(chairs.organizationId, orgId), eq(chairs.id, params.chairId)))
+						.limit(1);
+					targetChairName = chairRow?.name ?? null;
+				}
+				return {
+					dayAppointments: appts,
+					reservations: resRows,
+					activeLeases: leaseRows,
+					chairName: targetChairName,
+				};
+			},
 		);
-
 
 		const activeAppts = dayAppointments.filter(
 			(a) => a.status !== "cancelled" && a.status !== "no_show",
@@ -475,8 +553,29 @@ export async function findSuggestedAvailableSlots(
 					params.chairId && a.chairId === params.chairId;
 				return Boolean(doctorMatches || chairMatches);
 			});
+			const hasLeaseOverlap = activeLeases.some((l) => {
+				const timeOverlaps = areIntervalsOverlapping(
+					candStart,
+					candEnd,
+					l.startsAt,
+					l.endsAt,
+				);
+				if (!timeOverlaps) return false;
+				const doctorMatches =
+					params.doctorUserId && l.doctorUserId === params.doctorUserId;
+				const chairMatches =
+					params.chairId && l.chairId === params.chairId;
+				return Boolean(doctorMatches || chairMatches);
+			});
+			const hasReservationOverlap = reservations.some((r) => {
+				if (!isReservationMatchingChair(r.chairName, chairName)) return false;
+				const rStart = parseReservationInstant(r.startTime, timeZone);
+				const rEnd = parseReservationInstant(r.endTime, timeZone);
+				if (rStart === null || rEnd === null) return false;
+				return rStart < candEnd.getTime() && rEnd > candStart.getTime();
+			});
 
-			if (!hasOverlap) {
+			if (!hasOverlap && !hasLeaseOverlap && !hasReservationOverlap) {
 				suggested.push(formatTime(candStart));
 				if (suggested.length >= 3) break;
 			}
@@ -513,6 +612,17 @@ export async function appointmentRejectionResponse(
 			code: "AppointmentNotFound",
 			reason,
 			message: appointmentNotFoundMessage,
+		};
+	}
+	if (reason === "patient_deceased") {
+		return {
+			statusCode: 403,
+			code: "PatientDeceased",
+			reason,
+			message:
+				error instanceof Error && error.message.trim()
+					? error.message
+					: "Карта пациента закрыта в связи со смертью. Запись на приём невозможна даже в экстренном порядке.",
 		};
 	}
 	if (reason === "patient_blacklisted") {

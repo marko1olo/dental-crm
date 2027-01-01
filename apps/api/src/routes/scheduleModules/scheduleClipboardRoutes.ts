@@ -9,6 +9,11 @@ import {
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import { getDashboardFromDb } from "../../db/dashboardQuery.js";
 import { onTenantTxCommit } from "../../db/rls.js";
+import { parseReservationInstant } from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import {
+	DEFAULT_CLINIC_TIME_ZONE,
+	clinicTimeZone,
+} from "../../services/reports/managerReports/timezone.js";
 import {
 	appointments,
 	chairs,
@@ -319,8 +324,9 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 				});
 			}
 			const { startsAt: startsAtRaw, doctorUserId: rawDoctorUserId, chairId: rawChairId } = parsedBody.data;
-			const startsMs = Date.parse(startsAtRaw.trim());
-			if (!startsAtRaw.trim() || !Number.isFinite(startsMs)) {
+			const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
+			const startsMs = parseReservationInstant(startsAtRaw, zone);
+			if (startsMs === null) {
 				return reply.code(400).send({
 					code: "ClipboardValidationError",
 					message: clipboardPasteValidationMessage,

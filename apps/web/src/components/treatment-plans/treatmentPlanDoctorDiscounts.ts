@@ -4,7 +4,9 @@
  */
 
 import {
+	allocateGlobalDiscountCents,
 	basisPointsFromPercent,
+	multiplyKopecks,
 	parseKopecks,
 	percentageOfKopecks,
 	sumKopecks,
@@ -14,6 +16,7 @@ import type { TreatmentPlanStage } from "./types";
 import { calculateStageTotals } from "./treatmentPlanPricingEngine";
 import {
 	calculateItemDiscountedState,
+	calculateItemLineDiscountedState,
 	getItemBaseUnitPriceKopecks,
 } from "./doctorDiscounts/applyItemDiscountHelper";
 
@@ -71,18 +74,32 @@ export function applyDoctorFixedDiscountToStages(
 	const targetTotalKop = sumKopecks(targetStages.map((s) => s.totalKopecks));
 	if (targetTotalKop <= 0) return stages;
 
+	const allocItems: Array<{ id: string; amountCents: bigint }> = [];
+	for (const stage of targetStages) {
+		for (let idx = 0; idx < stage.items.length; idx += 1) {
+			const it = stage.items[idx];
+			if (!it) continue;
+			const qty = Math.max(1, it.quantity || 1);
+			const lineGrossKop = multiplyKopecks(getItemBaseUnitPriceKopecks(it), qty);
+			allocItems.push({
+				id: `${stage.stageNumber}:${idx}`,
+				amountCents: BigInt(lineGrossKop),
+			});
+		}
+	}
+
 	const discountKop = Math.min(targetTotalKop, parseKopecks(validDiscountRub));
-	const discountRatio = discountKop / targetTotalKop;
+	const allocatedDiscounts = allocateGlobalDiscountCents(allocItems, BigInt(discountKop));
 
 	return stages.map((stage) => {
 		if (targetStageNumber !== undefined && targetStageNumber > 0 && stage.stageNumber !== targetStageNumber) {
 			return stage;
 		}
 
-		const updatedItems = stage.items.map((it) => {
-			const baseUnitPriceKop = getItemBaseUnitPriceKopecks(it);
-			const discountKopPerUnit = toExactKopecks(Math.round(baseUnitPriceKop * discountRatio));
-			return calculateItemDiscountedState(it, discountKopPerUnit);
+		const updatedItems = stage.items.map((it, idx) => {
+			const lineDiscountBig = allocatedDiscounts.get(`${stage.stageNumber}:${idx}`) ?? 0n;
+			const lineDiscountKop = toExactKopecks(Number(lineDiscountBig));
+			return calculateItemLineDiscountedState(it, lineDiscountKop);
 		});
 
 		const stageTotals = calculateStageTotals(updatedItems);

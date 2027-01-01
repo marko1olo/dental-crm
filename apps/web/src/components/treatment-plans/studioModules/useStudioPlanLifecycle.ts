@@ -687,49 +687,67 @@ export function useStudioPlanLifecycle({
 	const stagesCountRef = useRef<number>(stages.length);
 	stagesCountRef.current = stages.length;
 
-	// Мандат 8bn / 8zq: Zero-Leak Draft Reset при размонтировании/закрытии модалки и сбросе
-	const resetDraft = useCallback(() => {
-		setStages([]);
-		setCurrentPlanId(null);
-		setPlanStatus("Draft");
-		setSavedPlansList([]);
-		setDoctorDiscountPercent(0);
-		setIsDiscountBarOpen(false);
-		setDiscountMode("plan_fixed");
-		setDiscountModeError(null);
-		setFailedDiscountModeRequest(null);
-		setIsUpdatingDiscountMode(false);
-		setIsPriceFreezeBarOpen(false);
-		setPriceFreezeStatus(null);
-		setPriceFreezeError(null);
-		setIsFreezingPrice(false);
-		setSelectedFreezePolicy("standard_30_days");
-		setApprovedSuccessMessage(null);
-		setApprovalErrorMessage(null);
-		setDraftSavedNotice(null);
-		setExportSuccessNotice(null);
-		setSynthesized3TierPlan(null);
-		setHydratedAlternativeTiers(null);
-		setHydratedAlternativePlanIds({});
-		setIsHydratingPlans(false);
-		setHighlightedTooth(null);
-		if (typeof window !== "undefined") {
-			try {
-				if (patientId) {
-					localStorage.removeItem(buildPlanDraftStorageKey(patientId, resolvedOrganizationId));
+	const prevPatientIdRef = useRef<string | null | undefined>(patientId);
+	const fetchPlansReqSeqRef = useRef<number>(0);
+	const selectPlanReqSeqRef = useRef<number>(0);
+
+	// Мандат 8bn / 8zq: Zero-Leak Draft Reset при закрытии модалки, смене patientId и сбросе
+	const resetDraft = useCallback(
+		(overridePatientId?: string | null) => {
+			fetchPlansReqSeqRef.current += 1;
+			selectPlanReqSeqRef.current += 1;
+			setStages([]);
+			setCurrentPlanId(null);
+			setPlanStatus("Draft");
+			setSavedPlansList([]);
+			setDoctorDiscountPercent(0);
+			setIsDiscountBarOpen(false);
+			setDiscountMode("plan_fixed");
+			setDiscountModeError(null);
+			setFailedDiscountModeRequest(null);
+			setIsUpdatingDiscountMode(false);
+			setIsPriceFreezeBarOpen(false);
+			setPriceFreezeStatus(null);
+			setPriceFreezeError(null);
+			setIsFreezingPrice(false);
+			setSelectedFreezePolicy("standard_30_days");
+			setApprovedSuccessMessage(null);
+			setApprovalErrorMessage(null);
+			setDraftSavedNotice(null);
+			setExportSuccessNotice(null);
+			setSynthesized3TierPlan(null);
+			setHydratedAlternativeTiers(null);
+			setHydratedAlternativePlanIds({});
+			setHydratedPatientTeeth([]);
+			setIsHydratingPlans(false);
+			setHighlightedTooth(null);
+			if (typeof window !== "undefined") {
+				try {
+					const targetPatientId = overridePatientId !== undefined ? overridePatientId : patientId;
+					if (targetPatientId) {
+						localStorage.removeItem(buildPlanDraftStorageKey(targetPatientId, resolvedOrganizationId));
+					}
+					localStorage.removeItem(buildPlanDraftStorageKey(null, resolvedOrganizationId));
+				} catch (storageErr) {
+					clientLogger.warn("[useStudioPlanLifecycle] Storage cleanup non-blocking error", storageErr, { module: "TreatmentPlans" });
 				}
-				localStorage.removeItem(buildPlanDraftStorageKey(null, resolvedOrganizationId));
-			} catch (storageErr) {
-				clientLogger.warn("[useStudioPlanLifecycle] Storage cleanup non-blocking error", storageErr, { module: "TreatmentPlans" });
 			}
-		}
-	}, [patientId, resolvedOrganizationId]);
+		},
+		[patientId, resolvedOrganizationId],
+	);
 
 	useEffect(() => {
 		if (!isOpen) {
+			prevPatientIdRef.current = patientId;
 			resetDraft();
+			return;
 		}
-	}, [isOpen, resetDraft]);
+		if (prevPatientIdRef.current !== patientId) {
+			const previousPatientId = prevPatientIdRef.current;
+			prevPatientIdRef.current = patientId;
+			resetDraft(previousPatientId ?? null);
+		}
+	}, [isOpen, patientId, resetDraft]);
 
 	const handleCloseWithReset = useCallback(() => {
 		resetDraft();
@@ -740,12 +758,16 @@ export function useStudioPlanLifecycle({
 	useEffect(() => {
 		if (!isOpen || !patientId) return;
 		let isCancelled = false;
+		const controller = new AbortController();
 
 		const fetchPatientPlans = async () => {
+			const seq = ++fetchPlansReqSeqRef.current;
 			setIsHydratingPlans(true);
 			try {
-				const plansSource = await fetchPatientTreatmentPlansListApi(patientId);
-				if (isCancelled) return;
+				const plansSource = await fetchPatientTreatmentPlansListApi(patientId, {
+					signal: controller.signal,
+				});
+				if (isCancelled || controller.signal.aborted || seq !== fetchPlansReqSeqRef.current) return;
 
 				if (plansSource && plansSource.length > 0) {
 					const normalizeRemoteTierId = (rawTier?: string | null): TreatmentPlanTierId | null => {
@@ -878,7 +900,7 @@ export function useStudioPlanLifecycle({
 			} catch (err) {
 				clientLogger.warn("[TreatmentPlanStudioModal] Ошибка реактивной гидратации планов лечения", err, { module: "TreatmentPlans" });
 			} finally {
-				if (!isCancelled) {
+				if (!isCancelled && seq === fetchPlansReqSeqRef.current) {
 					setIsHydratingPlans(false);
 				}
 			}
@@ -912,6 +934,7 @@ export function useStudioPlanLifecycle({
 
 		return () => {
 			isCancelled = true;
+			controller.abort();
 			unsubClinicEv_0();
 			unsubClinicEv_1();
 			unsubApplyDsd();
@@ -1112,10 +1135,12 @@ export function useStudioPlanLifecycle({
 	const handleSelectSavedPlanById = useCallback(async (planIdToLoad: string) => {
 		const trimmed = planIdToLoad.trim();
 		if (!trimmed) return;
+		const seq = ++selectPlanReqSeqRef.current;
 		setIsHydratingPlans(true);
 		setApprovalErrorMessage(null);
 		try {
 			const raw = await getTreatmentPlanByIdApi(trimmed);
+			if (seq !== selectPlanReqSeqRef.current) return;
 			const planObj =
 				isPlainRecord(raw) && isPlainRecord(raw.plan)
 					? raw.plan
@@ -1155,10 +1180,13 @@ export function useStudioPlanLifecycle({
 			setStages(mappedStages);
 			setExpandedStageId(mappedStages[0]?.id ?? null);
 		} catch (err: unknown) {
+			if (seq !== selectPlanReqSeqRef.current) return;
 			const msg = err instanceof Error ? err.message : "Не удалось загрузить выбранный план лечения.";
 			setApprovalErrorMessage(msg);
 		} finally {
-			setIsHydratingPlans(false);
+			if (seq === selectPlanReqSeqRef.current) {
+				setIsHydratingPlans(false);
+			}
 		}
 	}, []);
 

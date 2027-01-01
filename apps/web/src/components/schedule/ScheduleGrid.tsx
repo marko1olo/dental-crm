@@ -51,6 +51,7 @@ export const ScheduleGrid = React.memo(function ScheduleGrid(props: ScheduleGrid
         dateKey={props.dateKey}
         appointments={props.appointments || []}
         onDateChange={(newDateKey) => {
+          props.onDateChange?.(newDateKey);
           emitClinicEvent("schedule:date-change", newDateKey);
         }}
         onSlotClick={props.onSlotClick}

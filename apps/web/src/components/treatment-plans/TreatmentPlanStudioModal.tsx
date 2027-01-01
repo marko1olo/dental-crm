@@ -26,6 +26,7 @@ import type { TreatmentPlanTier, TreatmentPlanTierId, TreatmentPlanStage } from 
 import type { ToothData } from "./types";
 import { CANONICAL_CLINICAL_STAGES, buildAdaptiveCanonicalStages } from "./treatmentPlanCatalogData";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../store/appStore";
 import { StudioTiersAndStagesTab } from "./studioTabs/StudioTiersAndStagesTab";
 import { StudioInstallmentTab } from "./studioTabs/StudioInstallmentTab";
@@ -165,6 +166,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 	const storeClinicName = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.clinicName ?? null);
 	const storeOrganizationId = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.organizationId ?? null);
 	const organizationId = propOrganizationId ?? storeOrganizationId ?? undefined;
+	const effectiveClinicTimezone = useEffectiveClinicTimezone();
 	const storeServiceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
 	const catalogPricelist = useMemo<readonly CatalogServiceLookupItem[] | undefined>(() => {
 		if (propCatalogPricelist !== undefined) return propCatalogPricelist;
@@ -268,6 +270,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		teeth,
 		isDemo,
 		planId: propPlanId,
+		clinicTimezone: effectiveClinicTimezone,
 		onApprovePlan,
 		onConfirmSelection,
 		onApproveAndSign,
@@ -326,7 +329,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				isOpen={isSignatureModalOpen}
 				tier={activeTier}
 				patientName={patientName}
-				patientId={patientId || "pat-draft"}
+				patientId={patientId ?? ""}
 				patientPhone={patientPhone}
 				planId={currentPlanId ?? propPlanId ?? undefined}
 				doctorFullName={doctorFullName || undefined}
@@ -366,7 +369,13 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 					priceFreezeStatus={priceFreezeStatus}
 					priceFrozenUntilLabel={priceFrozenUntilLabel}
 					handleExportPdf={handleExportPdf}
-					onOpenSignature={() => setIsSignatureModalOpen(true)}
+					onOpenSignature={() => {
+						if (!patientId) {
+							showToast("Выберите пациента в картотеке, чтобы подписать план лечения.", "warning", 4000);
+							return;
+						}
+						setIsSignatureModalOpen(true);
+					}}
 					onSendTelegramFollowup={() => { void handleSendTelegramFollowup(); }}
 					isSendingTelegram={isSendingTelegram}
 				/>

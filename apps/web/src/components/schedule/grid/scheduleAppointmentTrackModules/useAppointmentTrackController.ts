@@ -16,6 +16,7 @@ import type {
   AppointmentTrackController,
 } from "./types";
 import { calcBaseSlotHeightPx, calcSlotStartMin, isMorningSlot } from "./appointmentTrackUtils";
+import { resolveAppointmentSpanOnDate } from "../useScheduleGridController";
 
 export interface PendingAppointmentSwap {
   readonly source: Appointment;
@@ -406,11 +407,9 @@ export function useAppointmentTrackController(
     const lastSlotMin = calcSlotStartMin(lastSlot);
     const hasApptAtOrAfterLastBoundary = (appointments ?? []).some((appt) => {
       if (appt.status === "cancelled" || !appt.startsAt) return false;
-      const localStart = toDateTimeLocalValue(appt.startsAt, timezone);
-      if (!localStart || localStart.slice(0, 10) !== dateKey) return false;
-      const hh = Number.parseInt(localStart.slice(11, 13), 10);
-      const mm = Number.parseInt(localStart.slice(14, 16), 10);
-      return Number.isFinite(hh) && Number.isFinite(mm) && hh * 60 + mm >= lastSlotMin;
+      const span = resolveAppointmentSpanOnDate(appt, dateKey, toDateTimeLocalValue, timezone);
+      if (!span) return false;
+      return span.endMin > lastSlotMin || span.startMin >= lastSlotMin;
     });
     return hasApptAtOrAfterLastBoundary ? raw : raw.slice(0, -1);
   }, [timeSlots, appointments, toDateTimeLocalValue, timezone, dateKey]);

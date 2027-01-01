@@ -279,14 +279,14 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		});
 	}
 
-	async function createAppointment(payload: Record<string, unknown>) {
+	async function createAppointment(payload: Record<string, unknown>, staffTokenOverride?: string) {
 		return app.inject({
 			method: "POST",
 			url: "/api/appointments",
 			headers: {
 				"content-type": "application/json",
 				"x-dente-clinic-token": clinicToken,
-				"x-dente-staff-token": ownerStaffToken,
+				"x-dente-staff-token": staffTokenOverride ?? ownerStaffToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
 				"idempotency-key": randomUUID(),
 			},
@@ -558,14 +558,17 @@ describe("RED TEAM: Schedule Slot Lease Protocol & Concurrency Isolation (CORE-7
 		assert.equal(acqRes.statusCode, 201);
 		const { leaseToken } = JSON.parse(acqRes.body);
 
-		// Another client attempts to book this slot without token
-		const apptRes = await createAppointment({
-			startsAt,
-			endsAt,
-			chairId: CHAIR_ID,
-			doctorUserId: DOCTOR_ID,
-			patientId: PATIENT_ID,
-		});
+		// Another client (doctorStaffToken, distinct from lease holder ownerStaffToken) attempts to book without token
+		const apptRes = await createAppointment(
+			{
+				startsAt,
+				endsAt,
+				chairId: CHAIR_ID,
+				doctorUserId: DOCTOR_ID,
+				patientId: PATIENT_ID,
+			},
+			doctorStaffToken,
+		);
 
 		assert.equal(apptRes.statusCode, 409, `Expected 409 blocked by lease: ${apptRes.body}`);
 

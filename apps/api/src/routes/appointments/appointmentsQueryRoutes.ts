@@ -174,7 +174,7 @@ export async function handleGetAppointments(
 		if (cleanDateToResolve) {
 			const { dayStart, dayEnd } = resolveScheduleDateBounds(cleanDateToResolve, clinicZone);
 			conditions.push(
-				sql`${appointments.startsAt} >= ${dayStart} AND ${appointments.startsAt} <= ${dayEnd}`,
+				sql`${appointments.startsAt} <= ${dayEnd} AND ${appointments.endsAt} >= ${dayStart}`,
 			);
 		} else if (
 			period === "day" ||

@@ -96,10 +96,10 @@ describe("treatmentPlanBundlesEngine — Применение к тарифу и
 			discountPercent: 19.99,
 			isDemoMode: true,
 		});
-		// 7500 руб = 750_000 коп; 19.99% = 1999 б.п. -> скидка 149925 коп (1499.25 ₽ -> round 1499), нетто 600075 коп (6000.75 ₽ -> round 6001)
+		// 7500 руб = 750_000 коп; 19.99% = 1999 б.п. -> скидка 149925 коп (1499.25 ₽), нетто 600075 коп (6000.75 ₽)
 		assert.equal(invoice.grossTotalRub, 7500);
-		assert.equal(invoice.discountRub, 1499);
+		assert.equal(invoice.discountRub, 1499.25);
 		assert.equal(invoice.netTotalKopecks, 600075);
-		assert.equal(invoice.netTotalRub, 6001);
+		assert.equal(invoice.netTotalRub, 6000.75);
 	});
 });

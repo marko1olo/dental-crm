@@ -66,12 +66,17 @@ export function normalizeIsoDateTimeString(
 		return s;
 	}
 	// Если дата без смещения (локальное время клиники),
-	// определяем смещение клиники (по умолчанию Europe/Moscow) и прикрепляем его,
-	// исключая потерю 3 часов.
-	const probeDate = new Date(`${s}Z`);
-	const safeProbe = Number.isNaN(probeDate.getTime()) ? new Date() : probeDate;
-	const offset = getTimeZoneOffsetString(safeProbe, timeZone);
-	return `${s}${offset}`;
+	// выполняем двойной проход определения смещения для точности на границах DST.
+	const naiveUtc = new Date(`${s}Z`);
+	if (Number.isNaN(naiveUtc.getTime())) {
+		return `${s}${getTimeZoneOffsetString(new Date(), timeZone)}`;
+	}
+	const offset1 = getTimeZoneOffsetString(naiveUtc, timeZone);
+	const candidate1 = new Date(`${s}${offset1}`);
+	const offset2 = Number.isNaN(candidate1.getTime())
+		? offset1
+		: getTimeZoneOffsetString(candidate1, timeZone);
+	return `${s}${offset2}`;
 }
 
 export function normalizeAppointmentFieldAliases(
@@ -207,7 +212,9 @@ export function isMissingOrDefaultDoctorId(doctorUserId: unknown): boolean {
 export function buildNextStageCreatePayload(
 	parent: ExistingAppointmentRecord,
 	rawBody: Record<string, unknown>,
+	timeZone?: string | null,
 ) {
+	const resolvedZone = timeZone ?? DEFAULT_SCHEDULE_TIMEZONE;
 	const stageIndex =
 		typeof rawBody.stageIndex === "number" && rawBody.stageIndex > 0
 			? rawBody.stageIndex
@@ -232,12 +239,16 @@ export function buildNextStageCreatePayload(
 	let endsAtDate: Date;
 
 	if (typeof rawBody.startsAt === "string" && rawBody.startsAt.trim()) {
-		startsAtDate = new Date(rawBody.startsAt);
+		startsAtDate = new Date(
+			normalizeIsoDateTimeString(rawBody.startsAt, resolvedZone),
+		);
 	} else if (
 		typeof rawBody.startTime === "string" &&
 		rawBody.startTime.trim()
 	) {
-		startsAtDate = new Date(rawBody.startTime);
+		startsAtDate = new Date(
+			normalizeIsoDateTimeString(rawBody.startTime, resolvedZone),
+		);
 	} else {
 		const baseDate = parent.startsAt ? new Date(parent.startsAt) : new Date();
 		startsAtDate = new Date(
@@ -246,9 +257,13 @@ export function buildNextStageCreatePayload(
 	}
 
 	if (typeof rawBody.endsAt === "string" && rawBody.endsAt.trim()) {
-		endsAtDate = new Date(rawBody.endsAt);
+		endsAtDate = new Date(
+			normalizeIsoDateTimeString(rawBody.endsAt, resolvedZone),
+		);
 	} else if (typeof rawBody.endTime === "string" && rawBody.endTime.trim()) {
-		endsAtDate = new Date(rawBody.endTime);
+		endsAtDate = new Date(
+			normalizeIsoDateTimeString(rawBody.endTime, resolvedZone),
+		);
 	} else {
 		endsAtDate = new Date(
 			startsAtDate.getTime() + durationMinutes * 60 * 1000,

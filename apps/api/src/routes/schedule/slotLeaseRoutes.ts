@@ -225,10 +225,16 @@ async function executeAcquireSlotLease(ctx: {
 				activeLease.holderUserId &&
 				activeLease.holderUserId === principal.userId,
 		);
-		if (isSameSession || isSameUser) {
+		const isExactSameSlotAndResources =
+			activeLease.chairId === (chairId ?? null) &&
+			activeLease.doctorUserId === (doctorUserId ?? null) &&
+			activeLease.startsAt.getTime() === startsAtDate.getTime() &&
+			activeLease.endsAt.getTime() === endsAtDate.getTime();
+		if (isSameSession || (isSameUser && isExactSameSlotAndResources)) {
 			const newExpiresAt = new Date(Date.now() + durationSeconds * 1000);
-			// При смене holderSessionId того же пользователя (перезагрузка / быстрое переоткрытие)
+			// При смене holderSessionId того же пользователя (перезагрузка того же слота)
 			// ротируем leaseToken, чтобы запоздавший keepalive release от старой сессии не снёс новый lease.
+			// При несовпадении кресла/врача/времени в соседней вкладке НЕ перезаписываем чужой активный лиз.
 			const nextLeaseToken = isSameSession ? activeLease.leaseToken : randomUUID();
 			await tx
 				.update(scheduleSlotLeases)

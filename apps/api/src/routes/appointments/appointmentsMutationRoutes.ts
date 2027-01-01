@@ -470,13 +470,31 @@ export const updateAppointmentHandler = async (
 
 	const runWrite = async (tx: TenantDb): Promise<UpdateOutcome> => {
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_SCHEDULE_TIMEZONE;
+		const bodyVal: unknown = request.body;
+		const isPlainBody =
+			typeof bodyVal === "object" && bodyVal !== null && !Array.isArray(bodyVal);
+		const rawCancelReasonVal: unknown = isPlainBody
+			? Reflect.get(bodyVal, "cancelReason")
+			: undefined;
+		const rawCancelReason =
+			typeof rawCancelReasonVal === "string" && rawCancelReasonVal.trim().length > 0
+				? rawCancelReasonVal.trim()
+				: null;
+		let sanitisedBody: unknown = request.body;
+		if (isPlainBody && Object.prototype.hasOwnProperty.call(bodyVal, "cancelReason")) {
+			const copy: Record<string, unknown> = {};
+			for (const [k, v] of Object.entries(bodyVal)) {
+				if (k !== "cancelReason") copy[k] = v;
+			}
+			sanitisedBody = copy;
+		}
 		const rawBody =
-			(await prepareUpdateAppointmentRawBody(orgId, request.body, tx, zone)) ??
-			normalizeAppointmentUpdateRawBody(request.body, zone);
+			(await prepareUpdateAppointmentRawBody(orgId, sanitisedBody, tx, zone)) ??
+			normalizeAppointmentUpdateRawBody(sanitisedBody, zone);
 
 		const input = parseSchedulePayload(
 			updateAppointmentSchema,
-			rawBody ?? request.body,
+			rawBody ?? sanitisedBody,
 		);
 		if (!input) {
 			return { kind: "validation_error" as const };
@@ -498,7 +516,7 @@ export const updateAppointmentHandler = async (
 			assertAppointmentStatusTransition(
 				previousStatus,
 				input.status,
-				input.reason ?? null,
+				input.reason ?? rawCancelReason ?? null,
 			);
 		}
 
@@ -533,6 +551,7 @@ export const updateAppointmentHandler = async (
 
 		const conflictContext =
 			input && orgId ? buildConflictContext(orgId, input) : undefined;
+		const identity = getRequestIdentity(request);
 		appointmentRejectionCtxByReply.set(reply, {
 			operation: "update",
 			conflictContext,
@@ -540,7 +559,10 @@ export const updateAppointmentHandler = async (
 		const updatedAppt = await updateAppointmentInDb(
 			orgId,
 			appointmentId,
-			input,
+			{
+				...input,
+				actorUserId: identity.userId ?? null,
+			},
 			tx,
 		);
 		appointmentRejectionCtxByReply.delete(reply);
@@ -553,13 +575,10 @@ export const updateAppointmentHandler = async (
 			input.status,
 			previousStatus,
 		);
-		const identity = getRequestIdentity(request);
 		const reasonStr =
 			"reason" in input && typeof input.reason === "string"
 				? input.reason
-				: "cancelReason" in input && typeof input.cancelReason === "string"
-					? input.cancelReason
-					: null;
+				: rawCancelReason;
 
 		try {
 			const auditAction = resolveUpdateAuditAction(input);
@@ -673,7 +692,10 @@ export const updateAppointmentHandler = async (
 			}
 		});
 
-		if (input.status === "cancelled" || input.status === "no_show") {
+		if (
+			(input.status === "cancelled" || input.status === "no_show") &&
+			previousStatus !== input.status
+		) {
 			scheduleOnAppointmentSlotFreedInTx({
 				organizationId: orgId,
 				appointmentId,
@@ -769,7 +791,7 @@ export const createNextStageAppointmentHandler = async (
 			}
 		}
 
-		const mergedNextStageRaw = buildNextStageCreatePayload(parent, rawBody);
+		const mergedNextStageRaw = buildNextStageCreatePayload(parent, rawBody, zone);
 		const preparedRawBody = await prepareCreateAppointmentRawBody(
 			orgId,
 			mergedNextStageRaw,

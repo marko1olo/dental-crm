@@ -11,10 +11,13 @@ import {
 	chairs,
 	clinics,
 	doctorShiftRosters,
+	organizations,
 	scheduleSlotLeases,
 	scheduleTimeReservations,
 	users,
 } from "../../db/schema.js";
+import { parseReservationInstant } from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import { resolveDaySchedule } from "../publicBooking/slotAvailabilityEngine.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../services/reports/managerReports/timezone.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -218,6 +221,12 @@ export async function handleGetNextFreeSlots(
 			.select({ timezone: clinics.timezone })
 			.from(clinics)
 			.where(eq(clinics.organizationId, orgId))
+			.orderBy(asc(clinics.createdAt), asc(clinics.id))
+			.limit(1);
+		const [orgRow] = await tx
+			.select({ clinicSchedule: organizations.clinicSchedule })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
 			.limit(1);
 		const clinicTimeZone = resolveSafeTimeZone(clinic?.timezone);
 
@@ -331,6 +340,12 @@ export async function handleGetNextFreeSlots(
 				}));
 			}
 
+			const jsWeekday = dayOfWeek === 7 ? 0 : dayOfWeek;
+			const clinicDay = resolveDaySchedule(orgRow?.clinicSchedule, jsWeekday);
+			if (!clinicDay.isWorking) {
+				return [];
+			}
+
 			if (Array.isArray(doctor.workingHours)) {
 				const dayConf = doctor.workingHours.find(
 					(d): d is Record<string, unknown> =>
@@ -341,22 +356,18 @@ export async function handleGetNextFreeSlots(
 					const sMin =
 						parseHhMmToMinutes(
 							typeof dayConf.start === "string" ? dayConf.start : undefined,
-						) ?? 9 * 60;
+						) ?? clinicDay.openMinute;
 					const eMin =
 						parseHhMmToMinutes(
 							typeof dayConf.end === "string" ? dayConf.end : undefined,
-						) ?? 20 * 60;
+						) ?? clinicDay.closeMinute;
 					return eMin > sMin ? [{ startMin: sMin, endMin: eMin, preferredChairId: null }] : [];
 				}
 			}
 
-			if (dayOfWeek === 6) {
-				return [{ startMin: 10 * 60, endMin: 18 * 60, preferredChairId: null }];
-			}
-			if (dayOfWeek === 7) {
-				return [{ startMin: 10 * 60, endMin: 16 * 60, preferredChairId: null }];
-			}
-			return [{ startMin: 9 * 60, endMin: 20 * 60, preferredChairId: null }];
+			return clinicDay.closeMinute > clinicDay.openMinute
+				? [{ startMin: clinicDay.openMinute, endMin: clinicDay.closeMinute, preferredChairId: null }]
+				: [];
 		};
 
 		const foundSlots: NextFreeSlotCandidate[] = [];
@@ -444,9 +455,9 @@ export async function handleGetNextFreeSlots(
 
 								const chairLockedByReservation = reservations.some((r) => {
 									if (!doesReservationMatchChair(r.chairName, ch)) return false;
-									const rStart = Date.parse(r.startTime);
-									const rEnd = Date.parse(r.endTime);
-									if (!Number.isFinite(rStart) || !Number.isFinite(rEnd)) return false;
+									const rStart = parseReservationInstant(r.startTime, clinicTimeZone);
+									const rEnd = parseReservationInstant(r.endTime, clinicTimeZone);
+									if (rStart === null || rEnd === null) return false;
 									return rStart < slotEnd.getTime() && rEnd > slotStart.getTime();
 								});
 								return !chairLockedByReservation;
@@ -457,9 +468,9 @@ export async function handleGetNextFreeSlots(
 						} else {
 							const generalLocked = reservations.some((r) => {
 								if (!doesReservationMatchChair(r.chairName, null)) return false;
-								const rStart = Date.parse(r.startTime);
-								const rEnd = Date.parse(r.endTime);
-								if (!Number.isFinite(rStart) || !Number.isFinite(rEnd)) return false;
+								const rStart = parseReservationInstant(r.startTime, clinicTimeZone);
+								const rEnd = parseReservationInstant(r.endTime, clinicTimeZone);
+								if (rStart === null || rEnd === null) return false;
 								return rStart < slotEnd.getTime() && rEnd > slotStart.getTime();
 							});
 							if (generalLocked) continue;

@@ -74,9 +74,9 @@ export function createBundleInvoiceExport(
 		discountPercent > 0
 			? percentageOfKopecks(grossKopecks, basisPointsFromPercent(discountPercent))
 			: toExactKopecks(0);
-	const discountRub = Math.round(kopecksToRubles(discountKopecks));
+	const discountRub = kopecksToRubles(discountKopecks);
 	const netTotalKopecks = toExactKopecks(Math.max(0, grossKopecks - discountKopecks));
-	const netTotalRub = Math.round(kopecksToRubles(netTotalKopecks));
+	const netTotalRub = kopecksToRubles(netTotalKopecks);
 
 	const toothNote = bundle.requiresTooth
 		? ` (Зуб ${options.toothNumber ?? bundle.defaultTooth})`

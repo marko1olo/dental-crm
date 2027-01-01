@@ -7,6 +7,7 @@ import {
 	withTenantWriteCtx,
 	type TenantDb,
 } from "../../db/rls.js";
+import { loadNonContactablePatients } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { appointments } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { TelegramPostOpCarePipeline } from "../../services/telegram/TelegramPostOpCarePipeline.js";
@@ -103,28 +104,33 @@ export async function executeVisitCompletionSideEffects({
 			// Post-commit scheduling avoids opening a nested PG pool connection inside an open transaction.
 			if (visit.patientId) {
 				const patientId = visit.patientId;
-				onTenantTxCommit(() => {
-					void runDetachedInTenantCtx(orgId, async () => {
-						await TelegramPostOpCarePipeline.schedulePostVisitSurveyIfNeeded({
-							organizationId: orgId,
-							clinicId: orgId,
-							visitId: visit.id,
-							patientId,
-							doctorId: doctorId ?? null,
-							appointmentId: visit.appointmentId,
-							diagnosis: visit.diagnosis,
-							treatmentPlan: visit.treatmentPlan,
-							complaint: visit.complaint,
-							objectiveStatus: visit.objectiveStatus,
-							doctorSummary: visit.doctorSummary,
+				const nonContactableReason = (
+					await loadNonContactablePatients(tx, orgId, [patientId])
+				).get(patientId);
+				if (!nonContactableReason) {
+					onTenantTxCommit(() => {
+						void runDetachedInTenantCtx(orgId, async () => {
+							await TelegramPostOpCarePipeline.schedulePostVisitSurveyIfNeeded({
+								organizationId: orgId,
+								clinicId: orgId,
+								visitId: visit.id,
+								patientId,
+								doctorId: doctorId ?? null,
+								appointmentId: visit.appointmentId,
+								diagnosis: visit.diagnosis,
+								treatmentPlan: visit.treatmentPlan,
+								complaint: visit.complaint,
+								objectiveStatus: visit.objectiveStatus,
+								doctorSummary: visit.doctorSummary,
+							});
+						}).catch((postOpError) => {
+							log.warn(
+								{ error: postOpError, visitId: visit.id },
+								"Не удалось автоматически поставить опрос после приёма (не блокирует подписание)",
+							);
 						});
-					}).catch((postOpError) => {
-						log.warn(
-							{ error: postOpError, visitId: visit.id },
-							"Не удалось автоматически поставить опрос после приёма (не блокирует подписание)",
-						);
 					});
-				});
+				}
 			}
 
 			onTenantTxCommit(() => {

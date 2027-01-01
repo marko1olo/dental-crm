@@ -17,6 +17,7 @@ import {
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import { buildLabOrderLookupMaps } from "../appointmentCardHelpers";
 import { isPlainRecord } from "../../../utils/typeGuards";
+import { resolveAppointmentSpanOnDate } from "./useScheduleGridController";
 
 function readApptProp(value: unknown, key: string): unknown {
   return isPlainRecord(value) ? value[key] : undefined;
@@ -57,49 +58,30 @@ export function useScheduleGridData({
   doctors,
   dashboard,
 }: UseScheduleGridDataProps) {
-  // Group appointments by chair and day
+  // Group appointments by chair and day (including cross-midnight overlap in clinic timezone)
   const dayAppointments = useMemo(() => {
     const safeAppts = appointments || [];
-    return safeAppts.filter((a) => {
-      const localDate = toDateTimeLocalValue
-        ? toDateTimeLocalValue(a.startsAt, timezone).slice(0, 10)
-        : a.startsAt.slice(0, 10);
-      return localDate === dateKey;
-    });
+    return safeAppts.filter(
+      (a) => resolveAppointmentSpanOnDate(a, dateKey, toDateTimeLocalValue, timezone) !== null,
+    );
   }, [appointments, dateKey, toDateTimeLocalValue, timezone]);
 
   // Low-Spec Laptop Optimization: Precalculate slot minutes for dayAppointments
   // to eliminate 16,000+ date parsing calls in the nested timeSlots.map x effectiveChairs.map loop
   const parsedDayAppointments = useMemo(() => {
-    return dayAppointments.map((a) => {
-      const startStr = toDateTimeLocalValue
-        ? toDateTimeLocalValue(a.startsAt, timezone).slice(11, 16)
-        : a.startsAt.slice(11, 16);
-      const [sH, sM] = startStr.split(":").map(Number);
-      const startMin = (sH ?? 0) * 60 + (sM ?? 0);
-
-      const rawDurVal = readApptProp(a, "durationMinutes");
-      const rawDuration = typeof rawDurVal === "number" && Number.isFinite(rawDurVal) ? rawDurVal : 0;
-      let endMin: number;
-      if (a.endsAt) {
-        const endStr = toDateTimeLocalValue
-          ? toDateTimeLocalValue(a.endsAt, timezone).slice(11, 16)
-          : a.endsAt.slice(11, 16);
-        const [eH, eM] = endStr.split(":").map(Number);
-        const parsedEnd = (eH ?? 0) * 60 + (eM ?? 0);
-        endMin = parsedEnd > startMin ? parsedEnd : startMin + (rawDuration || 30);
-      } else {
-        endMin = startMin + (rawDuration || 30);
-      }
-
-      return {
-        appointment: a,
-        chairId: a.chairId,
-        startMin,
-        endMin,
-      };
+    return dayAppointments.flatMap((a) => {
+      const span = resolveAppointmentSpanOnDate(a, dateKey, toDateTimeLocalValue, timezone);
+      if (!span) return [];
+      return [
+        {
+          appointment: a,
+          chairId: a.chairId,
+          startMin: span.startMin,
+          endMin: span.endMin,
+        },
+      ];
     });
-  }, [dayAppointments, toDateTimeLocalValue, timezone]);
+  }, [dayAppointments, dateKey, toDateTimeLocalValue, timezone]);
 
   // Precalculate maintenance block minutes for dateKey
   const parsedDayMaintenanceBlocks = useMemo(() => {

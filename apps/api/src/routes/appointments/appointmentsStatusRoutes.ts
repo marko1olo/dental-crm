@@ -4,7 +4,7 @@ import { defineTenantMutation } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { loadNonContactablePatients } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { onTenantTxCommit, runDetachedWithoutTx, withSavepoint } from "../../db/rls.js";
-import { appointments, auditEvents, denteTelegramBotConfigs, visits } from "../../db/schema.js";
+import { appointments, auditEvents, denteTelegramBotConfigs, users, visits } from "../../db/schema.js";
 import { resolveEffectiveSettings } from "../../services/settings/clinicSettingsEngine.js";
 import {
 	isSurgeryOrImplantAppointment,
@@ -160,12 +160,23 @@ export async function applyAppointmentStatusTransitions(
 		try {
 			const identity = getRequestIdentity(request);
 			const staffRole = identity.role ?? request.user?.role ?? null;
+			let dbIsMedicalWorker: boolean | undefined = identity.isMedicalWorker;
+			if (identity.userId) {
+				const [actorRow] = await tx
+					.select({ isMedicalWorker: users.isMedicalWorker })
+					.from(users)
+					.where(and(eq(users.organizationId, orgId), eq(users.id, identity.userId)))
+					.limit(1);
+				if (actorRow) {
+					dbIsMedicalWorker = actorRow.isMedicalWorker;
+				}
+			}
 			const clinicalAccess = staffRole
 				? evaluateClinicalAccess(staffRole, {
 						clinicalRole: identity.clinicalRole,
 						canSignMedicalRecords: identity.canSignMedicalRecords,
 						specialties: identity.specialties,
-						isMedicalWorker: identity.isMedicalWorker,
+						isMedicalWorker: dbIsMedicalWorker,
 					})
 				: { hasClinicalAccess: false, reason: "Нет роли медработника" };
 			const canAutoSignVisit = Boolean(
@@ -204,7 +215,44 @@ export async function applyAppointmentStatusTransitions(
 			}
 
 			const isTransitionToCompleted = previousStatus !== "completed";
-			if (isTransitionToCompleted || updatedVisits.length > 0) {
+			const signedVisitRows =
+				updatedVisits.length > 0
+					? updatedVisits
+					: isTransitionToCompleted
+						? await tx
+								.select({
+									id: visits.id,
+									patientId: visits.patientId,
+								})
+								.from(visits)
+								.where(
+									and(
+										eq(visits.appointmentId, appointmentId),
+										eq(visits.organizationId, orgId),
+										eq(visits.status, "signed"),
+									),
+								)
+								.limit(1)
+						: [];
+			const hasUnsignedDraftVisit =
+				!canAutoSignVisit &&
+				(
+					await tx
+						.select({ id: visits.id })
+						.from(visits)
+						.where(
+							and(
+								eq(visits.appointmentId, appointmentId),
+								eq(visits.organizationId, orgId),
+								eq(visits.status, "draft"),
+							),
+						)
+						.limit(1)
+				).length > 0;
+
+			// Побочные эффекты (NPS, post-op care, recall, BOM) не запускаем на неподписанном черновике
+			// при закрытии приёма не-врачом и не повторяем при noop-переходе completed -> completed.
+			if (!hasUnsignedDraftVisit && isTransitionToCompleted) {
 				let reviewDelayHours = 2;
 				const [botCfg] = await tx
 					.select({ reviewRequestDelayHours: denteTelegramBotConfigs.reviewRequestDelayHours })
@@ -287,24 +335,7 @@ export async function applyAppointmentStatusTransitions(
 				}
 			}
 
-			const targetVisits =
-				updatedVisits.length > 0
-					? updatedVisits
-					: isTransitionToCompleted
-						? await tx
-								.select({
-									id: visits.id,
-									patientId: visits.patientId,
-								})
-								.from(visits)
-								.where(
-									and(
-										eq(visits.appointmentId, appointmentId),
-										eq(visits.organizationId, orgId),
-									),
-								)
-								.limit(1)
-						: [];
+			const targetVisits = hasUnsignedDraftVisit ? [] : signedVisitRows;
 
 			for (const visit of targetVisits) {
 				try {

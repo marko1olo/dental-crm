@@ -28,11 +28,11 @@ export function assembleTreatmentPlanStages(
 	}
 
 	const s1TotalKopecks = sumKopecks(stage1Items.map((it) => parseKopecks(it.priceRub)));
-	const s1TotalRub = Math.round(kopecksToRubles(s1TotalKopecks));
+	const s1TotalRub = kopecksToRubles(s1TotalKopecks);
 	const s2TotalKopecks = sumKopecks(stage2Items.map((it) => parseKopecks(it.priceRub)));
-	const s2TotalRub = Math.round(kopecksToRubles(s2TotalKopecks));
+	const s2TotalRub = kopecksToRubles(s2TotalKopecks);
 	const s3TotalKopecks = sumKopecks(stage3Items.map((it) => parseKopecks(it.priceRub)));
-	const s3TotalRub = Math.round(kopecksToRubles(s3TotalKopecks));
+	const s3TotalRub = kopecksToRubles(s3TotalKopecks);
 
 	const stage1: TreatmentPlanStage = {
 		stageNumber: 1,

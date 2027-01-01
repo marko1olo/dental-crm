@@ -205,6 +205,11 @@ export const OdontogramActiveViewSlot: React.FC<
 					rawInvertSelection();
 				}
 			: undefined;
+	const effectiveIsPediatric = isPediatric ?? Boolean(sharedViewProps?.pediatricMode);
+	const effectiveIsMixed =
+		!effectiveIsPediatric && (isMixed ?? Boolean(sharedViewProps?.mixedDentition));
+	const effectiveDentitionMode: "adult" | "pediatric" | "mixed" | undefined =
+		effectiveIsPediatric ? "pediatric" : effectiveIsMixed ? "mixed" : undefined;
 
 	return (
 		<div className="flex flex-col lg:flex-row gap-3 w-full items-start relative">
@@ -217,9 +222,9 @@ export const OdontogramActiveViewSlot: React.FC<
 						onQuickStateChange={handleInterceptedQuickStateChange}
 						activeStamp={activeStampTool}
 						mode="interactive"
-						dentitionMode={isPediatric ? "pediatric" : isMixed ? "mixed" : undefined}
-						isPediatric={isPediatric}
-						isMixed={isMixed}
+						dentitionMode={effectiveDentitionMode}
+						isPediatric={effectiveIsPediatric}
+						isMixed={effectiveIsMixed}
 					/>
 				)}
 				{activeMode === "compact_clinical" && (
@@ -296,8 +301,8 @@ export const OdontogramActiveViewSlot: React.FC<
 									onClearSelection={onClearSelection ?? sharedClearSelection}
 									onInvertSelection={onInvertSelection ?? sharedInvertSelection}
 									onQuickStateChange={handleInterceptedQuickStateChange}
-									isPediatric={isPediatric ?? Boolean(sharedViewProps?.pediatricMode)}
-									isMixed={isMixed ?? Boolean(sharedViewProps?.mixedDentition)}
+									isPediatric={effectiveIsPediatric}
+									isMixed={effectiveIsMixed}
 									compact={true}
 									className="bg-transparent border-0 p-0 shadow-none sm:w-auto shrink-0"
 								/>

@@ -8,6 +8,7 @@ import {
 	type DoctorBranchShift,
 } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { getPgErrorCode } from "../../db/resilientTransaction.js";
 import {
 	clinics,
 	doctorShiftRosters,
@@ -62,7 +63,7 @@ const scheduleShiftsSchema = z
 		shifts: z.array(
 			z
 				.object({
-					id: z.string().optional(),
+					id: z.string().trim().min(1, "Идентификатор смены не может быть пустым").max(200, "Идентификатор смены слишком длинный").optional(),
 					clinicId: z.string().uuid("Некорректный UUID филиала (clinicId)").nullable().optional(),
 					branchId: z.string().uuid("Некорректный UUID филиала (branchId)").nullable().optional(),
 					doctorId: z.string().min(1, "Идентификатор врача обязателен"),
@@ -97,7 +98,10 @@ const scheduleShiftsSchema = z
 		dateIso: shiftDateIsoSchema.optional(),
 		chairId: z.string().nullable().optional(),
 		doctorId: z.string().nullable().optional(),
+		clinicId: z.string().uuid("Некорректный UUID филиала (clinicId)").optional(),
+		branchId: z.string().uuid("Некорректный UUID филиала (branchId)").optional(),
 		replaceAll: z.boolean().optional(),
+		confirmReplaceAll: z.boolean().optional(),
 	})
 	.strict();
 
@@ -130,6 +134,13 @@ function handleScheduleShiftRouteError(
 		reply.code(err.statusCode).send({
 			error: err.code,
 			message: err.message,
+		});
+		return true;
+	}
+	if (getPgErrorCode(err) === "23505") {
+		reply.code(409).send({
+			error: "ScheduleShiftIdConflict",
+			message: "Идентификатор смены уже используется. Обновите график и повторите сохранение.",
 		});
 		return true;
 	}
@@ -310,7 +321,17 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 				message: "Некорректная структура смен врачей (поле shifts обязательно).",
 			});
 		}
-		const { shifts, dateIso, chairId: scopeChairId, doctorId: scopeDoctorId, replaceAll } = parsed.data;
+		const {
+			shifts,
+			dateIso,
+			chairId: scopeChairId,
+			doctorId: scopeDoctorId,
+			clinicId: scopeClinicId,
+			branchId: scopeBranchId,
+			replaceAll,
+			confirmReplaceAll,
+		} = parsed.data;
+		const replaceAllBranchId = scopeClinicId || scopeBranchId;
 		const explicitDate = typeof dateIso === "string" ? dateIso.trim() : "";
 		const targetDates = Array.from(
 			new Set([...shifts.map((s) => s.dateIso || s.shiftDateIso || ""), explicitDate].filter((d): d is string => Boolean(d))),
@@ -343,6 +364,26 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 				? parsedSchedule.data.appointmentBufferMinutes
 				: 0;
 
+		if (replaceAll === true) {
+			if (confirmReplaceAll !== true || !replaceAllBranchId || !branchMap.has(replaceAllBranchId)) {
+				throw new ScheduleShiftRouteError(
+					409,
+					"ReplaceAllConfirmRequired",
+					"Для полной замены смен укажите филиал вашей клиники и подтвердите операцию (confirmReplaceAll: true).",
+				);
+			}
+			for (const s of shifts) {
+				const explicitBranch = s.clinicId || s.branchId;
+				if (explicitBranch && explicitBranch !== replaceAllBranchId) {
+					throw new ScheduleShiftRouteError(
+						400,
+						"ValidationError",
+						"При полной замене смен филиала все переданные смены должны относиться к указанному филиалу.",
+					);
+				}
+			}
+		}
+
 		for (const s of shifts) {
 			const explicitBranchId = s.clinicId || s.branchId;
 			if (explicitBranchId && !branchMap.has(explicitBranchId)) {
@@ -351,6 +392,19 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 					message: "Указанный филиал клиники не найден.",
 				});
 			}
+		}
+
+		const seenIncomingIds = new Set<string>();
+		for (const s of shifts) {
+			if (!s.id) continue;
+			if (seenIncomingIds.has(s.id)) {
+				throw new ScheduleShiftRouteError(
+					400,
+					"ValidationError",
+					"В запросе переданы повторяющиеся идентификаторы смен.",
+				);
+			}
+			seenIncomingIds.add(s.id);
 		}
 
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
@@ -398,7 +452,9 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 				doctorName: ns.raw.doctorName,
 				organizationId: orgId,
 				branchId: bId,
-				branchName: branchMap.get(bId) || `Отделение ${bId}`,
+				branchName:
+					(ns.resolvedClinicId ? branchMap.get(ns.resolvedClinicId) : undefined) ||
+					(bId === "default" ? "Основной филиал" : "Филиал"),
 				cabinetId: ns.resolvedCabinetId || undefined,
 				shiftDate: ns.resolvedDate,
 				startTime: ns.resolvedStart,
@@ -439,7 +495,9 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 			);
 			if (scopeChairId) queryChairIds.add(scopeChairId);
 			if (queryChairIds.size > 0) {
-				filterOrConditions.push(inArray(doctorShiftRosters.chairId, Array.from(queryChairIds)));
+				const chairIdList = Array.from(queryChairIds);
+				filterOrConditions.push(inArray(doctorShiftRosters.chairId, chairIdList));
+				filterOrConditions.push(inArray(doctorShiftRosters.cabinetId, chairIdList));
 			}
 
 			if (filterOrConditions.length > 0) {
@@ -495,7 +553,9 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 							doctorName: ex.doctorName,
 							organizationId: orgId,
 							branchId: bId,
-							branchName: branchMap.get(bId) || `Отделение ${bId}`,
+							branchName:
+								(ex.clinicId ? branchMap.get(ex.clinicId) : undefined) ||
+								(bId === "default" ? "Основной филиал" : "Филиал"),
 							cabinetId: ex.cabinetId || undefined,
 							shiftDate: ex.dateIso,
 							startTime: ex.startTime,
@@ -520,8 +580,15 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 			});
 		}
 
-		if (replaceAll === true) {
-			await tx.delete(doctorShiftRosters).where(eq(doctorShiftRosters.organizationId, orgId));
+		if (replaceAll === true && replaceAllBranchId) {
+			await tx
+				.delete(doctorShiftRosters)
+				.where(
+					and(
+						eq(doctorShiftRosters.organizationId, orgId),
+						eq(doctorShiftRosters.clinicId, replaceAllBranchId),
+					),
+				);
 		} else if (targetDates.length === 0) {
 			return reply.send({ ok: true, savedCount: 0 });
 		} else if (replacedIds.size > 0) {

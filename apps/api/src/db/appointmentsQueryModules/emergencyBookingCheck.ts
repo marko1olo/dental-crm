@@ -5,6 +5,18 @@ import {
 } from "../patientArchiveReasonsAndBlacklistsQuery.js";
 import type { TenantDb } from "../rls.js";
 
+export class PatientDeceasedError extends Error {
+	readonly statusCode = 403;
+	readonly code = "PatientDeceased";
+
+	constructor(
+		message = "Карта пациента закрыта в связи со смертью. Запись на приём невозможна даже в экстренном порядке.",
+	) {
+		super(message);
+		this.name = "PatientDeceasedError";
+	}
+}
+
 export function useInMemory() {
 	return process.env.DENTAL_STATE_PERSISTENCE === "off";
 }
@@ -57,9 +69,7 @@ export async function assertPatientNotBlocked(
 			[patientId],
 		);
 		if (nonContactable.get(patientId) === "deceased") {
-			throw new Error(
-				"Карта пациента закрыта в связи со смертью. Запись на приём невозможна даже в экстренном порядке.",
-			);
+			throw new PatientDeceasedError();
 		}
 	}
 

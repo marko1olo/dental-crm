@@ -42,9 +42,9 @@ export function calculateItemPricing(
 		? multiplyKopecks(discountKopecksPerUnit, safeQty)
 		: multiplyKopecksFractional(discountKopecksPerUnit, safeQty);
 
-	const unitPriceRub = Math.round(kopecksToRubles(unitPriceKopecks));
-	const totalPriceRub = Math.round(kopecksToRubles(totalKopecks));
-	const discountRub = Math.round(kopecksToRubles(totalDiscountKopecks));
+	const unitPriceRub = kopecksToRubles(unitPriceKopecks);
+	const totalPriceRub = kopecksToRubles(totalKopecks);
+	const discountRub = kopecksToRubles(totalDiscountKopecks);
 
 	return {
 		unitPriceKopecks,

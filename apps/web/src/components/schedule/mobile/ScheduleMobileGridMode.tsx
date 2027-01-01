@@ -16,11 +16,13 @@ import {
 	sanitizeScheduleCardText,
 } from "../appointmentCardHelpers";
 import { getStatusTheme } from "./scheduleMobileAgendaTypes";
+import { resolveAppointmentSpanOnDate } from "../grid/useScheduleGridController";
 
 export interface ScheduleMobileGridModeProps {
 	chairs: Array<{ id: string; name: string; room?: string | null | undefined; active?: boolean | undefined }>;
 	appointments: Appointment[];
 	effectiveDateKey: string;
+	selectedChairId?: string | null | undefined;
 	selectedDoctorId: string | null;
 	dashboard: Dashboard | null | undefined;
 	patientName: (patients: Dashboard["patients"], id: string | null) => string;
@@ -40,6 +42,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 	chairs,
 	appointments,
 	effectiveDateKey,
+	selectedChairId = null,
 	selectedDoctorId,
 	dashboard,
 	patientName,
@@ -60,28 +63,29 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 		return iso.slice(11, 16);
 	};
 
-	const isAppointmentOnDate = (appt: Appointment): boolean => {
-		const localDate = toDateTimeLocalValue
-			? toDateTimeLocalValue(appt.startsAt, timezone).slice(0, 10)
-			: appt.startsAt.slice(0, 10);
-		return localDate === effectiveDateKey;
-	};
+	const isAppointmentOnDate = (appt: Appointment): boolean =>
+		resolveAppointmentSpanOnDate(appt, effectiveDateKey, toDateTimeLocalValue, timezone) !== null;
+
+	const visibleChairs = selectedChairId
+		? chairs.filter((chair) => chair.id === selectedChairId)
+		: chairs;
 
 	return (
 		<div
 			className="schedule-mobile-grid-mode px-2.5 pt-2 pb-6 flex flex-col gap-2"
 			data-testid="schedule-mobile-grid-container"
 		>
-			{chairs.length === 0 ? (
+			{visibleChairs.length === 0 ? (
 				<div className="p-6 text-center text-sm text-[var(--muted)] bg-[var(--paper)] rounded-2xl border border-[var(--line)]">
-					Кабинеты ещё не настроены
+					{selectedChairId ? "Выбранный кабинет не найден" : "Кабинеты ещё не настроены"}
 				</div>
 			) : (
-				chairs.map((chair) => {
+				visibleChairs.map((chair) => {
 					const chairAppts = appointments
 						.filter(
 							(a) =>
 								a.chairId === chair.id &&
+								(!selectedDoctorId || a.doctorUserId === selectedDoctorId) &&
 								isAppointmentOnDate(a),
 						)
 						.sort((a, b) => {
@@ -185,7 +189,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 													aria-hidden="true"
 												/>
 												<div className="schedule-mobile-card-header flex items-center justify-between gap-2">
-													<span className="font-mono text-[12.5px] font-bold text-[var(--primary-text)] whitespace-nowrap shrink-0 tabular-nums">
+													<span className="font-sans text-[12.5px] font-bold text-[var(--primary-text)] whitespace-nowrap shrink-0 tabular-nums">
 														{formatSlotTime(a.startsAt)} – {formatSlotTime(a.endsAt)}
 													</span>
 													<div className="flex items-center gap-1 shrink-0">
@@ -203,7 +207,7 @@ export const ScheduleMobileGridMode: React.FC<ScheduleMobileGridModeProps> = ({
 													</span>
 													{compactTeethBadge && (
 														<span
-															className="schedule-mobile-tooth-badge px-1.5 py-0.2 rounded text-[11px] font-mono font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shrink-0"
+															className="schedule-mobile-tooth-badge px-1.5 py-0.2 rounded text-[11px] font-sans tabular-nums font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shrink-0"
 															title={fullTeethTitle}
 														>
 															{compactTeethBadge}

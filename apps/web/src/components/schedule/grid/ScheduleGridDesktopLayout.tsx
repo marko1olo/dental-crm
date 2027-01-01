@@ -20,6 +20,7 @@ import {
 } from "./scheduleAppointmentTrackModules/appointmentTrackUtils";
 import type { ChairOffscreenBelowHint } from "./scheduleChairHeaderTypes";
 import type { ScheduleGridDesktopLayoutProps } from "./scheduleGridDesktopLayoutTypes";
+import { resolveAppointmentSpanOnDate } from "./useScheduleGridController";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export type { ScheduleGridDesktopLayoutProps };
@@ -288,18 +289,9 @@ export function ScheduleGridDesktopLayout({
 
         for (const appt of appointments) {
           if (appt.status === "cancelled" || appt.status === "no_show") continue;
-          const localStart = toDateTimeLocalValue(appt.startsAt, timezone);
-          if (!localStart || localStart.slice(0, 10) !== dateKey) continue;
-          const localEnd = appt.endsAt ? toDateTimeLocalValue(appt.endsAt, timezone) : "";
-          const sH = Number.parseInt(localStart.slice(11, 13), 10);
-          const sM = Number.parseInt(localStart.slice(14, 16), 10);
-          if (!Number.isFinite(sH) || !Number.isFinite(sM)) continue;
-          const startMin = sH * 60 + sM;
-          const eH = localEnd ? Number.parseInt(localEnd.slice(11, 13), 10) : NaN;
-          const eM = localEnd ? Number.parseInt(localEnd.slice(14, 16), 10) : NaN;
-          const endMin = Number.isFinite(eH) && Number.isFinite(eM) && eH * 60 + eM > startMin
-            ? eH * 60 + eM
-            : startMin + 30;
+          const span = resolveAppointmentSpanOnDate(appt, dateKey, toDateTimeLocalValue, timezone);
+          if (!span) continue;
+          const { startMin, endMin, startLabel } = span;
           const cId = appt.chairId && chairIds.has(appt.chairId) ? appt.chairId : fallbackChairId;
           if (!cId) continue;
 
@@ -316,7 +308,7 @@ export function ScheduleGridDesktopLayout({
             stats.belowCount += 1;
             if (startMin < stats.earliestBelowMin) {
               stats.earliestBelowMin = startMin;
-              stats.earliestBelowTime = localStart.slice(11, 16);
+              stats.earliestBelowTime = startLabel;
               stats.earliestBelowTopPx = topPx;
             }
           }

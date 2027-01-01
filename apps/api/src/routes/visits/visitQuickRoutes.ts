@@ -1,17 +1,18 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
 	defineTenantMutation,
 	type VerifiedPrincipal,
 } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
-import { organizations } from "../../db/schema.js";
+import { organizations, users } from "../../db/schema.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { createPatientInDb } from "../../db/patientsQuery.js";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
 import { resolveDefaultChairForCreate } from "../appointments/queries/appointmentDefaults.js";
+import { isBookableClinician } from "../publicBooking/slotAvailabilityEngine.js";
 
 const quickVisitBodySchema = z
 	.object({
@@ -114,6 +115,38 @@ export function registerVisitQuickRoutes(app: FastifyInstance) {
 				message:
 					parsedBody.error.issues[0]?.message ??
 					"Некорректные параметры быстрого приёма.",
+			};
+		}
+
+		const [doctorRow] = await tx
+			.select({
+				id: users.id,
+				role: users.role,
+				specialties: users.specialties,
+				isActive: users.isActive,
+				isMedicalWorker: users.isMedicalWorker,
+			})
+			.from(users)
+			.where(and(eq(users.organizationId, orgId), eq(users.id, doctorUserId)))
+			.limit(1);
+		const [orgForDoctor] = await tx
+			.select({ clinicMode: organizations.clinicMode })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+		const isPracticingOwner =
+			doctorRow?.role === "owner" && doctorRow.isMedicalWorker === true;
+		if (
+			!doctorRow ||
+			!doctorRow.isActive ||
+			doctorRow.isMedicalWorker === false ||
+			(!isPracticingOwner &&
+				!isBookableClinician(doctorRow.role, orgForDoctor?.clinicMode, doctorRow.specialties))
+		) {
+			reply.code(403);
+			return {
+				error: "DoctorRoleRequired",
+				message: "Быстрый приём может открыть только активный практикующий врач.",
 			};
 		}
 

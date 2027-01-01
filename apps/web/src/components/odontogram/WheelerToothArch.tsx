@@ -90,7 +90,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	isDark,
 	zoom = 0.76,
 	showWisdomTeeth = true,
-	dentitionMode = "adult",
+	dentitionMode,
 	isPediatric,
 	isMixed,
 	pediatricMode,
@@ -105,6 +105,9 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	dimmedTeeth,
 }) => {
 	const [activeHistoryTooth, setActiveHistoryTooth] = useState<number | null>(null);
+	useEffect(() => {
+		setActiveHistoryTooth(null);
+	}, [patientId]);
 	const [internalPerspective, setInternalPerspective] = useState<OdontogramPerspective>("doctor");
 	const effectivePerspective: OdontogramPerspective = perspectiveProp ?? internalPerspective;
 	const handleSelectPerspective = useCallback(
@@ -393,7 +396,15 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 						<div className="md:hidden print:hidden w-full flex items-center justify-between px-2 py-0 mb-1 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
 							<span>← Листайте зубную дугу →</span>
 							<span className="font-medium">
-								{effectivePerspective === "patient" ? "28–18 / 38–48" : "18–28 / 48–38"}
+								{effectiveMode === "pediatric"
+									? effectivePerspective === "patient"
+										? "65–55 / 75–85"
+										: "55–65 / 85–75"
+									: effectiveMode === "mixed"
+										? "Сменный прикус"
+										: effectivePerspective === "patient"
+											? "28–18 / 38–48"
+											: "18–28 / 48–38"}
 							</span>
 						</div>
 					)}

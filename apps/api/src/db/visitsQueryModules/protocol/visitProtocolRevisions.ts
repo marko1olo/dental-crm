@@ -15,7 +15,28 @@ import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../rls.js";
 import * as schema from "../../schema.js";
 import { projectVisitRow } from "../../visitsProjection.js";
 import { computeDiaryHash } from "../../../services/clinical/signingModules/diaryHashCalculator.js";
+import {
+	DEFAULT_CLINIC_TIME_ZONE,
+	clinicTimeZone,
+} from "../../../services/reports/managerReports/timezone.js";
 import { VisitSignedResponseIncompleteError } from "../types.js";
+
+function stableJsonForDedup(value: unknown): string {
+	if (value === undefined || value === null) return "null";
+	if (typeof value !== "object") return JSON.stringify(value);
+	if (Array.isArray(value)) {
+		return `[${value.map((entry) => stableJsonForDedup(entry)).join(",")}]`;
+	}
+	const keys = Object.keys(value).sort();
+	return `{${keys
+		.map((k) => `${JSON.stringify(k)}:${stableJsonForDedup(Reflect.get(value, k))}`)
+		.join(",")}}`;
+}
+
+export interface AcceptVisitDraftOptions {
+	readonly actorUserId?: string | null | undefined;
+	readonly clinicTimeZone?: string | null | undefined;
+}
 
 const logger = createApiLogger("visitProtocolRevisions");
 
@@ -63,6 +84,7 @@ export async function recordVisitDraftAcceptedAuditEvent(
 	previousRevision: number,
 	conflictWarning: string | null,
 	tx?: TenantDb,
+	actorUserId?: string | null,
 ): Promise<void> {
 	const clientMutationId = input.clientMutationId?.trim() || null;
 	const reason = [
@@ -70,7 +92,9 @@ export async function recordVisitDraftAcceptedAuditEvent(
 		`Ревизия ${previousRevision} -> ${signedVisit.revision}.`,
 		clientMutationId ? `Клиентская операция ${clientMutationId}.` : null,
 		conflictWarning,
-		"Сотрудник в событии не указан: маршрут подписания не передаёт его в слой доступа.",
+		actorUserId
+			? null
+			: "Сотрудник в событии не указан: маршрут подписания не передаёт его в слой доступа.",
 	]
 		.filter(Boolean)
 		.join(" ");
@@ -81,7 +105,7 @@ export async function recordVisitDraftAcceptedAuditEvent(
 			entityType: "visit",
 			entityId: signedVisit.id,
 			action: VISIT_DRAFT_ACCEPTED_AUDIT_ACTION,
-			actorUserId: null,
+			actorUserId: actorUserId ?? null,
 			reason,
 		},
 		tx,
@@ -112,6 +136,7 @@ export async function acceptVisitDraftInDb(
 	organizationId: string,
 	input: AcceptVisitDraftInput,
 	externalTx?: TenantDb,
+	options?: AcceptVisitDraftOptions,
 ): Promise<AcceptVisitDraftResponse> {
 	const runAccept = async (tx: TenantDb) => {
 		const [visit] = await tx
@@ -146,12 +171,21 @@ export async function acceptVisitDraftInDb(
 
 		// Защита от манки-кликинга: если приём уже подписан и пришёл тот же mutationId
 		// или идентичный черновик в течение 10 секунд — возвращаем подписанную запись без раздувания ревизий
+		const incomingHygieneIndices =
+			input.hygieneIndices ?? Reflect.get(input.draft, "hygieneIndices");
+		const effectiveHygieneIndices =
+			incomingHygieneIndices !== undefined
+				? incomingHygieneIndices
+				: (visit.hygieneIndices ?? null);
 		const isIdenticalDraft =
 			visit.complaint === input.draft.complaint &&
 			visit.anamnesis === input.draft.anamnesis &&
 			visit.objectiveStatus === input.draft.objectiveStatus &&
 			visit.diagnosis === input.draft.diagnosis &&
-			visit.treatmentPlan === input.draft.treatmentPlan;
+			visit.treatmentPlan === input.draft.treatmentPlan &&
+			(visit.doctorSummary ?? null) === (input.doctorSummary ?? null) &&
+			stableJsonForDedup(visit.hygieneIndices ?? null) ===
+				stableJsonForDedup(effectiveHygieneIndices);
 
 		const isDuplicateMutation = Boolean(
 			input.clientMutationId &&
@@ -189,6 +223,16 @@ export async function acceptVisitDraftInDb(
 			lastAcceptedAt: savedAt.toISOString(),
 		};
 
+		const resolvedZone =
+			options?.clinicTimeZone ||
+			(await clinicTimeZone(organizationId, tx)) ||
+			DEFAULT_CLINIC_TIME_ZONE;
+		const formattedSavedAt = new Intl.DateTimeFormat("ru-RU", {
+			timeZone: resolvedZone,
+			dateStyle: "short",
+			timeStyle: "medium",
+		}).format(savedAt);
+
 		const [signedRow] = await tx
 			.update(schema.visits)
 			.set({
@@ -202,14 +246,10 @@ export async function acceptVisitDraftInDb(
 				doctorSummary: isAmendingSigned
 					? input.doctorSummary
 						? `${input.doctorSummary} (Исправленному верить: ред. ${newRevision})`
-						: `Исправленному верить: ред. ${newRevision} от ${savedAt.toLocaleString("ru-RU")}`
+						: `Исправленному верить: ред. ${newRevision} от ${formattedSavedAt}`
 					: input.doctorSummary,
 				draftAutosave: updatedDraftAutosave,
-				hygieneIndices:
-					input.hygieneIndices ??
-					Reflect.get(input.draft, "hygieneIndices") ??
-					visit.hygieneIndices ??
-					null,
+				hygieneIndices: effectiveHygieneIndices,
 				signedAt: visit.signedAt ?? savedAt,
 				updatedAt: savedAt,
 			})
@@ -263,7 +303,7 @@ export async function acceptVisitDraftInDb(
 					previousComorbidities: existingDiary.comorbidities,
 					previousInstrumentTrayBarcode: null,
 					revisionReason: "Исправленному верить",
-					revisedByUserId: existingDiary.authorId ?? null,
+					revisedByUserId: options?.actorUserId ?? existingDiary.authorId ?? null,
 					revisedAt: savedAt,
 				});
 			}
@@ -417,6 +457,7 @@ export async function acceptVisitDraftInDb(
 				previousRevision,
 				saveReceipt.warning ?? null,
 				spTx,
+				options?.actorUserId ?? null,
 			),
 		).catch((auditErr: unknown) => {
 			logger.error(

@@ -150,8 +150,8 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 
 			const conditions = [
 				eq(appointments.organizationId, orgId),
-				gte(appointments.startsAt, dayStart),
 				lte(appointments.startsAt, dayEnd),
+				gte(appointments.endsAt, dayStart),
 				notInArray(appointments.status, ["cancelled", "no_show"]),
 			];
 

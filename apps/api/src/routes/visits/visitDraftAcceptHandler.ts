@@ -48,7 +48,9 @@ export async function handleAcceptVisitDraft(
 
 	let result: Awaited<ReturnType<typeof acceptVisitDraftInDb>>;
 	try {
-		result = await acceptVisitDraftInDb(orgId, outcome.data, tx);
+		result = await acceptVisitDraftInDb(orgId, outcome.data, tx, {
+			actorUserId: principal?.userId ?? request.user?.id ?? null,
+		});
 		if (result?.visit) {
 			await executeVisitCompletionSideEffects({
 				orgId,

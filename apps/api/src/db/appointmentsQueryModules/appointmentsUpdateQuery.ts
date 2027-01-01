@@ -4,7 +4,7 @@ import {
 	appointmentStatusSchema,
 	type UpdateAppointmentInput,
 } from "@dental/shared";
-import { and, asc, eq, gt, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
 	updateAppointment as updateAppointmentInMemory,
 } from "../../sampleData.js";
@@ -18,6 +18,7 @@ import {
 import {
 	assertAppointmentResourcesBelongToOrganization,
 	assertNoResourceOverlap,
+	consumeOrVerifySlotLeaseTx,
 	lockAppointmentResources,
 	type DbClientOrTransaction,
 } from "./appointmentValidationHelpers.js";
@@ -45,6 +46,7 @@ export async function updateAppointmentInDb(
 		allowOverbooking?: boolean | undefined;
 		urgency?: "routine" | "urgent" | "emergency" | undefined;
 		leaseToken?: string | null | undefined;
+		actorUserId?: string | null | undefined;
 	},
 	executor?: DbClientOrTransaction,
 ): Promise<Appointment> {
@@ -79,12 +81,24 @@ export async function updateAppointmentInDb(
 			);
 		}
 
-		// Перенос принимает те же ссылки, что и создание, и тем же путём уводил
-		// приём за пределы клиники.
+		// При смене ресурса проверяем isActive и клиническую роль; редактирование/отмена старых записей с уволенным врачом не ломается.
+		const isChangingDoctor =
+			input.doctorUserId !== undefined && input.doctorUserId !== existing.doctorUserId;
+		const isChangingAssistant =
+			input.assistantUserId !== undefined &&
+			input.assistantUserId !== existing.assistantUserId;
+		const isChangingChair =
+			input.chairId !== undefined && input.chairId !== existing.chairId;
 		await assertAppointmentResourcesBelongToOrganization(
 			tx,
 			organizationId,
 			input,
+			{
+				checkActiveDoctor: isChangingDoctor,
+				checkBookableDoctor: isChangingDoctor,
+				checkActiveAssistant: isChangingAssistant,
+				checkActiveChair: isChangingChair,
+			},
 		);
 
 		const startsAtRaw = input.startsAt ?? existing.startsAt.toISOString();
@@ -203,65 +217,17 @@ export async function updateAppointmentInDb(
 			// -------------------------------------------------------------
 			// SLOT LEASE PROTOCOL (CORE-7):
 			// -------------------------------------------------------------
-			if (input.leaseToken) {
-				const [lease] = await tx
-					.select()
-					.from(schema.scheduleSlotLeases)
-					.where(
-						and(
-							eq(schema.scheduleSlotLeases.organizationId, organizationId),
-							eq(schema.scheduleSlotLeases.leaseToken, input.leaseToken),
-						),
-					)
-					.orderBy(asc(schema.scheduleSlotLeases.id))
-					.limit(1)
-					.for("update");
-
-				if (!lease || lease.expiresAt.getTime() <= Date.now()) {
-					if (!input.allowOverbooking && !isEmergencyOverrideOverall) {
-						throw new Error("Срок резервирования слота истек или токен удержания недействителен");
-					}
-				} else {
-					await tx
-						.delete(schema.scheduleSlotLeases)
-						.where(eq(schema.scheduleSlotLeases.id, lease.id));
-				}
-			} else if (!input.allowOverbooking && !isEmergencyOverrideOverall) {
-				const leaseResourceConditions: SQL[] = [];
-				if (newDoctorUserId) {
-					leaseResourceConditions.push(
-						eq(schema.scheduleSlotLeases.doctorUserId, newDoctorUserId),
-					);
-				}
-				if (newChairId) {
-					leaseResourceConditions.push(
-						eq(schema.scheduleSlotLeases.chairId, newChairId),
-					);
-				}
-
-				if (leaseResourceConditions.length > 0) {
-					const resourceFilter = or(...leaseResourceConditions);
-					if (resourceFilter) {
-						const [activeLease] = await tx
-							.select({ id: schema.scheduleSlotLeases.id })
-							.from(schema.scheduleSlotLeases)
-							.where(
-								and(
-									eq(schema.scheduleSlotLeases.organizationId, organizationId),
-									gt(schema.scheduleSlotLeases.expiresAt, new Date()),
-									lt(schema.scheduleSlotLeases.startsAt, candidateEnds),
-									gt(schema.scheduleSlotLeases.endsAt, candidateStarts),
-									resourceFilter,
-								),
-							)
-							.limit(1);
-
-						if (activeLease) {
-							throw new Error("Слот временно удерживается другим пользователем");
-						}
-					}
-				}
-			}
+			await consumeOrVerifySlotLeaseTx(tx, organizationId, {
+				leaseToken: input.leaseToken,
+				callerUserId: input.actorUserId ?? null,
+				chairId: newChairId,
+				doctorUserId: newDoctorUserId,
+				startsAt: candidateStarts,
+				endsAt: candidateEnds,
+				allowBypass: Boolean(
+					input.allowOverbooking || isEmergencyOverrideOverall,
+				),
+			});
 		} else {
 			const [locked] = await tx
 				.select()

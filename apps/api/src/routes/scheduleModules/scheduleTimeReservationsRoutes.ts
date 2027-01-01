@@ -7,6 +7,7 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
+import { parseReservationInstant } from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { scheduleTimeReservations } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -129,9 +130,9 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 				const { dayStart, dayEnd } = resolveScheduleDateBounds(date, zone);
 				const dayStartMs = dayStart.getTime();
 				const dayEndMs = dayEnd.getTime();
-				// ±24h SQL window bounds any legacy ISO offset (-12..+14) without scanning 100k+ history rows.
-				const minWindowIso = new Date(dayStartMs - 86_400_000).toISOString();
-				const maxWindowIso = new Date(dayEndMs + 86_400_000).toISOString();
+				// ±36h SQL window bounds any legacy ISO offset (-12..+14) without scanning 100k+ history rows.
+				const minWindowIso = new Date(dayStartMs - 36 * 3_600_000).toISOString();
+				const maxWindowIso = new Date(dayEndMs + 36 * 3_600_000).toISOString();
 				conditions.push(gte(scheduleTimeReservations.endTime, minWindowIso));
 				conditions.push(lte(scheduleTimeReservations.startTime, maxWindowIso));
 
@@ -144,9 +145,9 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 				hasMore = boundedRows.length > 500;
 
 				rows = (hasMore ? boundedRows.slice(0, 500) : boundedRows).filter((row) => {
-					const rStart = Date.parse(row.startTime);
-					const rEnd = Date.parse(row.endTime);
-					if (Number.isFinite(rStart) && Number.isFinite(rEnd)) {
+					const rStart = parseReservationInstant(row.startTime, zone);
+					const rEnd = parseReservationInstant(row.endTime, zone);
+					if (rStart !== null && rEnd !== null) {
 						return rStart <= dayEndMs && rEnd >= dayStartMs;
 					}
 					return row.startTime.startsWith(date);
@@ -199,9 +200,10 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 			}
 
 			const payload = parsedBody.data;
-			const startMs = Date.parse(payload.startTime);
-			const endMs = Date.parse(payload.endTime);
-			if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+			const zone = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+			const startMs = parseReservationInstant(payload.startTime, zone);
+			const endMs = parseReservationInstant(payload.endTime, zone);
+			if (startMs === null || endMs === null || endMs <= startMs) {
 				reply.code(400);
 				return {
 					error: "TimeReservationValidationError",

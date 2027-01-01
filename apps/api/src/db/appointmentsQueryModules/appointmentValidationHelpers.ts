@@ -1,7 +1,7 @@
-import { and, eq, gt, inArray, lt, ne, or, type SQL } from "drizzle-orm";
-import type { PgTableWithColumns } from "drizzle-orm/pg-core";
+import { and, asc, eq, gt, inArray, isNull, lt, ne, or, type SQL } from "drizzle-orm";
 import { db, type TenantDb } from "../client.js";
 import * as schema from "../schema.js";
+import { isBookableClinician } from "../../routes/publicBooking/slotAvailabilityEngine.js";
 
 export type DbClientOrTransaction =
 	| TenantDb
@@ -175,21 +175,6 @@ export async function assertNoResourceOverlap(
 	const ov = overlapping[0];
 	if (!ov) return;
 
-	let existingPatientName = "Пациент";
-	if (ov.patientId) {
-		const [p] = await executor
-			.select({ fullName: schema.patients.fullName })
-			.from(schema.patients)
-			.where(
-				and(
-					eq(schema.patients.id, ov.patientId),
-					eq(schema.patients.organizationId, organizationId),
-				),
-			)
-			.limit(1);
-		if (p?.fullName) existingPatientName = p.fullName;
-	}
-
 	// Порядок сообщений — от самого понятного администратору: пациент важнее
 	// врача, врач важнее ассистента, ассистент важнее кресла.
 	if (candidate.patientId && ov.patientId === candidate.patientId) {
@@ -207,8 +192,16 @@ export async function assertNoResourceOverlap(
 	throw new Error("Кресло уже занято другой записью в это время");
 }
 
+export interface ResourceBelongCheckOptions {
+	readonly checkActiveDoctor?: boolean | undefined;
+	readonly checkBookableDoctor?: boolean | undefined;
+	readonly checkActiveAssistant?: boolean | undefined;
+	readonly checkActiveChair?: boolean | undefined;
+}
+
 /**
- * ПАЦИЕНТ, ВРАЧ И КРЕСЛО ОБЯЗАНЫ ПРИНАДЛЕЖАТЬ ЭТОЙ КЛИНИКЕ.
+ * ПАЦИЕНТ, ВРАЧ, АССИСТЕНТ И КРЕСЛО ОБЯЗАНЫ ПРИНАДЛЕЖАТЬ ЭТОЙ КЛИНИКЕ.
+ * При создании и смене ресурса проверяются isActive = true и клиническая роль врача.
  */
 export async function assertAppointmentResourcesBelongToOrganization(
 	executor: DbClientOrTransaction,
@@ -219,7 +212,13 @@ export async function assertAppointmentResourcesBelongToOrganization(
 		assistantUserId?: string | null | undefined;
 		chairId?: string | null | undefined;
 	},
+	options?: ResourceBelongCheckOptions,
 ): Promise<void> {
+	const checkActiveDoctor = options?.checkActiveDoctor ?? true;
+	const checkBookableDoctor = options?.checkBookableDoctor ?? true;
+	const checkActiveAssistant = options?.checkActiveAssistant ?? true;
+	const checkActiveChair = options?.checkActiveChair ?? true;
+
 	if (input.patientId) {
 		const [patient] = await executor
 			.select({ id: schema.patients.id })
@@ -240,7 +239,13 @@ export async function assertAppointmentResourcesBelongToOrganization(
 
 	if (input.doctorUserId) {
 		const [doctor] = await executor
-			.select({ id: schema.users.id })
+			.select({
+				id: schema.users.id,
+				isActive: schema.users.isActive,
+				role: schema.users.role,
+				specialties: schema.users.specialties,
+				isMedicalWorker: schema.users.isMedicalWorker,
+			})
 			.from(schema.users)
 			.where(
 				and(
@@ -254,11 +259,41 @@ export async function assertAppointmentResourcesBelongToOrganization(
 				"Врач не относится к вашей клинике, приём не записан. Обновите список сотрудников и выберите врача своей клиники.",
 			);
 		}
+		if (checkActiveDoctor && !doctor.isActive) {
+			throw new Error(
+				"Выбранный врач не активен в системе, приём не записан. Выберите активного врача.",
+			);
+		}
+		if (checkBookableDoctor) {
+			let clinicMode: string | null = null;
+			if (doctor.role === "owner") {
+				const [orgRow] = await executor
+					.select({ clinicMode: schema.organizations.clinicMode })
+					.from(schema.organizations)
+					.where(eq(schema.organizations.id, organizationId))
+					.limit(1);
+				clinicMode = orgRow?.clinicMode ?? null;
+			}
+			const isPracticingOwner =
+				doctor.role === "owner" && doctor.isMedicalWorker === true;
+			if (
+				doctor.isMedicalWorker === false ||
+				(!isPracticingOwner &&
+					!isBookableClinician(doctor.role, clinicMode, doctor.specialties))
+			) {
+				throw new Error(
+					"Выбранный сотрудник не является практикующим врачом, приём не записан. Выберите врача.",
+				);
+			}
+		}
 	}
 
 	if (input.assistantUserId) {
 		const [assistant] = await executor
-			.select({ id: schema.users.id })
+			.select({
+				id: schema.users.id,
+				isActive: schema.users.isActive,
+			})
 			.from(schema.users)
 			.where(
 				and(
@@ -272,11 +307,19 @@ export async function assertAppointmentResourcesBelongToOrganization(
 				"Ассистент не относится к вашей клинике, приём не записан. Обновите список сотрудников и выберите ассистента своей клиники.",
 			);
 		}
+		if (checkActiveAssistant && !assistant.isActive) {
+			throw new Error(
+				"Выбранный ассистент не активен в системе, приём не записан. Выберите активного ассистента.",
+			);
+		}
 	}
 
 	if (input.chairId) {
 		const [chair] = await executor
-			.select({ id: schema.chairs.id })
+			.select({
+				id: schema.chairs.id,
+				isActive: schema.chairs.isActive,
+			})
 			.from(schema.chairs)
 			.where(
 				and(
@@ -290,5 +333,151 @@ export async function assertAppointmentResourcesBelongToOrganization(
 				"Кресло не относится к вашей клинике, приём не записан. Обновите список кресел и выберите кресло своей клиники.",
 			);
 		}
+		if (checkActiveChair && !chair.isActive) {
+			throw new Error(
+				"Выбранное кресло не активно в системе, приём не записан. Выберите активное кресло.",
+			);
+		}
+	}
+}
+
+/**
+ * Единая проверка и атомарное погашение токена удержания слота (CORE-7).
+ * Проверяет владельца, пересечение интервала времени и совпадение ресурсов.
+ */
+export async function consumeOrVerifySlotLeaseTx(
+	executor: DbClientOrTransaction,
+	organizationId: string,
+	params: {
+		leaseToken?: string | null | undefined;
+		callerUserId?: string | null | undefined;
+		chairId?: string | null | undefined;
+		doctorUserId?: string | null | undefined;
+		startsAt: Date;
+		endsAt: Date;
+		allowBypass: boolean;
+	},
+): Promise<void> {
+	const {
+		leaseToken,
+		callerUserId,
+		chairId,
+		doctorUserId,
+		startsAt,
+		endsAt,
+		allowBypass,
+	} = params;
+
+	if (leaseToken) {
+		const [lease] = await executor
+			.select()
+			.from(schema.scheduleSlotLeases)
+			.where(
+				and(
+					eq(schema.scheduleSlotLeases.organizationId, organizationId),
+					eq(schema.scheduleSlotLeases.leaseToken, leaseToken),
+				),
+			)
+			.orderBy(asc(schema.scheduleSlotLeases.id))
+			.limit(1)
+			.for("update");
+
+		if (!lease || lease.expiresAt.getTime() <= Date.now()) {
+			if (!allowBypass) {
+				throw new Error(
+					"Срок резервирования слота истек или токен удержания недействителен",
+				);
+			}
+			return;
+		}
+
+		const ownerMismatch = Boolean(
+			callerUserId &&
+				lease.holderUserId &&
+				lease.holderUserId !== callerUserId,
+		);
+		if (ownerMismatch) {
+			if (!allowBypass) {
+				throw new Error(
+					"Слот временно удерживается другим пользователем — чужой токен резервирования",
+				);
+			}
+			return;
+		}
+
+		const timeOverlaps =
+			lease.startsAt.getTime() < endsAt.getTime() &&
+			lease.endsAt.getTime() > startsAt.getTime();
+		const chairMatches = !lease.chairId || lease.chairId === (chairId ?? null);
+		const doctorMatches =
+			!lease.doctorUserId || lease.doctorUserId === (doctorUserId ?? null);
+
+		if (!timeOverlaps || !chairMatches || !doctorMatches) {
+			if (!allowBypass) {
+				throw new Error(
+					"Срок резервирования слота не соответствует выбранному времени или ресурсу",
+				);
+			}
+			return;
+		}
+
+		await executor
+			.delete(schema.scheduleSlotLeases)
+			.where(
+				and(
+					eq(schema.scheduleSlotLeases.id, lease.id),
+					eq(schema.scheduleSlotLeases.organizationId, organizationId),
+				),
+			);
+		return;
+	}
+
+	if (allowBypass) {
+		return;
+	}
+
+	const leaseResourceConditions: SQL[] = [];
+	if (doctorUserId) {
+		leaseResourceConditions.push(
+			eq(schema.scheduleSlotLeases.doctorUserId, doctorUserId),
+		);
+	}
+	if (chairId) {
+		leaseResourceConditions.push(eq(schema.scheduleSlotLeases.chairId, chairId));
+	}
+	if (leaseResourceConditions.length === 0) {
+		return;
+	}
+	const resourceFilter = or(...leaseResourceConditions);
+	if (!resourceFilter) {
+		return;
+	}
+
+	const whereConditions: SQL[] = [
+		eq(schema.scheduleSlotLeases.organizationId, organizationId),
+		gt(schema.scheduleSlotLeases.expiresAt, new Date()),
+		lt(schema.scheduleSlotLeases.startsAt, endsAt),
+		gt(schema.scheduleSlotLeases.endsAt, startsAt),
+		resourceFilter,
+	];
+	// Не блокируем пользователя его же собственным удержанием (анти self-lock для быстрого пути / ИИ).
+	if (callerUserId) {
+		const foreignOwnerFilter = or(
+			isNull(schema.scheduleSlotLeases.holderUserId),
+			ne(schema.scheduleSlotLeases.holderUserId, callerUserId),
+		);
+		if (foreignOwnerFilter) {
+			whereConditions.push(foreignOwnerFilter);
+		}
+	}
+
+	const [activeLease] = await executor
+		.select({ id: schema.scheduleSlotLeases.id })
+		.from(schema.scheduleSlotLeases)
+		.where(and(...whereConditions))
+		.limit(1);
+
+	if (activeLease) {
+		throw new Error("Слот временно удерживается другим пользователем");
 	}
 }

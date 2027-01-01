@@ -204,6 +204,7 @@ export const ScheduleMobileAgendaView: React.FC<ScheduleMobileAgendaViewProps> =
 							chairs={chairs}
 							appointments={props.appointments}
 							effectiveDateKey={effectiveDateKey}
+							selectedChairId={selectedChairId}
 							selectedDoctorId={selectedDoctorId}
 							dashboard={props.dashboard}
 							patientName={props.patientName}
