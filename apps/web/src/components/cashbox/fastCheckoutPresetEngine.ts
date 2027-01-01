@@ -4,7 +4,8 @@
  * Compliant with Mandate 8b and 54-FZ multi-tender split calculations.
  */
 
-import { formatKopecksToRubles } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney.js";
 import { requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
 import { rubToKopecks, kopecksToRub } from "./cashRegisterCatalogData.js";
 
@@ -71,6 +72,8 @@ export interface FastCheckoutInput {
 	readonly buyerInn?: string | undefined;
 	readonly buyerName?: string | undefined;
 	readonly isElectronicReceiptOnly?: boolean | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface FastCheckoutValidationResult {
@@ -236,6 +239,10 @@ export function validateCheckoutSplit(input: FastCheckoutInput): FastCheckoutVal
 		cashChange = input.cashTenderedKop - cashAmount;
 	}
 
+	const moneyOpts = {
+		...(input.currencyCode !== undefined ? { currencyCode: input.currencyCode } : {}),
+		...(input.locale !== undefined ? { locale: input.locale } : {}),
+	};
 	if (remaining > 0) {
 		return {
 			isValid: false,
@@ -243,7 +250,7 @@ export function validateCheckoutSplit(input: FastCheckoutInput): FastCheckoutVal
 			totalBillKop: input.totalBillKop,
 			remainingDueKop: remaining,
 			cashChangeDueKop: 0,
-			errorMessageRu: "Недоплата: " + formatKopecksToRubles(remaining) + " ₽",
+			errorMessageRu: `Недоплата: ${formatMinorDisplayMoney(remaining, moneyOpts)}`,
 		};
 	}
 
@@ -254,7 +261,7 @@ export function validateCheckoutSplit(input: FastCheckoutInput): FastCheckoutVal
 			totalBillKop: input.totalBillKop,
 			remainingDueKop: remaining,
 			cashChangeDueKop: 0,
-			errorMessageRu: "Переплата без сдачи: " + formatKopecksToRubles(Math.abs(remaining)) + " ₽",
+			errorMessageRu: `Переплата без сдачи: ${formatMinorDisplayMoney(Math.abs(remaining), moneyOpts)}`,
 		};
 	}
 
@@ -352,6 +359,8 @@ export interface CombinedSplitCalculationParams {
 	readonly availableBonusRub?: number | undefined;
 	readonly preferFamilyAccount?: boolean | undefined;
 	readonly customAdvanceDeductionRub?: number | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface CombinedSplitCalculationResult {
@@ -414,6 +423,11 @@ export function calculateCombinedFamilyCashCardSplit(
 		bonusRub: advanceSource === "bonus" ? kopecksToRub(advanceKop) : 0,
 	};
 
+	const moneyOpts = {
+		...(params.currencyCode !== undefined ? { currencyCode: params.currencyCode } : {}),
+		...(params.locale !== undefined ? { locale: params.locale } : {}),
+		trimWholeFraction: true,
+	};
 	return {
 		totalDueRub: kopecksToRub(totalKop),
 		totalDueKop: totalKop,
@@ -428,7 +442,7 @@ export function calculateCombinedFamilyCashCardSplit(
 		cashKop,
 		tenders,
 		isPennyExact: cardKop + cashKop + advanceKop === totalKop,
-		descriptionRu: `Аванс ${kopecksToRub(advanceKop)} ₽ + Карта ${kopecksToRub(cardKop)} ₽ + Наличные ${kopecksToRub(cashKop)} ₽`,
+		descriptionRu: `Аванс ${formatMinorDisplayMoney(advanceKop, moneyOpts)} + Карта ${formatMinorDisplayMoney(cardKop, moneyOpts)} + Наличные ${formatMinorDisplayMoney(cashKop, moneyOpts)}`,
 	};
 }
 
@@ -511,7 +525,14 @@ export function getFastCombinedTenderPresets(params: {
 	readonly totalDueRub: number;
 	readonly patientDepositRub?: number | undefined;
 	readonly patientFamilyBalanceRub?: number | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }): readonly FastTenderPreset[] {
+	const moneyOpts = {
+		...(params.currencyCode !== undefined ? { currencyCode: params.currencyCode } : {}),
+		...(params.locale !== undefined ? { locale: params.locale } : {}),
+		trimWholeFraction: true,
+	};
 	const totalDue = params.totalDueRub || 0;
 	const dep = params.patientDepositRub || 0;
 	const fam = params.patientFamilyBalanceRub || 0;
@@ -527,8 +548,8 @@ export function getFastCombinedTenderPresets(params: {
 		const depKop = Math.min(totalKop, safeRubToKopecksNumber(dep, "patientDepositRub"));
 		const remKop = Math.max(0, totalKop - depKop);
 		presets.push(
-			{ id: "deposit_plus_card", title: `Аванс (${kopecksToRub(depKop)} ₽) + Карта`, description: `Списание аванса + остаток ${kopecksToRub(remKop)} ₽ картой`, tenders: { cardRub: kopecksToRub(remKop), cashRub: 0, sbpRub: 0, depositRub: kopecksToRub(depKop), familyRub: 0 } },
-			{ id: "deposit_plus_cash", title: `Аванс (${kopecksToRub(depKop)} ₽) + Нал`, description: `Списание аванса + остаток ${kopecksToRub(remKop)} ₽ наличными`, tenders: { cardRub: 0, cashRub: kopecksToRub(remKop), sbpRub: 0, depositRub: kopecksToRub(depKop), familyRub: 0 } },
+			{ id: "deposit_plus_card", title: `Аванс (${formatMinorDisplayMoney(depKop, moneyOpts)}) + Карта`, description: `Списание аванса + остаток ${formatMinorDisplayMoney(remKop, moneyOpts)} картой`, tenders: { cardRub: kopecksToRub(remKop), cashRub: 0, sbpRub: 0, depositRub: kopecksToRub(depKop), familyRub: 0 } },
+			{ id: "deposit_plus_cash", title: `Аванс (${formatMinorDisplayMoney(depKop, moneyOpts)}) + Нал`, description: `Списание аванса + остаток ${formatMinorDisplayMoney(remKop, moneyOpts)} наличными`, tenders: { cardRub: 0, cashRub: kopecksToRub(remKop), sbpRub: 0, depositRub: kopecksToRub(depKop), familyRub: 0 } },
 		);
 	}
 
@@ -536,7 +557,7 @@ export function getFastCombinedTenderPresets(params: {
 		const totalKop = safeRubToKopecksNumber(totalDue, "totalDueRub");
 		const famKop = Math.min(totalKop, safeRubToKopecksNumber(fam, "patientFamilyBalanceRub"));
 		const remKop = Math.max(0, totalKop - famKop);
-		presets.push({ id: "family_plus_card", title: `Семья (${kopecksToRub(famKop)} ₽) + Карта`, description: `Списание с семейного баланса + остаток ${kopecksToRub(remKop)} ₽ картой`, tenders: { cardRub: kopecksToRub(remKop), cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: kopecksToRub(famKop) } });
+		presets.push({ id: "family_plus_card", title: `Семья (${formatMinorDisplayMoney(famKop, moneyOpts)}) + Карта`, description: `Списание с семейного баланса + остаток ${formatMinorDisplayMoney(remKop, moneyOpts)} картой`, tenders: { cardRub: kopecksToRub(remKop), cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: kopecksToRub(famKop) } });
 	}
 
 	if (totalDue > 0) {
@@ -546,7 +567,7 @@ export function getFastCombinedTenderPresets(params: {
 		presets.push({
 			id: "half_card_half_cash",
 			title: "50% Карта + 50% Нал",
-			description: `${kopecksToRub(halfCardKop)} ₽ картой + ${kopecksToRub(halfCashKop)} ₽ наличными`,
+			description: `${formatMinorDisplayMoney(halfCardKop, moneyOpts)} картой + ${formatMinorDisplayMoney(halfCashKop, moneyOpts)} наличными`,
 			tenders: { cardRub: kopecksToRub(halfCardKop), cashRub: kopecksToRub(halfCashKop), sbpRub: 0, depositRub: 0, familyRub: 0 },
 		});
 	}

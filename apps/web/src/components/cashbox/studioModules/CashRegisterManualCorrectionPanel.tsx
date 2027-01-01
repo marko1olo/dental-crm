@@ -10,11 +10,17 @@ import React, { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, FileCheck2, RotateCcw } from "lucide-react";
 import {
 	type Ffd12TaxationSystem,
-	formatKopecksToRub,
 	generateUuidV7,
-	rublesToKopecks,
 	todayDateKeyInTimeZone,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
+import { requireSafeKopecksNumber } from "../../../utils/strictNumberParsing.js";
 import {
 	createFiscalCorrectionReceiptApi,
 	createFiscalPrescriptionCorrectionReceiptApi,
@@ -43,6 +49,8 @@ export interface CashRegisterManualCorrectionPanelProps {
 	readonly defaultPatientId?: string | undefined;
 	readonly taxationSystem?: Ffd12TaxationSystem | undefined;
 	readonly onCompleted?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 const TAXATION_SYSTEM_OPTIONS: readonly { value: Ffd12TaxationSystem; label: string }[] = [
@@ -63,12 +71,13 @@ function isFfd12TaxationSystem(value: string): value is Ffd12TaxationSystem {
 	);
 }
 
-function parseRublesInputToKopecks(raw: string): number {
-	const normalized = raw.replace(/\s+/g, "").replace(",", ".").trim();
-	if (!normalized) return 0;
-	const value = Number(normalized);
-	if (!Number.isFinite(value) || value <= 0) return 0;
-	return rublesToKopecks(value);
+function parseRublesInputToKopecks(
+	raw: string,
+	currencyCode?: WorldCurrencyCode | undefined,
+): number {
+	const parsed = parseNonNegativeMajorDraft(raw, currencyCode);
+	if (parsed.kind !== "valid" || parsed.minorUnits <= 0n) return 0;
+	return requireSafeKopecksNumber(parsed.minorUnits, "totalKopecks");
 }
 
 export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorrectionPanelProps> = ({
@@ -78,7 +87,22 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 	defaultPatientId,
 	taxationSystem: taxationSystemProp,
 	onCompleted,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
 	const [isExpanded, setIsExpanded] = useState(false);
 	const [mode, setMode] = useState<ManualCorrectionMode>(correctionBasis);
 	const [amountRubInput, setAmountRubInput] = useState("");
@@ -139,9 +163,9 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 	const handleSubmitCorrection = async () => {
 		setFeedbackError(null);
 		setFeedbackInfo(null);
-		const totalKopecks = parseRublesInputToKopecks(amountRubInput);
+		const totalKopecks = parseRublesInputToKopecks(amountRubInput, effectiveCurrency);
 		if (totalKopecks <= 0) {
-			setFeedbackError("Укажите сумму чека коррекции больше 0 ₽.");
+			setFeedbackError(`Укажите сумму чека коррекции больше ${zeroLabel}.`);
 			return;
 		}
 		if (effectiveMode === "fns_prescription") {
@@ -210,7 +234,7 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 			} else {
 				await createFiscalSelfCorrectionReceiptApi(payload, { idempotencyKey: clientMutationId });
 			}
-			const formatted = formatKopecksToRub(totalKopecks);
+			const formatted = formatMinorDisplayMoney(totalKopecks, moneyOpts);
 			setFeedbackInfo(`Чек коррекции на ${formatted} отправлен на кассу.`);
 			showToast(`Чек коррекции на ${formatted} сформирован`, "success");
 			setAmountRubInput("");
@@ -336,11 +360,12 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 							<DenteInput
 								type="number"
 								min="0"
-								step="0.01"
+								step={inputMeta.step}
+								inputMode={inputMeta.inputMode}
 								value={amountRubInput}
 								onChange={(e) => setAmountRubInput(e.target.value)}
-								placeholder="Сумма, ₽"
-								aria-label="Сумма чека коррекции в рублях"
+								placeholder={`Сумма, ${inputMeta.symbol}`}
+								aria-label={`Сумма чека коррекции (${inputMeta.symbol})`}
 								data-testid="input-manual-correction-amount"
 								className="font-mono tabular-nums text-xs"
 							/>

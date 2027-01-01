@@ -7,7 +7,8 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { z } from "zod";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, type WorldCurrencyCode } from "@dental/shared";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import type { useMemoryLeakGuard } from "../../../hooks/useMemoryLeakGuard.js";
 import { DEFAULT_DOM_PAGE_SIZE, DEFAULT_DOM_CHUNK_STEP, sliceDomList } from "../../../utils/domVirtualizationHelper.js";
 import {
@@ -27,6 +28,10 @@ export function useInvoicesViewLogic(
 	invoices: BillingInvoice[],
 	setInvoices: React.Dispatch<React.SetStateAction<BillingInvoice[]>>,
 	memoryGuard: ReturnType<typeof useMemoryLeakGuard>,
+	moneyOptions?: {
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: string | undefined;
+	},
 ) {
 	const activeOrgId = resolveActiveClinicQueryOrgId();
 	const warrantyPaymentMutation = useClinicMutation<
@@ -133,8 +138,13 @@ export function useInvoicesViewLogic(
 				return updated;
 			});
 			setActiveMenuInvoiceId(null);
+			const zeroLabel = formatMinorDisplayMoney(0n, {
+				...(moneyOptions?.currencyCode !== undefined ? { currencyCode: moneyOptions.currencyCode } : {}),
+				...(moneyOptions?.locale !== undefined ? { locale: moneyOptions.locale } : {}),
+				trimWholeFraction: true,
+			});
 			showToast(
-				`Счет ${inv.number} переведен в статус: Гарантия 100% (0 ₽)`,
+				`Счет ${inv.number} переведен в статус: Гарантия 100% (${zeroLabel})`,
 				"info",
 			);
 		} catch (err: unknown) {

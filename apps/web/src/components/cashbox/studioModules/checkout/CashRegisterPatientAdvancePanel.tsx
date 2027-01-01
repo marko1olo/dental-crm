@@ -4,13 +4,20 @@
  * Compact in-cashbox patient advance credit/debit, family wallet summary,
  * and non-blocking plan-to-invoice validation panel.
  * Strictly inside components/cashbox/** (never touches PatientFamilyAndInsuranceWidget).
- * Mandate 8bm: integer kopecks only (formatKopecksToRub, rublesToKopecks).
+ * Mandate 8bm: integer minor units only (formatMinorDisplayMoney, parseNonNegativeMajorDraft).
  * Mandate 8e: plan validation is purely advisory and never disables checkout CTA.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Users, Wallet } from "lucide-react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney.js";
+import { requireSafeKopecksNumber } from "../../../../utils/strictNumberParsing.js";
 import {
 	creditPatientAdvanceApi,
 	debitPatientAdvanceApi,
@@ -40,6 +47,8 @@ export interface CashRegisterPatientAdvancePanelProps {
 	readonly familyGroupId?: string | null | undefined;
 	readonly familyGroupName?: string | null | undefined;
 	readonly onRefreshBalance?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 interface FamilyGroupSummary {
@@ -47,12 +56,13 @@ interface FamilyGroupSummary {
 	readonly membersCount: number;
 }
 
-function parseRublesToPositiveKopecks(raw: string): number {
-	const cleaned = raw.replace(/\s+/g, "").replace(",", ".").trim();
-	if (!cleaned) return 0;
-	const num = Number(cleaned);
-	if (!Number.isFinite(num) || num <= 0) return 0;
-	return rublesToKopecks(num);
+function parseRublesToPositiveKopecks(
+	raw: string,
+	currencyCode?: WorldCurrencyCode | undefined,
+): number {
+	const parsed = parseNonNegativeMajorDraft(raw, currencyCode);
+	if (parsed.kind !== "valid" || parsed.minorUnits <= 0n) return 0;
+	return requireSafeKopecksNumber(parsed.minorUnits, "amountKopecks");
 }
 
 function readRecordString(obj: Record<string, unknown>, key: string): string | undefined {
@@ -74,7 +84,22 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 	familyGroupId,
 	familyGroupName,
 	onRefreshBalance,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
 	const [isAdvanceOpen, setIsAdvanceOpen] = useState(false);
 	const [advanceMode, setAdvanceMode] = useState<"credit" | "debit">("credit");
 	const [advanceAmountRub, setAdvanceAmountRub] = useState("");
@@ -137,9 +162,9 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 	const handleSubmitAdvance = useCallback(async () => {
 		if (!patientId || !hasRealPatient) return;
 		setAdvanceError(null);
-		const amountKopecks = parseRublesToPositiveKopecks(advanceAmountRub);
+		const amountKopecks = parseRublesToPositiveKopecks(advanceAmountRub, effectiveCurrency);
 		if (amountKopecks <= 0) {
-			setAdvanceError("Укажите сумму операции больше 0 ₽.");
+			setAdvanceError(`Укажите сумму операции больше ${zeroLabel}.`);
 			return;
 		}
 		setIsBusyAdvance(true);
@@ -151,7 +176,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 					method: advanceMethod,
 					...(trimmedNote ? { notes: trimmedNote } : {}),
 				});
-				showToast(`Аванс пополнен на ${formatKopecksToRub(amountKopecks)}`, "success");
+				showToast(`Аванс пополнен на ${formatMinorDisplayMoney(amountKopecks, moneyOpts)}`, "success");
 			} else {
 				await debitPatientAdvanceApi(patientId, {
 					amountKopecks,
@@ -160,7 +185,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 					allowFamilyFallback: patientFamilyBalanceKopecks > 0n,
 					...(trimmedNote ? { notes: trimmedNote } : {}),
 				});
-				showToast(`С аванса списано ${formatKopecksToRub(amountKopecks)}`, "success");
+				showToast(`С аванса списано ${formatMinorDisplayMoney(amountKopecks, moneyOpts)}`, "success");
 			}
 			setAdvanceAmountRub("");
 			setAdvanceNote("");
@@ -183,6 +208,9 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 		invoiceId,
 		patientFamilyBalanceKopecks,
 		onRefreshBalance,
+		effectiveCurrency,
+		moneyOpts,
+		zeroLabel,
 	]);
 
 	const handleValidateAgainstPlan = useCallback(async () => {
@@ -243,7 +271,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 					<span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
 						<Wallet className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 						<span>Аванс:</span>
-						<span className="dente-money font-sans tabular-nums">{formatKopecksToRub(patientDepositKopecks)}</span>
+						<span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(patientDepositKopecks, moneyOpts)}</span>
 					</span>
 					{pastDebtKopecks > 0n && (
 						<span
@@ -252,7 +280,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 						>
 							<span>Долг:</span>
 							<span className="dente-money font-sans tabular-nums">
-								{formatKopecksToRub(pastDebtKopecks)}
+								{formatMinorDisplayMoney(pastDebtKopecks, moneyOpts)}
 							</span>
 						</span>
 					)}
@@ -261,7 +289,7 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 							<Users className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
 							<span>{familySummary?.name || familyGroupName || "Семейный счёт"}:</span>
 							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">
-								{formatKopecksToRub(patientFamilyBalanceKopecks)}
+								{formatMinorDisplayMoney(patientFamilyBalanceKopecks, moneyOpts)}
 							</span>
 							{familySummary && familySummary.membersCount > 0 && (
 								<span>({familySummary.membersCount} чел.)</span>
@@ -332,11 +360,12 @@ export const CashRegisterPatientAdvancePanel: React.FC<CashRegisterPatientAdvanc
 						<DenteInput
 							type="number"
 							min="0"
-							step="0.01"
+							step={inputMeta.step}
+							inputMode={inputMeta.inputMode}
 							value={advanceAmountRub}
 							onChange={(e) => setAdvanceAmountRub(e.target.value)}
-							placeholder="Сумма, ₽"
-							aria-label="Сумма операции с авансом в рублях"
+							placeholder={`Сумма, ${inputMeta.symbol}`}
+							aria-label={`Сумма операции с авансом (${inputMeta.symbol})`}
 							data-testid="input-cashbox-advance-amount"
 							className="font-sans tabular-nums text-xs"
 						/>

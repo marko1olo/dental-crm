@@ -30,10 +30,16 @@ import {
 	DenteSelect,
 	type DenteSegmentedOption,
 } from "../ui";
+import { type WorldCurrencyCode } from "@dental/shared";
 import {
 	getClinicWallClockParts,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney.js";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi.js";
 import { useAppStore } from "../../store/appStore.js";
 import { showToast } from "../GlobalToast.js";
@@ -58,6 +64,8 @@ type W18SubTab = "receipts" | "acquiring" | "clearing";
 
 export interface W18FiscalArmorWorkspaceProps {
 	readonly onBackToInvoices: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 function getFiscalStateBadge(state: W18UiFiscalJob["state"]): {
@@ -159,19 +167,28 @@ function formatAcquiringDetailsForClinic(raw: string): string {
 		.replace(/CRM=/gi, "касса=");
 }
 
-function parseRublesInputToKopecksString(raw: string): string | null {
-	const cleaned = raw.replace(/\s+/g, "").replace(/,/g, ".");
-	const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(cleaned);
-	if (!match) return null;
-	const whole = BigInt(match[1] ?? "0");
-	const frac = (match[2] ?? "").padEnd(2, "0");
-	const kopecks = whole * 100n + BigInt(frac);
-	return kopecks > 0n ? kopecks.toString(10) : null;
+function parseRublesInputToKopecksString(
+	raw: string,
+	currencyCode: WorldCurrencyCode = "RUB",
+): string | null {
+	const parsed = parseNonNegativeMajorDraft(raw, currencyCode);
+	if (parsed.kind !== "valid" || parsed.minorUnits <= 0n) return null;
+	return parsed.minorUnits.toString(10);
 }
 
 export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = ({
 	onBackToInvoices,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const { isSoloDoctor, isMultiBranch, branches, activeClinicId } = useActiveBranchContext();
 	const showClearingTab = !isSoloDoctor && (isMultiBranch || branches.length >= 2);
 	const filterClinicId = activeClinicId || null;
@@ -343,9 +360,9 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 
 	const handleCreateClearing = async (e: React.FormEvent) => {
 		e.preventDefault();
-		const amountKopecks = parseRublesInputToKopecksString(clearingAmountRub);
+		const amountKopecks = parseRublesInputToKopecksString(clearingAmountRub, effectiveCurrency);
 		if (!amountKopecks) {
-			showToast("Введите корректную сумму в рублях больше нуля", "warning");
+			showToast("Введите корректную сумму больше нуля", "warning");
 			return;
 		}
 		if (!fromClinicId || !toClinicId || fromClinicId === toClinicId) {
@@ -529,6 +546,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 											<div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
 												<DenteMoney
 													kopecks={safeBigIntFromKopecksText(job.receiptTotalKopecks)}
+													currencyCode={effectiveCurrency}
+													locale={effectiveLocale}
 													showKopecks
 													size="md"
 												/>
@@ -590,7 +609,11 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 							/>
 						</div>
 
-						<AcquiringGatewayControlPanel initialBankProvider={bankProvider} />
+						<AcquiringGatewayControlPanel
+							initialBankProvider={bankProvider}
+							currencyCode={effectiveCurrency}
+							locale={effectiveLocale}
+						/>
 
 						{latestBatch ? (
 							<>
@@ -599,6 +622,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										<div className="text-xs text-[var(--ink-muted)]">Оборот по выписке</div>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(latestBatch.grossTotalKopecks)}
+											currencyCode={effectiveCurrency}
+											locale={effectiveLocale}
 											size="md"
 										/>
 									</div>
@@ -606,6 +631,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										<div className="text-xs text-[var(--ink-muted)]">Комиссия банка</div>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(latestBatch.feeTotalKopecks)}
+											currencyCode={effectiveCurrency}
+											locale={effectiveLocale}
 											size="md"
 											emphasize="muted"
 										/>
@@ -614,6 +641,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										<div className="text-xs text-[var(--ink-muted)]">К зачислению</div>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(latestBatch.netTotalKopecks)}
+											currencyCode={effectiveCurrency}
+											locale={effectiveLocale}
 											size="md"
 											emphasize="positive"
 										/>
@@ -622,6 +651,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										<div className="text-xs text-[var(--ink-muted)]">Расхождения</div>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(latestBatch.discrepancyTotalKopecks)}
+											currencyCode={effectiveCurrency}
+											locale={effectiveLocale}
 											size="md"
 											emphasize={
 												safeBigIntFromKopecksText(latestBatch.discrepancyTotalKopecks) > 0n
@@ -685,6 +716,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 															<div className="text-[11px] text-[var(--ink-muted)]">Банк</div>
 															<DenteMoney
 																kopecks={safeBigIntFromKopecksText(row.grossKopecks)}
+																currencyCode={effectiveCurrency}
+																locale={effectiveLocale}
 																showKopecks
 																size="sm"
 															/>
@@ -694,6 +727,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 																<div className="text-[11px] text-[var(--ink-muted)]">Касса</div>
 																<DenteMoney
 																	kopecks={safeBigIntFromKopecksText(row.crmAmountKopecks)}
+																	currencyCode={effectiveCurrency}
+																	locale={effectiveLocale}
 																	showKopecks
 																	size="sm"
 																/>
@@ -730,6 +765,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										<span>Кассовые смены (Z-отчёты):</span>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(clearingSummary.cashboxZReportTotalKopecks)}
+											currencyCode={effectiveCurrency}
+											locale={effectiveLocale}
 											showKopecks
 											size="sm"
 										/>
@@ -770,6 +807,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 												<span>К получению</span>
 												<DenteMoney
 													kopecks={safeBigIntFromKopecksText(c.receivableKopecks)}
+													currencyCode={effectiveCurrency}
+													locale={effectiveLocale}
 													showKopecks
 													size="xs"
 													emphasize="positive"
@@ -779,6 +818,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 												<span>К зачёту</span>
 												<DenteMoney
 													kopecks={safeBigIntFromKopecksText(c.payableKopecks)}
+													currencyCode={effectiveCurrency}
+													locale={effectiveLocale}
 													showKopecks
 													size="xs"
 													emphasize="muted"
@@ -788,6 +829,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 												<span className="text-xs font-medium text-[var(--ink)]">Сальдо</span>
 												<DenteMoney
 													kopecks={net}
+													currencyCode={effectiveCurrency}
+													locale={effectiveLocale}
 													showKopecks
 													size="sm"
 													showSign
@@ -844,10 +887,11 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 									testId="select-w18-clearing-to"
 								/>
 								<DenteInput
-									label="Сумма, ₽"
+									label={`Сумма, ${inputMeta.symbol}`}
+									inputMode={inputMeta.inputMode}
 									value={clearingAmountRub}
 									onChange={(e) => setClearingAmountRub(e.target.value)}
-									placeholder="10000"
+									placeholder={effectiveCurrency === "RUB" ? "10000" : inputMeta.example}
 									className="text-right font-mono tabular-nums"
 									data-testid="input-w18-clearing-amount"
 								/>
@@ -892,6 +936,8 @@ export const W18FiscalArmorWorkspace: React.FC<W18FiscalArmorWorkspaceProps> = (
 										</div>
 										<DenteMoney
 											kopecks={safeBigIntFromKopecksText(b.totalClearedKopecks)}
+											currencyCode={effectiveCurrency}
+											locale={effectiveLocale}
 											showKopecks
 											size="md"
 											emphasize="positive"

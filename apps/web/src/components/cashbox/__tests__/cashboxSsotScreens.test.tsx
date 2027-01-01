@@ -99,7 +99,7 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 			);
 
 			assert.ok(html.includes("100% Гаранти"), "Must highlight warranty case");
-			assert.ok(html.includes("Оформить по гарантии (0 ₽)"), "CTA must state warranty execution");
+			assert.match(html, /Оформить по гарантии \(0[\s\u00A0\u202F]?₽\)/, "CTA must state warranty execution");
 			assert.ok(html.includes("data-testid=\"btn-confirm-checkout-payment\""), "Must have confirm CTA");
 		});
 

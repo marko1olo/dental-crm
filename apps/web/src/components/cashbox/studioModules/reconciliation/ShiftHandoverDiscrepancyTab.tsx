@@ -5,13 +5,16 @@
 
 import React, { useMemo, useState } from "react";
 import { Scale } from "lucide-react";
-import { formatKopecksToRub } from "@dental/shared";
-import { recordShiftHandoverDiscrepancyApi } from "../../../../services/cashboxApi.js";
+import { RU_MONEY_MINUS, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
 import {
-	formatKopecksForInput,
-	parseNonNegativeRublesDraft,
-	requireSafeKopecksNumber,
-} from "../../../../utils/strictNumberParsing.js";
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney.js";
+import { recordShiftHandoverDiscrepancyApi } from "../../../../services/cashboxApi.js";
+import { requireSafeKopecksNumber } from "../../../../utils/strictNumberParsing.js";
+import { formatMinorUnitsForInput } from "../../cashRegisterCatalogData.js";
 import { showToast } from "../../../GlobalToast.js";
 import { DenteBadge } from "../../../ui/DenteBadge.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
@@ -24,6 +27,8 @@ export interface ShiftHandoverDiscrepancyTabProps {
 	readonly shiftId: string;
 	readonly cashBoxId?: string | undefined;
 	readonly expectedCashKopecks: bigint;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 type HandoverResolutionMode =
@@ -50,15 +55,16 @@ export function computeShiftHandoverDelta(
 	countedInput: string,
 	expectedInput: string,
 	fallbackExpectedKopecks: bigint,
+	currencyCode?: WorldCurrencyCode | undefined,
 ): ShiftHandoverDeltaState {
-	const parsedCounted = parseNonNegativeRublesDraft(countedInput);
-	const parsedExpected = parseNonNegativeRublesDraft(expectedInput);
+	const parsedCounted = parseNonNegativeMajorDraft(countedInput, currencyCode);
+	const parsedExpected = parseNonNegativeMajorDraft(expectedInput, currencyCode);
 	if (parsedCounted.kind === "empty") return { kind: "uncounted" };
 	if (parsedCounted.kind === "invalid" || parsedExpected.kind === "invalid") {
 		return { kind: "invalid" };
 	}
-	const exp = parsedExpected.kind === "valid" ? parsedExpected.kopecks : fallbackExpectedKopecks;
-	const diff = parsedCounted.kopecks - exp;
+	const exp = parsedExpected.kind === "valid" ? parsedExpected.minorUnits : fallbackExpectedKopecks;
+	const diff = parsedCounted.minorUnits - exp;
 	if (diff === 0n) return { kind: "exact", deltaKopecks: 0n };
 	return diff > 0n
 		? { kind: "surplus", deltaKopecks: diff }
@@ -69,10 +75,25 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 	shiftId,
 	cashBoxId,
 	expectedCashKopecks,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const exampleHint = effectiveCurrency === "RUB" ? "14 500" : inputMeta.example;
 	const [countedInput, setCountedInput] = useState("");
 	const [expectedInput, setExpectedInput] = useState(() =>
-		formatKopecksForInput(expectedCashKopecks),
+		formatMinorUnitsForInput(expectedCashKopecks, effectiveCurrency),
 	);
 	const [resolutionMode, setResolutionMode] = useState<HandoverResolutionMode>("pending_review");
 	const [commentInput, setCommentInput] = useState("");
@@ -80,12 +101,12 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-	const parsedCounted = useMemo(() => parseNonNegativeRublesDraft(countedInput), [countedInput]);
-	const parsedExpected = useMemo(() => parseNonNegativeRublesDraft(expectedInput), [expectedInput]);
+	const parsedCounted = useMemo(() => parseNonNegativeMajorDraft(countedInput, effectiveCurrency), [countedInput, effectiveCurrency]);
+	const parsedExpected = useMemo(() => parseNonNegativeMajorDraft(expectedInput, effectiveCurrency), [expectedInput, effectiveCurrency]);
 
 	const deltaState = useMemo(
-		() => computeShiftHandoverDelta(countedInput, expectedInput, expectedCashKopecks),
-		[countedInput, expectedInput, expectedCashKopecks],
+		() => computeShiftHandoverDelta(countedInput, expectedInput, expectedCashKopecks, effectiveCurrency),
+		[countedInput, expectedInput, expectedCashKopecks, effectiveCurrency],
 	);
 	const deltaKopecks =
 		deltaState.kind === "exact" || deltaState.kind === "surplus" || deltaState.kind === "shortage"
@@ -101,7 +122,7 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 			return;
 		}
 		if (parsedCounted.kind !== "valid") {
-			setErrorMessage("Введите фактическую сумму наличных в ящике цифрами, например 14 500.");
+			setErrorMessage(`Введите фактическую сумму наличных в ящике цифрами, например ${exampleHint}.`);
 			return;
 		}
 		if (parsedExpected.kind === "invalid") {
@@ -109,8 +130,8 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 			return;
 		}
 		const expKopecks =
-			parsedExpected.kind === "valid" ? parsedExpected.kopecks : expectedCashKopecks;
-		if (parsedCounted.kopecks === expKopecks) {
+			parsedExpected.kind === "valid" ? parsedExpected.minorUnits : expectedCashKopecks;
+		if (parsedCounted.minorUnits === expKopecks) {
 			setErrorMessage("Фактический остаток совпадает с расчётным — акт расхождения не требуется.");
 			return;
 		}
@@ -119,15 +140,15 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 		try {
 			await recordShiftHandoverDiscrepancyApi(trimmedShiftId, {
 				...(cashBoxId ? { cashBoxId } : {}),
-				countedCashKopecks: requireSafeKopecksNumber(parsedCounted.kopecks, "countedCashKopecks"),
+				countedCashKopecks: requireSafeKopecksNumber(parsedCounted.minorUnits, "countedCashKopecks"),
 				expectedCashKopecks: requireSafeKopecksNumber(expKopecks, "expectedCashKopecks"),
 				resolutionMode,
 				...(commentInput.trim() ? { comment: commentInput.trim() } : {}),
 			});
-			const diff = parsedCounted.kopecks - expKopecks;
+			const diff = parsedCounted.minorUnits - expKopecks;
 			const kindLabel = diff > 0n ? "Излишек" : "Недостача";
 			const absDiff = diff < 0n ? -diff : diff;
-			const msg = `Акт расхождения зафиксирован: ${kindLabel.toLowerCase()} ${formatKopecksToRub(absDiff)}.`;
+			const msg = `Акт расхождения зафиксирован: ${kindLabel.toLowerCase()} ${formatMinorDisplayMoney(absDiff, moneyOpts)}.`;
 			setSuccessMessage(msg);
 			showToast(msg, "success");
 			setCountedInput("");
@@ -188,8 +209,8 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 							{deltaState.kind === "exact"
 								? "Расхождения нет"
 								: deltaState.kind === "surplus"
-									? `Излишек +${formatKopecksToRub(absDelta)}`
-									: `Недостача −${formatKopecksToRub(absDelta)}`}
+									? `Излишек +${formatMinorDisplayMoney(absDelta, moneyOpts)}`
+									: `Недостача ${RU_MONEY_MINUS}${formatMinorDisplayMoney(absDelta, moneyOpts)}`}
 						</DenteBadge>
 					)}
 				</div>
@@ -197,8 +218,8 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
 					<DenteInput
 						type="text"
-						inputMode="decimal"
-						label="По кассе, ₽"
+						inputMode={inputMeta.inputMode}
+						label={`По кассе, ${inputMeta.symbol}`}
 						value={expectedInput}
 						onChange={(e) => setExpectedInput(e.target.value)}
 						error={
@@ -212,16 +233,16 @@ export const ShiftHandoverDiscrepancyTab: React.FC<ShiftHandoverDiscrepancyTabPr
 					/>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
-						label="Факт в ящике, ₽"
+						inputMode={inputMeta.inputMode}
+						label={`Факт в ящике, ${inputMeta.symbol}`}
 						value={countedInput}
 						onChange={(e) => setCountedInput(e.target.value)}
 						error={
 							parsedCounted.kind === "invalid"
-								? "Введите сумму цифрами, например 14 500"
+								? `Введите сумму цифрами, например ${exampleHint}`
 								: undefined
 						}
-						placeholder="Например 14 500"
+						placeholder={`Например ${exampleHint}`}
 						data-testid="input-discrepancy-counted"
 						className="font-mono tabular-nums text-xs max-md:min-h-[44px]"
 					/>

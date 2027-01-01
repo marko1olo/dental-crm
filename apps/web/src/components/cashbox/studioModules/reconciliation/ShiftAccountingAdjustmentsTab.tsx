@@ -5,12 +5,18 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileSpreadsheet, RefreshCw } from "lucide-react";
-import { formatKopecksToRub, todayDateKeyInTimeZone } from "@dental/shared";
+import { RU_MONEY_MINUS, todayDateKeyInTimeZone, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney.js";
 import {
 	createAccountingAdjustmentNoteApi,
 	fetchAccountingAdjustmentNotesApi,
 } from "../../../../services/cashboxApi.js";
-import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
+import { requireSafeKopecksNumber } from "../../../../utils/strictNumberParsing.js";
 import { showToast } from "../../../GlobalToast.js";
 import { DenteBadge } from "../../../ui/DenteBadge.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
@@ -31,6 +37,8 @@ export interface ShiftAccountingAdjustmentsTabProps {
 	readonly shiftId?: string | undefined;
 	readonly cashBoxId?: string | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 type AdjustmentNoteKind = "debit_note" | "credit_note";
@@ -60,7 +68,23 @@ export const ShiftAccountingAdjustmentsTab: React.FC<ShiftAccountingAdjustmentsT
 	shiftId,
 	cashBoxId,
 	clinicTimezone,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const exampleHint = effectiveCurrency === "RUB" ? "3 200" : inputMeta.example;
 	const defaultPeriods = useMemo(
 		() => computeDefaultPeriods(todayDateKeyInTimeZone(clinicTimezone)),
 		[clinicTimezone],
@@ -116,7 +140,7 @@ export const ShiftAccountingAdjustmentsTab: React.FC<ShiftAccountingAdjustmentsT
 		};
 	}, [loadNotes]);
 
-	const parsedAmount = useMemo(() => parseNonNegativeRublesDraft(amountInput), [amountInput]);
+	const parsedAmount = useMemo(() => parseNonNegativeMajorDraft(amountInput, effectiveCurrency), [amountInput, effectiveCurrency]);
 
 	const handleSubmit = async () => {
 		setValidationError(null);
@@ -134,8 +158,8 @@ export const ShiftAccountingAdjustmentsTab: React.FC<ShiftAccountingAdjustmentsT
 			setValidationError("Укажите корректный номер документа-основания для корректировки.");
 			return;
 		}
-		if (parsedAmount.kind !== "valid" || parsedAmount.kopecks <= 0n) {
-			setValidationError("Введите сумму корректировки больше 0 ₽, например 3 200.");
+		if (parsedAmount.kind !== "valid" || parsedAmount.minorUnits <= 0n) {
+			setValidationError(`Введите сумму корректировки больше ${zeroLabel}, например ${exampleHint}.`);
 			return;
 		}
 		const trimmedReason = reasonInput.trim();
@@ -144,7 +168,7 @@ export const ShiftAccountingAdjustmentsTab: React.FC<ShiftAccountingAdjustmentsT
 			return;
 		}
 
-		const absKopecks = Number(parsedAmount.kopecks);
+		const absKopecks = requireSafeKopecksNumber(parsedAmount.minorUnits, "signedDeltaKopecks");
 		const signedDeltaKopecks = noteKind === "credit_note" ? -absKopecks : absKopecks;
 
 		setSubmitting(true);
@@ -278,16 +302,16 @@ export const ShiftAccountingAdjustmentsTab: React.FC<ShiftAccountingAdjustmentsT
 					/>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
-						label="Сумма, ₽"
+						inputMode={inputMeta.inputMode}
+						label={`Сумма, ${inputMeta.symbol}`}
 						value={amountInput}
 						onChange={(e) => setAmountInput(e.target.value)}
 						error={
 							parsedAmount.kind === "invalid"
-								? "Введите сумму цифрами, например 3 200"
+								? `Введите сумму цифрами, например ${exampleHint}`
 								: undefined
 						}
-						placeholder="Например 3 200"
+						placeholder={`Например ${exampleHint}`}
 						data-testid="input-adjustment-amount"
 						className="font-mono tabular-nums text-xs max-md:min-h-[44px]"
 					/>
@@ -353,8 +377,8 @@ export const ShiftAccountingAdjustmentsTab: React.FC<ShiftAccountingAdjustmentsT
 											isPositive ? "text-[var(--ok-fg)]" : "text-[var(--warn-fg)]"
 										}`}
 									>
-										{isPositive ? "+" : "−"}
-										{formatKopecksToRub(absKop)}
+										{isPositive ? "+" : RU_MONEY_MINUS}
+										{formatMinorDisplayMoney(absKop, moneyOpts)}
 									</span>
 								</div>
 								<div className="text-[var(--ink-muted)]">

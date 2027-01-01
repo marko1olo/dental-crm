@@ -6,7 +6,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, CreditCard, ExternalLink, Search } from "lucide-react";
-import { formatKopecksToRub } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney.js";
 import {
 	cancelOrReconcileSberbankPaymentApi,
 	createSberbankPaymentApi,
@@ -16,7 +22,7 @@ import {
 	searchPatientsList,
 	type PatientSearchCandidate,
 } from "../../../../services/patientsApi.js";
-import { parseNonNegativeRublesDraft, parseStrictKopecksBigInt } from "../../../../utils/strictNumberParsing.js";
+import { parseStrictKopecksBigInt, requireSafeKopecksNumber } from "../../../../utils/strictNumberParsing.js";
 import { showToast } from "../../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../../ui/CopyableValue.js";
 import { DenteBadge } from "../../../ui/DenteBadge.js";
@@ -34,6 +40,8 @@ export interface ShiftSberbankGatewayTabProps {
 	readonly defaultPatientName?: string | undefined;
 	readonly defaultVisitId?: string | undefined;
 	readonly defaultInvoiceId?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 function mapSberStatusLabel(status: string): {
@@ -62,7 +70,23 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 	defaultPatientName,
 	defaultVisitId,
 	defaultInvoiceId,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const exampleHint = effectiveCurrency === "RUB" ? "5 500" : inputMeta.example;
 	const [selectedPatientId, setSelectedPatientId] = useState(
 		defaultPatientId && isValidUuidString(defaultPatientId) ? defaultPatientId : "",
 	);
@@ -154,7 +178,7 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 		return opts;
 	}, [patients, selectedPatientId, defaultPatientName]);
 
-	const parsedAmount = useMemo(() => parseNonNegativeRublesDraft(amountInput), [amountInput]);
+	const parsedAmount = useMemo(() => parseNonNegativeMajorDraft(amountInput, effectiveCurrency), [amountInput, effectiveCurrency]);
 
 	const handleCreatePayment = async () => {
 		setErrorMessage(null);
@@ -164,15 +188,15 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 			setErrorMessage("Выберите пациента для создания платёжной ссылки Сбербанка.");
 			return;
 		}
-		if (parsedAmount.kind !== "valid" || parsedAmount.kopecks <= 0n) {
-			setErrorMessage("Введите сумму оплаты больше 0 ₽, например 5 500.");
+		if (parsedAmount.kind !== "valid" || parsedAmount.minorUnits <= 0n) {
+			setErrorMessage(`Введите сумму оплаты больше ${zeroLabel}, например ${exampleHint}.`);
 			return;
 		}
 		setIsCreating(true);
 		try {
 			const res = await createSberbankPaymentApi({
 				patientId: cleanPatientId,
-				amountKopecks: Number(parsedAmount.kopecks),
+				amountKopecks: requireSafeKopecksNumber(parsedAmount.minorUnits, "amountKopecks"),
 				...(defaultVisitId && isValidUuidString(defaultVisitId) ? { visitId: defaultVisitId } : {}),
 				...(defaultInvoiceId && isValidUuidString(defaultInvoiceId)
 					? { invoiceId: defaultInvoiceId }
@@ -336,16 +360,16 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 					/>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
-						label="Сумма оплаты, ₽"
+						inputMode={inputMeta.inputMode}
+						label={`Сумма оплаты, ${inputMeta.symbol}`}
 						value={amountInput}
 						onChange={(e) => setAmountInput(e.target.value)}
 						error={
 							parsedAmount.kind === "invalid"
-								? "Введите сумму цифрами, например 5 500"
+								? `Введите сумму цифрами, например ${exampleHint}`
 								: undefined
 						}
-						placeholder="Например 5 500"
+						placeholder={`Например ${exampleHint}`}
 						data-testid="input-sberbank-amount"
 						className="font-mono tabular-nums text-xs max-md:min-h-[44px]"
 					/>
@@ -453,7 +477,7 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 						</div>
 						{statusReport.amountKopecks !== null ? (
 							<span className="dente-money font-semibold text-[var(--ink)]">
-								{formatKopecksToRub(statusReport.amountKopecks)}
+								{formatMinorDisplayMoney(statusReport.amountKopecks, moneyOpts)}
 							</span>
 						) : null}
 					</div>
@@ -479,7 +503,10 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 				</div>
 			</div>
 
-			<ShiftSberPosSection />
+			<ShiftSberPosSection
+				currencyCode={effectiveCurrency}
+				locale={effectiveLocale}
+			/>
 		</div>
 	);
 };

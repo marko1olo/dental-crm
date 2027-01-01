@@ -7,6 +7,9 @@
 
 import React from "react";
 import { CheckCircle2, ShieldCheck, Clock } from "lucide-react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { FiscalReceiptStatusBadge } from "../../finance/FiscalReceiptStatusBadge.js";
 import type { BillingInvoice } from "../invoiceTypes.js";
 
@@ -14,13 +17,29 @@ interface InvoiceCardIdentityProps {
 	readonly invoice: BillingInvoice;
 	readonly isPaid: boolean;
 	readonly isWarranty: boolean;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const InvoiceCardIdentity: React.FC<InvoiceCardIdentityProps> = ({
 	invoice: inv,
 	isPaid,
 	isWarranty,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const zeroLabel = formatMinorDisplayMoney(0n, {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
+	});
 	const methodLabel =
 		inv.paymentMethod === "card_terminal"
 			? "Карта"
@@ -57,7 +76,7 @@ export const InvoiceCardIdentity: React.FC<InvoiceCardIdentityProps> = ({
 								: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"
 						}`}
 					>
-						{isPaid ? "Оплачено" : isWarranty ? "Гарантия 100% (0 ₽)" : "К оплате"}
+						{isPaid ? "Оплачено" : isWarranty ? `Гарантия 100% (${zeroLabel})` : "К оплате"}
 					</span>
 				</div>
 

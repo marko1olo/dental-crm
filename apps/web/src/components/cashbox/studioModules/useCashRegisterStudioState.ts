@@ -4,9 +4,11 @@
  */
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { generateUuidV7, formatKopecksToRub, kopecksToRubles, calculatePercentDiscountKopecks, rublesToKopecks } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles, calculatePercentDiscountKopecks, rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
-import { formatKopecksForInput, requireSafeKopecksNumber } from "../../../utils/strictNumberParsing.js";
+import { requireSafeKopecksNumber } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../ui/CopyableValue.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
@@ -21,6 +23,7 @@ import {
 	OFD_UNCONFIGURED_LABEL,
 	KKT_UNCONFIGURED_LABEL,
 	resolveOfdDisplayName,
+	formatMinorUnitsForInput,
 	toKopecksBigInt,
 	rubToKopecks,
 	calculateExactCashChangeKopecks,
@@ -263,6 +266,16 @@ export function usePatientPastDebtKopecks(params: {
 }
 
 export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = clinicLocale.currencyCode;
+	const effectiveLocale = clinicLocale.staffUiLocale;
+	const moneyOpts = useMemo(
+		() => ({ currencyCode: effectiveCurrency, locale: effectiveLocale }),
+		[effectiveCurrency, effectiveLocale],
+	);
+	const moneyOptsRef = useRef(moneyOpts);
+	moneyOptsRef.current = moneyOpts;
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
 	const {
 		isOpen, initialTab = "checkout", mode = "studio", shiftNumber = 1,
 		cashierFullName = "", clinicLegalName, kktRegNumber: propKktRegNumber,
@@ -469,7 +482,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const [cashReceivedKopecks, setCashReceivedKopecks] = useState<bigint>(baseDueKopecks);
 	const [fiscalize, setFiscalize] = useState<boolean>(true);
 	const [printFormat, setPrintFormat] = useState<string>(initialPrintFormat);
-	const [countedCashInput, setCountedCashInput] = useState<string>(() => formatKopecksForInput(initialCashDrawerKopecks));
+	const [countedCashInput, setCountedCashInput] = useState<string>(() => formatMinorUnitsForInput(initialCashDrawerKopecks, effectiveCurrency));
 	const [installmentMonths, setInstallmentMonths] = useState<3 | 6 | 12>(6);
 	const [certificateNumber, setCertificateNumber] = useState<string>("");
 
@@ -496,7 +509,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		setCashReceivedKopecks(rawBaseDueKopecks);
 		setFiscalize(true);
 		setPrintFormat(initialPrintFormat);
-		setCountedCashInput(formatKopecksForInput(initialCashDrawerKopecks));
+		setCountedCashInput(formatMinorUnitsForInput(initialCashDrawerKopecks, effectiveCurrency));
 		setInstallmentMonths(6);
 		setCertificateNumber("");
 		setSplitCashKopecks(0n);
@@ -506,7 +519,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		setSplitBonusKopecks(0n);
 		setSplitCertKopecks(0n);
 		setSplitCashReceivedKopecks(0n);
-	}, [normalizedTab, initialMethod, initialWarranty100, rawBaseDueKopecks, initialPrintFormat, initialCashDrawerKopecks]);
+	}, [normalizedTab, initialMethod, initialWarranty100, rawBaseDueKopecks, initialPrintFormat, initialCashDrawerKopecks, effectiveCurrency]);
 
 	const handleClose = useCallback(() => {
 		resetCheckoutDraft();
@@ -571,8 +584,8 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	]);
 
 	const changeResult = useMemo(
-		() => calculateExactCashChangeKopecks(cashReceivedKopecks, effectiveTotalKopecks),
-		[cashReceivedKopecks, effectiveTotalKopecks],
+		() => calculateExactCashChangeKopecks(cashReceivedKopecks, effectiveTotalKopecks, moneyOpts),
+		[cashReceivedKopecks, effectiveTotalKopecks, moneyOpts],
 	);
 
 	const appliedDmsKopecks = appliedDmsSplit ? appliedDmsSplit.dmsKopecks : 0n;
@@ -651,14 +664,14 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 			setSplitSbpKopecks(0n);
 			setSplitDepositKopecks(0n);
 			setActiveTab("checkout");
-			showToast(`Применен сплит ДМС: страховая ${formatKopecksToRub(dmsKop)}, к доплате ${formatKopecksToRub(copayKop)}`, "success");
+			showToast(`Применен сплит ДМС: страховая ${formatMinorDisplayMoney(dmsKop, moneyOptsRef.current)}, к доплате ${formatMinorDisplayMoney(copayKop, moneyOptsRef.current)}`, "success");
 		});
 	}, []);
 
 	const splitCashChange = useMemo(() => {
 		if (splitCashReceivedKopecks <= 0n || splitCashKopecks <= 0n) return null;
-		return calculateExactCashChangeKopecks(splitCashReceivedKopecks, splitCashKopecks);
-	}, [splitCashReceivedKopecks, splitCashKopecks]);
+		return calculateExactCashChangeKopecks(splitCashReceivedKopecks, splitCashKopecks, moneyOpts);
+	}, [splitCashReceivedKopecks, splitCashKopecks, moneyOpts]);
 
 	const handleBalanceSplit = useCallback((field: "cash" | "card" | "sbp" | "deposit" | "bonus" | "certificate") => {
 		const map = { cash: splitCashKopecks, card: splitCardKopecks, sbp: splitSbpKopecks, deposit: splitDepositKopecks, bonus: splitBonusKopecks, certificate: splitCertKopecks };
@@ -715,7 +728,9 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		sbpSumKopecks: initialSbpSumKopecks, advanceOffsetKopecks: initialAdvanceSumKopecks,
 		operations: recentOperations, width: printFormat === "tape_58mm" ? "tape_58mm" : "tape_80mm",
 		clinicTimezone,
-	}), [shiftNumber, cashierFullName, clinicLegalName, effectiveKktRegNumber, effectiveOfdName, calculatedNetRevenueKopecks, initialCashDrawerKopecks, initialCardSumKopecks, initialSbpSumKopecks, initialAdvanceSumKopecks, recentOperations, printFormat, clinicTimezone]);
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+	}), [shiftNumber, cashierFullName, clinicLegalName, effectiveKktRegNumber, effectiveOfdName, calculatedNetRevenueKopecks, initialCashDrawerKopecks, initialCardSumKopecks, initialSbpSumKopecks, initialAdvanceSumKopecks, recentOperations, printFormat, clinicTimezone, effectiveCurrency, effectiveLocale]);
 
 	const notifyPaymentSuccess = useCallback((result: Record<string, unknown>) => {
 		if (props.onSuccess) {
@@ -739,7 +754,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 				: requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks");
 			emitClinicEvent("cashbox:refresh");
 			showToast(
-				`Оплата ${formatKopecksToRub(effectiveTotalKopecks)} по СБП получена, чек в очереди`,
+				`Оплата ${formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)} по СБП получена, чек в очереди`,
 				"success",
 			);
 			notifyPaymentSuccess({
@@ -842,7 +857,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 				},
 			});
 			showToast(
-				isWarrantyCaseFinal ? "Гарантийный расчёт оформлен (0 ₽)" : `Оплата принята: ${formatKopecksToRub(effectiveTotalKopecks)}`,
+				isWarrantyCaseFinal ? `Гарантийный расчёт оформлен (${zeroLabel})` : `Оплата принята: ${formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)}`,
 				"success",
 			);
 			notifyPaymentSuccess(paymentResult);
@@ -872,7 +887,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 		} finally {
 			setIsSubmitting(false);
 		}
-	}, [isSubmitting, isWarranty, effectiveTotalKopecks, method, certificateNumber, splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks, splitBonusKopecks, splitCertKopecks, props, propVisitId, cashierFullName, payerType, buyerInn, printFormat, appliedDmsSplit, installmentMonths, fiscalize, notifyPaymentSuccess]);
+	}, [isSubmitting, isWarranty, effectiveTotalKopecks, method, certificateNumber, splitCashKopecks, splitCardKopecks, splitSbpKopecks, splitDepositKopecks, splitBonusKopecks, splitCertKopecks, props, propVisitId, cashierFullName, payerType, buyerInn, printFormat, appliedDmsSplit, installmentMonths, fiscalize, notifyPaymentSuccess, moneyOpts, zeroLabel]);
 
 	const handleToggleShift = useCallback(async () => {
 		if (isSubmitting) return;

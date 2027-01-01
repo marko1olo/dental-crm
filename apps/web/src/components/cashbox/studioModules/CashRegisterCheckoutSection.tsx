@@ -6,7 +6,13 @@
  */
 
 import React from "react";
-import { formatKopecksToRub, type MixedReceiptLineInputSchemaType } from "@dental/shared";
+import type { MixedReceiptLineInputSchemaType, WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import type {
 	CashboxTenderType,
 	ClientPayerType,
@@ -26,7 +32,6 @@ import {
 } from "./checkout/index.js";
 import { useAppStore } from "../../../store/appStore";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
-import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import type { SbpPaymentSuccessResult } from "../../billing/sbp/sbpTypes.js";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -96,6 +101,8 @@ export interface CashRegisterCheckoutSectionProps {
 	readonly orderId?: string | undefined;
 	readonly clinicId?: string | undefined;
 	readonly receiptItems?: readonly MixedReceiptLineInputSchemaType[] | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionProps> = ({
@@ -163,7 +170,22 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 	orderId,
 	clinicId,
 	receiptItems,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
 	const previewTenders = React.useMemo(() => {
 		if (method === "split") {
 			return {
@@ -223,7 +245,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 						<span className="font-bold text-[var(--primary-text)]">Полис ДМС:</span>
 						<span>
 							{appliedDmsSplit.insurerName || "Страховая компания"} покрывает{" "}
-							<span className="dente-money font-sans tabular-nums">{formatKopecksToRub(appliedDmsSplit.dmsKopecks)}</span>
+							<span className="dente-money font-sans tabular-nums">{formatMinorDisplayMoney(appliedDmsSplit.dmsKopecks, moneyOpts)}</span>
 						</span>
 						{appliedDmsSplit.letterNumber && (
 							<span className="text-[var(--ink-muted)]">
@@ -234,7 +256,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					<div className="font-semibold text-right">
 						Доплата на кассе:{" "}
 						<span className="dente-money font-bold font-sans tabular-nums text-[var(--primary-text)]">
-							{formatKopecksToRub(appliedDmsSplit.patientKopecks)}
+							{formatMinorDisplayMoney(appliedDmsSplit.patientKopecks, moneyOpts)}
 						</span>
 					</div>
 				</div>
@@ -268,7 +290,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								>
 									<span>Долг:</span>
 									<span className="dente-money font-sans tabular-nums">
-										{formatKopecksToRub(effectivePastDebtKopecks)}
+										{formatMinorDisplayMoney(effectivePastDebtKopecks, moneyOpts)}
 									</span>
 								</span>
 							</div>
@@ -289,7 +311,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 							>
 								<span>Долг:</span>
 								<span className="dente-money font-sans tabular-nums">
-									{formatKopecksToRub(effectivePastDebtKopecks)}
+									{formatMinorDisplayMoney(effectivePastDebtKopecks, moneyOpts)}
 								</span>
 							</span>
 						)}
@@ -323,6 +345,8 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				familyGroupId={patientFamilyGroupId}
 				familyGroupName={patientFamilyGroupName}
 				onRefreshBalance={onRefreshPatientBalance}
+				currencyCode={effectiveCurrency}
+				locale={effectiveLocale}
 			/>
 
 			<div className="py-1.5 px-2.5 sm:py-2.5 sm:px-3.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center gap-1">
@@ -333,13 +357,13 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					<div className="w-full max-w-[240px] flex flex-col items-center gap-1">
 						<DenteInput
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
 							value={freeAmountDraft}
 							error={freeAmountError}
 							onChange={(e) => {
 								const raw = e.target.value;
 								setFreeAmountDraft(raw);
-								const parsed = parseNonNegativeRublesDraft(raw);
+								const parsed = parseNonNegativeMajorDraft(raw, effectiveCurrency);
 								if (parsed.kind === "empty") {
 									setFreeAmountError(undefined);
 									onChangeBaseDueKopecks(null);
@@ -347,26 +371,30 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								}
 								if (parsed.kind === "valid") {
 									setFreeAmountError(undefined);
-									onChangeBaseDueKopecks(parsed.kopecks);
+									onChangeBaseDueKopecks(parsed.minorUnits);
 									return;
 								}
-								setFreeAmountError("Введите сумму цифрами, например 2 500");
+								setFreeAmountError(
+									effectiveCurrency === "RUB"
+										? "Введите сумму цифрами, например 2 500"
+										: `Введите сумму цифрами, например ${inputMeta.example}`,
+								);
 							}}
-							placeholder="0,00"
+							placeholder={inputMeta.placeholder}
 							rightSlot={
 								<span
 									aria-hidden="true"
 									className="pr-2.5 text-base font-semibold text-[var(--ink-muted)] select-none"
 								>
-									₽
+									{inputMeta.symbol}
 								</span>
 							}
-							aria-label="Сумма свободного чека в рублях"
+							aria-label={`Сумма свободного чека (${inputMeta.symbol})`}
 							data-testid="input-free-checkout-amount"
 							className="text-center text-xl sm:text-2xl font-bold font-sans tabular-nums min-h-[44px] border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--ink-muted)] placeholder:opacity-65"
 						/>
 						<span className="sr-only" data-testid="display-total-amount-due">
-							{formatKopecksToRub(effectiveTotalKopecks)}
+							{formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)}
 						</span>
 					</div>
 				) : (
@@ -374,12 +402,12 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 						className="dente-money text-lg sm:text-3xl font-bold font-sans tabular-nums text-[var(--ink)] tracking-tight leading-none mt-0.5"
 						data-testid="checkout-total-amount"
 					>
-						<span data-testid="display-total-amount-due">{formatKopecksToRub(effectiveTotalKopecks)}</span>
+						<span data-testid="display-total-amount-due">{formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts)}</span>
 					</div>
 				)}
 				{isWarranty ? (
 					<div className="mt-1 px-3 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
-						100% Гарантийный расчёт врача (0 ₽) · Чек не пробивается
+						100% Гарантийный расчёт врача ({zeroLabel}) · Чек не пробивается
 					</div>
 				) : effectiveTotalKopecks === 0n ? (
 					<div className="text-xs text-[var(--ink-muted)] mt-0 sm:mt-0.5">
@@ -439,6 +467,8 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				patientName={patientName}
 				certificateNumber={certificateNumber}
 				setCertificateNumber={setCertificateNumber}
+				currencyCode={effectiveCurrency}
+				locale={effectiveLocale}
 			/>
 
 			{method === "split" && (
@@ -467,6 +497,8 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 					handleBalanceSplit={handleBalanceSplit}
 					patientDepositKopecks={patientDepositKopecks}
 					patientFamilyBalanceKopecks={patientFamilyBalanceKopecks}
+					currencyCode={effectiveCurrency}
+					locale={effectiveLocale}
 				/>
 			)}
 

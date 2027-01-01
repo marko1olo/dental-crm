@@ -6,7 +6,12 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import { DenteInput } from "../../ui";
 
 interface QuickCreateFormFieldsProps {
@@ -18,6 +23,8 @@ interface QuickCreateFormFieldsProps {
 	readonly setNewServicePriceRub: (v: number) => void;
 	readonly newIsWarranty100: boolean;
 	readonly currentDoctorName: string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
@@ -29,21 +36,25 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 	setNewServicePriceRub,
 	newIsWarranty100,
 	currentDoctorName,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [priceDraft, setPriceDraft] = useState<string>(() => String(newServicePriceRub));
 	const [priceError, setPriceError] = useState<string | undefined>(undefined);
 
 	useEffect(() => {
-		const parsedCurrent = parseNonNegativeRublesDraft(priceDraft);
-		if (parsedCurrent.kind === "valid" && parsedCurrent.rubles === newServicePriceRub) return;
+		const parsedCurrent = parseNonNegativeMajorDraft(priceDraft, effectiveCurrency);
+		if (parsedCurrent.kind === "valid" && parsedCurrent.majorAmount === newServicePriceRub) return;
 		if (parsedCurrent.kind === "empty" && newServicePriceRub === 0) return;
 		setPriceDraft(String(newServicePriceRub));
 		setPriceError(undefined);
-	}, [newServicePriceRub]);
+	}, [newServicePriceRub, effectiveCurrency]);
 
 	const handlePriceChange = (rawValue: string) => {
 		setPriceDraft(rawValue);
-		const parsed = parseNonNegativeRublesDraft(rawValue);
+		const parsed = parseNonNegativeMajorDraft(rawValue, effectiveCurrency);
 		if (parsed.kind === "empty") {
 			setPriceError(undefined);
 			setNewServicePriceRub(0);
@@ -51,10 +62,14 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 		}
 		if (parsed.kind === "valid") {
 			setPriceError(undefined);
-			setNewServicePriceRub(parsed.rubles);
+			setNewServicePriceRub(parsed.majorAmount);
 			return;
 		}
-		setPriceError("Введите сумму цифрами, например 5 000");
+		setPriceError(
+			effectiveCurrency === "RUB"
+				? "Введите сумму цифрами, например 5 000"
+				: `Введите сумму цифрами, например ${inputMeta.example}`,
+		);
 	};
 
 	return (
@@ -93,12 +108,13 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 			<div className="grid grid-cols-2 gap-3">
 				<div className="space-y-1.5">
 					<label htmlFor="input-new-invoice-price" className="text-xs font-semibold text-[var(--muted,#64748b)]">
-						Сумма к оплате, ₽
+						Сумма к оплате, {inputMeta.symbol}
 					</label>
 					<DenteInput
 						id="input-new-invoice-price"
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
+						placeholder={inputMeta.placeholder}
 						disabled={newIsWarranty100}
 						value={newIsWarranty100 ? "0" : priceDraft}
 						error={newIsWarranty100 ? undefined : priceError}

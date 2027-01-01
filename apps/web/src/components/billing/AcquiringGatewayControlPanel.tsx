@@ -1,6 +1,12 @@
 import React, { useRef, useState } from "react";
-import { generateUuidV7, parseStrictRublesToKopecks } from "@dental/shared";
+import { generateUuidV7, type WorldCurrencyCode } from "@dental/shared";
 import { RefreshCw, RotateCcw, Wifi } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney.js";
+import { requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
 import {
 	fetchAcquiringPaymentStatusApi,
 	probeAcquiringProviderApi,
@@ -71,11 +77,21 @@ function parseSafeWholeKopecksBigInt(value: unknown): bigint | null {
 
 export interface AcquiringGatewayControlPanelProps {
 	readonly initialBankProvider?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const AcquiringGatewayControlPanel: React.FC<
 	AcquiringGatewayControlPanelProps
-> = ({ initialBankProvider }) => {
+> = ({ initialBankProvider, currencyCode, locale }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [provider, setProvider] = useState<AcquiringProviderCodeClient>(() =>
 		initialBankProvider && isGatewayProvider(initialBankProvider)
 			? initialBankProvider
@@ -161,11 +177,18 @@ export const AcquiringGatewayControlPanel: React.FC<
 			showToast("Укажите номер банковской операции для возврата", "warning");
 			return;
 		}
-		const refundKopecks = parseStrictRublesToKopecks(refundRubInput);
-		if (refundKopecks === null || refundKopecks <= 0) {
-			showToast("Введите сумму возврата больше нуля (не более двух знаков после запятой)", "warning");
+		const parsedRefund = parseNonNegativeMajorDraft(refundRubInput, effectiveCurrency);
+		if (parsedRefund.kind !== "valid" || parsedRefund.minorUnits <= 0n) {
+			const precisionMsg =
+				inputMeta.minorUnitDigits === 0
+					? "Введите целую сумму возврата больше нуля"
+					: inputMeta.minorUnitDigits === 3
+						? "Введите сумму возврата больше нуля (не более трёх знаков после запятой)"
+						: "Введите сумму возврата больше нуля (не более двух знаков после запятой)";
+			showToast(precisionMsg, "warning");
 			return;
 		}
+		const refundKopecks = requireSafeKopecksNumber(parsedRefund.minorUnits, "refundKopecks");
 		const normalizedReason = refundReason.trim() || "Возврат по просьбе пациента";
 		const attemptFingerprint = `${provider}:${trimmed}:${refundKopecks}:${normalizedReason}`;
 		const idempotencyKey =
@@ -278,10 +301,11 @@ export const AcquiringGatewayControlPanel: React.FC<
 						data-testid="input-acquiring-payment-ref"
 					/>
 					<DenteInput
-						label="Сумма возврата, ₽"
+						label={`Сумма возврата, ${inputMeta.symbol}`}
+						inputMode={inputMeta.inputMode}
 						value={refundRubInput}
 						onChange={(e) => setRefundRubInput(e.target.value)}
-						placeholder="1500"
+						placeholder={effectiveCurrency === "RUB" ? "1500" : inputMeta.example}
 						className="text-right font-sans tabular-nums"
 						data-testid="input-acquiring-refund-rub"
 					/>
@@ -343,6 +367,8 @@ export const AcquiringGatewayControlPanel: React.FC<
 							{paidKopecksBigInt !== null ? (
 								<DenteMoney
 									kopecks={paidKopecksBigInt}
+									currencyCode={effectiveCurrency}
+									locale={effectiveLocale}
 									showKopecks
 									size="sm"
 								/>

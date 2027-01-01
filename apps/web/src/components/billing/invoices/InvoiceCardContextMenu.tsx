@@ -7,6 +7,9 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CreditCard, FileCheck, FileText, QrCode, Receipt, RotateCcw, ShieldCheck } from "lucide-react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { DenteButton } from "../../ui";
 import type { BillingInvoice } from "../invoiceTypes.js";
 
@@ -22,6 +25,8 @@ interface InvoiceCardContextMenuProps {
 	readonly onApplyWarranty: () => void;
 	readonly onRefund?: (() => void) | undefined;
 	readonly onPrepareFnsTaxDeduction: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (props) => {
@@ -37,7 +42,21 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 		onApplyWarranty,
 		onRefund,
 		onPrepareFnsTaxDeduction,
+		currencyCode,
+		locale,
 	} = props;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const zeroLabel = formatMinorDisplayMoney(0n, {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
+	});
 
 	const computePos = (): { top: number; right: number } | null => {
 		if (typeof window === "undefined" || !anchorRef?.current) return null;
@@ -140,7 +159,7 @@ export const InvoiceCardContextMenu: React.FC<InvoiceCardContextMenuProps> = (pr
 					data-testid={`menu-apply-warranty-${inv.id}`}
 					leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--ok-fg)]" />}
 				>
-					Гарантия 100% (0 ₽)
+					Гарантия 100% ({zeroLabel})
 				</DenteButton>
 			)}
 

@@ -6,13 +6,19 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, CreditCard, RefreshCw } from "lucide-react";
-import { formatKopecksToRub, todayDateKeyInTimeZone } from "@dental/shared";
+import { todayDateKeyInTimeZone, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney.js";
 import {
 	fetchShiftAcquiringReconciliationsApi,
 	reconcileShiftAcquiringApi,
 	resolveAcquiringReconciliationItemApi,
 } from "../../../../services/cashboxApi.js";
-import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
+import { requireSafeKopecksNumber } from "../../../../utils/strictNumberParsing.js";
 import { showToast } from "../../../GlobalToast.js";
 import { DenteBadge } from "../../../ui/DenteBadge.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
@@ -33,6 +39,8 @@ import {
 export interface ShiftAcquiringReconciliationTabProps {
 	readonly shiftId: string;
 	readonly clinicTimezone?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 type ProviderCode = "sberbank" | "tbank" | "sbp" | "manual_csv" | "other";
@@ -48,7 +56,22 @@ const PROVIDER_OPTIONS: readonly { readonly value: ProviderCode; readonly label:
 export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliationTabProps> = ({
 	shiftId,
 	clinicTimezone,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const exampleHint = effectiveCurrency === "RUB" ? "42 500" : inputMeta.example;
 	const [provider, setProvider] = useState<ProviderCode>("sberbank");
 	const [reconciliationDate, setReconciliationDate] = useState(() =>
 		todayDateKeyInTimeZone(clinicTimezone),
@@ -104,8 +127,8 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 	}, [loadReconciliations]);
 
 	const parsedTerminalTotal = useMemo(
-		() => parseNonNegativeRublesDraft(terminalTotalInput),
-		[terminalTotalInput],
+		() => parseNonNegativeMajorDraft(terminalTotalInput, effectiveCurrency),
+		[terminalTotalInput, effectiveCurrency],
 	);
 
 	const handleSubmitReconcile = async () => {
@@ -117,7 +140,7 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 			return;
 		}
 		if (parsedTerminalTotal.kind === "invalid") {
-			setValidationError("Введите итоговую сумму терминала цифрами, например 42 500.");
+			setValidationError(`Введите итоговую сумму терминала цифрами, например ${exampleHint}.`);
 			return;
 		}
 		const trimmedCsv = rawCsvInput.trim();
@@ -129,7 +152,7 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 			provider,
 			...(reconciliationDate.trim() ? { reconciliationDate: reconciliationDate.trim() } : {}),
 			...(parsedTerminalTotal.kind === "valid"
-				? { terminalTotalKopecks: Number(parsedTerminalTotal.kopecks) }
+				? { terminalTotalKopecks: requireSafeKopecksNumber(parsedTerminalTotal.minorUnits, "terminalTotalKopecks") }
 				: {}),
 			...(trimmedCsv ? { rawCsv: trimmedCsv } : {}),
 		};
@@ -268,16 +291,16 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 					/>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
-						label="Итог на терминале, ₽"
+						inputMode={inputMeta.inputMode}
+						label={`Итог на терминале, ${inputMeta.symbol}`}
 						value={terminalTotalInput}
 						onChange={(e) => setTerminalTotalInput(e.target.value)}
 						error={
 							parsedTerminalTotal.kind === "invalid"
-								? "Введите сумму цифрами, например 42 500"
+								? `Введите сумму цифрами, например ${exampleHint}`
 								: undefined
 						}
-						placeholder="Например 42 500"
+						placeholder={`Например ${exampleHint}`}
 						data-testid="input-acquiring-terminal-total"
 						className="font-mono tabular-nums text-xs max-md:min-h-[44px]"
 					/>
@@ -354,11 +377,11 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 								<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
 									<div className="p-2 rounded-lg bg-[var(--paper-soft)]">
 										<div className="text-[11px] text-[var(--ink-muted)]">По программе</div>
-										<DenteMoney kopecks={rec.crmCardTotalKopecks} size="sm" align="left" />
+										<DenteMoney kopecks={rec.crmCardTotalKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="sm" align="left" />
 									</div>
 									<div className="p-2 rounded-lg bg-[var(--paper-soft)]">
 										<div className="text-[11px] text-[var(--ink-muted)]">По терминалу</div>
-										<DenteMoney kopecks={rec.terminalTotalKopecks} size="sm" align="left" />
+										<DenteMoney kopecks={rec.terminalTotalKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="sm" align="left" />
 									</div>
 									<div className="p-2 rounded-lg bg-[var(--paper-soft)]">
 										<div className="text-[11px] text-[var(--ink-muted)]">Разница</div>
@@ -367,7 +390,7 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 												hasDelta ? "text-[var(--warn-fg)]" : "text-[var(--ok-fg)]"
 											}`}
 										>
-											{formatKopecksToRub(rec.deltaKopecks)}
+											{formatMinorDisplayMoney(rec.deltaKopecks, moneyOpts)}
 										</span>
 									</div>
 								</div>
@@ -399,12 +422,12 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 										) : null}
 										{item.terminalAmountKopecks !== null ? (
 											<span className="dente-money font-sans tabular-nums text-[var(--ink)]">
-												Терминал: {formatKopecksToRub(item.terminalAmountKopecks)}
+												Терминал: {formatMinorDisplayMoney(item.terminalAmountKopecks, moneyOpts)}
 											</span>
 										) : null}
 										{item.crmAmountKopecks !== null ? (
 											<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">
-												Программа: {formatKopecksToRub(item.crmAmountKopecks)}
+												Программа: {formatMinorDisplayMoney(item.crmAmountKopecks, moneyOpts)}
 											</span>
 										) : null}
 									</div>

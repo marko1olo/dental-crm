@@ -416,7 +416,8 @@ describe("cashShiftClosingEngine — 54-FZ Shift Closing & Encashment", () => {
 			});
 			assert.ok(xTape58.includes("ПРОМЕЖУТОЧНЫЙ ОТЧЕТ (X)"));
 			assert.ok(xTape58.includes("СМЕНА № 42"));
-			assert.ok(xTape58.includes("12000.00 ₽"));
+			assert.ok(xTape58.includes("12 000,00 ₽"));
+			assert.equal(xTape58.includes("\u00a0"), false, "Thermal tape must use ASCII space for CP866 safety");
 
 			// Z-Report 58mm
 			const zTape58 = generateMonospacedTapeText({
@@ -428,7 +429,8 @@ describe("cashShiftClosingEngine — 54-FZ Shift Closing & Encashment", () => {
 			});
 			assert.ok(zTape58.includes("ОТЧЕТ О ЗАКРЫТИИ СМЕНЫ (Z)"));
 			assert.ok(zTape58.includes("СМЕНА № 42"));
-			assert.ok(zTape58.includes("12000.00 ₽"));
+			assert.ok(zTape58.includes("12 000,00 ₽"));
+			assert.equal(zTape58.includes("\u00a0"), false, "Thermal tape must use ASCII space for CP866 safety");
 			assert.ok(zTape58.includes("ФД №:"));
 			assert.ok(zTape58.includes("00042"));
 			assert.ok(zTape58.includes("ФПД:"));

@@ -7,13 +7,15 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { CreditCard, Gift, ShieldCheck, Wallet } from "lucide-react";
-import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
-import { useIsMobile } from "../../../../hooks/useIsMobile.js";
+import { majorToMinorUnits, minorToMajorNumber, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
 import {
-	formatKopecksForInput,
-	parseNonNegativeRublesDraft,
-	requireSafeKopecksNumber,
-} from "../../../../utils/strictNumberParsing.js";
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney.js";
+import { useIsMobile } from "../../../../hooks/useIsMobile.js";
+import { requireSafeKopecksNumber } from "../../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import { scrollElementIntoLocalContainer } from "../../../../utils/localScroll";
@@ -22,6 +24,7 @@ import {
 	type CashChangeResult,
 	CASHBOX_TENDER_PRESETS,
 	CASH_STUDIO_QUICK_BILLS,
+	formatMinorUnitsForInput,
 	rubToKopecks,
 } from "../../cashRegisterCatalogData.js";
 import { SbpDynamicQrCard } from "../../../billing/SbpDynamicQrCard.js";
@@ -40,8 +43,12 @@ export interface CashQuickBillState {
 export function computeQuickBillCashTransition(
 	state: CashQuickBillState,
 	nominalRub: number,
+	currencyCode?: WorldCurrencyCode | undefined,
 ): CashQuickBillState {
-	const billKopecks = rubToKopecks(nominalRub);
+	const billKopecks =
+		currencyCode && currencyCode !== "RUB"
+			? majorToMinorUnits(nominalRub, currencyCode)
+			: rubToKopecks(nominalRub);
 	if (billKopecks <= 0n) {
 		return state;
 	}
@@ -158,6 +165,8 @@ export interface CheckoutPaymentMethodsProps {
 	readonly patientName?: string | undefined;
 	readonly certificateNumber?: string | undefined;
 	readonly setCertificateNumber?: ((val: string) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
@@ -188,13 +197,28 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	patientName,
 	certificateNumber,
 	setCertificateNumber,
+	currencyCode,
+	locale,
 }) => {
 	const isCompactScreen = useIsMobile(640);
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
 	const availableBalanceKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
 	const [cashReceivedDraft, setCashReceivedDraft] = useState<string | null>(null);
 	const [cashReceivedError, setCashReceivedError] = useState<string | undefined>(undefined);
 	const [hasManualCashEntry, setHasManualCashEntry] = useState<boolean>(false);
-	const cashReceivedDisplay = cashReceivedDraft ?? formatKopecksForInput(cashReceivedKopecks);
+	const cashReceivedDisplay = cashReceivedDraft ?? formatMinorUnitsForInput(cashReceivedKopecks, effectiveCurrency);
 	const cashPanelRef = useRef<HTMLDivElement | null>(null);
 	const isSecondaryMethod = method !== "cash" && method !== "card" && method !== "sbp";
 	const [showMoreMethods, setShowMoreMethods] = useState(() => isSecondaryMethod);
@@ -285,7 +309,11 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 					: ""
 			}`}
 		>
-			{isCompactScreen ? t.shortLabel || t.label : t.label}
+			{isCompactScreen
+				? t.shortLabel || t.label
+				: t.id === "warranty"
+					? `Гарантия 100% (${zeroLabel})`
+					: t.label}
 		</DenteButton>
 	);
 
@@ -348,7 +376,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			{method === "sbp" && (
 				<div className="space-y-2" data-testid="sbp-qr-embedded-container">
 					<SbpDynamicQrCard
-						sumRub={kopecksToRubles(requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks"))}
+						sumRub={minorToMajorNumber(requireSafeKopecksNumber(effectiveTotalKopecks, "effectiveTotalKopecks"), effectiveCurrency)}
 						invoiceId={invoiceId}
 						orderId={orderId}
 						patientId={patientId}
@@ -365,7 +393,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 							<span className="text-xs font-bold text-[var(--ink)]">Беспроцентная рассрочка 0% для пациента</span>
 						</div>
-						<span className="text-xs font-bold text-[var(--success-ink)]">0 ₽ переплаты</span>
+						<span className="text-xs font-bold text-[var(--success-ink)]">{zeroLabel} переплаты</span>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)]">
 						Клиника компенсирует банковскую комиссию. Пациент оплачивает лечение равными частями без переплаты.
@@ -387,7 +415,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 								>
 									<span className="text-xs font-semibold">{m} месяцев</span>
 									<span className="text-sm font-bold font-sans tabular-nums mt-0.5">
-										{formatKopecksToRub(monthlyKop)}/мес
+										{formatMinorDisplayMoney(monthlyKop, moneyOpts)}/мес
 									</span>
 								</DenteButton>
 							);
@@ -407,7 +435,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						<span>100% Гарантийная переделка врача</span>
 					</div>
 					<p className="text-xs text-[var(--ink)] leading-relaxed">
-						Сумма счёта составляет <strong>0 ₽</strong> (скидка 100%). При гарантийном приёме чек не пробивается.
+						Сумма счёта составляет <strong>{zeroLabel}</strong> (скидка 100%). При гарантийном приёме чек не пробивается.
 						В медицинской карте и журнале оплат фиксируется отметка о гарантийном приёме без финансовых списаний.
 					</p>
 				</div>
@@ -421,7 +449,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 							<span>Списание с баланса / депозита</span>
 						</span>
 						<span className="text-xs font-sans tabular-nums font-bold text-[var(--success-ink)]">
-							Доступно: {formatKopecksToRub(availableBalanceKopecks)}
+							Доступно: {formatMinorDisplayMoney(availableBalanceKopecks, moneyOpts)}
 						</span>
 					</div>
 					<p className="text-xs text-[var(--ink-muted)]">
@@ -474,6 +502,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 										const nextState = computeQuickBillCashTransition(
 											{ cashReceivedKopecks, hasManualCashEntry },
 											nom,
+											effectiveCurrency,
 										);
 										setCashReceivedDraft(null);
 										setCashReceivedError(undefined);
@@ -482,7 +511,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									}}
 									className="px-1.5 sm:px-2.5 max-md:min-h-[44px] max-md:h-11 md:min-h-[36px] md:h-9 rounded-xl text-[11px] sm:text-xs font-semibold font-sans tabular-nums justify-center [&>span]:overflow-visible"
 								>
-									{isCompactScreen ? `+${nom}` : `+${nom} ₽`}
+									{isCompactScreen ? `+${nom}` : `+${nom} ${inputMeta.symbol}`}
 								</DenteButton>
 							))}
 							<DenteButton
@@ -504,13 +533,13 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 					<div className="flex items-center gap-3">
 						<DenteInput
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
 							data-testid="input-cash-received"
 							value={cashReceivedDisplay}
 							error={cashReceivedError}
 							onChange={(e) => {
 								const rawValue = e.target.value;
-								const parsed = parseNonNegativeRublesDraft(rawValue);
+								const parsed = parseNonNegativeMajorDraft(rawValue, effectiveCurrency);
 								if (parsed.kind === "empty") {
 									setHasManualCashEntry(true);
 									setCashReceivedDraft("");
@@ -522,11 +551,15 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									setHasManualCashEntry(true);
 									setCashReceivedDraft(rawValue);
 									setCashReceivedError(undefined);
-									setCashReceivedKopecks(parsed.kopecks);
+									setCashReceivedKopecks(parsed.minorUnits);
 									return;
 								}
 								setCashReceivedDraft(rawValue);
-								setCashReceivedError("Введите сумму цифрами, например 5 000");
+								setCashReceivedError(
+									effectiveCurrency === "RUB"
+										? "Введите сумму цифрами, например 5 000"
+										: `Введите сумму цифрами, например ${inputMeta.example}`,
+								);
 							}}
 							containerClassName="!w-36"
 							className="font-sans tabular-nums text-base font-bold"

@@ -8,9 +8,12 @@
 
 import React from "react";
 import { Receipt, ShieldCheck, Printer } from "lucide-react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import { useIsMobile } from "../../../hooks/useIsMobile.js";
 import { DenteButton } from "../../ui/DenteButton.js";
-import { formatKopecksToRub, type CashRegisterStudioTab } from "../cashRegisterCatalogData.js";
+import type { CashRegisterStudioTab } from "../cashRegisterCatalogData.js";
 
 export interface CashRegisterStudioFooterProps {
 	readonly activeTab: CashRegisterStudioTab;
@@ -26,6 +29,8 @@ export interface CashRegisterStudioFooterProps {
 	readonly onToggleShift: () => void;
 	readonly onPrintXReport: () => void;
 	readonly onCopyTape: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> = ({
@@ -42,11 +47,26 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 	onToggleShift,
 	onPrintXReport,
 	onCopyTape,
+	currencyCode,
+	locale,
 }) => {
 	const isMobile = useIsMobile(768);
-	const formattedDue = formatKopecksToRub(effectiveTotalKopecks);
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const warrantyLabel = `Оформить по гарантии (${zeroLabel})`;
+	const formattedDue = formatMinorDisplayMoney(effectiveTotalKopecks, moneyOpts);
 	const checkoutButtonLabel = isWarranty
-		? "Оформить по гарантии (0 ₽)"
+		? warrantyLabel
 		: effectiveTotalKopecks === 0n
 			? "Принять оплату"
 			: isMobile
@@ -61,8 +81,8 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 	return (
 		<div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 pb-[env(safe-area-inset-bottom)] sm:pb-0">
 			<div className="dente-money text-xs text-[var(--ink-muted)] font-sans tabular-nums hidden sm:block">
-				{activeTab === "checkout" && `К оплате: ${formatKopecksToRub(effectiveTotalKopecks)}`}
-				{activeTab === "shift" && `Выручка смены: ${formatKopecksToRub(calculatedNetRevenueKopecks)}`}
+				{activeTab === "checkout" && `К оплате: ${formattedDue}`}
+				{activeTab === "shift" && `Выручка смены: ${formatMinorDisplayMoney(calculatedNetRevenueKopecks, moneyOpts)}`}
 				{activeTab === "tape" && `Лента смены №${shiftNumber}`}
 			</div>
 
@@ -102,7 +122,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 						aria-label={
 							activeTab === "checkout"
 								? isWarranty
-									? "Оформить по гарантии (0 ₽)"
+									? warrantyLabel
 									: effectiveTotalKopecks === 0n
 										? "Принять оплату и напечатать чек"
 										: `Принять оплату ${formattedDue} и напечатать чек`

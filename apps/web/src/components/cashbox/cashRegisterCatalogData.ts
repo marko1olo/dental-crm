@@ -10,9 +10,16 @@ import {
 	kopecksToRubles,
 	formatRubles,
 	formatKopecksToRub,
+	majorToMinorUnits,
 	resolveClinicDisplayName,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	type FormatDisplayMoneyOptions,
+} from "../../i18n/formatDisplayMoney.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { parseStrictKopecksBigInt, requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
 
@@ -42,6 +49,7 @@ export function resolveOfdDisplayName(providerOrName?: string | null): string {
 function tryParseOptionalMoneyKopecks(
 	kopecks?: bigint | number | string | null,
 	legacyRub?: number | null,
+	currencyCode?: WorldCurrencyCode | undefined,
 ): bigint | null {
 	if (kopecks !== undefined && kopecks !== null) {
 		const parsed = parseStrictKopecksBigInt(kopecks);
@@ -64,9 +72,49 @@ function tryParseOptionalMoneyKopecks(
 			);
 			return null;
 		}
-		return legacyRub > 0 ? BigInt(rublesToKopecks(legacyRub)) : 0n;
+		if (legacyRub <= 0) return 0n;
+		if (currencyCode && currencyCode !== "RUB") {
+			try {
+				return majorToMinorUnits(legacyRub, currencyCode);
+			} catch (err: unknown) {
+				clientLogger.warn(
+					"[cashRegisterCatalogData] Invalid legacy major amount for currency",
+					{ currencyCode, value: String(legacyRub), error: err instanceof Error ? err.message : String(err) },
+					{ module: "Cashbox" },
+				);
+				return null;
+			}
+		}
+		return BigInt(rublesToKopecks(legacyRub));
 	}
 	return 0n;
+}
+
+/**
+ * Formats integer/bigint minor units for text input drafts using the active currency minorUnitDigits
+ * (0 for JPY/KRW, 2 for RUB/EUR/USD/UZS, 3 for KWD/BHD/OMR) without losing BigInt precision above 2^53.
+ */
+export function formatMinorUnitsForInput(
+	minorUnits: bigint | number,
+	currencyCode?: WorldCurrencyCode | undefined,
+): string {
+	const digits = getCurrencyInputMeta(currencyCode).minorUnitDigits;
+	const exact =
+		typeof minorUnits === "bigint"
+			? minorUnits
+			: Number.isFinite(minorUnits) && Number.isInteger(minorUnits)
+				? BigInt(minorUnits)
+				: null;
+	if (exact === null) return "";
+	if (digits === 0) return exact.toString(10);
+	const isNegative = exact < 0n;
+	const abs = isNegative ? -exact : exact;
+	const base = digits === 3 ? 1000n : 100n;
+	const whole = abs / base;
+	const frac = abs % base;
+	if (frac === 0n) return `${isNegative ? "-" : ""}${whole.toString(10)}`;
+	const fracStr = frac.toString(10).padStart(digits, "0").replace(/0+$/, "");
+	return `${isNegative ? "-" : ""}${whole.toString(10)}.${fracStr}`;
 }
 
 export function toKopecksBigInt(
@@ -180,6 +228,7 @@ export {
 export function calculateExactCashChangeKopecks(
 	receivedKop: bigint,
 	dueKop: bigint,
+	options?: FormatDisplayMoneyOptions,
 ): CashChangeResult {
 	const safeReceived = receivedKop > 0n ? receivedKop : 0n;
 	const safeDue = dueKop > 0n ? dueKop : 0n;
@@ -201,16 +250,20 @@ export function calculateExactCashChangeKopecks(
 		isExact,
 		isShortage,
 		isSurplus,
-		formattedChange: formatKopecksToRub(changeKop),
-		formattedShortage: formatKopecksToRub(shortageKop),
+		formattedChange: formatMinorDisplayMoney(changeKop, options),
+		formattedShortage: formatMinorDisplayMoney(shortageKop, options),
 	};
 }
 
 /**
  * Legacy-signature wrapper routing through calculateExactCashChangeKopecks.
  */
-export function calculateExactCashChange(receivedRub: number, totalDueRub: number): CashChangeResult {
-	return calculateExactCashChangeKopecks(rubToKopecks(receivedRub), rubToKopecks(totalDueRub));
+export function calculateExactCashChange(
+	receivedRub: number,
+	totalDueRub: number,
+	options?: FormatDisplayMoneyOptions,
+): CashChangeResult {
+	return calculateExactCashChangeKopecks(rubToKopecks(receivedRub), rubToKopecks(totalDueRub), options);
 }
 
 /* ========================================================================= */
@@ -361,6 +414,8 @@ export function generateFiscalTapeText(params: {
 	operations?: readonly FiscalTapeOperationItem[] | undefined;
 	width?: "tape_80mm" | "tape_58mm" | undefined;
 	clinicTimezone?: string | null | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
+	locale?: string | undefined;
 }): string {
 	const tz = resolveClinicTimeZone(params.clinicTimezone);
 	const w = params.width === "tape_58mm" ? 32 : 42;
@@ -378,8 +433,13 @@ export function generateFiscalTapeText(params: {
 		kopecks?: bigint | number | string | null,
 		legacyRub?: number | null,
 	): string => {
-		const parsed = tryParseOptionalMoneyKopecks(kopecks, legacyRub);
-		return parsed === null ? "—" : formatKopecksToRub(parsed);
+		const parsed = tryParseOptionalMoneyKopecks(kopecks, legacyRub, params.currencyCode);
+		if (parsed === null) return "—";
+		// Replace Intl NBSP/NNBSP with ASCII space for CP866 thermal printers and monospace columns.
+		return formatMinorDisplayMoney(parsed, {
+			...(params.currencyCode !== undefined ? { currencyCode: params.currencyCode } : {}),
+			...(params.locale !== undefined ? { locale: params.locale } : {}),
+		}).replace(/[\u00a0\u202f]/g, " ");
 	};
 
 	const tapeLines: string[] = [

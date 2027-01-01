@@ -2,8 +2,9 @@
  * monospacedFiscalTapeTemplate.ts — Formatted Monospaced Receipt Tape (58mm / 80mm).
  * Mandate 8b: <= 120 lines. Zero Soviet bureaucracy.
  */
-import { kopecksToNumericString, resolveClinicDisplayName, rubToKopecks } from "@dental/shared";
+import { resolveClinicDisplayName, type WorldCurrencyCode } from "@dental/shared";
 import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney.js";
 import {
 	type CashShiftReconciliationResult,
 	type ClinicFiscalDetails,
@@ -18,6 +19,8 @@ export interface FiscalTapeParams {
 	readonly fiscalDocNumber?: string | undefined;
 	readonly fiscalSign?: string | undefined;
 	readonly clinicTimezone?: string | null | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 function formatFiscalTapeTimestamp(iso: string | null | undefined, tz: string): string {
@@ -51,7 +54,11 @@ export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 	}
 
 	function fmt(val: number): string {
-		return `${kopecksToNumericString(rubToKopecks(val))} ₽`;
+		// Replace Intl NBSP/NNBSP with ASCII space for CP866 thermal printers and monospace columns.
+		return formatMajorDisplayMoney(val, {
+			...(params.currencyCode !== undefined ? { currencyCode: params.currencyCode } : {}),
+			...(params.locale !== undefined ? { locale: params.locale } : {}),
+		}).replace(/[\u00a0\u202f]/g, " ");
 	}
 
 	const title = reportType === "z_report" ? "ОТЧЕТ О ЗАКРЫТИИ СМЕНЫ (Z)" : "ПРОМЕЖУТОЧНЫЙ ОТЧЕТ (X)";
@@ -89,7 +96,7 @@ export function generateMonospacedTapeText(params: FiscalTapeParams): string {
 		row("Расчетный остаток:", fmt(rec.calculatedCashInDrawerRub)),
 		row("Фактический пересчет:", fmt(rec.countedCashInDrawerRub)),
 		row("Расхождение:", `${rec.differenceRub >= 0 ? "+" : ""}${fmt(rec.differenceRub)}`),
-		row("Статус:", rec.status === "balanced" ? "СВЕРЕНО (0.00)" : rec.status === "surplus" ? "ИЗЛИШЕК" : "НЕДОСТАЧА"),
+		row("Статус:", rec.status === "balanced" ? `СВЕРЕНО (${fmt(0)})` : rec.status === "surplus" ? "ИЗЛИШЕК" : "НЕДОСТАЧА"),
 		subLine,
 		center("--- ИНКАССАЦИЯ И СЕЙФ ---"),
 		row("Сдано в инкассацию:", fmt(rec.encashmentAmountRub)),

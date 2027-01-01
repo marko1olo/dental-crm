@@ -16,13 +16,17 @@
 
 import { z } from "zod";
 import {
-	formatKopecksToRub,
 	generateQrCodeSvg,
 	generateUuidV7,
+	majorToMinorUnits,
 	MAX_SAFE_RUB_ABS,
-	rublesToKopecks,
 	sanitizeSignatureSvg,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../i18n/formatDisplayMoney.js";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
@@ -53,6 +57,8 @@ export interface SbpDynamicQrConfig {
 	/** Идемпотентный идентификатор операции; генерируется вызывающей стороной (UUIDv7). */
 	readonly operationId?: string | undefined;
 	readonly signal?: AbortSignal | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface SbpDynamicQrPayloadData {
@@ -78,19 +84,34 @@ export interface SbpDynamicQrRequestResult {
  * error text and renders no QR at all — there is no fabricated fallback link.
  */
 export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<SbpDynamicQrRequestResult> {
+	const resolvedCurrency: WorldCurrencyCode = config.currencyCode ?? "RUB";
+	const moneyOpts = {
+		currencyCode: resolvedCurrency,
+		...(config.locale !== undefined ? { locale: config.locale } : {}),
+	};
+	const zeroLabel = formatMajorDisplayMoney(0, {
+		...moneyOpts,
+		trimWholeFraction: true,
+	});
 	if (
 		typeof config.sumRub !== "number" ||
 		!Number.isFinite(config.sumRub) ||
 		config.sumRub <= 0 ||
 		config.sumRub > MAX_SAFE_RUB_ABS
 	) {
-		return { qr: null, errorRu: "Сумма оплаты по СБП должна быть больше 0 ₽." };
+		return { qr: null, errorRu: `Сумма оплаты по СБП должна быть больше ${zeroLabel}.` };
 	}
 	const sumRub = config.sumRub;
-	const sumKopecks = rublesToKopecks(sumRub);
-	if (sumKopecks <= 0) {
-		return { qr: null, errorRu: "Сумма оплаты по СБП должна быть больше 0 ₽." };
+	let sumKopecksBig: bigint;
+	try {
+		sumKopecksBig = majorToMinorUnits(sumRub, resolvedCurrency);
+	} catch {
+		return { qr: null, errorRu: `Сумма оплаты по СБП должна быть больше ${zeroLabel}.` };
 	}
+	if (sumKopecksBig <= 0n || sumKopecksBig > BigInt(Number.MAX_SAFE_INTEGER)) {
+		return { qr: null, errorRu: `Сумма оплаты по СБП должна быть больше ${zeroLabel}.` };
+	}
+	const sumKopecks = Number(sumKopecksBig);
 	if (!config.operationId) {
 		return { qr: null, errorRu: "Не создан идентификатор операции — обновите QR." };
 	}
@@ -168,7 +189,7 @@ export async function fetchSbpDynamicQr(config: SbpDynamicQrConfig): Promise<Sbp
 				operationId: data.operationId || config.operationId,
 				sumRub,
 				sumKopecks,
-				sumFormattedRu: formatKopecksToRub(sumKopecks),
+				sumFormattedRu: formatMinorDisplayMoney(sumKopecksBig, moneyOpts),
 				nspkUrl: data.payloadUrl,
 				crc16Hex: data.crc16 || "",
 				expiresAtIso: data.expiresAt || new Date(Date.now() + ttlSeconds * 1000).toISOString(),

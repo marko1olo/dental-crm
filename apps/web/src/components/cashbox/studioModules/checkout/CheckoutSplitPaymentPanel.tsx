@@ -7,15 +7,18 @@
 
 import React, { useState } from "react";
 import { CreditCard, QrCode, Split, Banknote, Wallet, Gift, Sparkles } from "lucide-react";
-import { formatKopecksToRub } from "@dental/shared";
+import { majorToMinorUnits, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
 import {
-	formatKopecksForInput,
-	parseNonNegativeRublesDraft,
-} from "../../../../utils/strictNumberParsing.js";
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../../i18n/formatDisplayMoney.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import {
 	type CashChangeResult,
+	formatMinorUnitsForInput,
 	rubToKopecks,
 } from "../../cashRegisterCatalogData.js";
 
@@ -27,8 +30,6 @@ type SplitAmountFieldKey =
 	| "certificate"
 	| "bonus"
 	| "cashReceived";
-
-const INVALID_MONEY_MSG = "Введите сумму цифрами, например 1 500 или 1 500,50";
 
 export interface CheckoutSplitPaymentPanelProps {
 	readonly effectiveTotalKopecks: bigint;
@@ -55,6 +56,8 @@ export interface CheckoutSplitPaymentPanelProps {
 	readonly handleBalanceSplit: (field: "cash" | "card" | "sbp" | "deposit" | "bonus" | "certificate") => void;
 	readonly patientDepositKopecks?: bigint | undefined;
 	readonly patientFamilyBalanceKopecks?: bigint | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps> = ({
@@ -82,7 +85,26 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 	handleBalanceSplit,
 	patientDepositKopecks = 0n,
 	patientFamilyBalanceKopecks = 0n,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
+	const zeroLabel = formatMinorDisplayMoney(0n, { ...moneyOpts, trimWholeFraction: true });
+	const invalidMoneyMsg =
+		effectiveCurrency === "RUB"
+			? "Введите сумму цифрами, например 1 500 или 1 500,50"
+			: `Введите сумму цифрами, например ${inputMeta.example}`;
 	const totalAvailableDepositKopecks = patientDepositKopecks + patientFamilyBalanceKopecks;
 	const [draftInputs, setDraftInputs] = useState<Partial<Record<SplitAmountFieldKey, string>>>({});
 	const [fieldErrors, setFieldErrors] = useState<Partial<Record<SplitAmountFieldKey, string>>>({});
@@ -112,7 +134,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 		rawValue: string,
 		onValidKopecks: (kopecks: bigint) => void,
 	) => {
-		const parsed = parseNonNegativeRublesDraft(rawValue);
+		const parsed = parseNonNegativeMajorDraft(rawValue, effectiveCurrency);
 		if (parsed.kind === "empty") {
 			clearFieldDraft(field);
 			onValidKopecks(0n);
@@ -126,20 +148,20 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 				delete next[field];
 				return next;
 			});
-			onValidKopecks(parsed.kopecks);
+			onValidKopecks(parsed.minorUnits);
 			return;
 		}
 		setDraftInputs((prev) => ({ ...prev, [field]: rawValue }));
-		setFieldErrors((prev) => ({ ...prev, [field]: INVALID_MONEY_MSG }));
+		setFieldErrors((prev) => ({ ...prev, [field]: invalidMoneyMsg }));
 	};
 
-	const splitCardDisplay = draftInputs.card ?? (splitCardKopecks > 0n ? formatKopecksForInput(splitCardKopecks) : "");
-	const splitCashDisplay = draftInputs.cash ?? (splitCashKopecks > 0n ? formatKopecksForInput(splitCashKopecks) : "");
-	const splitSbpDisplay = draftInputs.sbp ?? (splitSbpKopecks > 0n ? formatKopecksForInput(splitSbpKopecks) : "");
-	const splitDepositDisplay = draftInputs.deposit ?? (splitDepositKopecks > 0n ? formatKopecksForInput(splitDepositKopecks) : "");
-	const splitCertDisplay = draftInputs.certificate ?? (splitCertificateKopecks > 0n ? formatKopecksForInput(splitCertificateKopecks) : "");
-	const splitBonusDisplay = draftInputs.bonus ?? (splitBonusKopecks > 0n ? formatKopecksForInput(splitBonusKopecks) : "");
-	const splitCashReceivedDisplay = draftInputs.cashReceived ?? formatKopecksForInput(splitCashReceivedKopecks);
+	const splitCardDisplay = draftInputs.card ?? (splitCardKopecks > 0n ? formatMinorUnitsForInput(splitCardKopecks, effectiveCurrency) : "");
+	const splitCashDisplay = draftInputs.cash ?? (splitCashKopecks > 0n ? formatMinorUnitsForInput(splitCashKopecks, effectiveCurrency) : "");
+	const splitSbpDisplay = draftInputs.sbp ?? (splitSbpKopecks > 0n ? formatMinorUnitsForInput(splitSbpKopecks, effectiveCurrency) : "");
+	const splitDepositDisplay = draftInputs.deposit ?? (splitDepositKopecks > 0n ? formatMinorUnitsForInput(splitDepositKopecks, effectiveCurrency) : "");
+	const splitCertDisplay = draftInputs.certificate ?? (splitCertificateKopecks > 0n ? formatMinorUnitsForInput(splitCertificateKopecks, effectiveCurrency) : "");
+	const splitBonusDisplay = draftInputs.bonus ?? (splitBonusKopecks > 0n ? formatMinorUnitsForInput(splitBonusKopecks, effectiveCurrency) : "");
+	const splitCashReceivedDisplay = draftInputs.cashReceived ?? formatMinorUnitsForInput(splitCashReceivedKopecks, effectiveCurrency);
 
 	return (
 		<div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3" data-testid="split-tender-panel">
@@ -161,8 +183,8 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					{isSplitBalanced
 						? "Сумма сходится точно ✓"
 						: splitDiffKopecks > 0n
-							? `Осталось распределить: ${formatKopecksToRub(splitDiffKopecks)}`
-							: `Превышение: ${formatKopecksToRub(-splitDiffKopecks)}`}
+							? `Осталось распределить: ${formatMinorDisplayMoney(splitDiffKopecks, moneyOpts)}`
+							: `Превышение: ${formatMinorDisplayMoney(-splitDiffKopecks, moneyOpts)}`}
 				</span>
 			</div>
 
@@ -262,12 +284,12 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					</div>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
 						data-testid="split-input-card"
 						value={splitCardDisplay}
 						error={fieldErrors.card}
 						onChange={(e) => handleAmountChange("card", e.target.value, setSplitCardKopecks)}
-						placeholder="0 ₽"
+						placeholder={zeroLabel}
 						aria-label="Сумма оплаты картой"
 						className="font-sans tabular-nums text-sm font-bold"
 					/>
@@ -294,7 +316,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					</div>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
 						data-testid="split-input-cash"
 						value={splitCashDisplay}
 						error={fieldErrors.cash}
@@ -305,7 +327,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 								clearFieldDraft("cashReceived");
 							})
 						}
-						placeholder="0 ₽"
+						placeholder={zeroLabel}
 						aria-label="Сумма оплаты наличными"
 						className="font-sans tabular-nums text-sm font-bold"
 					/>
@@ -331,12 +353,12 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					</div>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
 						data-testid="split-input-sbp"
 						value={splitSbpDisplay}
 						error={fieldErrors.sbp}
 						onChange={(e) => handleAmountChange("sbp", e.target.value, setSplitSbpKopecks)}
-						placeholder="0 ₽"
+						placeholder={zeroLabel}
 						aria-label="Сумма оплаты по СБП"
 						className="font-sans tabular-nums text-sm font-bold"
 					/>
@@ -346,7 +368,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					<div className="flex items-center justify-between">
 						<span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
 							<Wallet className="w-3.5 h-3.5 text-[var(--warning-ink)] shrink-0" />
-							<span>Аванс / Семья ({formatKopecksToRub(totalAvailableDepositKopecks)})</span>
+							<span>Аванс / Семья ({formatMinorDisplayMoney(totalAvailableDepositKopecks, moneyOpts)})</span>
 						</span>
 						<DenteButton
 							variant="secondary"
@@ -364,12 +386,12 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					</div>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
 						data-testid="split-input-deposit"
 						value={splitDepositDisplay}
 						error={fieldErrors.deposit}
 						onChange={(e) => handleAmountChange("deposit", e.target.value, setSplitDepositKopecks)}
-						placeholder="0 ₽"
+						placeholder={zeroLabel}
 						aria-label="Сумма списания с депозита"
 						className="font-sans tabular-nums text-sm font-bold"
 					/>
@@ -408,7 +430,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						)}
 						<DenteInput
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
 							data-testid="split-input-certificate"
 							value={splitCertDisplay}
 							error={fieldErrors.certificate}
@@ -417,7 +439,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 									setSplitCertificateKopecks?.(kop);
 								})
 							}
-							placeholder="0 ₽"
+							placeholder={zeroLabel}
 							aria-label="Сумма оплаты сертификатом"
 							className="font-sans tabular-nums text-sm font-bold"
 						/>
@@ -437,7 +459,10 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							onClick={() => {
 								clearFieldDraft("bonus");
 								if (patientBonusPoints > 0) {
-									const maxBonusKop = rubToKopecks(patientBonusPoints);
+									const maxBonusKop =
+										effectiveCurrency !== "RUB"
+											? majorToMinorUnits(patientBonusPoints, effectiveCurrency)
+											: rubToKopecks(patientBonusPoints);
 									const targetKop = splitBonusKopecks + splitDiffKopecks;
 									const capped = maxBonusKop < targetKop ? maxBonusKop : targetKop;
 									setSplitBonusKopecks?.(capped > 0n ? capped : 0n);
@@ -452,7 +477,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					</div>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
 						data-testid="split-input-bonus"
 						value={splitBonusDisplay}
 						error={fieldErrors.bonus}
@@ -461,7 +486,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 								setSplitBonusKopecks?.(kop);
 							})
 						}
-						placeholder="0 ₽"
+						placeholder={zeroLabel}
 						aria-label="Сумма списания бонусами"
 						className="font-sans tabular-nums text-sm font-bold"
 					/>
@@ -473,7 +498,7 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 					<span className="text-xs text-[var(--ink-muted)] shrink-0">Внесено наличными:</span>
 					<DenteInput
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
 						data-testid="split-input-cash-received"
 						value={splitCashReceivedDisplay}
 						error={fieldErrors.cashReceived}

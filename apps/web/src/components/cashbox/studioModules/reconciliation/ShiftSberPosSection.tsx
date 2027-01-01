@@ -8,7 +8,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { CreditCard, Search } from "lucide-react";
-import { formatKopecksToRub } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext.js";
+import { formatMinorDisplayMoney } from "../../../../i18n/formatDisplayMoney.js";
 import { resolveActiveOfflineOrgScope } from "../../../../lib/orgScope.js";
 import {
 	sberbankTerminal,
@@ -47,11 +49,26 @@ function mapPosTerminalStatus(status: string): {
 
 export interface ShiftSberPosSectionProps {
 	readonly organizationId?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 	organizationId,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
 	const activeOrgId = resolveActiveOfflineOrgScope(organizationId);
 	const [posOrderId, setPosOrderId] = useState("");
 	const [voidReason, setVoidReason] = useState("");
@@ -191,7 +208,7 @@ export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 			if (res.ok) {
 				setPendingSettlement(null);
 				setPosOrderId(res.orderId);
-				const msg = `Оплата ${formatKopecksToRub(res.amountKopecks)} записана в кассу (код ${res.rrn}).`;
+				const msg = `Оплата ${formatMinorDisplayMoney(res.amountKopecks, moneyOpts)} записана в кассу (код ${res.rrn}).`;
 				setInfoMessage(msg);
 				showToast(msg, "success");
 			} else {
@@ -223,7 +240,7 @@ export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 				>
 					<div className="text-xs text-[var(--ink)]">
 						<span>
-							Оплата {formatKopecksToRub(pendingSettlement.amountKopecks)} списана на терминале (код{" "}
+							Оплата {formatMinorDisplayMoney(pendingSettlement.amountKopecks, moneyOpts)} списана на терминале (код{" "}
 							<span className="font-mono">{pendingSettlement.originalRrn}</span>), но не записана в кассу.
 						</span>
 					</div>
@@ -309,7 +326,7 @@ export const ShiftSberPosSection: React.FC<ShiftSberPosSectionProps> = ({
 						</span>
 					</div>
 					<span className="dente-money font-semibold text-[var(--ink)]">
-						<span>{formatKopecksToRub(posStatus.amountKopecks)}</span>
+						<span>{formatMinorDisplayMoney(posStatus.amountKopecks, moneyOpts)}</span>
 					</span>
 				</div>
 			) : null}

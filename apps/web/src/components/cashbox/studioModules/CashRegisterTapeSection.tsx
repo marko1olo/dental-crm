@@ -7,7 +7,13 @@
 
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, QrCode, RotateCcw } from "lucide-react";
-import { formatInClinicTz, formatKopecksToRub, parseStrictRublesToKopecks } from "@dental/shared";
+import { formatInClinicTz, majorToMinorUnits, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import { getErrorStatus, HttpResponseError } from "../../../lib/apiResponseHandler.js";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import {
@@ -20,7 +26,7 @@ import { DenteCheckbox } from "../../ui/DenteCheckbox.js";
 import { DenteInlineConfirm } from "../../ui/DenteInlineConfirm.js";
 import { DenteInput } from "../../ui/DenteInput.js";
 import { DenteStatusBanner } from "../../ui/DenteStatusBanner.js";
-import { parseStrictKopecksBigInt } from "../../../utils/strictNumberParsing.js";
+import { parseStrictKopecksBigInt, requireSafeKopecksNumber } from "../../../utils/strictNumberParsing.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { rublesToKopecks, type FiscalTapeOperationItem } from "../cashRegisterCatalogData.js";
 
@@ -37,18 +43,32 @@ export function buildSbpRefundRequestPayload(input: {
 	readonly reason: string;
 	readonly manualConfirmation: boolean;
 	readonly manualBankDocumentNumber: string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }): SbpRefundPayloadBuildResult {
+	const inputMeta = getCurrencyInputMeta(input.currencyCode);
+	const zeroLabel = formatMinorDisplayMoney(0n, {
+		currencyCode: inputMeta.currencyCode,
+		...(input.locale !== undefined ? { locale: input.locale } : {}),
+		trimWholeFraction: true,
+	});
 	const trimmedAmount = input.amountRub.trim();
 	let refundAmountKopecks: number | undefined;
 	if (trimmedAmount) {
-		const parsedKop = parseStrictRublesToKopecks(trimmedAmount);
-		if (parsedKop === null || parsedKop <= 0) {
+		const parsed = parseNonNegativeMajorDraft(trimmedAmount, input.currencyCode);
+		if (parsed.kind !== "valid" || parsed.minorUnits <= 0n) {
+			const precisionHint =
+				inputMeta.minorUnitDigits === 0
+					? ", целое число"
+					: inputMeta.minorUnitDigits === 3
+						? ", до трёх знаков после запятой"
+						: ", до двух знаков после запятой";
 			return {
 				ok: false,
-				message: "Укажите сумму больше 0 ₽ цифрами, до двух знаков после запятой. Например, 1 500,50.",
+				message: `Укажите сумму больше ${zeroLabel} цифрами${precisionHint}. Например, ${inputMeta.example}.`,
 			};
 		}
-		refundAmountKopecks = parsedKop;
+		refundAmountKopecks = requireSafeKopecksNumber(parsed.minorUnits, "refundAmountKopecks");
 	}
 	const trimmedDoc = input.manualBankDocumentNumber.trim();
 	if (input.manualConfirmation && !trimmedDoc) {
@@ -86,6 +106,8 @@ export interface CashRegisterTapeSectionProps {
 	readonly operationsError?: string | null | undefined;
 	readonly onRetryOperations?: (() => void) | undefined;
 	readonly recentOperations?: readonly FiscalTapeOperationItem[] | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = ({
@@ -95,8 +117,22 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 	operationsError,
 	onRetryOperations,
 	recentOperations = [],
+	currencyCode,
+	locale,
 }) => {
 	const clinicTimezone = useEffectiveClinicTimezone();
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+	};
 	const [isSbpPanelOpen, setIsSbpPanelOpen] = useState(false);
 	const [sbpPayloadUrl, setSbpPayloadUrl] = useState("");
 	const [sbpQrId, setSbpQrId] = useState("");
@@ -165,6 +201,8 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 			reason: sbpRefundReason,
 			manualConfirmation,
 			manualBankDocumentNumber,
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
 		});
 		if (!built.ok) {
 			setSbpFeedback({ tone: "warning", message: built.message });
@@ -177,7 +215,7 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 			await refundSbpQrPaymentApi(trimmedId, built.payload);
 			const amountLabel =
 				built.refundAmountKopecks !== undefined
-					? formatKopecksToRub(built.refundAmountKopecks)
+					? formatMinorDisplayMoney(built.refundAmountKopecks, moneyOpts)
 					: "полную сумму";
 			const trimmedDoc = manualBankDocumentNumber.trim();
 			const okText = manualConfirmation
@@ -292,11 +330,29 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 											return parsed > 0n ? parsed : 0n;
 										}
 										if (typeof op.amountRub === "number" && Number.isFinite(op.amountRub)) {
-											return op.amountRub > 0 ? BigInt(rublesToKopecks(op.amountRub)) : 0n;
+											if (op.amountRub <= 0) return 0n;
+											if (effectiveCurrency !== "RUB") {
+												try {
+													return majorToMinorUnits(op.amountRub, effectiveCurrency);
+												} catch (err: unknown) {
+													clientLogger.warn(
+														"[CashRegisterTapeSection] Invalid legacy SBP major amount for currency",
+														{
+															opId: chipKey,
+															currencyCode: effectiveCurrency,
+															value: String(op.amountRub),
+															error: err instanceof Error ? err.message : String(err),
+														},
+														{ module: "Cashbox" },
+													);
+													return null;
+												}
+											}
+											return BigInt(rublesToKopecks(op.amountRub));
 										}
 										return 0n;
 									})();
-									const amountLabel = kop === null ? "—" : formatKopecksToRub(kop);
+									const amountLabel = kop === null ? "—" : formatMinorDisplayMoney(kop, moneyOpts);
 									const timeLabel = (() => {
 										if (!op.createdAt) return "";
 										const dt = new Date(op.createdAt);
@@ -373,11 +429,11 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 						/>
 						<DenteInput
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
 							value={sbpRefundAmountRub}
 							onChange={(e) => setSbpRefundAmountRub(e.target.value)}
-							placeholder="Сумма возврата, ₽ (пусто = вся)"
-							aria-label="Сумма возврата СБП в рублях"
+							placeholder={`Сумма возврата, ${inputMeta.symbol} (пусто = вся)`}
+							aria-label={`Сумма возврата СБП (${inputMeta.symbol})`}
 							data-testid="input-sbp-refund-amount"
 							className="font-sans tabular-nums text-xs max-md:min-h-[44px]"
 						/>
