@@ -22,13 +22,13 @@ const clinicFiscalDtoSchema = z
 		ffdVersion: z.string().optional(),
 		autoSendReceipt: z.boolean().optional(),
 		allowAutonomousBuffer: z.boolean().optional(),
-		cashBoxId: z.string().optional(),
-		cashBoxName: z.string().optional(),
-		kkmModel: z.string().optional(),
-		kkmSerialNumber: z.string().optional(),
-		branchId: z.string().optional(),
+		cashBoxId: z.string().nullable().optional(),
+		cashBoxName: z.string().nullable().optional(),
+		kkmModel: z.string().nullable().optional(),
+		kkmSerialNumber: z.string().nullable().optional(),
+		branchId: z.string().nullable().optional(),
 		kkmActive: z.boolean().optional(),
-		agentSign: z.string().optional(),
+		agentSign: z.string().nullable().optional(),
 	})
 	.passthrough();
 
@@ -38,13 +38,13 @@ export interface ClinicFiscalResponseDto {
 	readonly ffdVersion?: string | undefined;
 	readonly autoSendReceipt?: boolean | undefined;
 	readonly allowAutonomousBuffer?: boolean | undefined;
-	readonly cashBoxId?: string | undefined;
-	readonly cashBoxName?: string | undefined;
-	readonly kkmModel?: string | undefined;
-	readonly kkmSerialNumber?: string | undefined;
-	readonly branchId?: string | undefined;
+	readonly cashBoxId?: string | null | undefined;
+	readonly cashBoxName?: string | null | undefined;
+	readonly kkmModel?: string | null | undefined;
+	readonly kkmSerialNumber?: string | null | undefined;
+	readonly branchId?: string | null | undefined;
 	readonly kkmActive?: boolean | undefined;
-	readonly agentSign?: string | undefined;
+	readonly agentSign?: string | null | undefined;
 }
 
 function normalizeOfd(rawOfd: string | null | undefined): string | null | undefined {

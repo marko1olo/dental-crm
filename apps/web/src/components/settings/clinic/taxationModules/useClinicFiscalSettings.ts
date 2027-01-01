@@ -66,13 +66,13 @@ export function useClinicFiscalSettings() {
 			if (data.ffdVersion === "1.05" || data.ffdVersion === "1.2") setFfdVersion(data.ffdVersion);
 			if (typeof data.autoSendReceipt === "boolean") setAutoSendReceipt(data.autoSendReceipt);
 			if (typeof data.allowAutonomousBuffer === "boolean") setAllowAutonomousBuffer(data.allowAutonomousBuffer);
-			if (data.cashBoxId) setCashBoxId(data.cashBoxId);
-			if (data.cashBoxName?.trim()) setCashBoxName(data.cashBoxName.trim());
-			if (data.kkmModel?.trim()) setKkmModel(data.kkmModel.trim());
-			if (data.kkmSerialNumber?.trim()) setKkmSerialNumber(data.kkmSerialNumber.trim());
-			if (data.branchId?.trim()) setBranchId(data.branchId.trim());
+			setCashBoxId(data.cashBoxId ?? null);
+			setCashBoxName(data.cashBoxName?.trim() || "Основная");
+			setKkmModel(data.kkmModel?.trim() ?? "");
+			setKkmSerialNumber(data.kkmSerialNumber?.trim() ?? "");
+			setBranchId(data.branchId?.trim() || "main");
 			if (typeof data.kkmActive === "boolean") setKkmActive(data.kkmActive);
-			if (data.agentSign === "none") {
+			if (data.agentSign === "none" || data.agentSign === null) {
 				setAgentSign("none");
 			} else if (data.agentSign) {
 				const parsedAgent = ffd12AgentSignSchema.safeParse(data.agentSign);
@@ -106,12 +106,29 @@ export function useClinicFiscalSettings() {
 		}
 	}, [buildHeaders, orgId, staffToken, clinicToken]);
 
+	const prevOrgIdRef = useRef<string>(orgId);
 	useEffect(() => {
+		if (prevOrgIdRef.current !== orgId) {
+			prevOrgIdRef.current = orgId;
+			setActiveTaxation("usn_income");
+			setOfdProvider("");
+			setFfdVersion("1.2");
+			setAutoSendReceipt(true);
+			setAllowAutonomousBuffer(true);
+			setCashBoxId(null);
+			setCashBoxName("Основная");
+			setKkmModel("");
+			setKkmSerialNumber("");
+			setBranchId("main");
+			setKkmActive(true);
+			setAgentSign("none");
+			setLoadError(null);
+		}
 		void reloadFiscal();
 		return () => {
 			fiscalAbortRef.current?.abort();
 		};
-	}, [reloadFiscal]);
+	}, [orgId, reloadFiscal]);
 
 	const saveTaxation = async () => {
 		if (isSaving) return;
@@ -133,11 +150,13 @@ export function useClinicFiscalSettings() {
 				agentSign,
 			}, buildHeaders());
 			setActiveTaxation(normalizeTaxationId(updated.taxationSystem));
-			if (updated.kkmModel) setKkmModel(updated.kkmModel);
-			if (updated.kkmSerialNumber) setKkmSerialNumber(updated.kkmSerialNumber);
-			if (updated.branchId) setBranchId(updated.branchId);
-			if (updated.cashBoxId) setCashBoxId(updated.cashBoxId);
-			if (updated.agentSign === "none") {
+			setOfdProvider(updated.ofdProvider ?? "");
+			setKkmModel(updated.kkmModel?.trim() ?? "");
+			setKkmSerialNumber(updated.kkmSerialNumber?.trim() ?? "");
+			setBranchId(updated.branchId?.trim() || "main");
+			setCashBoxId(updated.cashBoxId ?? null);
+			if (updated.cashBoxName?.trim()) setCashBoxName(updated.cashBoxName.trim());
+			if (updated.agentSign === "none" || updated.agentSign === null) {
 				setAgentSign("none");
 			} else if (updated.agentSign) {
 				const parsedAgent = ffd12AgentSignSchema.safeParse(updated.agentSign);

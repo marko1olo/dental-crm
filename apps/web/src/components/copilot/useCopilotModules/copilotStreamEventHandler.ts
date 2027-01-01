@@ -1,26 +1,35 @@
 /**
- * copilotStreamEventHandler.ts — Event parser and state dispatcher for Copilot SSE streams.
+ * copilotStreamEventHandler.ts — Thin state dispatcher for useCopilotStream SSE streams.
  *
- * Compliance:
- * - Mandate 8b: Subcomponent <= 250 lines.
- * - Dispatches thinking, tokens, tool results, and HITL confirmations.
+ * All SSE parsing, metadata extraction, deduplication, and live-step accumulation
+ * live in `../stream/copilotStreamProtocol.ts` (single SSOT).
  */
 
-import { isValidUuid } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useCopilotStore } from "../../../store/copilotStore";
-import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { executeCopilotToolSideEffects } from "../copilotUiActionExecutor";
 import { extractTelemetryPatchFromSseEvent } from "../telemetry/telemetryTypes";
+import type { AgentTurnSummary, CopilotLiveStep } from "../copilotToolHumanLabels";
 import {
-  type AgentTurnSummary,
-  type CopilotLiveStep,
-  extractStepResultSummaryRu,
-  parseAgentStepOutcome,
-  parseAgentTurnSummary,
-  resolveToolHumanLabel,
-  sanitizeHumanStepText,
-} from "../copilotToolHumanLabels";
+  createCopilotSseDedupeTracker,
+  finalizeLiveSteps,
+  mergeTaintedLabels,
+  parseCopilotSseEvent,
+  registerToolResultDedupe,
+  registerToolStartDedupe,
+  resolveToolLogCategory,
+  resolveToolResultArgs,
+  resolveToolResultDisplayMeta,
+  upgradeUnnamedLiveStepCallId,
+  upsertLiveStepFromConfirmation,
+  upsertLiveStepFromStepNote,
+  upsertLiveStepFromToolResult,
+  upsertLiveStepFromToolStart,
+  type ParsedConfirmationPayload,
+  type ParsedToolResultPayload,
+  type ParsedToolStartPayload,
+} from "../stream/copilotStreamProtocol";
 import type {
   ConfirmUiMessage,
   CopilotPhase,
@@ -112,6 +121,36 @@ function parseWhatsAppApprovalCard(value: unknown): WhatsAppApprovalCard | undef
   };
 }
 
+function finishStreamingBlocks(prev: CopilotUiMessage[]): CopilotUiMessage[] {
+  return prev.map((m) =>
+    (m.kind === "text" || m.kind === "thinking") && m.streaming
+      ? { ...m, streaming: false }
+      : m,
+  );
+}
+
+function syncFileDiffPreview(toolName: string, args: Record<string, unknown>, applied: boolean): void {
+  if (toolName.includes("replace_file") || toolName.includes("edit_file")) {
+    useCopilotStore.getState().setActiveDiff({
+      id: `diff-${Date.now()}`,
+      title: "Правка файла на ПК",
+      targetEntity: String(args.targetFile || args.path || args.filePath || "Файл на ПК"),
+      beforeText: String(args.targetContent || args.target || ""),
+      afterText: String(args.replacementContent || args.replacement || ""),
+      applied,
+    });
+  } else if (toolName.includes("write_clinical_file") || toolName.includes("write_file")) {
+    useCopilotStore.getState().setActiveDiff({
+      id: `diff-${Date.now()}`,
+      title: "Запись файла на ПК",
+      targetEntity: String(args.targetFile || args.path || args.filePath || "Файл на ПК"),
+      beforeText: "Файл отсутствует или перезаписывается",
+      afterText: typeof args.content === "string" ? args.content : JSON.stringify(args.content, null, 2),
+      applied,
+    });
+  }
+}
+
 export interface StreamEventHandlerParams {
   apiBaseUrl: string;
   setPhase: (phase: CopilotPhase) => void;
@@ -121,11 +160,14 @@ export interface StreamEventHandlerParams {
   setWhatsappHitLCards: React.Dispatch<React.SetStateAction<WhatsAppApprovalCard[]>>;
   cacheNames: (toolName: string, result: unknown, args?: Record<string, unknown>) => void;
   onLiveStepsChange?: ((steps: CopilotLiveStep[]) => void) | undefined;
+  onSessionResolved?: ((sessionId: string) => void) | undefined;
+  onRunStarted?: ((runId: string) => void) | undefined;
+  onTaintedLabelsDetected?: ((labels: readonly string[]) => void) | undefined;
+  onPlanUpdated?: ((plan: unknown) => void) | undefined;
 }
 
 export function createStreamEventHandler(params: StreamEventHandlerParams) {
   const {
-    apiBaseUrl,
     setPhase,
     setMessages,
     setPending,
@@ -133,507 +175,281 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
     setWhatsappHitLCards,
     cacheNames,
     onLiveStepsChange,
+    onSessionResolved,
+    onRunStarted,
+    onTaintedLabelsDetected,
+    onPlanUpdated,
   } = params;
 
-  const completedToolKeys = new Set<string>();
-  const startedToolKeys = new Set<string>();
-  const argsByCallId = new Map<string, Record<string, unknown>>();
-  const liveSteps: CopilotLiveStep[] = [];
+  const tracker = createCopilotSseDedupeTracker();
+  let liveSteps: CopilotLiveStep[] = [];
   let latestTurnSummary: AgentTurnSummary | undefined;
+  let lastPendingToolName = "";
 
   const emitLiveSteps = () => {
     onLiveStepsChange?.([...liveSteps]);
   };
 
+  const applyToolStart = (payload: ParsedToolStartPayload, eventType: string) => {
+    setPhase("working");
+    setMessages((prev) =>
+      prev.map((m) => (m.kind === "thinking" && m.streaming ? { ...m, streaming: false } : m)),
+    );
+    const dedupe = registerToolStartDedupe(tracker, payload, eventType);
+    if (dedupe.isDuplicate) {
+      if (dedupe.upgradedCallId) {
+        const nextId = dedupe.upgradedCallId;
+        liveSteps = upgradeUnnamedLiveStepCallId(liveSteps, payload.toolName, nextId);
+        emitLiveSteps();
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.kind === "tool" && m.status === "running" && m.name === payload.toolName && m.callId !== nextId
+              ? { ...m, callId: nextId }
+              : m,
+          ),
+        );
+      }
+      return;
+    }
+
+    liveSteps = upsertLiveStepFromToolStart(liveSteps, payload);
+    emitLiveSteps();
+
+    const toolMsg: ToolUiMessage = {
+      kind: "tool",
+      callId: payload.callId,
+      name: payload.toolName,
+      status: "running",
+      args: payload.args,
+      ...(payload.domain ? { domain: payload.domain } : {}),
+      ...(payload.action ? { action: payload.action } : {}),
+      ...(payload.summaryRu ? { summaryRu: payload.summaryRu } : {}),
+    };
+    setMessages((prev) => [...prev, toolMsg]);
+
+    useCopilotStore.getState().addToolLog({
+      toolName: payload.toolName,
+      category: resolveToolLogCategory(payload.humanMeta.category),
+      status: "running",
+      args: payload.args,
+      resultSummary: payload.humanMeta.inProgressRu,
+    });
+  };
+
+  const applyToolResult = (
+    payload: ParsedToolResultPayload,
+    eventType: string,
+    rawData: Record<string, unknown>,
+  ) => {
+    const toolArgs = resolveToolResultArgs(tracker, payload);
+    const displayMeta = resolveToolResultDisplayMeta(payload, toolArgs, rawData);
+
+    liveSteps = upsertLiveStepFromToolResult(liveSteps, {
+      payload,
+      domain: displayMeta.domain,
+      action: displayMeta.action,
+      humanMeta: displayMeta.humanMeta,
+      resultSummaryRu: displayMeta.resultSummaryRu,
+    });
+    emitLiveSteps();
+
+    const dedupe = registerToolResultDedupe(tracker, payload, eventType);
+    const resolvedToolMsgStatus: ToolUiMessage["status"] = payload.isAwaitingConfirm
+      ? "confirmation_required"
+      : payload.isOk
+        ? "done"
+        : "failed";
+
+    setMessages((prev) => {
+      let matched = false;
+      const patchMsg = (m: CopilotUiMessage): CopilotUiMessage => {
+        if (m.kind !== "tool") return m;
+        matched = true;
+        return {
+          ...m,
+          status: resolvedToolMsgStatus,
+          result: payload.result,
+          ok: payload.isOk,
+          ...(payload.durationMs !== undefined ? { durationMs: payload.durationMs } : {}),
+          ...(displayMeta.resultSummaryRu ? { summaryRu: displayMeta.resultSummaryRu } : {}),
+          ...(displayMeta.domain ? { domain: displayMeta.domain } : {}),
+          ...(displayMeta.action ? { action: displayMeta.action } : {}),
+        };
+      };
+      const updated = prev.map((m) =>
+        m.kind === "tool" &&
+        m.status === "running" &&
+        ((payload.hasExplicitCallId && m.callId === payload.callId) ||
+          (!payload.hasExplicitCallId && payload.toolName && m.name === payload.toolName))
+          ? patchMsg(m)
+          : m,
+      );
+      if (!matched && payload.toolName) {
+        return prev.map((m) =>
+          !matched && m.kind === "tool" && m.status === "running" && m.name === payload.toolName
+            ? patchMsg(m)
+            : m,
+        );
+      }
+      return updated;
+    });
+
+    if (dedupe.isDuplicate) return;
+
+    useCopilotStore.getState().addToolLog({
+      toolName: payload.toolName || "tool",
+      category: resolveToolLogCategory(displayMeta.humanMeta.category),
+      status: payload.isAwaitingConfirm ? "pending" : payload.isOk ? "success" : "rejected",
+      args: toolArgs,
+      ...(payload.durationMs !== undefined ? { durationMs: payload.durationMs } : {}),
+      resultSummary:
+        displayMeta.resultSummaryRu ||
+        (payload.isAwaitingConfirm
+          ? "Ожидает подтверждения"
+          : payload.isOk
+            ? displayMeta.humanMeta.doneRu
+            : "Ошибка выполнения"),
+    });
+
+    if (payload.isOk) {
+      syncFileDiffPreview(payload.toolName, toolArgs, true);
+      if (payload.toolName) {
+        cacheNames(payload.toolName, payload.result, toolArgs);
+        executeCopilotToolSideEffects({
+          toolName: payload.toolName,
+          args: toolArgs,
+          result: payload.result,
+          ok: true,
+        });
+      }
+    }
+  };
+
+  const applyConfirmation = (payload: ParsedConfirmationPayload) => {
+    lastPendingToolName = payload.toolName;
+    liveSteps = upsertLiveStepFromConfirmation(liveSteps, payload);
+    emitLiveSteps();
+    const cMsg: ConfirmUiMessage = {
+      kind: "confirmation",
+      callId: payload.callId,
+      name: payload.toolName,
+      args: payload.args,
+    };
+    setMessages((prev) => [...prev, cMsg]);
+    setPending({ callId: cMsg.callId, name: cMsg.name, args: cMsg.args });
+    syncFileDiffPreview(payload.toolName, payload.args, false);
+  };
+
   return (event: string, data: Record<string, unknown>) => {
-    const telemetryPatch = extractTelemetryPatchFromSseEvent(event, data);
+    const parsed = parseCopilotSseEvent(event, data, {
+      defaultToolName: "tool",
+      fallbackToolName: lastPendingToolName,
+    });
+    const telemetryPatch = extractTelemetryPatchFromSseEvent(parsed.eventType, data);
     if (telemetryPatch) {
       useCopilotStore.getState().updateTelemetry(telemetryPatch);
     }
-    if (event === "compact_triggered") {
-      showToast("Контекст сжат, освобождено место для новых шагов", "info");
-      setPhase("thinking");
-      return;
+    if (parsed.meta.sessionId && tracker.lastSessionId !== parsed.meta.sessionId) {
+      tracker.lastSessionId = parsed.meta.sessionId;
+      onSessionResolved?.(parsed.meta.sessionId);
     }
-    if (event === "thought" || event === "thinking" || event === "reasoning") {
-      setPhase("thinking");
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && last.kind === "thinking" && last.streaming) {
-          return [
-            ...prev.slice(0, -1),
-            { ...last, text: last.text + String(data.text || "") },
-          ];
-        }
-        return [
-          ...prev,
-          {
-            kind: "thinking",
-            text: String(data.text || ""),
-            streaming: true,
-          },
-        ];
-      });
-    } else if (event === "step_note" && typeof data.text === "string") {
-      const noteText = sanitizeHumanStepText(data.text);
-      if (noteText) {
-        const iterationNum = typeof data.iteration === "number" ? data.iteration : 1;
-        liveSteps.push({
-          id: `step-note-${iterationNum}-${liveSteps.length}`,
-          kind: "note",
-          toolName: "step_note",
-          category: "system",
-          labelInProgressRu: noteText,
-          labelDoneRu: noteText,
-          narrationRu: noteText,
-          iteration: iterationNum,
-          status: "done",
-          startedAtMs: Date.now(),
-        });
-        emitLiveSteps();
+    if (parsed.meta.runId && tracker.lastRunId !== parsed.meta.runId) {
+      tracker.lastRunId = parsed.meta.runId;
+      onRunStarted?.(parsed.meta.runId);
+    }
+    if (parsed.meta.undoBatch && tracker.lastUndoBatchId !== parsed.meta.undoBatch.undoBatchId) {
+      tracker.lastUndoBatchId = parsed.meta.undoBatch.undoBatchId;
+      useCopilotStore.getState().registerUndoBatch(parsed.meta.undoBatch);
+    }
+    if (parsed.meta.taintedLabels.length > 0) {
+      const merged = mergeTaintedLabels(tracker.taintedLabels, parsed.meta.taintedLabels);
+      if (merged.added) {
+        for (const label of merged.merged) tracker.taintedLabels.add(label);
+        onTaintedLabelsDetected?.(merged.merged);
       }
-    } else if (event === "turn_summary") {
-      const parsedSummary = parseAgentTurnSummary(data.summary ?? data);
-      if (parsedSummary) {
-        latestTurnSummary = parsedSummary;
-      }
-    } else if (event === "status") {
-      const statusText = sanitizeHumanStepText(
-        readOptionalStringProp(data, "summaryRu") ??
-          readOptionalStringProp(data, "message") ??
-          readOptionalStringProp(data, "text"),
-      );
-      if (statusText) {
+    }
+
+    const { body } = parsed;
+    switch (body.kind) {
+      case "compact_triggered":
+        showToast(body.noticeRu, "info");
         setPhase("thinking");
-      }
-    } else if (event === "token" || event === "delta") {
-      setPhase("writing");
-      setMessages((prev) => {
-        // Mark any streaming thinking blocks as finished
-        const finalizedPrev = prev.map((m) =>
-          m.kind === "thinking" && m.streaming ? { ...m, streaming: false } : m,
-        );
-        const last = finalizedPrev[finalizedPrev.length - 1];
-        if (last && last.kind === "text" && last.role === "assistant" && last.streaming) {
-          return [
-            ...finalizedPrev.slice(0, -1),
-            { ...last, text: last.text + String(data.text || "") },
-          ];
-        }
-        return [
-          ...finalizedPrev,
-          {
-            kind: "text",
-            role: "assistant",
-            text: String(data.text || ""),
-            streaming: true,
-          },
-        ];
-      });
-    } else if (event === "tool_call" || event === "tool_start" || event === "tool_call_started") {
-      setPhase("working");
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.kind === "thinking" && m.streaming ? { ...m, streaming: false } : m,
-        ),
-      );
-      const toolName = String(data.toolName || data.name || data.tool || "tool");
-      const rawCallId = data.callId ?? data.call_id;
-      const callId = rawCallId ? String(rawCallId) : `${toolName}-${Date.now()}`;
-      const toolArgs: Record<string, unknown> = isPlainRecord(data.args)
-        ? data.args
-        : isPlainRecord(data.arguments)
-          ? data.arguments
-          : {};
-      if (rawCallId && Object.keys(toolArgs).length > 0) {
-        argsByCallId.set(String(rawCallId), toolArgs);
-      }
-      const dedupeKey = rawCallId ? String(rawCallId) : toolName;
-      if ((event === "tool_call_started" || event === "tool_start") && startedToolKeys.has(dedupeKey)) {
         return;
-      }
-      if (event === "tool_start" && startedToolKeys.has(toolName)) {
-        startedToolKeys.add(dedupeKey);
-        setMessages((prev) =>
-          prev.map((m) => (m.kind === "tool" && m.status === "running" && m.name === toolName && m.callId !== callId ? { ...m, callId } : m)),
-        );
-        return;
-      }
-      startedToolKeys.add(dedupeKey);
-      if (rawCallId) {
-        startedToolKeys.add(toolName);
-      }
-      const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(toolArgs, "domain");
-      const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(toolArgs, "action");
-      const evSummaryRu = readOptionalStringProp(data, "summaryRu") ?? readOptionalStringProp(data, "descriptionRu");
-      const humanMeta = resolveToolHumanLabel(toolName, {
-        domain: evDomain,
-        action: evAction,
-        args: toolArgs,
-        summaryRu: evSummaryRu,
-      });
-      const evNarrationRaw = readOptionalStringProp(data, "narrationRu");
-      const evNarrationRu = evNarrationRaw ? sanitizeHumanStepText(evNarrationRaw) : undefined;
-      const stepIdx = liveSteps.findIndex((s) => s.id === callId);
-      const existingStartStep = stepIdx >= 0 ? liveSteps[stepIdx] : undefined;
-      const nextLiveStep: CopilotLiveStep = {
-        id: callId,
-        kind: "tool",
-        toolName,
-        ...(evDomain ? { domain: evDomain } : {}),
-        ...(evAction ? { action: evAction } : {}),
-        category: humanMeta.category,
-        labelInProgressRu: humanMeta.inProgressRu,
-        labelDoneRu: humanMeta.doneRu,
-        ...(evNarrationRu || existingStartStep?.narrationRu
-          ? { narrationRu: evNarrationRu || existingStartStep?.narrationRu }
-          : {}),
-        status: "running",
-        startedAtMs: existingStartStep ? existingStartStep.startedAtMs : Date.now(),
-        ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
-      };
-      if (stepIdx >= 0) {
-        liveSteps[stepIdx] = nextLiveStep;
-      } else {
-        liveSteps.push(nextLiveStep);
-      }
-      emitLiveSteps();
-
-      const toolMsg: ToolUiMessage = {
-        kind: "tool",
-        callId,
-        name: toolName,
-        status: "running",
-        args: toolArgs,
-        ...(evDomain ? { domain: evDomain } : {}),
-        ...(evAction ? { action: evAction } : {}),
-        ...(evSummaryRu ? { summaryRu: evSummaryRu } : {}),
-      };
-      setMessages((prev) => [...prev, toolMsg]);
-
-      const category = humanMeta.category === "desktop"
-        ? "workstation"
-        : humanMeta.category === "finance"
-          ? "financial"
-          : "clinical";
-      useCopilotStore.getState().addToolLog({
-        toolName,
-        category,
-        status: "running",
-        args: toolArgs,
-        resultSummary: humanMeta.inProgressRu,
-      });
-    } else if (event === "tool_result" || event === "tool_end" || event === "tool_call_finished") {
-      const rawCallId = data.callId ?? data.call_id;
-      const toolName = String(data.toolName || data.name || data.tool || "");
-      const callId = rawCallId ? String(rawCallId) : "";
-      const res = data.result;
-      const resRec = isPlainRecord(res) ? res : null;
-      const isAwaitingConfirm = Boolean(
-        resRec?.status === "confirmation_required" ||
-          resRec?.confirmationRequired === true ||
-          resRec?.requiresConfirmation === true ||
-          data.status === "confirmation_required" ||
-          data.status === "awaiting_confirm",
-      );
-      const isOk = Boolean(
-        !isAwaitingConfirm &&
-          data.ok !== false &&
-          data.status !== "failed" &&
-          resRec?.success !== false &&
-          resRec?.ok !== false,
-      );
-      const directToolArgs: Record<string, unknown> = isPlainRecord(data.args)
-        ? data.args
-        : isPlainRecord(data.arguments)
-          ? data.arguments
-          : {};
-      const cachedStartArgs = callId ? argsByCallId.get(callId) : undefined;
-      const toolArgs: Record<string, unknown> =
-        Object.keys(directToolArgs).length > 0 ? directToolArgs : (cachedStartArgs ?? {});
-      const evDomain = readOptionalStringProp(data, "domain") ?? readOptionalStringProp(toolArgs, "domain");
-      const evAction = readOptionalStringProp(data, "action") ?? readOptionalStringProp(toolArgs, "action");
-      const explicitDurationMs =
-        typeof data.durationMs === "number" && Number.isFinite(data.durationMs) && data.durationMs >= 0
-          ? Math.round(data.durationMs)
-          : undefined;
-      const humanMeta = resolveToolHumanLabel(toolName, {
-        domain: evDomain,
-        action: evAction,
-        args: toolArgs,
-        summaryRu: readOptionalStringProp(data, "summaryRu"),
-      });
-      const stepOutcome = parseAgentStepOutcome(data.stepOutcome);
-      const resultSummaryRu = stepOutcome?.whatDoneRu ?? extractStepResultSummaryRu(data, res, isOk);
-
-      let stepIdx = callId ? liveSteps.findIndex((s) => s.id === callId) : -1;
-      if (stepIdx < 0 && toolName) {
-        for (let idx = liveSteps.length - 1; idx >= 0; idx -= 1) {
-          const item = liveSteps[idx];
-          if (item && item.toolName === toolName && item.status === "running") {
-            stepIdx = idx;
-            break;
+      case "thought":
+        setPhase("thinking");
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.kind === "thinking" && last.streaming) {
+            return [...prev.slice(0, -1), { ...last, text: last.text + body.text }];
           }
-        }
-      }
-      const matchedLiveStep = stepIdx >= 0 ? liveSteps[stepIdx] : undefined;
-      const resolvedLiveStepStatus: CopilotLiveStep["status"] =
-        isAwaitingConfirm || (matchedLiveStep?.status === "awaiting_confirm" && resRec?.status === "confirmation_required")
-          ? "awaiting_confirm"
-          : isOk
-            ? "done"
-            : "error";
-      if (matchedLiveStep) {
-        const computedDuration =
-          explicitDurationMs ??
-          (matchedLiveStep.startedAtMs > 0 ? Math.max(1, Date.now() - matchedLiveStep.startedAtMs) : undefined);
-        liveSteps[stepIdx] = {
-          ...matchedLiveStep,
-          kind: "tool",
-          ...(evDomain ? { domain: evDomain } : {}),
-          ...(evAction ? { action: evAction } : {}),
-          category: humanMeta.category,
-          labelInProgressRu: humanMeta.inProgressRu,
-          labelDoneRu: humanMeta.doneRu,
-          ...(stepOutcome ? { outcome: stepOutcome } : {}),
-          status: resolvedLiveStepStatus,
-          ...(computedDuration !== undefined ? { durationMs: computedDuration } : {}),
-          ...(resultSummaryRu ? { resultSummaryRu } : {}),
-          ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
-        };
-        emitLiveSteps();
-      } else if (toolName) {
-        liveSteps.push({
-          id: callId || `${toolName}-${Date.now()}`,
-          kind: "tool",
-          toolName,
-          ...(evDomain ? { domain: evDomain } : {}),
-          ...(evAction ? { action: evAction } : {}),
-          category: humanMeta.category,
-          labelInProgressRu: humanMeta.inProgressRu,
-          labelDoneRu: humanMeta.doneRu,
-          ...(stepOutcome ? { outcome: stepOutcome } : {}),
-          status: resolvedLiveStepStatus,
-          startedAtMs: Date.now(),
-          ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
-          ...(resultSummaryRu ? { resultSummaryRu } : {}),
-          ...(humanMeta.technicalCode ? { technicalCode: humanMeta.technicalCode } : {}),
+          return [...prev, { kind: "thinking", text: body.text, streaming: true }];
         });
-        emitLiveSteps();
-      }
-
-      // Server emits pair: tool_call_finished -> tool_end; deduplicate side effects & store logs.
-      const dedupeSignature = `${callId || toolName}:${JSON.stringify(res ?? null).slice(0, 120)}`;
-      const fallbackToolSig = `${toolName}:${JSON.stringify(res ?? null).slice(0, 120)}`;
-      const alreadyFinalized =
-        completedToolKeys.has(dedupeSignature) ||
-        (event === "tool_end" && completedToolKeys.has(fallbackToolSig));
-      completedToolKeys.add(dedupeSignature);
-      completedToolKeys.add(fallbackToolSig);
-
-      const resolvedToolMsgStatus: ToolUiMessage["status"] = isAwaitingConfirm
-        ? "confirmation_required"
-        : isOk
-          ? "done"
-          : "failed";
-      setMessages((prev) => {
-        let matched = false;
-        const updated = prev.map((m) => {
-          if (m.kind === "tool" && m.status === "running" && ((callId && m.callId === callId) || (!callId && toolName && m.name === toolName))) {
-            matched = true;
-            return {
-              ...m,
-              status: resolvedToolMsgStatus,
-              result: res,
-              ok: isOk,
-              ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
-              ...(resultSummaryRu ? { summaryRu: resultSummaryRu } : {}),
-              ...(evDomain ? { domain: evDomain } : {}),
-              ...(evAction ? { action: evAction } : {}),
-            };
-          }
-          return m;
-        });
-        if (!matched && toolName) {
-          return prev.map((m) => {
-            if (!matched && m.kind === "tool" && m.status === "running" && m.name === toolName) {
-              matched = true;
-              return {
-                ...m,
-                status: resolvedToolMsgStatus,
-                result: res,
-                ok: isOk,
-                ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
-                ...(resultSummaryRu ? { summaryRu: resultSummaryRu } : {}),
-                ...(evDomain ? { domain: evDomain } : {}),
-                ...(evAction ? { action: evAction } : {}),
-              };
-            }
-            return m;
-          });
+        return;
+      case "step_note": {
+        const res = upsertLiveStepFromStepNote(liveSteps, body.payload);
+        if (res.added) {
+          liveSteps = res.steps;
+          emitLiveSteps();
         }
-        return updated;
-      });
-
-      if (alreadyFinalized) {
         return;
       }
-
-      const category = humanMeta.category === "desktop"
-        ? "workstation"
-        : humanMeta.category === "finance"
-          ? "financial"
-          : "clinical";
-      useCopilotStore.getState().addToolLog({
-        toolName: toolName || "tool",
-        category,
-        status: isAwaitingConfirm ? "pending" : isOk ? "success" : "rejected",
-        args: toolArgs,
-        ...(explicitDurationMs !== undefined ? { durationMs: explicitDurationMs } : {}),
-        resultSummary:
-          resultSummaryRu ||
-          (isAwaitingConfirm ? "Ожидает подтверждения" : isOk ? humanMeta.doneRu : "Ошибка выполнения"),
-      });
-
-      // Active diff synchronization for workstation & clinical state mutations
-      if (isOk) {
-        if (toolName.includes("replace_file") || toolName.includes("edit_file")) {
-          useCopilotStore.getState().setActiveDiff({
-            id: `diff-${Date.now()}`,
-            title: "Правка файла на ПК",
-            targetEntity: String(toolArgs.targetFile || toolArgs.path || toolArgs.filePath || "Файл на ПК"),
-            beforeText: String(toolArgs.targetContent || toolArgs.target || ""),
-            afterText: String(toolArgs.replacementContent || toolArgs.replacement || ""),
-            applied: true,
-          });
-        } else if (toolName.includes("write_clinical_file") || toolName.includes("write_file")) {
-          useCopilotStore.getState().setActiveDiff({
-            id: `diff-${Date.now()}`,
-            title: "Запись файла на ПК",
-            targetEntity: String(toolArgs.targetFile || toolArgs.path || toolArgs.filePath || "Файл на ПК"),
-            beforeText: "Файл отсутствует или перезаписывается",
-            afterText: typeof toolArgs.content === "string" ? toolArgs.content : JSON.stringify(toolArgs.content, null, 2),
-            applied: true,
-          });
-        }
-      }
-
-      if (isOk && toolName) {
-        cacheNames(toolName, res, toolArgs);
-        executeCopilotToolSideEffects({
-          toolName,
-          args: toolArgs,
-          result: res,
-          ok: isOk,
-        });
-      }
-    } else if (
-      event === "confirmation_required" ||
-      event === "tool_confirmation_required" ||
-      event === "action_proposal"
-    ) {
-      const cToolName = String(data.toolName || data.name || data.tool || "action");
-      const cArgs: Record<string, unknown> = isPlainRecord(data.args)
-        ? data.args
-        : isPlainRecord(data.arguments)
-          ? data.arguments
-          : {};
-      const cCallId = String(data.callId || data.call_id || Date.now());
-      const cMeta = resolveToolHumanLabel(cToolName, {
-        domain: readOptionalStringProp(data, "domain") ?? readOptionalStringProp(cArgs, "domain"),
-        action: readOptionalStringProp(data, "action") ?? readOptionalStringProp(cArgs, "action"),
-        args: cArgs,
-        summaryRu: readOptionalStringProp(data, "summaryRu"),
-      });
-      const existingConfirmIdx = liveSteps.findIndex((s) => s.id === cCallId);
-      const existingConfirmStep = existingConfirmIdx >= 0 ? liveSteps[existingConfirmIdx] : undefined;
-      const confirmStep: CopilotLiveStep = {
-        id: cCallId,
-        toolName: cToolName,
-        category: cMeta.category,
-        labelInProgressRu: cMeta.inProgressRu,
-        labelDoneRu: cMeta.doneRu,
-        status: "awaiting_confirm",
-        startedAtMs: existingConfirmStep ? existingConfirmStep.startedAtMs : Date.now(),
-        ...(cMeta.technicalCode ? { technicalCode: cMeta.technicalCode } : {}),
-      };
-      if (existingConfirmIdx >= 0) {
-        liveSteps[existingConfirmIdx] = confirmStep;
-      } else {
-        liveSteps.push(confirmStep);
-      }
-      emitLiveSteps();
-
-      const cMsg: ConfirmUiMessage = {
-        kind: "confirmation",
-        callId: cCallId,
-        name: cToolName,
-        args: cArgs,
-      };
-      setMessages((prev) => [...prev, cMsg]);
-      setPending({ callId: cMsg.callId, name: cMsg.name, args: cMsg.args });
-
-      // Generate active diff card ahead of confirmation
-      if (cToolName.includes("replace_file") || cToolName.includes("edit_file")) {
-        useCopilotStore.getState().setActiveDiff({
-          id: `diff-${Date.now()}`,
-          title: "Правка файла на ПК",
-          targetEntity: String(cArgs.path || cArgs.filePath || "Файл на ПК"),
-          beforeText: String(cArgs.target || ""),
-          afterText: String(cArgs.replacement || ""),
-          applied: false,
-        });
-      } else if (cToolName.includes("write_clinical_file") || cToolName.includes("write_file")) {
-        useCopilotStore.getState().setActiveDiff({
-          id: `diff-${Date.now()}`,
-          title: "Запись файла на ПК",
-          targetEntity: String(cArgs.path || cArgs.filePath || "Файл на ПК"),
-          beforeText: "Файл отсутствует или перезаписывается",
-          afterText: typeof cArgs.content === "string" ? cArgs.content : JSON.stringify(cArgs.content, null, 2),
-          applied: false,
-        });
-      }
-    } else if (event === "react_steps" || event === "react_pipeline") {
-      const steps: ReactStepItem[] = Array.isArray(data.steps)
-        ? data.steps.filter(isReactStepItem)
-        : [];
-      const title = typeof data.title === "string" ? data.title : undefined;
-      const isComplete = typeof data.isComplete === "boolean" ? data.isComplete : false;
-      const currentStepIndex =
-        typeof data.currentStepIndex === "number" ? data.currentStepIndex : undefined;
-      const totalDurationMs =
-        typeof data.totalDurationMs === "number" ? data.totalDurationMs : undefined;
-
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && last.kind === "react_steps") {
+      case "turn_summary":
+        if (body.summary) latestTurnSummary = body.summary;
+        return;
+      case "status":
+        if (body.statusText) setPhase("thinking");
+        return;
+      case "token":
+        setPhase("writing");
+        setMessages((prev) => {
+          const finalizedPrev = prev.map((m) =>
+            m.kind === "thinking" && m.streaming ? { ...m, streaming: false } : m,
+          );
+          const last = finalizedPrev[finalizedPrev.length - 1];
+          if (last && last.kind === "text" && last.role === "assistant" && last.streaming) {
+            return [...finalizedPrev.slice(0, -1), { ...last, text: last.text + body.text }];
+          }
           return [
-            ...prev.slice(0, -1),
-            {
-              ...last,
-              steps,
-              title: title || last.title,
-              isComplete,
-              currentStepIndex,
-              totalDurationMs,
-            },
+            ...finalizedPrev,
+            { kind: "text", role: "assistant", text: body.text, streaming: true },
           ];
-        }
-        return [
-          ...prev,
-          {
-            kind: "react_steps",
-            title,
-            steps,
-            isComplete,
-            currentStepIndex,
-            totalDurationMs,
-          },
-        ];
-      });
-    } else if (event === "proactive_alert") {
-      const raw: Record<string, unknown> = isPlainRecord(data.data) ? data.data : data;
-      if (typeof raw.id === "string") {
+        });
+        return;
+      case "tool_start":
+        applyToolStart(body.payload, parsed.eventType);
+        return;
+      case "tool_result":
+        applyToolResult(body.payload, parsed.eventType, data);
+        return;
+      case "confirmation_required":
+        applyConfirmation(body.payload);
+        return;
+      case "react_steps": {
+        const rData = body.data;
+        const steps: ReactStepItem[] = Array.isArray(rData.steps)
+          ? rData.steps.filter(isReactStepItem)
+          : [];
+        const title = typeof rData.title === "string" ? rData.title : undefined;
+        const isComplete = typeof rData.isComplete === "boolean" ? rData.isComplete : false;
+        const currentStepIndex =
+          typeof rData.currentStepIndex === "number" ? rData.currentStepIndex : undefined;
+        const totalDurationMs =
+          typeof rData.totalDurationMs === "number" ? rData.totalDurationMs : undefined;
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.kind === "react_steps") {
+            return [
+              ...prev.slice(0, -1),
+              { ...last, steps, title: title || last.title, isComplete, currentStepIndex, totalDurationMs },
+            ];
+          }
+          return [...prev, { kind: "react_steps", title, steps, isComplete, currentStepIndex, totalDurationMs }];
+        });
+        return;
+      }
+      case "proactive_alert": {
+        const raw: Record<string, unknown> = isPlainRecord(body.data.data) ? body.data.data : body.data;
+        if (typeof raw.id !== "string") return;
         const alertData: ProactiveAlertCardData = {
           id: raw.id,
           urgency: parseAlertUrgency(raw.urgency),
@@ -648,107 +464,89 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           actions: parseAlertActions(raw.actions),
           data: isPlainRecord(raw.data) ? raw.data : undefined,
         };
-        setProactiveAlerts((prev) => {
-          if (prev.some((a) => a.id === alertData.id)) return prev;
-          return [alertData, ...prev];
-        });
+        setProactiveAlerts((prev) =>
+          prev.some((a) => a.id === alertData.id) ? prev : [alertData, ...prev],
+        );
         const hitl = parseWhatsAppApprovalCard(alertData.data?.approvalCard);
         if (hitl?.approvalId) {
-          setWhatsappHitLCards((prev) => {
-            if (prev.some((c) => c.approvalId === hitl.approvalId)) return prev;
-            return [hitl, ...prev];
-          });
+          setWhatsappHitLCards((prev) =>
+            prev.some((c) => c.approvalId === hitl.approvalId) ? prev : [hitl, ...prev],
+          );
         }
+        return;
       }
-    } else if (event === "proactive_alert_resolved") {
-      const cardId = String(data.id || "");
-      setWhatsappHitLCards((prev) =>
-        prev.map((c) =>
-          c.approvalId === cardId
-            ? {
-                ...c,
-                status: data.status === "approved" ? "approved" : "rejected",
-              }
-            : c,
-        ),
-      );
-      setProactiveAlerts((prev) =>
-        prev.filter(
-          (a) =>
-            a.id !== `alert_hitl_${cardId}` && a.data?.approvalId !== cardId,
-        ),
-      );
-    } else if (event === "proactive_alert_dismissed") {
-      const alertId = String(data.alertId || "");
-      setProactiveAlerts((prev) => prev.filter((a) => a.id !== alertId));
-    } else if (event === "done" || event === "finish") {
-      if (
-        typeof data.undoBatchId === "string" &&
-        data.undoBatchId.trim() === data.undoBatchId &&
-        isValidUuid(data.undoBatchId)
-      ) {
-        useCopilotStore.getState().registerUndoBatch({
-          undoBatchId: data.undoBatchId,
-          summaryRu:
-            typeof data.actionSummaryRu === "string" && data.actionSummaryRu.trim()
-              ? data.actionSummaryRu.trim()
-              : "Изменения ассистента в приёме",
-        });
-      }
-      const finalizedSteps = liveSteps.map((s) =>
-        s.status === "running"
-          ? {
-              ...s,
-              status: "done" as const,
-              durationMs: s.startedAtMs > 0 ? Math.max(1, Date.now() - s.startedAtMs) : s.durationMs,
-            }
-          : s,
-      );
-      if (finalizedSteps.length > 0) {
-        onLiveStepsChange?.(finalizedSteps);
-      }
-      const resolvedDoneSummary = parseAgentTurnSummary(data.turnSummary) ?? latestTurnSummary;
-      setPhase(null);
-      setMessages((prev) => {
-        const next = prev.map((m) =>
-          (m.kind === "text" || m.kind === "thinking") && m.streaming ? { ...m, streaming: false } : m,
+      case "proactive_alert_resolved":
+        setWhatsappHitLCards((prev) =>
+          prev.map((c) => (c.approvalId === body.id ? { ...c, status: body.status } : c)),
         );
-        if (finalizedSteps.length === 0 && !resolvedDoneSummary) return next;
-        for (let idx = next.length - 1; idx >= 0; idx -= 1) {
-          const item = next[idx];
-          if (item && item.kind === "text" && item.role === "assistant") {
-            next[idx] = {
-              ...item,
-              ...(finalizedSteps.length > 0 ? { executedSteps: finalizedSteps } : {}),
-              ...(resolvedDoneSummary ? { turnSummary: resolvedDoneSummary } : {}),
-            };
-            break;
-          }
+        setProactiveAlerts((prev) =>
+          prev.filter((a) => a.id !== `alert_hitl_${body.id}` && a.data?.approvalId !== body.id),
+        );
+        return;
+      case "proactive_alert_dismissed":
+        setProactiveAlerts((prev) => prev.filter((a) => a.id !== body.alertId));
+        return;
+      case "plan_updated":
+        if (body.plan !== undefined) onPlanUpdated?.(body.plan);
+        return;
+      case "done": {
+        if (body.payload.hasPlan) onPlanUpdated?.(body.payload.plan);
+        const finalizedSteps = finalizeLiveSteps(liveSteps);
+        if (finalizedSteps.length > 0) {
+          liveSteps = finalizedSteps;
+          onLiveStepsChange?.(finalizedSteps);
         }
-        return next;
-      });
-    } else if (event === "budget_exceeded") {
-      setPhase(null);
-      setMessages((prev) => [
-        ...prev.map((m) => ((m.kind === "text" || m.kind === "thinking") && m.streaming ? { ...m, streaming: false } : m)),
-        {
-          kind: "text",
-          role: "assistant",
-          text: "Превышен месячный лимит токенов Copilot для клиники.",
-          streaming: false,
-        },
-      ]);
-    } else if (event === "error") {
-      setPhase(null);
-      setMessages((prev) => [
-        ...prev.map((m) => ((m.kind === "text" || m.kind === "thinking") && m.streaming ? { ...m, streaming: false } : m)),
-        {
-          kind: "text",
-          role: "assistant",
-          text: `Ошибка: ${String(data.detail || data.message || "Помощник не ответил — повторите запрос.")}`,
-          streaming: false,
-        },
-      ]);
+        const resolvedSummary = body.payload.turnSummary ?? latestTurnSummary;
+        setPhase(null);
+        setMessages((prev) => {
+          const next = finishStreamingBlocks(prev);
+          let hasAssistantText = false;
+          for (let idx = next.length - 1; idx >= 0; idx -= 1) {
+            const item = next[idx];
+            if (item && item.kind === "text" && item.role === "assistant") {
+              hasAssistantText = true;
+              const nextText = item.text || body.payload.text || "";
+              if (finalizedSteps.length > 0 || resolvedSummary || nextText !== item.text) {
+                next[idx] = {
+                  ...item,
+                  text: nextText,
+                  ...(finalizedSteps.length > 0 ? { executedSteps: finalizedSteps } : {}),
+                  ...(resolvedSummary ? { turnSummary: resolvedSummary } : {}),
+                };
+              }
+              break;
+            }
+          }
+          if (!hasAssistantText && body.payload.text) {
+            next.push({
+              kind: "text",
+              role: "assistant",
+              text: body.payload.text,
+              streaming: false,
+              ...(finalizedSteps.length > 0 ? { executedSteps: finalizedSteps } : {}),
+              ...(resolvedSummary ? { turnSummary: resolvedSummary } : {}),
+            });
+          }
+          return next;
+        });
+        return;
+      }
+      case "budget_exceeded":
+        setPhase(null);
+        setMessages((prev) => [
+          ...finishStreamingBlocks(prev),
+          { kind: "text", role: "assistant", text: body.messageRu, streaming: false },
+        ]);
+        return;
+      case "error":
+        setPhase(null);
+        setMessages((prev) => [
+          ...finishStreamingBlocks(prev),
+          { kind: "text", role: "assistant", text: body.payload.displayMessage, streaming: false },
+        ]);
+        return;
+      case "unknown":
+        return;
     }
   };
 }

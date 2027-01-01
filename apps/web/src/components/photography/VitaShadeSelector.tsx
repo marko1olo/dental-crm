@@ -147,7 +147,7 @@ export const VitaShadeSelector: React.FC<VitaShadeSelectorProps> = ({
 
 			<div className="flex gap-2 items-center">
 				<DenteInput
-					placeholder="Поиск оттенка (A2, 2M2, BL2)..."
+					placeholder="Поиск оттенка, например A2, 2M2 или BL2"
 					value={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
 					className="flex-1"
