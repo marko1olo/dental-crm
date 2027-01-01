@@ -5,14 +5,14 @@
 - Repository: https://github.com/marko1olo/dental-crm
 - Showcase: https://marko1olo.github.io/dental-crm/
 - License: Source-Available Commercial License (`LICENSE.md`; `packages/n8n-nodes-dente` is `MIT`)
-- Verified Snapshot: 2026-12-31 (`main` @ `1e70494c89`, `Wave42`: `B405..B422`, `B409..B419` closed; `B417`/`B424` pending commit)
+- Verified Snapshot: 2027-01-01 (`main` @ `0d63a15986`, `Wave47`: `B449..B469` closed; `B470..B474`, `Audit29-RO`, `Batch475` in progress)
 
 ## Verified Scale
 - Backend: Fastify 5.3 + Drizzle ORM 0.45 + PostgreSQL 18 (`105` schema files, `47` top-level + `302` archived = `349` SQL migrations `0000..0364`, `109` journal entries, next free `0365`, `FORCE ROW LEVEL SECURITY`)
 - API Surface: 5 tenant-safe `routeFactories` (global `onRoute` removed), `0` internal uncalled routes (`check:route-callers`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI = 0/0`; `2026-12-26` OpenAPI baseline `1 598` ops / `1 389` paths)
 - Frontend: React 19.2 + Vite 6.3 + Tailwind CSS v4.3 + Zustand 5 + TanStack Query 5 + Cornerstone3D / Three.js
 - AI Harness v2: Server-driven Frozen Core tools and lazy CRM discovery (`GET /api/ai/model-manifest`, `crm_discover` — zero hardcoded tool/domain counters in clients or prompts)
-- Public SSG Site: `@dental/website` (`77` HTML files, `39` static routes, `0` external CDN refs, `0` inline executable scripts)
+- Public SSG Site: `@dental/website` (`93` HTML files, `47` static routes, `43` in `sitemap.xml`, `0` external CDN refs, `0` inline executable scripts)
 
 ## Full Documentation
 For architecture details, verified metrics, deployment options, and module links, see `llms-full.txt`, `README.md`, and `README_ARCHITECTURE.md`.

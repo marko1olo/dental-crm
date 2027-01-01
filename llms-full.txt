@@ -1,6 +1,6 @@
 # DENTE Dental CRM — Technical Specification (`llms-full.txt`)
 
-> Canonical machine-readable overview synced with `README.md` and `README_ARCHITECTURE.md` (2026-12-31, `main` @ `1e70494c89`, `Wave42`: `B405`..`B422`, `B409`..`B419` closed; `Audit01..Audit12` tracked in `SYSTEMIC_ROT_RATCHET.md`).
+> Canonical machine-readable overview synced with `README.md` and `README_ARCHITECTURE.md` (2027-01-01, `main` @ `0d63a15986`, `Wave47`: `B449`..`B469` closed; `Audit27/28` and `B470..B474` tracked in `SYSTEMIC_ROT_RATCHET.md`).
 > Repository: https://github.com/marko1olo/dental-crm
 > Showcase: https://marko1olo.github.io/dental-crm/
 > License: Source-Available Commercial License (`LICENSE.md`). Only `packages/n8n-nodes-dente` is distributed under `MIT` for the community-node registry.
@@ -25,7 +25,7 @@
 
 ---
 
-## 2. Verified Repository Scale (2026-12-31; baseline snapshot 2026-12-26)
+## 2. Verified Repository Scale (2027-01-01; baseline snapshot 2026-12-26)
 
 | Layer | Verified Numbers | Gate / Source |
 | :--- | :--- | :--- |
@@ -35,7 +35,7 @@
 | **Monorepo Files** | `10 404` tracked web TS/TSX, `3 847` tracked API TS, `1 533` tracked shared TS, `3 211` tracked test files (`41 560` tracked files total — `2026-12-26` snapshot) | `check:ratchet -- --no-tighten = 0`, `test-safety = 0/0` |
 | **Encoding & Scripts** | Strict UTF-8 without BOM across repository, `205/205` scripts budget | `check:encoding = 0` |
 | **API Caller Hygiene** | `0` internal uncalled routes (`05C`), `MAX_MULTIPLE_IMPLEMENTATIONS = 222`, `ZERO_UI_CALLER_API_EXPORTS = 0`, `OUTSIDE_SERVICES_ZERO_UI = 0` | `check:route-callers = 0` |
-| **Public SSG Website** | `77` HTML files, `39` static routes (`35` in `sitemap.xml`, `4` `/ab/*` `noindex,follow`), `0` broken internal links, `0` external CDN refs, `0` inline executable scripts | `apps/website/dist` live audit |
+| **Public SSG Website** | `93` HTML files, `47` static routes (`43` in `sitemap.xml`, `4` `/ab/*` `noindex,follow`), `0` broken internal links, `0` external CDN refs, `0` inline executable scripts | `apps/website/dist` live audit |
 
 ---
 
