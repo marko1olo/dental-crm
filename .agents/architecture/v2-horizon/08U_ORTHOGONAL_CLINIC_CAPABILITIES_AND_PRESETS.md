@@ -1,12 +1,18 @@
 # Том 08U — Ортогональные возможности и стартовые профили клиники (6 измерений, 6 персон, неразрушающее применение)
 
-> **Статус:** Архитектурный стандарт и план миграции (`2027-01-01`, срез `HEAD = 67e8dad8bb` + uncommitted WT `B528`).
+> **Статус:** Архитектурный стандарт и план миграции (**`2027-01-02`**, **`HEAD = f59bebb2c6`**, `DocsSync-Wave52` — **`B528` `1f3bdd0ea9` В `origin/main` ✅**; PATCH-проброс опций ожидает `B536`, плюс находки `Audit38-RO`).
 > **Уточнение по префиксу `08U_` (T.A.R.S.):** соседний файл [`08U_PREMIUM_UI_PRIMITIVES_AND_INTERACTIVE_CHARTS_SPEC.md`](./08U_PREMIUM_UI_PRIMITIVES_AND_INTERACTIVE_CHARTS_SPEC.md) (`84 L`) уже использует префикс `08U_` для UI-примитивов/графиков (по аналогии с семейством `08S_*`) и оставлен **без изменений**. Этот том описывает **только** архитектуру возможностей и стартовых профилей клиники.
 > **Связанные документы:** [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) | [`08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md`](./08E_UI_UX_SCREEN_BY_SCREEN_DESIGN_BIBLE_AND_SCALING_PLAYBOOK.md) | [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md) | [`dente-editorial-copy`](../../skills/dente-editorial-copy/SKILL.md)
+>
+> **✅ Прогресс `B528` (`1f3bdd0ea9`, `37` ф., `+1630/-734`, `8/8 mut`, `2027-01-02`):**
+> - **SSOT-консолидация на фронте:** `3+1` копии пресетов (`SOVEREIGN_PRESETS`, `SCALE_PRESETS`, `ClinicOperatingModeSelector`, `WORKSPACE_PRESETS` UI-проекции) сведены в единый **`apps/web/src/lib/clinicProfileCatalog.ts`** (`WorkspaceFeaturesSelectorView.tsx:75` уже показывает `getClinicProfileLabelByMode(store.workspacePreset)`!).
+> - **Неразрушающий UI-контракт:** добавлена diff-модалка с двумя снятыми по умолчанию чекбоксами (`applySchedule` / `hideUnlistedModules`); сняты жёсткие ярлыки «Субаренда»/`FDI`/`МДЛП`/«ИНН» и дефолт `"enterprise"` (`workspacePreset="family_clinic"`); оставлен `1` индикатор `Выбран` + моб. `DenteSegmented` в `015/017`; явные deep-links `#settings/staff` & `#settings/access` → готово к пересъёмке **`waveC_r3` PNG**.
+> - **⏳ В WT (uncommitted, `B536`):** серверный проброс опций `applySchedule` / `hideUnlistedModules` / `confirmResetExtraChairs` в `PATCH /api/settings/clinic/scale-preset` уже присутствует в `apps/api/src/db/settings/clinicScalePresetQueries.ts:11-13,288-350` (ещё не в `HEAD = f59bebb2c6`!).
+> - **🔴 Внешний рассинхрон `Audit40-RO` (`A40-31`/`A40-32`):** `apps/website/src/data/downloadConfig.ts:95,199` указывает устаревшее `.dente` вместо `.dentalbackup`; `apps/website/src/data/tariffsConfig.ts:51-53`, `HomePage.tsx:114-116`, `TariffsAndDemoPages.tsx:96-112` держат старые ярлыки «Соло и кабинет (1–3 кресла)» / «Клиника (5 кресел, владелец)» вместо «Личная практика» / «Небольшая клиника» / «Клиника или сеть» из `clinicProfileCatalog.ts`.
 
 ---
 
-## 1. Диагноз проблемы (`[ФАЙЛ:СТРОКА]`, `HEAD = 67e8dad8bb` vs WT `B528`)
+## 1. Диагноз проблемы (`[ФАЙЛ:СТРОКА]`, исходный срез `HEAD = 67e8dad8bb` до `B528` `1f3bdd0ea9`)
 
 Даже при наличии черновика косметической чистки **`B528`** в рабочем дереве (uncommitted; переводит тексты на «Личная практика / Небольшая клиника / Клиника или сеть», добавляет `DenteSegmented` на `<=767px` и оставляет один индикатор `Выбран`), **архитектурный дефект остаётся**: система подменяет 6 независимых параметров клиники одной жёсткой лестницей «1 кресло → 3 кресла → сеть».
 
@@ -222,3 +228,24 @@ export interface ClinicCapabilityProfile {
 | **UI-примитивы и локаль** | `DenteMaskedInput.tsx:27-32,147-155`, `DenteSlider.tsx:60`, `charts/{DenteAreaChartImpl.tsx:60,DenteChartTooltip.tsx:294,DenteFunnelChart.tsx:154}`, `ExecutiveFinancialSummary.tsx:648,676`, `OnlineBookingChannelsTable.tsx:95,274`, `DocumentSmsSigningPanel.tsx:167` | Дефолт `RU` / `+7 (___) ___-__-__` / `+7 999 123-45-67`; `toLocaleString("ru-RU")`; суффикс `" шт."` | Локаль/формат телефона/чисел/единиц из `clinicLocale` (E.164, `Intl.NumberFormat`); `+7` — только для `country === "RU"` |
 | **Таймзона** | `periodMapping.ts:21`, `taxCertificateEngine.ts:220` | Жёсткий fallback `"Europe/Moscow"` | Единый `DEFAULT_CLINIC_TIMEZONE` / реальная таймзона клиники (иначе сдвиг границ года/суток в Самаре/Владивостоке) |
 | **Налоговые режимы РФ** | `paymentsAndTax` (УСН/ОСНО/ПСН/НПД, ООО/ИП, КНД 1151156, лимит `150 000 ₽` код 01) | Привязка к логике ядра и карточке масштаба | Строго внутри `jurisdiction-pack` РФ (`country === "RU"`), полностью скрываются для не-RU клиник (`KZT`/`UZS`/`AED`/`EUR`/`USD`) |
+
+### 6.1. Новые догмы и несостыковки из `Audit38-RO` (`2027-01-02`, `OPEN` — пиры `B535..B542` в работе)
+| Узел | `[ФАЙЛ:СТРОКА]` (`Audit38-RO`) | Что сломано | Целевое поведение |
+|---|---|---|---|
+| **`/setup/init` vs `one_chair`** | `registrationRoutes.ts:222-234,388,430-467` | Создаёт организацию с дефолтом БД `clinic_mode = "one_chair"`, но тут же вставляет **2 кресла** («Кабинет 1 (Терапия)» / «Кабинет 2 (Хирургия)») и **0 кассовых ящиков** | Явный `clinicMode` + `chairCount`, создание кассы `"main"`, нейтральные имена («Кабинет 1», «Кабинет 2») |
+| **`solo_doctor` без `one_chair`** | `patients/crudRoutes.ts:624-662` | Послабление `patientFieldRequirements` смотрит только `clinicMode === "solo_doctor"`, игнорируя `one_chair` | Проверять реальный профиль команды/масштаба (`08U`) |
+| **Дефолт тарифа `"optimum"`** | `statusTreatmentPlanHandler.ts:68,147,298` | Утверждение одиночного/базового плана без явного `selectedTier` ставит `"optimum"` и пишет `₽` в `auditEvents.reason` | Сохранять `planToLock.alternativeTier ?? null` и валюту клиники |
+| **Шаблон ДР «бонус 1 000 ₽»** | `whatsAppChatTemplates.tsx:94,105,193,221` | Шаблон поздравления обещает пациенту **«бонус 1 000 ₽ в течение 30 дней»** без программы лояльности; `yandex.ru/maps` и `0 ₽` | Подтягивать реальные условия лояльности клиники; выбор карт по региону; `amountKopecks > 0n` |
+| **Личные настройки `403`** | `uiPreferencesRoutes.ts:52-60` | `PUT /api/settings/preferences` требует `settings.write` → врач/ассистент не может сохранить свою тему и фильтры | Разрешить каждому сотруднику писать свои личные `uiPreferences` |
+| **Буфер обмена `"default-chair"`** | `scheduleClipboardRoutes.ts:67,366-380` | Разрешает `"default-chair"` и выбирает кресло `.limit(1)` без `ORDER BY` | Автовыбор только при 1 активном кресле, иначе `409` |
+| **Статус `B534`/`B525` (`Audit37` закрытия)** | `familyGroupWriteRoutes`, `portalFamilyRoutes`, `proactiveAlertsRepository`, `sanpin`/`ztl`, `CabinetTaxSheet` | — | **✅ Закрыто в `Wave52`:** `isPrimaryPayer ≠ canSpendFamilyWallet`, явные `targetRoles`, убраны «крафт-пакет» и WhatsApp в `ztl`, скрыты РФ-блоки на не-RUB (`CabinetTaxSheet/Tab`) |
+
+### 6.2. Догмы и ловушки из `Audit39-RO` (`2027-01-02`, `Batch544+` очередь)
+| Узел | `[ФАЙЛ:СТРОКА]` (`Audit39-RO`) | Что сломано | Целевое поведение |
+|---|---|---|---|
+| **0 кресел → авто-INSERT `"Кресло 1"`** | `appointmentDefaults.ts:35-84` | При `0` активных кресел выбирает неактивное или тихо вставляет `clinics` + `"Кресло 1"` | Возвращать `undefined` → честный `400/409` с кнопкой «Добавить кабинет» |
+| **`dbChairs.length <= 1` = solo** | `scheduleWorkplacesRoutes.ts:76,121,159` | Смешивает `0`/`1` кресло с `solo_doctor` | Читать `team.format`/`clinicMode`, отдельно `workplacesCount === 0` |
+| **Дефолты смен `"08:00"`–`"20:00"` / `30` м** | `scheduleDoctorShiftsRoutes.ts:289-330` | Вшитый график филиала и буфер переезда `30` мин | Брать из настроек графика филиала |
+| **Строковое `"Все кресла"`** | `scheduleTimeReservationsRoutes.ts:35` | Поиск технологических резервов по имени, а не `UUID` | `chair_id UUID NULL` (`DDL 0365+`, `NULL` = все кресла) |
+| **«Быстрый прием» `60` мин** | `visitQuickRoutes.ts:64-99` | Не-анонимная карта `"Быстрый прием"` + `60` мин мимо `clinic_schedule` | `isAnonymous: true`, длительность из графика, опц. `chairId`/`durationMinutes` |
+| **РФ-примеры в `bm25ToolDiscovery`** | `bm25ToolDiscovery.ts:673,696,714,717` | `+79991234567`, `+03:00`, `A16.07.002`, `"Иванов Иван Иванович"` | Нейтральные примеры / под юрисдикцию клиники |

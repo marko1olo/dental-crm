@@ -5,7 +5,7 @@
 - Repository: https://github.com/marko1olo/dental-crm
 - Showcase: https://marko1olo.github.io/dental-crm/
 - License: Source-Available Commercial License (`LICENSE.md`; `packages/n8n-nodes-dente` is `MIT`)
-- Verified Snapshot: 2027-01-01 (`main` @ `0d63a15986`, `Wave47`: `B449..B469` closed; `B470..B474`, `Audit29-RO`, `Batch475` in progress)
+- Verified Snapshot: 2027-01-02 (`main` @ `f59bebb2c6`, `Wave52`: `B523`, `B525`, `B528..B534`, Zero-Dogma guards; `Audit36-RO` 13/13 closed; `Batch535` submitting; `Batch543`/`Batch544`/`Batch545` in progress from `Audit38/39/40-RO`)
 
 ## Verified Scale
 - Backend: Fastify 5.3 + Drizzle ORM 0.45 + PostgreSQL 18 (`105` schema files, `47` top-level + `302` archived = `349` SQL migrations `0000..0364`, `109` journal entries, next free `0365`, `FORCE ROW LEVEL SECURITY`)

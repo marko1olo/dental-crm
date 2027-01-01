@@ -2,7 +2,11 @@
 # (БИБЛИЯ ХУДОЖЕСТВЕННОЙ И АНАТОМИЧЕСКОЙ ОЦИФРОВКИ ОДОНТОГРАММЫ DENTE)
 
 > ⚠️ СТАТУС ДОКУМЕНТА: ВЫСШИЙ КАНОНИЧЕСКИЙ СТАНДАРТ ДЛЯ ОДОНТОГРАММЫ DENTE.
-> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `B469` `2e383ebea9` ✅ + `Audit29/30-RO`):**
+> **Срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B529` ✅ + `Audit38/39-RO`):**
+> - **✅ Закрыто в `Wave52` (`B529` `6413e210d4`, `8/8 mut`):** `042 Hygiene` (OHI-S) и **`041 Ortho`** (`ortho-mobile-tab-select`, убран `navLastItemClipped=true`), `--ink-muted` в 9 тёмных темах `01-tokens.css` → **`waveB_r3`**.
+> - **🔴 Открыто (`Audit38/39-RO`):** **`ToothColors.ts:41-42`** (`idPrefix`), `OdontogramActiveViewSlot`/`ModalsLayer`/`QuickBar`/`ViewModals` (`Audit38-RO`); **`visitPerioRoutes.ts:78,141-171`** (`Audit39-RO`, **`Batch545`**).
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `B469` `2e383ebea9` ✅ + `Audit29/30-RO`):*
 > - **✅ `B469` (`2e383ebea9`, `5/5 mut`) + `B476` (`6a81e864dc`, `8/8 mut KILLED`):** `getOrthogonalSliceGeometry` (`<0.5px` паритет CPU/GL/overlay/slab/ruler), все `implants3DWorld`, per-implant аудит нерва в `mpr/cbctAxialOverlayRenderer.ts`, spline-arc `panoCrossX`/`worldMmToSlicePx` в `cbctVolumeLifecycleMath.ts`, симметричный X/Y в `cbctObliqueMatrixMath.ts`, All-on-4 `#FDI` stacking, `activeAngle` preview.
 > - **🔴 Открыто из `Audit30-RO`:** **`OrthodonticsTabsContent.tsx` (`1 439 L`)** — некалиброванный дефолт `scaleMmPerPixel = 0.125`, `--palette-graphite-750`, `!` overrides Tailwind (биометрия `:305-320` `[ПРОВЕРЕНО: ЧИСТО]`).
 > - *Предыдущий срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B446` `fff5cca1de` ✅ + `Audit26-RO`):*

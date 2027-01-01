@@ -8,7 +8,7 @@
 - Maintainer: `marko1olo`
 - Live Showcase: https://marko1olo.github.io/dental-crm/
 - GitHub Repository: https://github.com/marko1olo/dental-crm
-- Verified Snapshot: 2027-01-01 (`main` @ `0d63a15986`, `DDL 0364`, next free `0365`)
+- Verified Snapshot: 2027-01-02 (`main` @ `f59bebb2c6`, `Wave52`, `DDL 0364`, next free `0365`; `Batch535` submitting; `Batch543..545` active)
 - License: Source-Available Commercial License (`LICENSE.md`; `packages/n8n-nodes-dente` is `MIT`)
 
 ## Technical Stack & Engineering Invariants

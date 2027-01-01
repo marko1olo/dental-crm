@@ -11,7 +11,11 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
-> **Срез синхронизации `2027-01-01` (`HEAD = 81c128f16e`, `DocsSync-Wave51` — `B505`, `B516` ✅ + `Audit36/37-RO`):**
+> **Срез синхронизации `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B525`, `B529`, `B534` ✅ + `Audit38-RO`):**
+> - **✅ Закрыто в `Wave52` (`d86fd0204f..f59bebb2c6`):** **`B525` (`f59bebb2c6`, `16/16 mut`):** изоляция Telegram по `orgId` + `900s` `auth_date` replay guard + `FOR UPDATE` attempt cap; **`B529` (`6413e210d4`, `8/8 mut`):** `#communications` / `051` → **`waveB_r3`**; **`B534` (`384a064e9a`, `13/13 mut`):** снят хардкод WhatsApp в `ztl`.
+> - **🔴 Открыто (`Audit38-RO`):** **`whatsAppChatTemplates`** («бонус 1 000 ₽» / `yandex.ru/maps`), **`channelRouter`** (env fallback). *(Диск: `TelegramEmrTab.tsx:206,210,234` уже использует динамические `${giftLabel}/${rewardLabel}`; литерал `+{fmtPlain(1000)} — Приветственный бонус` остался в `cabinet/CabinetFinanceTab.tsx:172`.)*
+>
+> *Предыдущий срез синхронизации `2027-01-01` (`HEAD = 81c128f16e`, `DocsSync-Wave51` — `B505`, `B516` ✅ + `Audit36/37-RO`):*
 > - **🔴 `Audit37-RO`:** `channelRouter.ts:116-131,360-369` (env `TELEGRAM_BOT_TOKEN` fallback при сбое vault/пустом `mode`), `dispatcherCore.ts:622-665` (перезапись `channel`/`attempts=0` при каскаде), `ztlLookAheadDaemon.ts:289` (хардкод WhatsApp).
 > - **✅ Закрыто в `Wave51`:** **`B505` (`1358a6c04b`, `7/7 mut`):** реколлы по умолчанию `scope="marketing"` (`service` только для подтверждённого гарантийного цикла, 152-ФЗ/38-ФЗ), `clinicTimezone` period, `generateUuidV7` dedupe, `booking-server`/`Caddyfile` (без `dente.pro`, хэш OTP, async stat, `DoctorRequired`); **`B516` (`5cac6b5439`):** честный `503` на `flash_call` (вместо фейк-успеха).
 > - **🔴 Открыто (`Audit36-RO + Addendum`):** **`ROT-TG-WEBAPP-ENV-TOKEN-AND-OTP-BRUTE` [Critical]** (`telegramWebAppSessionHandlers.ts:80-81,349-391,456` — cross-org fallback `process.env.TELEGRAM_BOT_TOKEN` + неограниченный брутфорс OTP + нет `organizationId` в `WHERE`/`jti`); `portalTelegramAuthRoutes.ts` (нет route rate-limit, `24h` replay window, `telegramId` в throttle key, завязка на `bookingVerificationEngine`).

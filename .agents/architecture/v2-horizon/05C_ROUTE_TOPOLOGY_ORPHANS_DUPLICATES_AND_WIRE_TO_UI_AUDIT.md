@@ -1,6 +1,18 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B494..B507` ✅ + `Audit33-RO`/`Audit34-RO`):**
+> **Срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `d86fd0204f..f59bebb2c6` ✅ + `Audit38-RO`):**
+> - **✅ 2FP-удаления `B532` (`e946c20853`, проверено `batch_search` на диске):**
+>   * **`signPortalConsentInCabinetApi`** — удалён из `apps/web/src/services/` (`0` non-test ссылок; остаётся только в `batch532ConsentOtpSanitizerAndDoctorApi6G.test.tsx`).
+>   * **`fetchDoctorShiftAppointments`** — compat-обёртка удалена; в `apps/web/src/services/doctorWorkbenchApi.ts:220` остался только `fetchDoctorShiftAppointmentsPage`.
+> - **✅ Роутинг и провода `Wave52`:** `B522` (`67e8dad8bb`) — **`GET /api/clinical/ops-alerts` & `POST /:id/acknowledge`** (`clinicalOpsAlertsApi` + `ShiftOpsAlertsSection`); **`B528` (`1f3bdd0ea9`)** — явные deep-link маршруты **`#settings/staff`** и **`#settings/access`** (`waveC_r3`).
+> - **🔴 Новые находки роутов/доступа `Audit38-RO` (`OPEN`, пиры `B535..B542`):**
+>   * **`PUT /api/settings/role-matrix`** (`commissionAndAuthorityRoutes.ts:371-383`, `settingsGuards.ts:74-96,174-205`): допускает не-`owner` с `settings.write` + обход `settings.write` через `x-dente-admin-secret`/unguarded без `identity.userId`.
+>   * **`PUT /api/settings/preferences`** (`uiPreferencesRoutes.ts:52-60`): `403 Forbidden` врачам/ассистентам/регистраторам на сохранении собственных личных настроек экрана.
+>   * **`POST /api/visits/no-active-visit/complete`** (`visitDraftCompleteHandler.ts:47-49,89-116`): фейк `200 OK { ok: true, status: "completed" }`.
+> - **🔴 Новые роут-находки `Audit39-RO` (`Batch543`/`Batch544+`):** `DELETE /api/auth/invites/:id` (`invitationManagementRoutes.ts:240-303`: нет запрета не-`owner` на отзыв инвайта `owner`), `PATCH /api/schedule/urgent-schedule-requests/:id/resolve` (`scheduleDoctorShiftsRoutes.ts:160`: фейк `200 OK` без `.returning()`), `GET /api/visits/:visitId/perio` (`visitPerioRoutes.ts:78`: игнор `visitId`), `PUT /api/visits/:visitId/quality-control` (`visitQualityRoutes.ts:17`: самоутверждение), `POST /api/auth/recovery/request` (`recoveryRoutes.ts:169-256`: фейк `200 OK` для `email`/`admin_request`), `budgetLinkHandler.ts:75` vs `budgetSigningService.ts:769` (`/public/budget/` vs `/portal/budget/`).
+> - *Quiet Window:* пересобрать `packages/shared/dist` (`B532` `clinicalTriageEngine.ts`), `check-route-callers.mjs --live` + `MAX_MULTIPLE_IMPLEMENTATIONS 222 → 221` + `openapi:generate`.
+>
+> *Предыдущий срез `2027-01-01` (`HEAD = 69cb4f1d46`, `DocsSync-Wave50` — `B494..B507` ✅ + `Audit33-RO`/`Audit34-RO`):*
 > - **✅ Живой скан `allowClinicTokenWithoutStaff: true` (`apps/api/src` non-test `git grep`):** **`18 ф. / 21 х.`** (`+5` тест-файлов). **`_idempotencyContext` (`apps/api/src`):** **`0` вне `idempotencyPlugin.ts`**.
 > - **✅ Топология `Wave50`:** **`B497` (`c5e5543f73`) + `B507` (`686958148d`):** `idempotencySelfManaged` расширен на Public/Webhook (`warmLanStandbyRoutes.ts:183,234,276`, `aestheticOrthoPerioRoutes.ts:470,510,552`) и `cryptoProNativeRoutes.ts:899`; **`B498` (`69cb4f1d46`):** рассрочки проведены через `cashboxApi` (DTO/`Idempotency-Key`/`clinicTimezone`).
 > - **🟡 `IN PROGRESS (WT)`:** **`B505`** (дубли `/api/pricing/catalog` и `/api/settings/catalog` в `handlersCatalogCrud.ts`/`serviceCatalogRoutes.ts` + `inviteRoutes.ts` `scope: "service"`), **`B511`** (у `actionTaskMaterializer` нет HTTP-роута чтения/закрытия `proactive_clinical_alerts`), **`B513`** (`routes/inventory/` `0` `required_header`). *Quiet Window:* `check-route-callers.mjs --live` + `MAX_MULTIPLE_IMPLEMENTATIONS 222 → 221` + `openapi:generate`.

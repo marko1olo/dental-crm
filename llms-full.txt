@@ -1,6 +1,6 @@
 # DENTE Dental CRM — Technical Specification (`llms-full.txt`)
 
-> Canonical machine-readable overview synced with `README.md` and `README_ARCHITECTURE.md` (2027-01-01, `main` @ `0d63a15986`, `Wave47`: `B449`..`B469` closed; `Audit27/28` and `B470..B474` tracked in `SYSTEMIC_ROT_RATCHET.md`).
+> Canonical machine-readable overview synced with `README.md` and `README_ARCHITECTURE.md` (2027-01-02, `main` @ `f59bebb2c6`, `Wave52`: `B523`, `B525`, `B528..B534`, Zero-Dogma guards; `Audit36-RO` 13/13 closed; `Batch535` submitting; `Audit38/39/40-RO` tracked in `SYSTEMIC_ROT_RATCHET.md` with `Batch543`/`Batch544`/`Batch545` active).
 > Repository: https://github.com/marko1olo/dental-crm
 > Showcase: https://marko1olo.github.io/dental-crm/
 > License: Source-Available Commercial License (`LICENSE.md`). Only `packages/n8n-nodes-dente` is distributed under `MIT` for the community-node registry.
