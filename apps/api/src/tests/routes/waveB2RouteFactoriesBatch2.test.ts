@@ -344,7 +344,8 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 		});
 		assert.equal(doctorOutboxRes.statusCode, 403);
 
-		// Doctor DOES have egisz.submit -> reaches PG18 runReadTx on GET /api/egisz/n3health/status (200) and outbox receipt (404, not 403)
+		// Doctor in non-solo clinic DOES have egisz.submit -> reaches PG18 runReadTx on GET /api/egisz/n3health/status (200),
+		// while MEDLEGAL_PERMISSIONS.egiszSlaRead excludes non-solo doctor on outbox receipt (403, Mandate 8n); admin receives 404.
 		const doctorEgiszStatusRes = await app.inject({
 			method: "GET",
 			url: "/api/egisz/n3health/status",
@@ -362,8 +363,18 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 		});
 		assert.equal(
 			doctorEgiszRes.statusCode,
+			403,
+			`Expected 403 for non-solo doctor on outbox receipt (egiszSlaRead), got ${doctorEgiszRes.statusCode}: ${doctorEgiszRes.body}`,
+		);
+		const adminEgiszRes = await app.inject({
+			method: "GET",
+			url: "/api/egisz/outbox/00000000-0000-4000-8000-000000000999/receipt",
+			headers: makeStaffHeaders(orgAAdminToken),
+		});
+		assert.equal(
+			adminEgiszRes.statusCode,
 			404,
-			`Expected 404 for doctor with egisz.submit on missing outbox receipt, got ${doctorEgiszRes.statusCode}: ${doctorEgiszRes.body}`,
+			`Expected 404 for admin with egiszSlaRead on missing outbox receipt, got ${adminEgiszRes.statusCode}: ${adminEgiszRes.body}`,
 		);
 	});
 

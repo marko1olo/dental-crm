@@ -1,4 +1,6 @@
+import { isDemoOrganizationId } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../services/offline/storage/constants";
 import { deleteOfflineDraft } from "../../../services/offline/storage/idbDraftOps";
 import { showToast } from "../../GlobalToast";
 import type { PatientClinicalSafetyProfile } from "../safetyMath";
@@ -32,11 +34,16 @@ export async function savePatientCardModal({
 		if (onSavePatient) {
 			await onSavePatient(patientData, safetyProfile);
 		} else {
-			const targetId = patientData.id || (isDemoShowcaseMode() ? DEMO_SHOWCASE_MODAL_PATIENT.id || "" : "");
+			const activeOrgScope = resolveActiveOfflineOrgScope();
+			const isDemoOrgAllowed =
+				isDemoShowcaseMode() &&
+				(activeOrgScope === UNSCOPED_OFFLINE_ORG_SCOPE ||
+					isDemoOrganizationId(activeOrgScope));
+			const targetId = patientData.id || (isDemoOrgAllowed ? DEMO_SHOWCASE_MODAL_PATIENT.id || "" : "");
 			if (!targetId) {
 				throw new Error("Идентификатор пациента не найден. Сохранение невозможно.");
 			}
-			const demoId = isDemoShowcaseMode() ? (DEMO_SHOWCASE_MODAL_PATIENT.id || "") : "";
+			const demoId = isDemoOrgAllowed ? (DEMO_SHOWCASE_MODAL_PATIENT.id || "") : "";
 			await persistPatientCardModalToApi(patientData, safetyProfile, demoId);
 		}
 		setIsDirty(false);

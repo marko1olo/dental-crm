@@ -6,6 +6,7 @@
  * POST /api/workspace/preset/:name   — apply a named preset + seed demo data
  */
 
+import { isDemoOrganizationId } from "@dental/shared";
 import { asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, runDetachedInTenantCtx, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
@@ -83,7 +84,7 @@ export async function seedDemoDataForPreset(
 			}
 		}
 
-		if (!isDemoShowcaseMode()) {
+		if (!isDemoShowcaseMode() || !isDemoOrganizationId(organizationId)) {
 			return;
 		}
 

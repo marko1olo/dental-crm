@@ -24,7 +24,9 @@ import {
 	ShieldCheck,
 	UserCheck,
 } from "lucide-react";
+import { isDemoOrganizationId } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../services/offline/storage/constants";
 import {
 	fetchRebookingConversionApi,
 	recordRebookingConversionApi,
@@ -139,7 +141,11 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				module: "RebookingConversionPanel",
 				error: err instanceof Error ? err.message : String(err),
 			});
-			if (isDemoShowcaseMode()) {
+			const activeOrgScope = resolveActiveOfflineOrgScope();
+			const isDemoOrgAllowed =
+				activeOrgScope === UNSCOPED_OFFLINE_ORG_SCOPE ||
+				isDemoOrganizationId(activeOrgScope);
+			if (isDemoShowcaseMode() && isDemoOrgAllowed) {
 				applyFallbackData();
 			} else {
 				setSummary(null);

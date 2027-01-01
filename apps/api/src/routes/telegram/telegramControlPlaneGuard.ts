@@ -1,10 +1,11 @@
-import { isValidUuid } from "@dental/shared";
+import { isDemoOrganizationId, isValidUuid } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema/auth.js";
 import { safeLogError } from "../../observability/logger.js";
 import {
+	isDevelopmentDemoClinicToken,
 	isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode,
 	unguardedBypassAllowed,
 } from "../../security/bypass.js";
@@ -34,15 +35,14 @@ export async function requireTelegramControlPlaneAccess(
 ) {
 	const clinicHeader = request.headers["x-dente-clinic-token"];
 	const clinicToken = Array.isArray(clinicHeader) ? clinicHeader[0] : clinicHeader;
+	const identity = getRequestIdentity(request);
 	if (
 		isDemoShowcaseMode() &&
-		typeof clinicToken === "string" &&
-		(clinicToken.startsWith("demo-showcase-") || clinicToken.startsWith("demo-token-"))
+		isDemoOrganizationId(identity.organizationId) &&
+		isDevelopmentDemoClinicToken(clinicToken)
 	) {
 		return;
 	}
-
-	const identity = getRequestIdentity(request);
 	const isMutation =
 		request.method.toUpperCase() !== "GET" &&
 		request.method.toUpperCase() !== "HEAD";

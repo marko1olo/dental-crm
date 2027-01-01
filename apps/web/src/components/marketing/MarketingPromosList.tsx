@@ -71,16 +71,18 @@ export const MarketingPromosList: React.FC<MarketingPromosListProps> = ({
 					]}
 				/>
 
-				<DenteButton
-					variant="secondary"
-					size="sm"
-					onClick={onOpenNewPromoModal}
-					title="Создать новую промо-акцию клиники"
-					data-testid="btn-new-promo"
-					leftIcon={<Plus className="w-3.5 h-3.5" />}
-				>
-					Новая
-				</DenteButton>
+				{promos.length > 0 && (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onOpenNewPromoModal}
+						title="Создать новую промо-акцию клиники"
+						data-testid="btn-new-promo"
+						leftIcon={<Plus className="w-3.5 h-3.5" />}
+					>
+						Новая
+					</DenteButton>
+				)}
 			</div>
 
 			<div className="flex items-center gap-1.5 w-full min-w-0">
@@ -126,7 +128,7 @@ export const MarketingPromosList: React.FC<MarketingPromosListProps> = ({
 							searchQuery
 								? "Акции по запросу не найдены"
 								: promos.length === 0
-									? "Акции клиники пока не созданы"
+									? "Добавьте первую акцию для запуска кампании"
 									: activeTab === "active"
 										? "Нет активных акций"
 										: "Архив акций пуст"

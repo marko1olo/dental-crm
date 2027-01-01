@@ -1,4 +1,5 @@
 import {
+	isDemoOrganizationId,
 	todayDateKeyInTimeZone,
 	tomorrowDateKeyInTimeZone,
 } from "@dental/shared";
@@ -118,7 +119,7 @@ export async function buildDoctorMorningDigest(params: {
 		crmBaseUrl,
 		isTomorrow: Boolean(params.isTomorrow),
 		dbUnavailable,
-		demoShowcase: isDemoShowcaseMode(),
+		demoShowcase: isDemoShowcaseMode() && isDemoOrganizationId(params.organizationId),
 	});
 }
 
@@ -185,7 +186,7 @@ export async function buildExecutiveEveningReport(params: {
 		targetDate,
 		crmBaseUrl,
 		dbUnavailable,
-		demoShowcase: isDemoShowcaseMode(),
+		demoShowcase: isDemoShowcaseMode() && isDemoOrganizationId(params.organizationId),
 	});
 }
 
@@ -229,7 +230,7 @@ export async function buildLowInventoryAlert(params: {
 				},
 				"[buildLowInventoryAlert] Failed to load inventory shortages from database",
 			);
-			if (isDemoShowcaseMode()) {
+			if (isDemoShowcaseMode() && isDemoOrganizationId(params.organizationId)) {
 				shortageItems = [...DEMO_INVENTORY_SHORTAGES];
 			}
 		}

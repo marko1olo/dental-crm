@@ -27,25 +27,31 @@ const mockAppLogicValue: any = {
 };
 
 describe("Marketing 2-Column Balanced Dashboard (Mandates 8c, 8e, 8n)", () => {
-	it("1. Renders MarketingView with 2-column balanced grid container and tabs", () => {
-		const child = createElement(MarketingView, {
-			clinicName: "Стоматология ДЕНТЕ Премиум",
-			clinicPhone: "+7 (495) 123-45-67",
-		});
-		const html = renderToStaticMarkup(
-			createElement(AppLogicProvider, { value: mockAppLogicValue, children: child }),
-		);
+	it("1. Renders MarketingView with 2-column balanced grid container and tabs", async () => {
+		const { setRuntimeDemoMode } = await import("../lib/demoMode.js");
+		setRuntimeDemoMode(true);
+		try {
+			const child = createElement(MarketingView, {
+				clinicName: "Стоматология ДЕНТЕ Премиум",
+				clinicPhone: "+7 (495) 123-45-67",
+			});
+			const html = renderToStaticMarkup(
+				createElement(AppLogicProvider, { value: mockAppLogicValue, children: child }),
+			);
 
-		// Container checks
-		assert.ok(html.includes("data-testid=\"marketing-view\""), "must have marketing-view testid");
-		assert.ok(html.includes("data-testid=\"marketing-two-col-dashboard\""), "must render 2-column dashboard");
-		assert.ok(html.includes("Акции и реклама клиники"), "must have primary header");
-		assert.ok(html.includes("активен"), "must have status pill");
+			// Container checks
+			assert.ok(html.includes("data-testid=\"marketing-view\""), "must have marketing-view testid");
+			assert.ok(html.includes("data-testid=\"marketing-two-col-dashboard\""), "must render 2-column dashboard");
+			assert.ok(html.includes("Акции и реклама клиники"), "must have primary header");
+			assert.ok(html.includes("Активна в клинике"), "must have status pill");
 
-		// Tab navigations
-		assert.ok(html.includes("data-testid=\"tab-nav-promos\""), "must have promos tab");
-		assert.ok(html.includes("data-testid=\"tab-nav-recalls\""), "must have recalls tab");
-		assert.ok(html.includes("data-testid=\"tab-nav-romi\""), "must have romi tab");
+			// Tab navigations
+			assert.ok(html.includes("data-testid=\"tab-nav-promos\""), "must have promos tab");
+			assert.ok(html.includes("data-testid=\"tab-nav-recalls\""), "must have recalls tab");
+			assert.ok(html.includes("data-testid=\"tab-nav-romi\""), "must have romi tab");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("2. Left Column (MarketingPromosList) renders promotional offers and segmented controls", () => {
@@ -160,6 +166,8 @@ describe("Marketing 2-Column Balanced Dashboard (Mandates 8c, 8e, 8n)", () => {
 			"Must render honest EmptyState in production mode",
 		);
 		assert.ok(prodHtml.includes("data-testid=\"btn-empty-new-promo\""), "Must offer CTA button to launch first promo");
+		assert.ok(!prodHtml.includes("data-testid=\"btn-new-promo\""), "Must NOT render duplicate 'Новая' button when promos list is empty");
+		assert.ok(prodHtml.includes("aria-label=\"Маркетинг и возврат пациентов\""), "Must use clean aria-label without slash");
 		assert.ok(!prodHtml.includes("497000"), "Must NOT leak synthetic 497 000 ₽ revenue in production");
 		assert.ok(!prodHtml.includes("HYGIENE3500"), "Must NOT render fake HYGIENE3500 promo in production");
 

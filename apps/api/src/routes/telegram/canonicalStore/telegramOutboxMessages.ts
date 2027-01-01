@@ -1,6 +1,7 @@
 import {
 	denteTelegramMessagePreviewSchema,
 	denteTelegramOutboxResponseSchema,
+	isDemoOrganizationId,
 	parseStrictInteger,
 	type CommunicationTask,
 	type DenteTelegramBotSettings,
@@ -21,6 +22,7 @@ import {
 } from "../../../money/patientDebt.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { repairMojibakeText } from "../../../text/repairMojibake.js";
+import { isDemoShowcaseMode } from "../../../security/bypass.js";
 import {
 	denteTelegramPortalUrlForTemplate,
 	denteTelegramVisualCardUrlForTemplate,
@@ -177,8 +179,12 @@ export function renderDenteTelegramMessagePreview(
 	settings: DenteTelegramBotSettings = denteTelegramBotSettings,
 	state: DomainState = inMemoryDomainState,
 ): DenteTelegramMessagePreview {
+	const demoFallbackClinicName =
+		isDemoShowcaseMode() && isDemoOrganizationId(settings.organizationId)
+			? defaultClinicProfile.clinicName
+			: "";
 	const clinicName = repairMojibakeText(
-		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName || "",
+		state.clinicProfile?.clinicName || demoFallbackClinicName || "",
 	).trim();
 	const text = clinicName ? `Оповещение клиники ${clinicName}.` : "Оповещение клиники.";
 
@@ -251,8 +257,12 @@ function buildDenteTelegramPaymentReminderItems(
 ): DenteTelegramOutboxItem[] {
 	const runtime = resolveDenteTelegramOutboxRuntimeScope(runtimeScope);
 	const organizationScope = runtime.settings.organizationId;
+	const demoFallbackClinicName =
+		isDemoShowcaseMode() && isDemoOrganizationId(organizationScope)
+			? defaultClinicProfile.clinicName
+			: "";
 	const clinicName = repairMojibakeText(
-		state.clinicProfile?.clinicName || defaultClinicProfile.clinicName || "нашей клиники",
+		state.clinicProfile?.clinicName || demoFallbackClinicName || "нашей клиники",
 	);
 	const portalUrl = denteTelegramPortalUrlForTemplate(
 		"payment_reminder_notice",

@@ -13,6 +13,7 @@
 import {
 	CANONICAL_SURGICAL_OPERATION_NORMS,
 	createSurgicalProtocolSchema,
+	isDemoOrganizationId,
 	surgicalQuickDeductSchema,
 	evaluateWarehouseOverdraft,
 	kopecksToRubles,
@@ -199,7 +200,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 			// (2) явный overridePriceKopecks от врача (вкл. 0n для гарантийного приёма/осмотра),
 			// (3) в замкнутом демо-режиме — справочные цены из @dental/shared;
 			// (4) в бою без прайса и без явного ввода — сохраняем клинический протокол БЕЗ фейкового счёта!
-			const isDemo = isDemoShowcaseMode();
+			const isDemo = isDemoShowcaseMode() && isDemoOrganizationId(orgId);
 			const candidateServices: Array<{
 				code: string;
 				nameRu: string;

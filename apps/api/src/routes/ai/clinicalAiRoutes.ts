@@ -7,7 +7,6 @@
 import { safeLogError } from "../../observability/logger.js";
 import {
 	treatmentPlanPayloadSchema,
-	treatmentPlanValidateAndCommentRequestSchema,
 	visitFlowRequestSchema,
 	visitNoteDraftRequestSchema,
 	visitNoteDraftSchema,
@@ -26,7 +25,6 @@ import { parseDictationLocally } from "../../ai/dictationParser/parserEngine.js"
 import type { SmartAction } from "../../ai/dictationParser/types.js";
 import { personalizePostVisitRecommendations } from "../../ai/postVisitPersonalize.js";
 import { personalizeTreatmentPlan } from "../../ai/treatmentPlanPersonalize.js";
-import { validateAndCommentTreatmentPlan } from "../../ai/treatmentPlanValidatorAndCommenter.js";
 import { buildVisitDraftFromTranscript } from "../../ai/visitDraft.js";
 import { runVisitFlow } from "../../ai/visitFlowOrchestrator.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
@@ -415,39 +413,6 @@ export async function registerClinicalAiRoutes(
 				return reply.status(500).send({
 					error: "InternalServerError",
 					message: "Ошибка при персонализации плана лечения.",
-				});
-			}
-		},
-	});
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/ai/treatment-plan-validate-and-comment",
-		permission: "clinical.read",
-		bodySchema: treatmentPlanValidateAndCommentRequestSchema,
-		validationErrorCode: "TreatmentPlanValidationError",
-		validationErrorMessage:
-			"Некорректный формат плана лечения для клинической валидации и ИИ-комментария.",
-		handler: async ({ principal, organizationId, body, request, reply }) => {
-			try {
-				const knownPiiNames = body.patientContext?.patientName
-					? [body.patientContext.patientName]
-					: undefined;
-				const result = await runWithAiPrivacyContext(
-					{
-						...(organizationId ? { organizationId } : {}),
-						...(principal?.userId ? { userId: principal.userId } : {}),
-						feature: "treatment_plan_commentary",
-						knownPiiNames,
-					},
-					() => validateAndCommentTreatmentPlan(body),
-				);
-				return reply.send(result);
-			} catch (error: unknown) {
-				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-				return reply.status(500).send({
-					error: "InternalServerError",
-					message: "Ошибка при валидации и ИИ-комментировании плана лечения.",
 				});
 			}
 		},

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../components/GlobalToast";
+import { buildCornerstoneWadoImageId } from "../../components/radiology/dicomLoader/realDicomWebClient";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type { ImagingStudy } from "./imagingViewTypes";
@@ -94,8 +95,7 @@ export function useImagingDicomweb({
 			for (const item of metaJson) {
 				const sopUid = readDicomTagFirstString(item, "00080018");
 				if (sopUid) {
-					const wadoUrl = `${apiBase}/api/dicomweb/studies/${encodeURIComponent(studyUid)}/series/${encodeURIComponent(seriesUid)}/instances/${encodeURIComponent(sopUid)}`;
-					wadoImageIds.push(`wadouri:${wadoUrl}`);
+					wadoImageIds.push(buildCornerstoneWadoImageId(studyUid, seriesUid, sopUid, apiBase));
 				}
 			}
 			if (wadoImageIds.length === 0) throw new Error("Не удалось сформировать адреса WADO-RS для кадров серии.");

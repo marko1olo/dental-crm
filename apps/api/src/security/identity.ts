@@ -327,8 +327,22 @@ function hasTrustedBypassForSessionCheck(request: FastifyRequest): boolean {
 
 type StaffSessionRecordStatus = "none" | "active" | "revoked" | "expired";
 
+export type StaffSessionFailureReason =
+	| "missing_organization"
+	| "missing_user"
+	| "inactive_user"
+	| "revoked"
+	| "expired"
+	| "superseded"
+	| "invalid_scope";
+
+export type StaffSessionCheckResult =
+	| { readonly active: true }
+	| { readonly active: false; readonly reason: StaffSessionFailureReason };
+
 interface CachedStaffSessionState {
 	found: boolean;
+	organizationExists: boolean | null;
 	currentSessionId: string | null;
 	isActive: boolean;
 	sessionRecordStatus: StaffSessionRecordStatus;
@@ -426,7 +440,7 @@ async function fetchStaffSessionState(
 
 	const { withTenantReadCtx } = await import("../db/rls.js");
 	const { withCrossTenantInfra } = await import("./publicTokenResolver.js");
-	const { staffSessions, users } = await import("../db/schema.js");
+	const { organizations, staffSessions, users } = await import("../db/schema.js");
 	const { and, desc, eq, or } = await import("drizzle-orm");
 
 	const resolveInTx = async (tx: import("../db/rls.js").TenantDb): Promise<CachedStaffSessionState> => {
@@ -442,6 +456,16 @@ async function fetchStaffSessionState(
 					: eq(users.id, userId),
 			)
 			.limit(1);
+
+		let organizationExists: boolean | null = null;
+		if (!user && organizationId && hasValidUuidOrg) {
+			const [orgRow] = await tx
+				.select({ id: organizations.id })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+			organizationExists = Boolean(orgRow);
+		}
 
 		let sessionRecordStatus: StaffSessionRecordStatus = "none";
 		if (user && (tokenHash || sessionId)) {
@@ -480,6 +504,7 @@ async function fetchStaffSessionState(
 
 		return {
 			found: Boolean(user),
+			organizationExists,
 			currentSessionId: user?.currentSessionId ?? null,
 			isActive: user?.isActive ?? false,
 			sessionRecordStatus,
@@ -495,22 +520,34 @@ async function fetchStaffSessionState(
 	return state;
 }
 
-function sendInvalidSession(reply: FastifyReply): false {
+const INVALID_SESSION_MESSAGES: Readonly<Record<StaffSessionFailureReason, string>> = {
+	missing_organization: "Клиника не найдена. Войдите в рабочий кабинет заново.",
+	missing_user: "Сотрудник не найден в этой клинике. Войдите заново.",
+	inactive_user: "Учётная запись сотрудника отключена. Обратитесь к руководителю клиники.",
+	revoked: "Сессия завершена. Войдите заново.",
+	expired: "Срок действия сессии истёк. Войдите заново.",
+	invalid_scope: "Сессия не привязана к действующей клинике. Войдите заново.",
+	superseded: "Выполнен вход с другого устройства. Текущая сессия завершена.",
+};
+
+function sendInvalidSession(
+	reply: FastifyReply,
+	reason: StaffSessionFailureReason = "superseded",
+): false {
 	reply.code(401).send({
 		error: "invalid_session",
-		message:
-			"Выполнен вход с другого устройства. Текущая сессия завершена.",
+		message: INVALID_SESSION_MESSAGES[reason],
 	});
 	return false;
 }
 
-export async function isStaffSessionActive(
+export async function checkStaffSessionStatus(
 	request: FastifyRequest,
 	organizationId: string | null,
 	userId: string,
 	sessionId: string | null,
 	rawStaffTokenOverride?: string | null,
-): Promise<boolean> {
+): Promise<StaffSessionCheckResult> {
 	const hasValidUuidUser = UUID_FORMAT_RE.test(userId);
 	const hasValidUuidOrg = organizationId
 		? UUID_FORMAT_RE.test(organizationId)
@@ -522,7 +559,7 @@ export async function isStaffSessionActive(
 
 	if (sessionId) {
 		if (!hasValidUuidUser || (organizationId && !hasValidUuidOrg)) {
-			return false;
+			return { active: false, reason: "invalid_scope" };
 		}
 		const state = await fetchStaffSessionState(
 			organizationId,
@@ -531,29 +568,36 @@ export async function isStaffSessionActive(
 			sessionId,
 			tokenHash,
 		);
-		if (
-			!state.found ||
-			!state.isActive ||
-			state.sessionRecordStatus === "revoked" ||
-			state.sessionRecordStatus === "expired"
-		) {
-			return false;
+		if (!state.found) {
+			return {
+				active: false,
+				reason: state.organizationExists === false ? "missing_organization" : "missing_user",
+			};
+		}
+		if (!state.isActive) {
+			return { active: false, reason: "inactive_user" };
+		}
+		if (state.sessionRecordStatus === "revoked") {
+			return { active: false, reason: "revoked" };
+		}
+		if (state.sessionRecordStatus === "expired") {
+			return { active: false, reason: "expired" };
 		}
 		// 08W-B Multi-Device SSOT: if a live (non-revoked, non-expired) row exists in
 		// `staff_sessions`, allow concurrent devices (PC + phone/tablet) without requiring
 		// single-slot `users.currentSessionId === sessionId`.
 		if (state.sessionRecordStatus === "active") {
-			return true;
+			return { active: true };
 		}
 		// Legacy / fixture fallback when no `staff_sessions` row exists for this token:
 		if (!state.currentSessionId || state.currentSessionId !== sessionId) {
-			return false;
+			return { active: false, reason: "superseded" };
 		}
-		return true;
+		return { active: true };
 	}
 
 	if (hasTrustedBypassForSessionCheck(request) || !hasValidUuidUser) {
-		return true;
+		return { active: true };
 	}
 
 	const state = await fetchStaffSessionState(
@@ -563,16 +607,42 @@ export async function isStaffSessionActive(
 		null,
 		tokenHash,
 	);
-	if (
-		state.sessionRecordStatus === "revoked" ||
-		state.sessionRecordStatus === "expired" ||
-		!state.found ||
-		!state.isActive ||
-		Boolean(state.currentSessionId)
-	) {
-		return false;
+	if (state.sessionRecordStatus === "revoked") {
+		return { active: false, reason: "revoked" };
 	}
-	return true;
+	if (state.sessionRecordStatus === "expired") {
+		return { active: false, reason: "expired" };
+	}
+	if (!state.found) {
+		return {
+			active: false,
+			reason: state.organizationExists === false ? "missing_organization" : "missing_user",
+		};
+	}
+	if (!state.isActive) {
+		return { active: false, reason: "inactive_user" };
+	}
+	if (Boolean(state.currentSessionId)) {
+		return { active: false, reason: "superseded" };
+	}
+	return { active: true };
+}
+
+export async function isStaffSessionActive(
+	request: FastifyRequest,
+	organizationId: string | null,
+	userId: string,
+	sessionId: string | null,
+	rawStaffTokenOverride?: string | null,
+): Promise<boolean> {
+	const status = await checkStaffSessionStatus(
+		request,
+		organizationId,
+		userId,
+		sessionId,
+		rawStaffTokenOverride,
+	);
+	return status.active;
 }
 
 /**
@@ -588,14 +658,14 @@ export async function verifyActiveStaffSession(
 	userId: string,
 	sessionId: string | null,
 ): Promise<boolean> {
-	const active = await isStaffSessionActive(
+	const status = await checkStaffSessionStatus(
 		request,
 		organizationId,
 		userId,
 		sessionId,
 	);
-	if (!active) {
-		return sendInvalidSession(reply);
+	if (!status.active) {
+		return sendInvalidSession(reply, status.reason);
 	}
 	return true;
 }

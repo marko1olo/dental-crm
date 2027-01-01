@@ -132,7 +132,7 @@ export async function buildVolumeFromDicomweb(
 			if (taskIndex >= total) return;
 			const entry = validEntries[taskIndex];
 			if (!entry) continue;
-			const frameUrl = `${apiBase}/api/dicomweb/studies/${encodeURIComponent(studyUid)}/series/${encodeURIComponent(seriesUid)}/instances/${encodeURIComponent(entry.sopUid)}`;
+			const frameUrl = buildDicomwebWadoUrl(studyUid, seriesUid, entry.sopUid, options?.baseUrl);
 			try {
 				const cached = options?.etagCache ? await options.etagCache.get(frameUrl) : null;
 				const requestHeaders: Record<string, string> = { Accept: "application/dicom", ...headers };

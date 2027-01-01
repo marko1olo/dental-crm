@@ -24,7 +24,7 @@ import {
 	readPatientRouteParam,
 	sendPatientNotFound,
 } from "./helpers.js";
-import { dsdAnalysisDataSchema, isValidUuid } from "@dental/shared";
+import { dsdAnalysisDataSchema, isDemoOrganizationId, isValidUuid } from "@dental/shared";
 
 const nonBlobString = z.string().refine((val) => !val.startsWith("blob:"), {
 	message: "Временный blob: URL не может быть сохранен в базу данных",
@@ -83,7 +83,9 @@ function ensureClinicalPhotoAccess(
 	permission: string,
 ): boolean {
 	const staffRole =
-		principal?.authMode === "staff_token" ? principal.role : null;
+		principal?.authMode === "staff_token" || principal?.authMode === "demo_showcase"
+			? principal.role
+			: null;
 	const reqIdentity = getRequestIdentity(request);
 	const evalAccess = evaluateClinicalAccess(staffRole, {
 		clinicalRole: principal?.clinicalRole ?? null,
@@ -126,10 +128,10 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		if (!patientId || patientId.trim() !== patientId || !isValidUuid(patientId)) {
 			if (
 				isDemoShowcaseMode() &&
+				isDemoOrganizationId(orgId) &&
 				(patientId === "chairside" ||
 					patientId === "chairside-unassigned" ||
-					patientId === "test" ||
-					orgId.startsWith("demo-"))
+					patientId === "test")
 			) {
 				return reply.send({
 					success: true,

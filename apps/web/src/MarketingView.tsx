@@ -108,7 +108,7 @@ export function MarketingView({
 	return (
 		<section
 			className="marketing-zone px-3 pt-1 pb-20 sm:px-4 sm:py-2 bg-[var(--paper)] text-[var(--ink)] overflow-x-clip max-w-full"
-			id="marketing" aria-label="Маркетинг/Возврат пациентов" data-testid="marketing-view"
+			id="marketing" aria-label="Маркетинг и возврат пациентов" data-testid="marketing-view"
 		>
 			<MarketingViewHeader
 				activeTab={activeTab}

@@ -125,6 +125,7 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 				inn: "7701234560",
 				kpp: "770101001",
 				ogrn: "1157746123457",
+				clinicMode: "solo_doctor",
 				workspaceFeatureFlags: {
 					n3HealthVipnetConfig: {
 						authGuid: "11111111-2222-3333-4444-555555555555",
@@ -142,6 +143,7 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 			}).onConflictDoUpdate({
 				target: schema.organizations.id,
 				set: {
+					clinicMode: "solo_doctor",
 					workspaceFeatureFlags: {
 						n3HealthVipnetConfig: {
 							authGuid: "11111111-2222-3333-4444-555555555555",
@@ -281,6 +283,7 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 				inn: "7709998877",
 				kpp: "770901001",
 				ogrn: "1157746999887",
+				clinicMode: "solo_doctor",
 			}).onConflictDoNothing();
 
 			await tx.insert(schema.users).values({
