@@ -28,7 +28,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { fetchDoctorPayrollDataset } from "../doctorPayrollDbQueries.js";
+import { fetchDoctorPayrollDatasetBatch } from "../payrollModules/payrollDatasetBatchQuery.js";
 import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
@@ -358,17 +358,28 @@ export async function calculateDoctorProfitability(
 			const fromStr = formatDateKeyInTimeZone(fromDate, tz);
 			const toStr = formatDateKeyInTimeZone(toDate, tz);
 
+			const batch = await fetchDoctorPayrollDatasetBatch({
+				orgId,
+				doctorIds: missingDocIds,
+				fromStr,
+				toStr,
+				fromDate,
+				toDate,
+				tx,
+			});
+
 			for (const docId of missingDocIds) {
 				try {
-					const dataset = await fetchDoctorPayrollDataset({
-						orgId,
-						resolvedDocId: docId,
-						fromStr,
-						toStr,
-						fromDate,
-						toDate,
-						tx,
-					});
+					const dataset = batch.byDoctor.get(docId) ?? {
+						shiftsCount: 0,
+						orders: [],
+						completedServices: [],
+						refundDeductions: [],
+						unallocatedLabKop: 0,
+						priorDebtCarryOverKop: 0,
+						pendingClawbackKop: 0,
+						cumulativeYtdGrossKop: 0,
+					};
 
 					const commissionRate = commMap.get(docId) ?? 0;
 					if (!commMap.has(docId)) {

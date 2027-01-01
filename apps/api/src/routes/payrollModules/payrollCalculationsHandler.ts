@@ -5,7 +5,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
-import { calculateDoctorPeriodPayroll, safeParseKopecks } from "@dental/shared";
+import { calculateDoctorPeriodPayroll, formatShortEntityCode, safeParseKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
@@ -19,6 +19,11 @@ import {
 	type ClosedPayrollPeriodDto,
 	type PayrollOrderDto,
 } from "../doctorPayrollDbQueries.js";
+import {
+	buildDoctorCommissionContextFromRows,
+	fetchDoctorPayrollDatasetBatch,
+	PayrollDatasetTooLargeError,
+} from "./payrollDatasetBatchQuery.js";
 import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
@@ -184,18 +189,46 @@ export async function getPayrollCalculationsHandler(
 
 			const doctorSummaries: Record<string, { payoutStatus: "paid_rko" | "accrued"; [key: string]: unknown }> = {};
 
-			for (const doc of activeDoctors) {
-				const rawOverridePct =
-					q.commissionPercent !== undefined
-						? Number(q.commissionPercent)
-						: q.percent !== undefined
-							? Number(q.percent)
-							: undefined;
-				const overridePct =
-					rawOverridePct !== undefined && !Number.isNaN(rawOverridePct)
-						? rawOverridePct
+			const rawOverridePct =
+				q.commissionPercent !== undefined
+					? Number(q.commissionPercent)
+					: q.percent !== undefined
+						? Number(q.percent)
 						: undefined;
-				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, overridePct);
+			const overridePct =
+				rawOverridePct !== undefined && !Number.isNaN(rawOverridePct)
+					? rawOverridePct
+					: undefined;
+			const doctorIds = activeDoctors.map((doc) => doc.id);
+			const batch = await fetchDoctorPayrollDatasetBatch({
+				orgId,
+				doctorIds,
+				fromStr,
+				toStr,
+				fromDate,
+				toDate,
+				tx,
+			});
+			const allStatementsRes = activeDoctors.length > 0
+				? await fetchClosedPayrollStatements(orgId, "all", "", tx)
+				: { closedPeriods: [] as ClosedPayrollPeriodDto[], statements: [] };
+			const statementsByDoctor = new Map<string, typeof allStatementsRes.statements>();
+			for (const stmt of allStatementsRes.statements) {
+				const list = statementsByDoctor.get(stmt.doctorId);
+				if (list) {
+					list.push(stmt);
+				} else {
+					statementsByDoctor.set(stmt.doctorId, [stmt]);
+				}
+			}
+
+			for (const doc of activeDoctors) {
+				const commCtx = buildDoctorCommissionContextFromRows({
+					commissionRows: batch.commissionRows,
+					pricelistRows: batch.pricelistRules,
+					resolvedDocId: doc.id,
+					...(overridePct !== undefined ? { overrideBasePercent: overridePct } : {}),
+				});
 				const {
 					shiftsCount,
 					orders,
@@ -205,15 +238,16 @@ export async function getPayrollCalculationsHandler(
 					priorDebtCarryOverKop,
 					pendingClawbackKop,
 					cumulativeYtdGrossKop,
-				} = await fetchDoctorPayrollDataset({
-					orgId,
-					resolvedDocId: doc.id,
-					fromStr,
-					toStr,
-					fromDate,
-					toDate,
-					tx,
-				});
+				} = batch.byDoctor.get(doc.id) ?? {
+					shiftsCount: 0,
+					orders: [],
+					completedServices: [],
+					refundDeductions: [],
+					unallocatedLabKop: 0,
+					priorDebtCarryOverKop: 0,
+					pendingClawbackKop: 0,
+					cumulativeYtdGrossKop: 0,
+				};
 
 				const enrichedServices = completedServices.map((cs) => ({
 					...cs,
@@ -252,7 +286,22 @@ export async function getPayrollCalculationsHandler(
 					cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 				});
 
-				const { closedPeriods, statements } = await fetchClosedPayrollStatements(orgId, doc.id, doc.name, tx);
+				const docStatements = statementsByDoctor.get(doc.id) ?? [];
+				const closedPeriods: ClosedPayrollPeriodDto[] = docStatements.map((s) => ({
+					id: s.id,
+					doctorId: s.doctorId,
+					periodLabelRu: s.period,
+					dateClosedIso: formatDateIsoInTimeZone(s.createdAt, clinicTimeZone),
+					doctorName: doc.name,
+					rkoReceiptNumber: s.rkoNumber || `РКО-${formatShortEntityCode(s.id, 8)}`,
+					grossKopecks: Number(s.grossRevenueKopecks ?? 0),
+					labCostKopecks: Number(s.labCostKopecks ?? 0),
+					materialCostKopecks: Number(s.materialsCostKopecks ?? 0),
+					netBaseKopecks: Number(s.netBaseRevenueKopecks ?? 0),
+					payoutKopecks: Number(s.netPayoutKopecks ?? 0),
+					isPaidRko: Boolean(s.paidAt),
+				}));
+				const statements = docStatements;
 				allClosedPeriods.push(...closedPeriods);
 				allOrders.push(...orders);
 
@@ -348,9 +397,22 @@ export async function getPayrollCalculationsHandler(
 				closedPeriods: allClosedPeriods,
 			};
 		};
-		const consolidated = externalTx
-			? await runAll(externalTx)
-			: await withTenantReadCtx(orgId, runAll);
+		let consolidated: Awaited<ReturnType<typeof runAll>>;
+		try {
+			consolidated = externalTx
+				? await runAll(externalTx)
+				: await withTenantReadCtx(orgId, runAll);
+		} catch (err) {
+			if (err instanceof PayrollDatasetTooLargeError) {
+				return reply.code(422).send({
+					error: err.code,
+					message: err.message,
+					table: err.tableLabel,
+					limit: err.limit,
+				});
+			}
+			throw err;
+		}
 
 		return reply.send(consolidated);
 	}

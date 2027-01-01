@@ -364,11 +364,20 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 			});
 			assert.equal(badAutoJoinVerify.statusCode, 400);
 
-			// Pair generate without staffUserId (only clinic token) -> /pair/verify issues clinicToken with staffToken === null
-			const pairGen = await app.inject({
+			// Auth Wave 3 (Batch439/453): bare clinicToken without staffToken must be rejected (401)
+			const barePairGen = await app.inject({
 				method: "POST",
 				url: "/api/network/pair/generate",
 				headers: { [CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_A }, TEST_SECRET, 3600) },
+				payload: { role: "doctor" },
+			});
+			assert.equal(barePairGen.statusCode, 401);
+
+			// Authenticated staff pair generate -> /pair/verify issues clinicToken + staffToken bound to caller
+			const pairGen = await app.inject({
+				method: "POST",
+				url: "/api/network/pair/generate",
+				headers: makeHeaders(ORG_A),
 				payload: { role: "doctor" },
 			});
 			assert.equal(pairGen.statusCode, 200);
@@ -382,8 +391,8 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 			assert.equal(pairVerify.statusCode, 200);
 			const verifyBody = pairVerify.json();
 			assert.ok(verifyBody.clinicToken);
-			assert.equal(verifyBody.staffToken, null);
-			assert.equal(verifyBody.user, null);
+			assert.ok(verifyBody.staffToken);
+			assert.equal(verifyBody.user?.id, USER_A);
 
 			// Auto-join per-tenant isolation
 			const svcA = getLanMeshAutoJoinServiceForOrg(ORG_A);

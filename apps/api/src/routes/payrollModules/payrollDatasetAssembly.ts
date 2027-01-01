@@ -6,12 +6,21 @@
  */
 
 import {
+	basisPointsFromPercent,
+	type CashAdvanceAllocationPolicy,
 	type DoctorCompletedServiceItem,
+	type DoctorPayrollStornoLineItem,
 	type DoctorRefundDeductionItem,
+	type IdentSalaryModel,
+	type Kopecks,
 	classifyPaymentFlowRecord,
+	computeEffectiveDoctorBaseAfterRefund,
 	formatShortEntityCode,
 	multiplyKopecksFractional,
+	percentageOfKopecks,
+	resolveIdentItemBasis,
 } from "@dental/shared";
+import { allocateHamiltonBigInt } from "../../lib/moneyBigint.js";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import {
 	buildPayrollServicesAndAllocateLabOrders,
@@ -186,10 +195,14 @@ export function assembleDoctorDataset(params: {
 	} = raw;
 
 	const refundDeductions: DoctorRefundDeductionItem[] = [];
+	const refundVisitIdByPaymentId: Record<string, string> = {};
 	for (const ref of refundedPaymentRows) {
 		const flow = classifyPaymentFlowRecord(ref, "flow");
 		if (flow.kind !== "refund" || flow.absKopecks <= 0n) continue;
 		const refKop = requireSafeKopecksNumber(flow.absKopecks, "payroll.refundDeductionKop");
+		if (ref.visitId) {
+			refundVisitIdByPaymentId[ref.id] = ref.visitId;
+		}
 		refundDeductions.push({
 			serviceId: ref.id,
 			serviceNameRu: "Возврат пациенту по чеку",
@@ -520,5 +533,207 @@ export function assembleDoctorDataset(params: {
 		priorDebtCarryOverKop,
 		pendingClawbackKop,
 		cumulativeYtdGrossKop,
+		refundVisitIdByPaymentId,
+	};
+}
+
+export interface ComputedDoctorOrderBreakdownItem {
+	readonly orderId: string;
+	readonly grossKop: number;
+	readonly netBaseKop: number;
+	readonly earnedKop: number;
+	readonly effectivePaidKop: number;
+	readonly refundedGrossKop: number;
+	readonly stornoCommissionKop: number;
+	readonly commissionPercent: number;
+}
+
+export interface DoctorOrdersBreakdownResult {
+	readonly byOrderId: Map<string, ComputedDoctorOrderBreakdownItem>;
+	readonly unmatchedRefundGrossKop: number;
+	readonly unmatchedStornoCommissionKop: number;
+}
+
+/**
+ * SSOT item-level breakdown for doctor wallet (`doctorMyEarningsHandler`) matching
+ * `calculateDoctorPeriodPayroll` 1:1 (including partial/full refund deductions and stornos).
+ * Allocates each period refund and its exact `stornoCommissionKop` across the matching visit's
+ * orders with BigInt Hamilton rounding so `grossKop`, `netBaseKop`, `effectivePaidKop`, and
+ * `earnedKop` reflect refunds instead of hardcoding `refundKop: 0`.
+ */
+export function buildDoctorOrderEarningsBreakdown(params: {
+	readonly orders: readonly PayrollOrderDto[];
+	readonly stornoItems: readonly DoctorPayrollStornoLineItem[];
+	readonly refundVisitIdByPaymentId?: Readonly<Record<string, string>> | undefined;
+	readonly identSalaryModel: IdentSalaryModel;
+	readonly cashAdvancePolicy: CashAdvanceAllocationPolicy;
+	readonly payoutModel: "percentage" | "chair_rental";
+	readonly resolveCommissionPercent: (
+		category: string,
+		serviceName?: string,
+		serviceCode?: string,
+	) => number;
+}): DoctorOrdersBreakdownResult {
+	const {
+		orders,
+		stornoItems,
+		refundVisitIdByPaymentId,
+		identSalaryModel,
+		cashAdvancePolicy,
+		payoutModel,
+		resolveCommissionPercent,
+	} = params;
+
+	const ordersByVisit = new Map<string, PayrollOrderDto[]>();
+	for (const ord of orders) {
+		if (!ord.visitId) continue;
+		const list = ordersByVisit.get(ord.visitId);
+		if (list) {
+			list.push(ord);
+		} else {
+			ordersByVisit.set(ord.visitId, [ord]);
+		}
+	}
+
+	const allocatedRefundByOrderId = new Map<string, bigint>();
+	const allocatedStornoByOrderId = new Map<string, bigint>();
+	let unmatchedRefundBig = 0n;
+	let unmatchedStornoBig = 0n;
+
+	for (const storno of stornoItems) {
+		const refKop = BigInt(Math.max(0, Math.trunc(storno.refundedGrossKop)));
+		const stornoKop = BigInt(Math.max(0, Math.trunc(storno.stornoCommissionKop)));
+		const visitId = storno.serviceId ? refundVisitIdByPaymentId?.[storno.serviceId] : undefined;
+		const visitOrders = visitId ? ordersByVisit.get(visitId) : undefined;
+		if (!visitOrders || visitOrders.length === 0) {
+			unmatchedRefundBig += refKop;
+			unmatchedStornoBig += stornoKop;
+			continue;
+		}
+
+		const weights = visitOrders.map((ord) => {
+			const remainingPaid =
+				BigInt(Math.max(0, Math.trunc(ord.paidKopecks))) -
+				(allocatedRefundByOrderId.get(ord.id) ?? 0n);
+			return remainingPaid > 0n ? remainingPaid : 0n;
+		});
+		const totalRemainingPaid = weights.reduce((sum, w) => sum + w, 0n);
+		if (totalRemainingPaid <= 0n) {
+			unmatchedRefundBig += refKop;
+			unmatchedStornoBig += stornoKop;
+			continue;
+		}
+
+		const cappedRefKop = refKop <= totalRemainingPaid ? refKop : totalRemainingPaid;
+		const refOverflow = refKop - cappedRefKop;
+		const refParts = allocateHamiltonBigInt(cappedRefKop, weights);
+		const stornoParts = allocateHamiltonBigInt(stornoKop, weights);
+
+		for (let i = 0; i < visitOrders.length; i += 1) {
+			const ord = visitOrders[i];
+			if (!ord) continue;
+			const refPart = refParts[i] ?? 0n;
+			const stornoPart = stornoParts[i] ?? 0n;
+			if (refPart > 0n) {
+				allocatedRefundByOrderId.set(ord.id, (allocatedRefundByOrderId.get(ord.id) ?? 0n) + refPart);
+			}
+			if (stornoPart > 0n) {
+				allocatedStornoByOrderId.set(ord.id, (allocatedStornoByOrderId.get(ord.id) ?? 0n) + stornoPart);
+			}
+		}
+		if (refOverflow > 0n) {
+			unmatchedRefundBig += refOverflow;
+		}
+	}
+
+	const byOrderId = new Map<string, ComputedDoctorOrderBreakdownItem>();
+	for (const ord of orders) {
+		const itemCommPercent = resolveCommissionPercent(ord.category, ord.serviceNameRu, ord.serviceCode);
+		const svcItem: DoctorCompletedServiceItem = {
+			id: ord.id,
+			dateIso: ord.dateIso,
+			patientName: ord.patientName,
+			medicalCardNumber: ord.medicalCardNumber,
+			serviceNameRu: ord.serviceNameRu,
+			category: (ord.category as DoctorCompletedServiceItem["category"]) || "therapy",
+			grossRevenueKop: ord.grossKopecks,
+			...(ord.listPriceKopecks !== undefined ? { listPriceKop: ord.listPriceKopecks } : {}),
+			...(ord.discountKopecks !== undefined ? { discountKop: ord.discountKopecks } : {}),
+			...(ord.salaryPriceKopecks !== undefined ? { salaryPriceKop: ord.salaryPriceKopecks } : {}),
+			labCostKop: ord.labCostKopecks,
+			materialCostKop: ord.materialCostKopecks,
+			isPaid: ord.isPaid54Fz || ord.paidKopecks > 0,
+			paidAmountKop: ord.paidKopecks,
+			actuallyPaidGrossKop: ord.paidKopecks,
+		};
+		const rawPaidKop = Math.max(0, Math.trunc(ord.paidKopecks || 0));
+		const refundedGrossKop = requireSafeKopecksNumber(
+			allocatedRefundByOrderId.get(ord.id) ?? 0n,
+			"payroll.orderRefundedGrossKop",
+		);
+		const stornoCommissionKop = requireSafeKopecksNumber(
+			allocatedStornoByOrderId.get(ord.id) ?? 0n,
+			"payroll.orderStornoCommissionKop",
+		);
+		const basis = resolveIdentItemBasis(svcItem, identSalaryModel, cashAdvancePolicy);
+		if (!basis.shouldInclude) {
+			byOrderId.set(ord.id, {
+				orderId: ord.id,
+				grossKop: ord.grossKopecks,
+				netBaseKop: 0,
+				earnedKop: 0,
+				effectivePaidKop: Math.max(0, rawPaidKop - refundedGrossKop),
+				refundedGrossKop,
+				stornoCommissionKop,
+				commissionPercent: itemCommPercent,
+			});
+			continue;
+		}
+
+		const preRefundGrossKop = computeEffectiveDoctorBaseAfterRefund({
+			item: svcItem,
+			identSalaryModel,
+			cashAdvancePolicy,
+			salaryPriceKop: basis.salaryBaseConfiguredKop,
+			actualPaidKop: basis.actualPaidKop,
+			refundKop: 0,
+		});
+		const preRefundNetBaseKop = ord.category === "retail_hygiene"
+			? preRefundGrossKop
+			: Math.max(0, preRefundGrossKop - ord.labCostKopecks - ord.materialCostKopecks);
+		const preRefundEarnedKop = payoutModel === "chair_rental"
+			? preRefundNetBaseKop
+			: percentageOfKopecks(preRefundNetBaseKop as Kopecks, basisPointsFromPercent(itemCommPercent));
+
+		const effectiveGrossKop = computeEffectiveDoctorBaseAfterRefund({
+			item: svcItem,
+			identSalaryModel,
+			cashAdvancePolicy,
+			salaryPriceKop: basis.salaryBaseConfiguredKop,
+			actualPaidKop: basis.actualPaidKop,
+			refundKop: refundedGrossKop,
+		});
+		const netBaseKop = ord.category === "retail_hygiene"
+			? effectiveGrossKop
+			: Math.max(0, effectiveGrossKop - ord.labCostKopecks - ord.materialCostKopecks);
+		const earnedKop = Math.max(0, preRefundEarnedKop - stornoCommissionKop);
+		const effectivePaidKop = Math.max(0, rawPaidKop - refundedGrossKop);
+
+		byOrderId.set(ord.id, {
+			orderId: ord.id,
+			grossKop: effectiveGrossKop,
+			netBaseKop,
+			earnedKop,
+			effectivePaidKop,
+			refundedGrossKop,
+			stornoCommissionKop,
+			commissionPercent: itemCommPercent,
+		});
+	}
+
+	return {
+		byOrderId,
+		unmatchedRefundGrossKop: requireSafeKopecksNumber(unmatchedRefundBig, "payroll.unmatchedRefundGrossKop"),
+		unmatchedStornoCommissionKop: requireSafeKopecksNumber(unmatchedStornoBig, "payroll.unmatchedStornoCommissionKop"),
 	};
 }

@@ -37,12 +37,14 @@ import {
 } from "@dental/shared";
 import {
 	fetchActiveDoctorProfiles,
-	fetchDoctorPayrollDataset,
 } from "../../../routes/doctorPayrollDbQueries.js";
+import {
+	buildDoctorCommissionContextFromRows,
+	fetchDoctorPayrollDatasetBatch,
+} from "../../../routes/payrollModules/payrollDatasetBatchQuery.js";
 import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
-	resolveDoctorCommissionContext,
 } from "../../../routes/payrollModules/payrollTypesAndQueries.js";
 import {
 	isNotSandboxAppointmentSql,
@@ -404,8 +406,24 @@ export async function doctorPayrollReport(
 		let totalPayoutKopecks = 0;
 		let totalAppointmentsCompleted = 0;
 
+		const batch = activeDoctors.length > 0
+			? await fetchDoctorPayrollDatasetBatch({
+				orgId: scope.organizationId,
+				doctorIds: activeDoctors.map((doc) => doc.id),
+				fromStr,
+				toStr,
+				fromDate: scope.from,
+				toDate: scope.to,
+				tx,
+			})
+			: { byDoctor: new Map(), pricelistRules: [], commissionRows: [] };
+
 		for (const doc of activeDoctors) {
-			const commCtx = await resolveDoctorCommissionContext(tx, scope.organizationId, doc.id);
+			const commCtx = buildDoctorCommissionContextFromRows({
+				commissionRows: batch.commissionRows,
+				pricelistRows: batch.pricelistRules,
+				resolvedDocId: doc.id,
+			});
 			const {
 				shiftsCount,
 				orders,
@@ -415,15 +433,16 @@ export async function doctorPayrollReport(
 				priorDebtCarryOverKop,
 				pendingClawbackKop,
 				cumulativeYtdGrossKop,
-			} = await fetchDoctorPayrollDataset({
-				orgId: scope.organizationId,
-				resolvedDocId: doc.id,
-				fromStr,
-				toStr,
-				fromDate: scope.from,
-				toDate: scope.to,
-				tx,
-			});
+			} = batch.byDoctor.get(doc.id) ?? {
+				shiftsCount: 0,
+				orders: [],
+				completedServices: [],
+				refundDeductions: [],
+				unallocatedLabKop: 0,
+				priorDebtCarryOverKop: 0,
+				pendingClawbackKop: 0,
+				cumulativeYtdGrossKop: 0,
+			};
 
 			const enrichedServices = completedServices.map((cs) => ({
 				...cs,

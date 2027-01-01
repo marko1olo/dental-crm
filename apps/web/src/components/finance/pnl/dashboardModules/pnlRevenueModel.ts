@@ -12,6 +12,7 @@ export type ManagerialPnlReportPayload = ManagerialPnlReport & {
 	readonly grossInflowKopecks?: number | undefined;
 	readonly refundTotalKopecks?: number | undefined;
 	readonly operatingExpensesKopecks?: number | undefined;
+	readonly payrollDegraded?: boolean | undefined;
 };
 
 export interface PnlDepartmentKopecksRow {

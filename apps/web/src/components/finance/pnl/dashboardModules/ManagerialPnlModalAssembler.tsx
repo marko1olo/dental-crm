@@ -10,9 +10,9 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useEffectiveClinicTimezone } from "../../../../lib/effectiveClinicTimezone";
 import { useAppStore } from "../../../../store/appStore";
 import { useSettingsStore } from "../../../../store/settingsStore";
-import { DenteEmptyState } from "../../../ui";
+import { DenteEmptyState, DenteStatusBanner } from "../../../ui";
 import { useManagerialPnl } from "../useManagerialPnl";
-import { canAccessManagerialPnl } from "./pnlRevenueModel";
+import { canAccessManagerialPnl, type ManagerialPnlReportPayload } from "./pnlRevenueModel";
 import { PnlHeader } from "./PnlHeader";
 import { PnlSummaryCards } from "./PnlSummaryCards";
 import { PnlRevenueSection } from "./PnlRevenueSection";
@@ -35,6 +35,18 @@ export interface ManagerialPnlDashboardModalProps {
 	readonly workspaceRole?: string | undefined;
 	readonly clinicMode?: string | undefined;
 }
+
+export const PnlPayrollDegradedBanner: React.FC<{ readonly onRetry: () => void }> = ({ onRetry }) => (
+	<div data-testid="pnl-payroll-degraded-banner" className="mb-3">
+		<DenteStatusBanner
+			tone="warning"
+			message="Не удалось загрузить расходы на оплату труда — прибыль показана без них"
+			detail="Остальные доходы и расходы актуальны. Нажмите «Повторить», чтобы пересчитать."
+			actionLabel="Повторить"
+			onAction={onRetry}
+		/>
+	</div>
+);
 
 export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalProps> = ({
 	isOpen,
@@ -79,8 +91,9 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 		};
 	}, [isOpen, canAccessPnl, journalRefreshKey]);
 
-	const { report, loading, periodPreset, setPeriodPreset, reload: loadPnl, dates } =
+	const { report: rawReport, loading, periodPreset, setPeriodPreset, reload: loadPnl, dates } =
 		useManagerialPnl({ enabled: isOpen && canAccessPnl });
+	const report: ManagerialPnlReportPayload | null = rawReport;
 
 	const restrictedNode = !canAccessPnl ? (
 		<div data-testid="pnl-rbac-restricted">
@@ -118,6 +131,9 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 						restrictedNode
 					) : report ? (
 						<>
+							{report.payrollDegraded === true && (
+								<PnlPayrollDegradedBanner onRetry={() => void loadPnl()} />
+							)}
 							<PnlRevenueSection report={report} />
 							<PnlDirectCostsSection report={report} />
 							<PnlIndirectCostsSection report={report} />
@@ -136,7 +152,10 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 						restrictedNode
 					) : report ? (
 						<>
-							<PnlMobileCards report={report} />
+							{report.payrollDegraded === true && (
+								<PnlPayrollDegradedBanner onRetry={() => void loadPnl()} />
+							)}
+							<PnlMobileCards report={report} onClose={onClose} />
 							<PnlExpensesJournalSection
 								fromDate={dates.from}
 								toDate={dates.to}

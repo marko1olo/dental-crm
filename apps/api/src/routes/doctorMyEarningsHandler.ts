@@ -9,20 +9,16 @@ import { z } from "zod";
 import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import { users } from "../db/schema.js";
 import {
-	basisPointsFromPercent,
 	calculateDoctorPeriodPayroll,
-	computeEffectiveDoctorBaseAfterRefund,
+	calculateProgressiveNdflTax,
 	kopecksToRubles,
-	percentageOfKopecks,
-	resolveIdentItemBasis,
 	type CashAdvanceAllocationPolicy,
-	type DoctorCompletedServiceItem,
 	type IdentSalaryModel,
-	type Kopecks,
 } from "@dental/shared";
 import { requirePayoutAccess } from "./billingRoutes/payoutAccessService.js";
 import { resolveDoctorUserUuid } from "./payrollSettlementDbQueries.js";
 import { fetchDoctorPayrollDataset } from "./doctorPayrollDbQueries.js";
+import { buildDoctorOrderEarningsBreakdown } from "./payrollModules/payrollDatasetAssembly.js";
 import { formatDoctorSpecialtyLabelForCda } from "./egisz/helpers.js";
 import {
 	formatDateIsoInTimeZone,
@@ -190,6 +186,7 @@ export async function handleGetDoctorMyEarnings(
 			priorDebtCarryOverKop,
 			pendingClawbackKop,
 			cumulativeYtdGrossKop,
+			refundVisitIdByPaymentId,
 		},
 	} = externalTx
 		? await loadEarnings(externalTx)
@@ -253,52 +250,34 @@ export async function handleGetDoctorMyEarnings(
 		cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 	});
 
-	function computeOrderIdentItem(
-		ord: (typeof orders)[number],
-		itemCommPercent: number,
-	): { grossKop: number; netBaseKop: number; earnedKop: number; effectivePaidKop: number } {
-		const svcItem: DoctorCompletedServiceItem = {
-			id: ord.id,
-			dateIso: ord.dateIso,
-			patientName: ord.patientName,
-			medicalCardNumber: ord.medicalCardNumber,
-			serviceNameRu: ord.serviceNameRu,
-			category: (ord.category as DoctorCompletedServiceItem["category"]) || "therapy",
-			grossRevenueKop: ord.grossKopecks,
-			...(ord.listPriceKopecks !== undefined ? { listPriceKop: ord.listPriceKopecks } : {}),
-			...(ord.discountKopecks !== undefined ? { discountKop: ord.discountKopecks } : {}),
-			...(ord.salaryPriceKopecks !== undefined ? { salaryPriceKop: ord.salaryPriceKopecks } : {}),
-			labCostKop: ord.labCostKopecks,
-			materialCostKop: ord.materialCostKopecks,
-			isPaid: ord.isPaid54Fz || ord.paidKopecks > 0,
-			paidAmountKop: ord.paidKopecks,
-			actuallyPaidGrossKop: ord.paidKopecks,
-		};
-		const basis = resolveIdentItemBasis(svcItem, identSalaryModel, cashAdvancePolicy);
-		if (!basis.shouldInclude) {
-			return { grossKop: ord.grossKopecks, netBaseKop: 0, earnedKop: 0, effectivePaidKop: Math.max(0, ord.paidKopecks || 0) };
-		}
-		const effectiveGrossKop = computeEffectiveDoctorBaseAfterRefund({
-			item: svcItem,
-			identSalaryModel,
-			cashAdvancePolicy,
-			salaryPriceKop: basis.salaryBaseConfiguredKop,
-			actualPaidKop: basis.actualPaidKop,
-			refundKop: 0,
-		});
-		const netBaseKop = ord.category === "retail_hygiene"
-			? effectiveGrossKop
-			: Math.max(0, effectiveGrossKop - ord.labCostKopecks - ord.materialCostKopecks);
-		const earnedKop = resolvedPayoutModel === "chair_rental"
-			? netBaseKop
-			: percentageOfKopecks(netBaseKop as Kopecks, basisPointsFromPercent(itemCommPercent));
-		return {
-			grossKop: effectiveGrossKop,
-			netBaseKop,
-			earnedKop,
-			effectivePaidKop: Math.max(0, ord.paidKopecks || 0),
-		};
-	}
+	const orderBreakdown = buildDoctorOrderEarningsBreakdown({
+		orders,
+		stornoItems: payrollResult.stornoItems,
+		refundVisitIdByPaymentId,
+		identSalaryModel,
+		cashAdvancePolicy,
+		payoutModel: resolvedPayoutModel,
+		resolveCommissionPercent: resolveServiceCommissionPercent,
+	});
+	const ndflBreakdownByRateKop =
+		payrollResult.taxRegime === "self_employed"
+			? {
+					rate13Kop: 0,
+					rate15Kop: 0,
+					rate18Kop: 0,
+					rate20Kop: 0,
+					rate22Kop: 0,
+				}
+			: (calculateProgressiveNdflTax(
+					payrollResult.grossPayoutBeforeTaxKop,
+					cumulativeYtdGrossKop ?? 0,
+				).ndflBreakdownByRateKop ?? {
+					rate13Kop: payrollResult.ndfl13TaxKop ?? 0,
+					rate15Kop: payrollResult.ndfl15TaxKop ?? 0,
+					rate18Kop: 0,
+					rate20Kop: 0,
+					rate22Kop: 0,
+				});
 
 	// Группировка по реальным назначениям / визитам
 	type ApptAccumulator = {
@@ -380,14 +359,19 @@ export async function handleGetDoctorMyEarnings(
 			apptMap.set(apptKey, appt);
 		}
 
-		const itemCommPercent = resolveServiceCommissionPercent(ord.category, ord.serviceNameRu, ord.serviceCode);
-		const computed = computeOrderIdentItem(ord, itemCommPercent);
+		const computed = orderBreakdown.byOrderId.get(ord.id);
+		if (!computed) continue;
+		const itemCommPercent = computed.commissionPercent;
 		const effectivePaidKop = computed.effectivePaidKop;
 		const netBaseItemKop = computed.netBaseKop;
 		const earnedItemKop = computed.earnedKop;
 
 		appt.totalCount += 1;
-		if (effectivePaidKop > 0) appt.paidCount += 1;
+		if (effectivePaidKop >= ord.grossKopecks && ord.grossKopecks > 0 && computed.refundedGrossKop === 0) {
+			appt.paidCount += 1;
+		} else if (effectivePaidKop > 0) {
+			appt.paidCount += 0.5;
+		}
 		appt.paymentStatus =
 			appt.paidCount === appt.totalCount
 				? "paid"
@@ -460,7 +444,9 @@ export async function handleGetDoctorMyEarnings(
 
 	const catMap = new Map<string, CatAccumulator>();
 	for (const ord of orders) {
-		const itemCommPercent = resolveServiceCommissionPercent(ord.category, ord.serviceNameRu, ord.serviceCode);
+		const computed = orderBreakdown.byOrderId.get(ord.id);
+		if (!computed) continue;
+		const itemCommPercent = computed.commissionPercent;
 		let cat = catMap.get(ord.category);
 		if (!cat) {
 			cat = {
@@ -475,7 +461,6 @@ export async function handleGetDoctorMyEarnings(
 			};
 			catMap.set(ord.category, cat);
 		}
-		const computed = computeOrderIdentItem(ord, itemCommPercent);
 		cat.grossRevenueKop += computed.grossKop;
 		cat.labDeductionsKop += ord.labCostKopecks;
 		cat.netBaseKop += computed.netBaseKop;
@@ -500,10 +485,20 @@ export async function handleGetDoctorMyEarnings(
 	const netBaseRevenueKop = payrollResult.totalNetBaseKop;
 	const totalDoctorEarnedKop = payrollResult.grossPayoutBeforeTaxKop;
 
-	const paidOrders = orders.filter((o) => o.paidKopecks > 0);
-	const unpaidOrders = orders.filter((o) => o.paidKopecks <= 0);
-	const paidAmountKop = paidOrders.reduce((acc, o) => acc + o.paidKopecks, 0);
-	const unpaidAmountKop = unpaidOrders.reduce((acc, o) => acc + Math.max(0, o.grossKopecks - o.paidKopecks), 0);
+	let paidAmountKop = 0;
+	let unpaidAmountKop = 0;
+	let unpaidOrdersCount = 0;
+	for (const o of orders) {
+		const effectivePaid = orderBreakdown.byOrderId.get(o.id)?.effectivePaidKop ?? Math.max(0, o.paidKopecks || 0);
+		if (effectivePaid > 0) {
+			paidAmountKop += effectivePaid;
+		}
+		const remainingKop = Math.max(0, o.grossKopecks - effectivePaid);
+		if (remainingKop > 0) {
+			unpaidAmountKop += remainingKop;
+			unpaidOrdersCount += 1;
+		}
+	}
 
 	const summary = {
 		shiftsCount,
@@ -523,14 +518,20 @@ export async function handleGetDoctorMyEarnings(
 		totalMaterialDeductionsRub: kopecksToRubles(totalMaterialDeductionsKop),
 		totalMaterialDeductionsKop,
 		unallocatedLabKop: unallocatedLabKop ?? 0,
+		totalRefundDeductionsKop: payrollResult.totalRefundDeductionsKop ?? 0,
 		totalRefundClawbackKop: payrollResult.totalRefundClawbackKop ?? 0,
+		unmatchedRefundGrossKop: orderBreakdown.unmatchedRefundGrossKop,
+		unmatchedRefundClawbackKop: orderBreakdown.unmatchedStornoCommissionKop,
 		refundDeductionsCount: refundDeductions.length,
 		pendingClawbackKop: pendingClawbackKop ?? 0,
 		cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 		ndflBase13TaxKop: payrollResult.ndfl13TaxKop ?? 0,
 		ndflProgressiveTaxKop: payrollResult.ndfl15TaxKop ?? 0,
 		ndflTaxKop: payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0,
-		isProgressiveTaxApplied: payrollResult.isProgressiveApplied === true,
+		ndflBreakdownByRateKop,
+		isProgressiveTaxApplied: payrollResult.isProgressiveTaxApplied === true,
+		payoutKopecks: payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop,
+		signedNetBalanceKopecks: payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop),
 		netBaseRevenueRub: kopecksToRubles(netBaseRevenueKop),
 		netBaseRevenueKop,
 		totalDoctorEarnedRub: kopecksToRubles(totalDoctorEarnedKop),
@@ -544,7 +545,7 @@ export async function handleGetDoctorMyEarnings(
 		totalServicesCount: orders.length,
 		paidAmountRub: kopecksToRubles(paidAmountKop),
 		unpaidAmountRub: kopecksToRubles(unpaidAmountKop),
-		paymentReconciliationStatus: (unpaidOrders.length === 0 ? "fully_reconciled" : "pending_cashier") as
+		paymentReconciliationStatus: (unpaidOrdersCount === 0 ? "fully_reconciled" : "pending_cashier") as
 			| "fully_reconciled"
 			| "discrepancy_found"
 			| "pending_cashier",
@@ -585,8 +586,8 @@ export async function handleGetDoctorMyEarnings(
 		const dayKey = ord.dateIso.slice(0, 10);
 		const dayBucket = dailySeriesMap.get(dayKey);
 		if (!dayBucket) continue;
-		const itemCommPercent = resolveServiceCommissionPercent(ord.category, ord.serviceNameRu, ord.serviceCode);
-		const computed = computeOrderIdentItem(ord, itemCommPercent);
+		const computed = orderBreakdown.byOrderId.get(ord.id);
+		if (!computed) continue;
 		dayBucket.grossRevenueKopecks += computed.grossKop;
 		dayBucket.netBaseKopecks += computed.netBaseKop;
 		dayBucket.doctorEarnedKopecks += computed.earnedKop;
@@ -622,6 +623,9 @@ export async function handleGetDoctorMyEarnings(
 		summary,
 		specialtyBreakdown,
 		appointments,
+		stornoItems: payrollResult.stornoItems,
+		refundDeductions,
+		ndflBreakdownByRateKop,
 		timeseries,
 		formulaExplanationRu: resolvedPayoutModel === "chair_rental"
 			? `Начислено = (Выручка − ЗТЛ − Материалы) − Аренда кресла${debtFormulaSuffix}`

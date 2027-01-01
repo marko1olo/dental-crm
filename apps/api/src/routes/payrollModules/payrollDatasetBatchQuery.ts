@@ -208,7 +208,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 	const refundedPaymentRows = await tx
 		.select({
 			id: payments.id,
-			visitId: payments.visitId,
+			visitId: sql<string | null>`coalesce(${payments.visitId}, ${patientInvoices.visitId})`,
 			status: payments.status,
 			amountKopecks: payments.amountKopecks,
 			fiscalReceiptNumber: payments.fiscalReceiptNumber,

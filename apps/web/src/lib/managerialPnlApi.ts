@@ -75,6 +75,8 @@ const managerialPnlReportSchema = z
 		taxesRub: z.number(),
 		netProfitRub: z.number(),
 		netMarginPct: z.number().nullable(),
+		operatingExpensesKopecks: z.number().optional(),
+		payrollDegraded: z.boolean().optional(),
 		isProfitable: z.boolean(),
 		totalExpensesRub: z.number(),
 		breakEven: z

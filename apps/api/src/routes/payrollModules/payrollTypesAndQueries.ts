@@ -105,6 +105,7 @@ export interface DoctorPayrollDatasetResult {
 	priorDebtCarryOverKop?: number;
 	pendingClawbackKop?: number | undefined;
 	cumulativeYtdGrossKop?: number | undefined;
+	refundVisitIdByPaymentId?: Record<string, string> | undefined;
 }
 
 export interface TreatmentItemPricingKopecks {
