@@ -27,7 +27,7 @@ export const PatientRepresentativesSection: React.FC<PatientRepresentativesSecti
 							</div>
 							<div>
 								<h3 className="text-sm font-black m-0 text-[var(--ink)]">
-									Законный представитель / Член семьи
+									Представитель или член семьи
 								</h3>
 								<p className="text-[11px] text-[var(--muted)] m-0">
 									Правовая основа подписания согласий и доступ к семейному счету

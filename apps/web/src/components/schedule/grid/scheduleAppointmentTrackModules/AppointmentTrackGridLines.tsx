@@ -25,6 +25,30 @@ export interface AppointmentTrackGridLinesProps {
 
 const EMPTY_APPOINTMENTS: Appointment[] = [];
 
+export function formatShiftHeaderLabel(
+  slots: readonly string[],
+  gridStep: number,
+  shiftKind: "morning" | "evening",
+): string {
+  const firstSlot = slots[0];
+  const lastSlot = slots[slots.length - 1];
+  if (!firstSlot || !lastSlot) {
+    return shiftKind === "morning" ? "Утро, 08:00–14:00" : "Вечер, 14:00–20:00";
+  }
+  const firstMin = calcSlotStartMin(firstSlot);
+  const lastMin = calcSlotStartMin(lastSlot);
+  const endMin = Math.min(24 * 60, lastMin + gridStep);
+  const endH = String(Math.floor(endMin / 60)).padStart(2, "0");
+  const endM = String(endMin % 60).padStart(2, "0");
+  const prefix =
+    shiftKind === "morning"
+      ? firstMin < 6 * 60
+        ? "Ночь и утро"
+        : "Утро"
+      : "Вечер";
+  return `${prefix}, ${firstSlot}–${endH}:${endM}`;
+}
+
 function renderTimeAxisCell(
   hour: string,
   hIndex: number,
@@ -459,7 +483,7 @@ export function AppointmentTrackGridLines({
             <div className="schedule-shift-header schedule-shift-header-morning">
               <span className="flex items-center gap-1.5">
                 <Sun size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>1-я смена / Утро (08:00 — 14:00)</span>
+                <span>{formatShiftHeaderLabel(morningSlots, props.gridStep, "morning")}</span>
               </span>
               <span className="text-[11px] text-[var(--muted)] font-medium">
                 {morningSlots.length} слотов · {props.gridStep} мин
@@ -521,7 +545,7 @@ export function AppointmentTrackGridLines({
             <div className="schedule-shift-header schedule-shift-header-evening">
               <span className="flex items-center gap-1.5">
                 <Moon size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span>2-я смена / Вечер (14:00 — 20:00)</span>
+                <span>{formatShiftHeaderLabel(eveningSlots, props.gridStep, "evening")}</span>
               </span>
               <span className="text-[11px] text-[var(--muted)] font-medium">
                 {eveningSlots.length} слотов · {props.gridStep} мин

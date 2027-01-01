@@ -393,7 +393,7 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 				}),
 			);
 			assert.ok(sidebarHtml.includes('data-testid="setup-checklist-sidebar-pill"'));
-			assert.ok(sidebarHtml.includes("Запуск: 1 из 2"));
+			assert.ok(sidebarHtml.includes("Запуск 1/2"));
 		}
 	});
 

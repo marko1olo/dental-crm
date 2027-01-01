@@ -2,10 +2,10 @@ import React, { useCallback, useState, useEffect } from "react";
 import {
 	Activity,
 	Award,
+	BookOpen,
 	Crown,
 	Eye,
 	FileSpreadsheet,
-	HelpCircle,
 	Sparkles,
 	Stethoscope,
 	X,
@@ -132,7 +132,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 	const [isCaseModalOpen, setIsCaseModalOpen] = useState(false);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const setClinicMode = useSettingsStore((s) => s.setClinicMode);
-	const isSoloScale = clinicMode === "solo_doctor" || clinicMode === "one_chair";
+	const isSoloScale = clinicMode === "solo_doctor";
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -371,7 +371,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						onClick={() => setIsCaseModalOpen(true)}
 						data-testid="open-demo-case-btn"
 						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs"
-						leftIcon={<HelpCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						title={t("nav.demoBannerCaseTitle")}
 					>
 						{t("nav.demoBannerCaseBtn")}

@@ -177,7 +177,7 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 							)
 						}
 					>
-						<span>Законный представитель / Член семьи</span>
+						<span>Представитель или член семьи</span>
 					</DenteButton>
 					{isRepExpanded && (
 						<div className="pt-2">

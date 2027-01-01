@@ -52,7 +52,7 @@ export function WhatsappTemplatePicker({
 	];
 
 	return (
-		<div className="mb-2.5 space-y-1.5">
+		<div className="mb-2 space-y-1">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
 					<Sparkles size={13} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />

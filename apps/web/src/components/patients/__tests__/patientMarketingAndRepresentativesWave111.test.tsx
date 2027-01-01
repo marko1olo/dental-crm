@@ -33,7 +33,7 @@ test("Wave 111 — PatientGeneralInfoTab renders statutory legal representative 
 		/>,
 	);
 
-	assert.ok(markup.includes("Законный представитель / Член семьи"));
+	assert.ok(markup.includes("Представитель или член семьи"));
 	assert.ok(markup.includes('data-testid="chip-representative-mother"'));
 	assert.ok(markup.includes('data-testid="chip-representative-father"'));
 	assert.ok(markup.includes('data-testid="input-representative-fullname"'));

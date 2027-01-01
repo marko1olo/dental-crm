@@ -29,6 +29,13 @@ import { MobilePatientsGroupedList } from "../components/patients/mobile/MobileP
 import { WorkspaceTopBarActions, WorkspaceTopBarProfileMenu } from "../workspaceShellModules/topBarModules/WorkspaceTopBarActions";
 import { WorkspaceSidebar } from "../workspaceShellModules/WorkspaceSidebar";
 import { SidebarClinicControlPillView } from "../components/headerModules/headerStatus/SidebarClinicControlPillView";
+import { AppLogicProvider } from "../contexts/AppLogicContext";
+import { ProgressiveSetupChecklistWidget } from "../features/settings-onboarding/onboarding/ProgressiveSetupChecklistWidget";
+import { formatShiftHeaderLabel } from "../components/schedule/grid/scheduleAppointmentTrackModules/AppointmentTrackGridLines";
+import { ScheduleCurrentTimeIndicator, shouldHideTimeAxisLabel } from "../components/schedule/grid/ScheduleCurrentTimeIndicator";
+import { ScheduleMobileTimelineRow } from "../components/schedule/mobile/ScheduleMobileTimelineRow";
+import { PatientWhatsappSendPanel } from "../components/patients/PatientWhatsappSendPanel";
+import { PatientTopHeaderIdentity } from "../components/patients/header/PatientTopHeaderIdentity";
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "../components/patients/safetyMath";
 import { useTranslation } from "../i18n";
 
@@ -532,5 +539,209 @@ describe("Batch523 waveA_r2 Visual & P0 Runtime Fixes (6G Live SUT)", () => {
 		}
 		const menuHtml = renderToStaticMarkup(<ProfileMenuProbe />);
 		assert.ok(menuHtml.includes('data-testid="topbar-sound-mute-btn"'), "Sound mute toggle remains accessible in Profile menu");
+	});
+
+	it("9. waveA_r3 polish: sidebar compact labels, single help icon, dynamic shift headers, >=11px clock pill, spaced initials, PatientsView compact desktop, PatientCardModal norm gating", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const checklistHtml = renderToStaticMarkup(
+			<QueryClientProvider client={client}>
+				<ProgressiveSetupChecklistWidget
+					role="owner"
+					variant="sidebar"
+					forceVisible={true}
+					initialChecklist={{
+						onboardingCompleted: false,
+						completionPercent: 60,
+						items: [
+							{ key: "k1", title: "1", completed: true, href: "settings" },
+							{ key: "k2", title: "2", completed: true, href: "settings" },
+							{ key: "k3", title: "3", completed: true, href: "settings" },
+							{ key: "k4", title: "4", completed: false, href: "settings" },
+							{ key: "k5", title: "5", completed: false, href: "settings" },
+						],
+					}}
+				/>
+			</QueryClientProvider>,
+		);
+		assert.ok(checklistHtml.includes("Запуск 3/5"));
+		assert.equal(checklistHtml.includes("Запуск: 3 из 5"), false);
+
+		const sidebarHtml = renderToStaticMarkup(
+			<QueryClientProvider client={client}>
+				<WorkspaceSidebar
+					currentView="schedule"
+					role="owner"
+					collapsed={false}
+					onToggleCollapsed={() => {}}
+					onLockSession={() => {}}
+					onOpenTabletHandoff={() => {}}
+				/>
+			</QueryClientProvider>,
+		);
+		assert.ok(sidebarHtml.includes(">Планшет<") || sidebarHtml.includes("Планшет"));
+		assert.equal(sidebarHtml.includes(">Планшет пациенту<"), false);
+
+		const topActionsHtml = renderToStaticMarkup(
+			<QueryClientProvider client={client}>
+				<WorkspaceTopBarActions
+					effectiveView="schedule"
+					onGoToSchedule={() => {}}
+					onGoToDictation={() => {}}
+					showDoctorVisitShortcut={false}
+					selectedWorkspaceRole="owner"
+					showAdministrationTopActions={true}
+					onOpenLanQr={() => {}}
+					onLockSession={() => {}}
+				/>
+			</QueryClientProvider>,
+		);
+		assert.ok(topActionsHtml.includes("lucide-shield-alert"), "SOS button uses distinct ShieldAlert icon");
+		assert.equal(topActionsHtml.includes("lucide-circle-alert"), false, "SOS button must not mimic help circle icon");
+
+		assert.equal(
+			formatShiftHeaderLabel(["00:00", "00:30", "13:30"], 30, "morning"),
+			"Ночь и утро, 00:00–14:00",
+		);
+		assert.equal(
+			formatShiftHeaderLabel(["08:00", "08:30", "13:30"], 30, "morning"),
+			"Утро, 08:00–14:00",
+		);
+		assert.equal(
+			formatShiftHeaderLabel(["14:00", "14:30", "19:30"], 30, "evening"),
+			"Вечер, 14:00–20:00",
+		);
+
+		const clockHtml = renderToStaticMarkup(
+			<ScheduleCurrentTimeIndicator
+				timeSlots={["00:00", "00:30", "01:00"]}
+				gridStep={30}
+				dateKey="2027-01-01"
+				timezone="UTC"
+				baseSlotHeightPx={42}
+				timeInfoOverride={{ isToday: true, currentTotalMinutes: 48, timeFormatted: "00:48" }}
+			/>,
+		);
+		assert.ok(clockHtml.includes("text-[11px]"), "Clock pill must be >=11px");
+		assert.ok(clockHtml.includes("leading-[1.18]"), "Clock pill line-height must be >=1.15");
+		assert.equal(shouldHideTimeAxisLabel("01:00", 48, 30, 42), true, "01:00 label hides so 00:48 pill never overlaps");
+
+		const mobileRowHtml = renderToStaticMarkup(
+			<ScheduleMobileTimelineRow
+				item={{
+					type: "appointment",
+					startsAtLocal: "10:00",
+					endsAtLocal: "11:00",
+					durationMinutes: 60,
+					appointment: createTestAppointment({
+						id: "appt-mob-fio",
+						patientId: "pat-mob-fio",
+						doctorUserId: "doc-mob-fio",
+						chairId: "chair-1",
+						startsAt: "2027-01-01T10:00:00.000Z",
+						endsAt: "2027-01-01T11:00:00.000Z",
+					}),
+				}}
+				effectiveDateKey="2027-01-01"
+				selectedDoctorId={null}
+				selectedChairId={null}
+				dashboard={createTestDashboard({
+					patients: [createTestPatient({ id: "pat-mob-fio", fullName: "Смирнова Екатерина Васильевна", phone: "+79164421890" })],
+					clinicSettings: {
+						chairs: [createTestChair({ id: "chair-1", name: "Кабинет 1", active: true })],
+						staff: [createTestStaffMember({ id: "doc-mob-fio", fullName: "Орлов Алексей Викторович", role: "doctor", active: true })],
+						profile: { mode: "small_clinic", timezone: "UTC" },
+					},
+				})}
+				patientName={(pts, id) => pts.find((p) => p.id === id)?.fullName ?? "Пациент"}
+				appointmentLabels={appointmentLabels}
+				onSelectMobileAppt={() => {}}
+			/>,
+		);
+		assert.ok(mobileRowHtml.includes("Смирнова Е. В."), "Short patient initials must match doctor spacing");
+		assert.ok(mobileRowHtml.includes("Орлов А. В."), "Short doctor initials must keep spacing");
+		assert.equal(mobileRowHtml.includes("Смирнова Е.В."), false);
+
+		const odoHtml = renderToStaticMarkup(<PatientFirstScreenOdontogramCard patientId="pat-r3-odo" />);
+		assert.ok(odoHtml.includes("Открыть формулу"));
+
+		const sendPanelHtml = renderToStaticMarkup(
+			<AppLogicProvider value={{ dashboard: createTestDashboard() }}>
+				<PatientWhatsappSendPanel patientId="pat-r3-msg" patientPhone="+79164421890" patientName="Тест Пациент" />
+			</AppLogicProvider>,
+		);
+		assert.ok(sendPanelHtml.includes('placeholder="Сообщение или быстрый шаблон"'));
+		assert.ok(sendPanelHtml.includes('rows="2"'));
+
+		const identityHtml = renderToStaticMarkup(
+			<PatientTopHeaderIdentity
+				patientId="pat-r3-id"
+				fullName="Соколова Анна"
+				initials="СА"
+				birthDateStr="01.01.1990"
+				phone="+7 (916)  442-18-90"
+				cardNumber="№ 10"
+			/>,
+		);
+		assert.ok(identityHtml.includes("font-sans tabular-nums"), "Phone must use proportional tabular numerals");
+		assert.equal(identityHtml.includes("  442"), false, "Phone must not render double spaces");
+
+		const generalModalHtml = renderToStaticMarkup(
+			<PatientCardModal isOpen={true} onClose={() => {}} mode="view" initialTab="general" patient={DEMO_PATIENT_CATALOG[0]} />,
+		);
+		assert.equal(generalModalHtml.includes('data-testid="btn-somatic-healthy-norm"'), false, "Norm CTA must be hidden on non-clinical general tab");
+		assert.ok(generalModalHtml.includes("Основные данные"));
+		assert.ok(generalModalHtml.includes("Лаборатория"));
+		assert.equal(generalModalHtml.includes("Лаборатория (ЗТЛ)"), false);
+		assert.ok(generalModalHtml.includes("max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0"), "Mobile More button must be compact 44x44 square");
+		assert.equal(generalModalHtml.includes(">Карта пациента<"), false, "Idle footer must omit redundant Карта пациента label");
+		assert.ok(generalModalHtml.includes('data-testid="patient-card-save-status"'), "Save status anchor stays mounted");
+
+		const anamnesisModalHtml = renderToStaticMarkup(
+			<PatientCardModal isOpen={true} onClose={() => {}} mode="view" initialTab="anamnesis" patient={DEMO_PATIENT_CATALOG[0]} />,
+		);
+		assert.ok(anamnesisModalHtml.includes('data-testid="btn-somatic-healthy-norm"'), "Norm CTA must render on clinical anamnesis tab");
+
+		const insHtml = renderToStaticMarkup(
+			<PatientInsuranceSection isOpen={false} onToggle={() => {}} summary="Не заполнено" />,
+		);
+		assert.ok(insHtml.includes("СНИЛС для налогового вычета"));
+		assert.equal(insHtml.includes("СНИЛС для налогового вычета 13%"), false);
+		assert.equal(insHtml.includes("ДМС и СНИЛС (вычет 13%)"), false);
+
+		const basicRepHtml = renderToStaticMarkup(
+			<PatientDemographicsBasicCard currentProfile={DEFAULT_SOMATIC_HEALTHY_NORM} onToggleAllergy={() => {}} />,
+		);
+		assert.ok(basicRepHtml.includes("Представитель или член семьи"));
+		assert.equal(basicRepHtml.includes("Законный представитель / Член семьи"), false);
+
+		// Day 1 empty clinic + late 23:00 slot sanity for split-day labels
+		assert.equal(
+			formatShiftHeaderLabel([], 30, "morning"),
+			"Утро, 08:00–14:00",
+		);
+		assert.equal(
+			formatShiftHeaderLabel(["20:00", "20:30", "21:00", "21:30"], 30, "evening"),
+			"Вечер, 20:00–22:00",
+		);
+		// SSOT phone formatter collapses double spaces without mangling international E.164
+		const { formatPhoneDisplay: ssotFormatPhoneDisplay } = await import("@dental/shared");
+		assert.equal(ssotFormatPhoneDisplay("+7 (916)  442-18-90"), "+7 (916) 442-18-90");
+		assert.equal(ssotFormatPhoneDisplay("+998901234567"), "+998901234567");
+		assert.equal(ssotFormatPhoneDisplay("+49 30  1234567"), "+49 30 1234567");
+		assert.equal(ssotFormatPhoneDisplay("+1  212 555 0100"), "+1 (212) 555-01-00");
+		// Clinical formula and perio tabs must still expose Norm CTA
+		for (const clinicalTab of ["formula", "perio", "radiology"] as const) {
+			const tabHtml = renderToStaticMarkup(
+				<PatientCardModal isOpen={true} onClose={() => {}} mode="view" initialTab={clinicalTab} patient={DEMO_PATIENT_CATALOG[0]} />,
+			);
+			assert.ok(tabHtml.includes('data-testid="btn-somatic-healthy-norm"'), `Norm CTA must stay on ${clinicalTab}`);
+		}
+		for (const nonClinicalTab of ["visits", "finance", "documents", "family", "labOrders"] as const) {
+			const tabHtml = renderToStaticMarkup(
+				<PatientCardModal isOpen={true} onClose={() => {}} mode="view" initialTab={nonClinicalTab} patient={DEMO_PATIENT_CATALOG[0]} />,
+			);
+			assert.equal(tabHtml.includes('data-testid="btn-somatic-healthy-norm"'), false, `Norm CTA must be hidden on ${nonClinicalTab}`);
+		}
+		assert.ok(generalModalHtml.includes('aria-labelledby="') || generalModalHtml.includes('aria-label="'), "Dialog must keep accessible name after clearing idle footer label");
 	});
 });

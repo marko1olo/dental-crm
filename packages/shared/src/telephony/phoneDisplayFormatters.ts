@@ -7,7 +7,7 @@ import { getNationalPhoneDigits, normalizePhoneDigits } from "./phoneNormalizati
 export function formatPhoneDisplay(phone: string | null | undefined): string {
 	if (!phone) return "—";
 	const digits = normalizePhoneDigits(phone);
-	if (digits.length === 11) {
+	if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8") || digits.startsWith("1"))) {
 		const country = digits.startsWith("8") ? "+7" : `+${digits[0]}`;
 		const area = digits.slice(1, 4);
 		const p1 = digits.slice(4, 7);
@@ -22,7 +22,7 @@ export function formatPhoneDisplay(phone: string | null | undefined): string {
 		const p3 = digits.slice(8, 10);
 		return `+7 (${area}) ${p1}-${p2}-${p3}`;
 	}
-	return phone.trim();
+	return phone.trim().replace(/\s{2,}/g, " ");
 }
 
 export function formatPhoneNumber(value: string | null | undefined): string {
@@ -60,7 +60,7 @@ export function formatPhoneNumber(value: string | null | undefined): string {
 	if (rest.length >= 9) {
 		formatted += `-${rest.substring(8, 10)}`;
 	}
-	return formatted;
+	return formatted.replace(/\s{2,}/g, " ");
 }
 
 export const formatRussianPhone = formatPhoneNumber;

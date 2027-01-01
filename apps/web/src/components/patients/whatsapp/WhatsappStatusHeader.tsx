@@ -22,7 +22,7 @@ export function WhatsappStatusHeader({
 }: WhatsappStatusHeaderProps) {
 	return (
 		<>
-			<div className="mb-2.5 pb-2 border-b border-[var(--line-subtle)]">
+			<div className="mb-2 pb-1.5 border-b border-[var(--line-subtle)]">
 				<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
 					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0 m-0">
 						<MessageSquare size={15} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
@@ -91,7 +91,7 @@ export function WhatsappStatusHeader({
 				</div>
 				{phoneHint && (
 					<div className="mt-1 flex items-center gap-2 text-xs text-[var(--muted)]">
-						<span className="font-mono tabular-nums">{formatPhoneDisplay(phoneHint)}</span>
+						<span className="font-sans tabular-nums">{formatPhoneDisplay(phoneHint)}</span>
 					</div>
 				)}
 			</div>

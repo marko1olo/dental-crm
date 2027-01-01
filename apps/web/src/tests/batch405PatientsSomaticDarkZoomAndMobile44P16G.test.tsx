@@ -323,6 +323,7 @@ describe("Batch405: Somatic dark AA, PatientTimelineZoomBar darkroom & patients/
 						isOpen={true}
 						onClose={noop}
 						mode="view"
+						initialTab="anamnesis"
 						patient={SAMPLE_PATIENT}
 					/>,
 				),

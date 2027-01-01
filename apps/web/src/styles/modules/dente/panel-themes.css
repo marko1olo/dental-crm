@@ -226,6 +226,11 @@ details.schedule-secret-collapsible summary:hover {
 	}
 }
 
+#schedule,
+.schedule-panel {
+	padding: 12px 16px;
+}
+
 .finance-panel {
 	background: transparent !important;
 	border: none !important;

@@ -123,7 +123,7 @@ export function PatientTopHeaderIdentity({
 					{birthDateStr && <span className="whitespace-nowrap">{birthDateStr}</span>}
 					{cardNumber && <span className="font-mono font-semibold whitespace-nowrap">{cardNumber}</span>}
 					{formattedPhone && (
-						<span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--ink)] whitespace-nowrap">
+						<span className="inline-flex items-center gap-1 font-sans tabular-nums font-semibold text-[var(--ink)] whitespace-nowrap">
 							<span data-testid="patient-header-phone-value">{formattedPhone}</span>
 							{patientId && (
 								<DenteButton

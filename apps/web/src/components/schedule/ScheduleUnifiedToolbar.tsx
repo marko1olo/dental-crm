@@ -201,7 +201,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 	return (
 		<>
 			<section
-				className={`schedule-unified-toolbar schedule-filter-strip relative z-40 min-h-[40px] sm:min-h-[38px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
+				className={`schedule-unified-toolbar schedule-filter-strip relative z-40 min-h-[40px] sm:min-h-[38px] h-auto max-h-none flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 py-0.5 border-b border-[var(--line)] bg-[var(--paper)] max-w-full overflow-visible shrink-0 select-none ${
 					props.className || ""
 				}`}
 				aria-label="Панель инструментов расписания"
@@ -257,7 +257,7 @@ export function ScheduleUnifiedToolbar(props: ScheduleUnifiedToolbarProps): Reac
 				)}
 
 				{/* ══════ ОСТРОВ 3: РЕЖИМ СЕТКИ, МЕНЮ «ОПЦИИ» И КРАЙНИЙ ПРАВЫЙ PRIMARY CTA ══════ */}
-				<div className="schedule-toolbar-island-actions order-2 ml-auto flex items-center gap-1.5 shrink-0 bg-[var(--paper)] relative z-40">
+				<div className="schedule-toolbar-island-actions order-2 xl:order-3 ml-auto flex items-center gap-1.5 shrink-0 bg-[var(--paper)] relative z-40">
 					{/* Переключатель режимов: [ Лента | Сетка | Кресла ] */}
 					<ScheduleViewModeSwitch
 						viewMode={props.scheduleViewMode}

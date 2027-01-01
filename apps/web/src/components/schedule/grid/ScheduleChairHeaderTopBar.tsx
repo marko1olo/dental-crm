@@ -49,7 +49,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
               {baseTitle}
             </span>
             {subTitle ? (
-              <span className="hidden @[360px]:inline truncate text-xs text-[var(--ink-muted)] font-normal" title={subTitle}>
+              <span className="truncate text-xs text-[var(--ink-muted)] font-normal min-w-0" title={subTitle}>
                 · {subTitle}
               </span>
             ) : null}
@@ -78,7 +78,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
               }}
               className={
                 hasDoctor
-                  ? "max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] md:max-w-[24px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
+                  ? "max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-w-[28px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
                   : "sr-only"
               }
               tabIndex={hasDoctor ? 0 : -1}
@@ -109,7 +109,7 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
                     isActive: chair.active ?? chair.isActive ?? true,
                   });
                 }}
-                className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-6 md:w-6 md:min-h-[24px] md:min-w-[24px] md:max-w-[24px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-w-[28px] p-0 gap-0 rounded-lg border border-transparent hover:border-[var(--line)] hover:bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 title={`Редактировать параметры кресла «${chair.name}»`}
                 aria-label={`Редактировать параметры кресла ${chair.name}`}
                 data-testid={`btn-edit-chair-${chair.id}`}
@@ -119,14 +119,6 @@ export const ScheduleChairHeaderTopBar: React.FC<ScheduleChairHeaderTopBarProps>
           </div>
         </div>
       </div>
-      {subTitle ? (
-        <div
-          className="@[360px]:hidden pl-[18px] text-[11px] leading-tight text-[var(--ink-muted)] font-normal whitespace-nowrap overflow-hidden text-ellipsis"
-          title={subTitle}
-        >
-          {subTitle}
-        </div>
-      ) : null}
     </div>
   );
 };

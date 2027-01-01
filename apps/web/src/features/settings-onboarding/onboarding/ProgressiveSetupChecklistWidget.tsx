@@ -117,18 +117,18 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 					className={
 						collapsed
 							? "setup-checklist-sidebar-btn dente-tablet-touch-target"
-							: "setup-checklist-sidebar-btn justify-between px-2.5 gap-2 [&>span]:flex-1 [&>span]:min-w-0 [&>span]:truncate [&>span]:text-left dente-tablet-touch-target"
+							: "setup-checklist-sidebar-btn justify-between px-2 gap-1 [&>span]:flex-1 [&>span]:min-w-0 [&>span]:whitespace-nowrap [&>span]:text-left dente-tablet-touch-target"
 					}
 					title={`Запуск клиники: ${completedCount} из ${totalCount}`}
 					aria-label={`Запуск клиники: ${completedCount} из ${totalCount}`}
 					leftIcon={<Rocket className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 					rightIcon={
 						!collapsed ? (
-							<ChevronRight className="setup-checklist-chevron w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+							<ChevronRight className="setup-checklist-chevron w-3 h-3 text-[var(--ink-muted)] shrink-0" />
 						) : undefined
 					}
 				>
-					{!collapsed ? `Запуск: ${completedCount} из ${totalCount}` : undefined}
+					{!collapsed ? `Запуск ${completedCount}/${totalCount}` : undefined}
 				</DenteButton>
 			</div>
 		);

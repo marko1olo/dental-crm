@@ -101,7 +101,8 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 			</QueryClientProvider>,
 		);
 
-		assert.ok(html.includes("Запуск: 3 из 5"), "Must render launch progress label");
+		assert.ok(html.includes("Запуск 3/5"), "Must render compact launch progress label without ellipsis");
+		assert.ok(html.includes('title="Запуск клиники: 3 из 5"'), "Must preserve full launch progress tooltip");
 		assert.ok(!html.includes("🚀"), "Must never render cartoon rocket emoji");
 		assert.ok(html.includes("lucide-rocket"), "Must render Lucide Rocket SVG icon");
 		assert.ok(html.includes("w-4 h-4 shrink-0 text-current"), "Icon must be monochrome w-4 h-4 currentColor");

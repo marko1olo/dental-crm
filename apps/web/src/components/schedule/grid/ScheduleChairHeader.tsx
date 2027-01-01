@@ -105,7 +105,7 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
               onJumpToOffscreenBelow?.();
             }}
             leftIcon={<ArrowDown className="w-3 h-3 shrink-0" />}
-            className="pointer-events-auto h-6 min-h-[24px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap bg-[var(--paper)]/95 border-[var(--line)] shadow-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--primary)]/50"
+            className="pointer-events-auto h-7 min-h-[28px] px-2 rounded-full text-[11px] font-medium whitespace-nowrap bg-[var(--paper)]/95 border-[var(--line)] shadow-xs text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--primary)]/50"
             data-testid={`chair-offscreen-below-hint-${chair.id}`}
             title={`Показать записи ниже в расписании (${offscreenBelowHint.firstTime})`}
           >

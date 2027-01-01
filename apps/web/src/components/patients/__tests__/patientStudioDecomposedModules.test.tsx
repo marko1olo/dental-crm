@@ -28,6 +28,7 @@ describe("Patient Card Modal Canonical Suite (6G Live SUT)", () => {
 				isOpen={true}
 				onClose={() => {}}
 				mode="view"
+				initialTab="anamnesis"
 				patient={patient}
 				patientData={patient}
 			/>,
@@ -35,7 +36,7 @@ describe("Patient Card Modal Canonical Suite (6G Live SUT)", () => {
 
 		assert.ok(markup.includes('data-testid="patient-card-modal"'), "Контейнер модалки");
 		assert.ok(markup.includes(patient.fullName), "ФИО пациента в шапке");
-		assert.ok(markup.includes("Паспортные данные"), "Вкладка 'Паспортные данные'");
+		assert.ok(markup.includes("Основные данные"), "Вкладка 'Основные данные'");
 		assert.ok(markup.includes("Анамнез"), "Вкладка 'Анамнез'");
 		assert.ok(markup.includes("Визиты и файлы"), "Вкладка 'Визиты и файлы'");
 		assert.ok(markup.includes("Счета и баланс"), "Вкладка 'Счета и баланс'");

@@ -49,7 +49,7 @@ export const PatientInsuranceSection: React.FC<PatientInsuranceSectionProps> = R
 							</span>
 							<span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3">
 								<span className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug whitespace-normal">
-									{showDms ? "Страхование ДМС и СНИЛС (вычет 13%)" : "СНИЛС для налогового вычета 13%"}
+									{showDms ? "ДМС и СНИЛС для налогового вычета" : "СНИЛС для налогового вычета"}
 								</span>
 								<span
 									className={`text-xs font-normal sm:font-semibold truncate sm:max-w-[260px] md:max-w-xs sm:px-2.5 sm:py-0.5 sm:rounded-full transition-colors ${

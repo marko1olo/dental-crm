@@ -62,7 +62,7 @@ export const ruRuNav = {
 	closeDrawer: "Закрыть шторку",
 	collapseMenu: "Свернуть меню",
 	expandMenu: "Развернуть меню",
-	tabletHandoff: "Планшет пациенту",
+	tabletHandoff: "Планшет",
 	tabletHandoffTitle: "Передать планшет пациенту",
 	modeHiddenSections: "Режим «{mode}» — скрыты: {sections}.",
 	inventoryReorderTitle:

@@ -251,7 +251,7 @@ const PatientCardMoreMenuControl: React.FC<PatientCardMoreMenuControlProps> = ({
 			aria-expanded={isMoreOpen}
 			aria-haspopup="menu"
 			aria-label="Ещё действия с картой пациента"
-			className="h-11 md:h-9 min-h-[44px] md:min-h-0 px-2.5 md:px-3 rounded-xl md:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
+			className="h-11 md:h-9 min-h-[44px] md:min-h-0 max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0 px-2.5 md:px-3 rounded-xl md:rounded-lg text-sm font-medium gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
 			title="Дополнительные действия с картой пациента"
 			leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
 		>

@@ -51,7 +51,7 @@ import type { PatientCardTab, PatientModalMode, PatientCardModalProps } from "./
 import { toCanonicalPatient, createPatientCreationOptions } from "./patientCardModalModules/patientCardModalTypes";
 
 const TABS = [
-	{ id: "general", testId: "tab-patient-general", label: "Паспорт", fullLabel: "Паспортные данные", primary: true, Icon: FileText },
+	{ id: "general", testId: "tab-patient-general", label: "Паспорт", fullLabel: "Основные данные", primary: true, Icon: FileText },
 	{ id: "anamnesis", testId: "tab-patient-anamnesis", label: "Анамнез", fullLabel: "Анамнез", primary: true, Icon: HeartPulse },
 	{ id: "treatmentPlans", testId: "tab-patient-treatment-plans", label: "План", fullLabel: "План лечения", primary: true, Icon: ClipboardList },
 	{ id: "visits", testId: "tab-patient-visits", label: "Визиты", fullLabel: "Визиты и файлы", primary: true, Icon: History },
@@ -59,7 +59,7 @@ const TABS = [
 	{ id: "radiology", testId: "tab-patient-radiology", label: "Снимки", fullLabel: "Снимки и КТ", primary: true, Icon: Scan },
 	{ id: "documents", testId: "tab-patient-documents", label: "Документы", fullLabel: "Документы", primary: true, Icon: FileCheck },
 	{ id: "family", testId: "tab-patient-family", label: "Семья", fullLabel: "Семья", primary: true, Icon: Users },
-	{ id: "labOrders", testId: "tab-patient-lab-orders", label: "Лаборатория (ЗТЛ)", fullLabel: "Лаборатория (ЗТЛ)", primary: false, Icon: FlaskConical },
+	{ id: "labOrders", testId: "tab-patient-lab-orders", label: "Лаборатория", fullLabel: "Лаборатория", primary: false, Icon: FlaskConical },
 	{ id: "photos", testId: "tab-patient-photos", label: "Фотопротокол", fullLabel: "Фотопротокол", primary: false, Icon: Camera },
 	{ id: "formula", testId: "tab-patient-formula", label: "Формула", fullLabel: "Зубная формула", primary: false, Icon: ToothMolar },
 	{ id: "perio", testId: "tab-patient-perio", label: "Пародонтология", fullLabel: "Пародонтология", primary: false, Icon: Activity },
@@ -243,9 +243,11 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 	const tabsBarInnerRef = useRef<HTMLDivElement | null>(null);
 	const tabMeasureRowRef = useRef<HTMLDivElement | null>(null);
 	const normBtnRef = useRef<HTMLDivElement | null>(null);
-	const [splitTabCount, setSplitTabCount] = useState<number>(() =>
-		visibleTabs.filter((tab) => tab.primary).length,
+	const maxPrimaryTabs = useMemo(
+		() => visibleTabs.filter((tab) => tab.primary).length,
+		[visibleTabs],
 	);
+	const [splitTabCount, setSplitTabCount] = useState<number>(() => maxPrimaryTabs);
 
 	const recomputeVisibleTabs = useCallback(() => {
 		const row = tabsBarInnerRef.current;
@@ -261,18 +263,19 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 
 		const gapPx = 4;
 		const moreBtnReservePx = 104;
-		const totalAllWidth =
-			tabWidths.reduce((sum, w) => sum + w, 0) + Math.max(0, tabWidths.length - 1) * gapPx;
+		const cappedWidths = tabWidths.slice(0, maxPrimaryTabs);
+		const totalCappedWidth =
+			cappedWidths.reduce((sum, w) => sum + w, 0) + Math.max(0, cappedWidths.length - 1) * gapPx;
 
-		if (totalAllWidth <= containerWidth) {
+		if (maxPrimaryTabs === tabWidths.length && totalCappedWidth <= containerWidth) {
 			setSplitTabCount(tabWidths.length);
 			return;
 		}
 
 		let used = 0;
 		let count = 0;
-		for (let i = 0; i < tabWidths.length; i += 1) {
-			const w = tabWidths[i] ?? 0;
+		for (let i = 0; i < cappedWidths.length; i += 1) {
+			const w = cappedWidths[i] ?? 0;
 			const nextUsed = count === 0 ? w : used + gapPx + w;
 			if (nextUsed + gapPx + moreBtnReservePx <= containerWidth) {
 				used = nextUsed;
@@ -282,7 +285,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 			}
 		}
 		setSplitTabCount(Math.max(1, count));
-	}, []);
+	}, [maxPrimaryTabs]);
 
 	useLayoutEffect(() => {
 		if (!isOpen || isCreateMode) return;
@@ -518,7 +521,8 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								})()}
 							</div>
 
-							{/* Физиологическая норма */}
+							{/* Физиологическая норма — только на клинических вкладках */}
+							{(activeTab === "anamnesis" || activeTab === "formula" || activeTab === "perio" || activeTab === "radiology") && (
 							<div ref={normBtnRef} className="shrink-0">
 							<DenteButton
 								type="button"
@@ -533,6 +537,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								<span className="shrink-0 whitespace-nowrap">Норма</span>
 							</DenteButton>
 							</div>
+							)}
 						</div>
 					</div>
 				)}

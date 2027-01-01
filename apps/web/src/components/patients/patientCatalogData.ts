@@ -127,7 +127,7 @@ export function normalizePhoneNumber(raw: string | null | undefined): string {
  * Человекочитаемое форматирование телефона для интерфейса: +7 (999) 000-00-00.
  */
 export function formatPhoneDisplay(raw: string | null | undefined): string {
-	return sharedFormatPhoneDisplay(raw);
+	return sharedFormatPhoneDisplay(raw).replace(/\s{2,}/g, " ");
 }
 
 

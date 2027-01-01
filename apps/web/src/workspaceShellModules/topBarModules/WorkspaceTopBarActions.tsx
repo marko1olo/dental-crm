@@ -18,6 +18,7 @@ import {
 	Plus,
 	QrCode,
 	Shield,
+	ShieldAlert,
 	Sparkles,
 	SlidersHorizontal,
 	TrendingUp,
@@ -500,7 +501,7 @@ export function WorkspaceTopBarActions({
 				onClick={() => {
 					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}}
-				leftIcon={<AlertCircle className="w-4 h-4 text-current shrink-0" aria-hidden="true" />}
+				leftIcon={<ShieldAlert className="w-4 h-4 text-current shrink-0" aria-hidden="true" />}
 			>
 				<span className="hidden min-[1560px]:inline">{t("nav.topbarSos")}</span>
 			</DenteButton>

@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 2px 10px;
+  padding: 2px 12px;
   min-height: 48px;
   background: var(--paper, #ffffff);
   border-bottom: 1px solid var(--line-subtle, #f1f5f9);

@@ -40,7 +40,7 @@ export function PatientDetailsPanel({
 			: parseStrictFiniteNumber(rawPatientBalance);
 
 	return (
-		<section className="patient-admin-panel w-full min-w-0 flex flex-col gap-3.5 pb-6" aria-label="Карточка активного пациента">
+		<section className="patient-admin-panel w-full min-w-0 flex flex-col gap-3.5 sm:gap-2.5 pb-6 sm:pb-4" aria-label="Карточка активного пациента">
 			<PatientMobileBackHeader selectedPatient={selectedPatient} onBackToList={onBackToList} onOpenVisit={onOpenVisit} />
 
 			{selectedPatient ? (

@@ -133,6 +133,7 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 				isOpen={true}
 				onClose={() => {}}
 				initialMode="view"
+				initialTab="anamnesis"
 				initialPatientId="pat-001"
 				patient={DEMO_PATIENT_CATALOG[0]}
 			/>,
@@ -237,6 +238,7 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 				isOpen={true}
 				onClose={() => {}}
 				initialMode="view"
+				initialTab="anamnesis"
 				initialPatientId="pat-001"
 				patient={DEMO_PATIENT_CATALOG[0]}
 			/>,

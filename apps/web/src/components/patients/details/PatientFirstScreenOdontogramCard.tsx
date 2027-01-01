@@ -133,7 +133,7 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 
 	return (
 		<section
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-3 max-sm:mb-28 space-y-1.5 shadow-2xs"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-2.5 max-sm:mb-28 space-y-1.5 shadow-2xs"
 			data-testid="patient-first-screen-odontogram-card"
 			aria-label="Обзор зубной формулы пациента"
 		>
@@ -169,7 +169,7 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 						data-testid="btn-patient-panel-open-odontogram"
 						leftIcon={<ExternalLink className="w-3.5 h-3.5 shrink-0" />}
 					>
-						{typeof activeToothFdi === "number" ? `Зуб #${activeToothFdi}` : "Формула"}
+						{typeof activeToothFdi === "number" ? `Зуб #${activeToothFdi}` : "Открыть формулу"}
 					</DenteButton>
 					{onOpenPatientCardModal && (
 						<DenteButton
@@ -204,7 +204,7 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 			</div>
 
 			{!isCollapsed && (
-				<div className="w-full pt-3 pb-3">
+				<div className="w-full pt-3 pb-3 sm:pt-1.5 sm:pb-1.5">
 					<WheelerToothArch
 						patientId={patientId}
 						teethData={teethData}

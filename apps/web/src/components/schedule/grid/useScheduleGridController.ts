@@ -75,7 +75,15 @@ export function useScheduleGridController(props: ScheduleGridProps) {
 
   const timeSlots = useMemo(() => {
     let startHour = 8;
-    let endHour = 21;
+    let endHour = 20;
+    for (const assignment of Object.values(duty.effectiveChairAssignments ?? {})) {
+      if (assignment && typeof assignment.startHour === "number" && Number.isFinite(assignment.startHour) && assignment.startHour < startHour) {
+        startHour = Math.max(0, Math.floor(assignment.startHour));
+      }
+      if (assignment && typeof assignment.endHour === "number" && Number.isFinite(assignment.endHour) && assignment.endHour > endHour) {
+        endHour = Math.min(24, Math.ceil(assignment.endHour));
+      }
+    }
     for (const appt of appointments) {
       if (appt.status === "cancelled" || !appt.startsAt) continue;
       const localStart = toDateTimeLocalValue(appt.startsAt, timezone);
@@ -100,7 +108,7 @@ export function useScheduleGridController(props: ScheduleGridProps) {
       }
     }
     return generateTimeSlots(interactions.gridStep, startHour, endHour);
-  }, [appointments, dateKey, interactions.gridStep, timezone, toDateTimeLocalValue]);
+  }, [appointments, dateKey, duty.effectiveChairAssignments, interactions.gridStep, timezone, toDateTimeLocalValue]);
 
   const gridData = useScheduleGridData({
     appointments,

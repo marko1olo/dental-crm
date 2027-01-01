@@ -162,7 +162,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 	const pName = (() => {
 		const formatted = formatPatientDisplayFio(fullPatientName);
 		if (formatted.length > 18 && fullPatientName.trim().split(/\s+/).length >= 3) {
-			return formatDoctorShortName(fullPatientName);
+			return formatDoctorShortName(fullPatientName).replace(/\.([А-ЯЁA-Z]\.)/gu, ". $1");
 		}
 		return formatted;
 	})();

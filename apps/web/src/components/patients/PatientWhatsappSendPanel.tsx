@@ -20,7 +20,7 @@ export const PatientWhatsappSendPanel: React.FC<PatientWhatsappSendPanelProps> =
 
 	return (
 		<section
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 pb-4 shadow-2xs"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3 shadow-2xs"
 			data-testid="patient-whatsapp-send-panel"
 			aria-label="Сообщение пациенту"
 		>
@@ -44,11 +44,11 @@ export const PatientWhatsappSendPanel: React.FC<PatientWhatsappSendPanelProps> =
 				value={state.message}
 				onChange={(e) => state.setMessage(e.target.value)}
 				disabled={state.busy}
-				rows={4}
+				rows={2}
 				maxLength={4000}
-				placeholder="Введите текст сообщения или выберите быстрый шаблон выше…"
+				placeholder="Сообщение или быстрый шаблон"
 				containerClassName="mb-2"
-				className="min-h-[96px]"
+				className="min-h-[64px]"
 			/>
 
 			<WhatsappSendActions

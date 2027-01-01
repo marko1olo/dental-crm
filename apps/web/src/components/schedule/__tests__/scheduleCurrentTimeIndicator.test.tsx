@@ -87,19 +87,22 @@ describe("ScheduleCurrentTimeIndicator Real-Time Line & Timezone Verification", 
 		assert.equal(info.currentTotalMinutes, 70);
 	});
 
-	it("4. Hides only genuinely overlapping time-axis labels (15px clearance) so 08:49 never wipes both 08:30 and 09:00", () => {
+	it("4. Hides overlapping time-axis labels (18px clearance for 11px pill) so 00:48 never overlaps 01:00", () => {
 		const at0849 = 8 * 60 + 49;
-		// 30-min step, 42px row: 08:30 is 26.6px away (visible), 09:00 is 15.4px away (visible with compact 15px pill)
+		// 30-min step, 42px row: 08:30 is 26.6px away (visible), 09:00 is 15.4px away (<18px -> hidden to prevent 11px pill overlap)
 		assert.equal(shouldHideTimeAxisLabel("08:30", at0849, 30, 42), false);
-		assert.equal(shouldHideTimeAxisLabel("09:00", at0849, 30, 42), false);
-		// 08:50 is 14px away from 09:00 (<15px -> 09:00 hides, 08:30 stays visible)
+		assert.equal(shouldHideTimeAxisLabel("09:00", at0849, 30, 42), true);
+		// 00:48 is 16.8px away from 01:00 (<18px -> 01:00 hides cleanly, 00:30 at 25.2px stays visible)
+		assert.equal(shouldHideTimeAxisLabel("01:00", 48, 30, 42), true);
+		assert.equal(shouldHideTimeAxisLabel("00:30", 48, 30, 42), false);
+		// 08:50 is 14px away from 09:00 (<18px -> 09:00 hides, 08:30 stays visible)
 		assert.equal(shouldHideTimeAxisLabel("09:00", 8 * 60 + 50, 30, 42), true);
 		assert.equal(shouldHideTimeAxisLabel("08:30", 8 * 60 + 50, 30, 42), false);
-		// 19:38 is 11.2px from 19:30 (<15px -> hidden), 19:44 is 19.6px from 19:30 (visible)
+		// 19:38 is 11.2px from 19:30 (<18px -> hidden), 19:44 is 19.6px from 19:30 (visible)
 		assert.equal(shouldHideTimeAxisLabel("19:30", 19 * 60 + 38, 30, 42), true);
 		assert.equal(shouldHideTimeAxisLabel("19:30", 19 * 60 + 44, 30, 42), false);
 		assert.equal(shouldHideTimeAxisLabel("20:00", 19 * 60 + 44, 30, 42), false);
-		// 60-min step, 84px row: 19:52 is 11.2px from 20:00 (<15px -> hidden), 19:00 is visible
+		// 60-min step, 84px row: 19:52 is 11.2px from 20:00 (<18px -> hidden), 19:00 is visible
 		assert.equal(shouldHideTimeAxisLabel("20:00", 19 * 60 + 52, 60, 84), true);
 		assert.equal(shouldHideTimeAxisLabel("19:00", 19 * 60 + 52, 60, 84), false);
 		// Non-today view never hides axis labels

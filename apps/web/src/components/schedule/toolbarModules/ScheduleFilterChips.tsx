@@ -93,7 +93,7 @@ export function ScheduleFilterChips({
 
 	return (
 		<div
-			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center justify-between gap-2 flex-nowrap overflow-hidden pt-0.5 pb-0.5 border-t border-[var(--line-subtle,var(--line))]/60 min-w-0"
+			className="schedule-filter-chips order-3 basis-full w-full hidden sm:flex items-center justify-between gap-2 flex-nowrap overflow-hidden pt-0.5 pb-0 border-t border-[var(--line-subtle,var(--line))]/60 xl:order-2 xl:basis-auto xl:w-auto xl:flex-1 xl:border-t-0 xl:py-0 min-w-0"
 		>
 			<div className="relative flex-1 min-w-0 flex items-center">
 				<div

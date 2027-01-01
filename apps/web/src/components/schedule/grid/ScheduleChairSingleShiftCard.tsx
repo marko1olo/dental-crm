@@ -51,7 +51,7 @@ export function ScheduleChairSingleShiftCard({
         variant="secondary"
         size="sm"
         onClick={() => openAssignModal(chair.id)}
-        className="md:h-6 md:min-h-[24px] md:px-2 md:py-0 text-left min-w-0 max-w-full bg-[var(--paper)] border-[var(--line)]/85 hover:border-[var(--primary)]/50"
+        className="md:h-7 md:min-h-[28px] md:px-2 md:py-0 text-left min-w-0 max-w-full bg-[var(--paper)] border-[var(--line)]/85 hover:border-[var(--primary)]/50"
         data-testid={`chair-doctor-duty-badge-${chair.id}`}
         title="Нажмите для смены дежурного врача"
         aria-label={`Дежурный врач: ${assignment.doctorName}, ${assignment.shiftHours || "08:00–20:00"}`}
@@ -96,7 +96,7 @@ export function ScheduleChairSingleShiftCard({
       {/* Компактный инлайн-селектор смены с интервалом часов (0 дублирования «08:00–20:00» + «Весь день») */}
       <details className="group relative shrink-0 ml-auto">
         <summary
-          className="h-6 min-h-[24px] px-2 py-0 inline-flex items-center gap-1 rounded-lg border border-transparent hover:border-[var(--line)] bg-transparent hover:bg-[var(--paper)] text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer select-none list-none transition-colors [&::-webkit-details-marker]:hidden"
+          className="h-7 min-h-[28px] px-2 py-0 inline-flex items-center gap-1 rounded-lg border border-transparent hover:border-[var(--line)] bg-transparent hover:bg-[var(--paper)] text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer select-none list-none transition-colors [&::-webkit-details-marker]:hidden"
           title="Изменить график смены кресла"
         >
           <Clock
@@ -121,7 +121,7 @@ export function ScheduleChairSingleShiftCard({
             size="sm"
             onClick={() => handleConfirmAssignDoctor(chair.id, assignment.doctorId, "morning")}
             className="flex-1 px-1.5"
-            title="1-я смена: Утро (08:00–14:00)"
+            title="Утро, 08:00–14:00"
             aria-label="Утренняя смена"
             data-testid={`chair-quick-morning-${chair.id}`}
             leftIcon={<Sun />}
@@ -133,7 +133,7 @@ export function ScheduleChairSingleShiftCard({
             size="sm"
             onClick={() => handleConfirmAssignDoctor(chair.id, assignment.doctorId, "evening")}
             className="flex-1 px-1.5"
-            title="2-я смена: Вечер (14:00–20:00)"
+            title="Вечер, 14:00–20:00"
             aria-label="Вечерняя смена"
             data-testid={`chair-quick-evening-${chair.id}`}
             leftIcon={<Moon />}
