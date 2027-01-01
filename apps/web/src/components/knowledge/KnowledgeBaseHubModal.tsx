@@ -24,6 +24,7 @@ import {
 	Keyboard,
 	Megaphone,
 	Monitor,
+	MoreHorizontal,
 	Network,
 	PlayCircle,
 	Printer,
@@ -46,7 +47,14 @@ import { resetWelcomeSlideshowDismissal } from "../onboarding/WelcomeSlideshowMo
 import { showToast } from "../GlobalToast";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
-import { DenteButton, DenteEmptyState, DenteInput, DenteSegmented, ResponsiveModalSurface } from "../ui";
+import {
+	DenteButton,
+	DenteDropdownMenu,
+	DenteEmptyState,
+	DenteInput,
+	DenteSegmented,
+	ResponsiveModalSurface,
+} from "../ui";
 import {
 	ILLUSTRATED_KB_ARTICLES,
 	KNOWLEDGE_ROLE_FILTERS,
@@ -57,7 +65,6 @@ import {
 	searchKnowledgeArticles,
 } from "../help/knowledgeArticlesData";
 import { IllustratedKnowledgeArticleView } from "../help/helpCatalog/IllustratedKnowledgeArticleView";
-import { ClinicalHelpHotkeyBadge } from "../help/helpCatalog/ClinicalHelpHotkeyBadge";
 import type { ClinicalGuideTab } from "../help/clinicalHelpCatalog";
 
 export type KnowledgeBaseInitialTab = KnowledgeArticleId | ClinicalGuideTab | string;
@@ -224,49 +231,103 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			onClose={onClose}
 			title="Обучение и База знаний DENTE"
 			mobileTitle="База знаний"
-			subtitle="Пошаговые разборы с аннотированными экранами и схемами"
+			subtitle="Пошаговые разборы с пояснениями на экранах и схемами"
+			hideSubtitleOnMobile
+			inlineMobileHeaderActions
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
 			testId="knowledge-base-hub-modal"
 			headerActions={
-				/* VC-21 fix: единый ghost-стиль и симметричная геометрия на 390x844 (0px сдвига иконок) */
 				<div className="flex items-center gap-1 shrink-0">
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						leftIcon={<PlayCircle className="w-4 h-4 shrink-0" />}
-						onClick={handleOpenOverviewSlideshow}
-						title="Открыть визуальный обзор программы"
-						aria-label="Обзор программы"
-						className="max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0"
-						data-testid="kb-overview-slideshow-btn"
-					>
-						<span className="hidden sm:inline">Обзор программы</span>
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						leftIcon={<Keyboard className="w-4 h-4 shrink-0" />}
-						onClick={handleOpenShortcutsOverlay}
-						title="Открыть список горячих клавиш"
-						aria-label="Горячие клавиши"
-						className="max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0"
-						data-testid="kb-shortcuts-btn"
-					>
-						<span className="hidden sm:inline">Клавиши</span>
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
-						onClick={handlePrint}
-						title="Распечатать инструкцию"
-						aria-label="Распечатать инструкцию"
-						data-testid="kb-print-btn"
-					/>
+					{mobileView === "detail" ? (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
+							onClick={() => setMobileView("list")}
+							className="sm:hidden max-md:min-h-[44px] max-md:min-w-[44px] px-2"
+							aria-label="Все разделы"
+							title="Все разделы"
+							data-testid="kb-mobile-back-btn"
+						>
+							<span className="max-sm:sr-only">Все разделы</span>
+						</DenteButton>
+					) : null}
+					<div className="hidden sm:flex items-center gap-1">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							leftIcon={<PlayCircle className="w-4 h-4 shrink-0" />}
+							onClick={handleOpenOverviewSlideshow}
+							title="Открыть визуальный обзор программы"
+							aria-label="Обзор программы"
+							data-testid="kb-overview-slideshow-btn"
+						>
+							Обзор программы
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							leftIcon={<Keyboard className="w-4 h-4 shrink-0" />}
+							onClick={handleOpenShortcutsOverlay}
+							title="Открыть список горячих клавиш"
+							aria-label="Горячие клавиши"
+							data-testid="kb-shortcuts-btn"
+						>
+							Клавиши
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+							onClick={handlePrint}
+							title="Распечатать инструкцию"
+							aria-label="Распечатать инструкцию"
+							data-testid="kb-print-btn"
+						/>
+					</div>
+					<div className="sm:hidden">
+						<DenteDropdownMenu
+							title="Действия"
+							testId="kb-mobile-more-menu"
+							trigger={
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									leftIcon={<MoreHorizontal className="w-5 h-5 shrink-0" />}
+									aria-label="Ещё действия"
+									title="Ещё действия"
+									className="w-11 h-11 min-w-[44px] min-h-[44px] p-0"
+									data-testid="kb-mobile-more-btn"
+								/>
+							}
+							items={[
+								{
+									id: "overview",
+									label: "Обзор программы",
+									icon: <PlayCircle className="w-4 h-4" />,
+									onSelect: handleOpenOverviewSlideshow,
+								},
+								{
+									id: "shortcuts",
+									label: "Клавиши",
+									icon: <Keyboard className="w-4 h-4" />,
+									onSelect: handleOpenShortcutsOverlay,
+								},
+								{
+									id: "print",
+									label: "Распечатать инструкцию",
+									icon: <Printer className="w-4 h-4" />,
+									onSelect: handlePrint,
+								},
+							]}
+						/>
+					</div>
 				</div>
 			}
 			footer={
@@ -283,10 +344,10 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							size="sm"
 							leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 							onClick={handleResetHints}
+							className="max-md:min-h-[44px]"
 							data-testid="kb-reset-hints-btn"
 						>
-							<span className="hidden sm:inline">Показать подсказки снова</span>
-							<span className="sm:hidden">Подсказки снова</span>
+							Показать подсказки
 						</DenteButton>
 						<DenteButton
 							type="button"
@@ -294,9 +355,9 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							size="sm"
 							leftIcon={<Gamepad2 className="w-3.5 h-3.5 shrink-0" />}
 							onClick={() => handleLaunchTour(activeArticle.tourTrack)}
+							className="max-md:min-h-[44px]"
 						>
-							<span className="hidden sm:inline">Интерактивный тренажёр</span>
-							<span className="sm:hidden">Тренажёр</span>
+							Открыть тренажёр
 						</DenteButton>
 						<kbd className="hidden sm:inline-block px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
 							Esc
@@ -305,8 +366,8 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 				</div>
 			}
 		>
-			<div className="flex h-full min-h-0 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper)]">
-				{/* Левая колонка: поиск, фильтр по ролям и список статей (временно сворачивается при Zoom для крупного просмотра в Modal Depth = 1) */}
+			<div className="flex h-full min-h-0 overflow-hidden bg-[var(--paper)]">
+				{/* Левая колонка: поиск, фильтр по ролям и чистый список статей без клавишного шума */}
 				<aside
 					className={`${
 						isIllustrationZoomed
@@ -314,10 +375,10 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							: mobileView === "detail"
 								? "hidden sm:flex"
 								: "flex sm:flex"
-					} w-full sm:w-[360px] md:w-[376px] border-r border-[var(--line)] bg-[var(--paper-soft)] flex-col shrink-0 min-h-0 h-full overflow-hidden`}
+					} w-full sm:w-[320px] md:w-[348px] border-r border-[var(--line)] bg-[var(--paper-soft)]/55 flex-col shrink-0 min-h-0 h-full overflow-hidden`}
 					data-testid="kb-sidebar"
 				>
-					<div className="p-3 border-b border-[var(--line)] space-y-2.5 shrink-0 bg-[var(--paper)]">
+					<div className="p-2.5 sm:p-3 border-b border-[var(--line)] space-y-2 shrink-0 bg-[var(--paper)]">
 						<DenteInput
 							ref={searchInputRef}
 							type="text"
@@ -340,7 +401,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						/>
 					</div>
 
-					<div className="flex-1 overflow-y-auto p-2 space-y-1.5 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0 overscroll-contain">
 						{filteredArticles.length === 0 ? (
 							<DenteEmptyState
 								icon={<HelpCircle className="w-6 h-6" />}
@@ -360,7 +421,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 									<DenteButton
 										key={article.id}
 										type="button"
-										variant={isActive ? "secondary" : "ghost"}
+										variant="ghost"
 										size="md"
 										multiline
 										fullWidth
@@ -368,20 +429,19 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 											setActiveArticleId(article.id);
 											setMobileView("detail");
 										}}
-										className={`justify-start p-2.5 min-h-[52px] ${
+										className={`justify-start p-2.5 min-h-[52px] rounded-xl transition-colors ${
 											isActive
-												? "border-[var(--primary)] bg-[var(--paper)]"
-												: "border-transparent"
+												? "bg-[var(--teal-soft)]/55 text-[var(--ink)]"
+												: "hover:bg-[var(--paper-soft)]"
 										}`}
 										data-testid={`kb-nav-item-${article.id}`}
 									>
-										{/* VC-14 fix: 0 line-clamp-2 внутри кнопки; чистый 1-строчный navSummary + mt-1.5 на хоткеях */}
 										<div className="flex w-full items-start gap-2.5 text-left min-w-0">
 											<div
-												className={`p-2 rounded-lg shrink-0 mt-0.5 border ${
+												className={`p-2 rounded-lg shrink-0 mt-0.5 ${
 													isActive
-														? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)]/30"
-														: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"
+														? "bg-[var(--teal-soft)] text-[var(--primary-text)]"
+														: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 												}`}
 											>
 												<Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -403,13 +463,6 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 												<div className="mt-0.5 text-xs text-[var(--ink-muted)] leading-normal">
 													{article.navSummary}
 												</div>
-												{article.hotkeys.length > 0 ? (
-													<div className="mt-1.5 flex items-center gap-1 flex-wrap">
-														{article.hotkeys.slice(0, 2).map((key) => (
-															<ClinicalHelpHotkeyBadge key={key} hotkey={key} />
-														))}
-													</div>
-												) : null}
 											</div>
 										</div>
 									</DenteButton>
@@ -425,24 +478,14 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						mobileView === "list" ? "hidden" : "flex"
 					} sm:flex flex-1 flex-col min-w-0 overflow-hidden bg-[var(--paper)]`}
 				>
-					<div className="sm:hidden px-3 py-2 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
-							onClick={() => setMobileView("list")}
-						>
-							Все разделы
-						</DenteButton>
-					</div>
-
-					<div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto px-3 py-3 sm:p-6 space-y-6 min-h-0 overscroll-contain">
 						{activeArticle.id === "quick_start" ? (
 							<RoleOnboardingPanel
 								role={currentRole}
 								clinicMode={clinicMode}
 								forceVisible
+								frameless
+								showDismissButton={false}
 								onOpenArticle={(articleId) => {
 									setActiveArticleId(articleId);
 									setMobileView("detail");
@@ -461,6 +504,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 
 						<IllustratedKnowledgeArticleView
 							article={activeArticle}
+							hidePrimaryCta={activeArticle.id === "quick_start"}
 							onNavigateComplete={onClose}
 							onLaunchTour={handleLaunchTour}
 							onIllustrationZoomChange={setIsIllustrationZoomed}
@@ -475,7 +519,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 									size="sm"
 									rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
 									onClick={() => setActiveArticleId(nextArticle.id)}
-									className="text-[var(--primary-text)]"
+									className="text-[var(--primary-text)] max-md:min-h-[44px]"
 								>
 									{nextArticle.title}
 								</DenteButton>

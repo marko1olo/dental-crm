@@ -21,6 +21,7 @@ export interface CopilotContextTelemetryBarProps {
 	messageCount?: number | undefined;
 	isStreaming?: boolean | undefined;
 	onCompactContext?: (() => void) | undefined;
+	rightSlot?: React.ReactNode | undefined;
 	compact?: boolean;
 	className?: string | undefined;
 }
@@ -35,6 +36,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 	messageCount = 0,
 	isStreaming = false,
 	onCompactContext,
+	rightSlot,
 	compact = false,
 	className,
 }) => {
@@ -226,6 +228,9 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 					)}
 				</div>
 			)}
+			{compact && rightSlot ? (
+				<div className={`shrink-0 ${showCompactMeter ? "" : "ml-auto"}`}>{rightSlot}</div>
+			) : null}
 			{!compact && (
 				<>
 					<span className="text-[var(--line)] shrink-0 select-none">•</span>

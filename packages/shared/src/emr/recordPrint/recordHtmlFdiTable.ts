@@ -58,10 +58,10 @@ function renderVectorArchSvgHtml(teethMap: Map<number, FdiToothRecord>): string 
 				<rect x="8" y="4" width="744" height="202" fill="#ffffff" stroke="#000000" stroke-width="1"/>
 				<line x1="380" y1="24" x2="380" y2="184" stroke="#000000" stroke-width="1.2" stroke-dasharray="3 2"/>
 				<line x1="8" y1="106" x2="752" y2="106" stroke="#000000" stroke-width="1.2"/>
-				<text x="14" y="100" font-size="7" font-weight="bold" fill="#000000">ПРАВО (R)</text>
-				<text x="746" y="100" font-size="7" font-weight="bold" text-anchor="end" fill="#000000">ЛЕВО (L)</text>
-				<text x="380" y="18" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Верхняя челюсть (Maxilla 18–28)</text>
-				<text x="380" y="196" font-size="7.5" font-weight="bold" text-anchor="middle" fill="#000000">Нижняя челюсть (Mandible 48–38)</text>
+				<text x="14" y="100" font-size="11" font-weight="bold" fill="#000000">Право</text>
+				<text x="746" y="100" font-size="11" font-weight="bold" text-anchor="end" fill="#000000">Лево</text>
+				<text x="380" y="19" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#000000">Верхняя челюсть · 18–28</text>
+				<text x="380" y="197" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#000000">Нижняя челюсть · 48–38</text>
 				${upperSvg}
 				${lowerSvg}
 			</svg>
@@ -147,7 +147,7 @@ export function renderFdiFormulaTableHtml(odontogramTeeth: FdiToothRecord[]): st
         </tr>
       </tfoot>
     </table>
-    <div style="font-size:7pt; color:#475569; margin-bottom:6px; line-height:1.2;">
+    <div style="font-size:8.5pt; color:#475569; margin-bottom:6px; line-height:1.3;">
       <strong>Условные обозначения формулы:</strong> <strong>Norm</strong> — интактный, <strong>C0–C3</strong> — кариес, <strong>P/Pch</strong> — пульпит, <strong>Pt/Ptch</strong> — периодонтит, <strong>Pl</strong> — пломба, <strong>K(мк/zr/em)</strong> — коронка, <strong>Импл</strong> — имплантат, <strong>Отс(A)</strong> — отсутствует, <strong>R(кор)</strong> — корень.
     </div>
   `;

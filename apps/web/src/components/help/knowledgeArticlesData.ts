@@ -128,7 +128,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Расписание и приём пациентов",
 		shortTitle: "Расписание",
-		navSummary: "Сетка кресел, перенос и Cito",
+		navSummary: "Сетка кресел, перенос и срочные окна",
 		summary:
 			"Упорядочивает поток пациентов по креслам и врачам: вы записываете на свободное окно в два нажатия, переносите визиты и ведёте лист ожидания.",
 		illustrationId: "schedule",
@@ -137,7 +137,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 			{ number: 2, xPct: 38.4, yPct: 49, label: "Карточка приёма и статусы", hint: "Нажмите на слот для записи или начните приём клавишей Space" },
 			{ number: 3, xPct: 94, yPct: 11.3, label: "Новая запись и лист ожидания", hint: "Записывайте на свободное окно или переносите визит перетаскиванием" },
 		],
-		assistantPrompt: "Подскажи, как быстро перенести запись в расписании, записать пациента по Cito и добавить в лист ожидания.",
+		assistantPrompt: "Подскажи, как быстро перенести запись в расписании, добавить срочный приём и внести пациента в лист ожидания.",
 		steps: [
 			{
 				number: 1,
@@ -226,7 +226,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		targetView: "visit",
 		targetLabel: "Перейти в раздел",
 		tourTrack: "solo_doctor",
-		hotkeys: ["Ctrl+S", "F12", "Shift+N"],
+		hotkeys: ["Shift+N", "Ctrl+S", "F12"],
 		synonyms: [
 			"медкарта", "дневник", "карта", "сохранить карту", "норма", "жалобы", "анамнез",
 			"диктовка", "голос", "микрофон", "согласие", "идс", "выписка", "печать", "памятка", "мкб",
@@ -293,7 +293,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		roles: ["doctor", "assistant"],
 		roleLabels: ["Врач", "Ассистент"],
 		readTimeLabel: "2 мин",
-		title: "Снимки, КЛКТ Darkroom и авто-подхват",
+		title: "Снимки, КЛКТ и авто-подхват",
 		shortTitle: "Снимки и КЛКТ",
 		navSummary: "Очередь снимков, срезы и линейка",
 		summary:
@@ -301,10 +301,10 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		illustrationId: "imaging_cbct",
 		callouts: [
 			{ number: 1, xPct: 2.6, yPct: 14, label: "Инструменты и очередь снимков", hint: "Спорные фамилии попадают сюда, чтобы не плодить дубли карт" },
-			{ number: 2, xPct: 28, yPct: 28, label: "Срезы КЛКТ и панорама Darkroom", hint: "Крутите три проекции и регулируйте контраст кости" },
+			{ number: 2, xPct: 28, yPct: 28, label: "Срезы КЛКТ и панорама", hint: "Крутите три проекции и регулируйте контраст кости в тёмном режиме" },
 			{ number: 3, xPct: 2.6, yPct: 31, label: "Линейка кости и замеры", hint: "Измерьте высоту до канала и сохраните снимок в истории визита" },
 		],
-		assistantPrompt: "Подскажи, как привязать снимок из очереди непривязанных и измерить высоту кости в КЛКТ Darkroom.",
+		assistantPrompt: "Подскажи, как привязать снимок из очереди непривязанных и измерить высоту кости в тёмном режиме просмотра снимков КЛКТ.",
 		steps: [
 			{
 				number: 1,
@@ -313,7 +313,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 			},
 			{
 				number: 2,
-				title: "Откройте панораму и срезы в Darkroom",
+				title: "Откройте панораму и срезы в тёмном режиме",
 				detail: "Переключайте аксиальный, корональный и сагиттальный срезы (Tab / Shift+Tab), настраивайте контраст (W), сбрасывайте масштаб (R) и открывайте сечения в режиме «РАЗДЕЛ».",
 			},
 			{

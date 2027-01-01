@@ -23,6 +23,7 @@ import { ClinicalHelpHotkeyBadge } from "./ClinicalHelpHotkeyBadge";
 export interface IllustratedKnowledgeArticleViewProps {
 	readonly article: KnowledgeArticle;
 	readonly compact?: boolean | undefined;
+	readonly hidePrimaryCta?: boolean | undefined;
 	readonly onNavigateComplete?: (() => void) | undefined;
 	readonly onLaunchTour?: ((trackId?: string) => void) | undefined;
 	readonly onAskAssistant?: ((prompt: string, article: KnowledgeArticle) => void) | undefined;
@@ -32,6 +33,7 @@ export interface IllustratedKnowledgeArticleViewProps {
 export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArticleViewProps> = React.memo(({
 	article,
 	compact = false,
+	hidePrimaryCta = false,
 	onNavigateComplete,
 	onLaunchTour,
 	onAskAssistant,
@@ -204,7 +206,7 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 				<div className="flex flex-wrap items-center gap-2 max-md:w-full">
 					<DenteButton
 						type="button"
-						variant="primary"
+						variant={hidePrimaryCta ? "secondary" : "primary"}
 						size="md"
 						onClick={handleOpenSection}
 						rightIcon={<ArrowUpRight className="w-4 h-4 shrink-0" />}

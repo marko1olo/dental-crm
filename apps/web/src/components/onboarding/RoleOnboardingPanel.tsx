@@ -14,7 +14,6 @@ import { navigateClinicHash } from "../../router/hashRouteBus";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
-import { ClinicalHelpHotkeyBadge } from "../help/helpCatalog/ClinicalHelpHotkeyBadge";
 import { DenteBadge, DenteButton } from "../ui";
 import {
 	type RoleOnboardingStep,
@@ -50,6 +49,8 @@ export interface RoleOnboardingPanelProps {
 	readonly completedStepIds?: readonly string[] | undefined;
 	readonly defaultCollapsed?: boolean | undefined;
 	readonly forceVisible?: boolean | undefined;
+	readonly frameless?: boolean | undefined;
+	readonly showDismissButton?: boolean | undefined;
 	readonly onOpenStep?: ((step: RoleOnboardingStep) => void) | undefined;
 	readonly onOpenArticle?: ((articleId: RoleOnboardingStep["articleId"]) => void) | undefined;
 	readonly onDismiss?: (() => void) | undefined;
@@ -62,6 +63,8 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 	completedStepIds = [],
 	defaultCollapsed = false,
 	forceVisible = false,
+	frameless = false,
+	showDismissButton = true,
 	onOpenStep,
 	onOpenArticle,
 	onDismiss,
@@ -87,6 +90,8 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 	const completedCount = track.steps.filter((step) => completedSet.has(step.id)).length;
 	const progressPct =
 		track.steps.length > 0 ? Math.round((completedCount / track.steps.length) * 100) : 0;
+	const firstIncompleteIndex = track.steps.findIndex((step) => !completedSet.has(step.id));
+	const activeStepIndex = firstIncompleteIndex >= 0 ? firstIncompleteIndex : -1;
 
 	if (dismissed && !forceVisible) {
 		return null;
@@ -145,9 +150,13 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 		<section
 			aria-label={track.headline}
 			data-testid={`role-onboarding-panel-${track.key}`}
-			className={`rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3 ${className}`.trim()}
+			className={`${
+				frameless
+					? "space-y-3"
+					: "rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3"
+			} ${className}`.trim()}
 		>
-			{/* VC-15 fix: двухстрочная адаптивная шапка — счётчик «0 из 7» всегда whitespace-nowrap shrink-0 */}
+			{/* Компактная двухстрочная шапка без дубля × рядом со «Свернуть» */}
 			<div className="space-y-2">
 				<div className="flex items-start justify-between gap-2">
 					<div className="flex items-start gap-2 min-w-0 flex-1">
@@ -166,20 +175,24 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 							variant="ghost"
 							size="sm"
 							onClick={() => setCollapsed((prev) => !prev)}
+							className="max-md:min-h-[44px]"
 							data-testid="role-onboarding-toggle-btn"
 						>
 							{collapsed ? "Развернуть" : "Свернуть"}
 						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={handleDismiss}
-							aria-label="Скрыть чеклист освоения"
-							title="Скрыть чеклист (можно вернуть в справке)"
-							data-testid="role-onboarding-dismiss-btn"
-							leftIcon={<X className="w-4 h-4 shrink-0" />}
-						/>
+						{showDismissButton ? (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={handleDismiss}
+								aria-label="Скрыть чеклист освоения"
+								title="Скрыть чеклист (можно вернуть в справке)"
+								className="max-md:min-h-[44px] max-md:min-w-[44px]"
+								data-testid="role-onboarding-dismiss-btn"
+								leftIcon={<X className="w-4 h-4 shrink-0" />}
+							/>
+						) : null}
 					</div>
 				</div>
 
@@ -194,7 +207,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 						{completedCount} из {track.steps.length}
 					</span>
 					<div
-						className="flex-1 min-w-[96px] h-1.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden"
+						className="flex-1 min-w-[96px] h-1.5 rounded-full bg-[var(--paper-soft)] overflow-hidden"
 						aria-hidden="true"
 					>
 						<div
@@ -209,16 +222,19 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 				<ol className="m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-2.5">
 					{track.steps.map((step, index) => {
 						const isDone = completedSet.has(step.id);
+						const isActiveStep = !isDone && index === activeStepIndex;
 						return (
 							<li
 								key={step.id}
 								data-testid={`role-onboarding-step-${step.id}`}
 								data-completed={isDone ? "true" : "false"}
 								className={[
-									"rounded-xl border p-3 flex flex-col justify-between gap-2.5 min-w-0 transition-colors",
+									"rounded-xl p-3 flex flex-col justify-between gap-2.5 min-w-0 transition-colors",
 									isDone
-										? "border-[var(--success)]/40 bg-[var(--ok-bg)]/35"
-										: "border-[var(--line)] bg-[var(--paper-soft)]",
+										? "bg-[var(--ok-bg)]/45 border border-[var(--ok-border)]"
+										: isActiveStep
+											? "bg-[var(--paper-soft)] border border-[var(--primary)]/40"
+											: "bg-[var(--paper-soft)] border border-transparent",
 								].join(" ")}
 							>
 								<div className="flex items-start gap-2.5 min-w-0">
@@ -229,7 +245,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 										/>
 									) : (
 										<Circle
-											className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5"
+											className={`w-4 h-4 shrink-0 mt-0.5 ${isActiveStep ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 											aria-hidden="true"
 										/>
 									)}
@@ -238,9 +254,6 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 											<span className="text-sm font-semibold text-[var(--ink)] leading-snug">
 												{index + 1}. {step.title}
 											</span>
-											{step.hotkey ? (
-												<ClinicalHelpHotkeyBadge hotkey={step.hotkey} />
-											) : null}
 										</div>
 										<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
 											{step.description}
@@ -248,39 +261,56 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 									</div>
 								</div>
 
-								<div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() => handleShowOnScreen(step)}
-										leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
-										data-testid={`role-onboarding-open-${step.id}`}
-									>
-										Показать на экране
-									</DenteButton>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => handleOpenArticle(step)}
-										leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
-										className="text-[var(--primary-text)]"
-										data-testid={`role-onboarding-help-${step.id}`}
-									>
-										Открыть разбор
-									</DenteButton>
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => handleToggleKnown(step.id)}
-										leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
-										className={isDone ? "text-[var(--success)] ml-auto" : "ml-auto"}
-										data-testid={`role-onboarding-known-${step.id}`}
-									>
-										{isDone ? "Освоено" : "Уже знаю"}
-									</DenteButton>
+								<div className="flex flex-col gap-1.5 pt-0.5">
+									{isActiveStep ? (
+										<DenteButton
+											type="button"
+											variant="primary"
+											size="sm"
+											onClick={() => handleShowOnScreen(step)}
+											leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+											className="w-full justify-center max-md:min-h-[44px] max-md:h-11"
+											data-testid={`role-onboarding-open-${step.id}`}
+										>
+											Начать шаг
+										</DenteButton>
+									) : (
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => handleShowOnScreen(step)}
+											leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+											className="w-fit max-md:w-full max-md:justify-center max-md:min-h-[44px] max-md:h-11"
+											data-testid={`role-onboarding-open-${step.id}`}
+										>
+											Показать на экране
+										</DenteButton>
+									)}
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={() => handleOpenArticle(step)}
+											leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0" />}
+											className="text-[var(--primary-text)] px-2 max-md:min-h-[44px]"
+											data-testid={`role-onboarding-help-${step.id}`}
+										>
+											Открыть разбор
+										</DenteButton>
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={() => handleToggleKnown(step.id)}
+											leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
+											className={`px-2 max-md:min-h-[44px] ${isDone ? "text-[var(--success)]" : "text-[var(--ink-muted)]"}`}
+											data-testid={`role-onboarding-known-${step.id}`}
+										>
+											{isDone ? "Изучено" : "Отметить изученным"}
+										</DenteButton>
+									</div>
 								</div>
 							</li>
 						);

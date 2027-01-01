@@ -23,7 +23,7 @@ function resolveStatusLabel(status: string | undefined, isLocked: boolean | unde
 	if (status === "rejected") return "Нужна доработка";
 	if (status === "review" || status === "pending") return "На проверке";
 	if (isLocked) return "Зафиксирована";
-	return "Проверка ЭМК";
+	return "Проверить карту";
 }
 
 export const EmrVerificationStatusBadge: React.FC<EmrVerificationStatusBadgeProps> = React.memo(
@@ -174,7 +174,7 @@ export const EmrVerificationStatusBadge: React.FC<EmrVerificationStatusBadgeProp
 					size="sm"
 					onClick={() => setIsPanelOpen((prev) => !prev)}
 					data-testid="badge-emr-verification-status"
-					className="h-6 min-h-0 px-2 py-0.5 rounded-full text-xs font-medium gap-1"
+					className="h-7 min-h-0 max-md:min-h-[44px] max-md:h-11 px-2.5 py-0.5 rounded-full text-xs font-medium gap-1"
 					title="Статус проверки карты главным врачом (не блокирует сохранение)"
 					leftIcon={
 						lockStatus?.isLocked ? (
@@ -190,7 +190,7 @@ export const EmrVerificationStatusBadge: React.FC<EmrVerificationStatusBadgeProp
 				{isPanelOpen && (
 					<div
 						data-testid="emr-verification-popover"
-						className="absolute left-0 top-full mt-1.5 z-50 w-80 max-w-[90vw] rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-lg p-3 flex flex-col gap-2.5 text-xs text-[var(--ink)]"
+						className="absolute right-0 md:left-0 md:right-auto top-full mt-1.5 z-50 w-80 max-w-[90vw] rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-lg p-3 flex flex-col gap-2.5 text-xs text-[var(--ink)]"
 					>
 						<div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--line-subtle)]">
 							<span className="font-bold text-xs">Проверка карты главным врачом</span>

@@ -46,11 +46,11 @@ export function renderEpicrisisAndSignaturesHtml(
     ${escapeHtml(generalTreatmentPlan || "Комплексная санация полости рта согласно клиническим рекомендациям СтАР.")}
   </div>
 
-  <!-- 5. Эпикриз и контрольное наблюдение -->
-  <div class="section-title">5. Эпикриз, результаты лечения и план контрольного наблюдения</div>
+  <!-- 5. Итоги и контрольное наблюдение -->
+  <div class="section-title">5. Итоги лечения и план контрольного наблюдения</div>
   <table class="data-table">
     <tr>
-      <td style="width:25%;"><strong>Сводка лечения (Эпикриз):</strong></td>
+      <td style="width:25%;"><strong>Сводка лечения:</strong></td>
       <td colspan="3">${escapeHtml(epicrisis.treatmentSummary)}</td>
     </tr>
     <tr>

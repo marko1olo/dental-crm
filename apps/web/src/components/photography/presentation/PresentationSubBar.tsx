@@ -38,7 +38,7 @@ export const PresentationSubBar: React.FC<PresentationSubBarProps> = ({
 						<span style={{ color: 'var(--primary-text)', fontWeight: 700 }}>{afterShade}</span>
 					</div>
 				) : (
-					<span style={{ color: 'var(--ink-muted)' }}>Интерактивное сопоставление клинических результатов</span>
+					<span style={{ color: 'var(--ink-muted)' }}>Сравнение до и после</span>
 				)}
 			</div>
 

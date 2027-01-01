@@ -10,6 +10,7 @@ import {
   Bot,
   Brain,
   FoldVertical,
+  History,
   MessageSquare,
   Minimize2,
   Sliders,
@@ -170,16 +171,16 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
   return (
     <>
-      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-1.5 pb-1 shrink-0">
-        <div className="copilot-studio-drag-handle w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
+      <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-1 pb-0.5 shrink-0">
+        <div className="copilot-studio-drag-handle w-9 h-1 touch-none rounded-full bg-[var(--line)]" />
       </div>
 
       <div
         role="region"
         aria-label="Заголовок кабинета ассистента"
         className={[
-          "copilot-studio-header px-3 sm:px-6 py-1.5 sm:py-2.5 border-b border-[var(--line)]",
-          "flex items-center justify-between gap-2 shrink-0",
+          "copilot-studio-header px-2.5 sm:px-5 py-1 sm:py-2.5 border-b border-[var(--line)]",
+          "flex items-center justify-between gap-1.5 sm:gap-2 shrink-0",
         ].join(" ")}
       >
         <div className="copilot-studio-brand flex items-center gap-2 min-w-0 flex-1">
@@ -208,15 +209,64 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 <span className="hidden sm:inline">{statusLabel}</span>
               </span>
             </div>
-            <div className="copilot-studio-submeta hidden md:flex items-center gap-1 text-xs text-[var(--muted)]">
-              <span className="text-xs text-[var(--muted)] font-medium whitespace-nowrap">
+            <div
+              className="copilot-studio-submeta flex items-center gap-1 text-[11px] md:text-xs text-[var(--muted)] min-w-0"
+              title={mobilePatientFullTitle}
+              data-testid="copilot-mobile-patient-context"
+            >
+              <span className="text-[11px] md:text-xs text-[var(--muted)] font-medium truncate md:hidden">
+                {mobilePatientSubtitle}
+              </span>
+              <span className="hidden md:inline text-xs text-[var(--muted)] font-medium whitespace-nowrap">
                 {ctxSnapshot.patientName || "Приём у кресла"}
               </span>
+              {mobileFillPct > 0 ? (
+                <span className="md:hidden font-mono tabular-nums text-[10px] px-1 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] shrink-0">
+                  {`${mobileFillPct}%`}
+                </span>
+              ) : null}
+              {mobileCachedPct > 0 ? (
+                <span className="md:hidden font-mono tabular-nums text-[10px] px-1 rounded bg-[var(--success-soft)] text-[var(--success)] shrink-0">
+                  {`${mobileCachedPct}%`}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {!hideNavigationTabs && onInteractionModeChange && (
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => onInteractionModeChange(interactionMode === "agent" ? "chat" : "agent")}
+              aria-pressed={interactionMode === "agent"}
+              data-interaction-mode={interactionMode}
+              data-testid="copilot-mobile-mode-toggle"
+              className="md:hidden h-11 min-h-[44px] min-w-[44px] px-2 text-xs font-semibold shrink-0"
+              title={interactionMode === "agent" ? "Переключить режим: сейчас Агент" : "Переключить режим: сейчас Чат"}
+              aria-label={interactionMode === "agent" ? "Режим Агент — переключить на Чат" : "Режим Чат — переключить на Агент"}
+            >
+              <span>{interactionMode === "agent" ? "Агент" : "Чат"}</span>
+            </DenteButton>
+          )}
+          {!hideNavigationTabs && canShowMobileCompactBtn && (
+            <DenteButton
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => {
+                if (!isStreaming) onCompactContext?.();
+              }}
+              aria-busy={isStreaming || undefined}
+              data-testid="copilot-mobile-compact-context-btn"
+              className="md:hidden min-h-[44px] min-w-[44px] px-0 shrink-0"
+              title="Сжать контекст диалога"
+              aria-label="Сжать контекст"
+              leftIcon={<FoldVertical size={15} className="shrink-0" aria-hidden="true" />}
+            />
+          )}
           {onToggleTtsAutoSpeak && (
             <DenteButton
               type="button"
@@ -226,7 +276,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
               aria-pressed={ttsAutoSpeak}
               data-testid="copilot-tts-auto-toggle"
               className={[
-                "max-md:min-h-[44px] max-md:min-w-[44px] shrink-0",
+                "hidden md:inline-flex shrink-0",
                 ttsAutoSpeak
                   ? "border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
                   : "",
@@ -250,21 +300,23 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             size="md"
             onClick={onOpenHistory}
             data-testid="copilot-history-trigger"
-            className="max-md:min-h-[44px] max-md:min-w-[44px] shrink-0"
+            className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:w-11 max-md:px-0 shrink-0"
             title="История диалогов"
             aria-label="История диалогов"
-            leftIcon={<MessageSquare size={15} />}
-          />
+            leftIcon={<History size={15} className="shrink-0" />}
+          >
+            <span className="hidden md:inline text-xs">История</span>
+          </DenteButton>
           <DenteButton
             type="button"
             variant="secondary"
             size="md"
             onClick={onOpenSettings}
             data-testid="copilot-settings-trigger"
-            className="max-md:min-h-[44px] max-md:min-w-[44px] shrink-0"
+            className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:w-11 max-md:px-0 shrink-0"
             title="Настройки ассистента"
             aria-label="Настройки ассистента"
-            leftIcon={<Sliders size={15} />}
+            leftIcon={<Sliders size={15} className="shrink-0" />}
           />
           <DenteButton
             type="button"
@@ -275,7 +327,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             className="copilot-studio-collapse-btn"
             title="Свернуть в панель у кресла"
             aria-label="Свернуть в панель у кресла"
-            leftIcon={<Minimize2 size={15} />}
+            leftIcon={<Minimize2 size={15} className="shrink-0" />}
           />
           <DenteButton
             type="button"
@@ -283,72 +335,13 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             size="md"
             onClick={onClose}
             data-testid="copilot-studio-close-btn"
-            className="copilot-close-btn max-md:min-h-[44px] max-md:min-w-[44px] shrink-0"
+            className="copilot-close-btn max-md:min-h-[44px] max-md:min-w-[44px] max-md:w-11 max-md:px-0 shrink-0"
+            title="Закрыть кабинет ассистента"
             aria-label="Закрыть кабинет ассистента"
-            leftIcon={<X size={16} />}
+            leftIcon={<X size={16} className="shrink-0" />}
           />
         </div>
       </div>
-
-      {!hideNavigationTabs && (
-        <div
-          className="md:hidden px-3 py-1 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 shrink-0"
-          data-testid="copilot-mobile-context-strip"
-        >
-          <div
-            className="text-xs font-medium text-[var(--ink)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0 leading-snug"
-            title={mobilePatientFullTitle}
-            data-testid="copilot-mobile-patient-context"
-          >
-            <span className="whitespace-nowrap">{mobilePatientSubtitle}</span>
-            {mobileFillPct > 0 && (
-              <span className="font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0">
-                {`${mobileFillPct}%`}
-              </span>
-            )}
-            {mobileCachedPct > 0 && (
-              <span className="font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded bg-[var(--success-soft)] text-[var(--success)] shrink-0">
-                {`Кэш ${mobileCachedPct}%`}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {onInteractionModeChange && (
-              <DenteButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onInteractionModeChange(interactionMode === "agent" ? "chat" : "agent")}
-                aria-pressed={interactionMode === "agent"}
-                data-interaction-mode={interactionMode}
-                data-testid="copilot-mobile-mode-toggle"
-                className="h-11 min-h-[44px] min-w-[44px] px-3 text-xs font-semibold shrink-0"
-                title={interactionMode === "agent" ? "Переключить режим: сейчас Агент" : "Переключить режим: сейчас Чат"}
-                aria-label={interactionMode === "agent" ? "Режим Агент — переключить на Чат" : "Режим Чат — переключить на Агент"}
-                leftIcon={interactionMode === "agent" ? <Bot size={14} className="shrink-0" /> : <MessageSquare size={14} className="shrink-0" />}
-              >
-                <span>{interactionMode === "agent" ? "Агент" : "Чат"}</span>
-              </DenteButton>
-            )}
-            {canShowMobileCompactBtn && (
-              <DenteButton
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  if (!isStreaming) onCompactContext?.();
-                }}
-                aria-busy={isStreaming || undefined}
-                data-testid="copilot-mobile-compact-context-btn"
-                className="min-h-[44px] min-w-[44px] px-0 shrink-0"
-                title="Сжать контекст диалога"
-                aria-label="Сжать контекст"
-                leftIcon={<FoldVertical size={15} className="shrink-0" aria-hidden="true" />}
-              />
-            )}
-          </div>
-        </div>
-      )}
 
       {!hideNavigationTabs && (
         <>
@@ -364,30 +357,50 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             onCompactContext={onCompactContext}
             compact
             className="hidden md:flex"
+            rightSlot={
+              onInteractionModeChange ? (
+                <div
+                  data-testid="denta-interaction-mode-toggle"
+                  role="group"
+                  aria-label="Режим работы ассистента"
+                  className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] p-0.5"
+                >
+                  {modeOptions.map((opt) => {
+                    const isSelected = interactionMode === opt.value;
+                    return (
+                      <DenteButton
+                        key={opt.value}
+                        type="button"
+                        variant={isSelected ? "secondary" : "ghost"}
+                        size="sm"
+                        aria-pressed={isSelected}
+                        onClick={() => onInteractionModeChange(opt.value)}
+                        leftIcon={opt.icon}
+                        className={[
+                          "h-7 min-h-0 px-2 text-xs font-medium rounded-md",
+                          isSelected
+                            ? "border-[var(--primary)]/35 bg-[var(--teal-soft)] text-[var(--primary-text)] font-semibold"
+                            : "border-transparent text-[var(--muted)]",
+                        ].join(" ")}
+                      >
+                        <span>{opt.label}</span>
+                      </DenteButton>
+                    );
+                  })}
+                </div>
+              ) : undefined
+            }
           />
 
-          <div className="copilot-tabs-segmented-wrapper px-2.5 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 flex items-center gap-2.5">
-            <div className="flex-1 min-w-0">
-              <DenteSegmented
-                options={tabOptions}
-                value={activeTab}
-                onChange={setActiveTab}
-                fullWidth
-                ariaLabel="Вкладки кабинета ассистента ДЕНТА"
-                className="copilot-tabs-segmented p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-strong,var(--line))]"
-              />
-            </div>
-            {onInteractionModeChange && (
-              <div data-testid="denta-interaction-mode-toggle" className="hidden md:block shrink-0">
-                <DenteSegmented
-                  options={modeOptions}
-                  value={interactionMode}
-                  onChange={onInteractionModeChange}
-                  ariaLabel="Режим работы ассистента"
-                  className="copilot-mode-segmented p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-strong,var(--line))]"
-                />
-              </div>
-            )}
+          <div className="copilot-tabs-segmented-wrapper px-2.5 sm:px-4 py-1 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
+            <DenteSegmented
+              options={tabOptions}
+              value={activeTab}
+              onChange={setActiveTab}
+              fullWidth
+              ariaLabel="Вкладки кабинета ассистента ДЕНТА"
+              className="copilot-tabs-segmented p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-strong,var(--line))]"
+            />
           </div>
         </>
       )}

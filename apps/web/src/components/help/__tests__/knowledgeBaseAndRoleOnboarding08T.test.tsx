@@ -345,7 +345,7 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 		assert.ok(hubHtml.includes('data-testid="kb-print-btn"'));
 		assert.ok(hubHtml.includes('data-testid="kb-reset-hints-btn"'));
 		assert.ok(hubHtml.includes("Обзор программы"));
-		assert.ok(hubHtml.includes("Показать подсказки снова"));
+		assert.ok(hubHtml.includes("Показать подсказки"));
 		assert.ok(hubHtml.includes("Владелец"));
 		assert.equal(hubHtml.includes("line-clamp-2"), false, "VC-14: sidebar items must not use line-clamp-2");
 
@@ -511,7 +511,7 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 		assert.ok(soloPanelHtml.includes("whitespace-nowrap shrink-0"));
 		assert.ok(soloPanelHtml.includes("Показать на экране"));
 		assert.ok(soloPanelHtml.includes("Открыть разбор"));
-		assert.ok(soloPanelHtml.includes("Уже знаю"));
+		assert.ok(soloPanelHtml.includes("Отметить изученным"));
 		assert.equal(hasDisabledButtonAttr(soloPanelHtml), false);
 
 		// Non-solo clinic doctor: 0px cashbox / P&L / revenue / payroll / marketing
@@ -617,7 +617,7 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 			);
 			assert.equal(dismissedHtml, "");
 
-			// "Показать подсказки снова" restores it
+			// "Показать подсказки" restores it
 			resetAllContextualScreenHints();
 			assert.equal(isContextualHintDismissed("schedule"), false);
 			const restoredHtml = renderToStaticMarkup(

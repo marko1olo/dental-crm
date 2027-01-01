@@ -424,7 +424,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 			<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex items-center justify-center text-[var(--primary-text)] mb-2 shrink-0">
 				<Sparkles size={20} />
 			</div>
-			<h3 className="text-sm font-bold text-[var(--ink)] m-0">Начните диалог с ассистентом</h3>
+			<h3 className="text-sm font-bold text-[var(--ink)] m-0">Ассистент готов к задаче</h3>
 			<p className="text-xs text-[var(--muted)] max-w-[340px] mt-1 mb-3 leading-relaxed text-balance">
 				Задайте вопрос или начните диктовку — либо выберите готовый шаблон ниже.
 			</p>
@@ -433,7 +433,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 				{[
 					{
 						id: "st-norm",
-						label: effectiveTooth ? `Норма (Зуб ${effectiveTooth})` : "Полная норма (интактный)",
+						label: effectiveTooth ? `Норма: зуб ${effectiveTooth}` : "Полная норма: все зубы здоровы",
 						prompt: effectiveTooth
 							? `Зафиксируй зуб ${effectiveTooth}: норма, интактный, без патологии`
 							: "Осмотр полости рта: зубы интактны, кариозных поражений нет, слизистая бледно-розовая, норма",
@@ -441,7 +441,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 					},
 					{
 						id: "st-caries",
-						label: effectiveTooth ? `Кариес ${effectiveTooth} (композит)` : "Кариес дентина (протокол)",
+						label: effectiveTooth ? `Протокол: кариес зуба ${effectiveTooth}` : "Протокол: кариес дентина",
 						prompt: effectiveTooth
 							? `Зафиксируй кариес дентина зуба ${effectiveTooth}, препарирование полости и светоотверждаемый нанокомпозит`
 							: "Клинический протокол СтАР: лечение кариеса дентина светоотверждаемым композитом",
@@ -455,7 +455,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 					},
 					{
 						id: "st-hygiene",
-						label: "Профгигиена (УЗ и порошок)",
+						label: "Профгигиена: ультразвук и чистка",
 						prompt: "Профессиональная гигиена полости рта: снятие зубных отложений ультразвуком, воздушно-абразивная чистка, полировка пастой",
 						icon: <Sparkles size={13} className="text-[var(--primary-text)] shrink-0" />,
 					},

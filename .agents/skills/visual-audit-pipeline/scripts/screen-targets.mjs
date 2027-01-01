@@ -796,15 +796,19 @@ export const SCREEN_TARGETS = [
 	{
 		id: "076",
 		group: "modals",
-		domain: "treatment_plans",
-		component: "TreatmentPlanStudioModal",
-		title: "Студия плана лечения (3 тарифа)",
+		domain: "photography",
+		component: "PatientPresentationStandaloneView",
+		title: "Презентация «До / После»",
 		hash: "#visit?perspective=presentation&patientId={{patientId}}",
 		requiresPatientId: true,
-		waitFor: "[role='dialog'], .workspace.view-visit",
+		waitFor: "[data-testid='patient-presentation-view']",
 		viewports: ["desktop", "mobile"],
 		themes: ["light", "dark"],
-		files: ["apps/web/src/components/treatment-plans/TreatmentPlanStudioModal.tsx"],
+		files: [
+			"apps/web/src/components/photography/PatientPresentationStandaloneView.tsx",
+			"apps/web/src/components/photography/presentation/PresentationHeader.tsx",
+			"apps/web/src/components/photography/presentation/PresentationSubBar.tsx",
+		],
 	},
 
 	// ─── 4. PUBLIC PORTALS & AUXILIARY DISPLAYS ─────────────────────────────────

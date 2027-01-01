@@ -1,8 +1,9 @@
 import React, { useEffect } from 'react';
-import { Camera, CheckCircle2, Clock, Sparkles } from 'lucide-react';
+import { Camera, CheckCircle2, Clock, Sparkles, Upload } from 'lucide-react';
 import { ClinicBrandingProvider } from '../../providers/ClinicBrandingProvider';
 import { PatientShowcaseStudio } from '../../features/treatment-plans/showcase';
 import type { PatientShowcasePayload } from '../../features/treatment-plans/showcase/types';
+import { DenteButton } from '../ui/DenteButton';
 import { logger } from '../../utils/logger';
 import { PresentationClinicalStage, PresentationComparisonMode } from './presentationSyncProtocol';
 import { usePresentationState } from './presentation/usePresentationState';
@@ -19,7 +20,19 @@ export interface PatientPresentationStandaloneViewProps {
 	initialClinicName?: string; initialPatientName?: string;
 	initialClinicalStages?: readonly PresentationClinicalStage[];
 	initialShowcasePayload?: PatientShowcasePayload | undefined;
-	initialMode?: PresentationComparisonMode; onClose?: () => void;
+	initialMode?: PresentationComparisonMode;
+	onClose?: () => void;
+	onOpenPhotoProtocol?: (() => void) | undefined;
+}
+
+function resolvePresentationPatientId(): string | null {
+	if (typeof window === 'undefined') return null;
+	const searchParams = new URLSearchParams(window.location.search || '');
+	const rawHash = window.location.hash || '';
+	const hashQuery = rawHash.includes('?') ? rawHash.slice(rawHash.indexOf('?') + 1) : '';
+	const hashParams = new URLSearchParams(hashQuery);
+	const patientId = hashParams.get('patientId') || searchParams.get('patientId');
+	return patientId && patientId.trim().length > 0 ? patientId.trim() : null;
 }
 
 export const PatientPresentationStandaloneView: React.FC<PatientPresentationStandaloneViewProps> = (props) => {
@@ -36,6 +49,18 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 
 	const effectiveState = state;
 	const isEmpty = !state.beforeImageUrl && !state.afterImageUrl;
+
+	const onOpenPhotoProtocol = () => {
+		if (props.onOpenPhotoProtocol) {
+			props.onOpenPhotoProtocol();
+			return;
+		}
+		if (typeof window === 'undefined') return;
+		const patientId = resolvePresentationPatientId();
+		const nextQuery = `?photo-protocol=1${patientId ? `&patientId=${encodeURIComponent(patientId)}` : ''}`;
+		const nextUrl = `${window.location.origin}/${nextQuery}#visit`;
+		window.location.assign(nextUrl);
+	};
 
 	const onToggleFs = () => {
 		if (!document.fullscreenElement) {
@@ -97,6 +122,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 		>
 			<PresentationHeader
 				state={effectiveState}
+				isEmpty={isEmpty}
 				onModeChange={(m) => { setMode(m); broadcastLocalState({ mode: m }); }}
 				onThemeToggle={() => {
 					const nextTheme = state.theme === 'light' ? 'dark' : 'light';
@@ -106,30 +132,25 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 				onFullscreenToggle={onToggleFs}
 				onClose={() => (props.onClose ? props.onClose() : window.close())}
 			/>
-			<PresentationSubBar
-				state={effectiveState}
-				onSplitDirectionToggle={() => {
-					const next = state.splitDirection === 'vertical' ? 'horizontal' : 'vertical';
-					setSplitDirection(next);
-					broadcastLocalState({ splitDirection: next });
-				}}
-				onBlendOpacityChange={(val) => { setBlendOpacity(val); broadcastLocalState({ blendOpacity: val }); }}
-			/>
-			<main style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: state.colors.viewportBg, padding: '12px 16px', gap: '12px' }}>
+			{!isEmpty ? (
+				<PresentationSubBar
+					state={effectiveState}
+					onSplitDirectionToggle={() => {
+						const next = state.splitDirection === 'vertical' ? 'horizontal' : 'vertical';
+						setSplitDirection(next);
+						broadcastLocalState({ splitDirection: next });
+					}}
+					onBlendOpacityChange={(val) => { setBlendOpacity(val); broadcastLocalState({ blendOpacity: val }); }}
+				/>
+			) : null}
+			<main style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: state.colors.viewportBg, padding: '16px', gap: '12px' }}>
 				{isEmpty ? (
 					<div
 						data-testid="presentation-empty-state"
+						className="flex flex-col items-center justify-center gap-4 p-6 sm:p-10 text-center rounded-2xl border max-w-[520px] w-full shadow-xs"
 						style={{
-							display: 'flex',
-							flexDirection: 'column',
-							alignItems: 'center',
-							justifyContent: 'center',
-							gap: '16px',
-							padding: '32px',
-							textAlign: 'center',
-							borderRadius: '16px',
-							border: `2px dashed ${state.colors.frameBorder}`,
-							maxWidth: '480px',
+							backgroundColor: state.colors.cardBg,
+							borderColor: state.colors.frameBorder,
 						}}
 					>
 						<div
@@ -144,13 +165,29 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 								justifyContent: 'center',
 							}}
 						>
-							<Camera size={32} />
+							<Camera size={30} />
 						</div>
-						<h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: state.colors.text }}>
-							Снимки для презентации пациенту не загружены
-						</h3>
-						<p style={{ fontSize: '13px', margin: 0, color: state.colors.mutedText, lineHeight: '1.6' }}>
-							Загрузите фотографии в клинический фотопротокол карточки пациента для демонстрации результатов До / После на внешнем экране.
+						<div className="space-y-1.5">
+							<h2 className="text-lg font-bold m-0 leading-snug" style={{ color: state.colors.text }}>
+								Фотографий для показа ещё нет
+							</h2>
+							<p className="text-sm m-0 leading-relaxed" style={{ color: state.colors.mutedText }}>
+								Добавьте снимки «до» и «после» в карту пациента, чтобы сравнить их на экране.
+							</p>
+						</div>
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="md"
+							onClick={onOpenPhotoProtocol}
+							leftIcon={<Upload size={16} className="shrink-0" />}
+							className="max-md:w-full max-md:min-h-[44px] max-md:h-11 mt-1"
+							data-testid="btn-presentation-open-photo-protocol"
+						>
+							Открыть фотопротокол
+						</DenteButton>
+						<p className="text-xs m-0" style={{ color: state.colors.mutedText }}>
+							Подойдут фото из карты пациента или съёмка с телефона
 						</p>
 					</div>
 				) : (

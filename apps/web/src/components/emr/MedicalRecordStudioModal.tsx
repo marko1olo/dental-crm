@@ -10,7 +10,7 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
-	ArrowLeft, Printer, Check, FileText, X, Maximize2, Minimize2, Sparkles, ZoomIn, ZoomOut, RotateCcw,
+	ArrowLeft, Printer, Check, FileText, X, Sparkles,
 	User, HeartPulse, Activity, Calendar, Award, ShieldCheck, Loader2,
 } from "lucide-react";
 import { useAppStore } from "../../store/appStore";
@@ -60,7 +60,7 @@ import "./emrStudioStyles.css";
 const RECORD_TABS: Array<{ id: RecordTabType; label: string; icon: React.FC<{ className?: string }> }> = [
 	{ id: "overview", label: "Обзор и печать A4", icon: FileText }, { id: "passport", label: "1. Паспортная часть", icon: User },
 	{ id: "anamnesis", label: "2. Жалобы и анамнез", icon: HeartPulse }, { id: "odontogram", label: "3. Зубная формула", icon: Activity },
-	{ id: "diaries", label: "4. Дневники визитов", icon: Calendar }, { id: "epicrisis", label: "5. Эпикриз и наблюдение", icon: Award },
+	{ id: "diaries", label: "4. Дневники визитов", icon: Calendar }, { id: "epicrisis", label: "5. Итоги и наблюдение", icon: Award },
 ];
 
 export function parseOptionalFdiTooth(raw: string | number | null | undefined): number | null {
@@ -318,6 +318,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		const dmft = useMemo(() => calculateDmftIndex(formData.dentalStatus.odontogramTeeth), [formData.dentalStatus.odontogramTeeth]);
 		const cpitn = useMemo(() => calculateCpitnIndex(formData.dentalStatus.cpitnIndex), [formData.dentalStatus.cpitnIndex]);
 		const ageText = useMemo(() => formatPatientAge(formData.passport.patientBirthDate, formData.passport.cardOpenedDate), [formData.passport.patientBirthDate, formData.passport.cardOpenedDate]);
+		const [isPaperDimmedInDark, setIsPaperDimmedInDark] = useState<boolean>(true);
 		const medicalRecordPrintHtml = useMemo(
 			() =>
 				isOpen && activeTab === "overview"
@@ -481,7 +482,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 											{diaryRequiresResign
 												? "Требуется повторная подпись"
 												: effectiveIsDraft
-													? "Черновик (приём не закрыт)"
+													? "Черновик · приём открыт"
 													: "Подписано врачом"}
 										</span>
 										<span className="md:hidden">
@@ -494,7 +495,7 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 									</span>
 									<span
 										data-testid="badge-emr-completeness"
-										title={validation.missingFields.length > 0 ? `Рекомендации: ${validation.missingFields.map((m) => m.label).join(", ")}` : "Карта заполнена полностью"}
+										title={validation.missingFields.length > 0 ? `Осталось заполнить: ${validation.missingFields.map((m) => m.label).join(", ")}` : "Карта заполнена полностью"}
 										className={`max-md:hidden px-2 py-0.5 rounded-full border text-xs font-medium inline-flex items-center gap-1 shrink-0 ${
 											validation.completenessScore >= 80
 												? "border-[var(--success-line)] bg-[var(--success-soft)] text-[var(--success-ink)]"
@@ -502,13 +503,13 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										}`}
 									>
 										<ShieldCheck className="w-3 h-3 text-current shrink-0" />
-										<span className="tabular-nums font-semibold">{validation.completenessScore}%</span>
+										<span className="tabular-nums font-semibold">Заполнено {validation.completenessScore}%</span>
 									</span>
 								</div>
 								<div className="w-full max-w-full truncate leading-snug text-xs text-[var(--muted,#64748b)]">
 									{[
 										formData.passport.patientFullName.trim()
-											? `${formData.passport.patientFullName.trim()}${ageText && ageText !== "—" ? ` (${ageText})` : ""}`
+											? `${formData.passport.patientFullName.trim()}${ageText && ageText !== "—" ? ` · ${ageText}` : ""}`
 											: "",
 										formData.passport.attendingDoctorFullName.trim()
 											? `Врач: ${formData.passport.attendingDoctorFullName.trim()}`
@@ -518,36 +519,29 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 							</div>
 						</div>
 
-						{/* Действия десктопной шапки */}
+						{/* Компактная шапка (4 действия на ПК + 1 меню Ещё; на моб. Печать + Ещё + ×) */}
 						<div className="emr-studio-actions">
-							{activeTab === "overview" && (
-								<div className="emr-studio-zoom-toolbar inline-flex items-center gap-1 border border-[var(--glass-border,#cbd5e1)] rounded-md px-1 py-0.5 bg-[var(--paper,#f8fafc)] h-8">
-									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.max(0.5, Number((v - 0.1).toFixed(1))))} disabled={zoomScale <= 0.5} title="Уменьшить масштаб" aria-label="Уменьшить масштаб" className="h-7 min-h-0 px-1" leftIcon={<ZoomOut className="w-3.5 h-3.5 shrink-0 text-current" />} />
-									<span className="text-[11px] font-bold min-w-9 text-center select-none">{Math.round(zoomScale * 100)}%</span>
-									<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale((v) => Math.min(1.5, Number((v + 0.1).toFixed(1))))} disabled={zoomScale >= 1.5} title="Увеличить масштаб" aria-label="Увеличить масштаб" className="h-7 min-h-0 px-1" leftIcon={<ZoomIn className="w-3.5 h-3.5 shrink-0 text-current" />} />
-									{zoomScale !== 1.0 && (
-										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setZoomScale(1.0)} title="Сбросить масштаб" aria-label="Сбросить масштаб" className="h-7 min-h-0 px-1 text-[var(--muted,#64748b)]" leftIcon={<RotateCcw className="w-3 h-3 shrink-0 text-current" />} />
-									)}
-								</div>
-							)}
-
 							<DenteButton type="button" variant="secondary" size="sm" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary" onClick={handleApplyNorm} data-testid="btn-emr-apply-norm" title="Заполнить физиологической нормой / Интактные зубы" leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-current" />}>
-								<span className="hidden sm:inline">Физиологическая норма</span><span className="sm:hidden">Норма</span>
+								<span>Норма</span>
 							</DenteButton>
 
 							<DenteButton type="button" variant="secondary" size="sm" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary" onClick={handlePrint} data-testid="btn-emr-print-card" data-legacy-testid="btn-print-medical-record" title="Печать или экспорт в PDF (A4)" leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" />}>
 								<span className="hidden sm:inline">Печать A4</span><span className="sm:hidden">Печать</span>
 							</DenteButton>
 
-							{/* Меню дополнительных действий (createPortal против overflow-x клиппинга) */}
+							{/* Меню дополнительных действий (масштаб, полный экран, экспорт) */}
 							<RecordHeaderMoreMenu
 								copiedToast={copiedToast}
 								onExportXml={handleExportXml}
 								onExportJson={handleExportJson}
 								onCopyText={handleCopyText}
+								zoomScale={activeTab === "overview" ? zoomScale : undefined}
+								onZoomChange={activeTab === "overview" ? setZoomScale : undefined}
+								onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+								isFullscreen={isFullscreen}
 							/>
 
-							{/* Ровно ОДНА Primary CTA кнопка (#0d9488, var(--teal), НИКОГДА не disabled) */}
+							{/* Ровно ОДНА Primary CTA кнопка (НИКОГДА не disabled) */}
 							<DenteButton
 								type="button"
 								variant="primary"
@@ -560,11 +554,9 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								aria-label={isSaving ? "Сохраняем" : "Сохранить и подписать"}
 								leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}
 							>
-								<span className="hidden sm:inline" aria-hidden="true">{isSaving ? "Сохраняем" : "Сохранить и подписать"}</span>
-								<span className="sm:hidden" aria-hidden="true">{isSaving ? "Сохраняем" : "Сохранить"}</span>
+								<span>{isSaving ? "Сохраняем" : "Сохранить и подписать"}</span>
 							</DenteButton>
 
-							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-fullscreen !p-0 !gap-0" onClick={() => setIsFullscreen((v) => !v)} title={isFullscreen ? "Свернуть" : "На весь экран"} aria-label={isFullscreen ? "Свернуть" : "На весь экран"} leftIcon={isFullscreen ? <Minimize2 className="w-4 h-4 shrink-0 text-current" /> : <Maximize2 className="w-4 h-4 shrink-0 text-current" />} />
 							<DenteButton type="button" variant="secondary" size="sm" className="emr-studio-btn emr-studio-btn-secondary emr-studio-btn-icon-only emr-studio-btn-close !p-0 !gap-0" onClick={handleClose} title="Закрыть окно" aria-label="Закрыть окно" leftIcon={<X className="w-5 h-5 shrink-0 text-current" />} />
 						</div>
 					</header>
@@ -599,20 +591,36 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 					{/* Тело активной вкладки + встроенный боковой каталог протоколов без двойного дравера */}
 					<div className="flex flex-1 min-h-0 overflow-hidden relative">
 						<main className={`emr-studio-body flex-1 min-w-0 ${isProtocolGeneratorOpen ? "max-md:hidden" : ""}`}>
-							<div className="emr-mobile-tab-select-wrap">
-								<DenteSelect
-									ariaLabel="Раздел медицинской карты"
-									testId="emr-mobile-tab-select"
-									value={activeTab}
-									onChange={(val) => {
-										const matchedTab = RECORD_TABS.find((t) => t.id === val);
-										if (matchedTab) setActiveTab(matchedTab.id);
-									}}
-									options={RECORD_TABS.map((t) => ({
-										value: t.id,
-										label: t.id === "diaries" ? `${t.label} (${formData.visitDiaries.length})` : t.label,
-									}))}
-								/>
+							<div className="emr-mobile-tab-select-wrap flex md:hidden items-center gap-2">
+								<div className="flex-1 min-w-0">
+									<DenteSelect
+										ariaLabel="Раздел медицинской карты"
+										testId="emr-mobile-tab-select"
+										value={activeTab}
+										onChange={(val) => {
+											const matchedTab = RECORD_TABS.find((t) => t.id === val);
+											if (matchedTab) setActiveTab(matchedTab.id);
+										}}
+										options={RECORD_TABS.map((t) => ({
+											value: t.id,
+											label: t.id === "diaries" ? `${t.label} (${formData.visitDiaries.length})` : t.label,
+										}))}
+									/>
+								</div>
+								<div className="flex items-center gap-1.5 shrink-0">
+									<EmrVerificationStatusBadge visitId={visitId} patientId={effectivePatientId} />
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={handlePrint}
+										data-testid="btn-emr-mobile-print-card"
+										title="Печать A4"
+										aria-label="Печать A4"
+										className="w-11 h-11 min-w-[44px] min-h-[44px] p-0 shrink-0"
+										leftIcon={<Printer className="w-4 h-4 shrink-0 text-current" />}
+									/>
+								</div>
 							</div>
 							{diaryRequiresResign && (activeTab !== "diaries" || formData.visitDiaries.length === 0) && (
 								<DiaryRequiresResignBanner
@@ -663,15 +671,27 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								/>
 							)}
 							{activeTab === "overview" && (
-								<div className="emr-studio-preview-container flex flex-col items-center">
+								<div className="emr-studio-preview-container flex flex-col items-center gap-2 pb-6">
+									<div className="emr-studio-a4-preview-toolbar items-center justify-end w-full max-w-[820px] gap-2">
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											onClick={() => setIsPaperDimmedInDark((prev) => !prev)}
+											className="text-xs max-md:min-h-[44px]"
+											data-testid="btn-emr-toggle-paper-tone"
+										>
+											{isPaperDimmedInDark ? "Яркий лист" : "Мягкий лист для глаз"}
+										</DenteButton>
+									</div>
 									<div
-										className="emr-studio-a4-sheet emr-studio-preview-inline print-paper-sheet pro-a4-physical-sheet"
+										className={`emr-studio-a4-sheet emr-studio-preview-inline print-paper-sheet pro-a4-physical-sheet${isPaperDimmedInDark ? " emr-a4-screen-soft-dark" : ""}`}
 										data-paper-sheet="true"
 										data-preserve-white="true"
 										style={{ transform: `scale(${zoomScale})`, transformOrigin: "top center" }}
 										dangerouslySetInnerHTML={{ __html: sanitizePrintHtml(medicalRecordPrintHtml) }}
 									/>
-									<div className="emr-studio-preview-iframe-wrap">
+									<div className={`emr-studio-preview-iframe-wrap${isPaperDimmedInDark ? " emr-a4-screen-soft-dark" : ""}`}>
 										<iframe
 											title="Предпросмотр медицинской карты приёма"
 											data-preserve-white="true"
@@ -737,11 +757,11 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 					{/* Мобильная нижняя плашка в Natural Thumb Zone (Apple HIG) */}
 					{!isProtocolGeneratorOpen && (
 						<footer className="emr-studio-bottom-bar sm:hidden">
-							<DenteButton type="button" variant="secondary" size="md" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary flex-1 max-md:min-h-[44px] max-md:h-11" onClick={handleApplyNorm} title="Физиологическая норма" leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}>
+							<DenteButton type="button" variant="secondary" size="md" className="dente-btn dente-btn-secondary emr-studio-btn emr-studio-btn-secondary shrink-0 px-3 max-md:min-h-[44px] max-md:h-11" onClick={handleApplyNorm} title="Физиологическая норма" leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}>
 								<span>Норма</span>
 							</DenteButton>
-							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary flex-[2] max-md:min-h-[44px] max-md:h-11" onClick={handleSaveForm} title="Сохранить и подписать карту приёма" leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}>
-								<span>{isSaving ? "Сохраняем" : "Подписать карту"}</span>
+							<DenteButton type="button" variant="primary" size="md" clinicalAutonomy className="dente-btn dente-btn-primary emr-studio-btn emr-studio-btn-primary flex-1 min-w-0 max-md:min-h-[44px] max-md:h-11" onClick={handleSaveForm} title="Сохранить и подписать карту приёма" leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Check className="w-4 h-4 shrink-0" />}>
+								<span>{isSaving ? "Сохраняем" : "Сохранить и подписать"}</span>
 							</DenteButton>
 						</footer>
 					)}

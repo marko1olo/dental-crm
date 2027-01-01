@@ -47,7 +47,7 @@ export const RecordAnamnesisTab: React.FC<RecordAnamnesisTabProps> = React.memo(
 							title="Заполнить незаполненные графы анамнеза физиологической нормой"
 							leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 						>
-							<span>Физиологическая норма</span>
+							<span>Норма</span>
 						</DenteButton>
 					</div>
 					<div className="emr-studio-grid-2">

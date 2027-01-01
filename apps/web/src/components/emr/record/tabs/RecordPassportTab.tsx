@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { formatDateRu, normalizeDateOnlyString } from "@dental/shared";
+import { formatDateRu, formatPhoneDisplay, normalizeDateOnlyString } from "@dental/shared";
 import { User } from "lucide-react";
 import { DenteDateInput, DenteInput, DenteSelect, type DenteSelectOption } from "../../../ui";
 import type { MedicalRecordData, ClinicalPassportData } from "../../types/recordDataTypes";
@@ -181,7 +181,7 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 									placeholder="+7 (999) 000-00-00"
 								/>
 							) : (
-								<div className="emr-studio-field-value">{p.patientPhone || "—"}</div>
+								<div className="emr-studio-field-value">{formatPhoneDisplay(p.patientPhone)}</div>
 							)}
 						</div>
 						<div style={{ gridColumn: "1 / -1" }}>

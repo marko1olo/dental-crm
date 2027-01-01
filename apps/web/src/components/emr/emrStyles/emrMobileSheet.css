@@ -18,21 +18,26 @@
     padding: 0;
     align-items: flex-end;
     justify-content: center;
-    background: rgba(9, 13, 12, 0.65);
+    background: rgba(9, 13, 12, 0.94);
+    backdrop-filter: blur(12px);
     position: fixed;
     inset: 0;
     width: 100vw;
-    height: 100%;
-    min-height: 100%;
-    max-height: 100%;
-    z-index: 100;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    z-index: 160;
     overflow: hidden;
   }
   .emr-studio-modal:has([data-testid="clinical-protocols-catalog-drawer"]) :is(.emr-studio-header, .emr-studio-nav, .emr-studio-body) {
     display: none;
   }
   :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-backdrop {
-    background: rgba(2, 6, 23, 0.78);
+    background: rgba(2, 6, 23, 0.95);
+  }
+  html.low-spec-mode .emr-studio-backdrop {
+    background: rgba(9, 13, 12, 0.96);
+    backdrop-filter: none;
   }
 
   .emr-studio-modal, .emr-studio-window {

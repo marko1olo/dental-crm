@@ -20,7 +20,7 @@ export function getMedicalRecordPrintStyles(fontSizePt = 8.5): string {
       width: 100%;
       max-width: 185mm;
       margin: 0 auto;
-      padding: 16px 14px;
+      padding: 16px 14px 32px 14px;
       font-family: "PT Astra Serif", "Times New Roman", "PT Astra Sans", Arial, serif;
       font-size: ${Math.max(fontSizePt, 9)}pt;
       line-height: 1.3;
@@ -68,8 +68,9 @@ export function getMedicalRecordPrintStyles(fontSizePt = 8.5): string {
       .header-grid { flex-direction: column; gap: 6px; }
       .clinic-info, .doc-requisites { width: 100%; text-align: left; }
       table.data-table, table.data-table tbody, table.data-table tr { display: block; width: 100%; }
-      table.data-table tr { border-bottom: 0.5pt solid #cbd5e1; }
-      table.data-table th, table.data-table td { display: block; width: 100%; border: none; border-bottom: 0.5pt solid #e2e8f0; text-align: left; padding: 3pt 4pt; }
+      table.data-table tr { border-bottom: 0.5pt solid #cbd5e1; padding: 4px 0; }
+      table.data-table th, table.data-table td { display: block; width: 100%; border: none; text-align: left; padding: 2pt 4pt; }
+      table.data-table td strong { font-size: 9pt; color: #475569; }
       table.data-table .emr-col-15,
       table.data-table .emr-col-20,
       table.data-table .emr-col-33,

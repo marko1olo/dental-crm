@@ -62,23 +62,23 @@
   }
 }
 
-/* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x6px) */
+/* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x4px) */
 @layer components {
   .copilot-studio-drag-handle-wrap {
     justify-content: center;
-    padding-top: 10px; padding-bottom: 8px; touch-action: none;
+    padding-top: 4px; padding-bottom: 2px; touch-action: none;
   }
 }
 .copilot-studio-drag-handle {
-  width: 36px; height: 6px; border-radius: 9999px;
+  width: 36px; height: 4px; border-radius: 9999px;
   background-color: var(--line, rgba(15, 118, 110, 0.25));
   touch-action: none;
 }
 
-/* Шапка кабинета (compact on mobile <= 106px total chrome) */
+/* Шапка кабинета (compact on mobile <= 116px total chrome) */
 .copilot-studio-header {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 6px 12px;
+  gap: 6px; padding: 4px 10px;
   border-bottom: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   flex-shrink: 0;
 }
@@ -158,7 +158,7 @@
 
 /* Apple HIG Сегментные вкладки навигации (канонический DenteSegmented) */
 .copilot-tabs-segmented-wrapper {
-  padding: 6px 10px;
+  padding: 4px 10px;
   background-color: var(--paper, #ffffff);
   border-bottom: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   flex-shrink: 0;

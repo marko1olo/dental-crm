@@ -4,18 +4,18 @@ import { escapeHtml } from "./recordMathFormatting.js";
 /** Рендерер 2-й секции: Анамнез жизни и заболевания */
 export function renderAnamnesisSectionHtml(anamnesis: ClinicalAnamnesisData): string {
 	return `
-  <div class="section-title">2. Анамнез жизни и настоящего заболевания (Anamnesis vitae et morbi)</div>
+  <div class="section-title">2. Анамнез жизни и настоящего заболевания</div>
   <table class="data-table">
     <tr>
       <td style="width:25%;"><strong>Жалобы при обращении:</strong></td>
       <td colspan="3">${escapeHtml(anamnesis.chiefComplaint)}</td>
     </tr>
     <tr>
-      <td><strong>Анамнез заболевания (Morbi):</strong></td>
+      <td><strong>Анамнез заболевания:</strong></td>
       <td colspan="3">${escapeHtml(anamnesis.historyOfPresentIllness)}</td>
     </tr>
     <tr>
-      <td><strong>Анамнез жизни (Vitae):</strong></td>
+      <td><strong>Анамнез жизни:</strong></td>
       <td colspan="3">${escapeHtml(anamnesis.medicalHistoryVitae)}</td>
     </tr>
     <tr>

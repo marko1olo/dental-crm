@@ -68,8 +68,8 @@ export function validateMedicalRecordCompleteness(data: MedicalRecordData): Medi
 
 	// 2. Жалобы и соматический анамнез (по умолчанию норма)
 	check(Boolean(data.anamnesis?.chiefComplaint?.trim()), "chiefComplaint", "Жалобы при обращении", "anamnesis", "warning");
-	check(Boolean(data.anamnesis?.historyOfPresentIllness?.trim()), "historyOfPresentIllness", "Анамнез заболевания (Anamnesis morbi)", "anamnesis", "warning");
-	check(Boolean(data.anamnesis?.medicalHistoryVitae?.trim()), "medicalHistoryVitae", "Анамнез жизни (Anamnesis vitae)", "anamnesis", "warning");
+	check(Boolean(data.anamnesis?.historyOfPresentIllness?.trim()), "historyOfPresentIllness", "Анамнез заболевания", "anamnesis", "warning");
+	check(Boolean(data.anamnesis?.medicalHistoryVitae?.trim()), "medicalHistoryVitae", "Анамнез жизни", "anamnesis", "warning");
 	check(Boolean(data.anamnesis?.allergologicalHistory?.trim()), "allergologicalHistory", "Аллергологический статус", "anamnesis", "warning");
 	check(Boolean(data.anamnesis?.concomitantSomaticDiseases?.trim()), "concomitantSomaticDiseases", "Сопутствующие соматические патологии (норма по умолчанию)", "anamnesis", "warning");
 
@@ -81,8 +81,8 @@ export function validateMedicalRecordCompleteness(data: MedicalRecordData): Medi
 	// 4. Дневники визитов
 	check(Boolean(data.visitDiaries && data.visitDiaries.length > 0), "visitDiaries", "Запись в дневнике приёма", "diaries", "warning");
 
-	// 5. Эпикриз
-	check(Boolean(data.epicrisis?.treatmentSummary?.trim()), "treatmentSummary", "Эпикриз / сводка лечения", "epicrisis", "warning");
+	// 5. Итоги лечения
+	check(Boolean(data.epicrisis?.treatmentSummary?.trim()), "treatmentSummary", "Итоги лечения", "epicrisis", "warning");
 	check(Boolean(data.epicrisis?.treatmentOutcome), "treatmentOutcome", "Результат лечения / исход", "epicrisis", "warning");
 	check(Boolean(data.epicrisis?.dispensaryGroup), "dispensaryGroup", "Группа контрольного наблюдения", "epicrisis", "warning");
 

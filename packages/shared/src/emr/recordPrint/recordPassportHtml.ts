@@ -1,3 +1,4 @@
+import { formatPhoneDisplay } from "../../telephony/phoneDisplayFormatters.js";
 import type { ClinicRequisitesData, ClinicalPassportData } from "./recordDataTypes.js";
 import { escapeHtml, formatPatientAge, formatRecordDateDisplay } from "./recordMathFormatting.js";
 
@@ -43,7 +44,7 @@ export function renderCardTitleBlockHtml(
 	const statusBadge = hideInlineDraftBadge
 		? ""
 		: isDocDraft
-			? '<span style="display:inline-block; border: 1pt dashed #d97706; background: #fffbeb; color: #b45309; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Черновик (приём не закрыт)</span>'
+			? '<span style="display:inline-block; border: 1pt dashed #d97706; background: #fffbeb; color: #b45309; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Черновик · приём открыт</span>'
 			: revisionCount > 0
 				? `<span style="display:inline-block; border: 1pt solid #059669; background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Исправленному верить (редакция ${revisionCount + 1})</span>`
 				: '<span style="display:inline-block; border: 1pt solid #059669; background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 9pt; padding: 2pt 6pt; border-radius: 3pt;">Подписано врачом</span>';
@@ -88,17 +89,19 @@ export function renderPassportSectionHtml(passport: ClinicalPassportData): strin
 		? `<span style="background:#f1f5f9; border:0.5pt solid #cbd5e1; padding:1px 4px; border-radius:3px; font-weight:bold; font-size:8.5pt; margin-left:4px;">МКБ-10: ${escapeHtml(passport.primaryDiagnosisIcd10)}</span>`
 		: "";
 
+	const formattedPhone = formatPhoneDisplay(passport.patientPhone);
+
 	return `
-  <div class="section-title">1. Паспортная часть (Титульный лист)</div>
+  <div class="section-title">1. Паспортная часть</div>
   <table class="data-table">
     <tr>
-      <td class="emr-col-20"><strong>Пациент (ФИО):</strong></td>
+      <td class="emr-col-20"><strong>Пациент:</strong></td>
       <td class="emr-col-45"><strong>${escapeHtml(passport.patientFullName || "—")}</strong></td>
       <td class="emr-col-15"><strong>Пол / Возраст:</strong></td>
       <td class="emr-col-20">${sexLabel} / ${escapeHtml(ageFormatted)}${birthSuffix}</td>
     </tr>
     <tr>
-      <td><strong>Документ (Паспорт):</strong></td>
+      <td><strong>Паспорт:</strong></td>
       <td>${escapeHtml(passport.patientIdentityDocument || "Паспорт гражданина РФ")}</td>
       <td><strong>СНИЛС:</strong></td>
       <td>${escapeHtml(passport.patientSnils || "—")}</td>
@@ -107,7 +110,7 @@ export function renderPassportSectionHtml(passport: ClinicalPassportData): strin
       <td><strong>Полис ОМС / ДМС:</strong></td>
       <td>${escapeHtml(passport.patientInsurancePolicy || "—")} ${passport.patientInsuranceCompany ? `(${escapeHtml(passport.patientInsuranceCompany)})` : ""}</td>
       <td><strong>Телефон:</strong></td>
-      <td>${escapeHtml(passport.patientPhone || "—")}</td>
+      <td>${escapeHtml(formattedPhone)}</td>
     </tr>
     <tr>
       <td><strong>Адрес регистрации:</strong></td>
