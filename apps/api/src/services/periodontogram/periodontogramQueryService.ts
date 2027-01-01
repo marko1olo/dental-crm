@@ -58,6 +58,42 @@ export async function fetchSnapshotTeethAndSites(
 }
 
 /**
+ * Fetches the periodontogram snapshot strictly attached to a specific visit.
+ */
+export async function fetchPeriodontogramByVisitId(
+	orgId: string,
+	patientId: string,
+	visitId: string,
+	tx?: TenantDb,
+) {
+	const run = async (exec: TenantDb) => {
+		const [snapshot] = await exec
+			.select()
+			.from(periodontogramSnapshots)
+			.where(
+				and(
+					eq(periodontogramSnapshots.organizationId, orgId),
+					eq(periodontogramSnapshots.patientId, patientId),
+					eq(periodontogramSnapshots.visitId, visitId),
+				),
+			)
+			.orderBy(desc(periodontogramSnapshots.recordedAt), desc(periodontogramSnapshots.id))
+			.limit(1);
+
+		if (!snapshot) {
+			return null;
+		}
+		const { formattedTeeth } = await fetchSnapshotTeethAndSites(snapshot.id, exec);
+		return {
+			...snapshot,
+			teeth: formattedTeeth,
+		};
+	};
+
+	return tx ? run(tx) : withTenantReadCtx(orgId, run);
+}
+
+/**
  * Fetches the active draft or latest closed periodontogram snapshot for a patient.
  */
 export async function fetchPatientLatestPeriodontogram(

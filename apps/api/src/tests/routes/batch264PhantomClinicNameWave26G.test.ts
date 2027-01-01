@@ -430,7 +430,7 @@ describe("Batch264 P1: zero phantom clinic name across last 7 prod files", { con
 		}
 	});
 
-	test("1. appointmentDefaults: skips inserting phantom clinic when org.name is blank; creates clinic with trimmed org.name when valid", async () => {
+	test("1. appointmentDefaults: never auto-inserts clinics or chairs when 0 active chairs exist (blank or valid org.name)", async () => {
 		const emptyChairId = await withTenantWriteCtx(ORG_NO_CLINIC_EMPTY, (tx) =>
 			resolveDefaultChairForCreate(tx, ORG_NO_CLINIC_EMPTY),
 		);
@@ -445,19 +445,13 @@ describe("Batch264 P1: zero phantom clinic name across last 7 prod files", { con
 		const validChairId = await withTenantWriteCtx(ORG_VALID_NO_CLINIC, (tx) =>
 			resolveDefaultChairForCreate(tx, ORG_VALID_NO_CLINIC),
 		);
-		assert.ok(validChairId);
+		assert.equal(validChairId, undefined);
 
-		const secondCallChairId = await withTenantWriteCtx(ORG_VALID_NO_CLINIC, (tx) =>
-			resolveDefaultChairForCreate(tx, ORG_VALID_NO_CLINIC),
-		);
-		assert.equal(secondCallChairId, validChairId);
-
-		const validClinics = await withTenantReadCtx(ORG_VALID_NO_CLINIC, (tx) =>
-			tx.select({ name: clinics.name }).from(clinics).where(eq(clinics.organizationId, ORG_VALID_NO_CLINIC)),
-		);
-		assert.equal(validClinics.length, 1);
-		assert.equal(validClinics[0]?.name, VALID_ORG_NAME);
-		assert.equal(validClinics[0]?.name.includes(PHANTOM_CLINIC), false);
+		const validCounts = await withTenantReadCtx(ORG_VALID_NO_CLINIC, async (tx) => ({
+			clinics: (await tx.select({ id: clinics.id }).from(clinics).where(eq(clinics.organizationId, ORG_VALID_NO_CLINIC))).length,
+			chairs: (await tx.select({ id: chairs.id }).from(chairs).where(eq(chairs.organizationId, ORG_VALID_NO_CLINIC))).length,
+		}));
+		assert.deepEqual(validCounts, { clinics: 0, chairs: 0 });
 	});
 
 	test("2. financialPnl: returns empty string on blank names and resolves trimmed clinic.name || org.name", async () => {

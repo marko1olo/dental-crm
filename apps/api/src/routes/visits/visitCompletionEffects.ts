@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import {
 	onTenantTxCommit,
@@ -43,26 +43,30 @@ export async function executeVisitCompletionSideEffects({
 	const runEffects = async (tx: TenantDb) => {
 			await withSavepoint(tx, async (spTx) => {
 				if (visit.appointmentId) {
-					await spTx
+					const updatedAppointments = await spTx
 						.update(appointments)
 						.set({ status: "completed" })
 						.where(
 							and(
 								eq(appointments.id, visit.appointmentId),
 								eq(appointments.organizationId, orgId),
+								notInArray(appointments.status, ["cancelled", "no_show"]),
 							),
-						);
-					const appointmentId = visit.appointmentId;
-					onTenantTxCommit(() => {
-						wsBroker.broadcastToOrganization(orgId, {
-							type: "APPOINTMENT_UPDATED",
-							payload: {
-								appointmentId,
-								visitId: visit.id,
-								status: "completed",
-							},
+						)
+						.returning({ id: appointments.id });
+					if (updatedAppointments.length > 0) {
+						const appointmentId = visit.appointmentId;
+						onTenantTxCommit(() => {
+							wsBroker.broadcastToOrganization(orgId, {
+								type: "APPOINTMENT_UPDATED",
+								payload: {
+									appointmentId,
+									visitId: visit.id,
+									status: "completed",
+								},
+							});
 						});
-					});
+					}
 				}
 			});
 
@@ -136,16 +140,9 @@ export async function executeVisitCompletionSideEffects({
 			});
 	};
 
-	try {
-		if (externalTx) {
-			await runEffects(externalTx);
-		} else {
-			await withTenantWriteCtx(orgId, runEffects);
-		}
-	} catch (txErr) {
-		log.warn(
-			{ error: txErr, visitId: visit.id },
-			"Побочный эффект обновления приёма при завершении визита завершился с предупреждением (не блокирует подписание)",
-		);
+	if (externalTx) {
+		await runEffects(externalTx);
+	} else {
+		await withTenantWriteCtx(orgId, runEffects);
 	}
 }

@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
-import { chairs, clinics, organizations, users } from "../../../db/schema.js";
+import { chairs, organizations, users } from "../../../db/schema.js";
 import {
 	DEFAULT_SCHEDULE_TIMEZONE,
 	isMissingOrDefaultChairId,
@@ -30,58 +30,6 @@ export async function resolveDefaultChairForCreate(
 		.limit(1);
 	if (firstActiveChair) {
 		return firstActiveChair.id;
-	}
-
-	const [anyChair] = await tx
-		.select({ id: chairs.id })
-		.from(chairs)
-		.where(eq(chairs.organizationId, orgId))
-		.orderBy(asc(chairs.name), asc(chairs.id))
-		.limit(1);
-	if (anyChair) {
-		return anyChair.id;
-	}
-
-	let [clinic] = await tx
-		.select({ id: clinics.id })
-		.from(clinics)
-		.where(eq(clinics.organizationId, orgId))
-		.orderBy(asc(clinics.createdAt), asc(clinics.id))
-		.limit(1);
-	if (!clinic) {
-		const [org] = await tx
-			.select({ name: organizations.name })
-			.from(organizations)
-			.where(eq(organizations.id, orgId))
-			.limit(1);
-		const orgName = org?.name?.trim() ?? "";
-		if (!orgName) {
-			return undefined;
-		}
-		const [newClinic] = await tx
-			.insert(clinics)
-			.values({
-				organizationId: orgId,
-				name: orgName,
-			})
-			.returning({ id: clinics.id });
-		clinic = newClinic;
-	}
-
-	const targetClinicId = clinic?.id;
-	if (targetClinicId) {
-		const [autoChair] = await tx
-			.insert(chairs)
-			.values({
-				organizationId: orgId,
-				clinicId: targetClinicId,
-				name: "Кресло 1",
-				isActive: true,
-			})
-			.returning({ id: chairs.id });
-		if (autoChair) {
-			return autoChair.id;
-		}
 	}
 
 	return undefined;

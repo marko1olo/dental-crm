@@ -36,6 +36,7 @@ import {
 	DEFAULT_SCHEDULE_TIMEZONE,
 	buildConflictContext,
 	buildNextStageCreatePayload,
+	isMissingOrDefaultChairId,
 	normalizeAppointmentUpdateRawBody,
 	resolveUpdateAuditAction,
 } from "./appointmentsHelpers.js";
@@ -249,6 +250,7 @@ export const createAppointmentHandler = async (
 
 	type CreateOutcome =
 		| { kind: "validation_error" }
+		| { kind: "no_active_chair" }
 		| { kind: "lab_conflict"; dueIso: string | undefined; dueRu: string | undefined; orderId: string }
 		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> };
 
@@ -266,9 +268,23 @@ export const createAppointmentHandler = async (
 			rawBody ?? request.body,
 		);
 		if (!input) {
+			if (
+				rawBody &&
+				(rawBody.patientId !== undefined || rawBody.startsAt !== undefined) &&
+				isMissingOrDefaultChairId(rawBody.chairId)
+			) {
+				return { kind: "no_active_chair" as const };
+			}
 			return {
 				kind: "validation_error" as const,
 			};
+		}
+		if (
+			rawBody &&
+			isMissingOrDefaultChairId(input.chairId) &&
+			isMissingOrDefaultChairId(rawBody.chairId)
+		) {
+			return { kind: "no_active_chair" as const };
 		}
 
 		const allowOverride = Boolean(
@@ -374,6 +390,12 @@ export const createAppointmentHandler = async (
 		? await runWrite(externalCtx.tx)
 		: await withTenantWriteCtx(orgId, runWrite);
 
+	if (txOutcome.kind === "no_active_chair") {
+		throw new AppointmentRouteOutcomeError(409, {
+			code: "NoActiveChair",
+			message: "В клинике не настроены активные кабинеты. Добавьте кабинет в настройках.",
+		});
+	}
 	if (txOutcome.kind === "validation_error") {
 		throw new AppointmentRouteOutcomeError(400, {
 			code: "AppointmentValidationError",
@@ -721,6 +743,7 @@ export const createNextStageAppointmentHandler = async (
 	type NextStageOutcome =
 		| { kind: "missing_parent_id" }
 		| { kind: "parent_not_found" }
+		| { kind: "no_active_chair" }
 		| { kind: "validation_error" }
 		| { kind: "lab_conflict"; dueIso: string | undefined; dueRu: string | undefined; orderId: string }
 		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> };
@@ -759,7 +782,17 @@ export const createNextStageAppointmentHandler = async (
 			preparedRawBody ?? mergedNextStageRaw,
 		);
 		if (!input) {
+			if (preparedRawBody && isMissingOrDefaultChairId(preparedRawBody.chairId)) {
+				return { kind: "no_active_chair" as const };
+			}
 			return { kind: "validation_error" as const };
+		}
+		if (
+			preparedRawBody &&
+			isMissingOrDefaultChairId(input.chairId) &&
+			isMissingOrDefaultChairId(preparedRawBody.chairId)
+		) {
+			return { kind: "no_active_chair" as const };
 		}
 
 		const allowOverride = Boolean(
@@ -890,6 +923,12 @@ export const createNextStageAppointmentHandler = async (
 		throw new AppointmentRouteOutcomeError(404, {
 			code: "AppointmentNotFound",
 			message: "Родительский приём не найден",
+		});
+	}
+	if (txOutcome.kind === "no_active_chair") {
+		throw new AppointmentRouteOutcomeError(409, {
+			code: "NoActiveChair",
+			message: "В клинике не настроены активные кабинеты. Добавьте кабинет в настройках.",
 		});
 	}
 	if (txOutcome.kind === "validation_error") {

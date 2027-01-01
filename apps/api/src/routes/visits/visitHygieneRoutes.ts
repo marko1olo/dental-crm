@@ -4,7 +4,7 @@ import {
 	type HygieneIndices,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
@@ -46,6 +46,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 					and(
 						eq(visits.patientId, patientId),
 						eq(visits.organizationId, organizationId),
+						ne(visits.status, "voided"),
 						sql`${visits.hygieneIndices} IS NOT NULL`,
 					),
 				)

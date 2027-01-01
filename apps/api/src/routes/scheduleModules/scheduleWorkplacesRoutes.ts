@@ -1,8 +1,10 @@
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, lte, notInArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantQuery } from "../../core/routeFactories.js";
-import { appointments, chairs } from "../../db/schema.js";
+import { type TenantDb } from "../../db/rls.js";
+import { appointments, chairs, organizations } from "../../db/schema.js";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	DEFAULT_CLINIC_TIME_ZONE,
 	clinicTimeZone,
@@ -44,14 +46,33 @@ const scheduleSlotsQuerySchema = z
 	})
 	.strict();
 
+const SCHEDULE_SLOTS_LIMIT = 500;
+
+async function resolveIsSoloPractice(tx: TenantDb, orgId: string): Promise<boolean> {
+	const [org] = await tx
+		.select({
+			clinicMode: organizations.clinicMode,
+			workspaceFeatureFlags: organizations.workspaceFeatureFlags,
+		})
+		.from(organizations)
+		.where(eq(organizations.id, orgId))
+		.limit(1);
+	if (!org) return false;
+	const flags = toPlainRecord(org.workspaceFeatureFlags);
+	const team = toPlainRecord(flags.team);
+	if (typeof team.format === "string") {
+		return team.format === "solo";
+	}
+	return org.clinicMode === "solo_doctor";
+}
+
 /**
  * Маршруты рабочих мест (кресел) клиники и сетки слотов расписания.
- * Поддерживает соло-практику по Мандату 8n (1-2 кресла, без бюрократии).
+ * Признак solo-практики определяется из профиля клиники (08U), а не по числу кресел (0 != 1 != solo_doctor).
  */
 export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 	/**
 	 * Получение списка рабочих мест (кресел) клиники.
-	 * Поддерживает соло-практику: если в клинике <= 1 кресло, возвращает флаг isSoloPractice: true.
 	 */
 	defineTenantQuery(app, {
 		method: "GET",
@@ -77,8 +98,7 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 					),
 				)
 				.orderBy(asc(chairs.name));
-
-			const isSoloPractice = dbChairs.length <= 1;
+			const isSoloPractice = await resolveIsSoloPractice(tx, orgId);
 
 			return reply.send({
 				ok: true,
@@ -92,7 +112,6 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 
 	/**
 	 * Сетка слотов расписания на дату.
-	 * Если клиника имеет всего 1 кабинет/кресло, не требует выбора кабинета, а сразу агрегирует слоты дня.
 	 */
 	defineTenantQuery(app, {
 		method: "GET",
@@ -117,24 +136,23 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 			const targetDateStr = dateParam || formatDateInTimeZone(now, zone);
 			const { dayStart, dayEnd } = resolveScheduleDateBounds(targetDateStr, zone);
 
-			// Проверяем количество кресел для соло-режима
 			const dbChairs = await tx
 				.select({ id: chairs.id, name: chairs.name })
 				.from(chairs)
 				.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)));
+			const isSoloPractice = await resolveIsSoloPractice(tx, orgId);
 
-			const soloPractice = dbChairs.length <= 1;
 			const effectiveChairId =
 				chairIdParam ||
-				(soloPractice && dbChairs.length === 1 && dbChairs[0]?.id
+				(isSoloPractice && dbChairs.length === 1 && dbChairs[0]?.id
 					? dbChairs[0].id
 					: undefined);
 
-			// Условия выборки приёмов
 			const conditions = [
 				eq(appointments.organizationId, orgId),
 				gte(appointments.startsAt, dayStart),
 				lte(appointments.startsAt, dayEnd),
+				notInArray(appointments.status, ["cancelled", "no_show"]),
 			];
 
 			if (effectiveChairId) {
@@ -144,7 +162,7 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 				conditions.push(eq(appointments.doctorUserId, doctorIdParam));
 			}
 
-			const apptRows = await tx
+			const rawApptRows = await tx
 				.select({
 					id: appointments.id,
 					patientId: appointments.patientId,
@@ -160,9 +178,10 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 				})
 				.from(appointments)
 				.where(and(...conditions))
-				.orderBy(asc(appointments.startsAt));
-
-			const isSoloPractice = dbChairs.length <= 1;
+				.orderBy(asc(appointments.startsAt))
+				.limit(SCHEDULE_SLOTS_LIMIT + 1);
+			const hasMore = rawApptRows.length > SCHEDULE_SLOTS_LIMIT;
+			const apptRows = hasMore ? rawApptRows.slice(0, SCHEDULE_SLOTS_LIMIT) : rawApptRows;
 
 			const slots = apptRows.map((a) => ({
 				id: a.id,
@@ -185,6 +204,8 @@ export async function registerScheduleWorkplacesRoutes(app: FastifyInstance) {
 				workplacesCount: dbChairs.length,
 				effectiveChairId: effectiveChairId || null,
 				slotsCount: slots.length,
+				hasMore,
+				truncated: hasMore,
 				slots,
 			});
 		},

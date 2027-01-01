@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -10,7 +10,7 @@ import type { TenantDb } from "../../db/rls.js";
 import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
-	fetchPatientLatestPeriodontogram,
+	fetchPeriodontogramByVisitId,
 	upsertPatientFullPeriodontogram,
 	upsertPatientFullPeriodontogramBodySchema,
 } from "../../services/periodontogramService.js";
@@ -71,9 +71,10 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 			};
 		}
 
-		const data = await fetchPatientLatestPeriodontogram(
+		const data = await fetchPeriodontogramByVisitId(
 			organizationId,
 			visit.patientId,
+			visit.id,
 			tx,
 		);
 
@@ -82,6 +83,7 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 			success: true,
 			visitId: visit.id,
 			patientId: visit.patientId,
+			isLatestFallback: false,
 			data,
 		};
 	};
@@ -163,6 +165,8 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 						eq(visits.organizationId, organizationId),
 					),
 				)
+				.orderBy(asc(visits.id))
+				.for("no key update")
 				.limit(1);
 
 		if (!visit) {

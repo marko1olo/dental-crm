@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks, sumKopecks, toExactKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -47,7 +47,9 @@ function classifyStage(
 		return explicitStage;
 	}
 	if (status === "Completed") return "completed";
-	if (status === "Approved" || budgetStatus === "accepted") return hasFuture ? "awaiting_decision" : "no_appointment";
+	if (status === "Approved" || budgetStatus === "accepted") {
+		return "no_appointment";
+	}
 	if (budgetStatus === "sent" || budgetStatus === "viewed") return "awaiting_decision";
 	if (status === "Active") {
 		if (daysInactive >= 30 && !hasFuture) return "in_progress_abandoned";
@@ -120,18 +122,39 @@ export async function aggregatePipelineData(
 		const patientIds = Array.from(new Set(plans.map((p) => p.patientId).filter(Boolean)));
 		const planIds = plans.map((p) => p.id);
 
+		const now = new Date();
+		const nowIso = now.toISOString();
 		const budgetTokens = await executor
 			.select({
 				token: portalBudgetTokens.token,
 				planId: portalBudgetTokens.planId,
 				status: portalBudgetTokens.status,
+				createdAt: portalBudgetTokens.createdAt,
 			})
 			.from(portalBudgetTokens)
-			.where(and(eq(portalBudgetTokens.organizationId, organizationId), inArray(portalBudgetTokens.planId, planIds)));
-		const apptRows = await executor
-			.select({ patientId: appointments.patientId, startsAt: appointments.startsAt })
+			.where(
+				and(
+					eq(portalBudgetTokens.organizationId, organizationId),
+					inArray(portalBudgetTokens.planId, planIds),
+					ne(portalBudgetTokens.status, "revoked"),
+				),
+			)
+			.orderBy(desc(portalBudgetTokens.createdAt), desc(portalBudgetTokens.token));
+		const apptAggRows = await executor
+			.select({
+				patientId: appointments.patientId,
+				nextStartsAt: sql<Date | string | null>`min(${appointments.startsAt}) filter (where ${appointments.startsAt} >= ${nowIso}::timestamptz)`,
+				lastStartsAt: sql<Date | string | null>`max(${appointments.startsAt}) filter (where ${appointments.startsAt} < ${nowIso}::timestamptz)`,
+			})
 			.from(appointments)
-			.where(and(eq(appointments.organizationId, organizationId), inArray(appointments.patientId, patientIds), sql`${appointments.status} != 'cancelled'`));
+			.where(
+				and(
+					eq(appointments.organizationId, organizationId),
+					inArray(appointments.patientId, patientIds),
+					sql`${appointments.status} NOT IN ('cancelled', 'no_show')`,
+				),
+			)
+			.groupBy(appointments.patientId);
 		const itemCountRows = await executor
 			.select({
 				planId: treatmentPlanItemsNew.planId,
@@ -141,29 +164,25 @@ export async function aggregatePipelineData(
 			.where(and(eq(treatmentPlanItemsNew.organizationId, organizationId), inArray(treatmentPlanItemsNew.planId, planIds)))
 			.groupBy(treatmentPlanItemsNew.planId);
 
-		const budgetMap = new Map(
-			budgetTokens.flatMap((b) => (b.planId ? [[b.planId, b] as const] : [])),
-		);
+		const budgetMap = new Map<string, { token: string; planId: string | null; status: string }>();
+		for (const b of budgetTokens) {
+			if (b.planId && !budgetMap.has(b.planId)) {
+				budgetMap.set(b.planId, b);
+			}
+		}
 		const itemsCountMap = new Map(itemCountRows.map((r) => [r.planId, Number(r.count || 0)]));
 
-		const now = new Date();
 		const futureAppts = new Map<string, string>();
 		const pastAppts = new Map<string, string>();
-		for (const a of apptRows) {
-			if (!a.patientId || !a.startsAt) continue;
-			const d = a.startsAt instanceof Date ? a.startsAt : new Date(String(a.startsAt));
-			if (isNaN(d.getTime())) continue;
-			const iso = d.toISOString();
-			if (d >= now) {
-				const existingFuture = futureAppts.get(a.patientId);
-				if (!existingFuture || new Date(existingFuture) > d) {
-					futureAppts.set(a.patientId, iso);
-				}
-			} else {
-				const existingPast = pastAppts.get(a.patientId);
-				if (!existingPast || new Date(existingPast) < d) {
-					pastAppts.set(a.patientId, iso);
-				}
+		for (const a of apptAggRows) {
+			if (!a.patientId) continue;
+			if (a.nextStartsAt) {
+				const d = a.nextStartsAt instanceof Date ? a.nextStartsAt : new Date(String(a.nextStartsAt));
+				if (!isNaN(d.getTime())) futureAppts.set(a.patientId, d.toISOString());
+			}
+			if (a.lastStartsAt) {
+				const d = a.lastStartsAt instanceof Date ? a.lastStartsAt : new Date(String(a.lastStartsAt));
+				if (!isNaN(d.getTime())) pastAppts.set(a.patientId, d.toISOString());
 			}
 		}
 
@@ -201,14 +220,12 @@ export async function aggregatePipelineData(
 			if (isNaN(lastAct.getTime())) lastAct = now;
 
 			const daysInactive = Math.floor(Math.max(0, now.getTime() - lastAct.getTime()) / 86400000);
+		const hasAuthoritativePlanTotal = p.totalPriceKopecks != null;
 			const discKopecks =
 				p.planDiscountKopecks != null ? Number(p.planDiscountKopecks) : 0;
-			const hasAuthoritativeTotalKopecks =
-				p.totalPriceKopecks != null &&
-				(Number(p.totalPriceKopecks) > 0 || discKopecks > 0);
 			let grossKopecks: number;
 			let netKopecks: number;
-			if (hasAuthoritativeTotalKopecks) {
+			if (hasAuthoritativePlanTotal && (p.totalPriceKopecks > 0n || discKopecks > 0 || safeNum(p.totalPrice) === 0)) {
 				netKopecks = Math.max(0, Number(p.totalPriceKopecks));
 				grossKopecks = netKopecks + discKopecks;
 			} else {
@@ -296,7 +313,19 @@ export async function aggregatePipelineData(
 			total: totalFilteredCount,
 		};
 
-		const acceptedCount = columns.no_appointment.length + columns.completed.length;
+		const allCardsList = [
+			...columns.requires_budget,
+			...columns.awaiting_decision,
+			...columns.no_appointment,
+			...columns.in_progress_abandoned,
+			...columns.completed,
+		];
+		const acceptedCount = allCardsList.filter(
+			(c) =>
+				c.status === "Approved" ||
+				c.status === "Completed" ||
+				c.budgetStatus === "accepted",
+		).length;
 		const acceptanceRatePercent =
 			totalFilteredCount > 0 ? Math.round((acceptedCount / totalFilteredCount) * 100) : 0;
 		const averagePlanKopecks =

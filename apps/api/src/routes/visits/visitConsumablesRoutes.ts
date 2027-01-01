@@ -164,6 +164,14 @@ async function handlePostVisitConsumables(
 				.limit(1);
 
 			if (existingDeduction) {
+				if (existingDeduction.visitId !== targetVisitId) {
+					reply.header("X-Idempotency-Key", effectiveIdemKey);
+					return reply.status(409).send({
+						error: "IdempotencyKeyMismatch",
+						message:
+							"Этот ключ идемпотентности уже использован для другого приёма.",
+					});
+				}
 				const prevDeductions = Array.isArray(existingDeduction.deductions)
 					? existingDeduction.deductions
 					: [];
@@ -231,13 +239,21 @@ async function handlePostVisitConsumables(
 					userId: doctorUserId,
 					notes: body.notes ?? null,
 				});
+			} else if (body.bundleType === "hygiene" || body.bundleType === "therapy") {
+				innerResult = await TreatmentConsumablesService.quickWriteoffVisitBundle(tx, {
+					organizationId: orgId,
+					visitType: body.bundleType,
+					visitId: targetVisitId,
+					userId: doctorUserId,
+					notes: body.notes ?? null,
+				});
 			} else if (body.bundleType === "orthopedic") {
 				innerResult = await TreatmentConsumablesService.quickWriteoffOrthopedicProtocol(tx, {
 					organizationId: orgId,
 					protocolId: body.protocolId ?? "orthopedics_prep",
 					visitId: targetVisitId,
 					userId: doctorUserId,
-					notes: body.notes ?? null,
+					notes: body.notes ?? "Списание материалов по ортопедическому протоколу",
 				});
 			} else if (typeof body.carpulesCount === "number" && body.carpulesCount > 0) {
 				const carpulesCount = body.carpulesCount;
@@ -245,7 +261,7 @@ async function handlePostVisitConsumables(
 					organizationId: orgId,
 					visitId: targetVisitId,
 					carpulesCount,
-					drugName: body.drugName ?? "Артикаин 1:100 000 (карпула)",
+					...(body.drugName ? { drugName: body.drugName } : {}),
 					userId: doctorUserId,
 					notes: body.notes ?? null,
 				});
@@ -373,16 +389,14 @@ async function handlePostVisitConsumables(
 			{ err: error, visitId: targetVisitId },
 			"Failed to deduct visit consumables",
 		);
-		const msg =
-			error instanceof Error
-				? error.message
-				: "Не удалось списать расходные материалы";
 		return reply.status(500).send({
 			error: "ConsumablesDeductionFailed",
-			message: msg,
+			message: "Не удалось списать расходные материалы. Повторите попытку позже.",
 		});
 	}
 }
+
+const VISIT_CONSUMABLES_LIMIT = 500;
 
 async function handleGetVisitConsumables(
 	orgId: string,
@@ -399,7 +413,7 @@ async function handleGetVisitConsumables(
 		};
 	}
 
-	const transactions = await tx
+	const rawTransactions = await tx
 		.select()
 		.from(inventoryTransactions)
 		.where(
@@ -408,12 +422,19 @@ async function handleGetVisitConsumables(
 				eq(inventoryTransactions.visitId, targetVisitId),
 			),
 		)
-		.orderBy(desc(inventoryTransactions.createdAt));
+		.orderBy(desc(inventoryTransactions.createdAt))
+		.limit(VISIT_CONSUMABLES_LIMIT + 1);
+	const hasMore = rawTransactions.length > VISIT_CONSUMABLES_LIMIT;
+	const transactions = hasMore
+		? rawTransactions.slice(0, VISIT_CONSUMABLES_LIMIT)
+		: rawTransactions;
 
 	return {
 		visitId: targetVisitId,
 		consumables: transactions,
 		count: transactions.length,
+		hasMore,
+		truncated: hasMore,
 	};
 }
 

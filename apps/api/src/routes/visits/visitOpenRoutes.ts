@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -138,15 +138,17 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 				}
 
 				const res = await openVisitForAppointmentInDb(orgId, trimmedAppointmentId, tx);
-				await tx
+				const updatedAppointments = await tx
 					.update(appointments)
 					.set({ status: "in_treatment" })
 					.where(
 						and(
 							eq(appointments.id, trimmedAppointmentId),
 							eq(appointments.organizationId, orgId),
+							inArray(appointments.status, ["planned", "confirmed", "arrived"]),
 						),
-					);
+					)
+					.returning({ id: appointments.id });
 
 				const responseBody = {
 					success: true,
@@ -155,16 +157,18 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 				};
 				const responseCode = res.created ? 201 : 200;
 
-				onTenantTxCommit(() => {
-					wsBroker.broadcastToOrganization(orgId, {
-						type: "APPOINTMENT_UPDATED",
-						payload: {
-							appointmentId: trimmedAppointmentId,
-							visitId: res.visit.id,
-							status: "in_treatment",
-						},
+				if (updatedAppointments.length > 0) {
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(orgId, {
+							type: "APPOINTMENT_UPDATED",
+							payload: {
+								appointmentId: trimmedAppointmentId,
+								visitId: res.visit.id,
+								status: "in_treatment",
+							},
+						});
 					});
-				});
+				}
 
 				reply.code(responseCode);
 				return responseBody;

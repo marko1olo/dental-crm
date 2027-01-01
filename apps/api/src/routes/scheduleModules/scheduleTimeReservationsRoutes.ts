@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { isValidDateParts } from "@dental/shared/datetime";
 import { z } from "zod";
 import {
@@ -123,6 +123,7 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 			}
 
 			let rows;
+			let hasMore = false;
 			if (date) {
 				const zone = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
 				const { dayStart, dayEnd } = resolveScheduleDateBounds(date, zone);
@@ -139,9 +140,10 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 					.from(scheduleTimeReservations)
 					.where(and(...conditions))
 					.orderBy(asc(scheduleTimeReservations.startTime))
-					.limit(500);
+					.limit(501);
+				hasMore = boundedRows.length > 500;
 
-				rows = boundedRows.filter((row) => {
+				rows = (hasMore ? boundedRows.slice(0, 500) : boundedRows).filter((row) => {
 					const rStart = Date.parse(row.startTime);
 					const rEnd = Date.parse(row.endTime);
 					if (Number.isFinite(rStart) && Number.isFinite(rEnd)) {
@@ -150,12 +152,14 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 					return row.startTime.startsWith(date);
 				});
 			} else {
-				rows = await tx
+				const newestRows = await tx
 					.select()
 					.from(scheduleTimeReservations)
 					.where(and(...conditions))
-					.orderBy(asc(scheduleTimeReservations.startTime))
-					.limit(500);
+					.orderBy(desc(scheduleTimeReservations.startTime), desc(scheduleTimeReservations.id))
+					.limit(501);
+				hasMore = newestRows.length > 500;
+				rows = hasMore ? newestRows.slice(0, 500) : newestRows;
 			}
 
 			const reservations = rows.map(serializeReservation);
@@ -164,6 +168,8 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 				success: true,
 				data: reservations,
 				reservations,
+				hasMore,
+				truncated: hasMore,
 			};
 		},
 	});

@@ -1,13 +1,58 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
 import {
 	defineTenantMutation,
 	type VerifiedPrincipal,
 } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { createPatientInDb } from "../../db/patientsQuery.js";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
 import { resolveDefaultChairForCreate } from "../appointments/queries/appointmentDefaults.js";
+
+const quickVisitBodySchema = z
+	.object({
+		chairId: z.string().uuid("Некорректный идентификатор кабинета").optional(),
+		durationMinutes: z.number().int().min(5).max(480).optional(),
+	})
+	.strict();
+
+async function resolveDefaultVisitDurationMinutes(
+	tx: TenantDb,
+	orgId: string,
+): Promise<number | null> {
+	const [org] = await tx
+		.select({
+			clinicSchedule: organizations.clinicSchedule,
+			workspaceFeatureFlags: organizations.workspaceFeatureFlags,
+		})
+		.from(organizations)
+		.where(eq(organizations.id, orgId))
+		.limit(1);
+	if (!org) return null;
+	const sched = toPlainRecord(org.clinicSchedule);
+	if (
+		typeof sched.defaultVisitMinutes === "number" &&
+		Number.isFinite(sched.defaultVisitMinutes) &&
+		sched.defaultVisitMinutes >= 5 &&
+		sched.defaultVisitMinutes <= 480
+	) {
+		return Math.round(sched.defaultVisitMinutes);
+	}
+	const flags = toPlainRecord(org.workspaceFeatureFlags);
+	if (
+		typeof flags.defaultVisitMinutes === "number" &&
+		Number.isFinite(flags.defaultVisitMinutes) &&
+		flags.defaultVisitMinutes >= 5 &&
+		flags.defaultVisitMinutes <= 480
+	) {
+		return Math.round(flags.defaultVisitMinutes);
+	}
+	return null;
+}
 
 const VISIT_QUICK_AUTH_OPTIONS = {
 	requireStaffToken: true,
@@ -61,22 +106,47 @@ export function registerVisitQuickRoutes(app: FastifyInstance) {
 			};
 		}
 
-		const startsAt = new Date().toISOString();
-		const endsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-		const chairId = await resolveDefaultChairForCreate(tx, orgId);
-		if (!chairId) {
+		const parsedBody = quickVisitBodySchema.safeParse(request.body ?? {});
+		if (!parsedBody.success) {
 			reply.code(400);
 			return {
 				error: "QuickVisitValidationError",
-				message: "В клинике не настроены активные кресла",
+				message:
+					parsedBody.error.issues[0]?.message ??
+					"Некорректные параметры быстрого приёма.",
+			};
+		}
+
+		const configuredDuration =
+			parsedBody.data.durationMinutes ??
+			(await resolveDefaultVisitDurationMinutes(tx, orgId));
+		if (configuredDuration === null) {
+			reply.code(409);
+			return {
+				error: "ScheduleDurationNotConfigured",
+				message:
+					"Укажите длительность быстрого приёма или задайте стандартную длительность в настройках клиники.",
+			};
+		}
+
+		const startMs = Date.now();
+		const startsAt = new Date(startMs).toISOString();
+		const endsAt = new Date(startMs + configuredDuration * 60 * 1000).toISOString();
+		const chairId =
+			parsedBody.data.chairId ?? (await resolveDefaultChairForCreate(tx, orgId));
+		if (!chairId) {
+			reply.code(409);
+			return {
+				error: "NoActiveChair",
+				message: "В клинике не настроены активные кабинеты. Добавьте кабинет в настройках.",
 			};
 		}
 
 		const patient = await createPatientInDb(
 			orgId,
 			{
-				fullName: "Быстрый прием",
-				isAnonymous: false,
+				fullName: "Быстрый приём",
+				isAnonymous: true,
 				phone: null,
 				birthDate: null,
 			},
@@ -92,7 +162,7 @@ export function registerVisitQuickRoutes(app: FastifyInstance) {
 				status: "in_treatment",
 				startsAt,
 				endsAt,
-				reason: "Быстрый прием",
+				reason: "Быстрый приём",
 				comment: null,
 				assistantUserId: null,
 			},
