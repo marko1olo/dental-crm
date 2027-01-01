@@ -855,7 +855,7 @@
 
 ### [RAD-04] [SEV-2] [ИСПРАВЛЕНО] Опасный дубликат тяжелой геометрии КЛКТ (ctPlanningGeometry.ts vs dentalArchCurves.ts)
 - Файлы:
-  - Удалён дубликат: `apps/web/src/ctPlanningGeometry.ts` (14 KB, 434 строки)
+  - Реэкспорт-фасад (обновлён в `Batch456` `2f15eadfa3`): [`apps/web/src/ctPlanningGeometry.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ctPlanningGeometry.ts) (11 строк; дублирующая реализация сведена к реэкспорту из `./utils/math/toothGeometry/index.js`)
   - Канонический SSOT: [`apps/web/src/utils/math/toothGeometry/dentalArchCurves.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/utils/math/toothGeometry/dentalArchCurves.ts)
   - Потребители: [`apps/web/src/ctPlanningImplantModel.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ctPlanningImplantModel.ts), [`apps/web/src/ctPlanningMeasurementPlan.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/ctPlanningMeasurementPlan.ts), [`apps/web/vite.config.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/vite.config.ts)
 - Суть бага: Корневой файл `apps/web/src/ctPlanningGeometry.ts` (почти 14 KB) практически 1:1 дублировал математический модуль `apps/web/src/utils/math/toothGeometry/dentalArchCurves.ts` (115 идентичных блоков логики кривых Безье, сплайнов зубного ряда и осей имплантатов). Любое исправление проекции или калибровки угла наклона в одном файле не попадало во второй, создавая риск расхождения клинических измерений при планировании имплантации.
@@ -863,8 +863,8 @@
   1. Выполнена сверка диффа: математические формулы и логика идентичны.
   2. Все экспорты геометрических типов (`CtPlanningGeometrySummary`, `CtPlanningDistanceMeasurement`, `CtPlanningDistanceMeasurementRole`, `CtPlanningGeometryMetric`) реэкспортированы из канонического `dentalArchCurves.ts` / `toothGeometry`.
   3. Потребители (`ctPlanningImplantModel.ts`, `ctPlanningMeasurementPlan.ts`, `smoke-imaging-viewer-usability-source.mjs`, `smoke-web-code-split-source.mjs`, `vite.config.ts`) переключены на канонический SSOT `dentalArchCurves.ts`.
-  4. Файл-дубликат `apps/web/src/ctPlanningGeometry.ts` физически ликвидирован (`git rm`).
-  5. Ссылки на старый дубликат в кодовой базе проверены через `git grep` — 0 вхождений.
+  4. Фактический статус файла (сверено по `Batch456` `2f15eadfa3`): дублирующая реализация `apps/web/src/ctPlanningGeometry.ts` (445 строк) заменена на тонкий 11-строчный реэкспорт-фасад на `./utils/math/toothGeometry/index.js` (`dentalArchCurves.ts`), а не удалена через `git rm`.
+  5. Ранее добавленный тест-проверка `batch456ShowcaseMoneyAndClones6G.test.tsx` подтверждает ссылочное равенство `ctPlanningGeomFacade.buildCtPlanningGeometrySummary === dentalArchCurvesMod.buildCtPlanningGeometrySummary`.
 - Тесты:
   - `apps/web/src/tests/wave125ToothSetup.test.ts` (2/2 PASS, Exit Code 0).
   - `npm run check:encoding` (24115 файлов, 0 замечаний).
