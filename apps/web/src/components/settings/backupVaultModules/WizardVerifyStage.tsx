@@ -58,7 +58,7 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 						}}
 					>
 						<div>
-							Контрольная сумма SHA-256:{" "}
+							Контрольная сумма архива:{" "}
 							<strong
 								style={{
 									color: dryRunResult.checksumVerified ? "var(--ok-fg)" : "var(--bad-fg)",

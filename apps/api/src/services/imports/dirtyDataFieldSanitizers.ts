@@ -22,6 +22,7 @@ export const DIRTY_DATA_HAZARD_KINDS = [
 	"secondary_phone_extracted",
 	"invalid_birth_date",
 	"duplicate_patient_merged",
+	"potential_duplicate_review",
 	"invalid_money_amount",
 	"migrated_advance_tagged",
 	"invalid_email",

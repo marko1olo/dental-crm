@@ -214,6 +214,8 @@ export async function loadFamilyGroups(input: {
 		const writeSingleGroup = async (
 			sp: DbTransaction,
 			item: { row: StagedRow; sourceEntityId: string },
+			delta: { created: number; updated: number },
+			registerList: Array<{ id: string; name: string; groupName: string; externalId: string }>,
 		): Promise<void> => {
 			const v = item.row.transformed.values;
 			const name =
@@ -223,6 +225,7 @@ export async function loadFamilyGroups(input: {
 			const existingId = resolver.resolveFamilyGroupId(name);
 
 			let targetId: string;
+			let wasUpdated = false;
 			if (existingId) {
 				await sp
 					.update(familyGroups)
@@ -240,7 +243,7 @@ export async function loadFamilyGroups(input: {
 						),
 					);
 				targetId = existingId;
-				outcome.updated += 1;
+				wasUpdated = true;
 				await markStagingLoadedPairs(
 					sp,
 					[{ stagingId: item.row.stagingId, targetEntityId: targetId }],
@@ -261,20 +264,12 @@ export async function loadFamilyGroups(input: {
 					throw new Error("Не удалось создать семейную группу.");
 				}
 				targetId = inserted.id;
-				outcome.created += 1;
 				await markStagingLoadedPairs(
 					sp,
 					[{ stagingId: item.row.stagingId, targetEntityId: targetId }],
 					"loaded",
 				);
 			}
-
-			resolver.registerFamilyGroup({
-				id: targetId,
-				name,
-				groupName: name,
-				externalId: sourceEntityIdOf(item.row),
-			});
 
 			await upsertEntityLinksBatch(sp, [
 				{
@@ -290,41 +285,80 @@ export async function loadFamilyGroups(input: {
 					lastSyncedHash: item.row.rawHash,
 				},
 			]);
+
+			registerList.push({
+				id: targetId,
+				name,
+				groupName: name,
+				externalId: sourceEntityIdOf(item.row),
+			});
+			if (wasUpdated) {
+				delta.updated += 1;
+			} else {
+				delta.created += 1;
+			}
 		};
 
 		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
-				await executeOptimisticBatch(
+				let pendingInsDelta = { created: 0, updated: 0 };
+				let pendingInsRegisters: Array<{ id: string; name: string; groupName: string; externalId: string }> = [];
+				const insRes = await executeOptimisticBatch(
 					tx,
 					deltaPlan.inserts.map((i) => i.row),
 					outcome,
 					"семейная группа",
 					async (sp, subRows) => {
+						pendingInsDelta = { created: 0, updated: 0 };
+						pendingInsRegisters = [];
 						const byStaging = new Map(
 							deltaPlan.inserts.map((i) => [i.row.stagingId, i]),
 						);
 						for (const r of subRows) {
 							const item = byStaging.get(r.stagingId);
-							if (item) await writeSingleGroup(sp, item);
+							if (item) await writeSingleGroup(sp, item, pendingInsDelta, pendingInsRegisters);
 						}
 					},
 					async (sp, row) => {
 						const item = deltaPlan.inserts.find(
 							(i) => i.row.stagingId === row.stagingId,
 						);
-						if (item) await writeSingleGroup(sp, item);
+						if (!item) return;
+						const rowDelta = { created: 0, updated: 0 };
+						const rowRegisters: Array<{ id: string; name: string; groupName: string; externalId: string }> = [];
+						await writeSingleGroup(sp, item, rowDelta, rowRegisters);
+						for (const reg of rowRegisters) {
+							resolver.registerFamilyGroup(reg);
+						}
+						outcome.created += rowDelta.created;
+						outcome.updated += rowDelta.updated;
 					},
 				);
+				if (!insRes.fallbackUsed) {
+					for (const reg of pendingInsRegisters) {
+						resolver.registerFamilyGroup(reg);
+					}
+					outcome.created += pendingInsDelta.created;
+					outcome.updated += pendingInsDelta.updated;
+				}
 			}
 
 			if (deltaPlan.updates.length > 0) {
-				await executeOptimisticBatch(
+				const updatesByStaging = new Map(
+					deltaPlan.updates.map((u) => [u.row.stagingId, u]),
+				);
+				let pendingUpdCount = 0;
+				const updRes = await executeOptimisticBatch(
 					tx,
 					deltaPlan.updates.map((u) => u.row),
 					outcome,
 					"обновление семейной группы",
-					async (sp) => {
-						for (const upd of deltaPlan.updates) {
+					async (sp, subRows) => {
+						pendingUpdCount = 0;
+						const appliedUpdates: typeof deltaPlan.updates = [];
+						for (const row of subRows) {
+							const upd = updatesByStaging.get(row.stagingId);
+							if (!upd) continue;
 							const v = upd.row.transformed.values;
 							const name =
 								readString(v, "name") ?? `Семья #${upd.row.sourceRowNumber}`;
@@ -345,10 +379,12 @@ export async function loadFamilyGroups(input: {
 										eq(familyGroups.organizationId, input.organizationId),
 									),
 								);
+							appliedUpdates.push(upd);
 						}
+						if (appliedUpdates.length === 0) return;
 						await upsertEntityLinksBatch(
 							sp,
-							deltaPlan.updates.map((upd) => ({
+							appliedUpdates.map((upd) => ({
 								organizationId: input.organizationId,
 								runId: input.runId,
 								sourceSystem: input.sourceSystem,
@@ -363,25 +399,35 @@ export async function loadFamilyGroups(input: {
 						);
 						await markStagingLoadedPairs(
 							sp,
-							deltaPlan.updates.map((u) => ({
+							appliedUpdates.map((u) => ({
 								stagingId: u.row.stagingId,
 								targetEntityId: u.targetEntityId,
 							})),
 							"updated",
 						);
-						outcome.updated += deltaPlan.updates.length;
+						pendingUpdCount = appliedUpdates.length;
 					},
 					async (sp, row) => {
-						const upd = deltaPlan.updates.find(
-							(u) => u.row.stagingId === row.stagingId,
-						);
+						const upd = updatesByStaging.get(row.stagingId);
 						if (!upd) return;
-						await writeSingleGroup(sp, {
-							row: upd.row,
-							sourceEntityId: upd.sourceEntityId,
-						});
+						const rowDelta = { created: 0, updated: 0 };
+						const rowRegisters: Array<{ id: string; name: string; groupName: string; externalId: string }> = [];
+						await writeSingleGroup(
+							sp,
+							{ row: upd.row, sourceEntityId: upd.sourceEntityId },
+							rowDelta,
+							rowRegisters,
+						);
+						for (const reg of rowRegisters) {
+							resolver.registerFamilyGroup(reg);
+						}
+						outcome.created += rowDelta.created;
+						outcome.updated += rowDelta.updated;
 					},
 				);
+				if (!updRes.fallbackUsed) {
+					outcome.updated += pendingUpdCount;
+				}
 			}
 		});
 
@@ -537,14 +583,57 @@ export async function loadPatients(input: {
 			continue;
 		}
 
+		interface PatientLocalDelta {
+			created: number;
+			updated: number;
+			duplicates: number;
+			failed: number;
+			issues: Array<{ stagingId: string; issue: NonNullable<ReturnType<typeof outcome.issuesByStagingId.get>> }>;
+			identityAdds: Array<IdentityCandidate & { id: string }>;
+			resolverAdds: Array<{
+				id: string;
+				fullName: string;
+				phone: string | null;
+				birthDate: string | null;
+				externalId: string;
+				cardNumber: string | null;
+				naturalKey: string | null;
+			}>;
+		}
+		const createLocalDelta = (): PatientLocalDelta => ({
+			created: 0,
+			updated: 0,
+			duplicates: 0,
+			failed: 0,
+			issues: [],
+			identityAdds: [],
+			resolverAdds: [],
+		});
+		const applyLocalDelta = (delta: PatientLocalDelta): void => {
+			outcome.created += delta.created;
+			outcome.updated += delta.updated;
+			outcome.duplicates += delta.duplicates;
+			outcome.failed += delta.failed;
+			for (const entry of delta.issues) {
+				outcome.issuesByStagingId.set(entry.stagingId, entry.issue);
+			}
+			for (const add of delta.identityAdds) {
+				identityIndex.add(add);
+			}
+			for (const reg of delta.resolverAdds) {
+				resolver.registerPatient(reg);
+			}
+		};
+
 		const updateSinglePatient = async (
 			sp: DbTransaction,
 			upd: { row: StagedRow; sourceEntityId: string; targetEntityId: string },
+			delta: PatientLocalDelta,
 		): Promise<void> => {
 			const v = upd.row.transformed.values;
 			const fullName = readString(v, "fullName");
 			if (!fullName) {
-				outcome.failed += 1;
+				delta.failed += 1;
 				return;
 			}
 			const phone = readString(v, "phone");
@@ -603,17 +692,18 @@ export async function loadPatients(input: {
 				})
 				.where(eq(migrationStagingRecords.id, upd.row.stagingId));
 
-			outcome.updated += 1;
+			delta.updated += 1;
 		};
 
 		const insertOrResolveSinglePatient = async (
 			sp: DbTransaction,
 			item: { row: StagedRow; sourceEntityId: string },
+			delta: PatientLocalDelta,
 		): Promise<void> => {
 			const v = item.row.transformed.values;
 			const fullName = readString(v, "fullName");
 			if (!fullName) {
-				outcome.failed += 1;
+				delta.failed += 1;
 				return;
 			}
 			const externalId = readString(v, "externalId");
@@ -644,37 +734,44 @@ export async function loadPatients(input: {
 						updatedAt: new Date(),
 					})
 					.where(eq(migrationStagingRecords.id, item.row.stagingId));
-				outcome.duplicates += 1;
-				outcome.issuesByStagingId.set(item.row.stagingId, {
-					reason: "duplicate_conflict",
-					blocking: false,
-					fieldPath: null,
-					message: `Пациент уже есть в базе (совпадение ${Math.round(match.verdict.score * 100)}%: ${match.verdict.rationale}). Карточка не создана повторно, данные привязаны к существующей.`,
-					suggestedFix: null,
+				delta.duplicates += 1;
+				delta.issues.push({
+					stagingId: item.row.stagingId,
+					issue: {
+						reason: "duplicate_conflict",
+						blocking: false,
+						fieldPath: null,
+						message: `Пациент уже есть в базе (совпадение ${Math.round(match.verdict.score * 100)}%: ${match.verdict.rationale}). Карточка не создана повторно, данные привязаны к существующей.`,
+						suggestedFix: null,
+					},
 				});
 				return;
 			}
 
 			let reviewTargetId: string | null = null;
 			let reviewScore = 0;
+			let pendingReviewIssue: NonNullable<ReturnType<typeof outcome.issuesByStagingId.get>> | null = null;
 			if (match && match.verdict.action === "needs_review") {
 				if (!externalId) {
-					outcome.issuesByStagingId.set(item.row.stagingId, {
-						reason: "duplicate_conflict",
-						blocking: true,
-						fieldPath: null,
-						message: `Возможный дубль существующей карточки: совпадение ${Math.round(
-							match.verdict.score * 100,
-						)}% (${match.verdict.rationale}). В источнике нет собственного ключа записи, поэтому решение оставлено человеку.`,
-						suggestedFix:
-							"Сравните карточки и решите: слить с существующей либо создать новую. Оба действия доступны из карантина.",
-					});
 					await markStagingBatchStatus(sp, [item.row.stagingId], "quarantined");
+					delta.issues.push({
+						stagingId: item.row.stagingId,
+						issue: {
+							reason: "duplicate_conflict",
+							blocking: true,
+							fieldPath: null,
+							message: `Возможный дубль существующей карточки: совпадение ${Math.round(
+								match.verdict.score * 100,
+							)}% (${match.verdict.rationale}). В источнике нет собственного ключа записи, поэтому решение оставлено человеку.`,
+							suggestedFix:
+								"Сравните карточки и решите: слить с существующей либо создать новую. Оба действия доступны из карантина.",
+						},
+					});
 					return;
 				}
 				reviewTargetId = match.record.id;
 				reviewScore = match.verdict.score;
-				outcome.issuesByStagingId.set(item.row.stagingId, {
+				pendingReviewIssue = {
 					reason: "duplicate_conflict",
 					blocking: false,
 					fieldPath: null,
@@ -683,7 +780,7 @@ export async function loadPatients(input: {
 					)}%: ${match.verdict.rationale}), но в старой системе это отдельная запись с ключом «${externalId}». Карточка создана; проверьте, не дубль ли это.`,
 					suggestedFix:
 						"Сравните карточки и при необходимости слейте их штатным слиянием пациентов.",
-				});
+				};
 			}
 
 			const rawStatus = readString(v, "status");
@@ -755,8 +852,14 @@ export async function loadPatients(input: {
 				reason: `Перенос из «${input.sourceName}», строка ${item.row.sourceRowNumber}. Прогон ${input.runId}.`,
 			});
 
-			identityIndex.add({ ...candidate, id: created.id });
-			resolver.registerPatient({
+			if (pendingReviewIssue) {
+				delta.issues.push({
+					stagingId: item.row.stagingId,
+					issue: pendingReviewIssue,
+				});
+			}
+			delta.identityAdds.push({ ...candidate, id: created.id });
+			delta.resolverAdds.push({
 				id: created.id,
 				fullName,
 				phone,
@@ -765,40 +868,50 @@ export async function loadPatients(input: {
 				cardNumber: readString(v, "cardNumber"),
 				naturalKey: item.row.naturalKey,
 			});
-			outcome.created += 1;
+			delta.created += 1;
 		};
 
 		{
 			if (toUpdate.length > 0) {
 				const byStaging = new Map(toUpdate.map((u) => [u.row.stagingId, u]));
-				await executeOptimisticBatch(
+				let pendingUpdateDelta = createLocalDelta();
+				const updateBatchRes = await executeOptimisticBatch(
 					tx,
 					toUpdate.map((u) => u.row),
 					outcome,
 					"обновление пациента",
 					async (sp, subRows) => {
+						pendingUpdateDelta = createLocalDelta();
 						for (const row of subRows) {
 							const upd = byStaging.get(row.stagingId);
-							if (upd) await updateSinglePatient(sp, upd);
+							if (upd) await updateSinglePatient(sp, upd, pendingUpdateDelta);
 						}
 					},
 					async (sp, row) => {
 						const upd = byStaging.get(row.stagingId);
-						if (upd) await updateSinglePatient(sp, upd);
+						if (!upd) return;
+						const rowDelta = createLocalDelta();
+						await updateSinglePatient(sp, upd, rowDelta);
+						applyLocalDelta(rowDelta);
 					},
 				);
+				if (!updateBatchRes.fallbackUsed) {
+					applyLocalDelta(pendingUpdateDelta);
+				}
 			}
 
 			if (deltaPlan.inserts.length > 0) {
 				const byStaging = new Map(
 					deltaPlan.inserts.map((i) => [i.row.stagingId, i]),
 				);
-				await executeOptimisticBatch(
+				let pendingInsertDelta = createLocalDelta();
+				const insertBatchRes = await executeOptimisticBatch(
 					tx,
 					deltaPlan.inserts.map((i) => i.row),
 					outcome,
 					"пациент",
 					async (sp, subRows) => {
+						pendingInsertDelta = createLocalDelta();
 						// Быстрый проход: делим на конфликтных/особых (одиночных) и чистых новых (пакетный INSERT!).
 						const bulkReady: Array<{
 							item: (typeof deltaPlan.inserts)[number];
@@ -813,7 +926,7 @@ export async function loadPatients(input: {
 							const v = row.transformed.values;
 							const fullName = readString(v, "fullName");
 							if (!fullName) {
-								outcome.failed += 1;
+								pendingInsertDelta.failed += 1;
 								continue;
 							}
 							const candidate: IdentityCandidate = {
@@ -830,7 +943,7 @@ export async function loadPatients(input: {
 								(match && match.verdict.action !== "different") ||
 								duplicatePhoneInBatch
 							) {
-								await insertOrResolveSinglePatient(sp, item);
+								await insertOrResolveSinglePatient(sp, item, pendingInsertDelta);
 								continue;
 							}
 							if (candidate.phone) {
@@ -880,8 +993,8 @@ export async function loadPatients(input: {
 								if (!entry || !created) continue;
 								const v = entry.item.row.transformed.values;
 
-								identityIndex.add({ ...entry.candidate, id: created.id });
-								resolver.registerPatient({
+								pendingInsertDelta.identityAdds.push({ ...entry.candidate, id: created.id });
+								pendingInsertDelta.resolverAdds.push({
 									id: created.id,
 									fullName: entry.candidate.fullName,
 									phone: entry.candidate.phone,
@@ -920,14 +1033,20 @@ export async function loadPatients(input: {
 								});
 							}
 							await markStagingLoadedPairs(sp, stagingPairs, "loaded");
-							outcome.created += createdPatients.length;
+							pendingInsertDelta.created += createdPatients.length;
 						}
 					},
 					async (sp, row) => {
 						const item = byStaging.get(row.stagingId);
-						if (item) await insertOrResolveSinglePatient(sp, item);
+						if (!item) return;
+						const rowDelta = createLocalDelta();
+						await insertOrResolveSinglePatient(sp, item, rowDelta);
+						applyLocalDelta(rowDelta);
 					},
 				);
+				if (!insertBatchRes.fallbackUsed) {
+					applyLocalDelta(pendingInsertDelta);
+				}
 			}
 		}
 

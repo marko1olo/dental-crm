@@ -86,7 +86,7 @@ export const OfflineBackupIntegritySection: React.FC<
 						className="min-h-[40px] px-4 text-xs font-medium gap-1.5"
 						leftIcon={<RefreshCw size={16} className="shrink-0" />}
 					>
-						<span>{isCheckingIntegrity ? "Проверка..." : "Проверить целостность"}</span>
+						<span>{isCheckingIntegrity ? "Проверяем" : "Проверить целостность"}</span>
 					</DenteButton>
 
 					{integrityReport && !integrityReport.healthy && (

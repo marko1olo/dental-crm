@@ -351,7 +351,7 @@ describe("AUTOMATED OFFLINE ENCRYPTED BACKUP VAULT & INTEGRITY SUITE", () => {
 		});
 
 		assert.ok(exportResult.backupString);
-		assert.ok(exportResult.filename.endsWith(".dente"));
+		assert.ok(exportResult.filename.endsWith(".dentalbackup"));
 		assert.strictEqual(exportResult.header.magic, DENTE_BACKUP_MAGIC_V2);
 		assert.strictEqual(exportResult.header.version, DENTE_BACKUP_VERSION);
 		assert.strictEqual(exportResult.header.encryptionAlgorithm, "AES-GCM-256");

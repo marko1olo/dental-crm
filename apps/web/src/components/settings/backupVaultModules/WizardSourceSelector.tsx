@@ -13,6 +13,7 @@ export interface WizardSourceSelectorProps {
 	readonly passphrase: string;
 	readonly setPassphrase: (pass: string) => void;
 	readonly onProceed: () => void;
+	readonly isVerifying?: boolean | undefined;
 }
 
 export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
@@ -24,6 +25,7 @@ export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
 	passphrase,
 	setPassphrase,
 	onProceed,
+	isVerifying = false,
 }) => {
 	return (
 		<div>
@@ -53,6 +55,7 @@ export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
 							? `Загружен внешний файл: ${uploadedFileName}`
 							: "Или загрузите внешний файл .dentalbackup"
 					}
+					description="Поддерживаются файлы .dentalbackup и прежний формат .dente"
 					selectLabel="Выбрать файл с диска"
 					onFilesSelected={(files) => {
 						const first = files[0];
@@ -76,14 +79,20 @@ export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
 
 			{/* ACTIONS */}
 			<div style={{ display: "flex", justifyContent: "flex-end" }}>
+				<div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+					<span className="text-xs text-[var(--muted)]">
+						Выбрано: {uploadedFileName ?? (selectedSnapshotId ? "копия из хранилища" : "ничего")}
+					</span>
+				</div>
 				<DenteButton
 					type="button"
 					variant="primary"
+					loading={isVerifying}
 					onClick={onProceed}
 					className="touch-manipulation"
 					rightIcon={<ArrowRight size={15} />}
 				>
-					<span>Далее: Сверка SHA-256</span>
+					<span>Далее: проверка целостности</span>
 				</DenteButton>
 			</div>
 		</div>

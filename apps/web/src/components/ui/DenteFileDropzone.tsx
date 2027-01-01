@@ -24,6 +24,7 @@ export interface DenteFileDropzoneProps {
 	readonly headless?: boolean | undefined;
 	readonly testId?: string | undefined;
 	readonly className?: string | undefined;
+	readonly inputRef?: React.RefObject<HTMLInputElement | null> | undefined;
 }
 
 export function formatBytesReadable(bytes: number): string {
@@ -81,10 +82,17 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 	headless = false,
 	testId,
 	className = "",
+	inputRef: externalInputRef,
 }) => {
 	const inputId = useId();
 	const metaId = useId();
 	const inputRef = useRef<HTMLInputElement | null>(null);
+	const setMergedInputRef = (node: HTMLInputElement | null) => {
+		inputRef.current = node;
+		if (externalInputRef) {
+			externalInputRef.current = node;
+		}
+	};
 	const [isDragging, setIsDragging] = useState(false);
 	const [localError, setLocalError] = useState<string | null>(null);
 
@@ -147,7 +155,7 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 		return (
 			<div data-testid={testId} className="hidden">
 				<input
-					ref={inputRef}
+					ref={setMergedInputRef}
 					id={inputId}
 					type="file"
 					accept={accept}
@@ -203,7 +211,7 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 					.join(" ")}
 			>
 				<input
-					ref={inputRef}
+					ref={setMergedInputRef}
 					id={inputId}
 					type="file"
 					accept={accept}

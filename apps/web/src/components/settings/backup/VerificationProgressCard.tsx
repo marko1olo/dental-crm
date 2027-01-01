@@ -137,7 +137,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 					}}
 				>
 					<Zap size={13} color="var(--teal-text)" />
-					Сжатие ZSTD / GZIP:{" "}
+					Сжатие данных:{" "}
 					<strong style={{ color: "var(--ok-fg)" }}>OK</strong>
 				</span>
 				<span style={{ color: "var(--line)" }}>•</span>
@@ -152,7 +152,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 					}}
 				>
 					<Lock size={13} color="var(--teal-text)" />
-					Шифрование AES-GCM:{" "}
+					Шифрование архива:{" "}
 					<strong style={{ color: "var(--ok-fg)" }}>OK</strong>
 				</span>
 				<span style={{ color: "var(--line)" }}>•</span>
@@ -167,7 +167,7 @@ export const VerificationProgressCard: React.FC<VerificationProgressCardProps> =
 					}}
 				>
 					<FileCheck size={13} color="var(--teal-text)" />
-					Хеш SHA-256:{" "}
+					Контрольная сумма:{" "}
 					<strong
 						style={{
 							color: dryRunResult.checksumVerified

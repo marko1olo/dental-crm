@@ -163,7 +163,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 								color: "var(--muted)",
 							}}
 						>
-							Доступные копии базы с контрольной суммой SHA-256 и экспортом .dentalbackup
+							Доступные копии базы с проверкой целостности и сохранением в .dentalbackup
 						</p>
 					</div>
 				</div>
@@ -340,8 +340,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 											})}
 										</span>
 										<span>•</span>
-										<span style={{ fontFamily: "monospace" }}>
-											SHA-256: {snap.payloadSha256.slice(0, 12)}…
+										<span className="font-mono" title={snap.payloadSha256}>
+											Код проверки: {`${snap.payloadSha256.slice(0, 8)}–${snap.payloadSha256.slice(-6)}`}
 										</span>
 										{isVerified && (
 											<>
@@ -374,7 +374,7 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										size="sm"
 										onClick={() => handleVerifyIntegrity(snap)}
 										className="touch-manipulation"
-										title="Проверить SHA-256 контрольную сумму"
+										title="Проверить целостность копии"
 										leftIcon={<ShieldCheck size={14} className="text-[var(--teal-text)]" />}
 									>
 										<span>Проверить</span>

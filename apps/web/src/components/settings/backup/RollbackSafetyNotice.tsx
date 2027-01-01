@@ -94,7 +94,7 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 						color: "var(--ink)",
 					}}
 				>
-					Пароль расшифровки архива (AES-GCM-256)
+					Пароль расшифровки архива
 				</label>
 				<div style={{ position: "relative", maxWidth: "420px" }}>
 					<DenteInput
@@ -103,14 +103,14 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 						value={importPassphrase}
 						onChange={(e) => handlePassphraseChangeForDryRun(e.target.value)}
 						placeholder="По умолчанию — ключ клиники"
-						className="pr-10"
+						className="pr-10 max-md:pr-12"
 						data-testid="restore-passphrase-input"
 					/>
 					<DenteButton
 						variant="ghost"
 						size="sm"
 						onClick={() => setShowImportPassphrase(!showImportPassphrase)}
-						className="absolute right-0.5 top-1/2 -translate-y-1/2 h-9 min-h-0 w-9 px-0 text-[var(--muted)]"
+						className="absolute right-0.5 top-1/2 -translate-y-1/2 h-9 min-h-0 w-9 max-md:h-11 max-md:w-11 px-0 text-[var(--muted)]"
 						aria-label={
 							showImportPassphrase
 								? "Скрыть пароль защиты"
@@ -131,7 +131,7 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 					className="min-h-[40px] px-4 text-xs font-medium gap-1.5 touch-manipulation"
 					leftIcon={<ShieldCheck size={16} className="shrink-0" />}
 				>
-					<span>{isExecutingDryRun ? "Проверка..." : "Повторить проверку"}</span>
+					<span>{isExecutingDryRun ? "Проверяем" : "Повторить проверку"}</span>
 				</DenteButton>
 
 				<DenteButton
@@ -145,7 +145,7 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 				>
 					<span>
 						{isImporting
-							? "Восстановление..."
+							? "Восстанавливаем"
 							: "Расшифровать и восстановить данные"}
 					</span>
 				</DenteButton>

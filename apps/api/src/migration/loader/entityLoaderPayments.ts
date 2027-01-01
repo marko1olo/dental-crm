@@ -41,8 +41,34 @@ import {
 	parseKopecksField,
 	readNumber,
 	readString,
+	readBoolean,
 	recordRowIssue,
 } from "./valueAccessors.js";
+
+function parseExplicitFiscalizedFlag(
+	values: Record<string, unknown>,
+): boolean | null {
+	const boolVal = readBoolean(
+		values,
+		"legacyAdvanceAlreadyFiscalized",
+		"alreadyFiscalized",
+	);
+	if (boolVal !== null) return boolVal;
+	const strVal = readString(
+		values,
+		"legacyAdvanceAlreadyFiscalized",
+		"alreadyFiscalized",
+	);
+	if (!strVal) return null;
+	const lower = strVal.toLowerCase();
+	if (/^(false|0|no|нет)$/.test(lower) || lower.includes("не фискал") || lower.includes("unfiscalized")) {
+		return false;
+	}
+	if (/^(true|1|yes|да)$/.test(lower) || lower.includes("фискал") || lower.includes("1215")) {
+		return true;
+	}
+	return null;
+}
 
 type PaymentMethod = NonNullable<typeof payments.$inferInsert.method>;
 
@@ -63,7 +89,7 @@ const VALID_METHOD_MAP = new Map<string, PaymentMethod>(
 );
 
 function normalizePaymentMethod(raw: string | null): PaymentMethod {
-	if (!raw) return "cash";
+	if (!raw || !raw.trim()) return "other";
 	const lower = raw.trim().toLowerCase();
 	const exact = VALID_METHOD_MAP.get(lower);
 	if (exact !== undefined) {
@@ -138,6 +164,7 @@ export async function loadPayments(input: {
 		paidAt: Date;
 		clientMutationId: string;
 		note: string;
+		legacyAdvanceAlreadyFiscalized: boolean;
 		legacyFiscalDocNumber: string | null;
 		legacyFiscalReceiptDate: Date | null;
 	}
@@ -244,6 +271,12 @@ export async function loadPayments(input: {
 
 		const legacyFiscalDocNumber =
 			readString(v, "legacyFiscalDocNumber") ?? readString(v, "fiscalDocNumber") ?? null;
+		const explicitFiscalizedFlag = parseExplicitFiscalizedFlag(v);
+		const legacyAdvanceAlreadyFiscalized =
+			kind === "opening_advance"
+				? explicitFiscalizedFlag === true ||
+					(explicitFiscalizedFlag === null && Boolean(legacyFiscalDocNumber))
+				: false;
 		const legacyFiscalReceiptDateRaw =
 			readString(v, "legacyFiscalReceiptDate") ?? readString(v, "fiscalReceiptDate");
 		const parsedLegacyReceiptDate = legacyFiscalReceiptDateRaw
@@ -267,6 +300,7 @@ export async function loadPayments(input: {
 			paidAt: paidMoment.at,
 			clientMutationId,
 			note: rawNote ? `${rawNote} | ${baseNote}` : baseNote,
+			legacyAdvanceAlreadyFiscalized,
 			legacyFiscalDocNumber,
 			legacyFiscalReceiptDate:
 				legacyReceiptMoment && legacyReceiptMoment.known
@@ -409,7 +443,7 @@ export async function loadPayments(input: {
 					item.kind === "opening_advance"
 						? { operationType: "income" }
 						: null,
-				legacyAdvanceAlreadyFiscalized: item.kind === "opening_advance",
+				legacyAdvanceAlreadyFiscalized: item.legacyAdvanceAlreadyFiscalized,
 				legacyFiscalDocNumber:
 					item.kind === "opening_advance" ? item.legacyFiscalDocNumber : null,
 				legacyFiscalReceiptDate:
@@ -420,9 +454,42 @@ export async function loadPayments(input: {
 			};
 		};
 
+		const updateSinglePayment = async (
+			sp: DbTransaction,
+			targetEntityId: string,
+			item: PreparedPayment,
+		): Promise<void> => {
+			const nextValues = buildPaymentInsert(item);
+			await sp
+				.update(payments)
+				.set({
+					amountKopecks: nextValues.amountKopecks,
+					method: nextValues.method,
+					status: nextValues.status,
+					paidAt: nextValues.paidAt,
+					visitId: nextValues.visitId,
+					invoiceId: nextValues.invoiceId,
+					fiscalReceipt: nextValues.fiscalReceipt,
+					legacyAdvanceAlreadyFiscalized: nextValues.legacyAdvanceAlreadyFiscalized,
+					legacyFiscalDocNumber: nextValues.legacyFiscalDocNumber,
+					legacyFiscalReceiptDate: nextValues.legacyFiscalReceiptDate,
+					legacyAdvanceRemainingKopecks: nextValues.legacyAdvanceRemainingKopecks,
+					note: nextValues.note,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(payments.id, targetEntityId),
+						eq(payments.organizationId, input.organizationId),
+					),
+				);
+		};
+
 		const insertSinglePayment = async (
 			sp: DbTransaction,
 			item: PreparedPayment,
+			localDelta: { created: number; duplicates: number },
+			registerList: Array<{ id: string; externalId: string; clientMutationId: string }>,
 		): Promise<void> => {
 			if (item.kind === "opening_debt") {
 				const [inv] = await sp
@@ -464,7 +531,7 @@ export async function loadPayments(input: {
 						updatedAt: new Date(),
 					})
 					.where(eq(migrationStagingRecords.id, item.row.stagingId));
-				outcome.created += 1;
+				localDelta.created += 1;
 				return;
 			}
 
@@ -481,7 +548,7 @@ export async function loadPayments(input: {
 						updatedAt: new Date(),
 					})
 					.where(eq(migrationStagingRecords.id, item.row.stagingId));
-				outcome.duplicates += 1;
+				localDelta.duplicates += 1;
 				return;
 			}
 
@@ -504,12 +571,6 @@ export async function loadPayments(input: {
 					allocationStatus: "unallocated",
 				});
 			}
-
-			resolver.registerPayment({
-				id: created.id,
-				externalId: item.sourceEntityId,
-				clientMutationId: item.clientMutationId,
-			});
 
 			await upsertEntityLinksBatch(sp, [
 				{
@@ -541,17 +602,36 @@ export async function loadPayments(input: {
 				reason: `${item.kind} из «${input.sourceName}», строка ${item.row.sourceRowNumber}.`,
 			});
 
-			outcome.created += 1;
+			registerList.push({
+				id: created.id,
+				externalId: item.sourceEntityId,
+				clientMutationId: item.clientMutationId,
+			});
+			localDelta.created += 1;
 		};
 
 		{
 			if (deltaPlan.inserts.length > 0) {
-				await executeOptimisticBatch(
+				let pendingBatchCreated = 0;
+				let pendingBatchGroupBulk = 0;
+				let pendingFirstCreatedId: string | null = null;
+				let pendingFirstRowNumber = 0;
+				let pendingLastRowNumber = 0;
+				let pendingRegisters: Array<{ id: string; externalId: string; clientMutationId: string }> = [];
+
+				const insertBatchRes = await executeOptimisticBatch(
 					tx,
 					deltaPlan.inserts.map((i) => i.row),
 					outcome,
 					"платёж",
 					async (sp, subRows) => {
+						pendingBatchCreated = 0;
+						pendingBatchGroupBulk = 0;
+						pendingFirstCreatedId = null;
+						pendingFirstRowNumber = 0;
+						pendingLastRowNumber = 0;
+						pendingRegisters = [];
+
 						const items: PreparedPayment[] = [];
 						for (const r of subRows) {
 							const p = byStaging.get(r.stagingId);
@@ -586,7 +666,7 @@ export async function loadPayments(input: {
 								});
 							}
 							if (!input.skipPaymentLinkCache) {
-								resolver.registerPayment({
+								pendingRegisters.push({
 									id: created.id,
 									externalId: item.sourceEntityId,
 									clientMutationId: item.clientMutationId,
@@ -616,78 +696,106 @@ export async function loadPayments(input: {
 						const firstItem = items[0];
 						const lastItem = items[items.length - 1];
 						if (firstInserted && firstItem && lastItem) {
-							groupBulkCreated += inserted.length;
-							if (!groupFirstCreatedId) {
-								groupFirstCreatedId = firstInserted.id;
-								groupFirstRowNumber = firstItem.row.sourceRowNumber;
-							}
-							groupLastRowNumber = lastItem.row.sourceRowNumber;
+							pendingBatchGroupBulk = inserted.length;
+							pendingFirstCreatedId = firstInserted.id;
+							pendingFirstRowNumber = firstItem.row.sourceRowNumber;
+							pendingLastRowNumber = lastItem.row.sourceRowNumber;
 						}
 						await markStagingLoadedPairs(sp, stagingPairs, "loaded");
-						outcome.created += inserted.length;
+						pendingBatchCreated = inserted.length;
 					},
 					async (sp, row) => {
 						const p = byStaging.get(row.stagingId);
-						if (p) await insertSinglePayment(sp, p);
+						if (!p) return;
+						const rowDelta = { created: 0, duplicates: 0 };
+						const rowRegisters: Array<{ id: string; externalId: string; clientMutationId: string }> = [];
+						await insertSinglePayment(sp, p, rowDelta, rowRegisters);
+						for (const reg of rowRegisters) {
+							resolver.registerPayment(reg);
+						}
+						outcome.created += rowDelta.created;
+						outcome.duplicates += rowDelta.duplicates;
 					},
 				);
+
+				if (!insertBatchRes.fallbackUsed) {
+					for (const reg of pendingRegisters) {
+						resolver.registerPayment(reg);
+					}
+					if (pendingFirstCreatedId) {
+						groupBulkCreated += pendingBatchGroupBulk;
+						if (!groupFirstCreatedId) {
+							groupFirstCreatedId = pendingFirstCreatedId;
+							groupFirstRowNumber = pendingFirstRowNumber;
+						}
+						groupLastRowNumber = pendingLastRowNumber;
+					}
+					outcome.created += pendingBatchCreated;
+				}
 			}
 
 			if (debtDeltaPlan.inserts.length > 0) {
-				await executeOptimisticBatch(
+				let pendingDebtDelta = { created: 0, duplicates: 0 };
+				let pendingDebtRegisters: Array<{ id: string; externalId: string; clientMutationId: string }> = [];
+				const debtBatchRes = await executeOptimisticBatch(
 					tx,
 					debtDeltaPlan.inserts.map((i) => i.row),
 					outcome,
 					"начальный долг",
 					async (sp, subRows) => {
+						pendingDebtDelta = { created: 0, duplicates: 0 };
+						pendingDebtRegisters = [];
 						for (const r of subRows) {
 							const p = byStaging.get(r.stagingId);
-							if (p) await insertSinglePayment(sp, p);
+							if (p) await insertSinglePayment(sp, p, pendingDebtDelta, pendingDebtRegisters);
 						}
 					},
 					async (sp, row) => {
 						const p = byStaging.get(row.stagingId);
-						if (p) await insertSinglePayment(sp, p);
+						if (!p) return;
+						const rowDelta = { created: 0, duplicates: 0 };
+						const rowRegisters: Array<{ id: string; externalId: string; clientMutationId: string }> = [];
+						await insertSinglePayment(sp, p, rowDelta, rowRegisters);
+						for (const reg of rowRegisters) {
+							resolver.registerPayment(reg);
+						}
+						outcome.created += rowDelta.created;
+						outcome.duplicates += rowDelta.duplicates;
 					},
 				);
+				if (!debtBatchRes.fallbackUsed) {
+					for (const reg of pendingDebtRegisters) {
+						resolver.registerPayment(reg);
+					}
+					outcome.created += pendingDebtDelta.created;
+					outcome.duplicates += pendingDebtDelta.duplicates;
+				}
 			}
 
 			if (deltaPlan.updates.length > 0) {
-				await executeOptimisticBatch(
+				const updatesByStaging = new Map(
+					deltaPlan.updates.map((u) => [u.row.stagingId, u]),
+				);
+				let pendingUpdated = 0;
+				const updBatchRes = await executeOptimisticBatch(
 					tx,
 					deltaPlan.updates.map((u) => u.row),
 					outcome,
 					"обновление платежа",
-					async (sp) => {
-						for (const upd of deltaPlan.updates) {
-							const p = byStaging.get(upd.row.stagingId);
-							if (!p) continue;
-							const nextValues = buildPaymentInsert(p);
-							await sp
-								.update(payments)
-								.set({
-									amountKopecks: nextValues.amountKopecks,
-									method: nextValues.method,
-									status: nextValues.status,
-									paidAt: nextValues.paidAt,
-									fiscalReceipt: nextValues.fiscalReceipt,
-									legacyAdvanceAlreadyFiscalized: nextValues.legacyAdvanceAlreadyFiscalized,
-									legacyFiscalDocNumber: nextValues.legacyFiscalDocNumber,
-									legacyFiscalReceiptDate: nextValues.legacyFiscalReceiptDate,
-									legacyAdvanceRemainingKopecks: nextValues.legacyAdvanceRemainingKopecks,
-									note: nextValues.note,
-									updatedAt: new Date(),
-								})
-								.where(
-									and(
-										eq(payments.id, upd.targetEntityId),
-										eq(payments.organizationId, input.organizationId),
-									),
-								);
+					async (sp, subRows) => {
+						pendingUpdated = 0;
+						const appliedUpdates: typeof deltaPlan.updates = [];
+						for (const row of subRows) {
+							const upd = updatesByStaging.get(row.stagingId);
+							const p = byStaging.get(row.stagingId);
+							if (!upd || !p) continue;
+							await updateSinglePayment(sp, upd.targetEntityId, p);
+							appliedUpdates.push(upd);
 						}
+						if (appliedUpdates.length === 0) return;
 						await upsertEntityLinksBatch(
 							sp,
-							deltaPlan.updates.map((upd) => ({
+							appliedUpdates.map((upd) => ({
 								organizationId: input.organizationId,
 								runId: input.runId,
 								sourceSystem: input.sourceSystem,
@@ -700,40 +808,31 @@ export async function loadPayments(input: {
 						);
 						await markStagingLoadedPairs(
 							sp,
-							deltaPlan.updates.map((u) => ({
+							appliedUpdates.map((u) => ({
 								stagingId: u.row.stagingId,
 								targetEntityId: u.targetEntityId,
 							})),
 							"updated",
 						);
-						outcome.updated += deltaPlan.updates.length;
+						pendingUpdated = appliedUpdates.length;
 					},
 					async (sp, row) => {
-						const upd = deltaPlan.updates.find(
-							(u) => u.row.stagingId === row.stagingId,
-						);
+						const upd = updatesByStaging.get(row.stagingId);
 						const p = byStaging.get(row.stagingId);
 						if (!upd || !p) return;
-						const nextValues = buildPaymentInsert(p);
-						await sp
-							.update(payments)
-							.set({
-								amountKopecks: nextValues.amountKopecks,
-								status: nextValues.status,
-								fiscalReceipt: nextValues.fiscalReceipt,
-								legacyAdvanceAlreadyFiscalized: nextValues.legacyAdvanceAlreadyFiscalized,
-								legacyFiscalDocNumber: nextValues.legacyFiscalDocNumber,
-								legacyFiscalReceiptDate: nextValues.legacyFiscalReceiptDate,
-								legacyAdvanceRemainingKopecks: nextValues.legacyAdvanceRemainingKopecks,
-								note: nextValues.note,
-								updatedAt: new Date(),
-							})
-							.where(
-								and(
-									eq(payments.id, upd.targetEntityId),
-									eq(payments.organizationId, input.organizationId),
-								),
-							);
+						await updateSinglePayment(sp, upd.targetEntityId, p);
+						await upsertEntityLinksBatch(sp, [
+							{
+								organizationId: input.organizationId,
+								runId: input.runId,
+								sourceSystem: input.sourceSystem,
+								entityKind: "payment",
+								sourceEntityId: upd.sourceEntityId,
+								targetEntityId: upd.targetEntityId,
+								naturalKey: upd.row.naturalKey,
+								lastSyncedHash: upd.row.rawHash,
+							},
+						]);
 						await markStagingLoadedPairs(
 							sp,
 							[{ stagingId: row.stagingId, targetEntityId: upd.targetEntityId }],
@@ -742,6 +841,9 @@ export async function loadPayments(input: {
 						outcome.updated += 1;
 					},
 				);
+				if (!updBatchRes.fallbackUsed) {
+					outcome.updated += pendingUpdated;
+				}
 			}
 		}
 

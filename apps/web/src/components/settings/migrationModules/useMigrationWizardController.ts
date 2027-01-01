@@ -49,7 +49,14 @@ export {
 	type DetectedLocalCrmSummary,
 };
 
-export function useMigrationWizardController() {
+export interface UseMigrationWizardControllerOptions {
+	readonly organizationId?: string | null | undefined;
+}
+
+export function useMigrationWizardController(
+	options: UseMigrationWizardControllerOptions = {},
+) {
+	const organizationId = options.organizationId;
 	const [step, setStep] = useState<MigratorScreenStep>("source");
 	const [sourceChannel, setSourceChannel] =
 		useState<MigratorSourceChannel>("files");
@@ -91,9 +98,35 @@ export function useMigrationWizardController() {
 	);
 
 	const history = useMigrationHistoryState({
+		organizationId,
 		onBundleRestored: handleBundleRestored,
 		onNotice: setNoticeMessage,
 	});
+	const prevOrgScopeRef = useRef<string | null | undefined>(organizationId);
+	useEffect(() => {
+		if (prevOrgScopeRef.current !== organizationId) {
+			prevOrgScopeRef.current = organizationId;
+			if (sseAbortRef.current) {
+				sseAbortRef.current.abort();
+				sseAbortRef.current = null;
+			}
+			setStep("source");
+			setSelectedFiles([]);
+			setFilePreviewHead("");
+			setBundleDetail(null);
+			setProbeData(null);
+			setProgressEvent(null);
+			setReconciliation(null);
+			setQuarantineItems([]);
+			setQuarantineOpenCount(0);
+			setQuarantineCursor(null);
+			setExpertDrawerOpen(false);
+			setQuarantineDrawerOpen(false);
+			setDeductionToast(null);
+			setErrorMessage(null);
+			setNoticeMessage(null);
+		}
+	}, [organizationId]);
 
 	const isDesktopNative =
 		typeof window !== "undefined" && Boolean(window.denteDesktopNative);
@@ -186,7 +219,7 @@ export function useMigrationWizardController() {
 				});
 				setBundleDetail(detail);
 				setProbeData(probed);
-				persistActiveMigrationBundleId(detail.bundle.id);
+				persistActiveMigrationBundleId(detail.bundle.id, organizationId);
 
 				if (
 					probed.confidenceRoute === "human_quiz" &&
@@ -211,7 +244,7 @@ export function useMigrationWizardController() {
 				setBusyLabel("");
 			}
 		},
-		[allowSmartAssist],
+		[allowSmartAssist, organizationId],
 	);
 
 	const answerClarificationQuestion = useCallback(
@@ -423,7 +456,7 @@ export function useMigrationWizardController() {
 		setErrorMessage(null);
 		try {
 			await rollbackBundleApi(bundleId);
-			clearStoredActiveMigrationBundleId();
+			clearStoredActiveMigrationBundleId(organizationId);
 			setStep("source");
 			setBundleDetail(null);
 			setProbeData(null);
@@ -451,6 +484,7 @@ export function useMigrationWizardController() {
 		history.refreshMigrationRuns,
 		history.refreshWatermarks,
 		history.refreshWorkerStatus,
+		organizationId,
 		probeData?.bundle.id,
 	]);
 
@@ -472,12 +506,13 @@ export function useMigrationWizardController() {
 		history.refreshMigrationRuns,
 		history.refreshWatermarks,
 		history.refreshWorkerStatus,
+		organizationId,
 		probeData?.bundle.id,
 	]);
 
 	const resetWizard = useCallback(() => {
 		stopStreams();
-		clearStoredActiveMigrationBundleId();
+		clearStoredActiveMigrationBundleId(organizationId);
 		history.clearDicomInspect();
 		history.setRestoreError(null);
 		setStep("source");
@@ -495,7 +530,7 @@ export function useMigrationWizardController() {
 		setDeductionToast(null);
 		setErrorMessage(null);
 		setNoticeMessage(null);
-	}, [history.clearDicomInspect, history.setRestoreError, stopStreams]);
+	}, [history.clearDicomInspect, history.setRestoreError, organizationId, stopStreams]);
 
 	return {
 		step,

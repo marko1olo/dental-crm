@@ -77,14 +77,25 @@ export function ReconciliationActDownloadButton(props: {
 
 export interface MigrationWizardProps {
 	readonly clinicTimezone?: string | null | undefined;
+	readonly organizationId?: string | null | undefined;
 }
 
 export function MigrationWizard({
 	clinicTimezone,
+	organizationId,
 }: MigrationWizardProps = {}): React.ReactElement {
-	const ctrl = useMigrationWizardController();
+	const ctrl = useMigrationWizardController({ organizationId });
 	const sectionRef = useRef<HTMLElement | null>(null);
+	const fileInputRef = useRef<HTMLInputElement | null>(null);
+	const pendingOpenFilePickerRef = useRef(false);
 	const prevStepRef = useRef(ctrl.step);
+
+	useEffect(() => {
+		if (pendingOpenFilePickerRef.current && ctrl.sourceChannel === "files") {
+			pendingOpenFilePickerRef.current = false;
+			fileInputRef.current?.click();
+		}
+	}, [ctrl.sourceChannel]);
 
 	useEffect(() => {
 		if (prevStepRef.current !== ctrl.step) {
@@ -251,12 +262,11 @@ export function MigrationWizard({
 										return;
 									}
 									void ctrl.refreshBundleDetail(detail.bundle.id);
-									ctrl.setSourceChannel("files");
-									if (typeof document !== "undefined") {
-										const input = document.querySelector<HTMLInputElement>(
-											"[data-testid='m5-pick-files-dropzone'] input[type='file']",
-										);
-										input?.click();
+									if (ctrl.sourceChannel === "files" && fileInputRef.current) {
+										fileInputRef.current.click();
+									} else {
+										pendingOpenFilePickerRef.current = true;
+										ctrl.setSourceChannel("files");
 									}
 								}}
 								data-testid="migration-open-restored-btn"
@@ -299,6 +309,7 @@ export function MigrationWizard({
 						discoveryLoading={ctrl.discoveryLoading}
 						busy={ctrl.busy}
 						busyLabel={ctrl.busyLabel}
+						fileInputRef={fileInputRef}
 						onPickFiles={(fileList) => {
 							if (!fileList || fileList.length === 0) return;
 							void ctrl.previewFilesSlice(Array.from(fileList));
@@ -365,7 +376,7 @@ export function MigrationWizard({
 						</div>
 						<div className="text-sm font-medium text-[var(--ink-2)]">
 							{ctrl.progressEvent?.phaseTitle ??
-								(ctrl.busyLabel || "Переносим таблицы и проверяем связи...")}
+								(ctrl.busyLabel || "Переносим таблицы и проверяем связи")}
 						</div>
 						<div className="w-full max-w-md h-2 rounded-full bg-[var(--line)] overflow-hidden">
 							<div

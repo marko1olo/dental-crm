@@ -79,7 +79,7 @@ export const OfflineBackupExportSection: React.FC<
 							color: "var(--ink)",
 						}}
 					>
-						Зашифрованный архив базы клиники (.dente)
+						Зашифрованный архив базы клиники (.dentalbackup)
 					</h3>
 					<p
 						style={{
@@ -107,14 +107,14 @@ export const OfflineBackupExportSection: React.FC<
 								value={exportPassphrase}
 								onChange={(e) => setExportPassphrase(e.target.value)}
 								placeholder="Придумайте пароль"
-								className="pr-10"
+								className="pr-10 max-md:pr-12"
 							/>
 							<DenteButton
 								type="button"
 								variant="ghost"
 								size="sm"
 								onClick={() => setShowExportPassphrase(!showExportPassphrase)}
-								className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] px-1.5 text-[var(--muted)]"
+								className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] max-md:min-h-[44px] max-md:min-w-[44px] px-1.5 text-[var(--muted)]"
 								aria-label={
 									showExportPassphrase
 										? "Скрыть пароль защиты"

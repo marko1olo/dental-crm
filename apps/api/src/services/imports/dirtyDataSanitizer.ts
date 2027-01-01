@@ -124,6 +124,7 @@ export interface SanitizedPatient {
 	sourceRows: number[];
 	truncatedNotes: boolean;
 	quarantined: boolean;
+	needsReview?: boolean | undefined;
 }
 
 export interface SanitizedVisit {
@@ -244,6 +245,7 @@ function createEmptyHazardCounts(): Record<DirtyDataHazardKind, number> {
 		secondary_phone_extracted: 0,
 		invalid_birth_date: 0,
 		duplicate_patient_merged: 0,
+		potential_duplicate_review: 0,
 		invalid_money_amount: 0,
 		migrated_advance_tagged: 0,
 		invalid_email: 0,
@@ -270,6 +272,8 @@ function addWarning(
 function normalizeNameSurnameKey(fullName: string): {
 	fullNorm: string;
 	surname: string;
+	firstName: string;
+	middleName: string;
 	firstInitial: string;
 } {
 	const clean = fullName
@@ -279,10 +283,13 @@ function normalizeNameSurnameKey(fullName: string): {
 		.replace(/\s+/g, " ")
 		.trim();
 	const parts = clean.split(" ").filter(Boolean);
+	const firstName = parts[1] ?? "";
 	return {
 		fullNorm: clean,
 		surname: parts[0] ?? "",
-		firstInitial: (parts[1] ?? "").slice(0, 1),
+		firstName,
+		middleName: parts[2] ?? "",
+		firstInitial: firstName.slice(0, 1),
 	};
 }
 
@@ -302,7 +309,7 @@ function parseFiscalizedFlag(
 			return true;
 		}
 	}
-	return Boolean(fiscalDocNumber) || true;
+	return Boolean(fiscalDocNumber);
 }
 
 function resolveRowField(row: Record<string, string>, candidates: readonly string[]): string | undefined {
@@ -417,14 +424,18 @@ function convertTextToRawDataset(text: string, sourceName: string): DirtyMisRawD
 	return { sourceName, sourceSystem: "infodent", patients: rawPatients };
 }
 
+const MAX_IN_MEMORY_IMPORT_BYTES = 32 * 1024 * 1024;
+
 async function decodeStreamingInput(stream: AsyncIterable<Buffer | string>) {
 	const chunks: Buffer[] = [];
 	let totalBytes = 0;
 	for await (const chunk of stream) {
 		const buf = typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk;
 		totalBytes += buf.length;
-		if (totalBytes > 32 * 1024 * 1024) {
-			throw new Error("Размер потокового импорта превышает безопасный лимит 32 МБ.");
+		if (totalBytes > MAX_IN_MEMORY_IMPORT_BYTES) {
+			throw new Error(
+				"Размер файла превышает безопасный предел разбора в памяти (32 МБ). Используйте потоковый импорт для больших выгрузок.",
+			);
 		}
 		chunks.push(buf);
 	}
@@ -464,6 +475,11 @@ export async function sanitizeDirtyMisExport(
 	let dataset: DirtyMisRawDataset;
 
 	if (input.kind === "buffer" || input.kind === "stream") {
+		if (input.kind === "buffer" && input.buffer.byteLength > MAX_IN_MEMORY_IMPORT_BYTES) {
+			throw new Error(
+				"Размер файла превышает безопасный предел разбора в памяти (32 МБ). Используйте потоковый импорт для больших выгрузок.",
+			);
+		}
 		const decoded =
 			input.kind === "buffer"
 				? decodeSourceBuffer(input.buffer)
@@ -495,6 +511,11 @@ export async function sanitizeDirtyMisExport(
 		dataset.knownDoctors = input.knownDoctors ?? dataset.knownDoctors;
 		dataset.maxNotesLength = input.maxNotesLength ?? dataset.maxNotesLength;
 	} else if (input.kind === "text") {
+		if (Buffer.byteLength(input.text, "utf8") > MAX_IN_MEMORY_IMPORT_BYTES) {
+			throw new Error(
+				"Размер текста превышает безопасный предел разбора в памяти (32 МБ). Используйте потоковый импорт для больших выгрузок.",
+			);
+		}
 		const normalized = normalizeDecodedText(repairMojibakeText(input.text));
 		dataset = convertTextToRawDataset(normalized, input.sourceName ?? "text_import");
 		dataset.clinicTimezone = input.clinicTimezone ?? dataset.clinicTimezone;
@@ -523,7 +544,8 @@ export async function sanitizeDirtyMisExport(
 	const sanitizedPatients: SanitizedPatient[] = [];
 	const duplicateGroupsMap = new Map<string, SanitizedDuplicateGroup>();
 	const byExternalId = new Map<string, number>();
-	const byPhoneSurname = new Map<string, number>();
+	const byPhoneSurname = new Map<string, number[]>();
+	const byPhoneSurnameInitial = new Map<string, number[]>();
 	const byFullNameBirth = new Map<string, number>();
 
 	for (let i = 0; i < rawPatients.length; i++) {
@@ -658,15 +680,40 @@ export async function sanitizeDirtyMisExport(
 		const nameKeys = normalizeNameSurnameKey(nameRes.fullName);
 		let duplicateIdx: number | undefined;
 		let mergeReason: SanitizedDuplicateGroup["mergedReason"] | null = null;
+		let needsReview = false;
+		const psFullKey =
+			phoneRes.primaryPhone && nameKeys.surname.length >= 2 && nameKeys.firstName.length >= 2
+				? `${phoneRes.primaryPhone}|${nameKeys.surname}|${nameKeys.firstName}`
+				: null;
+		const psInitialKey =
+			phoneRes.primaryPhone && nameKeys.surname.length >= 2 && nameKeys.firstInitial.length >= 1
+				? `${phoneRes.primaryPhone}|${nameKeys.surname}|${nameKeys.firstInitial}`
+				: null;
 
 		if (byExternalId.has(externalId)) {
 			duplicateIdx = byExternalId.get(externalId);
 			mergeReason = "external_id";
-		} else if (phoneRes.primaryPhone && nameKeys.surname) {
-			const psKey = `${phoneRes.primaryPhone}|${nameKeys.surname}|${nameKeys.firstInitial}`;
-			if (byPhoneSurname.has(psKey)) {
-				duplicateIdx = byPhoneSurname.get(psKey);
-				mergeReason = "phone_and_name";
+		} else if (psFullKey) {
+			const exactNameCandidates = byPhoneSurname.get(psFullKey);
+			if (exactNameCandidates) {
+				for (const candIdx of exactNameCandidates) {
+					const cand = sanitizedPatients[candIdx];
+					if (!cand) continue;
+					const birthConflicts =
+						Boolean(cand.birthDate) &&
+						Boolean(dateRes.dateIso) &&
+						cand.birthDate !== dateRes.dateIso;
+					const candNameKeys = normalizeNameSurnameKey(cand.fullName);
+					const middleConflicts =
+						candNameKeys.middleName.length >= 2 &&
+						nameKeys.middleName.length >= 2 &&
+						candNameKeys.middleName !== nameKeys.middleName;
+					if (!birthConflicts && !middleConflicts) {
+						duplicateIdx = candIdx;
+						mergeReason = "phone_and_name";
+						break;
+					}
+				}
 			}
 		}
 		if (duplicateIdx === undefined && dateRes.dateIso && !nameRes.isMissing) {
@@ -674,6 +721,28 @@ export async function sanitizeDirtyMisExport(
 			if (byFullNameBirth.has(nbKey)) {
 				duplicateIdx = byFullNameBirth.get(nbKey);
 				mergeReason = "name_and_birthdate";
+			}
+		}
+
+		if (duplicateIdx === undefined && psInitialKey) {
+			const relativeCandidates = byPhoneSurnameInitial.get(psInitialKey);
+			if (relativeCandidates && relativeCandidates.length > 0) {
+				needsReview = true;
+				const firstCandidate = sanitizedPatients[relativeCandidates[0] ?? -1];
+				if (firstCandidate) {
+					firstCandidate.needsReview = true;
+					if (!firstCandidate.tags.includes("needs_review")) {
+						firstCandidate.tags.push("needs_review");
+					}
+				}
+				addWarning(warnings, countsByHazard, {
+					rowNumber,
+					entityKind: "patient",
+					field: "duplicate",
+					kind: "potential_duplicate_review",
+					originalValue: `${externalId} (${nameRes.fullName})`,
+					message: `Возможный родственник или тёзка по общему телефону с карточкой ${firstCandidate?.externalId ?? ""} («${firstCandidate?.fullName ?? ""}»). Карточки оставлены раздельно для ручной проверки.`,
+				});
 			}
 		}
 
@@ -688,10 +757,16 @@ export async function sanitizeDirtyMisExport(
 				if (!existing.birthDate && dateRes.dateIso) existing.birthDate = dateRes.dateIso;
 				if (!existing.email && emailRes.email) existing.email = emailRes.email;
 				if (cleanNotes && !existing.notes) existing.notes = cleanNotes;
+				const hadExistingAdvance = existing.advanceKopecks > 0n;
+				const hasIncomingAdvance = rowAdvanceKopecks > 0n;
 				existing.advanceKopecks += rowAdvanceKopecks;
 				existing.debtKopecks += rowDebtKopecks;
 				existing.migrated_advance_already_fiscalized =
-					existing.migrated_advance_already_fiscalized || isFiscalizedAdvance;
+					hadExistingAdvance && hasIncomingAdvance
+						? existing.migrated_advance_already_fiscalized && isFiscalizedAdvance
+						: hasIncomingAdvance
+							? isFiscalizedAdvance
+							: existing.migrated_advance_already_fiscalized;
 				existing.mergedExternalIds.push(externalId);
 				existing.sourceRows.push(rowNumber);
 				for (const tag of nameRes.tags) {
@@ -721,6 +796,9 @@ export async function sanitizeDirtyMisExport(
 			}
 		}
 
+		const nextTags = needsReview && !nameRes.tags.includes("needs_review")
+			? [...nameRes.tags, "needs_review"]
+			: nameRes.tags;
 		const nextIdx = sanitizedPatients.length;
 		sanitizedPatients.push({
 			externalId,
@@ -738,14 +816,22 @@ export async function sanitizeDirtyMisExport(
 			fiscalDocNumber,
 			notes: cleanNotes,
 			allergies: cleanAllergies,
-			tags: nameRes.tags,
+			tags: nextTags,
 			sourceRows: [rowNumber],
 			truncatedNotes,
 			quarantined: nameRes.isMissing && !phoneRes.primaryPhone,
+			...(needsReview ? { needsReview: true } : {}),
 		});
 		byExternalId.set(externalId, nextIdx);
-		if (phoneRes.primaryPhone && nameKeys.surname) {
-			byPhoneSurname.set(`${phoneRes.primaryPhone}|${nameKeys.surname}|${nameKeys.firstInitial}`, nextIdx);
+		if (psFullKey) {
+			const bucket = byPhoneSurname.get(psFullKey) ?? [];
+			bucket.push(nextIdx);
+			byPhoneSurname.set(psFullKey, bucket);
+		}
+		if (psInitialKey) {
+			const initBucket = byPhoneSurnameInitial.get(psInitialKey) ?? [];
+			initBucket.push(nextIdx);
+			byPhoneSurnameInitial.set(psInitialKey, initBucket);
 		}
 		if (dateRes.dateIso && !nameRes.isMissing) {
 			byFullNameBirth.set(`${nameKeys.fullNorm}|${dateRes.dateIso}`, nextIdx);

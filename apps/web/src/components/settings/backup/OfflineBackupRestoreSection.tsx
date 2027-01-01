@@ -90,7 +90,7 @@ export const OfflineBackupRestoreSection: React.FC<
 							color: "var(--ink)",
 						}}
 					>
-						Восстановление и предварительная проверка архива (.dente)
+						Восстановление и предварительная проверка архива (.dentalbackup)
 					</h3>
 					<p
 						style={{

@@ -232,6 +232,7 @@ export function MigrationSourceChannelPanel({
 				<div className="space-y-3">
 					<DenteFileDropzone
 						multiple
+						inputRef={fileInputRef}
 						accept=".csv,.tsv,.txt,.xlsx,.xls,.dbf,.sqlite,.db,.bak,.sql,.zip,.xml,.json"
 						files={selectedFiles}
 						onFilesSelected={(files) => onPickFiles(files)}

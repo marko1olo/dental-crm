@@ -15,7 +15,7 @@ export const DropzoneRestoreArea: React.FC<DropzoneRestoreAreaProps> = ({
 	return (
 		<div className="mb-4">
 			<DenteFileDropzone
-				accept=".dente,.dentalbackup,application/json"
+				accept=".dentalbackup,.dente,application/json"
 				title={
 					importFileName
 						? `Выбран файл: ${importFileName}`

@@ -270,7 +270,7 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 				organizationId,
 				passphrase: exportPassphrase || undefined,
 				preferFileSystemPicker: preferPicker,
-				meta: { clinicName: clinicName || "DENTE Клиника", notes: exportNotes || "Автономная резервная копия Vault" },
+				meta: { clinicName: clinicName || "DENTE Клиника", notes: exportNotes || "Локальная резервная копия клиники" },
 			});
 			setLastExportResult(result);
 			refreshVaultSnapshots();

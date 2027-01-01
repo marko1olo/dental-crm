@@ -1,9 +1,10 @@
 import type { DryRunRestoreResult } from "@dental/shared";
 import { AlertTriangle } from "lucide-react";
-import React, { useState } from "react";
-import type {
-	LocalVaultSnapshotMeta,
-	RestoreBackupResult,
+import React, { useRef, useState } from "react";
+import {
+	type LocalVaultSnapshotMeta,
+	type RestoreBackupResult,
+	getLocalVaultSnapshotContentAsync,
 } from "../../../services/offline/offlineBackupService";
 import { WizardCompleteStage } from "./WizardCompleteStage";
 import { WizardSourceSelector } from "./WizardSourceSelector";
@@ -17,6 +18,56 @@ export interface EmergencyRestoreWizardProps {
 	readonly onComplete: () => void;
 }
 
+export function isUsableBackupPayload(rawText: string | null | undefined): rawText is string {
+	if (typeof rawText !== "string") return false;
+	const trimmed = rawText.trim();
+	return trimmed.length > 0 && trimmed !== "{}";
+}
+
+export async function loadEmergencyRestoreSourcePayload(input: {
+	readonly uploadedRawText: string | null;
+	readonly selectedSnapshotId: string | null;
+	readonly loadSnapshotContent?: ((snapshotId: string) => Promise<string | null>) | undefined;
+}): Promise<{ payloadText: string; fromSnapshotId: string | null }> {
+	if (isUsableBackupPayload(input.uploadedRawText)) {
+		return { payloadText: input.uploadedRawText, fromSnapshotId: null };
+	}
+	if (input.selectedSnapshotId) {
+		const loader = input.loadSnapshotContent ?? getLocalVaultSnapshotContentAsync;
+		const content = await loader(input.selectedSnapshotId);
+		if (!isUsableBackupPayload(content)) {
+			throw new Error(
+				"Не удалось загрузить содержимое выбранной копии из хранилища. Выберите другую копию или загрузите файл .dentalbackup.",
+			);
+		}
+		return { payloadText: content, fromSnapshotId: input.selectedSnapshotId };
+	}
+	throw new Error("Выберите копию из хранилища или загрузите файл .dentalbackup.");
+}
+
+export function resolveExecutableRestorePayload(input: {
+	readonly uploadedRawText: string | null;
+	readonly selectedSnapshotId: string | null;
+	readonly loadedSnapshotId: string | null;
+	readonly loadedSnapshotContent: string | null;
+	readonly verifiedPayloadText: string | null;
+}): string | null {
+	if (isUsableBackupPayload(input.uploadedRawText)) {
+		return input.uploadedRawText;
+	}
+	if (
+		input.selectedSnapshotId &&
+		input.loadedSnapshotId === input.selectedSnapshotId &&
+		isUsableBackupPayload(input.loadedSnapshotContent)
+	) {
+		return input.loadedSnapshotContent;
+	}
+	if (isUsableBackupPayload(input.verifiedPayloadText)) {
+		return input.verifiedPayloadText;
+	}
+	return null;
+}
+
 export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 	vaultSnapshots,
 	onExecuteRestore,
@@ -28,22 +79,61 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 	const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(
 		vaultSnapshots[0]?.id || null,
 	);
+	const [loadedSnapshotId, setLoadedSnapshotId] = useState<string | null>(null);
+	const [loadedSnapshotContent, setLoadedSnapshotContent] = useState<string | null>(null);
+	const [verifiedPayloadText, setVerifiedPayloadText] = useState<string | null>(null);
 	const [uploadedRawText, setUploadedRawText] = useState<string | null>(null);
 	const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
 	const [passphrase, setPassphrase] = useState<string>("");
 	const [dryRunResult, setDryRunResult] = useState<DryRunRestoreResult | null>(null);
+	const [isVerifying, setIsVerifying] = useState<boolean>(false);
 	const [isExecuting, setIsExecuting] = useState<boolean>(false);
 	const [restoreResult, setRestoreResult] = useState<RestoreBackupResult | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [autoPreBackupConfirmed, setAutoPreBackupConfirmed] = useState<boolean>(true);
+	const verifySeqRef = useRef(0);
+	const uploadSeqRef = useRef(0);
+
+	const handleSelectSnapshot = (snapshotId: string | null) => {
+		verifySeqRef.current += 1;
+		uploadSeqRef.current += 1;
+		setSelectedSnapshotId(snapshotId);
+		setUploadedRawText(null);
+		setUploadedFileName(null);
+		setLoadedSnapshotId(null);
+		setLoadedSnapshotContent(null);
+		setVerifiedPayloadText(null);
+		setDryRunResult(null);
+		setErrorMessage(null);
+	};
 
 	const processUploadedFile = (file: File) => {
+		const seq = uploadSeqRef.current + 1;
+		uploadSeqRef.current = seq;
+		verifySeqRef.current += 1;
 		setUploadedFileName(file.name);
+		setUploadedRawText(null);
+		setSelectedSnapshotId(null);
+		setLoadedSnapshotId(null);
+		setLoadedSnapshotContent(null);
+		setVerifiedPayloadText(null);
+		setDryRunResult(null);
+		setErrorMessage(null);
 		const reader = new FileReader();
 		reader.onload = (event) => {
+			if (uploadSeqRef.current !== seq) return;
 			const text = typeof event.target?.result === "string" ? event.target.result : "";
+			if (!isUsableBackupPayload(text)) {
+					setErrorMessage(
+						"Выбранный файл архива пуст или повреждён. Выберите другой файл .dentalbackup.",
+					);
+				return;
+			}
 			setUploadedRawText(text);
-			setSelectedSnapshotId(null);
+		};
+		reader.onerror = () => {
+			if (uploadSeqRef.current !== seq) return;
+			setErrorMessage("Не удалось прочитать выбранный файл архива. Попробуйте выбрать его снова.");
 		};
 		reader.readAsText(file, "UTF-8");
 	};
@@ -54,43 +144,52 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 		processUploadedFile(file);
 	};
 
-	const handleProceedToVerify = () => {
+	const handleProceedToVerify = async () => {
+		const seq = verifySeqRef.current + 1;
+		verifySeqRef.current = seq;
 		setErrorMessage(null);
-		let payloadText: string | null = uploadedRawText;
-		if (!payloadText && selectedSnapshotId) {
-			const snap = vaultSnapshots.find((s) => s.id === selectedSnapshotId);
-			if (snap) {
-				payloadText = JSON.stringify({
-					header: {
-						version: "2.0.0",
-						organizationId: snap.organizationId,
-						createdAt: snap.timestamp,
-						checksum: snap.payloadSha256,
-					},
-					payload: {},
-				});
-			}
-		}
-
-		if (!payloadText) {
-			setErrorMessage("Выберите копию из хранилища или загрузите файл .dentalbackup.");
-			return;
-		}
-
+		setIsVerifying(true);
 		try {
-			const result = onDryRunVerify(payloadText, passphrase || undefined);
+			const loaded = await loadEmergencyRestoreSourcePayload({
+				uploadedRawText,
+				selectedSnapshotId,
+			});
+			if (verifySeqRef.current !== seq) return;
+			if (loaded.fromSnapshotId) {
+				setLoadedSnapshotId(loaded.fromSnapshotId);
+				setLoadedSnapshotContent(loaded.payloadText);
+			}
+			setVerifiedPayloadText(loaded.payloadText);
+			const result = onDryRunVerify(loaded.payloadText, passphrase || undefined);
 			setDryRunResult(result);
 			setCurrentStep(2);
 		} catch (err: unknown) {
+			if (verifySeqRef.current !== seq) return;
 			setErrorMessage(err instanceof Error ? err.message : "Ошибка предварительной проверки архива");
+		} finally {
+			if (verifySeqRef.current === seq) {
+				setIsVerifying(false);
+			}
 		}
 	};
 
 	const handleExecuteFinalRestore = async () => {
-		setIsExecuting(true);
 		setErrorMessage(null);
+		const payload = resolveExecutableRestorePayload({
+			uploadedRawText,
+			selectedSnapshotId,
+			loadedSnapshotId,
+			loadedSnapshotContent,
+			verifiedPayloadText,
+		});
+		if (!payload) {
+			setErrorMessage(
+				"Содержимое архива не загружено. Вернитесь на шаг выбора источника и повторите проверку.",
+			);
+			return;
+		}
+		setIsExecuting(true);
 		try {
-			const payload = uploadedRawText || "{}";
 			const res = await onExecuteRestore(payload, passphrase || undefined);
 			setRestoreResult(res);
 			setCurrentStep(4);
@@ -133,7 +232,7 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 							color: "var(--ink)",
 						}}
 					>
-						Пошаговый визард аварийного восстановления
+						Восстановление из архива
 					</h4>
 					<p
 						style={{
@@ -142,7 +241,7 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 							color: "var(--muted, #64748b)",
 						}}
 					>
-						Аварийная накатка резервной копии с контролем транзакций и защитой отката
+						Восстановление базы клиники с проверкой целостности и точкой отката
 					</p>
 				</div>
 
@@ -150,8 +249,8 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 				<div style={{ display: "flex", gap: "6px" }}>
 					{[
 						{ num: 1, label: "Источник" },
-						{ num: 2, label: "Сверка SHA-256" },
-						{ num: 3, label: "Защита транзакций" },
+						{ num: 2, label: "Проверка целостности" },
+						{ num: 3, label: "Защита записей" },
 						{ num: 4, label: "Готово" },
 					].map((s) => (
 						<span
@@ -206,13 +305,14 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 				<WizardSourceSelector
 					vaultSnapshots={vaultSnapshots}
 					selectedSnapshotId={selectedSnapshotId}
-					setSelectedSnapshotId={setSelectedSnapshotId}
+					setSelectedSnapshotId={handleSelectSnapshot}
 					uploadedFileName={uploadedFileName}
 					handleFileUpload={handleFileUpload}
 					onFileSelected={processUploadedFile}
 					passphrase={passphrase}
 					setPassphrase={setPassphrase}
-					onProceed={handleProceedToVerify}
+					onProceed={() => void handleProceedToVerify()}
+					isVerifying={isVerifying}
 				/>
 			)}
 
@@ -226,7 +326,7 @@ export const EmergencyRestoreWizard: React.FC<EmergencyRestoreWizardProps> = ({
 					setAutoPreBackupConfirmed={setAutoPreBackupConfirmed}
 					onBack={() => setCurrentStep(currentStep === 3 ? 2 : 1)}
 					onNext={() => setCurrentStep(3)}
-					onExecuteRestore={handleExecuteFinalRestore}
+					onExecuteRestore={() => void handleExecuteFinalRestore()}
 					isExecuting={isExecuting}
 				/>
 			)}

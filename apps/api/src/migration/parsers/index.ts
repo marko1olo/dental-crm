@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { unlinkSync, writeFileSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { MigrationSourceKind } from "@dental/shared";
@@ -9,7 +9,6 @@ import { decodeSourceBuffer, normalizeDecodedText } from "../encoding.js";
 import { parseAccessDatabase } from "../formats/accessReader.js";
 import { extractArchiveEntryToFile, inspectArchive } from "../formats/archiveContainers.js";
 import {
-	DEFAULT_ARCHIVE_MAX_ENTRY_BYTES,
 	isArchiveFormatId,
 	streamZipArchiveEntries,
 } from "../formats/archiveUnpacker.js";
@@ -29,6 +28,8 @@ import { parseJsonSource, parseXmlSource } from "./structured.js";
 const logger = createApiLogger("migrationParsersIndex");
 const MAX_IN_MEMORY_ARCHIVE_ENTRY_BYTES = 16 * 1024 * 1024;
 const MAX_IN_MEMORY_ARCHIVE_TOTAL_BYTES = 32 * 1024 * 1024;
+const MAX_IN_MEMORY_SQL_BYTES = 32 * 1024 * 1024;
+const MAX_IN_MEMORY_SQL_ROWS = 100_000;
 
 /**
  * Единая точка входа разбора источника.
@@ -307,6 +308,7 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 			});
 			warnings.push(...inspection.warnings);
 			const archiveTables: ParsedTable[] = [];
+			let totalExtractedBytes = 0;
 			const tempDir = await mkdtemp(path.join(tmpdir(), "dente-arc-parse-"));
 			try {
 				for (const entry of inspection.entries) {
@@ -330,8 +332,19 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 						{ currentDepth },
 					);
 					if (!extracted) continue;
+					const extractedStat = await stat(extracted.filePath);
+					if (extractedStat.size > MAX_IN_MEMORY_ARCHIVE_ENTRY_BYTES) {
+						throw new Error(
+							`Файл «${entry.entryName}» превышает предел разбора в памяти (16 МБ). Загрузите архив через потоковый импорт.`,
+						);
+					}
+					totalExtractedBytes += extractedStat.size;
+					if (totalExtractedBytes > MAX_IN_MEMORY_ARCHIVE_TOTAL_BYTES) {
+						throw new Error(
+							"Суммарный размер распакованных файлов в памяти превышает предел (32 МБ). Загрузите архив через потоковый импорт.",
+						);
+					}
 					const contentBytes = await readFile(extracted.filePath);
-					if (contentBytes.byteLength > DEFAULT_ARCHIVE_MAX_ENTRY_BYTES) continue;
 					const innerParsed = await parseSource({
 						sourceName: entry.entryName,
 						content: contentBytes,
@@ -592,14 +605,26 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 	}
 
 	if (kind === "sql_dump") {
+		if (Buffer.byteLength(text, "utf8") > MAX_IN_MEMORY_SQL_BYTES) {
+			throw new Error(
+				"Размер SQL-дампа превышает предел разбора в памяти (32 МБ). Загрузите дамп через потоковый импорт.",
+			);
+		}
 		const byTable = new Map<
 			string,
 			{ columns: string[]; rows: string[][] }
 		>();
+		let accumulatedRows = 0;
 		for await (const batch of streamSqlDumpBatches(Buffer.from(text, "utf8"), {
 			encoding: "utf-8",
 			batchRows: 250,
 		})) {
+			accumulatedRows += batch.rows.length;
+			if (accumulatedRows > MAX_IN_MEMORY_SQL_ROWS) {
+				throw new Error(
+					"SQL-дамп содержит слишком много строк для разбора в памяти. Загрузите дамп через потоковый импорт.",
+				);
+			}
 			const existing = byTable.get(batch.tableName);
 			if (!existing) {
 				byTable.set(batch.tableName, {

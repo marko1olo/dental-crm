@@ -6,7 +6,7 @@ import type { VendorProfile } from "../types.js";
 export const ISTOM_PROFILE: VendorProfile = {
 	code: "istom",
 	title: "iStom",
-	note: "Выгрузка из iStom (patients, doctors, visits, schedule, plans, price, payments, tooth_formula).",
+	note: "Выгрузка из iStom (patients, doctors, visits, schedule, plans, price, payments, tooth_formula). Бонусы лояльности (bonus_balance) сохраняются отдельно в метаданных и не засчитываются как денежный аванс.",
 	tableHints: {
 		patient: ["patients", "istom_patients"],
 		doctor: ["doctors", "istom_doctors"],
@@ -28,7 +28,8 @@ export const ISTOM_PROFILE: VendorProfile = {
 			{ columns: ["phone"], targetField: "patient.phone" },
 			{ columns: ["email"], targetField: "patient.email" },
 			{ columns: ["address"], targetField: "patient.address" },
-			{ columns: ["bonus_balance", "advance_balance"], targetField: "patient.advanceBalanceKopecks" },
+			{ columns: ["advance_balance"], targetField: "patient.advanceBalanceKopecks" },
+			{ columns: ["bonus_balance"], targetField: "ignore" },
 			{ columns: ["debt_sum", "debt"], targetField: "patient.debtBalanceKopecks" },
 		],
 		doctor: [

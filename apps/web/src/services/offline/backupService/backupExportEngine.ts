@@ -109,8 +109,8 @@ export async function downloadOrSaveDenteFile(
 				suggestedName: filename,
 				types: [
 					{
-						description: "Зашифрованный архив клиники DENTE (*.dente)",
-						accept: { "application/x-dente-backup": [".dente"] },
+						description: "Зашифрованный архив клиники (*.dentalbackup)",
+						accept: { "application/x-dente-backup": [".dentalbackup", ".dente"] },
 					},
 				],
 			});
@@ -316,7 +316,7 @@ export async function exportOfflineClinicBackup(
 	const dateIso = new Date().toISOString().replace(/[:.]/g, "-");
 	const orgCode = formatShortEntityCode(orgId, 8).toLowerCase();
 	const orgPart = orgCode ? `_${orgCode}` : "";
-	const filename = options?.filename || `dente_vault_backup_${dateIso}${orgPart}.dente`;
+	const filename = options?.filename || `dente_vault_backup_${dateIso}${orgPart}.dentalbackup`;
 
 	let savedDirectly = false;
 	if (options?.autoDownload !== false) {

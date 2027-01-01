@@ -35,10 +35,22 @@ import {
 export const ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY =
 	"dente_active_migration_bundle_id";
 
+export function getActiveMigrationBundleStorageKey(
+	organizationId?: string | null,
+): string {
+	const trimmed = typeof organizationId === "string" ? organizationId.trim() : "";
+	return trimmed
+		? `${ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY}:${trimmed}`
+		: ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY;
+}
+
 const bundleIdSchema = z.string().uuid();
 
-export function readStoredActiveMigrationBundleId(): string | null {
+export function readStoredActiveMigrationBundleId(
+	organizationId?: string | null,
+): string | null {
 	if (typeof window === "undefined") return null;
+	const storageKey = getActiveMigrationBundleStorageKey(organizationId);
 	try {
 		const params = new URLSearchParams(window.location.search);
 		const fromUrl = params.get("bundleId");
@@ -46,13 +58,11 @@ export function readStoredActiveMigrationBundleId(): string | null {
 			const parsedUrl = bundleIdSchema.safeParse(fromUrl.trim());
 			if (parsedUrl.success) return parsedUrl.data;
 		}
-		const stored = window.sessionStorage.getItem(
-			ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY,
-		);
+		const stored = window.sessionStorage.getItem(storageKey);
 		if (!stored) return null;
 		const parsed = bundleIdSchema.safeParse(stored.trim());
 		if (!parsed.success) {
-			window.sessionStorage.removeItem(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY);
+			window.sessionStorage.removeItem(storageKey);
 			return null;
 		}
 		return parsed.data;
@@ -62,24 +72,28 @@ export function readStoredActiveMigrationBundleId(): string | null {
 	}
 }
 
-export function persistActiveMigrationBundleId(bundleId: string): void {
+export function persistActiveMigrationBundleId(
+	bundleId: string,
+	organizationId?: string | null,
+): void {
 	if (typeof window === "undefined") return;
 	const parsed = bundleIdSchema.safeParse(bundleId);
 	if (!parsed.success) return;
+	const storageKey = getActiveMigrationBundleStorageKey(organizationId);
 	try {
-		window.sessionStorage.setItem(
-			ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY,
-			parsed.data,
-		);
+		window.sessionStorage.setItem(storageKey, parsed.data);
 	} catch (err: unknown) {
 		clientLogger.warn("[MigrationWizard] Failed saving bundle id:", err);
 	}
 }
 
-export function clearStoredActiveMigrationBundleId(): void {
+export function clearStoredActiveMigrationBundleId(
+	organizationId?: string | null,
+): void {
 	if (typeof window === "undefined") return;
+	const storageKey = getActiveMigrationBundleStorageKey(organizationId);
 	try {
-		window.sessionStorage.removeItem(ACTIVE_MIGRATION_BUNDLE_STORAGE_KEY);
+		window.sessionStorage.removeItem(storageKey);
 	} catch (err: unknown) {
 		clientLogger.warn("[MigrationWizard] Failed clearing bundle id:", err);
 	}
@@ -92,11 +106,13 @@ function toHumanError(err: unknown, fallback: string): string {
 }
 
 export interface UseMigrationHistoryStateOptions {
+	readonly organizationId?: string | null | undefined;
 	readonly onBundleRestored: (detail: MigrationBundleDetailResponse) => void;
 	readonly onNotice: (message: string) => void;
 }
 
 export function useMigrationHistoryState({
+	organizationId,
 	onBundleRestored,
 	onNotice,
 }: UseMigrationHistoryStateOptions) {
@@ -143,7 +159,8 @@ export function useMigrationHistoryState({
 	onNoticeRef.current = onNotice;
 
 	const quarantineRequestSeqRef = useRef(0);
-	const restoreAttemptedRef = useRef(false);
+	const restoreAttemptedForOrgRef = useRef<string | null>(null);
+	const orgScopeKey = getActiveMigrationBundleStorageKey(organizationId);
 
 	const refreshWorkerStatus = useCallback(async (signal?: AbortSignal) => {
 		setWorkerStatusLoading(true);
@@ -204,11 +221,11 @@ export function useMigrationHistoryState({
 				const detail = await getMigrationBundleDetailApi(bundleId, signal);
 				if (signal?.aborted) return;
 				onBundleRestoredRef.current(detail);
-				persistActiveMigrationBundleId(detail.bundle.id);
+				persistActiveMigrationBundleId(detail.bundle.id, organizationId);
 			} catch (err: unknown) {
 				if (isAbortError(err, signal)) return;
 				if (err instanceof MigrationHttpError && err.status === 404) {
-					clearStoredActiveMigrationBundleId();
+					clearStoredActiveMigrationBundleId(organizationId);
 					onNoticeRef.current(
 						"Сохранённый ранее перенос не найден — можно начать новую загрузку.",
 					);
@@ -222,17 +239,17 @@ export function useMigrationHistoryState({
 				if (!signal?.aborted) setRestoreLoading(false);
 			}
 		},
-		[],
+		[organizationId],
 	);
 
 	const retryRestoreBundle = useCallback(async () => {
-		const savedId = readStoredActiveMigrationBundleId();
+		const savedId = readStoredActiveMigrationBundleId(organizationId);
 		if (!savedId) {
 			setRestoreError(null);
 			return;
 		}
 		await restoreBundleById(savedId);
-	}, [restoreBundleById]);
+	}, [organizationId, restoreBundleById]);
 
 	const refreshBundleDetail = useCallback(
 		async (bundleId: string) => {
@@ -352,9 +369,9 @@ export function useMigrationHistoryState({
 		void refreshMigrationRuns(controller.signal);
 		void refreshWatermarks(controller.signal);
 
-		if (!restoreAttemptedRef.current) {
-			restoreAttemptedRef.current = true;
-			const savedBundleId = readStoredActiveMigrationBundleId();
+		if (restoreAttemptedForOrgRef.current !== orgScopeKey) {
+			restoreAttemptedForOrgRef.current = orgScopeKey;
+			const savedBundleId = readStoredActiveMigrationBundleId(organizationId);
 			if (savedBundleId) {
 				void restoreBundleById(savedBundleId, controller.signal);
 			}
@@ -364,6 +381,8 @@ export function useMigrationHistoryState({
 			controller.abort();
 		};
 	}, [
+		orgScopeKey,
+		organizationId,
 		refreshMigrationRuns,
 		refreshWatermarks,
 		refreshWorkerStatus,
