@@ -223,6 +223,7 @@ export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE, 
 			password,
 			ownerName: "Орлов Алексей Викторович",
 			ownerPin,
+			...(withSeedData ? { clinicMode: "small_clinic", chairCount: 2 } : {}),
 		}),
 	});
 	if (!initRes.ok) {
@@ -266,6 +267,17 @@ export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE, 
 			"x-dente-staff-token": auth.staffToken,
 			"Idempotency-Key": makeUuidV7(),
 		};
+
+		// 0. Назначить владельцу врачебную специальность (в small_clinic владелец без specialties не считается bookable clinician → 409)
+		const ownerSpecRes = await safeFetch(`${apiBase}/api/staff/${auth.ownerUserId}/profile`, {
+			method: "PUT",
+			headers: { ...headers, "Idempotency-Key": makeUuidV7() },
+			body: JSON.stringify({ specialties: ["universal"] }),
+		});
+		if (!ownerSpecRes?.ok) {
+			const specBody = ownerSpecRes ? await ownerSpecRes.text().catch(() => "") : "";
+			process.stderr.write(`[WARN] Owner specialties update failed (${ownerSpecRes?.status ?? "network"}): ${specBody.slice(0, 240)}\n`);
+		}
 
 		// 1. Взрослый пациент с аллергией (для карточки, ЭМК, одонтограммы, кассы)
 		const p1Res = await safeFetch(`${apiBase}/api/patients`, {
@@ -331,7 +343,8 @@ export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE, 
 				}),
 			});
 			if (!apptRes?.ok) {
-				process.stderr.write(`[WARN] Seed appointment creation failed (${apptRes?.status ?? "network"})\n`);
+				const apptBody = apptRes ? await apptRes.text().catch(() => "") : "";
+				process.stderr.write(`[WARN] Seed appointment creation failed (${apptRes?.status ?? "network"}): ${apptBody.slice(0, 240)}\n`);
 			}
 		}
 	}
