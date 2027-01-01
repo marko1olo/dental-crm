@@ -9,6 +9,15 @@ export {
 	type LabOrderStatus,
 } from "../lab/labOrders.js";
 
+/**
+ * DB-compatible sterilization packaging catalog.
+ *
+ * Keys `kraft_heat_sealed` and `kraft_self_adhesive` are intentionally preserved
+ * for PostgreSQL compatibility (`sterilization_packaging_type_check` in
+ * `apps/api/drizzle/0000_canonical_baseline.sql:4091`) and serialized logs.
+ * `shelfLifeDays` values are configurable normative defaults (СанПиН 3.3686-21),
+ * not hardcoded universal manufacturer limits; UI labels remain packaging-neutral.
+ */
 export const STERILIZATION_PACKAGING_TYPES = {
 	kraft_heat_sealed: {
 		label: "Стерильная упаковка (термосварка)",
@@ -74,6 +83,10 @@ function isSterilizationPackagingType(
 	return typeof value === "string" && Object.hasOwn(STERILIZATION_PACKAGING_TYPES, value);
 }
 
+/**
+ * Computes sterilization packaging expiry date from normative default `shelfLifeDays`
+ * for the DB-compatible packaging key (falls back to `other` when unknown).
+ */
 export function computePackagingExpirationDate(
 	packagingType: SterilizationPackagingType | string | null | undefined,
 	sterilizationDate: Date = new Date(),

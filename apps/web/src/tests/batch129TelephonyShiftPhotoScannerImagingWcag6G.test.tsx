@@ -779,7 +779,10 @@ describe("Batch129 WCAG 11 Themes + OLED + A4 Print + Honesty", () => {
 				onClose: () => {},
 			}),
 		);
-		assert.ok(presHeaderHtml.includes("bg-[var(--teal-soft)] text-[var(--primary-text)]"));
+		// Batch530 (d6c2bc7cc6) upgraded PresentationHeader active tab to Apple segmented pill on var(--paper)
+		assert.ok(presHeaderHtml.includes('aria-selected="true"'));
+		assert.ok(presHeaderHtml.includes("bg-[var(--paper)] text-[var(--primary-text)]"));
+		assert.equal(presHeaderHtml.includes("text-[var(--primary)]"), false);
 		assert.equal(presHeaderHtml.includes("#0d9488"), false);
 
 		// Warranty

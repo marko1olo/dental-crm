@@ -165,17 +165,13 @@ export const createPatientRelationshipDtoSchema = z
 		canViewRecords: z.boolean().optional(),
 	})
 	.strict()
-	.transform((data) => {
-		const isCloseRelative = ["parent", "child", "spouse", "guardian", "ward"].includes(data.relationshipType);
-		const defaultCanSpend = isCloseRelative ? true : (data.isPrimaryPayer ?? false);
-		return {
-			...data,
-			canViewMedicalRecord:
-				data.canViewMedicalRecord || (data.canViewRecords ?? false),
-			canSpendFamilyWallet:
-				data.canSpendFamilyWallet !== undefined ? data.canSpendFamilyWallet : defaultCanSpend,
-		};
-	});
+	.transform((data) => ({
+		...data,
+		canViewMedicalRecord:
+			data.canViewMedicalRecord || (data.canViewRecords ?? false),
+		// wallet != payer (08U): close relative or isPrimaryPayer never auto-grants wallet spend.
+		canSpendFamilyWallet: data.canSpendFamilyWallet ?? false,
+	}));
 
 export type CreatePatientRelationshipDto = z.infer<
 	typeof createPatientRelationshipDtoSchema
@@ -204,9 +200,7 @@ export const patchPatientRelationshipDtoSchema = z
 		if (out.canViewRecords !== undefined && out.canViewMedicalRecord === undefined) {
 			out.canViewMedicalRecord = out.canViewRecords;
 		}
-		if (out.isPrimaryPayer !== undefined && out.canSpendFamilyWallet === undefined) {
-			out.canSpendFamilyWallet = out.isPrimaryPayer;
-		}
+		// wallet != payer (08U): patching isPrimaryPayer never auto-grants canSpendFamilyWallet.
 		return out;
 	});
 

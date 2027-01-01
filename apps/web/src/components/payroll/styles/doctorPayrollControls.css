@@ -3,117 +3,125 @@
  * Badges, Segmented Bars, Filter Chips
  */
 
-.payroll-kpi-badge {
-	background: linear-gradient(135deg, rgba(20, 184, 166, 0.15), rgba(14, 165, 233, 0.15));
-	border: 1px solid var(--teal);
-	color: var(--primary-text);
-	font-weight: 700;
-	border-radius: 9999px;
-	padding: 0.25rem 0.75rem;
-	font-size: 0.75rem;
-}
-
-/* DENTE Canonical Segmented Bar (Apple HIG / Design System Invariant) */
-.dente-segmented-bar {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	padding: 3px;
-	background-color: var(--paper-soft);
-	border: 1px solid var(--line-subtle, var(--line));
-	border-radius: 10px;
-	max-width: 100%;
-	overflow-x: auto;
-	scrollbar-width: none;
-	-webkit-overflow-scrolling: touch;
-}
-
-.dente-segmented-bar::-webkit-scrollbar {
-	display: none;
-}
-
-.dente-segmented-item {
-	height: 28px;
-	padding: 0 12px;
-	border-radius: 7px;
-	font-size: 12.5px;
-	font-weight: 500;
-	color: var(--muted);
-	border: none;
-	background: transparent;
-	transition: all 0.15s ease;
-	cursor: pointer;
-	white-space: nowrap;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	text-decoration: none;
-	user-select: none;
-}
-
-.dente-segmented-item:hover {
-	color: var(--ink);
-}
-
-.dente-segmented-item.active {
-	background-color: var(--paper);
-	color: var(--ink);
-	font-weight: 600;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-/* DENTE Canonical Filter Chips */
-.dente-filter-chips {
-	display: flex;
-	gap: 6px;
-	flex-wrap: wrap;
-	align-items: center;
-}
-
-.dente-filter-chip {
-	min-height: 28px;
-	padding: 4px 12px;
-	border-radius: 20px;
-	font-size: 12.5px;
-	font-weight: 500;
-	background-color: var(--paper-soft);
-	border: 1px solid var(--line);
-	color: var(--muted);
-	cursor: pointer;
-	transition: all 0.15s ease;
-	white-space: nowrap;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	user-select: none;
-}
-
-@media (max-width: 768px) {
-	.dente-filter-chip {
-		min-height: 44px;
-		height: auto;
-		padding: 8px 14px;
+@layer components {
+	.payroll-kpi-badge {
+		background: linear-gradient(135deg, rgba(20, 184, 166, 0.15), rgba(14, 165, 233, 0.15));
+		border: 1px solid var(--teal);
+		color: var(--primary-text);
+		font-weight: 700;
+		border-radius: 9999px;
+		padding: 0.25rem 0.75rem;
+		font-size: 0.75rem;
 	}
-}
 
-.dente-filter-chip:hover {
-	background-color: var(--paper);
-	border-color: var(--line-strong, var(--line));
-	color: var(--ink);
-}
+	/* DENTE Canonical Segmented Bar (Apple HIG / Design System Invariant) */
+	.dente-segmented-bar {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		padding: 3px;
+		background-color: var(--paper-soft);
+		border: 1px solid var(--line-subtle, var(--line));
+		border-radius: 10px;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
+		-webkit-overflow-scrolling: touch;
+	}
 
-.dente-filter-chip.active {
-	background-color: var(--teal-soft);
-	border-color: var(--teal);
-	color: var(--primary-text);
-	font-weight: 600;
-	box-shadow: 0 1px 2px rgba(13, 148, 136, 0.15);
-}
+	.dente-segmented-bar::-webkit-scrollbar {
+		display: none;
+	}
 
-:root[data-theme="dark"] .dente-filter-chip.active,
-:root[data-theme="dark"] .dente-filter-chip[data-active="true"],
-.dark .dente-filter-chip.active {
-	background-color: var(--primary-soft, var(--teal-soft));
-	border-color: var(--primary, var(--teal));
-	color: var(--primary-text);
+	.dente-segmented-item {
+		height: 28px;
+		padding: 0 12px;
+		border-radius: 7px;
+		font-size: 12.5px;
+		font-weight: 500;
+		color: var(--muted);
+		border: none;
+		background: transparent;
+		transition: all 0.15s ease;
+		cursor: pointer;
+		white-space: nowrap;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		text-decoration: none;
+		user-select: none;
+	}
+
+	.dente-segmented-item:hover {
+		color: var(--ink);
+	}
+
+	.dente-segmented-item.active {
+		background-color: var(--paper);
+		color: var(--ink);
+		font-weight: 600;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-item.active,
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-item[data-active="true"] {
+		background-color: color-mix(in srgb, var(--ink) 16%, var(--paper));
+		color: var(--ink);
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+	}
+
+	/* DENTE Canonical Filter Chips */
+	.dente-filter-chips {
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.dente-filter-chip {
+		min-height: 28px;
+		padding: 4px 12px;
+		border-radius: 20px;
+		font-size: 12.5px;
+		font-weight: 500;
+		background-color: var(--paper-soft);
+		border: 1px solid var(--line);
+		color: var(--muted);
+		cursor: pointer;
+		transition: all 0.15s ease;
+		white-space: nowrap;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		user-select: none;
+	}
+
+	@media (max-width: 767.98px) {
+		.dente-filter-chip {
+			min-height: 44px;
+			height: auto;
+			padding: 8px 14px;
+		}
+	}
+
+	.dente-filter-chip:hover {
+		background-color: var(--paper);
+		border-color: var(--line-strong, var(--line));
+		color: var(--ink);
+	}
+
+	.dente-filter-chip.active {
+		background-color: var(--teal-soft);
+		border-color: var(--teal);
+		color: var(--primary-text);
+		font-weight: 600;
+		box-shadow: 0 1px 2px rgba(13, 148, 136, 0.15);
+	}
+
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-filter-chip.active,
+	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-filter-chip[data-active="true"] {
+		background-color: var(--primary-soft, var(--teal-soft));
+		border-color: var(--primary, var(--teal));
+		color: var(--primary-text);
+	}
 }

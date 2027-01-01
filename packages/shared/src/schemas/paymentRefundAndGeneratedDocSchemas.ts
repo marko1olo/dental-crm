@@ -462,6 +462,16 @@ export type DocumentIssueSignatureMode = z.infer<
 	typeof documentIssueSignatureModeSchema
 >;
 
+export const documentIssueVerificationClassSchema = z.enum([
+	"touch_vector_advisory",
+	"otp_verified",
+	"qualified_ukep",
+]);
+
+export type DocumentIssueVerificationClass = z.infer<
+	typeof documentIssueVerificationClassSchema
+>;
+
 export const documentIssueSignatureAttestationSchema: z.ZodType<DocumentIssueSignatureAttestation> = z
 	.object({
 		mode: documentIssueSignatureModeSchema,
@@ -470,13 +480,55 @@ export const documentIssueSignatureAttestationSchema: z.ZodType<DocumentIssueSig
 		recipientRole: z.string().trim().min(1).max(120),
 		staffFullName: z.string().trim().min(1).max(240),
 		staffRole: z.string().trim().min(1).max(120),
-		identityChecked: z.literal(true),
+		identityChecked: z.boolean(),
 		documentOpenedAndChecked: z.literal(true),
 		recipientSigned: z.literal(true),
 		clinicRepresentativeSigned: z.literal(true),
+		verificationClass: documentIssueVerificationClassSchema.optional(),
 		note: z.string().trim().max(500).nullable().optional(),
 	})
-	.strict();
+	.strict()
+	.superRefine((data, ctx) => {
+		if (data.verificationClass === "touch_vector_advisory") {
+			if (data.mode !== "simple_electronic_signature") {
+				ctx.addIssue({
+					code: z.ZodIssueCode.custom,
+					path: ["verificationClass"],
+					message:
+						"Класс touch_vector_advisory допустим только для простой электронной подписи.",
+				});
+			}
+			return;
+		}
+		if (data.verificationClass === "qualified_ukep" && data.mode !== "qualified_electronic_signature") {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["verificationClass"],
+				message:
+					"Класс qualified_ukep требует режим qualified_electronic_signature.",
+			});
+		}
+		if (
+			data.verificationClass === "otp_verified" &&
+			data.mode !== "simple_electronic_signature" &&
+			data.mode !== "enhanced_non_qualified_electronic_signature"
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["verificationClass"],
+				message:
+					"Класс otp_verified допустим только для электронной подписи ПЭП/УНЭП.",
+			});
+		}
+		if (data.identityChecked !== true) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["identityChecked"],
+				message:
+					"Подтверждение проверки личности обязательно для выбранного класса подписи.",
+			});
+		}
+	});
 
 export type DocumentIssueSignatureAttestation = {
 	recipientFullName: string;
@@ -485,10 +537,11 @@ export type DocumentIssueSignatureAttestation = {
 	recipientRole: string;
 	staffFullName: string;
 	staffRole: string;
-	identityChecked: true;
+	identityChecked: boolean;
 	documentOpenedAndChecked: true;
 	recipientSigned: true;
 	clinicRepresentativeSigned: true;
+	verificationClass?: DocumentIssueVerificationClass | undefined;
 	note?: string | null | undefined;
 };
 
@@ -501,19 +554,7 @@ export const issueDocumentSchema: z.ZodType<IssueDocumentInput> = z
 	.strict();
 
 export type IssueDocumentInput = {
-	signatureAttestation: {
-		recipientFullName: string;
-		mode: "paper_signed" | "simple_electronic_signature" | "enhanced_non_qualified_electronic_signature" | "qualified_electronic_signature";
-		signedAt: string;
-		recipientRole: string;
-		staffFullName: string;
-		staffRole: string;
-		identityChecked: true;
-		documentOpenedAndChecked: true;
-		recipientSigned: true;
-		clinicRepresentativeSigned: true;
-		note?: string | null | undefined;
-	};
+	signatureAttestation: DocumentIssueSignatureAttestation;
 	signatureSvg?: string | null | undefined;
 	pepCode?: string | null | undefined;
 };

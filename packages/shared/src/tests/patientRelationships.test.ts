@@ -167,7 +167,33 @@ describe("Patient Relationships Schema & Legal Engine", () => {
 			);
 		});
 
-		it("maps backward-compatible aliases isPrimaryPayer and canViewRecords", () => {
+		it("defaults canSpendFamilyWallet to false for close relatives and does not map isPrimaryPayer", () => {
+			const closeKinds: PatientRelationshipKind[] = [
+				"parent",
+				"child",
+				"spouse",
+				"guardian",
+				"ward",
+				"sibling",
+				"trustee",
+				"other",
+			];
+			for (const relationshipType of closeKinds) {
+				const parsed = createPatientRelationshipDtoSchema.parse({
+					relatedPatientId: validRelatedPatientId,
+					relationshipType,
+					isPrimaryPayer: true,
+				});
+				assert.strictEqual(
+					parsed.canSpendFamilyWallet,
+					false,
+					`${relationshipType} must default canSpendFamilyWallet to false even when isPrimaryPayer=true`,
+				);
+				assert.strictEqual(parsed.isPrimaryPayer, true);
+			}
+		});
+
+		it("maps canViewRecords alias without bleeding isPrimaryPayer into canSpendFamilyWallet", () => {
 			const raw = {
 				relatedPatientId: validRelatedPatientId,
 				relationshipType: "guardian",
@@ -176,11 +202,19 @@ describe("Patient Relationships Schema & Legal Engine", () => {
 			};
 
 			const parsed = createPatientRelationshipDtoSchema.parse(raw);
-			assert.strictEqual(parsed.canSpendFamilyWallet, true);
+			assert.strictEqual(parsed.canSpendFamilyWallet, false);
+			assert.strictEqual(parsed.isPrimaryPayer, true);
 			assert.strictEqual(parsed.canViewMedicalRecord, true);
+
+			const explicitSpend = createPatientRelationshipDtoSchema.parse({
+				relatedPatientId: validRelatedPatientId,
+				relationshipType: "parent",
+				canSpendFamilyWallet: true,
+			});
+			assert.strictEqual(explicitSpend.canSpendFamilyWallet, true);
 		});
 
-		it("parses valid patch DTO with partial attributes", () => {
+		it("parses valid patch DTO with partial attributes and keeps wallet != payer", () => {
 			const patchRaw = {
 				canSpendFamilyWallet: false,
 				documentProofNumber: "Доверенность 77АВ 9876543 от 01.09.2026",
@@ -193,6 +227,21 @@ describe("Patient Relationships Schema & Legal Engine", () => {
 				"Доверенность 77АВ 9876543 от 01.09.2026",
 			);
 			assert.strictEqual(parsed.isLegalRepresentative, undefined);
+
+			const payerOnlyPatch = patchPatientRelationshipDtoSchema.parse({
+				isPrimaryPayer: true,
+				canViewRecords: true,
+			});
+			assert.strictEqual(payerOnlyPatch.isPrimaryPayer, true);
+			assert.strictEqual(payerOnlyPatch.canSpendFamilyWallet, undefined);
+			assert.strictEqual(payerOnlyPatch.canViewMedicalRecord, true);
+
+			const explicitTruePatch = patchPatientRelationshipDtoSchema.parse({
+				isPrimaryPayer: false,
+				canSpendFamilyWallet: true,
+			});
+			assert.strictEqual(explicitTruePatch.isPrimaryPayer, false);
+			assert.strictEqual(explicitTruePatch.canSpendFamilyWallet, true);
 		});
 
 		it("rejects invalid UUID in relatedPatientId", () => {
