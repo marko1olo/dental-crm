@@ -192,7 +192,8 @@ function resolveMarketingBounds(
 }
 
 const MARKETING_WRITE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const MARKETING_READ_AUTH = {

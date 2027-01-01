@@ -536,7 +536,10 @@ const SPEECH_READ_PERMISSION = {
 const SPEECH_WRITE_PERMISSION = {
 	anyOf: ["clinical.write", "agent.write", "schedule.write"],
 } as const;
-const SPEECH_AUTH_OPTIONS = { allowClinicTokenWithoutStaff: true } as const;
+const SPEECH_AUTH_OPTIONS = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
+} as const;
 
 const speechTtsRequestSchema = z
 	.object({

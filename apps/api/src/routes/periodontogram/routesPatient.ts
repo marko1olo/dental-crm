@@ -20,7 +20,8 @@ import {
 import { ensurePeriodontogramClinicalAccess } from "./routesMutationsSites.js";
 
 const PERIO_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 };
 const PERIO_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,

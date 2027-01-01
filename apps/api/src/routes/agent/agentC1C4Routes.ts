@@ -88,7 +88,8 @@ import { createResponseCloseAbortScope } from "../../lib/outboundCircuitBreaker.
 import { SettingsEngineValidationError } from "../../services/settings/clinicSettingsEngine.js";
 
 const C1C4_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const MCP_ADMIN_AUTH_OPTIONS = {

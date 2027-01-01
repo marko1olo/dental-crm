@@ -25,7 +25,8 @@ import {
 } from "../../payrollModules/payrollTypesAndQueries.js";
 
 const INVENTORY_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function requirePositiveInvoiceQty(

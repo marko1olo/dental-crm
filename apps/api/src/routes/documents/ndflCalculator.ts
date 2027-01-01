@@ -22,7 +22,8 @@ const ndflQuerySchema = z
 	.strict();
 
 const ndflAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function readErrorCode(err: unknown): string | undefined {

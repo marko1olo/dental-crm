@@ -14,7 +14,8 @@ import {
 import { UUID_SHAPE } from "./types.js";
 
 const ODONTOGRAM_HISTORY_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function readRouteParam(rawParams: unknown, key: string): string {

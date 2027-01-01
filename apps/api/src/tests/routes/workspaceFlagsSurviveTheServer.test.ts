@@ -205,7 +205,7 @@ describe("признаки рабочего пространства не тер
 		}
 	});
 
-	test("адрес сохранения признаков обслуживается и закрыт токеном", async () => {
+	test("адрес сохранения признаков обслуживается и закрыт токеном сотрудника", async () => {
 		const anonymous = await app.inject({
 			method: "POST",
 			url: "/api/workspace/profile",
@@ -213,15 +213,22 @@ describe("признаки рабочего пространства не тер
 		});
 		assert.equal(anonymous.statusCode, 401, anonymous.body);
 
-		// С токеном запрос доходит до тела обработчика: 404 по неизвестной клинике
-		// приходит уже после поиска организации, то есть маршрут живой.
-		const withToken = await app.inject({
+		// Голый clinicToken без личного токена сотрудника не имеет права менять настройки модулей (Auth Wave 3d).
+		const bareClinic = await app.inject({
 			method: "POST",
 			url: "/api/workspace/profile",
 			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
 			payload: { hasClinicalRules: true },
 		});
-		assert.equal(withToken.statusCode, 404, withToken.body);
-		assert.equal(withToken.json().error, "OrganizationNotFound");
+		assert.equal(bareClinic.statusCode, 401, bareClinic.body);
+		assert.equal(bareClinic.json().error, "StaffAuthRequired");
+
+		// GET /api/workspace/profile остаётся доступным до PIN-входа (useClinicBootstrapQuery).
+		const readPrePin = await app.inject({
+			method: "GET",
+			url: "/api/workspace/profile",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+		});
+		assert.equal(readPrePin.statusCode, 200, readPrePin.body);
 	});
 });

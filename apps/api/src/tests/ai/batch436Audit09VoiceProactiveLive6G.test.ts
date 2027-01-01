@@ -414,11 +414,22 @@ describe("Batch436 Audit09: Proactive Approve, SpeechLive, GeminiBatch, KeyRotat
 			const addr = liveApp.server.address();
 			const port = typeof addr === "object" && addr ? addr.port : 0;
 
-			// 2a. Missing DENTE_AI_GATEWAY_TOKEN -> available: false (no fake green)
-			const noTokenStatus = await liveApp.inject({
+			// 2a. Bare clinicToken is rejected with 401 StaffAuthRequired; staffToken gets honest gateway_token_missing
+			const bareStatus = await liveApp.inject({
 				method: "GET",
 				url: "/api/v1/speech/live/status",
 				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			});
+			assert.equal(bareStatus.statusCode, 401);
+			assert.equal(bareStatus.json().error, "StaffAuthRequired");
+
+			const noTokenStatus = await liveApp.inject({
+				method: "GET",
+				url: "/api/v1/speech/live/status",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: doctorToken,
+				},
 			});
 			assert.equal(noTokenStatus.statusCode, 200);
 			assert.equal(noTokenStatus.json().available, false);
@@ -429,7 +440,10 @@ describe("Batch436 Audit09: Proactive Approve, SpeechLive, GeminiBatch, KeyRotat
 			const withTokenStatus = await liveApp.inject({
 				method: "GET",
 				url: "/api/v1/speech/live/status",
-				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: doctorToken,
+				},
 			});
 			assert.equal(withTokenStatus.statusCode, 200);
 			assert.equal(withTokenStatus.json().available, true);

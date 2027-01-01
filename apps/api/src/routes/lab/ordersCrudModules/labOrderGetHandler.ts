@@ -30,7 +30,8 @@ export async function getLabOrdersHandler(
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.read", {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		});
 		if (!principal) return;
 		orgId = principal.organizationId;

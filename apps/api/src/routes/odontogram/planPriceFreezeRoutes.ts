@@ -19,7 +19,8 @@ import { ensurePatientInOrganization } from "./planHelpers.js";
 import { UUID_SHAPE } from "./types.js";
 
 const PRICE_FREEZE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 class PlanPriceFreezeHttpError extends Error {

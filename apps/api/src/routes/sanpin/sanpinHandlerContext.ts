@@ -3,7 +3,8 @@ import type { TenantDb } from "../../db/client.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
 export const SANPIN_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export interface SanpinMutationContext {

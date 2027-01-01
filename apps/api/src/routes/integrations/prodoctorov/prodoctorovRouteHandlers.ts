@@ -51,7 +51,8 @@ import {
 const MAX_PRODOCTOROV_WEBHOOK_BYTES = 1024 * 1024;
 
 const PRODOCTOROV_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const clinicExternalIdParamsSchema = z.object({

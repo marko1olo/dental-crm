@@ -23,7 +23,8 @@ import {
  * Decomposed under /decomposer architecture into modular sub-layers in ./ordersCrudModules/.
  */
 export const LAB_READ_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 export const LAB_WRITE_AUTH = {
@@ -108,7 +109,11 @@ export function labClinicalPermission(
 			reply: FastifyReply,
 		): Promise<boolean> => {
 			if (principal.authMode === "clinic_token") {
-				return true;
+				reply.code(401).send({
+					error: "StaffAuthRequired",
+					message: "Требуется личная авторизация сотрудника (x-dente-staff-token).",
+				});
+				return false;
 			}
 			const identity = getRequestIdentity(request);
 			const clinicalContext = {

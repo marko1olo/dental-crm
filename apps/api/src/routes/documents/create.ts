@@ -48,7 +48,8 @@ export async function register(app: FastifyInstance) {
 		permission: { anyOf: ["clinical.write", "patients.write", "finance.write"] },
 		idempotency: "optional_header",
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 			// 152-ФЗ / 323-ФЗ: Создание документов запрещено маркетологам и операторам колл-центра

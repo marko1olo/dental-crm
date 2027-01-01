@@ -69,6 +69,8 @@ const ORG_B = fixtureUuid(FIXTURE, 2);
 const PATIENT_A = fixtureUuid(FIXTURE, 3);
 const VISIT_A = fixtureUuid(FIXTURE, 4);
 const RECEPTIONIST_A = fixtureUuid(FIXTURE, 7);
+const DOCTOR_A = fixtureUuid(FIXTURE, 8);
+const DOCTOR_B = fixtureUuid(FIXTURE, 9);
 
 function chunkPayload(overrides: Record<string, unknown> = {}) {
 	return {
@@ -89,6 +91,8 @@ describe("доступ к записи фрагмента диктовки", () 
 	const originalEnv = { ...process.env };
 	let tokenOrgA = "";
 	let tokenOrgB = "";
+	let doctorStaffTokenA = "";
+	let doctorStaffTokenB = "";
 	let durableLock: SpeechDurableTestLock | null = null;
 
 	before(async () => {
@@ -139,19 +143,47 @@ describe("доступ к записи фрагмента диктовки", () 
 					patientId: PATIENT_A,
 					status: "draft",
 				});
-				await db.insert(users).values({
-					id: RECEPTIONIST_A,
-					organizationId: ORG_A,
-					fullName: "Регистратор Диктовки",
-					role: "receptionist",
-					isActive: true,
-				});
+				await db.insert(users).values([
+					{
+						id: RECEPTIONIST_A,
+						organizationId: ORG_A,
+						fullName: "Регистратор Диктовки",
+						role: "receptionist",
+						isActive: true,
+					},
+					{
+						id: DOCTOR_A,
+						organizationId: ORG_A,
+						fullName: "Врач Диктовки А",
+						role: "doctor",
+						isActive: true,
+					},
+				]);
 			});
 			await withFixtureTenant(ORG_B, async () => {
 				await db
 					.insert(organizations)
 					.values({ id: ORG_B, name: "Клиника диктовки Б" });
+				await db.insert(users).values({
+					id: DOCTOR_B,
+					organizationId: ORG_B,
+					fullName: "Врач Диктовки Б",
+					role: "doctor",
+					isActive: true,
+				});
 			});
+			doctorStaffTokenA = (
+				await issueStaffSession({
+					organizationId: ORG_A,
+					user: { id: DOCTOR_A, fullName: "Врач Диктовки А", role: "doctor" },
+				})
+			).staffToken;
+			doctorStaffTokenB = (
+				await issueStaffSession({
+					organizationId: ORG_B,
+					user: { id: DOCTOR_B, fullName: "Врач Диктовки Б", role: "doctor" },
+				})
+			).staffToken;
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -216,13 +248,25 @@ describe("доступ к записи фрагмента диктовки", () 
 		);
 	});
 
-	test("с действующим токеном кабинета фрагмент сохраняется", async () => {
+	test("голый токен кабинета без сотрудника отклоняется 401 StaffAuthRequired, а с токеном врача фрагмент сохраняется", async () => {
 		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+
+		const bareRes = await app.inject({
+			method: "POST",
+			url: "/api/speech/transcribe-chunk",
+			headers: { "x-dente-clinic-token": tokenOrgA },
+			payload: chunkPayload(),
+		});
+		assert.equal(bareRes.statusCode, 401, bareRes.body);
+		assert.equal(JSON.parse(bareRes.body).error, "StaffAuthRequired");
 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/speech/transcribe-chunk",
-			headers: { "x-dente-clinic-token": tokenOrgA },
+			headers: {
+				"x-dente-clinic-token": tokenOrgA,
+				"x-dente-staff-token": doctorStaffTokenA,
+			},
 			payload: chunkPayload(),
 		});
 
@@ -282,7 +326,10 @@ describe("доступ к записи фрагмента диктовки", () 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/speech/transcribe-chunk",
-			headers: { "x-dente-clinic-token": tokenOrgB },
+			headers: {
+				"x-dente-clinic-token": tokenOrgB,
+				"x-dente-staff-token": doctorStaffTokenB,
+			},
 			payload: chunkPayload({ visitId: null, source: "document" }),
 		});
 
@@ -303,7 +350,10 @@ describe("доступ к записи фрагмента диктовки", () 
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/speech/transcribe-chunk",
-			headers: { "x-dente-clinic-token": tokenOrgB },
+			headers: {
+				"x-dente-clinic-token": tokenOrgB,
+				"x-dente-staff-token": doctorStaffTokenB,
+			},
 			payload: chunkPayload({ patientId: null }),
 		});
 
@@ -327,7 +377,7 @@ describe("доступ к записи фрагмента диктовки", () 
 	 * у него не проверяется. Отдельный пакет, см.
 	 * .agents/archon/packets/S1-speech-unauthenticated/handoff.md.
 	 */
-	test("read-эндпоинты диктовки отклоняют запрос без учетных данных (401) и пускают с токеном клиники", async () => {
+	test("read-эндпоинты диктовки отклоняют запрос без учетных данных (401) и пускают с токеном сотрудника", async () => {
 		const unauthResponse = await app.inject({
 			method: "GET",
 			url: "/api/speech/status",
@@ -339,11 +389,22 @@ describe("доступ к записи фрагмента диктовки", () 
 			`ожидался 401 без токена на /api/speech/status, получено ${unauthResponse.statusCode}`,
 		);
 
+		const bareResponse = await app.inject({
+			method: "GET",
+			url: "/api/speech/status",
+			headers: {
+				"x-dente-clinic-token": tokenOrgA,
+			},
+		});
+		assert.equal(bareResponse.statusCode, 401);
+		assert.equal(JSON.parse(bareResponse.body).error, "StaffAuthRequired");
+
 		const authResponse = await app.inject({
 			method: "GET",
 			url: "/api/speech/status",
 			headers: {
 				"x-dente-clinic-token": tokenOrgA,
+				"x-dente-staff-token": doctorStaffTokenA,
 			},
 		});
 		assert.equal(authResponse.statusCode, 200);

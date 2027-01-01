@@ -30,9 +30,15 @@ const WORKSPACE_READ_PERMISSIONS = {
 	],
 };
 
-const WORKSPACE_AUTH_OPTIONS = {
+// GET /api/workspace/profile is called pre-PIN by useClinicBootstrapQuery -> ensureWorkspaceProfileLoaded
+const WORKSPACE_READ_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
-};
+} as const;
+
+const WORKSPACE_WRITE_AUTH_OPTIONS = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
+} as const;
 
 export async function workspaceProfileRoutes(
 	fastify: FastifyInstance,
@@ -41,7 +47,7 @@ export async function workspaceProfileRoutes(
 	defineTenantQuery(fastify, {
 		path: "/api/workspace/profile",
 		permission: WORKSPACE_READ_PERMISSIONS,
-		authOptions: WORKSPACE_AUTH_OPTIONS,
+		authOptions: WORKSPACE_READ_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId }) =>
 			fetchWorkspaceProfileFlags(tx, organizationId),
 	});
@@ -54,7 +60,7 @@ export async function workspaceProfileRoutes(
 		method: "POST",
 		path: "/api/workspace/profile",
 		permission: "settings.write",
-		authOptions: WORKSPACE_AUTH_OPTIONS,
+		authOptions: WORKSPACE_WRITE_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) =>
 			executeWorkspaceProfileUpdateTx(tx, organizationId, request, reply),
@@ -71,7 +77,7 @@ const workspacePresetParamsSchema = z
 		method: "POST",
 		path: "/api/workspace/preset/:name",
 		permission: "settings.write",
-		authOptions: WORKSPACE_AUTH_OPTIONS,
+		authOptions: WORKSPACE_WRITE_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		paramsSchema: workspacePresetParamsSchema,
 		handler: async ({ tx, organizationId, params, request, reply }) => {

@@ -12,7 +12,8 @@ export function registerSystemSessionRoutes(app: FastifyInstance): void {
 		path: "/api/system/single-session-enforcements",
 		permission: { anyOf: ["settings.read", "schedule.read", "clinical.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ tx, organizationId, reply }) => {
 			const rows = await getSingleSessionEnforcementsFromDb(organizationId, tx);

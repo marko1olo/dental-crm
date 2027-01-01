@@ -67,7 +67,8 @@ export async function resolvePassportRequestParams(
 	let orgId = preverifiedOrgId;
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, permission, {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
+			requireStaffToken: true,
 		});
 		if (!principal) return null;
 		orgId = principal.organizationId;

@@ -177,7 +177,8 @@ export function isReceptionistAllowedPrimaryDoc(
 
 export async function registerQuery(app: FastifyInstance) {
 	const queryAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	} as const;
 
 	// 1. GET /api/documents — список документов с защитой врачебной тайны (152-ФЗ / 323-ФЗ)
@@ -215,15 +216,17 @@ export async function registerQuery(app: FastifyInstance) {
 
 			const effectivePatientId = portalPatient ? portalPatient.patientId : query.patientId;
 			const isCallCenter = !portalPatient && isCallCenterDocumentRole(identity.role);
+			const isMarketer = !portalPatient && isMarketerDocumentRole(identity.role);
 			const isAccountant = !portalPatient && isAccountantDocumentRole(identity.role);
 
-			if (isCallCenter) {
+			if (isCallCenter || isMarketer) {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "clinical.document.read",
 					role: identity.role,
-					message:
-						"Оператору колл-центра закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13).",
+					message: isMarketer
+						? "Сотрудникам маркетинга закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13)."
+						: "Оператору колл-центра закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13).",
 				});
 			}
 
@@ -320,7 +323,7 @@ export async function registerQuery(app: FastifyInstance) {
 
 			const filteredRecords = listOutcome.records.filter((doc) => {
 				if (portalPatient) return true;
-				if (isCallCenter) return false;
+				if (isCallCenter || isMarketer) return false;
 				if (isAccountant) {
 					return ACCOUNTANT_ALLOWED_DOC_KINDS.has(doc.kind);
 				}

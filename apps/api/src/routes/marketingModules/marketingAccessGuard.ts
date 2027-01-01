@@ -41,7 +41,11 @@ export async function checkMarketingPrincipalAccess(
 	reply: FastifyReply,
 ): Promise<boolean> {
 	if (!principal.userId) {
-		return true;
+		reply.code(401).send({
+			error: "StaffAuthRequired",
+			message: "Требуется личная авторизация сотрудника (x-dente-staff-token).",
+		});
+		return false;
 	}
 
 	const role = principal.role.toLowerCase();
@@ -97,7 +101,8 @@ export async function requireMarketingReadAccess(
 		reply,
 		MARKETING_READ_PERMISSION,
 		{
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 	);
 	return principal?.organizationId ?? null;

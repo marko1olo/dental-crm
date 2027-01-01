@@ -26,7 +26,8 @@ import {
 import { z } from "zod";
 
 const ENDO_AUTH_OPTIONS = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function readOptionalStringField(record: Record<string, unknown> | undefined, key: string): string | undefined {

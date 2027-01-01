@@ -14,7 +14,8 @@ import {
 } from "./pipelineModules/warrantyPassportIssueHandler.js";
 
 const LAB_PIPELINE_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
+	requireStaffToken: true,
 } as const;
 
 const LAB_PIPELINE_READ_PERMISSION = {

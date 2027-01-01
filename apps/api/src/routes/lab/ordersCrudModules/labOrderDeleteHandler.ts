@@ -19,7 +19,7 @@ export async function deleteLabOrderHandler(
 	let orgId = ctx?.organizationId;
 	if (!orgId) {
 		const principal = await requireVerifiedPrincipal(request, reply, "clinical.write", {
-			allowClinicTokenWithoutStaff: true,
+			allowClinicTokenWithoutStaff: false,
 			requireStaffToken: true,
 		});
 		if (!principal) return;

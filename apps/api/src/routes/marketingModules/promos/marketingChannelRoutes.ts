@@ -53,7 +53,13 @@ async function checkMarketingChannelReadPermission(
 	_request: FastifyRequest,
 	reply: FastifyReply,
 ): Promise<boolean> {
-	if (!principal.userId) return true;
+	if (!principal.userId) {
+		reply.code(401).send({
+			error: "StaffAuthRequired",
+			message: "Требуется личная авторизация сотрудника (x-dente-staff-token).",
+		});
+		return false;
+	}
 	const role = principal.role.toLowerCase();
 	if (MARKETING_ALLOWED_ROLES.has(role)) return true;
 
@@ -185,7 +191,8 @@ function assertValidIdempotencyHeader(
 
 export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 	const marketingAuthOptions = {
-		allowClinicTokenWithoutStaff: true,
+		requireStaffToken: true,
+		allowClinicTokenWithoutStaff: false,
 	};
 
 	/**

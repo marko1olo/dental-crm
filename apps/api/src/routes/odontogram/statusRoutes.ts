@@ -24,7 +24,8 @@ import {
 } from "./types.js";
 
 const ODONTOGRAM_STATUS_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 function readPatientIdParam(request: FastifyRequest): string {

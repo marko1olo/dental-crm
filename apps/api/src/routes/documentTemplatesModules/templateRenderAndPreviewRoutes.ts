@@ -179,7 +179,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 		method: "POST",
 		path: "/api/document-templates/:id/render",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		handler: async ({ organizationId, tx, request, reply }) => {
 			const rawParams = request.params;
 			const rawId =

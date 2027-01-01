@@ -65,11 +65,26 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			assert.equal(unauthRes.statusCode, 401);
 
 			const clinicToken = signToken({ organizationId: STATUS_ORG_ID }, authTokenSecret());
+			const bareRes = await app.inject({
+				method: "GET",
+				url: "/api/v1/speech/live/status",
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+				},
+			});
+			assert.equal(bareRes.statusCode, 401);
+			assert.equal(bareRes.json().error, "StaffAuthRequired");
+
+			const doctorStaffToken = signToken(
+				{ organizationId: STATUS_ORG_ID, userId: "doctor-1", role: "doctor" },
+				authTokenSecret(),
+			);
 			const response = await app.inject({
 				method: "GET",
 				url: "/api/v1/speech/live/status",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": doctorStaffToken,
 				},
 			});
 

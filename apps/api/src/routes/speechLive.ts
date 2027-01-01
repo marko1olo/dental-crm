@@ -299,7 +299,7 @@ export async function registerSpeechLiveRoutes(
 		method: "GET",
 		path: "/api/v1/speech/live/status",
 		permission: { anyOf: ["clinical.read", "agent.read", "schedule.read"] },
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		handler: async ({ principal }) => {
 			const proxyStatus = getNetworkShieldStatus();
 			const keyPool = getProviderKeyPoolSummary("google_speech");
@@ -489,7 +489,7 @@ export async function registerSpeechLiveRoutes(
 		method: "POST",
 		path: "/api/v1/speech/live/ticket",
 		permission: { anyOf: ["clinical.read", "agent.read", "schedule.read"] },
-		authOptions: { allowClinicTokenWithoutStaff: true },
+		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
 		handler: async ({ organizationId, principal, request, reply }) =>
 			issueWsTicket({ organizationId, principal, request, reply }),
 	});
@@ -634,7 +634,13 @@ export async function registerSpeechLiveRoutes(
 				}
 				const isClinicTokenPrincipal =
 					session.userId === null && session.role === "clinic";
-				if (!isClinicTokenPrincipal) {
+				if (isClinicTokenPrincipal) {
+					bridgeStarting = false;
+					clearPendingFrames();
+					rejectUnauthorized("bare_clinic_token_ws_rejected");
+					return;
+				}
+				{
 					let roleOverrides: Record<string, Record<string, string | boolean>> | null = null;
 					if (isValidPrivacyOrgUuid(session.organizationId)) {
 						try {
@@ -697,11 +703,6 @@ export async function registerSpeechLiveRoutes(
 						}
 						return;
 					}
-				} else {
-					request.log.info(
-						{ orgId: session.organizationId, route: "/api/speech/live", authMode: "clinic_token" },
-						"[speechLive] Connecting live speech bridge with clinic token principal",
-					);
 				}
 				const specialty = overrides?.specialty ?? baseSpecialty;
 				const sampleRate = overrides?.sampleRate ?? baseSampleRate;

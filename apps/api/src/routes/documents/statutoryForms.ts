@@ -87,7 +87,8 @@ const upsertFiscalCodeBodySchema = z
 	.strict();
 
 const statutoryAuthOptions = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 export async function register(app: FastifyInstance) {

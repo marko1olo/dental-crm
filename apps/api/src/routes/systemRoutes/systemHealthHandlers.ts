@@ -393,7 +393,8 @@ export function registerSystemHealthRoutes(app: FastifyInstance) {
 		path: "/api/system/local-bridges/readiness",
 		permission: { anyOf: ["clinical.read", "settings.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async () => buildLocalBridgeReadiness(),
 	});

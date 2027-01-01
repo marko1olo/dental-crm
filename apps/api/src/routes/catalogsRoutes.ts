@@ -26,7 +26,8 @@ export function registerCatalogsRoutes(app: FastifyInstance): void {
 			],
 		},
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		paramsSchema: catalogParamsSchema,
 		handler: async ({ params, request, reply }) => {

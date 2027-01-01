@@ -75,8 +75,14 @@ const syncPullQuerySchema = z
 	})
 	.strict();
 
-const SYNC_AUTH_OPTIONS = {
+// GET /api/sync/pull stays accessible to clinic-level Electron branchCacheNodeDaemon replication token.
+const SYNC_PULL_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
+} as const;
+
+const SYNC_STAFF_AUTH_OPTIONS = {
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const SYNC_WRITE_PERMISSION = {
@@ -96,7 +102,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/sync/gateway",
 		permission: SYNC_WRITE_PERMISSION,
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_STAFF_AUTH_OPTIONS,
 		idempotency: "domain_managed",
 		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ tx, principal, organizationId, request, reply }) => {
@@ -142,7 +148,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/sync/reconcile",
 		permission: SYNC_WRITE_PERMISSION,
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_STAFF_AUTH_OPTIONS,
 		idempotency: "domain_managed",
 		bodyLimit: 16 * 1024 * 1024,
 		handler: async ({ tx, principal, organizationId, request, reply }) => {
@@ -183,7 +189,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/sync/pull",
 		permission: SYNC_READ_PERMISSION,
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_PULL_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const parsed = syncPullQuerySchema.safeParse(request.query ?? {});
 			if (!parsed.success) {
@@ -212,7 +218,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/sync/admin/queue/stats",
 		permission: "settings.read",
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_STAFF_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, reply }) =>
 			SyncAdminRouteHandlers.getQueueStats(organizationId, reply, tx),
 	});
@@ -220,7 +226,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/sync/admin/dlq",
 		permission: "settings.read",
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_STAFF_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, request, reply }) =>
 			SyncAdminRouteHandlers.getDeadLetterQueue(organizationId, request, reply, tx),
 	});
@@ -228,7 +234,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/sync/admin/replay",
 		permission: "settings.write",
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) =>
 			SyncAdminRouteHandlers.replaySyncJob(organizationId, request, reply, tx),
@@ -237,7 +243,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "GET",
 		path: "/api/sync/admin/vectors",
 		permission: "settings.read",
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_STAFF_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, request, reply }) =>
 			SyncAdminRouteHandlers.getEntityVectorsAudit(organizationId, request, reply, tx),
 	});
@@ -245,7 +251,7 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/sync/admin/recover-stale",
 		permission: "settings.write",
-		authOptions: SYNC_AUTH_OPTIONS,
+		authOptions: SYNC_STAFF_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) =>
 			SyncAdminRouteHandlers.recoverStaleTasks(organizationId, request, reply, tx),

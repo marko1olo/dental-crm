@@ -75,7 +75,8 @@ export async function register(app: FastifyInstance) {
 		path: "/api/documents/:id/issue",
 		permission: { anyOf: ["clinical.write", "patients.write", "finance.write"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
 			const parsedParams = documentIdParamsSchema.safeParse(request.params);

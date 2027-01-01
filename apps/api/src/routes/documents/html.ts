@@ -82,7 +82,8 @@ export async function register(app: FastifyInstance) {
 					reply,
 					{ anyOf: ["clinical.read", "patients.read"] },
 					{
-						allowClinicTokenWithoutStaff: true,
+						requireStaffToken: true,
+						allowClinicTokenWithoutStaff: false,
 					},
 				);
 				if (!principal) return reply;

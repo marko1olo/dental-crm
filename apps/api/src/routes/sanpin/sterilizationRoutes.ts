@@ -25,7 +25,8 @@ import {
 } from "./sterilizationModules/sterilizerEquipmentHandlers.js";
 
 const SANPIN_STERILIZATION_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	requireStaffToken: true,
+	allowClinicTokenWithoutStaff: false,
 } as const;
 
 const sanpinMutationSchema = {

@@ -44,7 +44,8 @@ export function registerSystemConfigRoutes(app: FastifyInstance) {
 		path: "/api/system/local-bridges/use-plans",
 		permission: { anyOf: ["clinical.read", "settings.read"] },
 		authOptions: {
-			allowClinicTokenWithoutStaff: true,
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
 		},
 		handler: async () => buildLocalBridgeUsePlans(),
 	});
