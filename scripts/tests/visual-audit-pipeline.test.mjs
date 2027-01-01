@@ -29,6 +29,7 @@ import {
 	validateCriticReport,
 } from "../../.agents/skills/visual-audit-pipeline/scripts/criticRails.mjs";
 import { buildAdhocCaptureInventory } from "../../.agents/skills/visual-audit-pipeline/scripts/inventoryAdhocCaptures.mjs";
+import { buildClinicWorkdaySlotIso } from "../../.agents/skills/visual-audit-pipeline/scripts/capture_full_audit.mjs";
 
 function makeFullAxes(defectAxis = null) {
 	return [1, 2, 3, 4, 5, 6, 7, 8, 9].map((ax) => ({
@@ -574,6 +575,55 @@ describe("Unified QA Capture & Critic Rails", () => {
 		} finally {
 			rmSync(tmpDir, { recursive: true, force: true });
 		}
+	});
+
+	it("buildClinicWorkdaySlotIso picks deterministic 11:00-12:00 slot in clinicTimezone even at night and across DST", () => {
+		// Night in Samara (UTC+4): 2027-01-01T21:15Z is 2027-01-02 01:15 local -> slot must be 2027-01-02 11:00-12:00 (+04) = 07:00-08:00Z
+		const samara = buildClinicWorkdaySlotIso({
+			clinicTimezone: "Europe/Samara",
+			hour: 11,
+			minute: 0,
+			durationMinutes: 60,
+			now: new Date("2027-01-01T21:15:00.000Z"),
+		});
+		assert.equal(samara.clinicTimezone, "Europe/Samara");
+		assert.equal(samara.dateYmd, "2027-01-02");
+		assert.equal(samara.startsAt, "2027-01-02T07:00:00.000Z");
+		assert.equal(samara.endsAt, "2027-01-02T08:00:00.000Z");
+
+		// Vladivostok (UTC+10): 2027-01-01T15:30Z is 2027-01-02 01:30 local -> 11:00-12:00 (+10) = 01:00-02:00Z
+		const vlad = buildClinicWorkdaySlotIso({
+			clinicTimezone: "Asia/Vladivostok",
+			hour: 11,
+			minute: 0,
+			durationMinutes: 45,
+			now: new Date("2027-01-01T15:30:00.000Z"),
+		});
+		assert.equal(vlad.dateYmd, "2027-01-02");
+		assert.equal(vlad.startsAt, "2027-01-02T01:00:00.000Z");
+		assert.equal(vlad.endsAt, "2027-01-02T01:45:00.000Z");
+
+		// DST spring-forward in America/New_York (2027-03-14 switches EST -05 -> EDT -04 at 02:00)
+		const nyDst = buildClinicWorkdaySlotIso({
+			clinicTimezone: "America/New_York",
+			hour: 11,
+			minute: 0,
+			durationMinutes: 60,
+			now: new Date("2027-03-14T06:30:00.000Z"),
+		});
+		assert.equal(nyDst.dateYmd, "2027-03-14");
+		assert.equal(nyDst.startsAt, "2027-03-14T15:00:00.000Z");
+		assert.equal(nyDst.endsAt, "2027-03-14T16:00:00.000Z");
+
+		// Invalid timezone falls back gracefully without crashing; invalid hour/duration throws RangeError
+		const fallback = buildClinicWorkdaySlotIso({
+			clinicTimezone: "Invalid/Zone_XYZ",
+			now: new Date("2027-01-02T00:10:00.000Z"),
+		});
+		assert.ok(fallback.startsAt.endsWith("Z"));
+		assert.ok(new Date(fallback.endsAt).getTime() - new Date(fallback.startsAt).getTime() === 60 * 60 * 1000);
+		assert.throws(() => buildClinicWorkdaySlotIso({ hour: 24 }), RangeError);
+		assert.throws(() => buildClinicWorkdaySlotIso({ durationMinutes: 0 }), RangeError);
 	});
 
 	it("inventoryAdhocCaptures classifies scratch capture scripts and detects references without deleting files", () => {

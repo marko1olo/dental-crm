@@ -60,6 +60,90 @@ function parseArgs(argv) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function resolveValidTimeZone(candidate) {
+	const fallbacks = [
+		typeof candidate === "string" ? candidate.trim() : "",
+		Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+		"UTC",
+	];
+	for (const tz of fallbacks) {
+		if (!tz) continue;
+		try {
+			new Intl.DateTimeFormat("en-US", { timeZone: tz });
+			return tz;
+		} catch {
+			// Try next fallback timezone candidate
+		}
+	}
+	return "UTC";
+}
+
+function getTimeZoneWallClockParts(utcMs, timeZone) {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+		hourCycle: "h23",
+	}).formatToParts(new Date(utcMs));
+	const map = {};
+	for (const part of parts) {
+		if (part.type !== "literal") map[part.type] = Number.parseInt(part.value, 10);
+	}
+	const rawHour = map.hour ?? 0;
+	return {
+		year: map.year ?? 1970,
+		month: map.month ?? 1,
+		day: map.day ?? 1,
+		hour: rawHour === 24 ? 0 : rawHour,
+		minute: map.minute ?? 0,
+		second: map.second ?? 0,
+	};
+}
+
+function getTimeZoneOffsetMs(utcMs, timeZone) {
+	const p = getTimeZoneWallClockParts(utcMs, timeZone);
+	return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utcMs;
+}
+
+export function buildClinicWorkdaySlotIso({
+	clinicTimezone,
+	hour = 11,
+	minute = 0,
+	durationMinutes = 60,
+	now = new Date(),
+} = {}) {
+	if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+		throw new RangeError(`hour must be an integer 0..23, got ${hour}`);
+	}
+	if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
+		throw new RangeError(`minute must be an integer 0..59, got ${minute}`);
+	}
+	if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+		throw new RangeError(`durationMinutes must be > 0, got ${durationMinutes}`);
+	}
+	const tz = resolveValidTimeZone(clinicTimezone);
+	const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+	if (!Number.isFinite(nowMs)) {
+		throw new RangeError("now must be a valid Date or timestamp");
+	}
+	const today = getTimeZoneWallClockParts(nowMs, tz);
+	const wallTargetMs = Date.UTC(today.year, today.month - 1, today.day, hour, minute, 0, 0);
+	let startMs = wallTargetMs - getTimeZoneOffsetMs(wallTargetMs, tz);
+	startMs = wallTargetMs - getTimeZoneOffsetMs(startMs, tz);
+	const endMs = startMs + durationMinutes * 60 * 1000;
+	const pad = (n) => String(n).padStart(2, "0");
+	return {
+		startsAt: new Date(startMs).toISOString(),
+		endsAt: new Date(endMs).toISOString(),
+		clinicTimezone: tz,
+		dateYmd: `${today.year}-${pad(today.month)}-${pad(today.day)}`,
+	};
+}
+
 export function makeUuidV7() {
 	const bytes = crypto.randomBytes(16);
 	const ts = BigInt(Date.now());
@@ -210,23 +294,45 @@ export async function provisionClinic(prefix, withSeedData, apiBase = API_BASE, 
 			}),
 		});
 
-		// 3. Запись в расписание на сегодня
+		// 3. Запись в расписание на дневной рабочий слот (11:00–12:00 в реальной clinicTimezone клиники)
 		if (auth.patientId) {
-			const start = new Date();
-			start.setMinutes(0, 0, 0);
-			const end = new Date(start.getTime() + 60 * 60 * 1000);
-			await safeFetch(`${apiBase}/api/appointments`, {
+			let clinicTimezone = null;
+			const bootstrapRes = await safeFetch(`${apiBase}/api/bootstrap`, {
+				method: "GET",
+				headers: {
+					Authorization: `Bearer ${auth.staffToken || auth.clinicToken}`,
+					"x-dente-clinic-token": auth.clinicToken,
+					"x-dente-staff-token": auth.staffToken,
+				},
+			});
+			if (bootstrapRes?.ok) {
+				const bootstrapJson = await bootstrapRes.json();
+				const bootstrapData = bootstrapJson?.data ?? bootstrapJson;
+				clinicTimezone = bootstrapData?.organization?.timezone ?? null;
+			} else {
+				process.stderr.write(`[WARN] /api/bootstrap timezone fetch failed (${bootstrapRes?.status ?? "network"}), falling back to host/UTC timezone\n`);
+			}
+			const slot = buildClinicWorkdaySlotIso({
+				clinicTimezone,
+				hour: 11,
+				minute: 0,
+				durationMinutes: 60,
+			});
+			const apptRes = await safeFetch(`${apiBase}/api/appointments`, {
 				method: "POST",
 				headers: { ...headers, "Idempotency-Key": makeUuidV7() },
 				body: JSON.stringify({
 					patientId: auth.patientId,
 					doctorUserId: auth.ownerUserId,
-					startsAt: start.toISOString(),
-					endsAt: end.toISOString(),
+					startsAt: slot.startsAt,
+					endsAt: slot.endsAt,
 					reason: "Лечение кариеса 36 зуба",
 					status: "confirmed",
 				}),
 			});
+			if (!apptRes?.ok) {
+				process.stderr.write(`[WARN] Seed appointment creation failed (${apptRes?.status ?? "network"})\n`);
+			}
 		}
 	}
 
