@@ -3,6 +3,7 @@ import {
 	type CreatePatientInput,
 	type Patient,
 	type PatientAdministrativeProfile,
+	parseKopecks,
 	patientSchema,
 	type UpdatePatientAdministrativeProfileInput,
 	type UpdatePatientInput,
@@ -213,7 +214,7 @@ export function rowToPatient(
 		administrativeProfile: sanitizedAdminProfile,
 		familyGroupId: p.familyGroupId ?? null,
 		mergedIntoPatientId: p.mergedIntoPatientId ?? null,
-		...(balanceRub === null ? {} : { balanceRub }),
+		...(balanceRub === null ? {} : { balanceRub, balanceKopecks: parseKopecks(balanceRub) }),
 		createdAt: rowTimestampToIso(p.createdAt, "created_at", p.id),
 		updatedAt: rowTimestampToIso(p.updatedAt, "updated_at", p.id),
 	});
@@ -428,12 +429,15 @@ export async function getPatientsPageFromDb(
 			const qwerty = convertQwertyMistype(raw);
 			const translit = transliterateLatinToCyrillic(raw);
 			const rawDigits = raw.replace(/\D/g, "");
-			const phoneNeedle = extractPhoneSearchNeedle(raw);
+			const isForeignIntlQuery =
+				(raw.startsWith("+") && !raw.startsWith("+7")) ||
+				rawDigits.startsWith("00");
+			const fullIntlDigits = rawDigits.startsWith("00") ? rawDigits.slice(2) : rawDigits;
+			const phoneNeedle = isForeignIntlQuery ? fullIntlDigits : extractPhoneSearchNeedle(raw);
 			const isPurePhoneDigitsQuery = rawDigits.length >= 3 && /^[\d+\-()\s]+$/.test(raw);
 
 			if (isPurePhoneDigitsQuery) {
-				const phoneSearchDigits =
-					phoneNeedle ?? (rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits);
+				const phoneSearchDigits = phoneNeedle || rawDigits;
 				const digitCondition = or(
 					sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') LIKE ${`%${escapeLikePattern(phoneSearchDigits)}%`}`,
 					sql`${PATIENT_SEARCH_TEXT_EXPR} ILIKE ${`%${escapeLikePattern(rawDigits)}%`}`,
@@ -454,8 +458,7 @@ export async function getPatientsPageFromDb(
 						sql`translate(lower(${PATIENT_SEARCH_TEXT_EXPR}), 'ё', 'е') LIKE ${`%${escapeLikePattern(needle)}%`}`,
 				);
 				if (rawDigits.length >= 4) {
-					const phoneSearchDigits =
-						phoneNeedle ?? (rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits);
+					const phoneSearchDigits = phoneNeedle || rawDigits;
 					searchOr.push(
 						sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') LIKE ${`%${escapeLikePattern(phoneSearchDigits)}%`}`,
 					);

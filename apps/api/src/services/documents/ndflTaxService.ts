@@ -51,6 +51,7 @@ import {
 	getClinicDayBoundsUtc,
 	getClinicWallClockParts,
 } from "@dental/shared/time/clinicTime";
+import { formatMinorMoney } from "@dental/shared/intl";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { toSafeKopecksNumber } from "../../core/safeJson.js";
@@ -445,20 +446,22 @@ export class NdflTaxService {
 		// 2. Получение оплат, выданных документов пациента и таблицы country_fiscal_codes (W17/W09)
 		const allPayments = await getPaymentsByPatientIdInDb(organizationId, patientId, tx);
 		const patientDocuments = await getDocumentsByPatientId(organizationId, patientId, tx);
+		const loadRuFiscalCodes = (readerTx: TenantDb) =>
+			readerTx
+				.select({
+					fiscalCode: schema.countryFiscalCodes.fiscalCode,
+					taxDeductionCode: schema.countryFiscalCodes.taxDeductionCode,
+				})
+				.from(schema.countryFiscalCodes)
+				.where(
+					and(
+						eq(schema.countryFiscalCodes.organizationId, organizationId),
+						eq(schema.countryFiscalCodes.countryCode, "RU"),
+					),
+				);
 		const ruFiscalCodeRows = tx
-			? await tx
-					.select({
-						fiscalCode: schema.countryFiscalCodes.fiscalCode,
-						taxDeductionCode: schema.countryFiscalCodes.taxDeductionCode,
-					})
-					.from(schema.countryFiscalCodes)
-					.where(
-						and(
-							eq(schema.countryFiscalCodes.organizationId, organizationId),
-							eq(schema.countryFiscalCodes.countryCode, "RU"),
-						),
-					)
-			: [];
+			? await loadRuFiscalCodes(tx)
+			: await withTenantReadCtx(organizationId, loadRuFiscalCodes);
 		const ruFiscalCodeMap = new Map<string, "1" | "2">();
 		for (const row of ruFiscalCodeRows) {
 			if (row.taxDeductionCode === "1" || row.taxDeductionCode === "2") {
@@ -901,9 +904,13 @@ export class NdflTaxService {
 			}
 			if (isRefundedStrictlyAfterPeriod && !warnedCrossYearParents.has(pay.id)) {
 				warnedCrossYearParents.add(pay.id);
+				const postPeriodFormatted = formatMinorMoney(
+					BigInt(toStrictSafeKopecks(postPeriodRefForPayKop, "ndfl.postPeriodRefundKopecks")),
+					{ currencyCode: "RUB", locale: "ru-RU" },
+				);
 				validationIssues.push({
 					field: "receipts.postPeriodRefund",
-					message: `Чек ${pay.fiscalReceiptNumber || fallbackReceiptCode} за ${targetYear} год был возвращён в следующем периоде на сумму ${rublesFromKopecks(toSafeKopecksNumber(postPeriodRefForPayKop)).toFixed(2)} ₽. Подайте корректирующую справку (НомКорр >= 1 или 999) за ${targetYear} год.`,
+					message: `Чек ${pay.fiscalReceiptNumber || fallbackReceiptCode} за ${targetYear} год был возвращён в следующем периоде на сумму ${postPeriodFormatted}. Подайте корректирующую справку (НомКорр >= 1 или 999) за ${targetYear} год.`,
 					severity: "warning",
 				});
 			}
@@ -1384,9 +1391,13 @@ export class NdflTaxService {
 		}
 
 		if (debtRub > 0) {
+			const debtFormatted = formatMinorMoney(BigInt(Math.abs(rawBalanceKop)), {
+				currencyCode: "RUB",
+				locale: "ru-RU",
+			});
 			validationIssues.push({
 				field: "patient.debt",
-				message: `У пациента имеется задолженность в размере ${debtRub.toFixed(2)} ₽. Справка для налогового вычета формируется исключительно на фактически оплаченные фискальные суммы за выбранный налоговый период.`,
+				message: `У пациента имеется задолженность в размере ${debtFormatted}. Справка для налогового вычета формируется исключительно на фактически оплаченные фискальные суммы за выбранный налоговый период.`,
 				severity: "warning",
 			});
 		}

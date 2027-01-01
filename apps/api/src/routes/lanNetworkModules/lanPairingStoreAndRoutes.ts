@@ -16,7 +16,8 @@ import {
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { getRequestIdentity, invalidateStaffSessionCache } from "../../security/identity.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import {
 	getLanServerDiscoveryMetadata,
@@ -461,28 +462,33 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			primaryIp,
 			caMaterial?.sourcePath ?? null,
 		);
-		const pairingInfo = createPairingTokenRecord({
-			role: "doctor",
-			organizationId: identity.organizationId,
-			staffUserId: identity.userId ?? undefined,
-			serverId: metadata.serverId,
-			targetIp: primaryIp,
-			httpsPort: metadata.httpsPort,
+		const clinicHexId = deriveClinicHexId(identity.organizationId);
+		const lanMdnsOrigin = buildCanonicalLanHttpsOrigin({
+			port: metadata.httpsPort,
+			preferLocalMdns: true,
+		});
+		const lanHttpsOrigin = buildCanonicalLanHttpsOrigin({
+			ip: primaryIp,
+			clinicHexId,
+			port: metadata.httpsPort,
+			preferLocalMdns: primaryIp === "127.0.0.1",
 		});
 
+		// Security: GET /api/network/lan-info MUST NOT mint pairing tokens/PINs.
+		// Clients explicitly request pairing credentials via POST /api/network/pair/generate.
 		return reply.send({
 			ok: true,
 			serverName: metadata.serverName,
 			serverId: metadata.serverId,
-			clinicHexId: pairingInfo.clinicHexId,
+			clinicHexId,
 			hostname: metadata.hostname,
 			primaryIp,
 			lanAddresses: activeLanAddresses,
 			apiPort: metadata.apiPort,
 			webPort: metadata.webPort,
 			httpsPort: metadata.httpsPort,
-			lanHttpsOrigin: pairingInfo.lanHttpsOrigin,
-			lanMdnsOrigin: pairingInfo.lanMdnsOrigin,
+			lanHttpsOrigin,
+			lanMdnsOrigin,
 			caConfigured: Boolean(caMaterial || caFingerprintSha256),
 			caFingerprintSha256,
 			caValidTo: caMaterial?.validTo ?? null,
@@ -495,12 +501,12 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			leafCoversPrimaryIp: leafHealth.leafCoversPrimaryIp,
 			interfaces: rankedInterfaces,
 			requiresAuth: false,
-			pairingToken: pairingInfo.token,
-			pairingUrl: pairingInfo.url,
-			pairingPin: pairingInfo.pin,
-			pairingRole: "doctor",
-			pairingExpiresInSeconds: pairingInfo.expiresInSeconds,
-			pairingExpiresAt: pairingInfo.expiresAt,
+			pairingToken: null,
+			pairingUrl: null,
+			pairingPin: null,
+			pairingRole: null,
+			pairingExpiresInSeconds: null,
+			pairingExpiresAt: null,
 			hotspotGuide,
 		});
 	};
@@ -737,8 +743,9 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			}
 
 			// Verify bound staffUserId is active BEFORE consuming the single-use nonce or resetting rate limits.
+			// Multi-device SSOT: issue a fresh revocable staff_sessions row without overwriting desktop currentSessionId.
 			let matchedUser: { id: string; fullName: string; role: string } | null = null;
-			let pairedSessionId: string | null = null;
+			let pairedStaffToken: string | null = null;
 
 			if (staffUserId) {
 				const targetStaffId = staffUserId;
@@ -750,7 +757,9 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 							fullName: users.fullName,
 							role: users.role,
 							isActive: users.isActive,
-							currentSessionId: users.currentSessionId,
+							canSignMedicalRecords: users.canSignMedicalRecords,
+							isMedicalWorker: users.isMedicalWorker,
+							specialties: users.specialties,
 						})
 						.from(users)
 						.where(
@@ -759,21 +768,25 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 						.limit(1);
 					if (!user || !user.isActive) return null;
 
-					const activeSessionId = user.currentSessionId ?? nextSessionId;
-					let initializedSession = false;
-					if (!user.currentSessionId) {
-						await tx
-							.update(users)
-							.set({ currentSessionId: activeSessionId })
-							.where(
-								and(eq(users.id, user.id), eq(users.organizationId, orgId)),
-							);
-						initializedSession = true;
-					}
+					const issued = await issueStaffSession({
+						organizationId: orgId,
+						user: {
+							id: user.id,
+							fullName: user.fullName,
+							role: user.role,
+							canSignMedicalRecords: user.canSignMedicalRecords,
+							isMedicalWorker: user.isMedicalWorker,
+							specialties: user.specialties,
+						},
+						ttlSeconds: 60 * 60 * 12, // 12h shift
+						sessionId: nextSessionId,
+						request,
+						tx,
+						updateUserCurrentSession: false,
+					});
 					return {
 						user: { id: user.id, fullName: user.fullName, role: user.role },
-						sessionId: activeSessionId,
-						initializedSession,
+						staffToken: issued.staffToken,
 					};
 				});
 				if (!userWithSession) {
@@ -783,11 +796,8 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 						message: "Указанный сотрудник не найден или деактивирован в этой клинике.",
 					});
 				}
-				if (userWithSession.initializedSession) {
-					invalidateStaffSessionCache(userWithSession.user.id, orgId);
-				}
 				matchedUser = userWithSession.user;
-				pairedSessionId = userWithSession.sessionId;
+				pairedStaffToken = userWithSession.staffToken;
 			}
 
 			resetAutoJoinRouteRateLimit(clientIp);
@@ -807,21 +817,8 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				60 * 60 * 24 * 7, // 7 days persistent tablet link
 			);
 
-			// Issue signed staff token only for explicitly matched user with persisted CSPRNG sessionId
-			const staffToken =
-				matchedUser && pairedSessionId
-					? signToken(
-							{
-								userId: matchedUser.id,
-								fullName: matchedUser.fullName,
-								role: matchedUser.role,
-								organizationId: orgId,
-								sessionId: pairedSessionId,
-							},
-							authTokenSecret(),
-							60 * 60 * 12, // 12h shift
-						)
-					: null;
+			// Issue signed staff token backed by its own revocable staff_sessions row
+			const staffToken = matchedUser ? pairedStaffToken : null;
 
 			const caMaterial = await resolveLanCaCertificateMaterial();
 			const metadata = getLanServerDiscoveryMetadata();

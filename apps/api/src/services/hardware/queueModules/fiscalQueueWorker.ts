@@ -136,7 +136,7 @@ function buildRetryFailurePatch(
 	};
 }
 
-function buildTransientOfflinePatch(
+export function buildTransientOfflinePatch(
 	payloadJson: unknown,
 	now: Date,
 ): {

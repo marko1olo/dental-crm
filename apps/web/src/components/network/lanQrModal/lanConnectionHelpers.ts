@@ -6,7 +6,10 @@ import {
 	normalizeLanServerOrigin,
 } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
 import { logger } from "../../../utils/logger";
 import type { DeviceRole } from "../lanQrEngine";
@@ -224,7 +227,7 @@ export async function generateLanPairingTokenResponse(
 	return await fetch("/api/network/pair/generate", {
 		method: "POST",
 		headers: {
-			...getClinicAuthHeaders(),
+			...denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
 			"Idempotency-Key": generateUuidV7(),
 		},
 		body: JSON.stringify({ role, targetIp }),

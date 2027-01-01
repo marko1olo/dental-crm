@@ -4,7 +4,9 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import { roleHasPermissionWithOverrides } from "../../security/permissions.js";
+import { invalidateTelephonyGatewayCache } from "../../services/telephony/gatewayModules/telephonyGatewayConfig.js";
 import {
 	applySettingsBatchUpdate,
 	resolveEffectiveSettings,
@@ -130,6 +132,11 @@ export function registerResolvedAndBatchRoutes(app: FastifyInstance): void {
 				reason: body.reason,
 				tx,
 			});
+			if (body.items.some((item) => item.key.startsWith("integrations.telephony."))) {
+				onTenantTxCommit(() => {
+					invalidateTelephonyGatewayCache(organizationId);
+				});
+			}
 			return {
 				ok: true,
 				...result,

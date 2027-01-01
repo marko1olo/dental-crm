@@ -178,11 +178,22 @@ const CP1251_SPECIAL_UNICODE: Record<number, number> = {
 	0x2116: 0xb9, 0x0454: 0xba, 0x00bb: 0xbb, 0x0458: 0xbc, 0x0405: 0xbd, 0x0455: 0xbe, 0x0457: 0xbf,
 };
 
+export interface EncodeWindows1251Options {
+	readonly strict?: boolean | undefined;
+	readonly onUnsupportedChars?: ((chars: string[]) => void) | undefined;
+}
+
 /**
  * Encodes Unicode string to Windows-1251 (CP1251) bytes for Shtrikh-M fiscal registrars.
+ * Warns (or throws RangeError when `strict: true`) if characters cannot be represented in CP1251.
  */
-export function encodeWindows1251(text: string): Buffer {
+export function encodeWindows1251(
+	text: string,
+	options?: EncodeWindows1251Options,
+): Buffer {
 	const out = Buffer.alloc(text.length);
+	const unsupported: string[] = [];
+	const seenUnsupported = new Set<string>();
 	for (let i = 0; i < text.length; i++) {
 		const code = text.charCodeAt(i);
 		if (code <= 0x7f) {
@@ -190,8 +201,32 @@ export function encodeWindows1251(text: string): Buffer {
 		} else if (code >= 0x0410 && code <= 0x044f) {
 			out[i] = code - 0x0410 + 0xc0;
 		} else {
-			out[i] = CP1251_SPECIAL_UNICODE[code] ?? 0x3f;
+			const mapped = CP1251_SPECIAL_UNICODE[code];
+			if (mapped !== undefined) {
+				out[i] = mapped;
+			} else {
+				const ch = text[i] ?? "";
+				if (!seenUnsupported.has(ch)) {
+					seenUnsupported.add(ch);
+					unsupported.push(ch);
+				}
+				out[i] = 0x3f;
+			}
 		}
+	}
+	if (unsupported.length > 0) {
+		if (options?.onUnsupportedChars) {
+			options.onUnsupportedChars(unsupported);
+		}
+		if (options?.strict) {
+			throw new RangeError(
+				`Символы вне кодировки Windows-1251 не поддерживаются ККТ ШТРИХ-М: ${unsupported.join(", ")}`,
+			);
+		}
+		logger.warn(
+			{ unsupportedChars: unsupported },
+			"encodeWindows1251 replaced unsupported characters with '?'",
+		);
 	}
 	return out;
 }
@@ -684,11 +719,19 @@ export async function dispatchAtolSyncTask(
 	}
 }
 
+export const MAX_SHTRIKH_DATA_BYTES = 250;
+export const MAX_SHTRIKH_RX_BYTES = 64 * 1024;
+
 export function formatShtrikhMCommandPacket(
 	commandCode: number,
 	dataBuffer: Buffer = Buffer.alloc(0),
 	password = 30,
 ): Buffer {
+	if (dataBuffer.length > MAX_SHTRIKH_DATA_BYTES) {
+		throw new RangeError(
+			`Длина данных команды ШТРИХ-М (${dataBuffer.length} Б) превышает максимум ${MAX_SHTRIKH_DATA_BYTES} Б`,
+		);
+	}
 	const passwordBuf = Buffer.alloc(4);
 	passwordBuf.writeUInt32LE(password, 0);
 
@@ -772,6 +815,7 @@ export async function sendShtrikhCommand(
 		const socket = new net.Socket();
 		let hasResolved = false;
 		let rx = Buffer.alloc(0);
+		let totalRxBytes = 0;
 		let phase: "await_enq_reply" | "await_packet_ack" | "await_stx_frame" | "drain_buffered_stx" =
 			"await_enq_reply";
 		let packetSent = false;
@@ -921,6 +965,14 @@ export async function sendShtrikhCommand(
 		});
 		socket.on("data", (chunk) => {
 			const chunkBuf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			totalRxBytes += chunkBuf.length;
+			if (rx.length + chunkBuf.length > MAX_SHTRIKH_RX_BYTES || totalRxBytes > MAX_SHTRIKH_RX_BYTES) {
+				onDone({
+					success: false,
+					errorMessage: `Переполнение буфера приёма ШТРИХ-М (> ${MAX_SHTRIKH_RX_BYTES} Б)`,
+				});
+				return;
+			}
 			rx = Buffer.concat([rx, chunkBuf]);
 			processRx();
 		});

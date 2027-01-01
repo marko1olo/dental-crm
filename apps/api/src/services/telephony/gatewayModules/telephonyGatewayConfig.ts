@@ -575,6 +575,12 @@ export function clearLocalPbxCache(): void {
 	localPbxStatusCache.clear();
 }
 
+export function invalidateTelephonyGatewayCache(organizationId: string): void {
+	forcedFailoverMap.delete(organizationId);
+	cloudConfigCache.delete(organizationId);
+	clearLocalPbxCache();
+}
+
 export function clearForcedFailoverCache(): void {
 	forcedFailoverMap.clear();
 	cloudConfigCache.clear();

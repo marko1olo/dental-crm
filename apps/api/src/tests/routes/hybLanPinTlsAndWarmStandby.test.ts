@@ -111,17 +111,14 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		assert.strictEqual(infoRes.statusCode, 200);
 		const info = infoRes.json();
 		assert.strictEqual(info.ok, true);
-		assert.match(info.pairingPin, /^\d{6}$/, "lan-info pairingPin must be strictly 6 digits");
+		assert.strictEqual(info.pairingToken, null, "GET /lan-info must not mint pairingToken");
+		assert.strictEqual(info.pairingPin, null, "GET /lan-info must not mint pairingPin");
+		assert.strictEqual(info.pairingUrl, null, "GET /lan-info must not mint pairingUrl");
 		assert.strictEqual(info.httpsPort, CANONICAL_LAN_HTTPS_PORT);
 		assert.strictEqual(
 			info.lanMdnsOrigin,
 			`https://${CANONICAL_LAN_LOCAL_HOSTNAME}:${CANONICAL_LAN_HTTPS_PORT}`,
 		);
-		assert.ok(
-			typeof info.pairingUrl === "string" && info.pairingUrl.startsWith("https://"),
-			`Expected HTTPS pairingUrl, got: ${String(info.pairingUrl)}`,
-		);
-		assert.ok(!info.pairingUrl.includes(":4100"), "pairingUrl must not reference legacy :4100");
 
 		const genRes = await app.inject({
 			method: "POST",
@@ -267,12 +264,13 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 		assert.strictEqual(regStandbyJson.status.healthStatus, "healthy");
 		assert.strictEqual(regStandbyJson.node.lanOrigin, "https://192.168.1.52:4443");
 
-		// Heartbeat updates watermark
+		// Heartbeat updates watermark (staffToken or HMAC machine auth; bare clinicToken is rejected)
 		const hbRes = await app.inject({
 			method: "POST",
 			url: "/api/network/lan-standby/heartbeat",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 				"Idempotency-Key": generateUuidV7(),
 			},
 			payload: {
@@ -352,6 +350,7 @@ describe("HYB-02 & HYB-04 API Integration: 6-Digit LAN PIN, HTTPS :4443 Origin &
 			url: "/api/network/lan-standby/heartbeat",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 				"Idempotency-Key": generateUuidV7(),
 			},
 			payload: {

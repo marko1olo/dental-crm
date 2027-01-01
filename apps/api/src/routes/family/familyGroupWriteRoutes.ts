@@ -355,7 +355,7 @@ export async function executeCreateFamilyGroup(params: {
 				tx,
 				organizationId,
 				data.headPatientId,
-				uniqueMemberIds.map((memberId) => ({ memberId, canSpend: true })),
+				uniqueMemberIds.map((memberId) => ({ memberId, canSpend: false })),
 			);
 		}
 	}
@@ -613,14 +613,50 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 							.filter((memberId) => memberId !== effectiveHeadId),
 						...newMemberIds,
 					]),
-				);
+				).sort((a, b) => a.localeCompare(b));
 				if (allAuthMemberIds.length > 0) {
-					await batchEnsureFamilyMemberSpendAuthorizations(
-						tx,
-						organizationId,
-						effectiveHeadId,
-						allAuthMemberIds.map((memberId) => ({ memberId, canSpend: true })),
+					// Preserve explicit canSpendFamilyWallet flags on existing links;
+					// only insert missing links with default canSpendFamilyWallet = false.
+					const existingLinkMemberIds = new Set<string>();
+					for (const chunkIds of chunkBatchRows(allAuthMemberIds)) {
+						const existingRows = await tx
+							.select({
+								patientId: patientRelationships.patientId,
+								relatedPatientId: patientRelationships.relatedPatientId,
+							})
+							.from(patientRelationships)
+							.where(
+								and(
+									eq(patientRelationships.organizationId, organizationId),
+									or(
+										and(
+											eq(patientRelationships.patientId, effectiveHeadId),
+											inArray(patientRelationships.relatedPatientId, chunkIds),
+										),
+										and(
+											inArray(patientRelationships.patientId, chunkIds),
+											eq(patientRelationships.relatedPatientId, effectiveHeadId),
+										),
+									),
+								),
+							);
+						for (const rel of existingRows) {
+							const otherId =
+								rel.patientId === effectiveHeadId ? rel.relatedPatientId : rel.patientId;
+							existingLinkMemberIds.add(otherId);
+						}
+					}
+					const missingMemberIds = allAuthMemberIds.filter(
+						(memberId) => !existingLinkMemberIds.has(memberId),
 					);
+					if (missingMemberIds.length > 0) {
+						await batchEnsureFamilyMemberSpendAuthorizations(
+							tx,
+							organizationId,
+							effectiveHeadId,
+							missingMemberIds.map((memberId) => ({ memberId, canSpend: false })),
+						);
+					}
 				}
 			}
 
@@ -813,16 +849,9 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 					})
 					.where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId)));
 
-				if (nextHeadId) {
-					await batchEnsureFamilyMemberSpendAuthorizations(
-						tx,
-						organizationId,
-						nextHeadId,
-						remainingMembers
-							.filter((rem) => rem.id !== nextHeadId)
-							.map((rem) => ({ memberId: rem.id, canSpend: true })),
-					);
-				}
+				// wallet != payer: do NOT auto-grant canSpendFamilyWallet=true to remaining members
+				// (minors or previously revoked members) when reassigning headPatientId to nextHeadId.
+				// Any existing explicit relationships for nextHeadId remain untouched; all others stay false.
 			}
 
 			onTenantTxCommit(() => {

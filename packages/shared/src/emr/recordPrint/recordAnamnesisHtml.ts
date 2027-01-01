@@ -25,7 +25,7 @@ export function renderAnamnesisSectionHtml(anamnesis: ClinicalAnamnesisData): st
       <td>${escapeHtml(anamnesis.concomitantSomaticDiseases)}</td>
     </tr>
     <tr>
-      <td><strong>Постоянный прием препаратов:</strong></td>
+      <td><strong>Постоянный приём препаратов:</strong></td>
       <td>${escapeHtml(anamnesis.currentSystemicMedications)}</td>
       <td><strong>Беременность / лактация:</strong></td>
       <td>${escapeHtml(anamnesis.pregnancyLactationStatus)}</td>

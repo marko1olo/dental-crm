@@ -143,7 +143,7 @@ export const onboardingV2ProfileInputSchema = z
 export const onboardingV2CompleteBodySchema = z
 	.object({
 		profile: onboardingV2ProfileInputSchema,
-		mode: z.enum(["solo_doctor", "small_clinic", "clinic"]).default("small_clinic"),
+		mode: z.enum(["solo_doctor", "one_chair", "small_clinic", "clinic"]).default("small_clinic"),
 		chairs: z.array(onboardingV2ChairInputSchema).max(50).default([]),
 		schedule: onboardingV2ScheduleInputSchema.optional(),
 		selectedServiceCodes: z.array(z.string().trim().min(1).max(64)).max(200).optional(),

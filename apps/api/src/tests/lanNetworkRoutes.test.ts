@@ -136,7 +136,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		assert.strictEqual("hostname" in json, false);
 	});
 
-	it("3. GET /api/network/lan-info: authenticated clinic PC receives signed token, URL and 6-digit PIN", async () => {
+	it("3. GET /api/network/lan-info: authenticated clinic PC receives LAN metadata without minting pairing tokens on GET", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/network/lan-info",
@@ -149,12 +149,11 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		const json = res.json();
 		assert.strictEqual(json.ok, true);
 		assert.strictEqual(json.requiresAuth, false);
-		assert.ok(typeof json.pairingToken === "string" && json.pairingToken.length > 20);
-		assert.ok(typeof json.pairingUrl === "string" && json.pairingUrl.includes("pair="));
-		assert.ok(json.pairingUrl.startsWith("https://"), `pairingUrl must use HTTPS, got: ${json.pairingUrl}`);
-		assert.ok(/^\d{6}$/.test(json.pairingPin), `PIN must be 6 digits, got: ${json.pairingPin}`);
-		assert.strictEqual(json.pairingRole, "doctor");
-		assert.strictEqual(getActivePairingNoncesCount(), 1);
+		assert.strictEqual(json.pairingToken, null, "GET /lan-info MUST NOT mint pairingToken");
+		assert.strictEqual(json.pairingUrl, null, "GET /lan-info MUST NOT mint pairingUrl");
+		assert.strictEqual(json.pairingPin, null, "GET /lan-info MUST NOT mint pairingPin");
+		assert.strictEqual(json.pairingRole, null);
+		assert.strictEqual(getActivePairingNoncesCount(), 0);
 	});
 
 	it("4. POST /api/network/pair/generate: rejects unauthenticated requests with 401", async () => {

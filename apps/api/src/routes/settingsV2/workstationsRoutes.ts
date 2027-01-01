@@ -6,6 +6,7 @@ import {
 } from "../../core/routeFactories.js";
 import {
 	listWorkstationProfiles,
+	SettingsEngineValidationError,
 	upsertWorkstationHeartbeat,
 } from "../../services/settings/clinicSettingsEngine.js";
 
@@ -70,6 +71,16 @@ export function registerWorkstationsRoutes(app: FastifyInstance): void {
 		},
 		idempotency: "optional_header",
 		bodySchema: workstationHeartbeatBodySchema,
+		onHandlerError: async (err, reply) => {
+			if (err instanceof SettingsEngineValidationError) {
+				await reply.code(err.statusCode).send({
+					error: err.statusCode === 403 ? "Forbidden" : "SettingsValidationError",
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ tx, organizationId, body }) => {
 			const workstation = await upsertWorkstationHeartbeat({
 				organizationId,

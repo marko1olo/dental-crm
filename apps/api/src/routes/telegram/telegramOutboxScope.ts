@@ -112,13 +112,6 @@ export async function resolveAllTelegramOutboxRuntimes(): Promise<
 		}
 	}
 
-	// 3. Fallback к дефолтной конфигурации (для изоляции тестов)
-	if (runtimes.length === 0) {
-		const defaultResult = resolveTelegramOutboxRuntimeScopeFromQuery({});
-		if (defaultResult.ok) {
-			runtimes.push(defaultResult.runtime);
-		}
-	}
-
+	// Return strictly discovered active bots (no test-only default env fallback in production).
 	return runtimes;
 }

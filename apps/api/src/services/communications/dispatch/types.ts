@@ -173,7 +173,8 @@ export type RowOutcome =
 	| "failed"
 	| "suppressed"
 	| "not_configured"
-	| "deferred";
+	| "deferred"
+	| "lost_lock";
 
 export type ProcessRowContext = {
 	readonly credentials: ChannelCredentialSet;

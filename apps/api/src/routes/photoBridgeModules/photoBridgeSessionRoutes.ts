@@ -105,7 +105,13 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 						const [row] = await tx
 							.select({ id: visits.id })
 							.from(visits)
-							.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+							.where(
+								and(
+									eq(visits.id, visitId),
+									eq(visits.organizationId, orgId),
+									eq(visits.patientId, patientId),
+								),
+							)
 							.limit(1);
 						return row ?? null;
 					});

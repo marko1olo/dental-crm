@@ -45,10 +45,16 @@ import {
 	users,
 } from "../../db/schema.js";
 import { hashCredential } from "../../utils/cryptoHelper.js";
+import { hashInviteToken } from "../auth/invitationManagementRoutes.js";
 import {
 	ensureTrainingSandboxInTx,
 	purgeTrainingSandboxInTx,
 } from "./trainingSandboxService.js";
+import { z } from "zod";
+
+const onboardingV2CompleteBodyWithOneChairSchema = onboardingV2CompleteBodySchema.extend({
+	mode: z.enum(["solo_doctor", "one_chair", "small_clinic", "clinic"]).default("small_clinic"),
+});
 
 function toFlagsRecord(value: unknown): Record<string, unknown> {
 	if (typeof value === "object" && value !== null && !Array.isArray(value)) {
@@ -199,7 +205,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 		authOptions: V2_AUTH,
 		idempotencySelfManaged: true,
 		handler: async ({ organizationId, principal, request, reply }) => {
-			const parsed = onboardingV2CompleteBodySchema.safeParse(request.body ?? {});
+			const parsed = onboardingV2CompleteBodyWithOneChairSchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -242,23 +248,47 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 			const resolvedMode =
 				body.mode === "solo_doctor"
 					? "solo_doctor"
-					: body.mode === "clinic" && body.chairs.length > 4
-						? "network_clinic"
-						: "small_clinic";
+					: body.mode === "one_chair"
+						? "one_chair"
+						: body.mode === "clinic" && body.chairs.length > 4
+							? "network_clinic"
+							: "small_clinic";
 			const isSolo = resolvedMode === "solo_doctor";
 
 			const existingFlags = toFlagsRecord(org?.workspaceFeatureFlags);
+			const isAlreadyOnboarded = existingFlags.onboardingCompleted === true;
 			const updatedFlags: Record<string, unknown> = {
 				...existingFlags,
 				onboardingCompleted: true,
 				workspacePreset: resolvedMode,
-				hasMultipleChairs: body.chairs.length > 1,
-				hasAssistants: !isSolo,
-				hasDentalLab: !isSolo,
-				hasPayrollModule: !isSolo,
-				hasMarketingModule: !isSolo,
-				hasAnalyticsModule: !isSolo,
-				hasInventoryModule: true,
+				hasMultipleChairs:
+					isAlreadyOnboarded && typeof existingFlags.hasMultipleChairs === "boolean"
+						? existingFlags.hasMultipleChairs
+						: body.chairs.length > 1,
+				hasAssistants:
+					isAlreadyOnboarded && typeof existingFlags.hasAssistants === "boolean"
+						? existingFlags.hasAssistants
+						: !isSolo,
+				hasDentalLab:
+					isAlreadyOnboarded && typeof existingFlags.hasDentalLab === "boolean"
+						? existingFlags.hasDentalLab
+						: !isSolo,
+				hasPayrollModule:
+					isAlreadyOnboarded && typeof existingFlags.hasPayrollModule === "boolean"
+						? existingFlags.hasPayrollModule
+						: !isSolo,
+				hasMarketingModule:
+					isAlreadyOnboarded && typeof existingFlags.hasMarketingModule === "boolean"
+						? existingFlags.hasMarketingModule
+						: !isSolo,
+				hasAnalyticsModule:
+					isAlreadyOnboarded && typeof existingFlags.hasAnalyticsModule === "boolean"
+						? existingFlags.hasAnalyticsModule
+						: !isSolo,
+				hasInventoryModule:
+					isAlreadyOnboarded && typeof existingFlags.hasInventoryModule === "boolean"
+						? existingFlags.hasInventoryModule
+						: true,
 			};
 
 			await tx
@@ -372,6 +402,12 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 			}
 
 			let staffCreatedCount = 0;
+			const pendingInvites: Array<{
+				email: string;
+				role: string;
+				inviteLink: string;
+				expiresAt: string;
+			}> = [];
 			if (body.staff.length > 0) {
 				const existingStaff = await tx
 					.select({ id: users.id, fullName: users.fullName, email: users.email })
@@ -404,13 +440,20 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					staffByName.add(normName);
 					if (normEmail) {
 						staffByEmail.add(normEmail);
+						const rawInviteToken = randomUUID();
 						await tx.insert(userInvitations).values({
 							organizationId,
 							email: normEmail,
 							role: member.role,
-							inviteToken: randomUUID(),
+							inviteToken: hashInviteToken(rawInviteToken),
 							expiresAt: inviteExpiry,
 							status: "pending",
+						});
+						pendingInvites.push({
+							email: normEmail,
+							role: member.role,
+							inviteLink: `/#/auth/accept-invite?token=${rawInviteToken}`,
+							expiresAt: inviteExpiry.toISOString(),
 						});
 					}
 					staffCreatedCount++;
@@ -456,6 +499,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				chairsCount: provisionedChairs.length,
 				servicesCreatedCount,
 				staffCreatedCount,
+				...(pendingInvites.length > 0 ? { pendingInvites } : {}),
 				onboardingCompleted: true,
 			};
 				},

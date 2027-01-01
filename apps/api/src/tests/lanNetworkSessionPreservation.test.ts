@@ -16,6 +16,7 @@ import {
 	STAFF_TOKEN_HEADER,
 	invalidateStaffSessionCache,
 } from "../security/identity.js";
+import { issueStaffSession, revokeStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -23,7 +24,7 @@ import {
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
 
-const NS = "lanNetworkSessionPreservation";
+const NS = `lanNetworkSessionPreservation_${crypto.randomUUID().slice(0, 8)}`;
 const ORG_A = fixtureUuid(NS, 1);
 const DOCTOR_ACTIVE = fixtureUuid(NS, 2);
 const DOCTOR_NO_SESSION = fixtureUuid(NS, 3);
@@ -220,6 +221,42 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 			},
 		});
 		assert.equal(tabletCheck.statusCode, 200, "Paired tablet staffToken must pass verifyActiveStaffSession");
+		const tabletSessionId = readStringField(readJsonRecord(tabletCheck.body), "sessionId");
+		assert.notEqual(
+			tabletSessionId,
+			desktopSessionId,
+			"Paired tablet MUST receive its own fresh sessionId instead of sharing desktop currentSessionId",
+		);
+
+		// Revoking the tablet session must revoke ONLY the tablet (desktop keeps working)
+		await revokeStaffSession({
+			organizationId: ORG_A,
+			userId: DOCTOR_ACTIVE,
+			sessionId: tabletSessionId,
+			token: pairedStaffToken,
+			reason: "tablet_logout",
+		});
+
+		const revokedTablet = await app.inject({
+			method: "GET",
+			url: "/test/session-check",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: pairedClinicToken,
+				[STAFF_TOKEN_HEADER]: pairedStaffToken,
+			},
+		});
+		assert.equal(revokedTablet.statusCode, 401);
+		assert.equal(readStringField(readJsonRecord(revokedTablet.body), "error"), "invalid_session");
+
+		const stillActiveDesktop = await app.inject({
+			method: "GET",
+			url: "/test/session-check",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: desktopStaffToken,
+			},
+		});
+		assert.equal(stillActiveDesktop.statusCode, 200, "Desktop session must stay active after tablet logout");
 
 		await withFixtureTenant(ORG_A, (tx) =>
 			tx
@@ -239,17 +276,6 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 		});
 		assert.equal(revokedDesktop.statusCode, 401);
 		assert.equal(readStringField(readJsonRecord(revokedDesktop.body), "error"), "invalid_session");
-
-		const revokedTablet = await app.inject({
-			method: "GET",
-			url: "/test/session-check",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: pairedClinicToken,
-				[STAFF_TOKEN_HEADER]: pairedStaffToken,
-			},
-		});
-		assert.equal(revokedTablet.statusCode, 401);
-		assert.equal(readStringField(readJsonRecord(revokedTablet.body), "error"), "invalid_session");
 	});
 
 	it("2. POST /api/network/pair/verify initializes currentSessionId when user has none and invalidates stale null cache", async () => {
@@ -332,27 +358,16 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 	});
 
 	it("4. POST /api/network/pair/generate denies staffUserId spoofing by clinicToken-only or doctor callers (403)", async () => {
-		// Create a live doctor session (Test #1 revoked DOCTOR_ACTIVE)
-		const doctorNoSessionUser = await withFixtureTenant(ORG_A, async (tx) => {
-			const [row] = await tx
-				.select({ currentSessionId: users.currentSessionId })
-				.from(users)
-				.where(and(eq(users.id, DOCTOR_NO_SESSION), eq(users.organizationId, ORG_A)))
-				.limit(1);
-			return row;
-		});
-		assert.ok(doctorNoSessionUser?.currentSessionId);
-		const activeDoctorToken = signToken(
-			{
-				organizationId: ORG_A,
-				userId: DOCTOR_NO_SESSION,
+		// Create a live doctor session (Test #1 revoked DOCTOR_ACTIVE; Test #2 issued an isolated staff_sessions row)
+		const issuedDoctor = await issueStaffSession({
+			organizationId: ORG_A,
+			user: {
+				id: DOCTOR_NO_SESSION,
 				fullName: "Доктор Новый Н.Н.",
 				role: "doctor",
-				sessionId: doctorNoSessionUser.currentSessionId,
 			},
-			authTokenSecret(),
-			3600,
-		);
+		});
+		const activeDoctorToken = issuedDoctor.staffToken;
 
 		const clinicOnlyRes = await app.inject({
 			method: "POST",

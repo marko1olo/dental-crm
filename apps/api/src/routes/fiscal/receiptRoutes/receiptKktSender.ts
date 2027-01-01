@@ -8,10 +8,10 @@
  * - Hardware offline buffering into fiscalReceiptQueue without blocking checkout
  */
 
+import { randomUUID } from "node:crypto";
 import {
 	buildFiscalReceiptPayloadSignature,
 	kopecksToNumericString,
-	kopecksToRub,
 	verifyFiscalCompositeIdempotencyKey,
 	type CreateFiscalReceiptPayloadOutput as CreateFiscalReceiptPayload,
 } from "@dental/shared";
@@ -20,6 +20,7 @@ import { and, eq, or, sql } from "drizzle-orm";
 import { fiscalReceiptQueue, payments } from "../../../db/schema.js";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { LanKktDriverService } from "../../../services/hardware/index.js";
+import { buildTransientOfflinePatch } from "../../../services/hardware/queueModules/fiscalQueueWorker.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { applyCashBoxFiscalReceipt } from "./receiptCashBoxLedger.js";
@@ -179,9 +180,11 @@ export async function bufferPendingFiscalReceipt(
 	data: CreateFiscalReceiptPayload,
 	compiled: Ffd12ReceiptPayload,
 ): Promise<typeof fiscalReceiptQueue.$inferSelect> {
+	const externalRequestId = randomUUID();
 	const payloadToStore: Record<string, unknown> = {
 		...compiled,
 		clientMutationId: data.clientMutationId ?? null,
+		externalRequestId,
 	};
 
 	const [queueRow] = await tx
@@ -190,6 +193,7 @@ export async function bufferPendingFiscalReceipt(
 			organizationId: orgId,
 			visitId: data.visitId || null,
 			clientMutationId: data.clientMutationId ?? null,
+			externalRequestId,
 			receiptType: data.operationType,
 			status: "pending_print",
 			payloadJson: payloadToStore,
@@ -229,7 +233,6 @@ export async function finalizeKktPrintAndBuffer(
 	let insertedPaymentNow = false;
 	if (data.clientMutationId && data.patientId) {
 		const totalKop = data.totalKopecks || 0;
-		const amountRub = kopecksToRub(totalKop);
 		const [existing] = await tx
 			.select({ id: payments.id })
 			.from(payments)
@@ -260,6 +263,20 @@ export async function finalizeKktPrintAndBuffer(
 			if (inserted) {
 				paymentId = inserted.id;
 				insertedPaymentNow = true;
+			} else {
+				const [raced] = await tx
+					.select({ id: payments.id })
+					.from(payments)
+					.where(
+						and(
+							eq(payments.organizationId, orgId),
+							eq(payments.clientMutationId, data.clientMutationId),
+						),
+					)
+					.limit(1);
+				if (raced) {
+					paymentId = raced.id;
+				}
 			}
 		} else {
 			paymentId = existing.id;
@@ -287,7 +304,7 @@ export async function finalizeKktPrintAndBuffer(
 		? printResult.errorMessage || "Касса не отвечает или закончилась чековая лента — чек поставлен в очередь"
 		: null;
 
-	const payloadToStore: Record<string, unknown> = {
+	const basePayloadToStore: Record<string, unknown> = {
 		...compiled,
 		clientMutationId: data.clientMutationId ?? null,
 		fnSerial: printResult.fnSerial,
@@ -298,14 +315,22 @@ export async function finalizeKktPrintAndBuffer(
 		receiptIssuedAt: printResult.receiptIssuedAt,
 	};
 
+	const offlinePatch = isOffline
+		? buildTransientOfflinePatch(basePayloadToStore, now)
+		: null;
+
+	const payloadToStore: Record<string, unknown> = offlinePatch
+		? offlinePatch.payloadJson
+		: { ...basePayloadToStore, offlineAttempts: 0, nextRetryAt: null };
+
 	const [queueRow] = await tx
 		.update(fiscalReceiptQueue)
 		.set({
 			paymentId: paymentId ?? undefined,
-			status: resolveFiscalQueueStatus(printResult.status),
+			status: offlinePatch ? offlinePatch.status : resolveFiscalQueueStatus(printResult.status),
 			payloadJson: payloadToStore,
 			lastError: effectiveLastError,
-			retryCount: isOffline ? 1 : 0,
+			retryCount: 0,
 			printedAt: isOffline ? null : now,
 			updatedAt: now,
 		})

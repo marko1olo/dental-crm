@@ -12,7 +12,10 @@ import {
 } from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
-import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
+import {
+	ensureAndLockDailySmsQuota,
+	getDailySmsQuota,
+} from "../../../db/uisSmsChatQuotasQuery.js";
 import {
 	appointments,
 	auditEvents,
@@ -652,15 +655,33 @@ export async function processRow(
 		Array.isArray(settings.channelFallback) &&
 		settings.channelFallback.length > 1
 	) {
-		const currentIdx = settings.channelFallback.indexOf(channel);
-		if (currentIdx >= 0 && currentIdx < settings.channelFallback.length - 1) {
+		const dedupedFallback: CommunicationChannelCode[] = [];
+		const seenFallback = new Set<string>();
+		for (const candidate of settings.channelFallback) {
+			if (!seenFallback.has(candidate)) {
+				seenFallback.add(candidate);
+				dedupedFallback.push(candidate);
+			}
+		}
+		const visitedChannels = new Set<string>([channel]);
+		const prevDetailRaw = (row.receiptDetail ?? "").trim();
+		// Parse strictly from anchored structured prefix so free-text provider errors
+		// like "max: 160 chars exceeded" or "email: bounce" never skip fallback channels.
+		const visitedPrefixMatch = /^\[visited:([a-z,]+)\]/.exec(prevDetailRaw);
+		if (visitedPrefixMatch?.[1]) {
+			for (const token of visitedPrefixMatch[1].split(",")) {
+				if (token) visitedChannels.add(token);
+			}
+		}
+		const currentIdx = dedupedFallback.indexOf(channel);
+		if (currentIdx >= 0 && currentIdx < dedupedFallback.length - 1) {
 			for (
 				let nextIdx = currentIdx + 1;
-				nextIdx < settings.channelFallback.length;
+				nextIdx < dedupedFallback.length;
 				nextIdx++
 			) {
-				const nextChannel = settings.channelFallback[nextIdx];
-				if (!nextChannel || !isMachineDeliverableChannel(nextChannel)) continue;
+				const nextChannel = dedupedFallback[nextIdx];
+				if (!nextChannel || visitedChannels.has(nextChannel) || !isMachineDeliverableChannel(nextChannel)) continue;
 				if (
 					credentials.rfMessengersOnly &&
 					(nextChannel === "whatsapp" || nextChannel === "telegram")
@@ -695,23 +716,36 @@ export async function processRow(
 							: row.body;
 					const fit = checkChannelFit(nextChannel, nextBody);
 					if (fit.ok) {
-						if (nextChannel === "sms" && context.smsQuotaRemaining !== undefined) {
-							context.smsQuotaRemaining = Math.max(0, context.smsQuotaRemaining - 1);
-						}
+						const strippedPrevDetail = prevDetailRaw
+							.replace(/^\[visited:[a-z,]*\]\s*/, "")
+							.trim();
 						const cascadeEntry = `${channel}: ${outcome.errorClass ?? "error"} (${outcome.errorMessage ?? "ошибка"}) -> ${nextChannel}`;
-						const prevDetail = row.receiptDetail?.trim() || "";
+						const visitedHeader = `[visited:${Array.from(visitedChannels).join(",")}]`;
 						const nextReceiptDetail = (
-							prevDetail ? `${prevDetail} | ${cascadeEntry}` : `Каскад: ${cascadeEntry}`
+							strippedPrevDetail
+								? `${visitedHeader} ${strippedPrevDetail} | ${cascadeEntry}`
+								: `${visitedHeader} Каскад: ${cascadeEntry}`
 						).slice(0, 1000);
-						await withTenantWriteCtx(row.organizationId, (tx) =>
-							tx
+						const cascaded = await withTenantWriteCtx(row.organizationId, async (tx) => {
+							if (nextChannel === "sms") {
+								const lockedQuota = await ensureAndLockDailySmsQuota(
+									row.organizationId,
+									tx,
+									now,
+								);
+								context.smsQuotaRemaining = lockedQuota.remaining;
+								if (lockedQuota.remaining <= 0) {
+									return "quota_exhausted" as const;
+								}
+							}
+							const updatedRows = await tx
 								.update(communicationOutbox)
 								.set({
 									channel: nextChannel,
 									recipientAddress: fallbackAddress,
 									body: nextBody,
 									status: "queued",
-									attempts: 0,
+									attempts: attempt,
 									lockedAt: null,
 									lockedBy: null,
 									nextAttemptAt: now,
@@ -724,9 +758,22 @@ export async function processRow(
 									and(
 										eq(communicationOutbox.organizationId, row.organizationId),
 										eq(communicationOutbox.id, row.id),
+										eq(communicationOutbox.status, "sending"),
+										...(row.lockedBy ? [eq(communicationOutbox.lockedBy, row.lockedBy)] : []),
 									),
-								),
-						);
+								)
+								.returning({ id: communicationOutbox.id });
+							return updatedRows.length > 0 ? ("updated" as const) : ("lost_lock" as const);
+						});
+						if (cascaded === "quota_exhausted") {
+							continue;
+						}
+						if (cascaded === "lost_lock") {
+							return "lost_lock";
+						}
+						if (cascaded === "updated" && nextChannel === "sms" && context.smsQuotaRemaining !== undefined) {
+							context.smsQuotaRemaining = Math.max(0, context.smsQuotaRemaining - 1);
+						}
 						return "retried";
 					}
 				}
@@ -969,6 +1016,12 @@ export async function dispatchForOrganization(input: {
 						break;
 					case "deferred":
 						report.deferred += 1;
+						break;
+					case "lost_lock":
+						logger.debug(
+							{ organizationId, outboxId: row.id },
+							"[dispatchForOrganization] Cascade update skipped because row lock was lost to another worker",
+						);
 						break;
 					default: {
 						const unhandled: never = outcome;

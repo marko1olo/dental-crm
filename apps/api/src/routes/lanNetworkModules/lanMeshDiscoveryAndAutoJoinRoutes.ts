@@ -28,7 +28,6 @@ import {
 	hasActivePairingNonceForOrg,
 	isPrivateOrLoopbackIp,
 	lanAdminWriteAuthOptions,
-	lanAuthOptions,
 	lanReadPermission,
 	lanWritePermission,
 	recordAutoJoinRouteFailure,
@@ -70,7 +69,7 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 		method: "POST",
 		path: "/api/network/lan-mesh/discover",
 		permission: lanWritePermission,
-		authOptions: lanAuthOptions,
+		authOptions: lanAdminWriteAuthOptions,
 		handler: async ({ organizationId, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });
@@ -267,7 +266,7 @@ export function registerLanMeshDiscoveryAndAutoJoinRoutes(app: FastifyInstance):
 
 			if (!joinResult.success) {
 				// Unified 6-digit PIN bridge: also accept an active single-use 6-digit PIN issued by
-				// GET /api/network/lan-info or POST /api/network/pair/generate for the same clinic.
+				// POST /api/network/pair/generate for the same clinic.
 				const matchingPairEntry =
 					joinResult.error === "INVALID_PIN"
 						? findActivePairingEntryByPin(parseRes.data.pin, orgId)

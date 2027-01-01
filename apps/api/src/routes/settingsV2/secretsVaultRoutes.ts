@@ -1,15 +1,19 @@
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
+import { onTenantTxCommit } from "../../db/rls.js";
+import { clinicEncryptedSecrets } from "../../db/schema.js";
 import {
 	deleteClinicSecret,
 	listClinicSecretMetadata,
 	rotateClinicVaultSecrets,
 	upsertClinicSecret,
 } from "../../services/settings/clinicSecretVaultService.js";
+import { invalidateTelephonyGatewayCache } from "../../services/telephony/gatewayModules/telephonyGatewayConfig.js";
 
 const listSecretsQuerySchema = z
 	.object({
@@ -123,6 +127,11 @@ export function registerSecretsVaultRoutes(app: FastifyInstance): void {
 				reason: body.reason,
 				tx,
 			});
+			if (body.providerGroup === "telephony") {
+				onTenantTxCommit(() => {
+					invalidateTelephonyGatewayCache(organizationId);
+				});
+			}
 
 			return { ok: true, secret: saved };
 		},
@@ -158,6 +167,16 @@ export function registerSecretsVaultRoutes(app: FastifyInstance): void {
 		idempotency: "exempt_idempotent_put_or_delete",
 		paramsSchema: secretIdParamsSchema,
 		handler: async ({ tx, principal, organizationId, params, reply }) => {
+			const [existingSecret] = await tx
+				.select({ providerGroup: clinicEncryptedSecrets.providerGroup })
+				.from(clinicEncryptedSecrets)
+				.where(
+					and(
+						eq(clinicEncryptedSecrets.id, params.id),
+						eq(clinicEncryptedSecrets.organizationId, organizationId),
+					),
+				)
+				.limit(1);
 			const deleted = await deleteClinicSecret({
 				organizationId,
 				secretId: params.id,
@@ -168,6 +187,11 @@ export function registerSecretsVaultRoutes(app: FastifyInstance): void {
 			if (!deleted) {
 				reply.code(404);
 				return { error: "NotFound", message: "Секрет не найден." };
+			}
+			if (existingSecret?.providerGroup === "telephony") {
+				onTenantTxCommit(() => {
+					invalidateTelephonyGatewayCache(organizationId);
+				});
 			}
 			return { ok: true };
 		},

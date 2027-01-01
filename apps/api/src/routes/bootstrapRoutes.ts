@@ -273,7 +273,7 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 					id: org.id,
 					name: activeClinic?.name || org.name,
 					legalName: org.name,
-					inn: org.inn ?? null,
+					inn: principal.authMode === "clinic_token" ? null : (org.inn ?? null),
 					clinicMode,
 					onboardingCompleted,
 					timezone: activeClinic?.timezone || DEFAULT_CLINIC_TIME_ZONE,

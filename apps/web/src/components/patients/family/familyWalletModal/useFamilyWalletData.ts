@@ -247,7 +247,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 									(r.patientId === patientId || r.relatedPatientId === patientId),
 							);
 							next[m.id] = rel ? rel.canSpendFamilyWallet === true : m.canSpendFromPool === true;
-						} else if (next[m.id] === undefined) {
+						} else {
 							next[m.id] = false;
 						}
 					}
@@ -498,14 +498,18 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			setLoading(true);
 			try {
 				await removeFamilyMemberApi(familyData.id, memberPatientId);
+				const anchorPatientId =
+					familyData.headPatientId && familyData.headPatientId !== memberPatientId
+						? familyData.headPatientId
+						: patientId;
 				const matchingRel = relationships.find(
 					(r) =>
 						(r.patientId === memberPatientId || r.relatedPatientId === memberPatientId) &&
-						(r.patientId === patientId || r.relatedPatientId === patientId),
+						(r.patientId === anchorPatientId || r.relatedPatientId === anchorPatientId),
 				);
 				if (matchingRel) {
 					try {
-						await deletePatientRelationshipApi(patientId, matchingRel.id);
+						await deletePatientRelationshipApi(anchorPatientId, matchingRel.id);
 					} catch (relErr) {
 						logger.warn("Failed to remove linked patient relationship after family removal", relErr);
 						showToast("Пациент исключён из группы, но связь не удалена — обновите страницу.", "warning", 5000);
@@ -530,7 +534,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				setLoading(false);
 			}
 		},
-		[familyData?.id, patientId, relationships, loadFamilyDetails, props],
+		[familyData?.id, familyData?.headPatientId, patientId, relationships, loadFamilyDetails, props],
 	);
 
 	const handleUpdateFamilyGroup = useCallback(

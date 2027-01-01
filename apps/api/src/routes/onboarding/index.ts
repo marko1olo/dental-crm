@@ -203,18 +203,40 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 
 			const isSolo = mode === "solo_doctor";
 			const existingFlags = toJsonFlagsRecord(currentOrg?.workspaceFeatureFlags);
+			const isAlreadyOnboarded = existingFlags.onboardingCompleted === true;
 
 			const updatedFlags = {
 				...existingFlags,
 				onboardingCompleted: true,
 				workspacePreset: mode,
-				hasMultipleChairs: (body.chairs?.length ?? 1) > 1,
-				hasAssistants: !isSolo,
-				hasDentalLab: !isSolo,
-				hasPayrollModule: !isSolo,
-				hasMarketingModule: !isSolo,
-				hasAnalyticsModule: !isSolo,
-				hasInventoryModule: true,
+				hasMultipleChairs:
+					isAlreadyOnboarded && typeof existingFlags.hasMultipleChairs === "boolean"
+						? existingFlags.hasMultipleChairs
+						: (body.chairs?.length ?? 1) > 1,
+				hasAssistants:
+					isAlreadyOnboarded && typeof existingFlags.hasAssistants === "boolean"
+						? existingFlags.hasAssistants
+						: !isSolo,
+				hasDentalLab:
+					isAlreadyOnboarded && typeof existingFlags.hasDentalLab === "boolean"
+						? existingFlags.hasDentalLab
+						: !isSolo,
+				hasPayrollModule:
+					isAlreadyOnboarded && typeof existingFlags.hasPayrollModule === "boolean"
+						? existingFlags.hasPayrollModule
+						: !isSolo,
+				hasMarketingModule:
+					isAlreadyOnboarded && typeof existingFlags.hasMarketingModule === "boolean"
+						? existingFlags.hasMarketingModule
+						: !isSolo,
+				hasAnalyticsModule:
+					isAlreadyOnboarded && typeof existingFlags.hasAnalyticsModule === "boolean"
+						? existingFlags.hasAnalyticsModule
+						: !isSolo,
+				hasInventoryModule:
+					isAlreadyOnboarded && typeof existingFlags.hasInventoryModule === "boolean"
+						? existingFlags.hasInventoryModule
+						: true,
 			};
 
 			await tx
@@ -228,14 +250,35 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				.where(eq(organizations.id, organizationId));
 
 			if (body.schedule) {
+				const existingSchedule = toJsonFlagsRecord(currentOrg?.clinicSchedule);
+				const existingStart =
+					typeof existingSchedule.workdayStart === "string" && hhmmRegex.test(existingSchedule.workdayStart)
+						? existingSchedule.workdayStart
+						: "09:00";
+				const existingEnd =
+					typeof existingSchedule.workdayEnd === "string" && hhmmRegex.test(existingSchedule.workdayEnd)
+						? existingSchedule.workdayEnd
+						: "18:00";
+				const existingWorkingDays =
+					Array.isArray(existingSchedule.workingDays) &&
+					existingSchedule.workingDays.length > 0 &&
+					existingSchedule.workingDays.every((d): d is number => typeof d === "number" && Number.isInteger(d) && d >= 0 && d <= 6)
+						? existingSchedule.workingDays
+						: [1, 2, 3, 4, 5];
+				const existingBuffer =
+					typeof existingSchedule.appointmentBufferMinutes === "number" &&
+					Number.isInteger(existingSchedule.appointmentBufferMinutes) &&
+					existingSchedule.appointmentBufferMinutes >= 0
+						? existingSchedule.appointmentBufferMinutes
+						: 5;
 				await updateClinicProfileInDb(
 					organizationId,
 					{
 						scheduleDefaults: {
-							workdayStart: body.schedule.workdayStart ?? "09:00",
-							workdayEnd: body.schedule.workdayEnd ?? "18:00",
-							workingDays: body.schedule.workingDays ?? [1, 2, 3, 4, 5],
-							appointmentBufferMinutes: body.schedule.appointmentBufferMinutes ?? 5,
+							workdayStart: body.schedule.workdayStart ?? existingStart,
+							workdayEnd: body.schedule.workdayEnd ?? existingEnd,
+							workingDays: body.schedule.workingDays ?? existingWorkingDays,
+							appointmentBufferMinutes: body.schedule.appointmentBufferMinutes ?? existingBuffer,
 						},
 						...(body.schedule.defaultVisitMinutes !== undefined
 							? { defaultVisitMinutes: body.schedule.defaultVisitMinutes }

@@ -92,11 +92,16 @@ describe("Omnichannel & Messengers Hardening Verification Suite", () => {
 	// =========================================================================
 	// 3. MULTI-TENANT OUTBOX RUNTIME DISCOVERY
 	// =========================================================================
-	it("resolveAllTelegramOutboxRuntimes returns at least fallback runtime and does not crash", async () => {
+	it("resolveAllTelegramOutboxRuntimes returns only active tenant-bound runtimes without implicit default-bot fallback", async () => {
 		const runtimes = await resolveAllTelegramOutboxRuntimes();
-		assert.ok(Array.isArray(runtimes));
-		assert.ok(runtimes.length >= 1, "Должен обнаружить хотя бы одну доступную конфигурацию рантайма");
-		assert.ok(runtimes[0]?.context);
+		assert.equal(Array.isArray(runtimes), true);
+		for (const rt of runtimes) {
+			assert.equal(typeof rt.runtimeScope.organizationId, "string");
+			assert.notEqual(rt.runtimeScope.organizationId, "");
+			assert.equal(typeof rt.runtimeScope.botConfigId, "string");
+			assert.notEqual(rt.runtimeScope.botConfigId, "");
+			assert.equal(rt.context.organizationId, rt.runtimeScope.organizationId);
+		}
 	});
 
 	// =========================================================================

@@ -4,6 +4,7 @@ import {
 	CANONICAL_LAN_HTTPS_PORT,
 } from "@dental/shared";
 import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { showToast } from "../../GlobalToast";
 import { logger } from "../../../utils/logger";
 import { type DeviceRole, type LanServerInfoResponse, generateLanPairingQr, isWindowsHotspotIp } from "../lanQrEngine";
@@ -101,9 +102,13 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 			if (!data) {
 				throw new Error("Некорректный ответ сервера о сетевых настройках");
 			}
-			setLanInfo(data); setRequiresAuth(Boolean(data.requiresAuth || !data.pairingToken));
-			setSelectedIp(data.primaryIp || "127.0.0.1"); setActivePairingToken(data.pairingToken || "");
-			setPairingPin(data.pairingPin || null); setTimeRemainingSeconds(data.pairingExpiresInSeconds || 900);
+			const hasStaffToken = Boolean(readDenteStaffToken());
+			setLanInfo(data);
+			setRequiresAuth(Boolean(data.requiresAuth || !hasStaffToken));
+			setSelectedIp(data.primaryIp || "127.0.0.1");
+			setActivePairingToken(data.pairingToken || "");
+			setPairingPin(data.pairingPin || null);
+			setTimeRemainingSeconds(data.pairingExpiresInSeconds || 900);
 			if (autoRes?.ok) {
 				const rawAj: unknown = await autoRes.json();
 				const aj = unwrapApiEnvelope(rawAj);
@@ -111,7 +116,25 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 					setAutoJoinPin(aj.status.currentPin);
 				}
 			}
-			if (r !== "doctor" && data.pairingToken) {
+			if (!data.requiresAuth && hasStaffToken && !data.pairingToken) {
+				const pr = await generateLanPairingTokenResponse(r, data.primaryIp);
+				if (pr.ok) {
+					const rawPd: unknown = await pr.json();
+					const pd = unwrapApiEnvelope(rawPd);
+					if (isPlainRecord(pd)) {
+						if (typeof pd.pairingToken === "string") setActivePairingToken(pd.pairingToken);
+						setPairingPin(typeof pd.pairingPin === "string" ? pd.pairingPin : null);
+						if (typeof pd.pairingExpiresInSeconds === "number" && Number.isFinite(pd.pairingExpiresInSeconds)) {
+							setTimeRemainingSeconds(pd.pairingExpiresInSeconds);
+						}
+					}
+					setRequiresAuth(false);
+				} else if (pr.status === 401 || pr.status === 403) {
+					setRequiresAuth(true);
+				} else {
+					logger.warn("[useLanConnection] Failed to generate pairing token via POST", { status: pr.status });
+				}
+			} else if (r !== "doctor" && data.pairingToken) {
 				const pr = await generateLanPairingTokenResponse(r, data.primaryIp);
 				if (pr.ok) {
 					const rawPd: unknown = await pr.json();

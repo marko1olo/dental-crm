@@ -191,10 +191,29 @@ export async function handleFiscalReceipt(
 	}
 
 	// Phase 2: Network I/O OUTSIDE of database transaction (Outbox Pattern)
-	const printResult = await LanKktDriverService.printFiscalReceipt(
-		compiled,
-		preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
-	);
+	let printResult: Awaited<ReturnType<typeof LanKktDriverService.printFiscalReceipt>>;
+	try {
+		printResult = await LanKktDriverService.printFiscalReceipt(compiled, {
+			...(preflight.timeZone ? { timeZone: preflight.timeZone } : {}),
+			...(preflight.queueRow.externalRequestId
+				? { externalRequestId: preflight.queueRow.externalRequestId }
+				: {}),
+		});
+	} catch (err: unknown) {
+		const printErrorMsg =
+			err instanceof Error ? err.message : "Ошибка обращения к ККТ";
+		request.log.warn(
+			{ err: printErrorMsg, queueId: preflight.queueRow.id },
+			"Phase 2 KKT print threw; buffering receipt in hardware_offline",
+		);
+		printResult = {
+			success: false,
+			status: "hardware_offline",
+			receiptIssuedAt: new Date().toISOString(),
+			errorCode: "PRINT_EXCEPTION",
+			errorMessage: printErrorMsg,
+		};
+	}
 
 	// Phase 3: Fast Transaction (Finalize Queue Item + Cashbox Ledger)
 	const finalResult = await withTenantWriteCtx(orgId, async (tx) => {

@@ -236,7 +236,7 @@ export async function registerWarmLanStandbyRoutes(app: FastifyInstance): Promis
 				const authCtx = await authenticateStandbyMutation({
 					request,
 					reply,
-					staffAuthOptions: lanAuthOptions,
+					staffAuthOptions: lanAdminWriteAuthOptions,
 				});
 				if (!authCtx) return reply;
 

@@ -197,7 +197,11 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 
 			assert.ok(storedQueue);
 			assert.equal(storedQueue.status, "hardware_offline");
-			assert.equal(storedQueue.retryCount, 1);
+			// Primary offline enqueue keeps retryCount=0 (worker hasn't retried yet); offlineAttempts=1 tracks initial offline bounce.
+			assert.equal(storedQueue.retryCount, 0);
+			const storedPayload = storedQueue.payloadJson as Record<string, unknown>;
+			assert.equal(storedPayload.offlineAttempts, 1);
+			assert.equal(typeof storedPayload.nextRetryAt, "string");
 			assert.match(
 				storedQueue.lastError || "",
 				/offline|лента|недоступна|timed out|unreachable/i,

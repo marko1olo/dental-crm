@@ -20,6 +20,7 @@ import {
 } from "@dental/shared";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
+	chairs,
 	clinics,
 	clinicSettingsV2,
 	organizations,
@@ -303,9 +304,11 @@ export interface SettingsBatchUpdateItem {
 }
 
 export class SettingsEngineValidationError extends Error {
-	constructor(message: string) {
+	readonly statusCode: number;
+	constructor(message: string, statusCode = 400) {
 		super(message);
 		this.name = "SettingsEngineValidationError";
+		this.statusCode = statusCode;
 	}
 }
 
@@ -832,6 +835,48 @@ export async function upsertWorkstationHeartbeat(input: {
 }) {
 	const now = new Date();
 	const run = async (tx: TenantDb) => {
+		if (input.clinicId) {
+			const [ownedClinic] = await tx
+				.select({ id: clinics.id })
+				.from(clinics)
+				.where(
+					and(
+						eq(clinics.id, input.clinicId),
+						eq(clinics.organizationId, input.organizationId),
+					),
+				)
+				.limit(1);
+			if (!ownedClinic) {
+				throw new SettingsEngineValidationError(
+					"Указанный филиал не принадлежит текущей организации.",
+					403,
+				);
+			}
+		}
+		if (input.chairId) {
+			const [ownedChair] = await tx
+				.select({ id: chairs.id, clinicId: chairs.clinicId })
+				.from(chairs)
+				.where(
+					and(
+						eq(chairs.id, input.chairId),
+						eq(chairs.organizationId, input.organizationId),
+					),
+				)
+				.limit(1);
+			if (!ownedChair) {
+				throw new SettingsEngineValidationError(
+					"Указанный кабинет (кресло) не принадлежит текущей организации.",
+					403,
+				);
+			}
+			if (input.clinicId && ownedChair.clinicId !== input.clinicId) {
+				throw new SettingsEngineValidationError(
+					"Указанный кабинет (кресло) относится к другому филиалу.",
+					400,
+				);
+			}
+		}
 		const [saved] = await tx
 			.insert(workstationProfiles)
 			.values({
