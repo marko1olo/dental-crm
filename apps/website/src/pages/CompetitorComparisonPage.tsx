@@ -202,7 +202,7 @@ export const CompetitorComparisonPage: React.FC<{
 						<a
 							key={item.slug}
 							href={item.routePath}
-							className="dente-btn-secondary !h-auto py-2 md:!h-9 md:!py-0 text-xs"
+							className="dente-btn-secondary dente-btn-chip text-xs"
 						>
 							{item.shortLabel}
 						</a>

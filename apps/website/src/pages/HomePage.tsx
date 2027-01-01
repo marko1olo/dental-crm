@@ -469,7 +469,7 @@ export const HomePage: React.FC = () => {
 								<a
 									key={cmp.slug}
 									href={cmp.routePath}
-									className="dente-btn-secondary !h-auto py-2 md:!h-9 md:!py-0 text-xs"
+									className="dente-btn-secondary dente-btn-chip text-xs"
 								>
 									{cmp.shortLabel}
 								</a>
@@ -592,7 +592,7 @@ export const HomePage: React.FC = () => {
 									<a
 										key={r.slug}
 										href={`/suitable/${r.slug}`}
-										className="dente-btn-secondary !whitespace-normal !h-auto py-2 md:!h-9 md:!py-0 text-xs text-left"
+										className="dente-btn-secondary dente-btn-chip dente-btn-wrap text-xs text-left"
 									>
 										{r.roleLabel}
 									</a>
@@ -606,7 +606,7 @@ export const HomePage: React.FC = () => {
 									<a
 										key={f.slug}
 										href={`/features/${f.slug}`}
-										className="dente-btn-secondary !whitespace-normal !h-auto py-2 md:!h-9 md:!py-0 text-xs text-left"
+										className="dente-btn-secondary dente-btn-chip dente-btn-wrap text-xs text-left"
 									>
 										{f.title}
 									</a>

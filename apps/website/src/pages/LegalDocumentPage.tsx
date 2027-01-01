@@ -28,8 +28,8 @@ export const LegalDocumentPage: React.FC<{ readonly doc: LegalDocumentDef }> = (
 						aria-current={isCurrent ? "page" : undefined}
 						className={
 							isCurrent
-								? "dente-btn-primary md:!h-9 text-xs"
-								: "dente-btn-secondary md:!h-9 text-xs"
+								? "dente-btn-primary dente-btn-md text-xs"
+								: "dente-btn-secondary dente-btn-md text-xs"
 						}
 					>
 						{item.navLabel}

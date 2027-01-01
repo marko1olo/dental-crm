@@ -33,6 +33,7 @@ import { LossFlowSankeySvg, buildLossFlowSankeyLayout } from "../components/Loss
 import { TrustZonesDiagram } from "../components/TrustZonesDiagram";
 import { CompetitorTcoIsland } from "../islands/CompetitorTcoIsland";
 import { LOSS_CALCULATOR_PRESETS, LossCalculatorIsland } from "../islands/LossCalculatorIsland";
+import { PartnerCabinetIsland } from "../islands/PartnerCabinetIsland";
 import {
 	PaidCheckoutFormSchema,
 	SelfServiceCheckoutIsland,
@@ -44,7 +45,7 @@ import {
 import { VOICE_DIARY_SCENARIOS, VoiceDiaryDemoIsland } from "../islands/VoiceDiaryDemoIsland";
 import { WheelerHeroIsland, computeHeroPlanTotals } from "../islands/WheelerHeroIsland";
 import { WhiteLabelPhonePreviewIsland, buildShortClinicName } from "../islands/WhiteLabelPhonePreviewIsland";
-import { BaseLayout } from "../layouts/BaseLayout";
+import { BaseLayout, resolveSiteCopyrightYear } from "../layouts/BaseLayout";
 import { auditWebsiteBuiltCss, scanWebsiteHtmlForCspViolations } from "../shell/cspAudit";
 import {
 	buildCheckoutPayloadSignature,
@@ -2090,5 +2091,94 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		};
 		vm.runInNewContext(shellCode, dlSandbox, { filename: "siteShell.js" });
 		assert.equal(downloadHref, "/download?utm_source=direct&ab_variant=a");
+	});
+
+	it("22. Batch477: dynamic Moscow copyright year, honest RF ecosystem copy (no closed-spec Shtrih-M / overpromises), and clean @layer button modifiers", () => {
+		// 1. Year-boundary rollover in Europe/Moscow (UTC+3): 20:59:59Z is still 2026, 21:00:00Z is already 2027
+		assert.equal(resolveSiteCopyrightYear(new Date("2026-12-31T20:59:59.000Z")), 2026);
+		assert.equal(resolveSiteCopyrightYear(new Date("2026-12-31T21:00:00.000Z")), 2027);
+
+		const footer2027 = renderToStaticMarkup(
+			<BaseLayout
+				title="DENTE"
+				description="Desc"
+				canonicalPath="/"
+				cssHref="/assets/style.css"
+				shellJsHref="/assets/site-shell-test.js"
+				currentPath="/"
+				copyrightYear={2027}
+			>
+				<HomePage />
+			</BaseLayout>,
+		);
+		const footerText = extractVisibleText(footer2027);
+		assert.ok(footerText.includes("© 2027 DENTE CRM."), "Футер должен выводить динамический год копирайта");
+		assert.equal(footerText.includes("© 2026 DENTE CRM."), false);
+
+		// 2. Closed-spec Shtrih-M, "из коробки", "акт сверки без расхождений", "одной кнопкой", and "базовые коннекторы" removed
+		//    and zero Tailwind !important button hacks across rendered components/islands.
+		const renderedPagesHtml = renderToStaticMarkup(
+			<div>
+				<HomePage />
+				<TariffsPage />
+				<PartnerCabinetIsland />
+				<SelfServiceCheckoutIsland initialTariff="clinic_pro" />
+				<WheelerHeroIsland initialScenario="norma" />
+				{COMPETITOR_COMPARISONS.map((spec) => (
+					<CompetitorComparisonPage key={spec.slug} spec={spec} />
+				))}
+				{LEGAL_DOCUMENTS.map((doc) => (
+					<LegalDocumentPage key={doc.slug} doc={doc} />
+				))}
+				{FEATURE_PAGES.map((f) => (
+					<FeatureView key={f.slug} feature={f} />
+				))}
+			</div>,
+		);
+		const siteCheckVisible = extractVisibleText(renderedPagesHtml);
+		for (const forbidden of [
+			/Штрих-М/i,
+			/из\s+коробки/i,
+			/акт\s+сверки\s+без\s+расхождений/i,
+			/одной\s+кнопкой/i,
+			/базовые\s+коннекторы/i,
+		]) {
+			assert.equal(
+				forbidden.test(siteCheckVisible),
+				false,
+				`Запрещённое обещание или штамп ${forbidden} в @dental/website`,
+			);
+		}
+		assert.ok(siteCheckVisible.includes("облачные кассы"));
+		assert.ok(siteCheckVisible.includes("отчёт о расхождениях"));
+
+		// Verify clean @layer component modifiers replaced every Tailwind !important utility hack in rendered markup
+		assert.equal(
+			/class="[^"]*(?:md:!h-|!h-auto|!whitespace-normal|!grid\b|sm:!inline-flex|md:!min-h-|md:!py-)/.test(
+				renderedPagesHtml,
+			),
+			false,
+			"В разметке @dental/website не должно оставаться Tailwind !important костылей",
+		);
+		for (const cls of [
+			"dente-btn-sm",
+			"dente-btn-md",
+			"dente-btn-chip",
+			"dente-btn-wrap",
+			"dente-segmented-btn-compact",
+			"dente-segmented-grid-mobile",
+		]) {
+			assert.ok(renderedPagesHtml.includes(cls), `В отрендеренных компонентах отсутствует ${cls}`);
+		}
+
+		// Verify auditWebsiteBuiltCss enforces button modifiers (positive & negative)
+		const fullCssSample =
+			"section{scroll-margin-top:84px}:root{--accent-text:#0f766e}.dente-btn-xs{}.dente-btn-sm{}.dente-btn-md{}.dente-btn-chip{}.dente-btn-wrap{}.dente-segmented-btn-compact{}.dente-segmented-grid-mobile{}";
+		assert.equal(auditWebsiteBuiltCss(fullCssSample).hasButtonModifiers, true);
+		const missingChipAudit = auditWebsiteBuiltCss(
+			fullCssSample.replace(".dente-btn-chip{}", ".dente-btn-chip-removed{}"),
+		);
+		assert.equal(missingChipAudit.hasButtonModifiers, false);
+		assert.deepEqual(missingChipAudit.missingButtonModifiers, [".dente-btn-chip"]);
 	});
 });

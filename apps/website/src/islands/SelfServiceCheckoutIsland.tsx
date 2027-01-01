@@ -490,7 +490,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 
 				<div className="flex flex-col gap-2">
 					<span className="text-sm font-medium text-[var(--ink-2)]">1. Выберите тариф</span>
-					<div className="dente-segmented w-full !grid grid-cols-2 sm:!inline-flex" role="group" aria-label="Выбор тарифа">
+					<div className="dente-segmented dente-segmented-grid-mobile w-full" role="group" aria-label="Выбор тарифа">
 						{TARIFF_PLANS.map((plan) => (
 							<button
 								key={plan.code}
@@ -907,7 +907,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									type="button"
 									onClick={() => void executeCheckout()}
 									disabled={isSubmitting}
-									className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
+									className="dente-btn-secondary dente-btn-sm px-3 text-xs w-fit"
 								>
 									Повторить
 								</button>
@@ -941,7 +941,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									<a
 										href={confirmed.safePaymentUrl}
 										rel="noopener noreferrer"
-										className="dente-btn-secondary md:!h-9 text-xs w-fit"
+										className="dente-btn-secondary dente-btn-md text-xs w-fit"
 									>
 										Перейти к оплате
 									</a>
@@ -984,7 +984,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										type="button"
 										onClick={handleClearSavedOrder}
 										data-testid="checkout-clear-saved-btn"
-										className="dente-btn-ghost md:!h-7 px-2 text-[11px]"
+										className="dente-btn-ghost dente-btn-xs px-2 text-[11px]"
 									>
 										Убрать
 									</button>
@@ -1011,7 +1011,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 											<a
 												href={orderStatusState.safePaymentUrl}
 												rel="noopener noreferrer"
-												className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
+												className="dente-btn-secondary dente-btn-sm px-3 text-xs w-fit"
 											>
 												Перейти к оплате
 											</a>
@@ -1034,7 +1034,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									onClick={() => void handleCheckOrderStatus()}
 									disabled={orderStatusState.kind === "loading"}
 									data-testid="checkout-check-status-btn"
-									className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
+									className="dente-btn-secondary dente-btn-sm px-3 text-xs w-fit"
 								>
 									{orderStatusState.kind === "loading"
 										? "Проверяем статус"

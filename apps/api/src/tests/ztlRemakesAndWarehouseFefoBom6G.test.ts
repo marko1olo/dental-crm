@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
+import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
 	clinics,
@@ -89,14 +90,8 @@ function bearerHeaders(token: string, idempotencyKey?: string): Record<string, s
 	};
 }
 
-function currentMonthYmUtc(): string {
-	return new Intl.DateTimeFormat("en-CA", {
-		timeZone: "UTC",
-		year: "numeric",
-		month: "2-digit",
-	})
-		.format(new Date())
-		.slice(0, 7);
+function clinicMonthYm(timeZone: string, now: Date = new Date()): string {
+	return getClinicTodayYmd(timeZone, now).slice(0, 7);
 }
 
 describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BOM/Soft Negative Stock (6G PG18)", { concurrency: 1 }, () => {
@@ -577,7 +572,7 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 		// Total gross = 8_000_000 + 1_500_000 + 0 + 2_000_000 + 2_000_000 = 13_500_000 kop
 		// Total deduction = 2_000_000 kop (1 defective crown only)
 		// Total net payable = 11_500_000 kop
-		const periodYm = currentMonthYmUtc();
+		const periodYm = clinicMonthYm("Asia/Vladivostok");
 		const settlementRace = await Promise.allSettled([
 			withTenantWriteCtx(ORG_A, (tx) =>
 				generateLabSettlementAct(tx, ORG_A, OWNER_A, {
@@ -1153,5 +1148,72 @@ describe("Wave 08X Zones #11 & #12: ZTL Warranty Remakes/FSM + Warehouse FEFO/BO
 			assert.equal(Number(item!.stockQuantity), 47, "Item stock must cleanly net to +47 (no phantom negative debt)");
 			assert.equal(Number(item!.currentQty), 47);
 		});
+	});
+
+	test("B4. Settlement periodYm respects clinicTimezone rollover across Europe/Moscow, Europe/Samara, and Asia/Vladivostok", async () => {
+		// 2026-12-31T14:30:00Z = 17:30 Moscow (2026-12), 18:30 Samara (2026-12), 00:30+1 Vladivostok (2027-01)
+		const vladivostokNewYear = new Date("2026-12-31T14:30:00.000Z");
+		assert.equal(clinicMonthYm("Europe/Moscow", vladivostokNewYear), "2026-12");
+		assert.equal(clinicMonthYm("Europe/Samara", vladivostokNewYear), "2026-12");
+		assert.equal(clinicMonthYm("Asia/Vladivostok", vladivostokNewYear), "2027-01");
+
+		// 2026-12-31T20:30:00Z = 23:30 Moscow (2026-12), 00:30+1 Samara (2027-01), 06:30+1 Vladivostok (2027-01)
+		const samaraNewYear = new Date("2026-12-31T20:30:00.000Z");
+		assert.equal(clinicMonthYm("Europe/Moscow", samaraNewYear), "2026-12");
+		assert.equal(clinicMonthYm("Europe/Samara", samaraNewYear), "2027-01");
+		assert.equal(clinicMonthYm("Asia/Vladivostok", samaraNewYear), "2027-01");
+
+		// Real PG18 settlement proof: ORG_A (Asia/Vladivostok) order created at 2026-12-31T14:30:00Z
+		// MUST NOT appear in 2026-12 (UTC month) and MUST settle cleanly in 2027-01 (Vladivostok month).
+		const tzPartnerId = fixtureUuid(NS, 301);
+		const tzOrderId = fixtureUuid(NS, 302);
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.insert(dentalLabPartners).values({
+				id: tzPartnerId,
+				organizationId: ORG_A,
+				name: "ООО Таймзона ЗТЛ 08X",
+				defaultSlaDays: 5,
+				anonymizePatientFio: true,
+				status: "active",
+			});
+			await tx.insert(labOrders).values({
+				id: tzOrderId,
+				organizationId: ORG_A,
+				patientId: PATIENT_A,
+				doctorId: DOCTOR_A,
+				doctorName: "Ортопед Волков А.И.",
+				labPartnerId: tzPartnerId,
+				orderNumber: "ЗТЛ-08X-TZ",
+				secureToken: `sec_${tzOrderId}`,
+				toothFdi: "16",
+				material: "ZrO2",
+				colorVita: "A2",
+				status: "completed",
+				priceKopecks: 3_000_000n,
+				labCostKopecks: 1_200_000n,
+				isWarranty: false,
+				createdAt: vladivostokNewYear,
+			});
+		});
+
+		await assert.rejects(
+			withTenantWriteCtx(ORG_A, (tx) =>
+				generateLabSettlementAct(tx, ORG_A, OWNER_A, {
+					labPartnerId: tzPartnerId,
+					periodYm: "2026-12",
+				}),
+			),
+			/Нет неучтённых нарядов/,
+		);
+
+		const act = await withTenantWriteCtx(ORG_A, (tx) =>
+			generateLabSettlementAct(tx, ORG_A, OWNER_A, {
+				labPartnerId: tzPartnerId,
+				periodYm: clinicMonthYm("Asia/Vladivostok", vladivostokNewYear),
+			}),
+		);
+		assert.equal(act.periodYm, "2027-01");
+		assert.equal(act.grossCostKopecks, 1_200_000n);
+		assert.equal(act.netPayableKopecks, 1_200_000n);
 	});
 });

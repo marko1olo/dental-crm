@@ -288,7 +288,7 @@ export const PartnerCabinetIsland: React.FC = () => {
 							type="button"
 							onClick={() => void executeRegister()}
 							disabled={isRegistering}
-							className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
+							className="dente-btn-secondary dente-btn-sm px-3 text-xs w-fit"
 						>
 							Повторить
 						</button>
@@ -375,7 +375,7 @@ export const PartnerCabinetIsland: React.FC = () => {
 						<button
 							type="button"
 							onClick={handleClearSavedSession}
-							className="dente-btn-ghost md:!h-7 px-2 text-[11px]"
+							className="dente-btn-ghost dente-btn-xs px-2 text-[11px]"
 							data-testid="partner-clear-saved-btn"
 						>
 							Убрать
@@ -430,7 +430,7 @@ export const PartnerCabinetIsland: React.FC = () => {
 							<button
 								type="button"
 								onClick={() => void executeLookup()}
-								className="dente-btn-secondary md:!h-8 px-3 text-xs w-fit"
+								className="dente-btn-secondary dente-btn-sm px-3 text-xs w-fit"
 							>
 								Повторить
 							</button>

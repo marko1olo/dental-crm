@@ -435,4 +435,60 @@
 			font-size: 16px;
 		}
 	}
+
+	.dente-segmented-grid-mobile {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	@media (min-width: 640px) {
+		.dente-segmented-grid-mobile {
+			display: inline-flex;
+		}
+	}
+
+	.dente-btn-chip {
+		height: auto;
+		min-height: 44px;
+		padding-top: 8px;
+		padding-bottom: 8px;
+	}
+
+	.dente-btn-wrap {
+		white-space: normal;
+	}
+
+	@media (min-width: 768px) {
+		.dente-btn-xs {
+			height: 28px;
+		}
+
+		.dente-btn-sm {
+			height: 32px;
+		}
+
+		.dente-btn-md {
+			height: 36px;
+		}
+
+		.dente-btn-chip {
+			height: 36px;
+			min-height: 36px;
+			padding-top: 0;
+			padding-bottom: 0;
+		}
+
+		.dente-btn-chip.dente-btn-wrap {
+			height: auto;
+			min-height: 36px;
+			padding-top: 6px;
+			padding-bottom: 6px;
+		}
+
+		.dente-segmented-btn-compact {
+			min-height: 30px;
+			padding-top: 4px;
+			padding-bottom: 4px;
+		}
+	}
 }

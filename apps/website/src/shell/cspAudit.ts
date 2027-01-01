@@ -161,16 +161,42 @@ export function scanWebsiteHtmlForCspViolations(
 export interface BuiltCssAuditResult {
 	readonly hasScrollMarginTop: boolean;
 	readonly hasAccentTextToken: boolean;
+	readonly hasButtonModifiers: boolean;
+	readonly missingButtonModifiers: readonly string[];
+}
+
+export const REQUIRED_WEBSITE_BUTTON_MODIFIERS = [
+	".dente-btn-xs",
+	".dente-btn-sm",
+	".dente-btn-md",
+	".dente-btn-chip",
+	".dente-btn-wrap",
+	".dente-segmented-btn-compact",
+	".dente-segmented-grid-mobile",
+] as const;
+
+function escapeRegex(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasCssClassSelector(cssText: string, selector: string): boolean {
+	return new RegExp(`${escapeRegex(selector)}(?![a-zA-Z0-9_-])`).test(cssText);
 }
 
 /**
  * Verifies critical layout/WCAG invariants in compiled website CSS:
  * - sticky-header anchor offset (`scroll-margin-top: 84px`)
  * - high-contrast Dark/Light text accent token (`--accent-text`)
+ * - clean `@layer components` button/segmented modifiers (no Tailwind `!important` hacks)
  */
 export function auditWebsiteBuiltCss(cssText: string): BuiltCssAuditResult {
+	const missingButtonModifiers = REQUIRED_WEBSITE_BUTTON_MODIFIERS.filter(
+		(cls) => !hasCssClassSelector(cssText, cls),
+	);
 	return {
 		hasScrollMarginTop: /scroll-margin-top:\s*84px/.test(cssText),
 		hasAccentTextToken: cssText.includes("--accent-text"),
+		hasButtonModifiers: missingButtonModifiers.length === 0,
+		missingButtonModifiers,
 	};
 }

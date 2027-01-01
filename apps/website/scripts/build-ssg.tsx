@@ -12,7 +12,7 @@ import { COMPETITOR_COMPARISONS } from "../src/data/competitorPricingAtlas";
 import { LEGAL_DOCUMENTS } from "../src/data/legalDocuments";
 import { CASE_STUDIES, FEATURE_PAGES, SUITABLE_ROLES } from "../src/data/siteCatalog";
 import { BaseLayout } from "../src/layouts/BaseLayout";
-import { scanWebsiteHtmlForCspViolations } from "../src/shell/cspAudit";
+import { auditWebsiteBuiltCss, scanWebsiteHtmlForCspViolations } from "../src/shell/cspAudit";
 import {
 	VariantAPage,
 	VariantBPage,
@@ -513,8 +513,14 @@ async function runBuild(): Promise<void> {
 	}
 	const builtCssPath = path.join(DIST_DIR, cssEntry.file);
 	const builtCss = fs.readFileSync(builtCssPath, "utf8");
-	if (!/scroll-margin-top:\s*84px/.test(builtCss) || !builtCss.includes("--accent-text")) {
+	const cssAudit = auditWebsiteBuiltCss(builtCss);
+	if (!cssAudit.hasScrollMarginTop || !cssAudit.hasAccentTextToken) {
 		throw new Error(`Собранный CSS (${cssEntry.file}) должен содержать scroll-margin-top: 84px и --accent-text`);
+	}
+	if (!cssAudit.hasButtonModifiers) {
+		throw new Error(
+			`Собранный CSS (${cssEntry.file}) не содержит @layer модификаторы кнопок: ${cssAudit.missingButtonModifiers.join(", ")}`,
+		);
 	}
 	process.stdout.write(`[website-ssg] Internal link & editorial guard passed: ${htmlFilesForLinks.length} HTML files, 0 broken refs, 0 slop\n`);
 

@@ -1,7 +1,19 @@
 import React from "react";
 import { renderToString } from "react-dom/server";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicYear,
+} from "../../../../packages/shared/src/time/clinicTime";
 import { Menu, Moon, Sun, X } from "../components/Icons";
 import { NAV_LINKS } from "../data/siteCatalog";
+
+/**
+ * Resolves the copyright year in Europe/Moscow clinic timezone for deterministic SSG rendering
+ * without client hydration mismatch (BaseLayout is rendered statically at build time).
+ */
+export function resolveSiteCopyrightYear(now: Date = new Date()): number {
+	return getClinicYear(DEFAULT_CLINIC_TIMEZONE, now);
+}
 
 export interface BaseLayoutProps {
 	readonly title: string;
@@ -13,6 +25,7 @@ export interface BaseLayoutProps {
 	readonly islandsJsHref?: string | undefined;
 	readonly currentPath: string;
 	readonly jsonLd?: Record<string, unknown> | undefined;
+	readonly copyrightYear?: number | undefined;
 	readonly children: React.ReactNode;
 }
 
@@ -40,8 +53,10 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 	islandsJsHref,
 	currentPath,
 	jsonLd,
+	copyrightYear,
 	children,
 }) => {
+	const resolvedCopyrightYear = copyrightYear ?? resolveSiteCopyrightYear();
 	const canonicalUrl = canonicalPath === "/" ? "https://dentecrm.ru/" : `https://dentecrm.ru${canonicalPath}`;
 
 	const normalizedPath = currentPath.split("?")[0] ?? currentPath;
@@ -246,7 +261,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 					</div>
 
 					<div className="border-t border-[var(--line)] py-5 px-4 sm:px-6 text-xs text-[var(--ink-muted)] max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-						<span>© 2026 DENTE CRM. Серверы и персональные данные размещаются в РФ по 152-ФЗ.</span>
+						<span>© {resolvedCopyrightYear} DENTE CRM. Серверы и персональные данные размещаются в РФ по 152-ФЗ.</span>
 						<span>На этом сайте не собираются и не хранятся медицинские данные пациентов.</span>
 					</div>
 				</footer>
