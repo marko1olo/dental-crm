@@ -58,6 +58,17 @@ const OWNER_ID = fixtureUuid(NS, 10);
 const DOCTOR_ID = fixtureUuid(NS, 11);
 const REGISTRAR_ID = fixtureUuid(NS, 12);
 const FAKE_ENTITY_ID = fixtureUuid(NS, 99);
+const BRANDING_LOGO_URL = "https://cdn.example.test/b453/logo.png";
+const BRANDING_STAMP_URL = "https://cdn.example.test/b453/stamp.png";
+const BRANDING_LICENSE_NUMBER = "Л041-01137-77/00998877";
+
+function readBrandingObject(rawBody: string): Record<string, unknown> {
+	const parsed: unknown = JSON.parse(rawBody);
+	assert.ok(parsed && typeof parsed === "object" && !Array.isArray(parsed));
+	const branding: unknown = Reflect.get(parsed, "branding");
+	assert.ok(branding && typeof branding === "object" && !Array.isArray(branding));
+	return branding as Record<string, unknown>;
+}
 
 function readErrorCode(rawBody: string): string | null {
 	try {
@@ -112,12 +123,14 @@ describe("Batch453 — Audit25 Auth Wave 3c (requireStaffToken + RBAC on PG18)",
 					id: ORG_ID,
 					name: "Batch453 Auth Wave3c Clinic",
 					clinicMode: "small_clinic",
+					medicalLicenseNumber: BRANDING_LICENSE_NUMBER,
 				})
 				.onConflictDoUpdate({
 					target: organizations.id,
 					set: {
 						name: "Batch453 Auth Wave3c Clinic",
 						clinicMode: "small_clinic",
+						medicalLicenseNumber: BRANDING_LICENSE_NUMBER,
 					},
 				});
 
@@ -128,11 +141,15 @@ describe("Batch453 — Audit25 Auth Wave 3c (requireStaffToken + RBAC on PG18)",
 					organizationId: ORG_ID,
 					name: "Главный филиал B453",
 					timezone: "Europe/Moscow",
+					brandLogoUrl: BRANDING_LOGO_URL,
+					stampImageUrl: BRANDING_STAMP_URL,
 				})
 				.onConflictDoUpdate({
 					target: clinics.id,
 					set: {
 						name: "Главный филиал B453",
+						brandLogoUrl: BRANDING_LOGO_URL,
+						stampImageUrl: BRANDING_STAMP_URL,
 					},
 				});
 
@@ -327,6 +344,47 @@ describe("Batch453 — Audit25 Auth Wave 3c (requireStaffToken + RBAC on PG18)",
 			headers: bareHeaders,
 		});
 		assert.equal(brandingRes.statusCode, 200, brandingRes.body);
+		const kioskBranding = readBrandingObject(brandingRes.body);
+		assert.equal(kioskBranding.clinicName, "Главный филиал B453");
+		assert.equal(kioskBranding.logoUrl, BRANDING_LOGO_URL);
+		for (const privateField of [
+			"stampUrl",
+			"signatureUrl",
+			"clinicLegalName",
+			"clinicLicenseNumber",
+			"organizationId",
+			"showStamp",
+			"showClinicRequisites",
+			"showWatermark",
+			"customWatermarkText",
+			"layoutDensity",
+		]) {
+			assert.equal(
+				privateField in kioskBranding,
+				false,
+				`Bare clinic_token must not expose ${privateField} on GET /api/settings/branding`,
+			);
+		}
+
+		// Explicit ?scope=full with bare clinic_token must NOT bypass kiosk DTO stripping
+		const brandingEscalationRes = await app.inject({
+			method: "GET",
+			url: "/api/settings/branding?scope=full",
+			headers: bareHeaders,
+		});
+		assert.equal(brandingEscalationRes.statusCode, 200, brandingEscalationRes.body);
+		const escalatedBranding = readBrandingObject(brandingEscalationRes.body);
+		assert.equal("stampUrl" in escalatedBranding, false);
+		assert.equal("clinicLicenseNumber" in escalatedBranding, false);
+		assert.equal("clinicLegalName" in escalatedBranding, false);
+
+		const badScopeRes = await app.inject({
+			method: "GET",
+			url: "/api/settings/branding?scope=invalid",
+			headers: bareHeaders,
+		});
+		assert.equal(badScopeRes.statusCode, 400, badScopeRes.body);
+		assert.equal(readErrorCode(badScopeRes.body), "BrandingQueryValidationError");
 
 		const licenseRes = await app.inject({
 			method: "GET",
@@ -407,6 +465,32 @@ describe("Batch453 — Audit25 Auth Wave 3c (requireStaffToken + RBAC on PG18)",
 			const res = await app.inject({ method: "GET", url, headers: ownerHeaders });
 			assert.equal(res.statusCode, 200, `Owner GET ${url} failed: ${res.statusCode} ${res.body.slice(0, 200)}`);
 		}
+
+		// Owner staff_token gets full branding DTO with stampUrl/legal/license, and ?scope=kiosk strips them
+		const ownerFullBrandingRes = await app.inject({
+			method: "GET",
+			url: "/api/settings/branding",
+			headers: ownerHeaders,
+		});
+		assert.equal(ownerFullBrandingRes.statusCode, 200, ownerFullBrandingRes.body);
+		const ownerFullBranding = readBrandingObject(ownerFullBrandingRes.body);
+		assert.equal(ownerFullBranding.stampUrl, BRANDING_STAMP_URL);
+		assert.equal(ownerFullBranding.logoUrl, BRANDING_LOGO_URL);
+		assert.equal(ownerFullBranding.clinicLegalName, "Batch453 Auth Wave3c Clinic");
+		assert.equal(ownerFullBranding.clinicLicenseNumber, BRANDING_LICENSE_NUMBER);
+		assert.equal(ownerFullBranding.showStamp, true);
+
+		const ownerKioskBrandingRes = await app.inject({
+			method: "GET",
+			url: "/api/settings/branding?scope=kiosk",
+			headers: ownerHeaders,
+		});
+		assert.equal(ownerKioskBrandingRes.statusCode, 200, ownerKioskBrandingRes.body);
+		const ownerKioskBranding = readBrandingObject(ownerKioskBrandingRes.body);
+		assert.equal(ownerKioskBranding.logoUrl, BRANDING_LOGO_URL);
+		assert.equal("stampUrl" in ownerKioskBranding, false);
+		assert.equal("clinicLicenseNumber" in ownerKioskBranding, false);
+		assert.equal("showStamp" in ownerKioskBranding, false);
 
 		// Owner POST workflow + DELETE cleanup
 		const wfCreate = await app.inject({

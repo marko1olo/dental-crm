@@ -1,8 +1,10 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	CLINIC_BRAND_PALETTES,
 	resolveClinicBrandingInTx,
+	toPublicBrandingSummary,
 	updateClinicBrandingBodySchema,
 	updateClinicBrandingInTx,
 } from "../../services/settings/clinicBrandingService.js";
@@ -19,16 +21,31 @@ const brandingMutationAuthOptions = {
 	requireStaffToken: true,
 } as const;
 
+const getBrandingQuerySchema = z
+	.object({
+		scope: z.enum(["full", "kiosk"]).optional(),
+	})
+	.strict();
+
 export function registerBrandingRoutes(app: FastifyInstance): void {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/settings/branding",
 		permission: brandingReadPermission,
 		authOptions: brandingReadAuthOptions,
-		handler: async ({ tx, organizationId }) => {
+		querySchema: getBrandingQuerySchema,
+		validationErrorCode: "BrandingQueryValidationError",
+		validationErrorMessage: "Некорректный параметр области оформления клиники.",
+		handler: async ({ tx, organizationId, principal, query }) => {
 			const branding = await resolveClinicBrandingInTx(tx, organizationId);
+			const isKioskResponse =
+				principal.authMode === "clinic_token" ||
+				principal.authMode === "api_key" ||
+				query.scope === "kiosk";
 			return {
-				branding,
+				branding: isKioskResponse
+					? toPublicBrandingSummary(branding)
+					: branding,
 				palettes: Object.values(CLINIC_BRAND_PALETTES),
 			};
 		},
