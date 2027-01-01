@@ -162,7 +162,8 @@ describe("Red Team Inquisitor: Patient Registry & Somatic Autonomy", () => {
 		const saveBtn = editHtml.match(/<button[^>]*data-testid="btn-save-patient-card"[^>]*>/);
 		assert.ok(saveBtn);
 		assert.equal(/\sdisabled(?:=|\s|>)/.test(saveBtn[0]), false, "Save button must stay unblocked even while saving");
-		assert.ok(editHtml.includes("Сохранение..."));
+		assert.ok(editHtml.includes("Сохраняем"), "Save button uses живой русский 'Сохраняем' without ellipsis");
+		assert.equal(editHtml.includes("Сохранение..."), false, "No bureaucratic ellipsis on save button");
 	});
 
 	it("3. PatientSafetyBanner renders 1-click healthy norm trigger without blocking alerts", () => {

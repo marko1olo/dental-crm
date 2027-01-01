@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	formatKopecksToRubles,
+	isDemoOrganizationId,
 	kopecksToRubles,
 	parseStrictFiniteNumber,
 	parseStrictRublesToKopecks,
@@ -242,8 +243,8 @@ export async function deductImplantScrewsBatch(
 			// Мандат S07-D1: в проде НЕЛЬЗЯ фабриковать складскую карточку из
 			// seed-данных — выдуманные цена/LOT/срок годности попадают в списание,
 			// счёт, гарантийный паспорт и SHA-256 integrity меддокумента.
-			// Разрешено только в замкнутом демо-контуре (DENTE_DEMO_SHOWCASE).
-			if (!isDemoShowcaseMode()) {
+			// Разрешено только в замкнутом демо-контуре (DENTE_DEMO_SHOWCASE + демо-организация).
+			if (!(isDemoShowcaseMode() && isDemoOrganizationId(orgId))) {
 				throw Object.assign(
 					new Error(
 						"IMPLANT_NOT_IN_STOCK: номенклатурная карточка имплантата не найдена в складе клиники. Списание и медицинские документы не создаются без реальной позиции склада (прослеживаемость МИД).",

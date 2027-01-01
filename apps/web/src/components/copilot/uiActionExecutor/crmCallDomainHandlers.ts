@@ -57,7 +57,7 @@ const CRM_DOMAIN_HANDLERS = new Map<string, CrmDomainHandler>([
 	}],
 	["emk", (ctx) => {
 		const mergedArgs: Record<string, unknown> = { ...ctx.nestedArgs, ...(ctx.resultRec ?? {}) };
-		syncVisitStoreWithAction(ctx.action || "emk_diary", mergedArgs);
+		syncVisitStoreWithAction(ctx.action ? `emk.${ctx.action}` : "emk_diary", mergedArgs);
 		emitClinicEvent("visit:updated", { patientId: ctx.crmPatientId });
 		emitClinicEvent("emk:updated", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("visit:updated", "emk:updated");

@@ -422,7 +422,37 @@ describe("Copilot Live Agent UX, Human Labels & Layered Animations", () => {
 		);
 
 		assert.ok(feedHtml.includes('data-testid="copilot-executed-steps-summary"'));
-		assert.ok(feedHtml.includes("Выполнено 2 действия · 1.8 с"));
+		assert.ok(feedHtml.includes("Выполнено 2 действия"));
+		assert.equal(feedHtml.includes("· 1.8 с"), false, "Длительность скрывается от врача при showTechnicalKeys=false");
+		const techFeedHtml = renderToString(
+			<CopilotMessageFeed
+				messages={[
+					{
+						id: "m-done-tech",
+						role: "assistant",
+						text: "Подобрал 3 окна на завтра: 10:00, 12:00 и 15:00.",
+						timestamp: "12:05",
+						executedSteps,
+					},
+				]}
+				activeDiff={null}
+				applyActiveDiff={NOOP}
+				rejectActiveDiff={NOOP}
+				appliedActionIds={new Set()}
+				actionError={null}
+				onApplyAction={NOOP}
+				onRejectMessageAction={NOOP}
+				onSendMessage={NOOP}
+				isStreaming={false}
+				speedMode="turbo"
+				showThinkingProcess={true}
+				showTechnicalKeys={true}
+				currentThought=""
+				activeToolName={null}
+				messagesEndRef={{ current: null }}
+			/>,
+		);
+		assert.ok(techFeedHtml.includes("Выполнено 2 действия · 1.8 с"));
 		assert.equal(feedHtml.includes('data-testid="copilot-executed-steps-list"'), false, "По умолчанию список шагов свёрнут");
 		assert.ok(
 			feedHtml.indexOf("copilot-executed-steps-summary") < feedHtml.indexOf("Подобрал 3 окна"),

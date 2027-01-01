@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { formatClinicTime } from "@dental/shared/intl";
+import { getEffectiveClinicTimezoneFromStore } from "../../../../lib/effectiveClinicTimezone.js";
+import { activeStaffUiLocaleState } from "../../../../i18n/activeLocaleState.js";
 import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter.js";
 import { showToast } from "../../../GlobalToast.js";
 import type { KktDeviceHealthStatus, CircuitBreakerTelemetry } from "../../../../services/hardware/hardwareTypes.js";
@@ -13,6 +16,8 @@ interface KktOptions {
 	cashier: string;
 	isEmulatorMode: boolean;
 	initialLastReceipt?: TestReceiptResult | null | undefined;
+	clinicTimezone?: string | null | undefined;
+	locale?: string | undefined;
 }
 
 export interface KktPrintFeedbackOutcome {
@@ -58,6 +63,20 @@ export function buildLiveKktPrintFeedback(
 	};
 }
 
+export function formatKktReceiptTimestamp(
+	value: Date | string | number,
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly locale?: string | undefined;
+	},
+): string {
+	const tz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: options?.clinicTimezone,
+	});
+	const locale = options?.locale?.trim() || activeStaffUiLocaleState.current;
+	return formatClinicTime(value, { timeZone: tz, locale });
+}
+
 export function useKktActions({
 	protocol,
 	host,
@@ -65,6 +84,8 @@ export function useKktActions({
 	cashier,
 	isEmulatorMode,
 	initialLastReceipt = null,
+	clinicTimezone,
+	locale,
 }: KktOptions) {
 	const [healthStatus, setHealthStatus] = useState<KktDeviceHealthStatus | null>(null);
 	const [isChecking, setIsChecking] = useState(false);
@@ -115,7 +136,7 @@ export function useKktActions({
 		setIsPrinting(true);
 		try {
 			if (isEmulatorMode) {
-				const emu = await printEmulatorReceipt(protocol, cashier);
+				const emu = await printEmulatorReceipt(protocol, cashier, { clinicTimezone, locale });
 				if (emu.result) {
 					setLastReceipt(emu.result);
 					showToast(`Тестовый чек ${protocol.toUpperCase()} №${emu.result.docNum} сформирован (ФПД: ${emu.result.fpd ?? "нет"})`, "success");
@@ -133,7 +154,7 @@ export function useKktActions({
 				const outcome = buildLiveKktPrintFeedback(
 					printRes,
 					10.0,
-					new Date().toLocaleTimeString("ru-RU"),
+					formatKktReceiptTimestamp(new Date(), { clinicTimezone, locale }),
 				);
 				setLastReceipt(outcome.receipt);
 				showToast(outcome.toastMessage, outcome.toastType);

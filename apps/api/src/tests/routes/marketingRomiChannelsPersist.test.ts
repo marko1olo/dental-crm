@@ -191,4 +191,70 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 		assert.equal(target.spentKopecks, 5000000);
 		assert.equal(target.revenueKopecks, 24000000);
 	});
+
+	test("5. doctor in one_chair clinic (2 doctors on morning/evening shifts) gets 403 on ROMI channels, while solo_doctor gets 200", async () => {
+		const oneChairOrgId = fixtureUuid(NAMESPACE, 50);
+		const oneChairDocId = fixtureUuid(NAMESPACE, 51);
+		const oneChairSessionId = randomUUID();
+		const soloOrgId = fixtureUuid(NAMESPACE, 60);
+		const soloDocId = fixtureUuid(NAMESPACE, 61);
+		const soloSessionId = randomUUID();
+		await purgeFixtureOrganizations([oneChairOrgId, soloOrgId]);
+		try {
+			await withFixtureTenant(oneChairOrgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: oneChairOrgId,
+					name: "Один кабинет 2 врача",
+					clinicMode: "one_chair",
+				});
+				await tx.insert(users).values({
+					id: oneChairDocId,
+					organizationId: oneChairOrgId,
+					fullName: "Наёмный Врач Утро",
+					role: "doctor",
+					currentSessionId: oneChairSessionId,
+					isActive: true,
+				});
+			});
+			await withFixtureTenant(soloOrgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: soloOrgId,
+					name: "Соло Кабинет",
+					clinicMode: "solo_doctor",
+				});
+				await tx.insert(users).values({
+					id: soloDocId,
+					organizationId: soloOrgId,
+					fullName: "Соло Врач",
+					role: "doctor",
+					currentSessionId: soloSessionId,
+					isActive: true,
+				});
+			});
+
+			const oneChairRes = await app.inject({
+				method: "GET",
+				url: "/api/marketing/romi-channels",
+				headers: {
+					"x-dente-clinic-token": signToken({ organizationId: oneChairOrgId, role: "clinic" }, authTokenSecret(), 3600),
+					"x-dente-staff-token": signToken({ organizationId: oneChairOrgId, userId: oneChairDocId, role: "doctor", sessionId: oneChairSessionId }, authTokenSecret(), 3600),
+				},
+			});
+			assert.equal(oneChairRes.statusCode, 403, `one_chair hired doctor must get 403, got ${oneChairRes.statusCode}: ${oneChairRes.body}`);
+
+			const soloRes = await app.inject({
+				method: "GET",
+				url: "/api/marketing/romi-channels",
+				headers: {
+					"x-dente-clinic-token": signToken({ organizationId: soloOrgId, role: "clinic" }, authTokenSecret(), 3600),
+					"x-dente-staff-token": signToken({ organizationId: soloOrgId, userId: soloDocId, role: "doctor", sessionId: soloSessionId }, authTokenSecret(), 3600),
+				},
+			});
+			assert.equal(soloRes.statusCode, 200, `solo_doctor must get 200, got ${soloRes.statusCode}: ${soloRes.body}`);
+		} finally {
+			invalidateStaffSessionCache(oneChairDocId, oneChairOrgId);
+			invalidateStaffSessionCache(soloDocId, soloOrgId);
+			await purgeFixtureOrganizations([oneChairOrgId, soloOrgId]);
+		}
+	});
 });

@@ -1517,6 +1517,13 @@ export async function registerAgentChatRoutes(
 									);
 									reply.raw.write(formatSseMessage("tool_start", event));
 								} else if (event.type === "tool_end") {
+									const curTaint = effectiveSessionId
+										? getSessionTaintLabels(effectiveSessionId)
+										: [];
+									const taintMeta =
+										curTaint.length > 0
+											? { untrusted: true, taintedLabels: curTaint }
+											: {};
 									reply.raw.write(
 										formatSseMessage("tool_call_finished", {
 											name: event.tool,
@@ -1533,9 +1540,15 @@ export async function registerAgentChatRoutes(
 											...(event.summaryRu ? { summaryRu: event.summaryRu } : {}),
 											...(event.stepOutcome ? { stepOutcome: event.stepOutcome } : {}),
 											...(event.uiSyncHint ? { uiSyncHint: event.uiSyncHint } : {}),
+											...taintMeta,
 										}),
 									);
-									reply.raw.write(formatSseMessage("tool_end", event));
+									reply.raw.write(
+										formatSseMessage("tool_end", {
+											...event,
+											...taintMeta,
+										}),
+									);
 								} else if (event.type === "confirmation_required") {
 									const sessId = ensureSessionPersistedForConfirmation();
 									defaultCopilotActionManager.registerPending(

@@ -86,10 +86,7 @@ async function checkMarketingChannelReadPermission(
 	if (roleHasPermissionWithOverrides(role, "analytics.read", overrides)) {
 		return true;
 	}
-	if (
-		role === "doctor" &&
-		(clinicMode === "solo_doctor" || clinicMode === "one_chair")
-	) {
+	if (role === "doctor" && clinicMode === "solo_doctor") {
 		return true;
 	}
 

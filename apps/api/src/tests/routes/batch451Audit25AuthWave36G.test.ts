@@ -269,7 +269,10 @@ describe("Batch451 — Audit25 Auth Wave 3 (requireStaffToken + RBAC on PG18)", 
 			await app.inject({
 				method: "DELETE",
 				url: `/api/photo-bridge/session/${createdPhotoToken}`,
-				headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: ownerToken,
+				},
 			});
 		}
 		invalidateStaffSessionCache();

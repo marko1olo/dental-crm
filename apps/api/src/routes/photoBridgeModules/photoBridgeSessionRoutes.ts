@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { isValidUuid } from "@dental/shared";
+import { isDemoEntityId, isDemoOrganizationId, isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
@@ -56,13 +56,12 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 			const { patientId, visitId, presetId, slots } = parseResult.data;
 
 			let patientFullName: string | null | undefined;
-			const allowDemoFixture = isDemoShowcaseMode();
+			const allowDemoFixture = isDemoShowcaseMode() && isDemoOrganizationId(orgId);
 
-			// Только в демо-режиме разрешаем демо-пациента без 404 ошибки и без падения 22P02
+			// Только в демо-контуре (isDemoShowcaseMode && isDemoOrganizationId) разрешаем демо-пациента без 404 ошибки и без падения 22P02
 			if (
 				allowDemoFixture &&
-				(orgId.startsWith("demo-") ||
-					patientId.startsWith("01a00000") ||
+				(isDemoEntityId(patientId) ||
 					patientId === "chairside" ||
 					patientId === "test")
 			) {
@@ -110,7 +109,7 @@ export function registerPhotoBridgeSessionRoutes(app: FastifyInstance): void {
 							.limit(1);
 						return row ?? null;
 					});
-					if (!visitRow && !(allowDemoFixture && orgId.startsWith("demo-"))) {
+					if (!visitRow && !allowDemoFixture) {
 						return reply.code(404).send({
 							error: "VisitNotFound",
 							message: "Приём не найден в текущей клинике.",

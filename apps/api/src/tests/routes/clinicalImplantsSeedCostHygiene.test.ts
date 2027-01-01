@@ -223,26 +223,54 @@ describe("clinicalImplants cost hygiene & seed honesty", () => {
 		assert.ok(dbAvailable, "PostgreSQL 18 required");
 		const prevNodeEnv = process.env.NODE_ENV;
 		const prevDemo = process.env.DENTE_DEMO_MODE;
+		const prevShowcase = process.env.DENTE_DEMO_SHOWCASE;
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_DEMO_MODE = "1";
+		process.env.DENTE_DEMO_SHOWCASE = "1";
 		try {
 			await withFixtureTenant(ORG_ID, async (tx) => {
-				const demoCreated = await deductImplantScrew(tx, ORG_ID, STAFF_ID, {
-					patientId: PATIENT_ID,
-					visitId: VISIT_ID,
-					toothNumberFdi: 36,
-					implantBrand: "custom_unlisted",
-					implantDiameterMm: 4.2,
-					implantLengthMm: 11.0,
-					isGuidedSurgery: false,
-					finalInsertionTorqueNcm: 35,
-					corticalTapUsed: false,
-					underdrillingUsed: false,
-					torqueCurveSamples: [],
-				});
-				assert.equal(demoCreated.implantUnitCostKopecksBigInt, 0n);
-				assert.equal(demoCreated.invItem.pricePerUnit, null);
-				assert.equal(demoCreated.invItem.unitCostKopecks, 0n);
+				// Negative case: even with DENTE_DEMO_SHOWCASE=1, a non-demo orgId MUST reject missing stock with 422
+				await assert.rejects(
+					() =>
+						deductImplantScrew(tx, ORG_ID, STAFF_ID, {
+							patientId: PATIENT_ID,
+							visitId: VISIT_ID,
+							toothNumberFdi: 46,
+							implantBrand: "custom_unlisted",
+							implantDiameterMm: 4.2,
+							implantLengthMm: 11.0,
+							isGuidedSurgery: false,
+							finalInsertionTorqueNcm: 35,
+							corticalTapUsed: false,
+							underdrillingUsed: false,
+							torqueCurveSamples: [],
+						}),
+					(err: unknown) =>
+						err instanceof Error &&
+						err.message.includes("IMPLANT_NOT_IN_STOCK") &&
+						(err as { statusCode?: number }).statusCode === 422,
+				);
+				await assert.rejects(
+					() =>
+						deductConsumables(tx, ORG_ID, STAFF_ID, {
+							patientId: PATIENT_ID,
+							visitId: VISIT_ID,
+							toothNumberFdi: 46,
+							implantBrand: "custom_unlisted",
+							implantDiameterMm: 4.2,
+							implantLengthMm: 11.0,
+							isGuidedSurgery: false,
+							finalInsertionTorqueNcm: 35,
+							corticalTapUsed: false,
+							underdrillingUsed: false,
+							torqueCurveSamples: [],
+							boneGraftMaterial: "Не-демо графт при включенном showcase",
+						}),
+					(err: unknown) =>
+						err instanceof Error &&
+						err.message.includes("MATERIAL_NOT_IN_STOCK") &&
+						(err as { statusCode?: number }).statusCode === 422,
+				);
 
 				const existingZero = await deductImplantScrew(tx, ORG_ID, STAFF_ID, {
 					patientId: PATIENT_ID,
@@ -281,6 +309,65 @@ describe("clinicalImplants cost hygiene & seed honesty", () => {
 						err.message.includes("INVALID_INVENTORY_PRICE") &&
 						(err as { statusCode?: number }).statusCode === 422,
 				);
+			});
+
+			// Positive demo-org case: strictly inside DEMO_SHOWCASE_ORG_ID with showcase enabled
+			const { DEMO_SHOWCASE_ORG_ID } = await import("@dental/shared");
+			const demoStaffId = fixtureUuid(FIXTURE, 91);
+			const demoPatientId = fixtureUuid(FIXTURE, 92);
+			const demoVisitId = fixtureUuid(FIXTURE, 93);
+			let createdDemoImplantId = "";
+			let createdDemoGraftName = "";
+			await withFixtureTenant(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: DEMO_SHOWCASE_ORG_ID, name: "Demo Showcase Org" })
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: demoStaffId,
+						organizationId: DEMO_SHOWCASE_ORG_ID,
+						fullName: "Демо Хирург",
+						role: "doctor",
+						isActive: true,
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(patients)
+					.values({
+						id: demoPatientId,
+						organizationId: DEMO_SHOWCASE_ORG_ID,
+						fullName: "Демо Пациент",
+						birthDate: "1990-01-01",
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(visits)
+					.values({
+						id: demoVisitId,
+						organizationId: DEMO_SHOWCASE_ORG_ID,
+						patientId: demoPatientId,
+						status: "draft",
+					})
+					.onConflictDoNothing();
+				const demoCreated = await deductImplantScrew(tx, DEMO_SHOWCASE_ORG_ID, demoStaffId, {
+					patientId: demoPatientId,
+					visitId: demoVisitId,
+					toothNumberFdi: 36,
+					implantBrand: "custom_unlisted",
+					implantDiameterMm: 4.2,
+					implantLengthMm: 11.0,
+					isGuidedSurgery: false,
+					finalInsertionTorqueNcm: 35,
+					corticalTapUsed: false,
+					underdrillingUsed: false,
+					torqueCurveSamples: [],
+				});
+				createdDemoImplantId = demoCreated.invItem.id;
+				assert.equal(demoCreated.implantUnitCostKopecksBigInt, 0n);
+				assert.equal(demoCreated.invItem.pricePerUnit, null);
+				assert.equal(demoCreated.invItem.unitCostKopecks, 0n);
 
 				const [row] = await tx
 					.select({
@@ -289,15 +376,15 @@ describe("clinicalImplants cost hygiene & seed honesty", () => {
 						minQty: inventoryItems.minQty,
 					})
 					.from(inventoryItems)
-					.where(eq(inventoryItems.id, demoCreated.invItem.id))
+					.where(eq(inventoryItems.id, createdDemoImplantId))
 					.limit(1);
 				assert.equal(row?.unitCostKopecks, 0n);
 				assert.equal(row?.criticalThreshold, null, "Demo auto-created implant must not invent criticalThreshold");
 				assert.equal(Number(row?.minQty), 0, "Demo auto-created implant must keep minQty at 0");
 
-				const demoConsumableRes = await deductConsumables(tx, ORG_ID, STAFF_ID, {
-					patientId: PATIENT_ID,
-					visitId: VISIT_ID,
+				const demoConsumableRes = await deductConsumables(tx, DEMO_SHOWCASE_ORG_ID, demoStaffId, {
+					patientId: demoPatientId,
+					visitId: demoVisitId,
 					toothNumberFdi: 36,
 					implantBrand: "custom_unlisted",
 					implantDiameterMm: 4.2,
@@ -309,8 +396,8 @@ describe("clinicalImplants cost hygiene & seed honesty", () => {
 					torqueCurveSamples: [],
 					boneGraftMaterial: "Демо-графт для проверки null порога",
 				});
-				const createdGraftName = demoConsumableRes.deductedMaterials[0]?.name;
-				assert.ok(createdGraftName, "Demo consumable deduction must create and return material name");
+				createdDemoGraftName = demoConsumableRes.deductedMaterials[0]?.name ?? "";
+				assert.ok(createdDemoGraftName, "Demo consumable deduction must create and return material name");
 				const [demoGraftRow] = await tx
 					.select({
 						criticalThreshold: inventoryItems.criticalThreshold,
@@ -318,18 +405,31 @@ describe("clinicalImplants cost hygiene & seed honesty", () => {
 					})
 					.from(inventoryItems)
 					.where(
-						sql`${inventoryItems.organizationId} = ${ORG_ID}::uuid AND ${inventoryItems.name} = ${createdGraftName}`,
+						sql`${inventoryItems.organizationId} = ${DEMO_SHOWCASE_ORG_ID}::uuid AND ${inventoryItems.name} = ${createdDemoGraftName}`,
 					)
 					.limit(1);
 				assert.ok(demoGraftRow, "Demo consumable card must be auto-created");
 				assert.equal(demoGraftRow.criticalThreshold, null, "Demo auto-created consumable must not invent criticalThreshold");
 				assert.equal(Number(demoGraftRow.minQty), 0, "Demo auto-created consumable must keep minQty at 0");
+
+				// Roll back synthetic demo rows so shared DEMO_SHOWCASE_ORG_ID stays clean
+				await tx.delete(visits).where(eq(visits.id, demoVisitId));
+				await tx.delete(patients).where(eq(patients.id, demoPatientId));
+				await tx.delete(users).where(eq(users.id, demoStaffId));
+				await tx.delete(inventoryItems).where(eq(inventoryItems.id, createdDemoImplantId));
+				await tx
+					.delete(inventoryItems)
+					.where(
+						sql`${inventoryItems.organizationId} = ${DEMO_SHOWCASE_ORG_ID}::uuid AND ${inventoryItems.name} = ${createdDemoGraftName}`,
+					);
 			});
 		} finally {
 			if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
 			else process.env.NODE_ENV = prevNodeEnv;
 			if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE;
 			else process.env.DENTE_DEMO_MODE = prevDemo;
+			if (prevShowcase === undefined) delete process.env.DENTE_DEMO_SHOWCASE;
+			else process.env.DENTE_DEMO_SHOWCASE = prevShowcase;
 		}
 	});
 });

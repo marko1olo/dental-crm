@@ -1,8 +1,22 @@
+import { formatClinicTime } from "@dental/shared/intl";
+import { activeStaffUiLocaleState } from "../../../../i18n/activeLocaleState.js";
+import { getEffectiveClinicTimezoneFromStore } from "../../../../lib/effectiveClinicTimezone.js";
 import { AtolKkt10Emulator, ShtrihMKktEmulator } from "../../../../services/hardware/hardwareEmulators.js";
 import type { TestReceiptResult } from "./kktTypes.js";
 
-export async function printEmulatorReceipt(protocol: "atol" | "shtrih", cashier: string): Promise<{ result: TestReceiptResult | null; error?: string | undefined }> {
+export async function printEmulatorReceipt(
+	protocol: "atol" | "shtrih",
+	cashier: string,
+	options?: {
+		readonly clinicTimezone?: string | null | undefined;
+		readonly locale?: string | undefined;
+	},
+): Promise<{ result: TestReceiptResult | null; error?: string | undefined }> {
 	await new Promise((r) => setTimeout(r, 300));
+	const tz = getEffectiveClinicTimezoneFromStore({
+		explicitTimezone: options?.clinicTimezone,
+	});
+	const locale = options?.locale?.trim() || activeStaffUiLocaleState.current;
 	if (protocol === "atol") {
 		const emulator = new AtolKkt10Emulator();
 		const res = emulator.printFiscalReceipt({
@@ -20,7 +34,7 @@ export async function printEmulatorReceipt(protocol: "atol" | "shtrih", cashier:
 					fpd: res.fiscalSign ? String(res.fiscalSign) : null,
 					qrString: res.qrCode || "",
 					totalRub: 10.0,
-					timestamp: new Date().toLocaleTimeString("ru-RU"),
+					timestamp: formatClinicTime(new Date(), { timeZone: tz, locale }),
 				},
 			};
 		}
@@ -41,7 +55,7 @@ export async function printEmulatorReceipt(protocol: "atol" | "shtrih", cashier:
 				fpd: res.fiscalSign || null,
 				qrString: res.qrString || "",
 				totalRub: 10.0,
-				timestamp: new Date().toLocaleTimeString("ru-RU"),
+				timestamp: formatClinicTime(new Date(), { timeZone: tz, locale }),
 			},
 		};
 	}

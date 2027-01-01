@@ -2,6 +2,7 @@ import { and, asc, eq, ilike, or } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
 	formatKopecksToRubles,
+	isDemoOrganizationId,
 	kopecksToRubles,
 } from "@dental/shared";
 import { inventoryItems } from "../../db/schema.js";
@@ -82,8 +83,8 @@ async function deductSingleConsumable(
 	if (!item) {
 		// Мандат S07-D1 (досье S07): в проде НЕЛЬЗЯ фабриковать карточку
 		// расходника из seed-данных — выдуманная цена/LOT/срок попадают в
-		// списание и счёт. Только замкнутый демо-контур (DENTE_DEMO_SHOWCASE).
-		if (!isDemoShowcaseMode()) {
+		// списание и счёт. Только замкнутый демо-контур (DENTE_DEMO_SHOWCASE + демо-организация).
+		if (!(isDemoShowcaseMode() && isDemoOrganizationId(orgId))) {
 			throw Object.assign(
 				new Error(
 					`MATERIAL_NOT_IN_STOCK: номенклатурная карточка материала «${params.materialName}» не найдена в складе клиники. Списание не создаётся без реальной позиции склада.`,

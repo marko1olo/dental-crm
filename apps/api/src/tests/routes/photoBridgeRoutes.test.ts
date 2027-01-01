@@ -172,7 +172,51 @@ describe("Chairside Photo QR Bridge API (Fastify / PostgreSQL 18, Mandate 8e / P
 		assert.equal(bareClinicRes.body.includes("StaffAuthRequired"), true);
 	});
 
-	it("2. POST /api/photo-bridge/session rejects alien organization patient (404 Tenant Isolation)", async () => {
+	it("2. POST /api/photo-bridge/session denies demo patientId shortcuts for real org even when DENTE_DEMO_SHOWCASE=1", async () => {
+		const prevNodeEnv = process.env.NODE_ENV;
+		const prevDemo = process.env.DENTE_DEMO_MODE;
+		const prevShowcase = process.env.DENTE_DEMO_SHOWCASE;
+		process.env.NODE_ENV = "test";
+		process.env.DENTE_DEMO_MODE = "1";
+		process.env.DENTE_DEMO_SHOWCASE = "1";
+		try {
+			for (const fakePatientId of [
+				"chairside",
+				"test",
+				"01a00000-0000-0000-0000-000000000001",
+			]) {
+				const res = await app.inject({
+					method: "POST",
+					url: "/api/photo-bridge/session",
+					headers: staffHeaders,
+					payload: { patientId: fakePatientId },
+				});
+				assert.equal(
+					res.statusCode,
+					404,
+					`Real org must reject demo shortcut patientId="${fakePatientId}" even under DENTE_DEMO_SHOWCASE=1`,
+				);
+				assert.equal(JSON.parse(res.body).error, "PatientNotFound");
+			}
+			const badVisitRes = await app.inject({
+				method: "POST",
+				url: "/api/photo-bridge/session",
+				headers: staffHeaders,
+				payload: { patientId: PATIENT_ID, visitId: "chairside" },
+			});
+			assert.equal(badVisitRes.statusCode, 404);
+			assert.equal(JSON.parse(badVisitRes.body).error, "VisitNotFound");
+		} finally {
+			if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+			else process.env.NODE_ENV = prevNodeEnv;
+			if (prevDemo === undefined) delete process.env.DENTE_DEMO_MODE;
+			else process.env.DENTE_DEMO_MODE = prevDemo;
+			if (prevShowcase === undefined) delete process.env.DENTE_DEMO_SHOWCASE;
+			else process.env.DENTE_DEMO_SHOWCASE = prevShowcase;
+		}
+	});
+
+	it("2b. POST /api/photo-bridge/session rejects alien organization patient (404 Tenant Isolation)", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/photo-bridge/session",

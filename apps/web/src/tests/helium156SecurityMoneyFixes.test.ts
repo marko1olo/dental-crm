@@ -13,6 +13,7 @@ import { useSickLeaveActions } from "../components/documents/sickLeave/elnModal/
 import type { SickLeaveFormState, SickLeavePatientData, SickLeaveValidationResult } from "../components/documents/sickLeave/sickLeaveElnEngine";
 import {
 	buildLiveKktPrintFeedback,
+	formatKktReceiptTimestamp,
 	useKktActions,
 } from "../components/settings/hardware/kkt/useKktActions";
 import { KktReceiptFeedbackCard } from "../components/settings/hardware/kkt/KktReceiptFeedbackCard";
@@ -201,6 +202,19 @@ describe("Helium-156 Red Team Frontend Security & Money Fixes", () => {
 		assert.equal(resetCalled, true);
 		assert.ok(capturedToasts[0]?.text.includes("Подключение к кассовому аппарату сброшено"));
 		assert.ok(!capturedToasts[0]?.text.includes("Circuit Breaker"));
+
+		// Verify KKT receipt timestamp follows clinicTimezone + locale (no hardcoded ru-RU / host TZ)
+		const instant = new Date("2026-12-20T15:05:00.000Z");
+		const vladivostokEn = formatKktReceiptTimestamp(instant, {
+			clinicTimezone: "Asia/Vladivostok",
+			locale: "en-US",
+		});
+		assert.match(vladivostokEn, /01:05/);
+		const moscowRu = formatKktReceiptTimestamp(instant, {
+			clinicTimezone: "Europe/Moscow",
+			locale: "ru-RU",
+		});
+		assert.equal(moscowRu, "18:05");
 	});
 
 	it("3. resolveRosterTemplateTarget rejects empty cabinets/chairs without cab-1/chair-1 fallback", () => {

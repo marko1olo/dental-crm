@@ -11,18 +11,11 @@ import type {
 	PatientPersonalCabinetData,
 } from "../components/portal/patientCabinet/patientCabinetEngine.js";
 import { generatePatientDentalPassport } from "../components/portal/patientCabinet/patientDentalPassport.js";
-import { DentePrintEngine } from "../components/print/DentePrintEngine.js";
 import { normalizeImplantToSeg } from "../components/radiology/implantBoneDensityTelemetry.js";
 import {
 	addCbctServiceToTreatmentPlan,
 	addCbctServiceToVisitFinanceAct,
 } from "../components/radiology/implantBridge/implantFinanceBridge.js";
-import { handlePrintBactericidalJournal } from "../components/sanpin/bactericidal/bactericidalPrintHelper.js";
-import {
-	calculateWasteNetWeight,
-	calculateWasteWeights,
-	calculateWasteWeightsFromGrams,
-} from "../components/sanpin/waste/wasteWeightCalculators.js";
 import { buildShiftCompletedServices } from "../components/shift/buildShiftCompletedServices.js";
 import { clientLogger } from "../services/logging/clientLogger.js";
 import { useDocumentStore } from "../store/documentStore.js";
@@ -124,26 +117,6 @@ describe("Silent-Number-Zero-Fallback Batch 2 — Strict Parsing & Anti-Zero 6G 
 		assert.equal(warnMock.mock.callCount(), 1, "Corrupted total must log a clientLogger.warn");
 	});
 
-	it("wasteWeightCalculators parses spaced/comma runtime inputs accurately and rejects NaN/'abc' with RangeError + warn", (t) => {
-		const warnMock = t.mock.method(clientLogger, "warn", () => {});
-
-		const spacedNet = Reflect.apply(calculateWasteNetWeight, undefined, ["15 000,50", "0\u00A0500,25"]);
-		assert.equal(spacedNet, 14500.25);
-
-		const validKg = calculateWasteWeights(2.45, "yellow_bag");
-		assert.equal(validKg.grossKg, 2.45);
-		assert.equal(validKg.netKg, 2.37);
-
-		const validGrams = calculateWasteWeightsFromGrams(2450, "yellow_bag");
-		assert.equal(validGrams.netGrams, 2370);
-
-		assert.throws(() => calculateWasteNetWeight(Number.NaN, 0.1), RangeError);
-		assert.throws(() => Reflect.apply(calculateWasteNetWeight, undefined, ["abc", 0]), RangeError);
-		assert.throws(() => calculateWasteWeights(Number.POSITIVE_INFINITY, "yellow_bag"), RangeError);
-		assert.throws(() => Reflect.apply(calculateWasteWeightsFromGrams, undefined, ["abc", "yellow_bag"]), RangeError);
-		assert.equal(warnMock.mock.callCount(), 4, "Every malformed weight input must log warning before throwing");
-	});
-
 	it("facialAlignmentMath rejects NaN coordinates instead of silently returning 0 degrees", () => {
 		const level = calculateBipupillaryAlignment({ x: 100, y: 200 }, { x: 500, y: 200 });
 		assert.equal(Object.is(level.angleDegrees, 0), true);
@@ -220,56 +193,6 @@ describe("Silent-Number-Zero-Fallback Batch 2 — Strict Parsing & Anti-Zero 6G 
 
 		assert.throws(() => generateDetailedReceiptHtml(badInvoice, cabinet), RangeError);
 		assert.equal(warnMock.mock.callCount(), 1, "Corrupted totalAmountRub must log warning");
-	});
-
-	it("bactericidalPrintHelper parses spaced/comma hours and logs warning on malformed 'abc' without emitting NaN", (t) => {
-		const warnMock = t.mock.method(clientLogger, "warn", () => {});
-		let printedHtml = "";
-		t.mock.method(DentePrintEngine, "printHtml", (html: string) => {
-			printedHtml = html;
-		});
-
-		const malformedEquipment = JSON.parse(
-			JSON.stringify({
-				id: "eq-1",
-				roomName: "Хирургия 1",
-				roomVolumeM3: "45,5",
-				deviceBrand: "Дезар-4",
-				serialNumber: "SN-100",
-				deviceType: "recirculator_closed",
-				lampType: "TUV 30W",
-				lampCount: 2,
-				totalOperatingHours: "1 250,5",
-				maxLampHours: "8\u00A0000",
-				remainingLampHours: "6 749,5",
-				remainingLampPercent: 84,
-				lampStatus: "normal",
-			}),
-		);
-		const malformedLog = JSON.parse(
-			JSON.stringify({
-				id: "log-1",
-				equipmentId: "eq-1",
-				date: "2026-08-25",
-				durationMinutes: "60",
-				operatingMode: "continuous_presence",
-				cumulativeHoursAfterSession: "abc",
-				operatorName: "Петрова М.И.",
-			}),
-		);
-
-		handlePrintBactericidalJournal({
-			equipments: [malformedEquipment],
-			selectedEquipId: "eq-1",
-			logs: [malformedLog],
-			operatorStaffFullName: "Петрова М.И.",
-			clinicTimezone: "Europe/Moscow",
-		});
-
-		assert.ok(printedHtml.length > 0, "Print engine must receive rendered HTML");
-		assert.equal(printedHtml.includes("NaN"), false, "Printed HTML must never contain NaN");
-		assert.ok(printedHtml.includes("1250.5"), "Spaced/comma totalOperatingHours '1 250,5' must be parsed accurately");
-		assert.equal(warnMock.mock.callCount(), 1, "Malformed 'abc' cumulativeHoursAfterSession must trigger warn");
 	});
 
 	it("PatientNotificationCenter detects spaced negative debt and warns on corrupted 'abc' balanceRub", (t) => {

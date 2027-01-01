@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone.js";
 import { KktLanPrinterService } from "../../../services/hardware/kktLanPrinter.js";
 import { KktHeaderAndMode } from "./kkt/KktHeaderAndMode.js";
 import { KktConfigForm } from "./kkt/KktConfigForm.js";
@@ -16,6 +17,7 @@ export interface HardwareKktSectionProps {
 
 export function HardwareKktSection({ initialLastReceipt = null }: HardwareKktSectionProps = {}) {
 	const { currencyCode, staffUiLocale } = useClinicLocale();
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const currentCfg = KktLanPrinterService.getConfig();
 
 	const [protocol, setProtocol] = useState<"atol" | "shtrih">(currentCfg.protocol);
@@ -34,6 +36,8 @@ export function HardwareKktSection({ initialLastReceipt = null }: HardwareKktSec
 		cashier,
 		isEmulatorMode,
 		initialLastReceipt,
+		clinicTimezone,
+		locale: staffUiLocale,
 	});
 
 	return (

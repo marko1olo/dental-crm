@@ -2,6 +2,7 @@ import { useVisitStore, type VisitToothUiState } from '../../../store/visitStore
 import { clientLogger } from '../../../services/logging/clientLogger.js';
 
 const EMK_DIARY_ACTIONS: ReadonlySet<string> = new Set([
+  'save_diary',
   'save_visit_diary',
   'create_visit_diary',
   'update_visit_diary',
@@ -14,6 +15,7 @@ const EMK_DIARY_ACTIONS: ReadonlySet<string> = new Set([
   'generate_clinical_protocol_entry',
   'generate_clinical_protocol',
   'emk_diary',
+  'emk.save_diary',
   'emk.save_visit_diary',
   'emk.apply_visit_bundle',
   'emk.record_treatment',
@@ -23,6 +25,7 @@ const EMK_DIARY_ACTIONS: ReadonlySet<string> = new Set([
 const DRAFT_ONLY_EMK_ACTIONS: ReadonlySet<string> = new Set([
   'generate_clinical_protocol_entry',
   'generate_clinical_protocol',
+  'save_diary',
   'save_visit_diary',
   'create_visit_diary',
   'update_visit_diary',
@@ -31,6 +34,7 @@ const DRAFT_ONLY_EMK_ACTIONS: ReadonlySet<string> = new Set([
   'save_clinical_note',
   'record_visit_diary',
   'emk_diary',
+  'emk.save_diary',
   'emk.save_visit_diary',
   'specialties.save_visit_diary',
 ]);
