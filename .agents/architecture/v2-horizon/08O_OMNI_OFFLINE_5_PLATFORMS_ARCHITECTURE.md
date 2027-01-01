@@ -1,6 +1,10 @@
 # `08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md` — Архитектура Omni-Offline: 5 платформ × 4 сетевых режима и Дельта-движок DENTE CRM
 
-> **Срез синхронизации `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B532` ✅ + `Audit38/39/40-RO`):**
+> **Срез синхронизации `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B544` `23424b2e89` ✅, `B546` `448d06edde` ✅, `B537` `1f34e9ba31` ✅ + `Audit41-RO`):**
+> - **✅ В `HEAD = b32fc0b29c` (`Wave53`):** **`B544` (`23424b2e89`)** — `CLOUD_RELAY_OFFSITE_VAULT_TOKEN` + `wx`, блок shared-bearer WS takeover и `4MiB maxPayload`, убран `/api/offsite-vault` (`A40-22`), HTTPS `updates.dentecrm.ru` + `wss` CSP; **`B546` (`448d06edde`)** — `.dentalbackup` (`A40-31`) и Electron-харденинг (`A40-03..08`); **`B537` (`1f34e9ba31`)** — `chairId`/`assistantUserId` в `aiUndoLedger`.
+> - **🟡 В WT (`B547`/`B548`/`B549`) & 🔒 `BLOCKED`:** `ROT-AUDIT41-12` (mid-turn `tainted_labels` `Batch547`), `ROT-AUDIT41-07` (`fiscalQueueWorker` `Batch548`); **`A40-01`/`A40-19`** (Ed25519 split-brain), **`A40-10`/`A40-11`** (**Android `BLOCKED SDK`**), **`A40-23`** (мёртвый deep-link `dente://`), **`DDL 0365+`** (`auth_recovery_tokens` partial `UNIQUE`, `schedule_time_reservations.chair_id`, `stock_batches.expiration_date NULLABLE`, `doctor_shift_rosters.doctor_id text->uuid`).
+>
+> *Предыдущий срез синхронизации `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B532` ✅ + `Audit38/39/40-RO`):*
 > - **✅ Закрыто в `Wave52` (`B532` `e946c20853`, `9/9 mut`):** **`branchCacheNodeDaemon`** (`32 MiB` + debounce) и watchdog активных фискальных/KKT/lease-блокеров.
 > - **🔴 Открыто (`Audit38/39/40-RO` + `DDL 0365+`):** **`Audit40-RO`**: `A40-01`/`A40-19` (Ed25519 split-brain + мёртвый откат `NO_SLOT_STATE`), `A40-10`/`A40-11` (**Android 256MB OOM + release LAN TLS `:4443` `BLOCKED SDK`**), `A40-12`/`A40-13` (cloud-relay offsite-vault/WS takeover/`maxPayload` — **`Batch544`**), `A40-21`/`A40-22` (стык `booking-server ↔ cloud-relay ↔ apps/api` JWT/env, `/api/offsite-vault` — **`Batch544`**), `A40-23` (мёртвый `dente://`). RAM **`sessionTaintMap`** и **`aiUndoLedger`** (`chairId`, `Audit38-RO`); `auth_recovery_tokens` partial `UNIQUE` и `schedule_time_reservations.chair_id` (**`DDL 0365+`**, `Audit39-RO`, **`Batch543`/`Batch545`**).
 >

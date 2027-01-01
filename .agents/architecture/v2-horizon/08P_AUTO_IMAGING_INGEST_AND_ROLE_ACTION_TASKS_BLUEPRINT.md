@@ -1,6 +1,11 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B534` ✅ + `Audit38/39-RO`):**
+> **Срез `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B539` `c50c7f89aa` ✅, `B546` `448d06edde` ✅, `6915bf61ac` guards ✅ + `Audit41-RO`):**
+> - **✅ В `HEAD = b32fc0b29c` (`Wave53`):** **`B539` (`c50c7f89aa`)** — `createCtFallbackUrlLease` / убран `picasso` / консервативный low GPU в КЛКТ; **`B546` (`448d06edde`)** — `ctViewerBridge` (`wx`/PHI cleanup/`orgId`); **`6915bf61ac`** — усилен `alert_persist_missing_target_roles` (`arg1` + array + `payloadJson` + `[]`) и фикс FP `proactiveAlertsRepository:91`.
+> - **🟡 Сдано в WT (`Batch543`) / 🔵 В работе (`B548`):** **`ROT-AUDIT41-01`** (`proactiveAlertsRepository.ts:606,650-652` fail-open `ELSE true` — `B548`), **`ROT-AUDIT41-08`** (`actionTaskMaterializer.ts`: `0` `isNotSandbox*Sql()`, авто-резолв `>30d`, игнор `discountKopecks`, `LIMIT * 5` — `B548`), `admin_request` (`recoveryRoutes.ts`, `Batch543`).
+> - **🔒 `DDL 0365+`:** `unmatched_imaging_inbox`, `clinical_ops_tasks` (Phase A пока пишет в `proactive_clinical_alerts`).
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B534` ✅ + `Audit38/39-RO`):*
 > - **✅ Закрыто в `Wave52` (`B534` `384a064e9a`, `13/13 mut`):** **`ROT-PROACTIVE-ALERTS-MISSING-TARGETROLES`** — явные `targetRoles`, изоляция `emr_savior` (323-ФЗ ст. 13), `manager` `patient_reply_*`, `solo_doctor` `weekly_retention`; убраны «крафт-пакет» и хардкод WhatsApp из `ztl`/`sanpin`.
 > - **🔴 Открыто (`Audit38/39-RO`):** **`useCtSelector`** (Blob URLs / `"picasso"`), **`useVolume3DContext`** (GPU default), **`RadiologyModule`** (`Form043`) — `Audit38-RO`; разрыв **`admin_request`** (`recoveryRoutes.ts:104,122,169-256,390` — фейк `200 OK` без реальной задачи в центре задач, **`Batch543`**); **`labOrderAndSterilizationSchemas.ts:14,18`** (`shelfLifeDays: 50/30/180/30/20`, `kraft_*` ключи). *(Отдельной таблицы `clinical_ops_tasks` в PG18 пока нет — Phase A использует `proactive_clinical_alerts`.)*
 >

@@ -1,7 +1,11 @@
 # 🧠 Том 08J — Безгаллюцинационный Клинический ИИ, Закрытый `Golden Eval` Бенчмарк (Голос / ОПТГ / КЛКТ), Детерминированные Guardrails и Экономика Токенов на 5 000 Клиник
 
 > **Статус:** Канонический Инженерный Том №10 (`08J`, дополняет `08A..08I`, [`08S`](./08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md) — Universal Agent Harness v2 / экономика DeepSeek+мульти-LLM Relay / MCP / кросс-девайс, `CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md` и `AI_ASSISTANT_RULES.md`)
-> **Срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B532` `e946c20853` ✅, `B530` `d6c2bc7cc6` ✅ + `Audit38-RO` + `Audit39-RO`):**
+> **Срез `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B537` `1f34e9ba31` ✅, `B538` `d410e18425` ✅ + `Audit41-RO` `ROT-AUDIT41-12` + `Batch547` WT):**
+> - **✅ В `HEAD = b32fc0b29c` (`Wave53`):** **`B537` (`1f34e9ba31`)** — `HARD_LOCK` cancel в `autonomous` + `chairId`/`assistantUserId` в `aiUndoLedger`; **`B538` (`d410e18425`, `9/12 mut, 3 equiv`)** — timeless AI harness (`0` model/domain literals, `IMPLICIT_CACHE_FLOOR_TOKENS`, `CRM_DOMAIN_IDS` SSOT, manifest `reasoningField`, E.164 PII mask), `AbortSignal` / Zod `.passthrough()` / `.unref()` в `whisper`/`geminiLiveStt`/`batch`/`translate`/`assemblyAi`/`proxyAndTunnel`/`clinicalTtsRouter`.
+> - **🔵 В работе (`B547`):** **`ROT-AUDIT41-12`** — `untrustedDataGuard.ts:129-140,163` / `copilotEventLogDb.ts` / `agentChatRoutes.ts:1443` (mid-turn taint persistence без fire-and-forget окна + потолок PG18 JSONB `tainted_labels`).
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B532` ✅, `B530` ✅ + `Audit38/39-RO`):*
 > - **✅ Закрыто в `Wave52`:** **`B532` (`e946c20853`)** — санированы `257/у` и `ФФД 1.2` в `packages/shared/src/ai/clinicalTriageEngine.ts` *(⚠️ в тихом окне требуется rebuild `packages/shared/dist`!)*; **`B530` (`d6c2bc7cc6`)** — `049 Copilot` (шапка/телеметрия → `waveD_r3`).
 > - **🔴 Новые дыры AI/Voice из `Audit38-RO` (`OPEN`, пиры `B535..B542`):**
 >   * **`ROT-AI-AUTONOMOUS-CANCEL-BYPASS-AND-RAM-TAINT` [Critical]:** `toolDispatcher.ts:419-450` (`update_appointment_status_or_reschedule({ status: "cancelled" })` обходит `HARD_LOCK` под `autonomous`), `untrustedDataGuard.ts:8-11` (RAM-only `sessionTaintMap`), `aiUndoLedgerService.ts:154-165` (нет `chairId`/`assistantUserId`/`clinicId` в snapshot).

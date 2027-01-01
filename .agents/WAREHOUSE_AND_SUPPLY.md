@@ -1,6 +1,10 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52` — `B532`, `B534` ✅ + `Audit38/39-RO`):**
+> **Срез синхронизации `2027-01-02` (`HEAD = b32fc0b29c`, `DocsSync-Wave53` — `B536+540` `18064bed05` ✅, `B545` `9656ce1cf8` ✅, `B528` `1417602878` ✅, `6915bf61ac` guards ✅):**
+> - **✅ В `HEAD = b32fc0b29c` (`Wave53`):** **`B536+540` (`18064bed05`, `23/23 mut`)** — `expirationUnknown` + `resolveUnknownExpirationPlaceholder` across receive/waybill/batches/storno, `createIfMissing`, `StornoExceedsDeducted`, фикс ЗТЛ (без тихого дубля пациента, случайного врача, `patient_fault` цены и `CashShiftRequired main`), лейбл стерильной упаковки; **`B545` (`9656ce1cf8`, `8/8 mut`)** — идемпотентность/лимиты/hygiene/therapy в `visitConsumablesRoutes`; **`B528` (`1417602878`)** — сохранение ручного `allow_soft_negative_stock`; **`6915bf61ac`** — гард `setUTCFullYear`/`+N` сроков годности.
+> - **🔒 `DDL 0365+`:** `stock_batches.expiration_date NULLABLE` (полный уход от плейсхолдера).
+>
+> *Предыдущий срез синхронизации `2027-01-02` (`HEAD = f59bebb2c6`, `DocsSync-Wave52`):*
 > - **✅ Закрыто в `Wave52` (`d86fd0204f..f59bebb2c6`):** **`B532` (`e946c20853`, `9/9 mut`):** `SupplyEdoDocumentsSection.tsx:65,342` переведён на `DenteHiddenFileInput` (`raw_slider_date_file_outside_ui_kit: 1 → 0`, `type="file"` в `inventory/` = `0`); **`B534` (`384a064e9a`, `13/13 mut`):** убраны «крафт-пакет» и хардкод WhatsApp из `ztl`/`sanpin`.
 > - **🔴 Открыто (`Audit38/39-RO`):** **`packages/shared/src/schemas/labOrderAndSterilizationSchemas.ts:14,18`** (метки уже «Стерильная упаковка», но сохраняются **`shelfLifeDays: 50/30/180/30/20`** и `kraft_*` ключи); **`visitConsumablesRoutes.ts:62,156-163,225-285,377-395`** (`Audit39-RO`, **`Batch545`**).
 >
