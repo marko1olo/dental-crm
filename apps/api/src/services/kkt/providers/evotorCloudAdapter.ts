@@ -13,10 +13,14 @@
  *   in `mobcashier_preorder` mode **honestly returns `status: "pending"`**, never fake `"printed"`.
  * - In `inventory_readonly` mode, `createReceipt` explicitly throws `EvotorCloudConfigError` (HTTP 501).
  *
- * Official docs:
+ * Official docs (WebTruth 2026):
  * - https://developers.evotor.ru/docs/rest_authorization.html
  * - https://developers.evotor.ru/docs/rest_documents.html
  * - https://developers.evotor.ru/docs/mobcashier_api.html
+ *   Note: `POST /api/v1/orders/create` places `receipt_uuid`, `order_number`, `device_id`,
+ *   `operation_type`, `client_email`/`client_phone`, `payment_type`, `should_print_receipt`,
+ *   `payments` (`[{ uuid, amount, paymentType }]` — camelCase `paymentType`!), and `positions`
+ *   (`tax`, `settlement_method_type`) at the JSON root (verified against `developers.evotor.ru` COMBO_PAY docs).
  * - VAT enum values in `mobcashier.evotor.ru`:
  *   `NO_VAT`, `VAT_0`, `VAT_5`, `VAT_5_105`, `VAT_7`, `VAT_7_107`, `VAT_10`, `VAT_10_110`,
  *   `VAT_20`, `VAT_20_120`, `VAT_22`, `VAT_22_122`.
@@ -44,6 +48,7 @@ import {
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
 	readStringProp,
+	resolveCloudKktWireQuantityAndPrice,
 } from "./cloudKktTypes.js";
 
 export const EVOTOR_CLOUD_PROVIDER_CODE = "evotor_cloud" as const;
@@ -341,19 +346,18 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 					: "CASH";
 
 		const positions = allocated.lines.map((line) => {
-			const qtyBig = line.quantity > 0n ? line.quantity : 1n;
-			const netBig = BigInt(line.netKopecks);
-			const exactDivisible = netBig % qtyBig === 0n;
-			const qtyNumber = exactDivisible ? Number(qtyBig) : 1;
+			const { quantity: qtyNumber, price } = resolveCloudKktWireQuantityAndPrice(
+				line,
+				2,
+				true,
+			);
 			return {
 				position_uuid: line.lineId,
 				commodity_id: line.sourceLineId,
 				name: line.name.slice(0, 128),
 				measureName: mapMeasureToEvotorRu(line.measure),
 				quantity: qtyNumber,
-				price: kopecksToJsonRubleNumber(
-					exactDivisible ? netBig / qtyBig : netBig,
-				),
+				price,
 				tax: mapVatRateToEvotorTax(line.vatRate),
 				type: "NORMAL",
 				settlement_method_type: resolveSettlementMethodType(line.paymentMethod),
@@ -362,7 +366,12 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 			};
 		});
 
+		const deviceId = this.config.androidId?.trim() ?? "";
 		const body = {
+			receipt_uuid: input.externalRequestId,
+			order_number: input.externalRequestId,
+			...(deviceId ? { device_id: deviceId } : {}),
+			operation_type: "SELL",
 			...(isEmail
 				? { client_email: input.customerContact }
 				: { client_phone: input.customerContact }),
@@ -374,7 +383,7 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 						payments: tenderEntries.map((entry) => ({
 							uuid: generateUuidV7(),
 							amount: entry.amount,
-							payment_type: entry.payment_type,
+							paymentType: entry.payment_type,
 						})),
 					}
 				: {}),
@@ -480,6 +489,7 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 				(entry) =>
 					isPlainRecord(entry) &&
 					(readStringProp(entry, "order_id") === providerReceiptId ||
+						readStringProp(entry, "receipt_uuid") === providerReceiptId ||
 						readStringProp(entry, "uuid") === providerReceiptId ||
 						readStringProp(entry, "external_id") === providerReceiptId),
 			);

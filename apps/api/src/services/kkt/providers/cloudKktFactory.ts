@@ -44,6 +44,8 @@ import {
 	type CloudKktDispatchResult,
 	type CloudKktHttpTransportOptions,
 	type CloudKktProviderCode,
+	hasCompleteFiscalTriplet,
+	isPlainRecord,
 	type CloudKktReceiptInput,
 	type CloudKktTaxSystem,
 	type ICloudKktProviderAdapter,
@@ -255,10 +257,20 @@ export async function loadClinicCloudKktContextInTx(
 			email: organizations.email,
 			website: organizations.website,
 			legalAddress: organizations.legalAddress,
+			countryCode: organizations.countryCode,
 		})
 		.from(organizations)
 		.where(eq(organizations.id, organizationId))
 		.limit(1);
+	const orgCountry = (orgRows[0]?.countryCode ?? "RU").trim().toUpperCase();
+	if (orgCountry !== "RU") {
+		throw new CloudKktGatewayError(
+			providerCode,
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			`Российские облачные кассы доступны только для юрисдикции RU (текущая: ${orgCountry}).`,
+			400,
+		);
+	}
 	const clinicRows = await tx
 		.select({
 			id: clinics.id,
@@ -819,10 +831,7 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 
 	if (preflight.deduplicated) {
 		const row = preflight.queueRow;
-		const payloadRec =
-			row.payloadJson && typeof row.payloadJson === "object" && !Array.isArray(row.payloadJson)
-				? (row.payloadJson as Record<string, unknown>)
-				: {};
+		const payloadRec = isPlainRecord(row.payloadJson) ? row.payloadJson : {};
 		const readPayloadStr = (key: string): string | undefined => {
 			const v = payloadRec[key];
 			return typeof v === "string" && v.trim().length > 0 ? v.trim() : undefined;
@@ -841,6 +850,32 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 		const fiscalSign = readPayloadStr("fiscalSign");
 		const persistedTotalStr = readPayloadStr("totalNetKopecks");
 		const persistedArt149Str = readPayloadStr("withoutVatArt149Kopecks");
+		const restoredVatTotals: CloudKktDispatchResult["vatTotals"] = [];
+		const rawVatTotals = payloadRec.vatTotals;
+		if (Array.isArray(rawVatTotals)) {
+			for (const entry of rawVatTotals) {
+				if (!isPlainRecord(entry)) continue;
+				const vatRate = entry.vatRate;
+				const tag1199 = entry.tag1199_vatRateCode;
+				const baseStr = entry.tag1119_taxableBaseKopecks;
+				const vatStr = entry.tag1120_vatAmountKopecks;
+				if (
+					typeof vatRate === "string" &&
+					typeof tag1199 === "number" &&
+					typeof baseStr === "string" &&
+					/^\d+$/.test(baseStr) &&
+					typeof vatStr === "string" &&
+					/^\d+$/.test(vatStr)
+				) {
+					restoredVatTotals.push({
+						vatRate: vatRate as CloudKktDispatchResult["vatTotals"][number]["vatRate"],
+						tag1199_vatRateCode: tag1199,
+						tag1119_taxableBaseKopecks: BigInt(baseStr),
+						tag1120_vatAmountKopecks: BigInt(vatStr),
+					});
+				}
+			}
+		}
 		return {
 			queueId: row.id,
 			deduplicated: true,
@@ -858,7 +893,7 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 					persistedTotalStr && /^\d+$/.test(persistedTotalStr)
 						? BigInt(persistedTotalStr)
 						: totalNetKop,
-				vatTotals: [],
+				vatTotals: restoredVatTotals,
 				withoutVatArt149Kopecks:
 					persistedArt149Str && /^\d+$/.test(persistedArt149Str)
 						? BigInt(persistedArt149Str)
@@ -876,18 +911,60 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 		};
 	}
 
+	const prevPayload = isPlainRecord(preflight.queueRow.payloadJson)
+		? preflight.queueRow.payloadJson
+		: {};
 	const factory = deps.adapterFactory ?? createCloudKktAdapter;
-	const adapter = factory(context.providerConfig, deps.transport);
-	const dispatchResult = await adapter.createReceipt(fullInput);
+	let dispatchResult: CloudKktDispatchResult;
+	try {
+		const adapter = factory(context.providerConfig, deps.transport);
+		dispatchResult = await adapter.createReceipt(fullInput);
+	} catch (err: unknown) {
+		const errMsg = err instanceof Error ? err.message : String(err);
+		const errCode =
+			err instanceof CloudKktGatewayError ? err.code : "CLOUD_KKT_DISPATCH_EXCEPTION";
+		const now = new Date();
+		await txRunner.runWriteTx(async (tx) => {
+			await tx
+				.update(fiscalReceiptQueue)
+				.set({
+					status: "hardware_offline",
+					lastError: errMsg,
+					retryCount: 1,
+					payloadJson: {
+						...prevPayload,
+						externalRequestId: fullInput.externalRequestId,
+						providerCode: params.providerCode,
+						errorCode: errCode,
+						errorMessage: errMsg,
+					},
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(fiscalReceiptQueue.id, preflight.queueRow.id),
+						eq(fiscalReceiptQueue.organizationId, params.organizationId),
+					),
+				);
+		});
+		throw err;
+	}
 
 	await txRunner.runWriteTx(async (tx) => {
 		const now = new Date();
+		const hasTriplet = hasCompleteFiscalTriplet(dispatchResult);
 		const nextQueueStatus =
-			dispatchResult.status === "printed"
+			dispatchResult.status === "printed" && hasTriplet
 				? "printed"
 				: dispatchResult.status === "pending"
 					? "pending_print"
 					: "hardware_offline";
+		const serializedVatTotals = dispatchResult.vatTotals.map((vt) => ({
+			vatRate: vt.vatRate,
+			tag1199_vatRateCode: vt.tag1199_vatRateCode,
+			tag1119_taxableBaseKopecks: vt.tag1119_taxableBaseKopecks.toString(10),
+			tag1120_vatAmountKopecks: vt.tag1120_vatAmountKopecks.toString(10),
+		}));
 
 		await tx
 			.update(fiscalReceiptQueue)
@@ -895,8 +972,9 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 				status: nextQueueStatus,
 				lastError: dispatchResult.success ? null : dispatchResult.errorMessage ?? null,
 				retryCount: dispatchResult.success ? 0 : 1,
-				printedAt: dispatchResult.status === "printed" ? now : null,
+				printedAt: nextQueueStatus === "printed" ? now : null,
 				payloadJson: {
+					...prevPayload,
 					externalRequestId: fullInput.externalRequestId,
 					providerCode: params.providerCode,
 					providerReceiptId: dispatchResult.providerReceiptId ?? null,
@@ -906,6 +984,7 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 					totalNetKopecks: dispatchResult.totalNetKopecks.toString(10),
 					withoutVatArt149Kopecks:
 						dispatchResult.withoutVatArt149Kopecks.toString(10),
+					vatTotals: serializedVatTotals,
 				},
 				updatedAt: now,
 			})

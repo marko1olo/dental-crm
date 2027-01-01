@@ -47,6 +47,7 @@ import {
 	kopecksToJsonRubleNumber,
 	mapCloudKktMeasure,
 	readStringProp,
+	resolveCloudKktWireQuantityAndPrice,
 } from "./cloudKktTypes.js";
 
 export const OFD_RU_FERMA_PROVIDER_CODE = "ofd_ru_ferma" as const;
@@ -284,6 +285,11 @@ function isFermaDuplicateInvoice(
 	return false;
 }
 
+function sanitizeFermaErrorMessage(message: string | undefined): string | undefined {
+	if (!message) return undefined;
+	return message.replace(/AuthToken=[^&\s"']+/gi, "AuthToken=[REDACTED]");
+}
+
 function readStatusCodeInt(data: Record<string, unknown>): number | undefined {
 	const raw = data.StatusCode;
 	if (typeof raw === "number" && Number.isInteger(raw)) return raw;
@@ -399,7 +405,8 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 			const err = extractFermaError(res.data);
 			throw new OfdRuFermaGatewayError(
 				"CLOUD_KKT_HTTP_ERROR",
-				err.message ?? `OFD.ru Ferma не выдал токен авторизации (HTTP ${res.status}).`,
+				sanitizeFermaErrorMessage(err.message) ??
+					`OFD.ru Ferma не выдал токен авторизации (HTTP ${res.status}).`,
 				res.status >= 400 && res.status < 500 ? res.status : 502,
 			);
 		}
@@ -465,24 +472,27 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 		const nowIso = new Date(this.clock()).toISOString();
 		const isEmail = input.customerContact.includes("@");
 
-		const items = allocated.lines.map((line) => ({
-			Label: line.name.slice(0, 128),
-			Price: kopecksToJsonRubleNumber(line.unitPriceKopecks),
-			Quantity: Number(line.quantity),
-			Amount: kopecksToJsonRubleNumber(line.netKopecks),
-			Vat: mapVatRateToFermaVat(line.vatRate),
-			PaymentMethod: line.tag1214,
-			PaymentType: line.tag1212,
-			Measure: mapMeasureToFerma(line.measure),
-			...(line.tag2000MarkingBase64
-				? {
-						MarkingCodeData: {
-							Type: "GS1M",
-							Code: line.tag2000MarkingBase64,
-						},
-					}
-				: {}),
-		}));
+		const items = allocated.lines.map((line) => {
+			const { quantity, price } = resolveCloudKktWireQuantityAndPrice(line, 2, false);
+			return {
+				Label: line.name.slice(0, 128),
+				Price: price,
+				Quantity: quantity,
+				Amount: kopecksToJsonRubleNumber(line.netKopecks),
+				Vat: mapVatRateToFermaVat(line.vatRate),
+				PaymentMethod: line.tag1214,
+				PaymentType: line.tag1212,
+				Measure: mapMeasureToFerma(line.measure),
+				...(line.tag2000MarkingBase64
+					? {
+							MarkingCodeData: {
+								Type: "GS1M",
+								Code: line.tag2000MarkingBase64,
+							},
+						}
+					: {}),
+			};
+		});
 
 		const paymentItems: Array<{ PaymentType: number; Sum: number }> = [];
 		const electronicKopecks =
@@ -609,7 +619,8 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 						? `OFD_RU_FERMA_ERR_${err.code}`
 						: `OFD_RU_FERMA_HTTP_${res.status}`,
 				errorMessage:
-					err.message ?? `OFD.ru Ferma отклонил запрос (HTTP ${res.status}).`,
+					sanitizeFermaErrorMessage(err.message) ??
+					`OFD.ru Ferma отклонил запрос (HTTP ${res.status}).`,
 			};
 		}
 
@@ -673,7 +684,8 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 				providerReceiptId,
 				status: "failed",
 				errorMessage:
-					err.message ?? `OFD.ru Ferma status HTTP ${res.status}.`,
+					sanitizeFermaErrorMessage(err.message) ??
+					`OFD.ru Ferma status HTTP ${res.status}.`,
 			};
 		}
 
@@ -694,9 +706,14 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 			? readStringProp(deviceObj, "OfdReceiptUrl")
 			: undefined;
 
+		// WebTruth (https://ofd.ru/baza-znaniy/api-servisa-ferma):
+		// StatusCode: 0 = NEW, 1 = PROCESSED (formed on KKT, NOT confirmed by OFD yet -> pending),
+		// 2 = CONFIRMED (delivered to OFD -> printed with full FN/FDN/FPD triplet), 3 = KKT_ERROR (-> failed).
 		let status: "printed" | "pending" | "failed" = "pending";
 		const upperName = (statusName ?? "").toUpperCase();
 		if (
+			statusCode === 3 ||
+			upperName === "KKT_ERROR" ||
 			upperName.includes("FAIL") ||
 			upperName.includes("ERROR") ||
 			upperName.includes("REJECT") ||
@@ -704,7 +721,8 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 		) {
 			status = "failed";
 		} else if (
-			(statusCode === 1 || statusCode === 2 || upperName === "CONFIRMED") &&
+			(statusCode === 2 ||
+				(statusCode === undefined && upperName === "CONFIRMED")) &&
 			fnSerial &&
 			fiscalDocumentNumber &&
 			fiscalSign
@@ -754,8 +772,11 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 		const statusCode = readStatusCodeInt(dataObj);
 		const failed =
 			statusStr === "Failed" ||
+			statusCode === 3 ||
+			statusName === "KKT_ERROR" ||
 			statusName.includes("FAIL") ||
 			statusName.includes("ERROR") ||
+			statusName.includes("REJECT") ||
 			(statusCode !== undefined && statusCode < 0);
 
 		const providerReceiptId =
@@ -772,12 +793,13 @@ export class OfdRuFermaAdapter implements ICloudKktProviderAdapter {
 		const fiscalSign =
 			(deviceObj ? readStringProp(deviceObj, "FPD") : undefined) ??
 			readStringProp(dataObj, "Fpd");
+		// StatusCode 1 = PROCESSED (not yet confirmed by OFD) must stay "pending"; only 2 = CONFIRMED is final.
 		const confirmed =
-			statusCode === 1 ||
 			statusCode === 2 ||
-			statusName === "CONFIRMED" ||
-			statusName === "COMPLETED" ||
-			statusName === "PRINTED";
+			(statusCode === undefined &&
+				(statusName === "CONFIRMED" ||
+					statusName === "COMPLETED" ||
+					statusName === "PRINTED"));
 		const status: "printed" | "pending" | "failed" = failed
 			? "failed"
 			: confirmed &&

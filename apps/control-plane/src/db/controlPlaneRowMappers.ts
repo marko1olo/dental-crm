@@ -55,7 +55,10 @@ const CANONICAL_DPA_TEXT_BY_VERSION: Readonly<Record<string, string>> = {
 	].join("\n"),
 };
 
-export function computeDefaultDpaTextSha256(dpaVersion: string): string {
+export function computeDefaultDpaTextSha256(
+	dpaVersion: string,
+	legalBasis = "contract_dpa",
+): string {
 	const canonicalText = Object.prototype.hasOwnProperty.call(
 		CANONICAL_DPA_TEXT_BY_VERSION,
 		dpaVersion,
@@ -66,15 +69,16 @@ export function computeDefaultDpaTextSha256(dpaVersion: string): string {
 		return createHash("sha256").update(canonicalText, "utf8").digest("hex");
 	}
 	return createHash("sha256")
-		.update(`dente-dpa:${dpaVersion}:152-ФЗ ч. 3 ст. 6`, "utf8")
+		.update(`dente-dpa:${dpaVersion}:${legalBasis}`, "utf8")
 		.digest("hex");
 }
 
 export function resolveAndVerifyDpaTextSha256(
 	dpaVersion: string,
 	suppliedSha256: string | undefined,
+	legalBasis = "contract_dpa",
 ): string {
-	const serverSha256 = computeDefaultDpaTextSha256(dpaVersion);
+	const serverSha256 = computeDefaultDpaTextSha256(dpaVersion, legalBasis);
 	if (suppliedSha256 === undefined || suppliedSha256.trim().length === 0) {
 		return serverSha256;
 	}
@@ -365,7 +369,7 @@ export function mapDpaRow(row: ControlPlaneQueryResultRow): LegalDpaAcceptanceRe
 		inn: readRowString(row, "inn"),
 		dpaVersion: readRowString(row, "dpa_version"),
 		dpaTextSha256: readRowString(row, "dpa_text_sha256"),
-		legalBasis: "152-ФЗ ч. 3 ст. 6",
+		legalBasis: readRowString(row, "legal_basis"),
 		acceptedByEmail: readRowString(row, "accepted_by_email"),
 		ipHash: readRowString(row, "ip_hash"),
 		acceptedAt: readRowString(row, "accepted_at"),

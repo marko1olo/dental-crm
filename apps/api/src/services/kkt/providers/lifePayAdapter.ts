@@ -38,6 +38,7 @@ import {
 	kopecksToJsonRubleNumber,
 	readHeaderCaseInsensitive,
 	readStringProp,
+	resolveCloudKktWireQuantityAndPrice,
 	ssrfSafeCloudKktFetch,
 	timingSafeHexOrUtf8Equal,
 } from "./cloudKktTypes.js";
@@ -180,18 +181,21 @@ export class LifePayAdapter implements ICloudKktProviderAdapter {
 		const nowIso = new Date().toISOString();
 		const isEmail = input.customerContact.includes("@");
 
-		const products = allocated.lines.map((line) => ({
-			name: line.name.slice(0, 128),
-			price: kopecksToJsonRubleNumber(line.unitPriceKopecks),
-			quantity: Number(line.quantity),
-			sum: kopecksToJsonRubleNumber(line.netKopecks),
-			tax: mapVatRateToLifePayTax(line.vatRate),
-			unit: formatCloudKktMeasureRu(line.measure),
-			measurement_unit: line.tag2108,
-			item_type: mapLifePayItemType(line.paymentSubject),
-			payment_mode: mapLifePayPaymentMode(line.paymentMethod),
-			...(line.markingCode ? { marking_code: line.markingCode } : {}),
-		}));
+		const products = allocated.lines.map((line) => {
+			const { quantity, price } = resolveCloudKktWireQuantityAndPrice(line, 2, false);
+			return {
+				name: line.name.slice(0, 128),
+				price,
+				quantity,
+				sum: kopecksToJsonRubleNumber(line.netKopecks),
+				tax: mapVatRateToLifePayTax(line.vatRate),
+				unit: formatCloudKktMeasureRu(line.measure),
+				measurement_unit: line.tag2108,
+				item_type: mapLifePayItemType(line.paymentSubject),
+				payment_mode: mapLifePayPaymentMode(line.paymentMethod),
+				...(line.markingCode ? { marking_code: line.markingCode } : {}),
+			};
+		});
 
 		const cardKopecks = allocated.tenders.cardKopecks + allocated.tenders.sbpKopecks;
 		const bodyObj = {

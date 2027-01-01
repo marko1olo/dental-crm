@@ -62,6 +62,16 @@ function readPgCode(err: unknown): string | null {
 	return typeof code === "string" ? code : null;
 }
 
+const TEST_LEGAL_OPERATOR_CONFIG = {
+	fullName: "ООО «Тест Оператор Денте»",
+	inn: "7707083893",
+	ogrn: "1027700132195",
+	legalAddress: "123456, г. Москва, ул. Тестовая, д. 1",
+	privacyEmail: "privacy@dentecrm.test",
+	rknRegistryNumber: "77-00-000001",
+	publishedDate: "2026-01-01",
+} as const;
+
 describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Spoof Rate-Limit (6G)", () => {
 	const dbUrl = resolvePg18TestDatabaseUrl();
 	const testSchema = `cp_test_${randomBytes(4).toString("hex")}`;
@@ -142,6 +152,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 			isProduction: true,
 			silentLogs: true,
 			defaultLicenseKeyId: "cp-key-2026-a",
+			legalOperatorConfig: TEST_LEGAL_OPERATOR_CONFIG,
 		});
 
 		const partner = await svc1.registerPartner({
@@ -185,6 +196,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 			{
 				clientIp: "198.51.100.44",
 				idempotencyKey: orderIdemKey,
+				tradeInVerified: true,
 			},
 		);
 		assert.equal(created.order.id.charAt(14), "7", `Order ID must be UUIDv7, got ${created.order.id}`);
@@ -215,6 +227,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 			{
 				clientIp: "198.51.100.44",
 				idempotencyKey: orderIdemKey,
+				tradeInVerified: true,
 			},
 		);
 		assert.equal(replayed.order.id, created.order.id);
@@ -571,6 +584,7 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 			schemaName: testSchema,
 			isProduction: true,
 			silentLogs: true,
+			legalOperatorConfig: TEST_LEGAL_OPERATOR_CONFIG,
 		});
 		try {
 			const orderIdemKey = randomUUID();

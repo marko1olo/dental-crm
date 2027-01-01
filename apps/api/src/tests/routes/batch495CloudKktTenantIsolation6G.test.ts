@@ -140,6 +140,7 @@ function buildSampleReceipt(overrides: {
 	return FiscalReceiptFactory.buildFfd12Receipt({
 		patientId: USER_A1,
 		payerType: "individual",
+		customerContact: "patient@b495.test",
 		operationType: overrides.operationType,
 		taxationSystem: "usn_income",
 		cashierFullName: "Кассир Тест",

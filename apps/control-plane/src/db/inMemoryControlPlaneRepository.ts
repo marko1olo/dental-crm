@@ -4,18 +4,23 @@
  * NEVER used in production (createControlPlaneRepository fails closed).
  */
 
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import {
 	bigintToSafeKopecksNumber,
 	calculateSaasOrderPricingKopecksBigInt,
 	ControlPlaneBillingError,
+	hasPublishedLegalRequisites,
+	loadControlPlaneLegalOperatorConfig,
 	resolveControlPlanePaymentBaseUrl,
+	resolveIpHashSalt,
+	resolveOrderTokenHmacSecret,
 	type B2BPartnerRecord,
 	type ControlPlaneTenantRecord,
 	type DeploymentMode,
 	type FleetNodeHeartbeatInput,
 	type FleetNodeRecord,
 	type LegalDpaAcceptanceRecord,
+	type LegalOperatorRequisites,
 	type PartnerPayoutInput,
 	type PartnerPayoutRecord,
 	type PartnerRegisterInput,
@@ -96,17 +101,25 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 	private invoiceSeq = 1000;
 	private readonly paymentBaseUrl: string;
 	private readonly orderTokenHmacSecret: string | undefined;
+	private readonly ipHashSalt: string;
+	private readonly legalOperatorConfig: LegalOperatorRequisites;
 
 	constructor(options?: {
 		readonly paymentBaseUrl?: string | undefined;
 		readonly orderTokenHmacSecret?: string | undefined;
+		readonly ipHashSalt?: string | undefined;
+		readonly legalOperatorConfig?: LegalOperatorRequisites | undefined;
 	}) {
 		this.paymentBaseUrl = resolveControlPlanePaymentBaseUrl(process.env, options?.paymentBaseUrl);
-		const envSecret =
-			process.env.CONTROL_PLANE_ORDER_TOKEN_SECRET?.trim() ||
-			process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET?.trim() ||
-			process.env.CONTROL_PLANE_ADMIN_SECRET?.trim();
-		this.orderTokenHmacSecret = options?.orderTokenHmacSecret?.trim() || envSecret || undefined;
+		this.orderTokenHmacSecret = resolveOrderTokenHmacSecret(
+			process.env,
+			options?.orderTokenHmacSecret,
+		);
+		this.ipHashSalt =
+			resolveIpHashSalt(process.env, options?.ipHashSalt) ??
+			randomBytes(32).toString("hex");
+		this.legalOperatorConfig =
+			options?.legalOperatorConfig ?? loadControlPlaneLegalOperatorConfig(process.env);
 	}
 
 	async registerPartner(
@@ -173,6 +186,14 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		input: SaasCheckoutInput,
 		context?: CreateCheckoutOrderContext,
 	): Promise<CreateCheckoutOrderResult> {
+		// Server-side fail-closed legal requisites gate (mirrors apps/website LEGAL_OPERATOR_CONFIG).
+		if (!hasPublishedLegalRequisites(this.legalOperatorConfig)) {
+			throw new ControlPlaneBillingError(
+				503,
+				"LEGAL_REQUISITES_UNPUBLISHED",
+				"Приём заказов временно закрыт до публикации реквизитов оператора.",
+			);
+		}
 		const idempotencyKey = validateOptionalUuid(context?.idempotencyKey, "idempotencyKey");
 		if (idempotencyKey) {
 			const existingOrderId = this.ordersByIdempotency.get(idempotencyKey);
@@ -242,11 +263,13 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			);
 		}
 
+		const tradeInDiscountEligible =
+			hasValidTradeIn && context?.tradeInVerified === true;
 		const pricing = calculateSaasOrderPricingKopecksBigInt({
 			planCode: input.planCode,
 			chairsCount: input.chairsCount,
 			months: input.months,
-			hasValidTradeIn,
+			hasValidTradeIn: tradeInDiscountEligible,
 			partnerCommissionBps: partner ? partner.record.commissionBps : 0,
 		});
 
@@ -316,9 +339,14 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			this.ordersByIdempotency.set(idempotencyKey, orderId);
 		}
 
-		const ipHash = createHash("sha256")
-			.update(context?.clientIp ?? "unknown", "utf8")
+		const normalizedClientIp = context?.clientIp?.trim();
+		const ipHash = createHmac("sha256", this.ipHashSalt)
+			.update(normalizedClientIp ? normalizedClientIp : `unprovided:${orderId}`, "utf8")
 			.digest("hex");
+		const normalizedCountry = (context?.countryCode ?? "RU").trim().toUpperCase();
+		const resolvedLegalBasis =
+			context?.legalBasis?.trim() ||
+			(normalizedCountry === "RU" ? "152-ФЗ ч. 3 ст. 6" : "contract_dpa");
 		const dpa: LegalDpaAcceptanceRecord = {
 			id: randomUUID(),
 			tenantId,
@@ -328,8 +356,9 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			dpaTextSha256: resolveAndVerifyDpaTextSha256(
 				input.dpaVersion,
 				context?.dpaTextSha256 ?? input.dpaTextSha256,
+				resolvedLegalBasis,
 			),
-			legalBasis: "152-ФЗ ч. 3 ст. 6",
+			legalBasis: resolvedLegalBasis,
 			acceptedByEmail: input.contactEmail,
 			ipHash,
 			acceptedAt: nowIso,
@@ -338,6 +367,10 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 
 		let tradeIn: TradeInCreditRecord | null = null;
 		if (hasValidTradeIn && input.tradeInSourceCrm && input.tradeInProofRef) {
+			// 0-DDL fail-closed guard (`0001_control_plane_baseline.sql:169` CHECK allows only
+			// 'applied'|'verified'|'rejected'): record unverified claims with discount_kopecks = 0
+			// so self-declared proofRef never deducts money until server-side tradeInVerified === true.
+			// Switching row status to 'pending_verification' requires future migration 0003+.
 			tradeIn = {
 				id: randomUUID(),
 				orderId,
@@ -348,7 +381,7 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 					pricing.tradeInDiscountKopecks,
 					"discountKopecks",
 				),
-				status: "applied",
+				status: tradeInDiscountEligible ? "verified" : "applied",
 				createdAt: nowIso,
 			};
 			this.tradeInByOrderId.set(orderId, tradeIn);

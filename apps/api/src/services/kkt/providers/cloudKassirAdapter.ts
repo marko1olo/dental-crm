@@ -35,6 +35,7 @@ import {
 	kopecksToJsonRubleNumber,
 	readHeaderCaseInsensitive,
 	readStringProp,
+	resolveCloudKktWireQuantityAndPrice,
 	ssrfSafeCloudKktFetch,
 	timingSafeHexOrUtf8Equal,
 } from "./cloudKktTypes.js";
@@ -145,25 +146,35 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 		const nowIso = new Date().toISOString();
 		const isEmail = input.customerContact.includes("@");
 
-		const items = allocated.lines.map((line) => ({
-			label: line.name.slice(0, 128),
-			price: kopecksToJsonRubleNumber(line.unitPriceKopecks),
-			quantity: Number(line.quantity),
-			amount: kopecksToJsonRubleNumber(line.netKopecks),
-			vat: mapVatRateToCloudKassirVat(line.vatRate),
-			method: line.tag1214,
-			object: line.tag1212,
-			measurementUnit: formatCloudKktMeasureRu(line.measure),
-			UnitCode: line.tag2108,
-			...(line.tag2000MarkingBase64
-				? {
-						ProductCodeData: {
-							CodeDataType: "gs1m",
-							RawCode: line.tag2000MarkingBase64,
-						},
-					}
-				: {}),
-		}));
+		// WebTruth (https://cloudkassir.ru/ & https://developers.cloudpayments.ru):
+		// - `UnitCode`: «Мера количества предмета расчета (тег ОФД 2108)» — `0` = шт/ед., `10` = г, `11` = кг,
+		//   `12` = т, `20` = см, ... (replaces legacy `MeasurementUnit`; NOT OKEI `796`).
+		// - `RawMarkCode`: TOP-LEVEL item field («Код маркировки (тег ОФД 2000 для ФФД 1.2)»), NOT nested in `ProductCodeData`!
+		// - `ProductCodeData`: `{ CodeProductNomenclature: "<HEX>" }` (tag OFD 1162 HEX barcode).
+		// - Note: `markCodeInfo` is ATOL Online v5, NOT CloudKassir.
+		const items = allocated.lines.map((line) => {
+			const { quantity, price } = resolveCloudKktWireQuantityAndPrice(line, 2, false);
+			const rawMarking = line.markingCode?.trim();
+			return {
+				label: line.name.slice(0, 128),
+				price,
+				quantity,
+				amount: kopecksToJsonRubleNumber(line.netKopecks),
+				vat: mapVatRateToCloudKassirVat(line.vatRate),
+				method: line.tag1214,
+				object: line.tag1212,
+				measurementUnit: formatCloudKktMeasureRu(line.measure),
+				UnitCode: line.tag2108,
+				...(rawMarking
+					? {
+							RawMarkCode: rawMarking,
+							ProductCodeData: {
+								CodeProductNomenclature: Buffer.from(rawMarking, "utf8").toString("hex"),
+							},
+						}
+					: {}),
+			};
+		});
 
 		const electronicKopecks =
 			allocated.tenders.cardKopecks + allocated.tenders.sbpKopecks;

@@ -1087,8 +1087,12 @@ describe("Batch504 6G: Cloud KKT 6 Adapters Security, Fail-Closed FN/FD/FPD & Te
 			}),
 		);
 		assert.equal(captured.evotor_combo?.payment_type, "COMBO_PAY");
+		assert.equal(captured.evotor_combo?.operation_type, "SELL");
+		assert.equal(captured.evotor_combo?.device_id, "aid");
+		assert.equal(typeof captured.evotor_combo?.receipt_uuid, "string");
+		// WebTruth (https://developers.evotor.ru/docs/mobcashier_api.html): COMBO_PAY items use camelCase `paymentType`.
 		assert.deepEqual(
-			((captured.evotor_combo?.payments as Array<{ payment_type?: string; amount?: number }>) ?? []).map((p) => [p.payment_type, p.amount]),
+			((captured.evotor_combo?.payments as Array<{ paymentType?: string; amount?: number }>) ?? []).map((p) => [p.paymentType, p.amount]),
 			[
 				["CASH", 500],
 				["ELECTRON", 200],

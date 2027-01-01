@@ -38,6 +38,7 @@ import {
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	allocateCloudKktReceiptWithHamilton,
+	buildCloudKktTenantCircuitKey,
 	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktErrorCode,
@@ -53,6 +54,7 @@ import {
 	isPlainRecord,
 	kopecksToJsonRubleNumber,
 	readStringProp,
+	resolveCloudKktWireQuantityAndPrice,
 } from "./cloudKktTypes.js";
 
 const logger = createApiLogger("orangeDataAdapter");
@@ -488,17 +490,16 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 			}
 
 			// OrangeData computes line total as quantity * price; fold line-level discount cleanly
-			const qtyBig = line.quantity > 0n ? line.quantity : 1n;
-			const exactDivisible = line.netKopecks % qtyBig === 0n;
-			const outQty = exactDivisible ? Number(qtyBig) : 1;
-			const outPriceKopecks = exactDivisible
-				? line.netKopecks / qtyBig
-				: line.netKopecks;
+			const { quantity: outQty, price: outPrice } = resolveCloudKktWireQuantityAndPrice(
+				line,
+				2,
+				true,
+			);
 
 			return {
 				text: line.name.slice(0, 128),
 				quantity: outQty,
-				price: kopecksToJsonRubleNumber(outPriceKopecks),
+				price: outPrice,
 				tax: taxMap.taxCode,
 				...(!taxMap.omitTaxSum
 					? { taxSum: kopecksToJsonRubleNumber(line.vatAmountKopecks) }
@@ -548,13 +549,32 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 			});
 		}
 		if (payments.length === 0) {
+			if (allocated.totalNetKopecks > 0n) {
+				throw new OrangeDataGatewayError(
+					"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+					"Не заданы способы оплаты для ненулевого чека OrangeData.",
+					400,
+				);
+			}
 			payments.push({
-				type: 2,
-				amount: kopecksToJsonRubleNumber(allocated.totalNetKopecks),
+				type: 1,
+				amount: 0,
 			});
 		}
 
-		const docId = input.externalRequestId.trim().slice(0, 64);
+		const rawDocId = input.externalRequestId.trim();
+		if (rawDocId.length === 0) {
+			throw new OrangeDataGatewayError(
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				"Не указан внешний идентификатор документа (externalRequestId) для OrangeData.",
+				400,
+			);
+		}
+		// Never truncate silently with .slice(0, 64) — collision risks silently dropping a receipt on 409.
+		const docId =
+			rawDocId.length <= 64
+				? rawDocId
+				: crypto.createHash("sha256").update(rawDocId, "utf8").digest("hex");
 		const payload: Record<string, unknown> = {
 			id: docId,
 			inn: (input.companyInn.trim() || this.config.companyInn.trim()),
@@ -587,7 +607,13 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 		);
 
 		const res = await this.sendMtls({
-			circuitKey: `cloud_kkt:${input.organizationId}:orange_data`,
+			circuitKey: buildCloudKktTenantCircuitKey(
+				input.organizationId ||
+					this.config.organizationId ||
+					this.config.companyInn,
+				this.providerCode,
+				"receipt",
+			),
 			method: "POST",
 			path: "/api/v2/documents/",
 			bodyBuffer: rawBodyBuffer,
@@ -646,8 +672,11 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 	}
 
 	private tenantCircuitKey(suffix: "status" | "probe"): string {
-		const tenantKey = this.config.organizationId?.trim() || this.config.companyInn.trim();
-		return `cloud_kkt:${tenantKey}:orange_data:${suffix}`;
+		return buildCloudKktTenantCircuitKey(
+			this.config.organizationId?.trim() || this.config.companyInn.trim(),
+			this.providerCode,
+			suffix,
+		);
 	}
 
 	async getReceiptStatus(
@@ -678,6 +707,23 @@ export class OrangeDataAdapter implements ICloudKktProviderAdapter {
 				errorMessage:
 					extractOrangeDataErrors(res.data) ??
 					`OrangeData status HTTP ${res.status}.`,
+			};
+		}
+
+		const responseError = extractOrangeDataErrors(res.data);
+		const rawStatus = (readStringProp(res.data, "status") ?? "").toLowerCase();
+		if (
+			responseError ||
+			rawStatus === "error" ||
+			rawStatus === "failed" ||
+			rawStatus === "rejected"
+		) {
+			return {
+				providerCode: this.providerCode,
+				providerReceiptId: docId,
+				status: "failed",
+				errorMessage:
+					responseError ?? "OrangeData вернул ошибку обработки документа.",
 			};
 		}
 

@@ -14,6 +14,96 @@ export type MarketingAbVariant = z.infer<typeof MarketingAbVariantSchema>;
 
 export const DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL = "https://pay.dentecrm.ru";
 
+/**
+ * Shared operator requisites contract mirroring `LEGAL_OPERATOR_CONFIG` in
+ * `apps/website/src/data/legalDocuments.ts`. All 7 fields must be non-empty before
+ * `createCheckoutOrder` accepts live orders.
+ */
+export interface LegalOperatorRequisites {
+	readonly fullName: string | null;
+	readonly inn: string | null;
+	readonly ogrn: string | null;
+	readonly legalAddress: string | null;
+	readonly privacyEmail: string | null;
+	readonly rknRegistryNumber: string | null;
+	readonly publishedDate: string | null;
+}
+
+export function loadControlPlaneLegalOperatorConfig(
+	env: NodeJS.ProcessEnv = process.env,
+): LegalOperatorRequisites {
+	const read = (key: string): string | null => {
+		const val = env[key]?.trim();
+		return val && val.length > 0 ? val : null;
+	};
+	return {
+		fullName: read("CONTROL_PLANE_LEGAL_FULL_NAME") ?? read("DENTE_LEGAL_OPERATOR_FULL_NAME"),
+		inn: read("CONTROL_PLANE_LEGAL_INN") ?? read("DENTE_LEGAL_OPERATOR_INN"),
+		ogrn: read("CONTROL_PLANE_LEGAL_OGRN") ?? read("DENTE_LEGAL_OPERATOR_OGRN"),
+		legalAddress:
+			read("CONTROL_PLANE_LEGAL_ADDRESS") ?? read("DENTE_LEGAL_OPERATOR_LEGAL_ADDRESS"),
+		privacyEmail:
+			read("CONTROL_PLANE_LEGAL_PRIVACY_EMAIL") ?? read("DENTE_LEGAL_OPERATOR_PRIVACY_EMAIL"),
+		rknRegistryNumber:
+			read("CONTROL_PLANE_LEGAL_RKN_REGISTRY_NUMBER") ??
+			read("DENTE_LEGAL_OPERATOR_RKN_REGISTRY_NUMBER"),
+		publishedDate:
+			read("CONTROL_PLANE_LEGAL_PUBLISHED_DATE") ?? read("DENTE_LEGAL_OPERATOR_PUBLISHED_DATE"),
+	};
+}
+
+export function hasPublishedLegalRequisites(
+	config: LegalOperatorRequisites,
+): boolean {
+	const requiredFields: readonly (string | null)[] = [
+		config.fullName,
+		config.inn,
+		config.ogrn,
+		config.legalAddress,
+		config.privacyEmail,
+		config.rknRegistryNumber,
+		config.publishedDate,
+	];
+	return requiredFields.every((value) => typeof value === "string" && value.trim().length > 0);
+}
+
+export function resolveOrderTokenHmacSecret(
+	env: NodeJS.ProcessEnv = process.env,
+	explicitSecret?: string | undefined,
+): string | undefined {
+	// Strictly decoupled from CONTROL_PLANE_ADMIN_SECRET / DENTE_CONTROL_PLANE_ADMIN_SECRET!
+	const secret = (explicitSecret ?? env.CONTROL_PLANE_ORDER_TOKEN_SECRET)?.trim();
+	const isProduction = env.NODE_ENV?.trim().toLowerCase() === "production";
+	if (!secret || secret.length < 16) {
+		if (isProduction) {
+			throw new ControlPlaneConfigError(
+				"ORDER_TOKEN_SECRET_REQUIRED",
+				"CONTROL_PLANE_ORDER_TOKEN_SECRET (>= 16 chars) is required in production and must not reuse ADMIN_SECRET.",
+			);
+		}
+		return undefined;
+	}
+	return secret;
+}
+
+export function resolveIpHashSalt(
+	env: NodeJS.ProcessEnv = process.env,
+	explicitSalt?: string | undefined,
+): string | undefined {
+	const salt = (explicitSalt ?? env.CONTROL_PLANE_IP_HASH_SALT)?.trim();
+	const isProduction = env.NODE_ENV?.trim().toLowerCase() === "production";
+	if (!salt || salt.length < 16) {
+		if (isProduction) {
+			throw new ControlPlaneConfigError(
+				"IP_HASH_SALT_REQUIRED",
+				"CONTROL_PLANE_IP_HASH_SALT (>= 16 chars) is required in production.",
+			);
+		}
+		return undefined;
+	}
+	return salt;
+}
+
 export function resolveControlPlanePaymentBaseUrl(
 	env: NodeJS.ProcessEnv = process.env,
 	explicitBaseUrl?: string | undefined,
@@ -171,7 +261,7 @@ export interface LegalDpaAcceptanceRecord {
 	readonly inn: string;
 	readonly dpaVersion: string;
 	readonly dpaTextSha256: string;
-	readonly legalBasis: "152-ФЗ ч. 3 ст. 6";
+	readonly legalBasis: string;
 	readonly acceptedByEmail: string;
 	readonly ipHash: string;
 	readonly acceptedAt: string;

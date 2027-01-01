@@ -371,6 +371,7 @@ describe("Wave 9: 4 dirty peers fail-closed + remaining Кассир purge", () 
 
 			const osnReceipt = FiscalReceiptFactory.buildFfd12Receipt({
 				patientId: PATIENT_OSN,
+				customerContact: "patient@real-dental.ru",
 				operationType: "income",
 				taxationSystem: "osn",
 				cashierFullName: REAL_OSN_CASHIER,

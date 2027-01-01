@@ -789,6 +789,7 @@ describe(
 				const receipt = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId: PATIENT_A1,
 					payerType: "individual",
+					customerContact: "patient@hil-clinic.ru",
 					operationType: "income",
 					taxationSystem: "usn_income",
 					cashierFullName: "Админ",

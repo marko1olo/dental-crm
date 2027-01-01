@@ -35,6 +35,7 @@ import {
 	kopecksToJsonRubleNumber,
 	readHeaderCaseInsensitive,
 	readStringProp,
+	resolveCloudKktWireQuantityAndPrice,
 	ssrfSafeCloudKktFetch,
 	timingSafeHexOrUtf8Equal,
 } from "./cloudKktTypes.js";
@@ -51,6 +52,13 @@ export interface KomtetKassaAdapterConfig {
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
 }
 
+/**
+ * [ЗАКРЫТАЯ СПЕКА / ТРЕБУЕТ СВЕРКИ В СЫРОМ vat_rate.py ИЛИ ПЕСОЧНИЦЕ]:
+ * Python SDK `https://github.com/Komtet/komtet-kassa-python-sdk` declares `VatRate.RATE_22`
+ * and `VatRate.RATE_122`, while `Komtet/komtet-kassa-php-sdk` did not yet publish matching
+ * constants. Public excerpts disagreed on raw JSON wire encoding (`"122"` vs `"22/122"`);
+ * keep `"22"` / `"122"` consistent with existing numeric codes until verified in Komtet sandbox.
+ */
 const KOMTET_VAT_TABLE: CloudKktVatRateTable<string> = {
 	none: "no",
 	vat0: "0",
@@ -168,18 +176,21 @@ export class KomtetKassaAdapter implements ICloudKktProviderAdapter {
 		const allocated = allocateCloudKktReceiptWithHamilton(this.providerCode, input);
 		const nowIso = new Date().toISOString();
 
-		const positions = allocated.lines.map((line) => ({
-			name: line.name.slice(0, 128),
-			price: kopecksToJsonRubleNumber(line.unitPriceKopecks),
-			quantity: Number(line.quantity),
-			total: kopecksToJsonRubleNumber(line.netKopecks),
-			vat: mapVatRateToKomtetVat(line.vatRate),
-			calculation_method: mapKomtetPaymentMethod(line.paymentMethod),
-			calculation_subject: mapKomtetSubject(line.paymentSubject),
-			measure: line.tag2108,
-			measure_name: formatCloudKktMeasureRu(line.measure),
-			...(line.markingCode ? { nomenclature_code: line.markingCode } : {}),
-		}));
+		const positions = allocated.lines.map((line) => {
+			const { quantity, price } = resolveCloudKktWireQuantityAndPrice(line, 2, false);
+			return {
+				name: line.name.slice(0, 128),
+				price,
+				quantity,
+				total: kopecksToJsonRubleNumber(line.netKopecks),
+				vat: mapVatRateToKomtetVat(line.vatRate),
+				calculation_method: mapKomtetPaymentMethod(line.paymentMethod),
+				calculation_subject: mapKomtetSubject(line.paymentSubject),
+				measure: line.tag2108,
+				measure_name: formatCloudKktMeasureRu(line.measure),
+				...(line.markingCode ? { nomenclature_code: line.markingCode } : {}),
+			};
+		});
 
 		const payments: Array<{ type: string; sum: number }> = [];
 		if (allocated.tenders.cashKopecks > 0n) {

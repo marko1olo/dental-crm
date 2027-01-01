@@ -23,6 +23,7 @@ import { InMemoryControlPlaneRepository } from "../db/inMemoryControlPlaneReposi
 import { DEFAULT_LICENSE_KEY_ID } from "./licenseTokenV2.js";
 import {
 	createControlPlaneLogger,
+	loadControlPlaneLegalOperatorConfig,
 	resolveControlPlanePaymentBaseUrl,
 	type B2BPartnerRecord,
 	type ControlPlaneLogger,
@@ -30,6 +31,7 @@ import {
 	type FleetNodeHeartbeatInput,
 	type FleetNodeRecord,
 	type LegalDpaAcceptanceRecord,
+	type LegalOperatorRequisites,
 	type PartnerPayoutInput,
 	type PartnerPayoutRecord,
 	type PartnerRegisterInput,
@@ -48,6 +50,9 @@ export interface CreateControlPlaneRepositoryConfig {
 	readonly silentLogs?: boolean | undefined;
 	readonly logger?: ControlPlaneLogger | undefined;
 	readonly paymentBaseUrl?: string | undefined;
+	readonly orderTokenHmacSecret?: string | undefined;
+	readonly ipHashSalt?: string | undefined;
+	readonly legalOperatorConfig?: LegalOperatorRequisites | undefined;
 }
 
 export function createControlPlaneRepository(
@@ -58,6 +63,8 @@ export function createControlPlaneRepository(
 		return config.repository;
 	}
 	const logger = config.logger ?? createControlPlaneLogger(Boolean(config.silentLogs));
+	const legalOperatorConfig =
+		config.legalOperatorConfig ?? loadControlPlaneLegalOperatorConfig(env);
 	if (config.pool) {
 		const paymentBaseUrl = resolveControlPlanePaymentBaseUrl(env, config.paymentBaseUrl);
 		return new PgControlPlaneRepository({
@@ -65,6 +72,9 @@ export function createControlPlaneRepository(
 			ownsPool: false,
 			logger,
 			paymentBaseUrl,
+			orderTokenHmacSecret: config.orderTokenHmacSecret,
+			ipHashSalt: config.ipHashSalt,
+			legalOperatorConfig,
 		});
 	}
 
@@ -88,6 +98,9 @@ export function createControlPlaneRepository(
 			ownsPool: true,
 			logger,
 			paymentBaseUrl,
+			orderTokenHmacSecret: config.orderTokenHmacSecret,
+			ipHashSalt: config.ipHashSalt,
+			legalOperatorConfig,
 		});
 	}
 
@@ -95,7 +108,12 @@ export function createControlPlaneRepository(
 		{},
 		"CONTROL_PLANE_DATABASE_URL is not configured in non-production mode; using InMemoryControlPlaneRepository",
 	);
-	return new InMemoryControlPlaneRepository({ paymentBaseUrl });
+	return new InMemoryControlPlaneRepository({
+		paymentBaseUrl,
+		orderTokenHmacSecret: config.orderTokenHmacSecret,
+		ipHashSalt: config.ipHashSalt,
+		legalOperatorConfig,
+	});
 }
 
 export interface ControlPlaneSaasBillingServiceOptions extends CreateControlPlaneRepositoryConfig {

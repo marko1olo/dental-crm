@@ -2,6 +2,7 @@
  * kktModules/kktReceiptPrinter.ts — Direct LAN Fiscal Receipt Printing (ATOL / Shtrikh-M / Emulator).
  */
 
+import { createHash } from "node:crypto";
 import { kopecksToRubles } from "@dental/shared";
 import { Fiscal54FzService } from "../../billing/fiscal54fzService.js";
 import { dispatchCloudOrMiddlewareReceipt } from "../../kkt/cloudFiscalProviders.js";
@@ -71,14 +72,60 @@ function encodeUIntLE40(value: number): Buffer {
 	return buf;
 }
 
+function mapTag1054ToOperationType(
+	tag1054: number,
+): "income" | "income_return" | "expense" | "expense_return" {
+	switch (tag1054) {
+		case 2:
+			return "income_return";
+		case 3:
+			return "expense";
+		case 4:
+			return "expense_return";
+		case 1:
+		default:
+			return "income";
+	}
+}
+
+function deriveDeterministicKkmRequestId(receipt: Ffd12ReceiptPayload): string {
+	const digest = createHash("sha256")
+		.update(
+			JSON.stringify({
+				op: receipt.tag1054_operationType,
+				sno: receipt.tag1055_taxationSystem,
+				total: receipt.totalKopecks,
+				payments: receipt.payments,
+				contact: receipt.tag1008_customerContact,
+				items: receipt.items.map((it) => ({
+					name: it.tag1030_subjectName,
+					price: it.priceKopecks,
+					qty: it.quantity,
+					amount: it.amountKopecks,
+					vat: it.tag1199_vatRate,
+				})),
+			}),
+			"utf8",
+		)
+		.digest("hex");
+	return `kkm-${digest.slice(0, 32)}`;
+}
+
 async function printViaShtrikhMTcp(
 	receipt: Ffd12ReceiptPayload,
 	cfg: KktLanConfig,
 	fallbackFn: string | undefined,
 	now: Date,
 ): Promise<KktPrintResult> {
-	// 1. Open receipt (0x8D): 0 = sell, 2 = sellReturn
-	const docType = receipt.tag1054_operationType === 2 ? 2 : 0;
+	// 1. Open receipt (0x8D): 0 = sell, 1 = buy (expense), 2 = sellReturn, 3 = buyReturn (expense_return)
+	const docType =
+		receipt.tag1054_operationType === 2
+			? 2
+			: receipt.tag1054_operationType === 3
+				? 1
+				: receipt.tag1054_operationType === 4
+					? 3
+					: 0;
 	const openPacket = formatShtrikhMCommandPacket(0x8d, Buffer.from([docType]), 30);
 	const openRes = await sendShtrikhCommand(
 		cfg.host,
@@ -98,9 +145,12 @@ async function printViaShtrikhMTcp(
 		};
 	}
 
-	// 2. Register line positions: FFD 1.2 `0xFF 0x4D` (with TLV) when enabled, else `0x80`/`0x82`
+	// 2. Register line positions: FFD 1.2 `0xFF 0x4D` (with TLV) when enabled, else `0x80`/`0x81`/`0x82`/`0x83`
 	const useFfd12 = cfg.useShtrikhFfd12Tlv === true;
-	const lineCmd = docType === 2 ? 0x82 : 0x80;
+	const lineCmd =
+		docType === 2 ? 0x82 : docType === 1 ? 0x81 : docType === 3 ? 0x83 : 0x80;
+	const ffd12OpByte =
+		docType === 2 ? 2 : docType === 1 ? 3 : docType === 3 ? 4 : 1;
 	for (const item of receipt.items) {
 		const qtyBuf = encodeUIntLE40(Math.round(item.quantity * 1000));
 		const priceBuf = encodeUIntLE40(item.priceKopecks);
@@ -117,7 +167,7 @@ async function printViaShtrikhMTcp(
 			? formatShtrikhExtendedPacket(
 					0x4d,
 					Buffer.concat([
-						Buffer.from([docType === 2 ? 2 : 1, item.tag1214_paymentMethod, item.tag1212_paymentSubject]),
+						Buffer.from([ffd12OpByte, item.tag1214_paymentMethod, item.tag1212_paymentSubject]),
 						itemPayload,
 					]),
 					30,
@@ -226,7 +276,7 @@ async function printViaShtrikhMTcp(
 		};
 	}
 
-	const opType = receipt.tag1054_operationType === 2 ? "income_return" : "income";
+	const opType = mapTag1054ToOperationType(receipt.tag1054_operationType);
 	return {
 		success: true,
 		status: "printed",
@@ -260,16 +310,16 @@ export async function printKktFiscalReceipt(
 	const cfg = { ...getDefaultKktConfig(), ...config };
 	const now = new Date();
 
-	// 100% warranty / 0 kopeck bypass (Mandate 8e)
+	// Never fabricate fake "printed" receipts with zeroed FN/FD/FPD for 0-kopeck internal acts.
+	// Callers (e.g. receiptFiscalizeHandlers.ts) must handle 0-total warranty acts before KKT dispatch.
 	if (receipt.totalKopecks <= 0) {
 		return {
-			success: true,
-			status: "printed",
-			fnSerial: "0000000000000000",
-			fiscalDocumentNumber: "0",
-			fiscalSign: "0000000000",
-			ofdVerificationUrl: "",
+			success: false,
+			status: "hardware_offline",
 			receiptIssuedAt: now.toISOString(),
+			errorCode: "ZERO_TOTAL_NO_FISCAL_RECEIPT",
+			errorMessage:
+				"Нулевой чек не подлежит фискализации на ККТ — оформите внутренний гарантийный акт.",
 		};
 	}
 
@@ -344,7 +394,7 @@ export async function printKktFiscalReceipt(
 				fd: fiscalDocNumber,
 				fpd: fiscalSign,
 				amountKopecks: receipt.totalKopecks,
-				operationType: receipt.tag1054_operationType === 2 ? "income_return" : "income",
+				operationType: mapTag1054ToOperationType(receipt.tag1054_operationType),
 			});
 			const qrString = Fiscal54FzService.generate54FzQrString({
 				issuedAt: now,
@@ -377,8 +427,10 @@ export async function printKktFiscalReceipt(
 				provider: "kkm_server",
 				baseUrl: `http://${cfg.host}:${cfg.port}`,
 				...(cfg.companyInn?.trim() ? { companyInn: cfg.companyInn.trim() } : {}),
-				externalRequestId: cfg.externalRequestId || `kkm-${Date.now()}`,
+				externalRequestId:
+					cfg.externalRequestId?.trim() || deriveDeterministicKkmRequestId(receipt),
 				timeoutMs: cfg.timeoutMs,
+				...(cfg.timeZone ? { clinicTimeZone: cfg.timeZone } : {}),
 				...(cfg.signal ? { signal: cfg.signal } : {}),
 			});
 		}
@@ -399,7 +451,7 @@ export async function printKktFiscalReceipt(
 							fd: fiscalDocNumber,
 							fpd: fiscalSign,
 							amountKopecks: receipt.totalKopecks,
-							operationType: receipt.tag1054_operationType === 2 ? "income_return" : "income",
+							operationType: mapTag1054ToOperationType(receipt.tag1054_operationType),
 						})
 					: "",
 				...(fnSerial

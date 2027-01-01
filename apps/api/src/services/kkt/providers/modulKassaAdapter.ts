@@ -38,6 +38,7 @@ import {
 	mapCloudKktMeasure,
 	readHeaderCaseInsensitive,
 	readStringProp,
+	resolveCloudKktWireQuantityAndPrice,
 	ssrfSafeCloudKktFetch,
 	timingSafeHexOrUtf8Equal,
 } from "./cloudKktTypes.js";
@@ -193,10 +194,11 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 
 		const inventPositions = allocated.lines.map((line) => {
 			const vat = mapVatRateToModulKassaTag(line.vatRate);
+			const { quantity, price } = resolveCloudKktWireQuantityAndPrice(line, 2, false);
 			return {
 				name: line.name.slice(0, 128),
-				quantity: Number(line.quantity),
-				price: kopecksToJsonRubleNumber(line.unitPriceKopecks),
+				quantity,
+				price,
 				sum: kopecksToJsonRubleNumber(line.netKopecks),
 				vatTag: vat.vatTag,
 				vatCode: vat.vatCode,

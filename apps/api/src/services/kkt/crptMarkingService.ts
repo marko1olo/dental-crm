@@ -12,7 +12,8 @@ import type {
 	CrptMarkingValidationResponse,
 	CrptSingleCodeValidationResult,
 } from "@dental/shared";
-import { withTenantWriteCtx } from "../../db/rls.js";
+import { eq } from "drizzle-orm";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger } from "../../observability/index.js";
@@ -41,6 +42,7 @@ export interface CrptValidationServiceOptions {
 	readonly cdnToken?: string | undefined;
 	readonly timeoutMs?: number | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
+	readonly countryCode?: string | undefined;
 }
 
 function sha256Hex(val: string): string {
@@ -247,7 +249,30 @@ async function callCrptEndpoint(params: {
 		const inst = typeof jsonRaw.inst === "string" ? jsonRaw.inst : undefined;
 		const ver = typeof jsonRaw.ver === "string" ? jsonRaw.ver : undefined;
 		const rawCodes = Array.isArray(jsonRaw.codes) ? jsonRaw.codes : [];
-		const items = params.codes.map((c, idx) => parseCrptCodeItem(rawCodes[idx], c));
+		// Match True API results strictly by `raw.cis === c`, never by array index!
+		const byCis = new Map<string, unknown>();
+		for (const entry of rawCodes) {
+			if (isPlainRecord(entry) && typeof entry.cis === "string" && entry.cis.length > 0) {
+				byCis.set(entry.cis, entry);
+			}
+		}
+		const items = params.codes.map((c) => {
+			const matchedRaw = byCis.get(c);
+			if (matchedRaw === undefined) {
+				return {
+					cis: c,
+					valid: false,
+					verified: false,
+					found: false,
+					realizable: false,
+					utilized: false,
+					isBlocked: true,
+					isExpired: false,
+					errorMessage: "Код маркировки отсутствует в ответе системы маркировки",
+				};
+			}
+			return parseCrptCodeItem(matchedRaw, c);
+		});
 		return { reqId, reqTimestamp, inst, ver, items };
 	} finally {
 		clearTimeout(timer);
@@ -259,6 +284,23 @@ export async function validateCrptMarkingCodes(
 	input: CrptMarkingValidationRequest,
 	options: CrptValidationServiceOptions = {},
 ): Promise<CrptMarkingValidationResponse> {
+	const resolvedCountry = options.countryCode?.trim()
+		? options.countryCode.trim().toUpperCase()
+		: await withTenantReadCtx(organizationId, async (tx) => {
+				const [org] = await tx
+					.select({ countryCode: schema.organizations.countryCode })
+					.from(schema.organizations)
+					.where(eq(schema.organizations.id, organizationId))
+					.limit(1);
+				return (org?.countryCode ?? "RU").trim().toUpperCase();
+			});
+	if (resolvedCountry !== "RU") {
+		const err = new Error(
+			`Проверка маркировки Честный ЗНАК доступна только для юрисдикции RU (текущая: ${resolvedCountry}).`,
+		);
+		Object.assign(err, { statusCode: 400, code: "CRPT_UNSUPPORTED_JURISDICTION" });
+		throw err;
+	}
 	const timeoutMs = Math.min(1500, Math.max(200, input.timeoutMs ?? options.timeoutMs ?? 1500));
 	const explicitCdnUrl =
 		options.cdnBaseUrl?.trim() || process.env.DENTE_CRPT_CDN_URL?.trim() || "";
@@ -275,6 +317,9 @@ export async function validateCrptMarkingCodes(
 
 	let checkMode: CrptCheckMode = "online_cdn";
 	let apiPayload: Awaited<ReturnType<typeof callCrptEndpoint>> | null = null;
+	// Shared deadline prevents N * 1.5s sequential stalling across CDN mirrors + local module.
+	const deadlineAt = Date.now() + timeoutMs;
+	const remainingBudgetMs = (): number => deadlineAt - Date.now();
 
 	try {
 		const candidateUrls = explicitCdnUrl
@@ -282,17 +327,22 @@ export async function validateCrptMarkingCodes(
 			: await discoverCrptCdnCheckUrls({
 					cdnInfoUrl,
 					token: cdnToken,
-					timeoutMs,
+					timeoutMs: Math.max(100, remainingBudgetMs()),
 					fetchFn,
 				});
 		let lastCdnErr: unknown = null;
 		for (const url of candidateUrls) {
+			const budget = remainingBudgetMs();
+			if (budget <= 0) {
+				lastCdnErr = new Error("CRPT validation deadline exceeded before next CDN mirror");
+				break;
+			}
 			try {
 				apiPayload = await callCrptEndpoint({
 					url,
 					codes: input.codes,
 					token: cdnToken,
-					timeoutMs,
+					timeoutMs: budget,
 					fetchFn,
 				});
 				lastCdnErr = null;
@@ -327,7 +377,7 @@ export async function validateCrptMarkingCodes(
 					url: localUrl,
 					codes: input.codes,
 					token: cdnToken,
-					timeoutMs: Math.max(timeoutMs, 1500),
+					timeoutMs: Math.max(200, Math.min(timeoutMs, remainingBudgetMs() + 300)),
 					fetchFn,
 				});
 			} catch (localErr) {
@@ -342,10 +392,10 @@ export async function validateCrptMarkingCodes(
 		}
 	}
 
-	const results: CrptSingleCodeValidationResult[] = input.codes.map((code, idx) => {
+	const results: CrptSingleCodeValidationResult[] = input.codes.map((code) => {
 		const reqId = apiPayload?.reqId ?? crypto.randomUUID();
 		const reqTimestamp = apiPayload?.reqTimestamp ?? Date.now();
-		const matched = apiPayload?.items[idx];
+		const matched = apiPayload?.items.find((item) => item.cis === code);
 		let isAllowed = false;
 		let blockReason: string | null = null;
 

@@ -392,7 +392,18 @@ export class FiscalReceiptFactory {
 			const tag1199 = this.resolveTag1199(item.vatRate);
 			const tag2108 = this.resolveTag2108(item.measure ?? "piece");
 			const tag1222 = this.resolveTag1222(item.agentSign);
-			const quantity = typeof item.quantity === "number" ? item.quantity : 1;
+			const quantity =
+				item.quantity === undefined
+					? 1
+					: typeof item.quantity === "number" &&
+						  Number.isFinite(item.quantity) &&
+						  item.quantity > 0
+						? item.quantity
+						: (() => {
+								throw new RangeError(
+									`Некорректное количество в позиции "${item.name}": ${String(item.quantity)}.`,
+								);
+							})();
 
 			let markingPayload: Ffd12ItemPayload["tag2000_markingPayload"] = null;
 			if (item.markingCode && item.markingCode.trim().length > 0) {
@@ -493,10 +504,19 @@ export class FiscalReceiptFactory {
 				creditKopecks,
 			},
 			items,
-			taxDeductionCategory:
-				normalizeTaxDeductionCode(input.taxDeductionSummaryCode) === "02"
-					? "2"
-					: "1",
+			taxDeductionCategory: (() => {
+				const rawDeduction = input.taxDeductionSummaryCode;
+				if (rawDeduction === undefined || rawDeduction === null || rawDeduction.trim() === "") {
+					return "1";
+				}
+				const normalized = normalizeTaxDeductionCode(rawDeduction);
+				if (normalized === null) {
+					throw new RangeError(
+						`Неизвестный код налогового вычета: "${String(rawDeduction)}".`,
+					);
+				}
+				return normalized === "02" ? "2" : "1";
+			})(),
 			...(typeof input.additionalAttribute1192 === "string" &&
 			input.additionalAttribute1192.trim().length > 0
 				? { tag1192_additionalAttribute: input.additionalAttribute1192.trim() }
@@ -529,7 +549,14 @@ export class FiscalReceiptFactory {
 		amountKopecks: number;
 		operationType: string;
 	}): string {
-		const n = params.operationType === "income_return" ? "2" : "1";
+		const n =
+			params.operationType === "income_return"
+				? "2"
+				: params.operationType === "expense"
+					? "3"
+					: params.operationType === "expense_return"
+						? "4"
+						: "1";
 		const sumRub = kopecksToNumericString(params.amountKopecks);
 		return `https://ofd.ru/check?fn=${encodeURIComponent(params.fn)}&fd=${encodeURIComponent(params.fd)}&fpd=${encodeURIComponent(params.fpd)}&s=${sumRub}&n=${n}`;
 	}

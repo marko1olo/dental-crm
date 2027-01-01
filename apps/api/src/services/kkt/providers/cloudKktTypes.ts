@@ -177,6 +177,8 @@ export interface CloudKktItemInput {
 	readonly name: string;
 	readonly unitPriceKopecks: bigint;
 	readonly quantity: bigint | number;
+	readonly fractionalQuantity?: number | undefined;
+	readonly originalUnitPriceKopecks?: bigint | undefined;
 	readonly lineDiscountKopecks?: bigint | undefined;
 	readonly allowCheckDiscount?: boolean | undefined;
 	readonly vatRate: HamiltonVatRateInput;
@@ -226,6 +228,8 @@ export interface CloudKktAllocatedItem {
 	readonly measure: CloudKktMeasure;
 	readonly isMedicalArt149: boolean;
 	readonly quantity: bigint;
+	readonly fractionalQuantity?: number | undefined;
+	readonly originalUnitPriceKopecks?: bigint | undefined;
 	readonly unitPriceKopecks: bigint;
 	readonly netKopecks: bigint;
 	readonly vatAmountKopecks: bigint;
@@ -404,16 +408,82 @@ export function timingSafeHexOrUtf8Equal(actual: string, expected: string): bool
 }
 
 /**
- * Formats integer BigInt kopecks as JSON ruble number using pure BigInt string slicing.
- * Zero IEEE-754 `/ 100` or `* 0.01` arithmetic.
+ * Formats integer BigInt minor units (default 2 for RUB/EUR/USD; 0 for UZS/JPY; 3 for KWD/BHD)
+ * as a JSON number using pure BigInt string slicing. Zero IEEE-754 `/ 100` or `* 0.01` arithmetic.
  */
-export function kopecksToJsonRubleNumber(kopecks: bigint): number {
-	const decimalStr = formatKopecksDecimalString(kopecks, 2);
+export function kopecksToJsonRubleNumber(
+	kopecks: bigint,
+	minorDigits = 2,
+): number {
+	if (!Number.isInteger(minorDigits) || minorDigits < 0 || minorDigits > 6) {
+		throw new RangeError(`Invalid minorDigits: ${String(minorDigits)}`);
+	}
+	const decimalStr = formatKopecksDecimalString(kopecks, minorDigits);
 	const num = Number(decimalStr);
 	if (!Number.isFinite(num)) {
 		throw new RangeError(`kopecks value ${kopecks.toString()} overflows finite JSON number`);
 	}
 	return num;
+}
+
+const FRACTIONAL_QTY_SCALE = 1_000_000n;
+
+function toScaledQuantityBigInt(qty: number): bigint | null {
+	if (!Number.isFinite(qty) || qty <= 0) return null;
+	const fixed = qty.toFixed(6);
+	const [intPartRaw, fracPartRaw = ""] = fixed.split(".");
+	if (!intPartRaw || !/^\d+$/.test(intPartRaw) || !/^\d{6}$/.test(fracPartRaw)) {
+		return null;
+	}
+	const scaled = BigInt(intPartRaw) * FRACTIONAL_QTY_SCALE + BigInt(fracPartRaw);
+	return scaled > 0n ? scaled : null;
+}
+
+/**
+ * Resolves wire-level `quantity` and `price` for cloud KKT providers while preserving exact
+ * fractional quantities (`0.25`, `1.5`, etc.) when `originalUnitPrice * quantity === netKopecks`
+ * in pure BigInt math.
+ */
+export function resolveCloudKktWireQuantityAndPrice(
+	line: Pick<
+		CloudKktAllocatedItem,
+		"quantity" | "fractionalQuantity" | "originalUnitPriceKopecks" | "unitPriceKopecks" | "netKopecks"
+	>,
+	minorDigits = 2,
+	foldDiscountIntoPrice = false,
+): { readonly quantity: number; readonly price: number } {
+	if (
+		line.fractionalQuantity !== undefined &&
+		Number.isFinite(line.fractionalQuantity) &&
+		line.fractionalQuantity > 0 &&
+		line.originalUnitPriceKopecks !== undefined
+	) {
+		const scaledQty = toScaledQuantityBigInt(line.fractionalQuantity);
+		if (
+			scaledQty !== null &&
+			line.originalUnitPriceKopecks * scaledQty === line.netKopecks * FRACTIONAL_QTY_SCALE
+		) {
+			return {
+				quantity: line.fractionalQuantity,
+				price: kopecksToJsonRubleNumber(line.originalUnitPriceKopecks, minorDigits),
+			};
+		}
+	}
+	if (foldDiscountIntoPrice) {
+		const qtyBig = line.quantity > 0n ? line.quantity : 1n;
+		const exactDivisible = line.netKopecks % qtyBig === 0n;
+		return {
+			quantity: exactDivisible ? Number(qtyBig) : 1,
+			price: kopecksToJsonRubleNumber(
+				exactDivisible ? line.netKopecks / qtyBig : line.netKopecks,
+				minorDigits,
+			),
+		};
+	}
+	return {
+		quantity: Number(line.quantity),
+		price: kopecksToJsonRubleNumber(line.unitPriceKopecks, minorDigits),
+	};
 }
 
 export type RfCloudKktVatRate = Exclude<
@@ -700,6 +770,12 @@ export function allocateCloudKktReceiptWithHamilton(
 				measure,
 				isMedicalArt149: line.isMedicalArt149,
 				quantity: line.quantity,
+				...(src?.fractionalQuantity !== undefined
+					? { fractionalQuantity: src.fractionalQuantity }
+					: {}),
+				...(src?.originalUnitPriceKopecks !== undefined
+					? { originalUnitPriceKopecks: src.originalUnitPriceKopecks }
+					: {}),
 				unitPriceKopecks: line.unitPriceKopecks,
 				netKopecks: line.netKopecks,
 				vatAmountKopecks: line.vatAmountKopecks,
@@ -887,6 +963,7 @@ export function fromFfd12ReceiptPayloadToCloudInput(params: {
 	readonly companyInn: string;
 	readonly companyEmail?: string | undefined;
 	readonly paymentAddress?: string | undefined;
+	readonly clinicTimeZone?: string | undefined;
 	readonly receipt: Ffd12ReceiptPayload;
 }): CloudKktReceiptInput {
 	const { receipt } = params;
@@ -898,18 +975,43 @@ export function fromFfd12ReceiptPayloadToCloudInput(params: {
 	const totalTarget = BigInt(Math.max(0, Math.round(receipt.totalKopecks)));
 
 	const items: CloudKktItemInput[] = receipt.items.map((it, idx) => {
-		const qtyNum = Math.max(1, Math.round(it.quantity));
+		if (!Number.isFinite(it.quantity) || it.quantity <= 0) {
+			throw new CloudKktGatewayError(
+				"cloud_kassir",
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`Некорректное количество в позиции "${it.tag1030_subjectName}": ${String(it.quantity)}.`,
+				400,
+			);
+		}
 		const lineAmount = BigInt(Math.max(0, Math.round(it.amountKopecks)));
 		const unitPrice = BigInt(Math.max(0, Math.round(it.priceKopecks)));
-		const gross = unitPrice * BigInt(qtyNum);
-		const lineDiscount = gross > lineAmount ? gross - lineAmount : 0n;
-
+		if (Number.isInteger(it.quantity)) {
+			const qtyBig = BigInt(it.quantity);
+			const gross = unitPrice * qtyBig;
+			const lineDiscount = gross > lineAmount ? gross - lineAmount : 0n;
+			return {
+				lineId: `line-${idx + 1}`,
+				name: it.tag1030_subjectName,
+				unitPriceKopecks: unitPrice,
+				quantity: qtyBig,
+				...(lineDiscount > 0n ? { lineDiscountKopecks: lineDiscount } : {}),
+				vatRate: mapTag1199ToVatRate(it.tag1199_vatRate),
+				paymentSubject: mapTag1212ToSubject(it.tag1212_paymentSubject),
+				paymentMethod: mapTag1214ToMethod(it.tag1214_paymentMethod),
+				measure: mapTag2108ToMeasure(it.tag2108_quantityMeasure),
+				markingCode: it.markingCode ?? it.tag2000_markingPayload?.tag1163_markingCode ?? null,
+			};
+		}
+		// Preserve exact fractional quantity (e.g. 0.25, 1.5) without Math.round corruption:
+		// allocate in Hamilton with qty=1n and unitPrice=lineAmount (0n drift), while carrying
+		// original fractional metadata for exact wire serialization when BigInt-consistent.
 		return {
 			lineId: `line-${idx + 1}`,
 			name: it.tag1030_subjectName,
-			unitPriceKopecks: unitPrice,
-			quantity: BigInt(qtyNum),
-			...(lineDiscount > 0n ? { lineDiscountKopecks: lineDiscount } : {}),
+			unitPriceKopecks: lineAmount,
+			quantity: 1n,
+			fractionalQuantity: it.quantity,
+			originalUnitPriceKopecks: unitPrice,
 			vatRate: mapTag1199ToVatRate(it.tag1199_vatRate),
 			paymentSubject: mapTag1212ToSubject(it.tag1212_paymentSubject),
 			paymentMethod: mapTag1214ToMethod(it.tag1214_paymentMethod),
@@ -935,6 +1037,7 @@ export function fromFfd12ReceiptPayloadToCloudInput(params: {
 		taxSystem: mapTag1055ToTaxSystem(receipt.tag1055_taxationSystem),
 		companyInn: params.companyInn,
 		...(params.companyEmail ? { companyEmail: params.companyEmail } : {}),
+		...(params.clinicTimeZone?.trim() ? { clinicTimeZone: params.clinicTimeZone.trim() } : {}),
 		paymentAddress: params.paymentAddress ?? receipt.tag1009_paymentAddress,
 		paymentPlace: receipt.tag1187_paymentPlace,
 		cashierName: receipt.tag1021_cashierName,

@@ -83,6 +83,34 @@ export function evaluateFnOfdWatchdog(
 		}
 	}
 
+	// Advisory evaluation of FN expiration date (never blocks checkout CTA per Mandate 8e).
+	if (input.fnValidityEndsAt && input.fnValidityEndsAt.trim().length > 0) {
+		const fnEndTs = Date.parse(input.fnValidityEndsAt.trim());
+		if (!Number.isNaN(fnEndTs)) {
+			const daysLeft = (fnEndTs - nowMs) / MS_PER_DAY;
+			if (daysLeft <= 0) {
+				ofdAlertTier = "critical_fn_lock_imminent";
+				fnWarning =
+					fnWarning ??
+					"Срок действия фискального накопителя истёк. Запланируйте замену ФН.";
+			} else if (daysLeft <= 7) {
+				if (ofdAlertTier === "ok" || ofdAlertTier === "warn_ofd_lag") {
+					ofdAlertTier = "urgent_ofd_backlog";
+				}
+				fnWarning =
+					fnWarning ??
+					`Срок действия ФН заканчивается через ${Math.ceil(daysLeft)} дн. Запланируйте замену ФН.`;
+			} else if (daysLeft <= 30) {
+				if (ofdAlertTier === "ok") {
+					ofdAlertTier = "warn_ofd_lag";
+				}
+				fnWarning =
+					fnWarning ??
+					`Срок действия ФН заканчивается через ${Math.ceil(daysLeft)} дн. Подготовьте замену ФН.`;
+			}
+		}
+	}
+
 	let shiftExceeded24h = false;
 	let shiftExpiresAt: string | null = null;
 	let shiftExpiresInMinutes: number | null = null;

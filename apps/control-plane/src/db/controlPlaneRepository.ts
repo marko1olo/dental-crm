@@ -4,13 +4,17 @@
  * BigInt kopecks math, Ed25519 LicenseTokenV2 issuance, and ON DELETE RESTRICT integrity.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import {
 	bigintToSafeKopecksNumber,
 	calculateSaasOrderPricingKopecksBigInt,
 	ControlPlaneBillingError,
 	createControlPlaneLogger,
+	hasPublishedLegalRequisites,
+	loadControlPlaneLegalOperatorConfig,
 	resolveControlPlanePaymentBaseUrl,
+	resolveIpHashSalt,
+	resolveOrderTokenHmacSecret,
 	type B2BPartnerRecord,
 	type ControlPlaneLogger,
 	type ControlPlaneTenantRecord,
@@ -18,6 +22,7 @@ import {
 	type FleetNodeHeartbeatInput,
 	type FleetNodeRecord,
 	type LegalDpaAcceptanceRecord,
+	type LegalOperatorRequisites,
 	type PartnerPayoutInput,
 	type PartnerPayoutRecord,
 	type PartnerRegisterInput,
@@ -101,6 +106,10 @@ export interface CreateCheckoutOrderContext {
 	readonly clientIp?: string | undefined;
 	readonly idempotencyKey?: string | undefined;
 	readonly dpaTextSha256?: string | undefined;
+	readonly countryCode?: string | undefined;
+	readonly legalBasis?: string | undefined;
+	/** Server-side admin verification flag only; never trust unverified client claims for trade-in discount. */
+	readonly tradeInVerified?: boolean | undefined;
 }
 
 export interface CreateCheckoutOrderResult {
@@ -182,6 +191,8 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 	private readonly logger: ControlPlaneLogger;
 	private readonly paymentBaseUrl: string;
 	private readonly orderTokenHmacSecret: string | undefined;
+	private readonly ipHashSalt: string;
+	private readonly legalOperatorConfig: LegalOperatorRequisites;
 
 	constructor(options: {
 		readonly pool: ControlPlanePgPool;
@@ -189,16 +200,22 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 		readonly logger?: ControlPlaneLogger | undefined;
 		readonly paymentBaseUrl?: string | undefined;
 		readonly orderTokenHmacSecret?: string | undefined;
+		readonly ipHashSalt?: string | undefined;
+		readonly legalOperatorConfig?: LegalOperatorRequisites | undefined;
 	}) {
 		this.pool = options.pool;
 		this.ownsPool = options.ownsPool ?? false;
 		this.logger = options.logger ?? createControlPlaneLogger(true);
 		this.paymentBaseUrl = resolveControlPlanePaymentBaseUrl(process.env, options.paymentBaseUrl);
-		const envSecret =
-			process.env.CONTROL_PLANE_ORDER_TOKEN_SECRET?.trim() ||
-			process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET?.trim() ||
-			process.env.CONTROL_PLANE_ADMIN_SECRET?.trim();
-		this.orderTokenHmacSecret = options.orderTokenHmacSecret?.trim() || envSecret || undefined;
+		this.orderTokenHmacSecret = resolveOrderTokenHmacSecret(
+			process.env,
+			options.orderTokenHmacSecret,
+		);
+		this.ipHashSalt =
+			resolveIpHashSalt(process.env, options.ipHashSalt) ??
+			randomBytes(32).toString("hex");
+		this.legalOperatorConfig =
+			options.legalOperatorConfig ?? loadControlPlaneLegalOperatorConfig(process.env);
 	}
 
 	private async withTransaction<T>(fn: (client: ControlPlanePgClient) => Promise<T>): Promise<T> {
@@ -317,6 +334,14 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 		input: SaasCheckoutInput,
 		context?: CreateCheckoutOrderContext,
 	): Promise<CreateCheckoutOrderResult> {
+		// Server-side fail-closed legal requisites gate (mirrors apps/website LEGAL_OPERATOR_CONFIG).
+		if (!hasPublishedLegalRequisites(this.legalOperatorConfig)) {
+			throw new ControlPlaneBillingError(
+				503,
+				"LEGAL_REQUISITES_UNPUBLISHED",
+				"Приём заказов временно закрыт до публикации реквизитов оператора.",
+			);
+		}
 		const idempotencyKey = validateOptionalUuid(context?.idempotencyKey, "idempotencyKey");
 		const refCode = input.referralCode?.toUpperCase() ?? null;
 		const hasValidTradeIn = Boolean(
@@ -419,11 +444,13 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 				partnerCommissionBps = readRowInt(partnerRow, "commission_bps");
 			}
 
+			const tradeInDiscountEligible =
+				hasValidTradeIn && context?.tradeInVerified === true;
 			const pricing = calculateSaasOrderPricingKopecksBigInt({
 				planCode: input.planCode,
 				chairsCount: input.chairsCount,
 				months: input.months,
-				hasValidTradeIn,
+				hasValidTradeIn: tradeInDiscountEligible,
 				partnerCommissionBps,
 			});
 
@@ -484,33 +511,54 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 				finalOrderRow = urlUpdateRes.rows[0] ?? insertedOrderRow;
 			}
 
-			const ipHash = createHash("sha256")
-				.update(context?.clientIp ?? "unknown", "utf8")
+			const normalizedClientIp = context?.clientIp?.trim();
+			const ipHash = createHmac("sha256", this.ipHashSalt)
+				.update(normalizedClientIp ? normalizedClientIp : `unprovided:${orderId}`, "utf8")
 				.digest("hex");
+			const normalizedCountry = (context?.countryCode ?? "RU").trim().toUpperCase();
+			const resolvedLegalBasis =
+				context?.legalBasis?.trim() ||
+				(normalizedCountry === "RU" ? "152-ФЗ ч. 3 ст. 6" : "contract_dpa");
 			const dpaSha256 = resolveAndVerifyDpaTextSha256(
 				input.dpaVersion,
 				context?.dpaTextSha256 ?? input.dpaTextSha256,
+				resolvedLegalBasis,
 			);
 
 			const dpaRes = await client.query(
 				`INSERT INTO "legal_dpa_acceptances" (
 					"tenant_id", "order_id", "inn", "dpa_version", "dpa_text_sha256",
 					"legal_basis", "accepted_by_email", "ip_hash"
-				) VALUES ($1, $2, $3, $4, $5, '152-ФЗ ч. 3 ст. 6', $6, $7) RETURNING *`,
-				[tenantId, orderId, input.inn, input.dpaVersion, dpaSha256, input.contactEmail, ipHash],
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+				[
+					tenantId,
+					orderId,
+					input.inn,
+					input.dpaVersion,
+					dpaSha256,
+					resolvedLegalBasis,
+					input.contactEmail,
+					ipHash,
+				],
 			);
 			const dpaRow = dpaRes.rows[0];
 			if (!dpaRow) throw new Error("Failed to insert legal_dpa_acceptances row");
 
 			let tradeIn: TradeInCreditRecord | null = null;
 			if (hasValidTradeIn && input.tradeInSourceCrm && input.tradeInProofRef) {
+				// 0-DDL fail-closed guard (`0001_control_plane_baseline.sql:169` CHECK allows only
+				// 'applied'|'verified'|'rejected'): record unverified claims with discount_kopecks = 0
+				// so self-declared proofRef never deducts money until server-side tradeInVerified === true.
+				// Switching row status to 'pending_verification' requires future migration 0003+.
+				const tradeInStatus = tradeInDiscountEligible ? "verified" : "applied";
 				const tiRes = await client.query(
 					`INSERT INTO "trade_in_credits" (
 						"order_id", "tenant_id", "source_crm", "proof_ref", "discount_kopecks", "status"
-					) VALUES ($1, $2, $3, $4, $5::bigint, 'applied') RETURNING *`,
+					) VALUES ($1, $2, $3, $4, $5::bigint, $6) RETURNING *`,
 					[
 						orderId, tenantId, input.tradeInSourceCrm, input.tradeInProofRef,
 						pricing.tradeInDiscountKopecks.toString(),
+						tradeInStatus,
 					],
 				);
 				const tiRow = tiRes.rows[0];

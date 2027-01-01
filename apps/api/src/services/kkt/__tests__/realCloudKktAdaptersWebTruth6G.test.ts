@@ -913,11 +913,19 @@ test("Evotor Cloud & MobCashier: honest read-only vs preorder contract (https://
 
 		if (req.method === "POST" && url.pathname === "/api/v1/orders/create") {
 			const payload = JSON.parse(rawBody.toString("utf8")) as {
-				positions?: Array<{ tax?: string }>;
+				receipt_uuid?: string;
+				operation_type?: string;
+				positions?: Array<{ tax?: string; settlement_method_type?: string }>;
 			};
+			assert.equal(payload.receipt_uuid, "ev-1");
+			assert.equal(payload.operation_type, "SELL");
 			assert.deepEqual(
 				payload.positions?.map((p) => p.tax),
 				["NO_VAT", "VAT_22", "VAT_5"],
+			);
+			assert.deepEqual(
+				payload.positions?.map((p) => p.settlement_method_type),
+				["FULL", "FULL", "FULL"],
 			);
 			res.writeHead(200).end(JSON.stringify({ order_id: "ev-order-42" }));
 			return;

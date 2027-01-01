@@ -165,6 +165,16 @@ async function inspectRuntimeRoleManifests(): Promise<string[]> {
 	return violations;
 }
 
+const TEST_LEGAL_OPERATOR_CONFIG = {
+	fullName: "ООО «Тест Оператор Денте»",
+	inn: "7707083893",
+	ogrn: "1027700132195",
+	legalAddress: "123456, г. Москва, ул. Тестовая, д. 1",
+	privacyEmail: "privacy@dentecrm.test",
+	rknRegistryNumber: "77-00-000001",
+	publishedDate: "2026-01-01",
+} as const;
+
 describe("ROT-024 / H-55: Control Plane Fail-Closed Boot, Zero-PHI & RF-Prod Wiring (6G)", () => {
 	it("1. Fails closed in NODE_ENV=production without CONTROL_PLANE_DATABASE_URL (no explicit isProduction flag needed)", () => {
 		assert.throws(
@@ -436,7 +446,10 @@ describe("ROT-024 / H-55: Control Plane Fail-Closed Boot, Zero-PHI & RF-Prod Wir
 	});
 
 	it("7. Persists deploymentMode, accepts optional utm_*/abVariant attribution, and uses canonical pay.dentecrm.ru (no hyphen)", async () => {
-		const svcDefault = new ControlPlaneSaasBillingService({ silentLogs: true });
+		const svcDefault = new ControlPlaneSaasBillingService({
+			silentLogs: true,
+			legalOperatorConfig: TEST_LEGAL_OPERATOR_CONFIG,
+		});
 		const parsedWithAttr = SaasCheckoutInputSchema.safeParse({
 			clinicName: "ООО Орто Дент",
 			inn: "7707083893",
@@ -464,7 +477,7 @@ describe("ROT-024 / H-55: Control Plane Fail-Closed Boot, Zero-PHI & RF-Prod Wir
 		assert.equal(created.order.paymentUrl?.includes("dente-crm.ru"), false, "Must NEVER emit hyphenated pay.dente-crm.ru");
 
 		const svcCustom = new ControlPlaneSaasBillingService(
-			{ silentLogs: true },
+			{ silentLogs: true, legalOperatorConfig: TEST_LEGAL_OPERATOR_CONFIG },
 			{ APP_PAYMENT_BASE_URL: "https://dentecrm.ru/pay/" },
 		);
 		const customOrder = await svcCustom.createCheckoutOrder({
@@ -478,7 +491,10 @@ describe("ROT-024 / H-55: Control Plane Fail-Closed Boot, Zero-PHI & RF-Prod Wir
 	});
 
 	it("8. InMemory repo enforces idempotency payload match, releases stale androidPackageId, and rejects non-base64url DENTE1 tokens", async () => {
-		const svc = new ControlPlaneSaasBillingService({ silentLogs: true });
+		const svc = new ControlPlaneSaasBillingService({
+			silentLogs: true,
+			legalOperatorConfig: TEST_LEGAL_OPERATOR_CONFIG,
+		});
 		const idemKey = randomUUID();
 		await svc.createCheckoutOrder(
 			{

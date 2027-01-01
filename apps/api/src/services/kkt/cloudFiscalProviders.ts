@@ -16,6 +16,15 @@ import {
 	type FiscalTransportMode,
 	type FiscalTransportRouteDecision,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
+import {
+	combineAbortSignals,
+	outboundCircuitBreakerRegistry,
+} from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger } from "../../observability/index.js";
 import type { Ffd12ReceiptPayload } from "./FiscalReceiptFactory.js";
 import type { KktPrintResult } from "../hardware/types.js";
@@ -70,6 +79,9 @@ export interface CloudFiscalProviderConfig {
 	readonly timeoutMs?: number | undefined;
 	readonly signal?: AbortSignal | undefined;
 	readonly externalRequestId: string;
+	readonly clinicTimeZone?: string | undefined;
+	/** Explicit opt-in if a clinic intentionally sends receipts without patient contact to companyEmail. */
+	readonly allowCompanyEmailFallback?: boolean | undefined;
 	/** Server-side test DI only; never derive from request payload or URL text. */
 	readonly allowTestLoopback?: boolean | undefined;
 }
@@ -296,52 +308,97 @@ function buildUnifiedPaymentsArray(
 	return out;
 }
 
+function formatAtolOnlineV5Timestamp(
+	date: Date,
+	clinicTimeZone?: string | undefined,
+): string {
+	// WebTruth (ATOL Online v5 https://atol.online/): `timestamp` MUST be `dd.mm.yyyy HH:MM:SS`
+	// in clinic local wall-clock time (NOT ISO-8601 UTC).
+	const tz = clinicTimeZone?.trim() || DEFAULT_CLINIC_TIMEZONE;
+	const parts = getClinicWallClockParts(date, tz);
+	const pad2 = (n: number) => String(n).padStart(2, "0");
+	return `${pad2(parts.day)}.${pad2(parts.month)}.${parts.year} ${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`;
+}
+
+function redactSensitiveQueryParams(rawUrl: string): string {
+	return rawUrl.replace(/([?&](?:AuthToken|token|apikey|api_key|password)=)[^&#\s]+/gi, "$1[REDACTED]");
+}
+
 async function fetchJsonWithTimeout(
 	url: string,
 	init: RequestInit,
 	timeoutMs: number,
-	externalSignal?: AbortSignal | undefined,
+	options: {
+		readonly circuitKey: string;
+		readonly provider: string;
+		readonly allowTestLoopback?: boolean | undefined;
+		readonly externalSignal?: AbortSignal | undefined;
+	},
 ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), timeoutMs);
-	const onExternalAbort = () => controller.abort();
-	if (externalSignal) {
-		if (externalSignal.aborted) {
-			controller.abort();
-		} else {
-			externalSignal.addEventListener("abort", onExternalAbort, { once: true });
-		}
+	const urlCheck = await validateExternalHttpUrl(url, {
+		allowTestLoopback: options.allowTestLoopback === true,
+	});
+	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+		throw new CloudKktGatewayError(
+			"cloud_kassir",
+			"CLOUD_KKT_SSRF_BLOCKED",
+			urlCheck.error ?? "Адрес фискального сервиса заблокирован политикой безопасности.",
+			403,
+		);
 	}
-	try {
-		const resp = await fetch(url, { ...init, signal: controller.signal });
-		const rawText = await resp.text();
-		let parsed: unknown = {};
-		if (rawText.trim()) {
+	const targetUrl = urlCheck.normalizedUrl;
+	return outboundCircuitBreakerRegistry.execute(
+		options.circuitKey,
+		async (breakerSignal) => {
+			const { signal: combinedSignal, cleanup } = combineAbortSignals(
+				timeoutMs,
+				breakerSignal,
+				options.externalSignal,
+			);
 			try {
-				parsed = JSON.parse(rawText);
-			} catch (parseErr) {
-				logger.warn(
-					{
-						url,
-						status: resp.status,
-						error: parseErr instanceof Error ? parseErr.message : String(parseErr),
-					},
-					"Non-JSON response from cloud fiscal provider",
-				);
-				parsed = { rawText };
+				const resp = await fetch(targetUrl, {
+					...init,
+					redirect: "error",
+					signal: combinedSignal,
+				});
+				const rawText = await resp.text();
+				let parsed: unknown = {};
+				if (rawText.trim()) {
+					try {
+						parsed = JSON.parse(rawText);
+					} catch (parseErr) {
+						logger.warn(
+							{
+								url: redactSensitiveQueryParams(targetUrl),
+								status: resp.status,
+								error: parseErr instanceof Error ? parseErr.message : String(parseErr),
+							},
+							"Non-JSON response from cloud fiscal provider",
+						);
+						parsed = { rawText };
+					}
+				}
+				return {
+					ok: resp.ok,
+					status: resp.status,
+					data: isPlainRecord(parsed) ? parsed : {},
+				};
+			} finally {
+				cleanup();
 			}
-		}
-		return {
-			ok: resp.ok,
-			status: resp.status,
-			data: isPlainRecord(parsed) ? parsed : {},
-		};
-	} finally {
-		clearTimeout(timer);
-		if (externalSignal) {
-			externalSignal.removeEventListener("abort", onExternalAbort);
-		}
-	}
+		},
+		{
+			requestTimeoutMs: timeoutMs,
+			classifyResultFailure: (res) =>
+				res.status >= 500 || res.status === 429
+					? {
+							failed: true,
+							reason: `${options.provider} HTTP ${res.status}`,
+							statusCode: res.status,
+						}
+					: null,
+		},
+	);
 }
 
 export async function dispatchCloudOrMiddlewareReceipt(
@@ -391,6 +448,13 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					: {}),
 			}));
 			const groupCode = encodeURIComponent(rawGroupCode);
+			const atolCircuitKey = `cloud_kkt:${cfg.organizationId?.trim() || "unscoped"}:atol_online_v5:receipt`;
+			const fetchOpts = {
+				circuitKey: atolCircuitKey,
+				provider: cfg.provider,
+				allowTestLoopback: cfg.allowTestLoopback,
+				externalSignal: cfg.signal,
+			};
 			// 1. Check existing report first by deterministic externalRequestId (no duplicates on retry)
 			let existingCheck: {
 				ok: boolean;
@@ -402,8 +466,12 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					`${base}/possystem/v5/${groupCode}/report/${encodeURIComponent(cfg.externalRequestId)}`,
 					{ method: "GET", headers },
 					timeoutMs,
+					fetchOpts,
 				);
 			} catch (preCheckErr) {
+				if (preCheckErr instanceof CloudKktGatewayError && preCheckErr.code === "CLOUD_KKT_SSRF_BLOCKED") {
+					throw preCheckErr;
+				}
 				logger.debug(
 					{
 						externalRequestId: cfg.externalRequestId,
@@ -469,18 +537,24 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					};
 				}
 				const customerContact = receipt.tag1008_customerContact?.trim() ?? "";
+				if (!customerContact && cfg.allowCompanyEmailFallback !== true) {
+					return {
+						success: false,
+						status: "hardware_offline",
+						receiptIssuedAt: nowIso,
+						errorCode: "ATOL_ONLINE_MISSING_CUSTOMER_CONTACT",
+						errorMessage:
+							"Не указан телефон или email пациента для отправки чека ATOL Online v5.",
+					};
+				}
+				const effectiveContact = customerContact || companyEmail;
 				const body = {
 					external_id: cfg.externalRequestId,
-					timestamp: nowIso,
-					service: {
-						callback_url: "",
-					},
+					timestamp: formatAtolOnlineV5Timestamp(new Date(nowIso), cfg.clinicTimeZone),
 					receipt: {
-						client: customerContact
-							? customerContact.includes("@")
-								? { email: customerContact }
-								: { phone: customerContact }
-							: { email: companyEmail },
+						client: effectiveContact.includes("@")
+							? { email: effectiveContact }
+							: { phone: effectiveContact },
 						company: {
 							email: companyEmail,
 							sno,
@@ -496,6 +570,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					`${base}/possystem/v5/${groupCode}/${opSlug}`,
 					{ method: "POST", headers, body: JSON.stringify(body) },
 					timeoutMs,
+					fetchOpts,
 				);
 				if (!postRes.ok) {
 					return {
@@ -516,6 +591,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 						`${base}/possystem/v5/${groupCode}/report/${encodeURIComponent(docUuid)}`,
 						{ method: "GET", headers },
 						timeoutMs,
+						fetchOpts,
 					);
 					payloadData = pollRes.data;
 				}
@@ -555,17 +631,26 @@ export async function dispatchCloudOrMiddlewareReceipt(
 				IsFiscalCheck: true,
 				TypeCheck: typeCheck,
 				NotPrint: false,
-				CheckStrings: receipt.items.map((it) => ({
-					Register: {
-						Name: it.tag1030_subjectName,
-						Quantity: it.quantity,
-						Price: kopecksNumberToJsonRubleNumber(it.priceKopecks),
-						Amount: kopecksNumberToJsonRubleNumber(it.amountKopecks),
-						Tax: mapTag1199ToKkmServerTax(it.tag1199_vatRate),
-						SignMethodCalculation: it.tag1214_paymentMethod,
-						SignCalculationObject: it.tag1212_paymentSubject,
-					},
-				})),
+				CheckStrings: receipt.items.map((it) => {
+					const markingCode =
+						it.markingCode?.trim() ||
+						it.tag2000_markingPayload?.tag1163_markingCode?.trim() ||
+						"";
+					return {
+						Register: {
+							Name: it.tag1030_subjectName,
+							Quantity: it.quantity,
+							Price: kopecksNumberToJsonRubleNumber(it.priceKopecks),
+							Amount: kopecksNumberToJsonRubleNumber(it.amountKopecks),
+							Tax: mapTag1199ToKkmServerTax(it.tag1199_vatRate),
+							SignMethodCalculation: it.tag1214_paymentMethod,
+							SignCalculationObject: it.tag1212_paymentSubject,
+							...(markingCode
+								? { GoodCodeData: { BarCode: markingCode } }
+								: {}),
+						},
+					};
+				}),
 				Cash: kopecksNumberToJsonRubleNumber(receipt.payments.cashKopecks),
 				ElectronicPayment: kopecksNumberToJsonRubleNumber(
 					receipt.payments.electronicCardKopecks + receipt.payments.sbpKopecks,
@@ -577,7 +662,12 @@ export async function dispatchCloudOrMiddlewareReceipt(
 				`${base}/Execute`,
 				{ method: "POST", headers, body: JSON.stringify(kkmReq) },
 				timeoutMs,
-				cfg.signal,
+				{
+					circuitKey: `cloud_kkt:${cfg.organizationId?.trim() || "unscoped"}:kkm_server:receipt`,
+					provider: cfg.provider,
+					allowTestLoopback: cfg.allowTestLoopback,
+					externalSignal: cfg.signal,
+				},
 			);
 			const ok = res.ok && (res.data.Status === 0 || res.data.Status === "Ok");
 			if (!ok) {
@@ -683,6 +773,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 				companyInn,
 				companyEmail: cfg.companyEmail,
 				paymentAddress: cfg.paymentAddress,
+				clinicTimeZone: cfg.clinicTimeZone,
 				receipt,
 			});
 			const transport = {

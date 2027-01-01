@@ -477,6 +477,7 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 			address: null,
 			phone: null,
 			signatoryName: "Смирнов Виктор Павлович",
+			signatoryTitle: "Главный врач",
 			mode: "small_clinic",
 			timezone: "Europe/Moscow",
 			defaultVisitMinutes: 30,
@@ -582,12 +583,15 @@ describe("54-FZ Fiscal Receipt Factory & FFD 1.2 Suite", () => {
 			taxDeductionSummaryCode: "code_1_standard",
 		});
 
+		// Direct printKktFiscalReceipt / LanKktDriverService.printFiscalReceipt must NEVER fabricate
+		// fake "printed" receipts with zeroed FN/FD/FPD for 0-kopeck internal warranty acts.
 		const result = await LanKktDriverService.printFiscalReceipt(zeroReceipt);
-		assert.equal(result.success, true);
-		assert.equal(result.status, "printed");
-		assert.equal(result.fiscalDocumentNumber, "0");
-		assert.equal(result.fiscalSign, "0000000000");
-		assert.equal(result.ofdVerificationUrl, "");
+		assert.equal(result.success, false);
+		assert.equal(result.status, "hardware_offline");
+		assert.equal(result.errorCode, "ZERO_TOTAL_NO_FISCAL_RECEIPT");
+		assert.equal(result.fnSerial, undefined);
+		assert.equal(result.fiscalDocumentNumber, undefined);
+		assert.equal(result.fiscalSign, undefined);
 	});
 });
 

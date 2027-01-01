@@ -74,7 +74,7 @@ const cloudKktItemBodySchema = z
 		lineId: z.string().trim().min(1).max(64).optional(),
 		name: z.string().trim().min(1).max(128),
 		unitPriceKopecks: z.number().int().nonnegative(),
-		quantity: z.number().int().positive(),
+		quantity: z.number().positive().finite(),
 		lineDiscountKopecks: z.number().int().nonnegative().optional(),
 		allowCheckDiscount: z.boolean().optional(),
 		vatRate: cloudKktVatRateSchema,
@@ -236,28 +236,58 @@ export async function registerCloudKktRoutes(
 				? deps.txRunnerFactory(organizationId)
 				: { runReadTx, runWriteTx };
 
-			const items: CloudKktItemInput[] = body.items.map((item, idx) => ({
-				lineId: item.lineId ?? `item-${idx + 1}`,
-				name: item.name,
-				unitPriceKopecks: BigInt(item.unitPriceKopecks),
-				quantity: BigInt(item.quantity),
-				...(item.lineDiscountKopecks !== undefined
-					? { lineDiscountKopecks: BigInt(item.lineDiscountKopecks) }
-					: {}),
-				...(item.allowCheckDiscount !== undefined
-					? { allowCheckDiscount: item.allowCheckDiscount }
-					: {}),
-				vatRate: item.vatRate,
-				...(item.isMedicalArt149 !== undefined
-					? { isMedicalArt149: item.isMedicalArt149 }
-					: {}),
-				...(item.paymentSubject ? { paymentSubject: item.paymentSubject } : {}),
-				...(item.paymentMethod ? { paymentMethod: item.paymentMethod } : {}),
-				...(item.measure ? { measure: item.measure } : {}),
-				...(item.markingCode !== undefined
-					? { markingCode: item.markingCode }
-					: {}),
-			}));
+			const items: CloudKktItemInput[] = body.items.map((item, idx) => {
+				if (Number.isInteger(item.quantity)) {
+					return {
+						lineId: item.lineId ?? `item-${idx + 1}`,
+						name: item.name,
+						unitPriceKopecks: BigInt(item.unitPriceKopecks),
+						quantity: BigInt(item.quantity),
+						...(item.lineDiscountKopecks !== undefined
+							? { lineDiscountKopecks: BigInt(item.lineDiscountKopecks) }
+							: {}),
+						...(item.allowCheckDiscount !== undefined
+							? { allowCheckDiscount: item.allowCheckDiscount }
+							: {}),
+						vatRate: item.vatRate,
+						...(item.isMedicalArt149 !== undefined
+							? { isMedicalArt149: item.isMedicalArt149 }
+							: {}),
+						...(item.paymentSubject ? { paymentSubject: item.paymentSubject } : {}),
+						...(item.paymentMethod ? { paymentMethod: item.paymentMethod } : {}),
+						...(item.measure ? { measure: item.measure } : {}),
+						...(item.markingCode !== undefined
+							? { markingCode: item.markingCode }
+							: {}),
+					};
+				}
+				const scaledQty = Math.round(item.quantity * 1_000_000);
+				const grossScaled = BigInt(item.unitPriceKopecks) * BigInt(scaledQty);
+				const grossRounded = (grossScaled + 500_000n) / 1_000_000n;
+				const lineDisc = BigInt(item.lineDiscountKopecks ?? 0);
+				const lineNet = grossRounded > lineDisc ? grossRounded - lineDisc : 0n;
+				return {
+					lineId: item.lineId ?? `item-${idx + 1}`,
+					name: item.name,
+					unitPriceKopecks: lineNet,
+					quantity: 1n,
+					fractionalQuantity: item.quantity,
+					originalUnitPriceKopecks: BigInt(item.unitPriceKopecks),
+					...(item.allowCheckDiscount !== undefined
+						? { allowCheckDiscount: item.allowCheckDiscount }
+						: {}),
+					vatRate: item.vatRate,
+					...(item.isMedicalArt149 !== undefined
+						? { isMedicalArt149: item.isMedicalArt149 }
+						: {}),
+					...(item.paymentSubject ? { paymentSubject: item.paymentSubject } : {}),
+					...(item.paymentMethod ? { paymentMethod: item.paymentMethod } : {}),
+					...(item.measure ? { measure: item.measure } : {}),
+					...(item.markingCode !== undefined
+						? { markingCode: item.markingCode }
+						: {}),
+				};
+			});
 
 			try {
 				const result = await dispatchCloudKktReceiptWithTxSplit(

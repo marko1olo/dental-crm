@@ -193,6 +193,15 @@ describe("Batch423 Audit11 — Deploy SSOT, Control Plane, AI Gateway & Release 
 		const repo = new InMemoryControlPlaneRepository({
 			paymentBaseUrl: "https://dentecrm.ru/pay",
 			orderTokenHmacSecret: "batch423-order-token-hmac-secret-0123456789",
+			legalOperatorConfig: {
+				fullName: "ООО «Тест Оператор Денте»",
+				inn: "7707083893",
+				ogrn: "1027700132195",
+				legalAddress: "123456, г. Москва, ул. Тестовая, д. 1",
+				privacyEmail: "privacy@dentecrm.test",
+				rknRegistryNumber: "77-00-000001",
+				publishedDate: "2026-01-01",
+			},
 		});
 		const idemKey = randomUUID();
 		const canonicalDpaSha = computeDefaultDpaTextSha256("152fz-art6-2026.1");
