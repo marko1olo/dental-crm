@@ -257,9 +257,9 @@ describe("Прейскурант услуг клиники и быстрое н�
 			"Портальное меню PricesMoreActionsMenu должно содержать вторую точку вызова заполнения каталога",
 		);
 		assert.equal(
-			moreMenuHtml.includes(`Базовый прайс (${expectedLabel})`),
+			moreMenuHtml.includes(`Базовый прейскурант (${expectedLabel})`),
 			true,
-			`Меню «Ещё» должно отображать динамическое количество: Базовый прайс (${expectedLabel})`,
+			`Меню «Ещё» должно отображать динамическое количество: Базовый прейскурант (${expectedLabel})`,
 		);
 		assert.equal(moreMenuHtml.includes("30 услуг"), false, "Захардкоженный текст «30 услуг» не должен оставаться в меню");
 
@@ -275,6 +275,7 @@ describe("Прейскурант услуг клиники и быстрое н�
 				onSeedCatalog: () => {},
 			}),
 		);
-		assert.equal(moreMenuBusyHtml.includes("Наполнение..."), true);
+		assert.equal(moreMenuBusyHtml.includes("Наполняем"), true);
+		assert.equal(moreMenuBusyHtml.includes("..."), false);
 	});
 });

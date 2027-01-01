@@ -9,6 +9,7 @@ import {
 	DenteSelect,
 	DenteStatusBanner,
 } from "../../../components/ui";
+import { CLINIC_PROFILE_ARCHETYPES } from "../../../lib/clinicProfileCatalog";
 import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import type { LaunchScaleMode, WizardProfileDraft } from "./onboardingV2Types";
 import {
@@ -39,23 +40,23 @@ const SCALE_CARDS: ReadonlyArray<{
 }> = [
 	{
 		id: "solo_doctor",
-		title: "Соло-врач",
-		badge: "1–3 кресла",
-		description: "Врач ведёт приём и кассу самостоятельно, без обязательных ассистентов и лишних отчётов.",
+		title: CLINIC_PROFILE_ARCHETYPES.solo_doctor.title,
+		badge: "1–2 кресла",
+		description: CLINIC_PROFILE_ARCHETYPES.solo_doctor.modeDescription,
 		icon: "solo",
 	},
 	{
 		id: "small_clinic",
-		title: "Клиника",
-		badge: "2–5 кресел",
-		description: "Несколько врачей, стойка администратора, расчёт зарплаты и учёт материалов.",
+		title: CLINIC_PROFILE_ARCHETYPES.standard_clinic.title,
+		badge: "2–4 кресла",
+		description: CLINIC_PROFILE_ARCHETYPES.standard_clinic.modeDescription,
 		icon: "small",
 	},
 	{
 		id: "clinic",
-		title: "Центр или сеть",
-		badge: "6+ кресел",
-		description: "Филиалы, зуботехническая лаборатория, кураторы лечения и полная аналитика.",
+		title: CLINIC_PROFILE_ARCHETYPES.network_center.title,
+		badge: "Филиалы",
+		description: CLINIC_PROFILE_ARCHETYPES.network_center.modeDescription,
 		icon: "clinic",
 	},
 ];

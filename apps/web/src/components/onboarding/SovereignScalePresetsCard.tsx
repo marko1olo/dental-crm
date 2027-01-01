@@ -9,9 +9,11 @@
  * - Anti-Monolith Invariant: Strictly <= 250 lines.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { CLINIC_PROFILE_FLEXIBILITY_NOTE } from "../../lib/clinicProfileCatalog";
 import { useOnboardingStore } from "../../store/onboardingStore";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -19,13 +21,17 @@ import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { clinicProfileDraftFromProfile } from "../../utils/clinicProfileUtils";
 import { showToast } from "../GlobalToast";
+import { DenteSegmented } from "../ui";
 import {
 	SOVEREIGN_PRESETS,
 	type SovereignPresetDefinition,
 	type SovereignPresetId,
 } from "./scalePresetsModules/scalePresetsTypesAndConstants";
 import { SovereignPresetCardItem } from "./scalePresetsModules/SovereignPresetCardItem";
-import { SovereignPresetConfirmModal } from "./scalePresetsModules/SovereignPresetConfirmModal";
+import {
+	SovereignPresetConfirmModal,
+	type ScalePresetApplyOptions,
+} from "./scalePresetsModules/SovereignPresetConfirmModal";
 import { applyScalePresetStores } from "./scalePresetsModules/scalePresetsStoreApplier";
 import { useShallow } from "zustand/react/shallow";
 
@@ -59,17 +65,29 @@ export function SovereignScalePresetsCard({
 	const effectiveMode =
 		storedClinicMode ?? dashboardClinicMode ?? profile.mode ?? "small_clinic";
 
+	const isMobile = useIsMobile(768);
 	const activePresetId: SovereignPresetId =
 		effectiveMode === "solo_doctor" || effectiveMode === "one_chair"
 			? "solo_doctor"
 			: effectiveMode === "network_clinic"
 				? "network_center"
 				: "standard_clinic";
+	const [mobileSelectedPresetId, setMobileSelectedPresetId] =
+		useState<SovereignPresetId>(activePresetId);
+
+	useEffect(() => {
+		setMobileSelectedPresetId(activePresetId);
+	}, [activePresetId]);
 
 	const executeApplyPreset = async (
 		presetId: SovereignPresetId,
-		confirmResetExtraChairs: boolean,
+		options: ScalePresetApplyOptions,
 	) => {
+		const {
+			confirmResetExtraChairs,
+			applySchedule,
+			hideUnlistedModules,
+		} = options;
 		setActiveApplyingId(presetId);
 		try {
 			const response = await fetch("/api/settings/clinic/scale-preset", {
@@ -166,6 +184,8 @@ export function SovereignScalePresetsCard({
 
 			await applyScalePresetStores(presetId, {
 				clinicName: profile.clinicName,
+				applySchedule,
+				hideUnlistedModules,
 				setOperationalMode,
 				updateProfile,
 				updateSchedule,
@@ -185,11 +205,14 @@ export function SovereignScalePresetsCard({
 
 	const handleCardClick = (preset: SovereignPresetDefinition) => {
 		if (preset.id === activePresetId) {
-			showToast(`Формат «${preset.title}» уже активен в вашей клинике`, "info");
+			showToast(`Профиль «${preset.title}» уже выбран`, "info");
 			return;
 		}
 		setConfirmingPreset(preset);
 	};
+
+	const activeMobilePreset =
+		SOVEREIGN_PRESETS.find((p) => p.id === mobileSelectedPresetId) ?? SOVEREIGN_PRESETS[0];
 
 	return (
 		<div className="sovereign-presets-wrapper my-3" data-testid="sovereign-presets-card">
@@ -203,32 +226,59 @@ export function SovereignScalePresetsCard({
 							Профиль клиники
 						</h4>
 						<p className="m-0 text-xs text-[var(--muted)] leading-relaxed">
-							Подберём кресла, расписание, кассу и протоколы под ваш формат
+							{CLINIC_PROFILE_FLEXIBILITY_NOTE}
 						</p>
 					</div>
 				</div>
 			)}
 
-			<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-				{SOVEREIGN_PRESETS.map((preset) => (
-					<SovereignPresetCardItem
-						key={preset.id}
-						preset={preset}
-						isSelected={activePresetId === preset.id}
-						isApplying={activeApplyingId === preset.id}
-						compactMode={compactMode}
-						onSelect={handleCardClick}
+			{isMobile && activeMobilePreset ? (
+				<div className="space-y-3" data-testid="sovereign-presets-mobile-segmented">
+					<DenteSegmented
+						fullWidth
+						mobileLayout="grid3"
+						ariaLabel="Выбор стартового профиля клиники"
+						value={mobileSelectedPresetId}
+						onChange={setMobileSelectedPresetId}
+						options={SOVEREIGN_PRESETS.map((preset) => ({
+							value: preset.id,
+							label: preset.mobileLabel,
+							testId: `preset-segment-${preset.id}`,
+						}))}
 					/>
-				))}
-			</div>
+					<div data-testid="sovereign-presets-mobile-active-card">
+						<SovereignPresetCardItem
+							key={activeMobilePreset.id}
+							preset={activeMobilePreset}
+							isSelected={activePresetId === activeMobilePreset.id}
+							isApplying={activeApplyingId === activeMobilePreset.id}
+							compactMode={compactMode}
+							onSelect={handleCardClick}
+						/>
+					</div>
+				</div>
+			) : (
+				<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+					{SOVEREIGN_PRESETS.map((preset) => (
+						<SovereignPresetCardItem
+							key={preset.id}
+							preset={preset}
+							isSelected={activePresetId === preset.id}
+							isApplying={activeApplyingId === preset.id}
+							compactMode={compactMode}
+							onSelect={handleCardClick}
+						/>
+					))}
+				</div>
+			)}
 
 			<SovereignPresetConfirmModal
 				confirmingPreset={confirmingPreset}
 				currentPresetId={activePresetId}
 				isApplying={activeApplyingId !== null}
 				onClose={() => setConfirmingPreset(null)}
-				onConfirm={(preset, confirmResetExtraChairs) =>
-					void executeApplyPreset(preset.id, confirmResetExtraChairs)
+				onConfirm={(preset, options) =>
+					void executeApplyPreset(preset.id, options)
 				}
 			/>
 		</div>

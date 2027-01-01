@@ -27,6 +27,7 @@ import {
 	resolveActiveClinicQueryOrgId,
 } from "../../../../lib/query/index.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { CLINIC_PROFILE_ARCHETYPES } from "../../../../lib/clinicProfileCatalog";
 import { parseStrictFiniteNumber } from "../../../../utils/strictNumberParsing";
 import {
 	fetchResolvedSettingsMapApi,
@@ -259,17 +260,17 @@ export const ClinicalAutonomySection: React.FC<ClinicalAutonomySectionProps> = (
 						[
 							{
 								id: "solo",
-								title: "Соло-врач / Частный кабинет",
+								title: CLINIC_PROFILE_ARCHETYPES.solo_doctor.title,
 								desc: "Физиологическая норма сразу, скидки до 100%, без лишнего интеркома.",
 							},
 							{
 								id: "standard",
-								title: "Клиника 1–3 кресла",
+								title: CLINIC_PROFILE_ARCHETYPES.standard_clinic.title,
 								desc: "Автосписание по техкарте, фоновый запас склада и вызов ассистента.",
 							},
 							{
 								id: "network",
-								title: "Многопрофильный центр",
+								title: CLINIC_PROFILE_ARCHETYPES.network_center.title,
 								desc: "Расширенные эндодонтические и хирургические протоколы с резервом склада.",
 							},
 						] as const

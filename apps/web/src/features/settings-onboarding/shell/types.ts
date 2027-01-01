@@ -93,7 +93,7 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 		{ id: "parameters", label: "Параметры доступа", legacyTabId: "access" },
 	],
 	clinical: [
-		{ id: "prices", label: "Прайс-лист", legacyTabId: "prices" },
+		{ id: "prices", label: "Прейскурант", legacyTabId: "prices" },
 		{ id: "preferences", label: "Шаблоны и стиль врача", legacyTabId: "preferences" },
 		{ id: "protocols", label: "Протоколы", legacyTabId: "protocols" },
 		{
@@ -326,6 +326,26 @@ export function canRoleOpenSettingsSection(
 	ctx: SettingsVisibilityContext,
 ): boolean {
 	return getVisibleSettingsSections(ctx).some((s) => s.id === sectionId);
+}
+
+/**
+ * In flexible solo mode, `team` remains hidden (0px) in navigation menus,
+ * yet owners/admins navigating explicitly to #settings/staff or #settings/access
+ * reach the requested screen instead of silently falling back to Profile.
+ */
+export function canRoleOpenExplicitSettingsDeepLink(
+	sectionId: SettingsSectionId,
+	ctx: SettingsVisibilityContext,
+): boolean {
+	if (canRoleOpenSettingsSection(sectionId, ctx)) {
+		return true;
+	}
+	if (sectionId === "team" && isSoloClinicContext(ctx)) {
+		const role = normalizeStaffRoleForShell(ctx.role);
+		if (role === "unknown") return false;
+		return ROLE_VISIBLE_SECTIONS[role].includes("team");
+	}
+	return false;
 }
 
 const DIAGNOSTICS_ADMIN_ROLES: ReadonlySet<SettingsStaffRole> = new Set([

@@ -41,36 +41,36 @@ describe("Mandate 8n: Scale Sovereignty Presets Specification", () => {
 		assert.deepEqual(ids, ["solo_doctor", "standard_clinic", "network_center"]);
 	});
 
-	it("solo_doctor preset: eliminates corporate bloat, enables express workflows", () => {
+	it("solo_doctor preset: flexible personal practice without rigid sublease/MDLP labels", () => {
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		assert.ok(solo);
-		assert.ok(solo.title.includes("Соло-врач") || solo.title.includes("Частный кабинет"));
-		assert.ok(solo.subtitle.includes("Субаренда") || solo.subtitle.includes("1 кресло"));
-		assert.ok(solo.chairsCountText.includes("Терапия / Хирургия"));
-		assert.ok(solo.recommendationText.includes("субаренде"));
-		assert.ok(solo.features.some((f) => f.includes("FDI")));
+		assert.equal(solo.title, "Личная практика");
+		assert.ok(solo.subtitle.includes("1–2 кресла"));
+		assert.ok(solo.chairsCountText.includes("1–2 кресла"));
+		assert.equal(solo.recommendationText.toLowerCase().includes("субаренд"), false);
+		assert.ok(solo.features.some((f) => f.includes("зубная формула")));
 		assert.ok(solo.features.some((f) => f.includes("«Соматически здоров»")));
-		assert.ok(solo.features.some((f) => f.includes("Наличные и СБП без ИНН физлиц")));
-		assert.ok(solo.features.some((f) => f.includes("склад")));
+		assert.ok(solo.features.some((f) => f.includes("Оплата и чеки настраиваются отдельно")));
+		assert.ok(solo.features.some((f) => f.includes("остатков")));
 	});
 
-	it("standard_clinic preset: 1–3 chairs, cashier, SanPiN autoclave registers", () => {
+	it("standard_clinic preset: team cabinets, cashier, sterilization registers", () => {
 		const standard = SOVEREIGN_PRESETS.find((p) => p.id === "standard_clinic");
 		assert.ok(standard);
-		assert.ok(standard.title.includes("Стандартная клиника") || standard.title.includes("1-3 кресла"));
-		assert.ok(standard.subtitle.includes("1-3 кресла") || standard.subtitle.includes("Команда врачей"));
-		assert.ok(standard.chairsCountText.includes("3 кресла"));
+		assert.equal(standard.title, "Небольшая клиника");
+		assert.ok(standard.subtitle.includes("Несколько кабинетов и команда"));
+		assert.ok(standard.chairsCountText.includes("Несколько кабинетов и команда"));
 		assert.ok(standard.features.some((f) => f.includes("кассовые чеки")));
-		assert.ok(standard.features.some((f) => f.includes("Автоклав") || f.includes("SanPiN")));
+		assert.ok(standard.features.some((f) => f.includes("стерилизации")));
 	});
 
-	it("network_center preset: 5+ chairs, dental lab (ZTL), warehouse, unified contact center", () => {
+	it("network_center preset: branches, dental lab, warehouse, unified contact center", () => {
 		const network = SOVEREIGN_PRESETS.find((p) => p.id === "network_center");
 		assert.ok(network);
-		assert.ok(network.title.includes("Сеть") || network.title.includes("Многопрофильный центр"));
-		assert.ok(network.subtitle.includes("Сеть филиалов") || network.subtitle.includes("Филиалы"));
-		assert.ok(network.chairsCountText.includes("5+ кресел"));
-		assert.ok(network.features.some((f) => f.includes("ЗТЛ")));
+		assert.equal(network.title, "Клиника или сеть");
+		assert.ok(network.subtitle.includes("Филиалы и общий контакт-центр"));
+		assert.ok(network.chairsCountText.includes("Филиалы и общий контакт-центр"));
+		assert.ok(network.features.some((f) => f.includes("Зуботехническая лаборатория")));
 		assert.ok(network.features.some((f) => f.includes("Складской учёт")));
 	});
 });

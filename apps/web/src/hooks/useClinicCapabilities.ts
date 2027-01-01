@@ -13,6 +13,7 @@
 
 import { useCallback, useMemo } from "react";
 import { useSettingsStore } from "../store/settingsStore";
+import { getClinicProfileLabelByScaleId } from "../lib/clinicProfileCatalog";
 import {
 	type ClinicCapability,
 	type ClinicMode,
@@ -66,12 +67,7 @@ export function useClinicCapabilities(
 				? "network_center"
 				: "standard_clinic";
 
-	const presetLabel =
-		scalePreset === "solo_doctor"
-			? "Частный кабинет / Соло-врач"
-			: scalePreset === "network_center"
-				? "Многопрофильный центр / Сеть"
-				: "Стандартная клиника (1–3 кресла)";
+	const presetLabel = getClinicProfileLabelByScaleId(scalePreset);
 
 	const capabilities = useMemo(
 		() => clinicCapabilities(resolvedMode),

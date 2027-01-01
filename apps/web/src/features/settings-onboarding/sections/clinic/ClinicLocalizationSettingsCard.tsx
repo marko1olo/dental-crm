@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Globe, Languages } from "lucide-react";
 import {
 	findCountryCompliancePack,
 	findCurrencySpec,
@@ -35,7 +34,6 @@ import {
 	saveClinicLocalizationSettings,
 	useClinicLocale,
 	type SupportedUiLocale,
-	UI_LOCALE_METADATA,
 } from "../../../../i18n";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { selectActiveBranchId, useClinicShellStore } from "../../../../store/useClinicShellStore";
@@ -293,7 +291,6 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 		}
 	};
 
-	const activeLocaleShort = UI_LOCALE_METADATA[draft.clinicDefaultLocale].shortCode;
 	const sampleTimeLabel = formatClinicTime(SAMPLE_TIME_INSTANT, {
 		locale: staffUiLocale,
 		timeZone: draft.clinicTimeZone,
@@ -311,17 +308,6 @@ export const ClinicLocalizationSettingsCard: React.FC<ClinicLocalizationSettings
 			subtitle={t("settings.clinicRegionCardSubtitle")}
 			data-testid="clinic-localization-settings-card"
 			className="dente-rtl-shell max-md:p-3"
-			headerActions={
-				<div className="flex flex-wrap items-center gap-1.5">
-					<DenteBadge tone="neutral" icon={<Globe className="w-3 h-3 shrink-0" />}>
-						{draft.countryCode}
-					</DenteBadge>
-					<DenteBadge tone="neutral" icon={<Languages className="w-3 h-3 shrink-0" />}>
-						{activeLocaleShort}
-					</DenteBadge>
-					<DenteBadge tone="accent">{draft.currencyCode}</DenteBadge>
-				</div>
-			}
 		>
 			<div className="space-y-4 min-w-0">
 				{saveError ? (

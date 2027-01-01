@@ -22,6 +22,7 @@ import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
+import { getClinicProfileLabelByMode } from "../../../lib/clinicProfileCatalog";
 import { DenteBadge, DenteButton, DenteCheckbox, DenteFileDropzone, DenteInput } from "../../ui/index.js";
 import { ClinicOfflineLicenseSection } from "./ClinicOfflineLicenseSection";
 
@@ -126,14 +127,14 @@ async function encodeFileToBase64(file: File): Promise<string> {
 }
 
 const PLAN_TIER_LABELS: Readonly<Record<string, string>> = {
-	solo_doctor: "Частный кабинет",
-	solo: "Частный кабинет",
-	small_clinic: "Стандартная клиника",
-	standard_clinic: "Стандартная клиника",
-	network: "Сеть филиалов",
-	network_clinic: "Сеть филиалов",
-	network_center: "Сеть филиалов",
-	enterprise: "Сеть филиалов",
+	solo_doctor: getClinicProfileLabelByMode("solo_doctor"),
+	solo: getClinicProfileLabelByMode("solo"),
+	small_clinic: getClinicProfileLabelByMode("small_clinic"),
+	standard_clinic: getClinicProfileLabelByMode("standard_clinic"),
+	network: getClinicProfileLabelByMode("network"),
+	network_clinic: getClinicProfileLabelByMode("network_clinic"),
+	network_center: getClinicProfileLabelByMode("network_center"),
+	enterprise: getClinicProfileLabelByMode("enterprise"),
 };
 
 export interface ResolvedLicenseBadgeState {

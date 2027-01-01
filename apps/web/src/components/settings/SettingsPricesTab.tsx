@@ -1,4 +1,4 @@
-import { FileSpreadsheet, FolderTree } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import "./SettingsPricesTab.css";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { useSettingsDerivations } from "../../useSettingsDerivations";
@@ -73,33 +73,28 @@ export function SettingsPricesTab() {
 
 	return (
 		<div className="pricelist-studio-container animate-fade-in">
-			<div className="pricelist-tabs-header max-w-full overflow-x-auto scrollbar-none">
-				<DenteButton
-					type="button"
-					variant={prices.activeTab === "catalog" ? "secondary" : "ghost"}
-					className={`pricelist-tab-btn shrink-0 ${prices.activeTab === "catalog" ? "active" : ""}`}
-					onClick={() => prices.setActiveTab("catalog")}
-					leftIcon={<FolderTree size={16} />}
-				>
-					<span className="hidden sm:inline">Каталог клиники</span>
-					<span className="sm:hidden">Каталог</span>
-				</DenteButton>
-				<DenteButton
-					type="button"
-					variant={prices.activeTab === "ai_import" ? "secondary" : "ghost"}
-					className={`pricelist-tab-btn shrink-0 ${prices.activeTab === "ai_import" ? "active" : ""}`}
-					onClick={() => prices.setActiveTab("ai_import")}
-					leftIcon={<FileSpreadsheet size={16} />}
-				>
-					Загрузить прайс
-				</DenteButton>
-			</div>
+			{prices.activeTab === "ai_import" && (
+				<div className="flex items-center">
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="max-md:min-h-[44px] max-md:h-11"
+						onClick={() => prices.setActiveTab("catalog")}
+						data-testid="btn-pricelist-back-to-catalog"
+						leftIcon={<ChevronLeft size={16} className="shrink-0" />}
+					>
+						К прейскуранту
+					</DenteButton>
+				</div>
+			)}
 
 			{prices.activeTab === "catalog" && (
 				<PricesCatalogSection
 					prices={prices}
 					serviceCategoryLabels={serviceCategoryLabels || {}}
 					specialtyLabels={specialtyLabels || {}}
+					onOpenAiImportTab={() => prices.setActiveTab("ai_import")}
 				/>
 			)}
 

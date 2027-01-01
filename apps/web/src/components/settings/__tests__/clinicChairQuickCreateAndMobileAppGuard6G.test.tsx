@@ -630,7 +630,7 @@ describe("ROT-048 Settings Chair QuickCreate, MobileApp Read Guard & Modal Heigh
 				},
 			}),
 		);
-		assert.ok(activeNoDaysHtml.includes("Тариф: Стандартная клиника"));
+		assert.ok(activeNoDaysHtml.includes("Тариф: Небольшая клиника"));
 		assert.equal(activeNoDaysHtml.includes("Осталось"), false, "Must not render days badge when daysRemaining is undefined");
 		assert.equal(activeNoDaysHtml.includes("undefined"), false);
 

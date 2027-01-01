@@ -121,16 +121,43 @@ describe("Интеграция нативного сканнера прейск�
 				universal: "Общего профиля",
 			},
 		};
-		const ssrHtml = renderToStaticMarkup(
+		const emptySsrHtml = renderToStaticMarkup(
 			React.createElement(AppLogicProvider, { value: appLogicValue }, React.createElement(SettingsPricesTab)),
 		);
-		assert.ok(ssrHtml.includes("Каталог клиники"));
+		assert.ok(emptySsrHtml.includes("Прейскурант пока пуст"));
+		assert.ok(emptySsrHtml.includes('data-testid="btn-empty-pricelist-import"'));
+		assert.equal(emptySsrHtml.includes("pricelist-tabs-header"), false);
+		assert.equal(emptySsrHtml.includes("804н"), false);
+
+		const populatedLogicValue = {
+			...appLogicValue,
+			dashboard: {
+				serviceCatalog: [
+					{
+						id: "srv-import-test-1",
+						title: "Осмотр",
+						code: "SRV-01",
+						category: "consultation",
+						specialty: "therapist",
+						basePriceRub: 1500,
+						durationMinutes: 30,
+						taxDeductible: true,
+						active: true,
+						isActive: true,
+					},
+				],
+			},
+		};
+		const ssrHtml = renderToStaticMarkup(
+			React.createElement(AppLogicProvider, { value: populatedLogicValue }, React.createElement(SettingsPricesTab)),
+		);
 		assert.ok(ssrHtml.includes('data-testid="pricelist-more-actions-btn"'));
+		assert.equal(ssrHtml.includes("Каталог клиники"), false);
 		assert.equal(ssrHtml.includes("804н"), false);
 
 		await withPortalDomStub(async () => {
 			const runner = createComponentRunner(() =>
-				React.createElement(AppLogicProvider, { value: appLogicValue }, React.createElement(SettingsPricesTab)),
+				React.createElement(AppLogicProvider, { value: populatedLogicValue }, React.createElement(SettingsPricesTab)),
 			);
 			try {
 				runner.render(undefined);

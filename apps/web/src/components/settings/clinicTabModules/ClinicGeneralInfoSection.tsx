@@ -7,6 +7,10 @@
 
 import React from "react";
 import type { ClinicMode } from "@dental/shared";
+import {
+	getClinicProfileLabelByScaleId,
+	isLegacyDefaultClinicName,
+} from "../../../lib/clinicProfileCatalog";
 import { resolveEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { SovereignScalePresetsCard } from "../../onboarding/SovereignScalePresetsCard";
 import type { ClinicCapabilities } from "../../../hooks/useClinicCapabilities";
@@ -37,12 +41,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 	changeClinicMode,
 	hideScalePresets = true,
 }) => {
-	const presetDefaultClinicName =
-		capabilities.scalePreset === "solo_doctor"
-			? "Частный кабинет"
-			: capabilities.scalePreset === "network_center"
-				? "Сеть филиалов"
-				: "Клиника (1–3 кресла)";
+	const presetDefaultClinicName = getClinicProfileLabelByScaleId(capabilities.scalePreset);
 
 	const clinicDraftName = typeof clinicProfileDraft?.clinicName === "string" ? clinicProfileDraft.clinicName : "";
 	const clinicDraftLegal = typeof clinicProfileDraft?.legalName === "string" ? clinicProfileDraft.legalName : "";
@@ -52,19 +51,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 	const rawClinicName =
 		(dashboard?.clinicSettings?.profile?.clinicName ?? clinicDraftName).trim();
 
-	const isDefaultPresetName =
-		!rawClinicName ||
-		rawClinicName === "Частный кабинет врача" ||
-		rawClinicName === "Автономный кабинет врача" ||
-		rawClinicName === "Стоматологическая клиника (1–3 кресла)" ||
-		rawClinicName === "Стоматологическая клиника" ||
-		rawClinicName === "Многопрофильный центр и сеть" ||
-		rawClinicName === "Автономный кабинет врача DENTE" ||
-		rawClinicName === "Стоматологическая клиника DENTE (1–3 кресла)" ||
-		rawClinicName === "Многопрофильный центр и сеть DENTE" ||
-		rawClinicName === "Клиника DENTE";
-
-	const synchronizedClinicName = isDefaultPresetName
+	const synchronizedClinicName = isLegacyDefaultClinicName(rawClinicName)
 		? presetDefaultClinicName
 		: rawClinicName;
 
@@ -122,11 +109,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
 					<span className="bg-[var(--teal-surface)] text-[var(--primary-text)] text-xs font-semibold px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
-						{capabilities.scalePreset === "solo_doctor"
-							? "Частный кабинет"
-							: capabilities.scalePreset === "network_center"
-								? "Сеть филиалов"
-								: "Стандартная клиника"}
+						{getClinicProfileLabelByScaleId(capabilities.scalePreset)}
 					</span>
 				</div>
 			</div>

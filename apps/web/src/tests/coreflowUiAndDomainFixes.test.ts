@@ -134,7 +134,7 @@ describe("CoreFlow UI/Domain Regression Suite (Cashbox, Wheeler Dark Mode, Price
 		assert.deepStrictEqual(collisions, [], `Обнаружены коллизии SVG #id между двумя экземплярами: ${collisions.join(", ")}`);
 	});
 
-	test("3. Pricelist: no fake 100% margin when cost=0/null, mobile title is 'Прайс-лист', inactive & duplicate rows removed", () => {
+	test("3. Pricelist: no fake 100% margin when cost=0/null, mobile title is 'Прейскурант', inactive & duplicate rows removed", () => {
 		const zeroCost = resolveServiceMarginDisplay(110000, 0);
 		assert.strictEqual(zeroCost.hasCost, false);
 		assert.strictEqual(zeroCost.marginPercent, null);
@@ -149,11 +149,11 @@ describe("CoreFlow UI/Domain Regression Suite (Cashbox, Wheeler Dark Mode, Price
 		assert.strictEqual(realCost.label, "70%");
 
 		assert.strictEqual(
-			resolveSettingsMobileHeaderTitle("clinical", "prices", "Медкарта и прайс"),
-			"Прайс-лист",
+			resolveSettingsMobileHeaderTitle("clinical", "prices", "Медкарта и прейскурант"),
+			"Прейскурант",
 		);
 		assert.strictEqual(
-			resolveSettingsMobileHeaderTitle("clinical", "templates", "Медкарта и прайс"),
+			resolveSettingsMobileHeaderTitle("clinical", "templates", "Медкарта и прейскурант"),
 			"Медкарта",
 		);
 

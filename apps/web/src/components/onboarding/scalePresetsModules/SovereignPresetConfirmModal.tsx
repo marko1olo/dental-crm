@@ -1,11 +1,19 @@
-import React, { useEffect, useState } from "react";
-import { AlertTriangle, Check } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
+import { buildNonDestructivePresetPlan } from "../../../lib/clinicProfileCatalog";
 import { showToast } from "../../GlobalToast";
 import { DenteCheckbox, ResponsiveModalSurface } from "../../ui";
 import type {
 	SovereignPresetDefinition,
 	SovereignPresetId,
 } from "./scalePresetsTypesAndConstants";
+
+export interface ScalePresetApplyOptions {
+	readonly confirmResetExtraChairs: boolean;
+	readonly applySchedule: boolean;
+	readonly hideUnlistedModules: boolean;
+}
 
 export interface SovereignPresetConfirmModalProps {
 	readonly confirmingPreset: SovereignPresetDefinition | null;
@@ -14,7 +22,7 @@ export interface SovereignPresetConfirmModalProps {
 	readonly onClose: () => void;
 	readonly onConfirm: (
 		preset: SovereignPresetDefinition,
-		confirmResetExtraChairs: boolean,
+		options: ScalePresetApplyOptions,
 	) => void;
 }
 
@@ -32,16 +40,32 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 				currentPresetId !== undefined &&
 				currentPresetId !== "solo_doctor";
 
+			const workspaceFlags = useWorkspaceProfileStore();
 			const [resetExtraChairsConfirmed, setResetExtraChairsConfirmed] =
 				useState<boolean>(false);
+			const [applySchedule, setApplySchedule] = useState<boolean>(false);
+			const [hideUnlistedModules, setHideUnlistedModules] = useState<boolean>(false);
 			const [confirmWarning, setConfirmWarning] = useState<boolean>(false);
 
 			useEffect(() => {
 				setResetExtraChairsConfirmed(false);
+				setApplySchedule(false);
+				setHideUnlistedModules(false);
 				setConfirmWarning(false);
 			}, [confirmingPreset?.id]);
 
-			if (!confirmingPreset) return null;
+			const previewPlan = useMemo(
+				() =>
+					confirmingPreset
+						? buildNonDestructivePresetPlan(workspaceFlags, confirmingPreset.id, {
+								applySchedule,
+								hideUnlistedModules,
+							})
+						: null,
+				[confirmingPreset, workspaceFlags, applySchedule, hideUnlistedModules],
+			);
+
+			if (!confirmingPreset || !previewPlan) return null;
 
 			const Icon = confirmingPreset.icon;
 
@@ -49,15 +73,16 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 				if (isDownsizingToSolo && !resetExtraChairsConfirmed) {
 					setConfirmWarning(true);
 					showToast(
-						"Подтвердите архивацию дополнительных кресел перед переходом в режим одиночного кабинета",
+						"Подтвердите архивацию дополнительных кресел перед переходом к личной практике",
 						"warning",
 					);
 					return;
 				}
-				onConfirm(
-					confirmingPreset,
-					isDownsizingToSolo ? resetExtraChairsConfirmed : true,
-				);
+				onConfirm(confirmingPreset, {
+					confirmResetExtraChairs: isDownsizingToSolo ? resetExtraChairsConfirmed : true,
+					applySchedule,
+					hideUnlistedModules,
+				});
 			};
 
 			return (
@@ -91,21 +116,44 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 							</div>
 						</div>
 
-						<div className="space-y-2">
-							<div className="text-xs font-semibold text-[var(--ink)]">
-								Что изменится в рабочем пространстве:
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="scale-preset-diff-panel">
+							<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-1.5">
+								<div className="text-xs font-semibold text-[var(--ink)]">
+									Что изменится
+								</div>
+								<ul className="m-0 pl-4 list-disc space-y-1 text-xs text-[var(--ink-muted)] leading-snug">
+									{previewPlan.changedItems.map((item) => (
+										<li key={item}>{item}</li>
+									))}
+								</ul>
 							</div>
-							<ul className="m-0 p-0 list-none space-y-1.5">
-								{confirmingPreset.features.map((feature) => (
-									<li
-										key={feature}
-										className="flex items-start gap-2 text-xs text-[var(--ink-muted)]"
-									>
-										<Check className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0 mt-0.5" />
-										<span>{feature}</span>
-									</li>
-								))}
-							</ul>
+							<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-1.5">
+								<div className="text-xs font-semibold text-[var(--ink)]">
+									Что останется нетронутым
+								</div>
+								<ul className="m-0 pl-4 list-disc space-y-1 text-xs text-[var(--ink-muted)] leading-snug">
+									{previewPlan.untouchedItems.map((item) => (
+										<li key={item}>{item}</li>
+									))}
+								</ul>
+							</div>
+						</div>
+
+						<div className="space-y-1">
+							<DenteCheckbox
+								label="Применить рекомендованный график шаблона"
+								checked={applySchedule}
+								onChange={(e) => setApplySchedule(e.target.checked)}
+								className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-[var(--ink)] min-h-[44px]"
+								data-testid="checkbox-apply-recommended-schedule"
+							/>
+							<DenteCheckbox
+								label="Скрыть модули вне шаблона (данные сохранятся)"
+								checked={hideUnlistedModules}
+								onChange={(e) => setHideUnlistedModules(e.target.checked)}
+								className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-[var(--ink)] min-h-[44px]"
+								data-testid="checkbox-hide-unlisted-modules"
+							/>
 						</div>
 
 						{isDownsizingToSolo && (
@@ -121,10 +169,11 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 									<AlertTriangle className="w-4 h-4 text-[var(--warn-fg)] shrink-0 mt-0.5" />
 									<div className="text-xs text-[var(--ink)] leading-relaxed">
 										<strong className="font-semibold">
-											Переход в режим одиночного кабинета:
+											Переход к личной практике:
 										</strong>{" "}
 										если в расписании сейчас активно больше одного кресла, лишние
 										кресла будут переведены в архив (история визитов сохранится).
+										Число кресел можно вернуть позже.
 									</div>
 								</div>
 								<DenteCheckbox

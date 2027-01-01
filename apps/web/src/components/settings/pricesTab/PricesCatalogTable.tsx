@@ -36,6 +36,7 @@ export function PricesCatalogTable({
 	onSeedBaseline,
 	onAddNewService,
 	onOpenScannerDropzone,
+	onOpenAiImportTab,
 }: PricesCatalogTableProps) {
 	const hasGroups = Object.keys(groupedCatalog).length > 0;
 
@@ -81,11 +82,11 @@ export function PricesCatalogTable({
 							<Sparkles size={24} />
 						</div>
 						<div className="flex flex-col gap-1">
-							<h4 className="text-base font-bold text-[var(--ink)]">
-								Каталог услуг пуст
+							<h4 className="text-base font-bold text-[var(--ink)] m-0">
+								Прейскурант пока пуст
 							</h4>
-							<p className="text-xs text-[var(--muted)] leading-relaxed max-w-sm">
-								{`Быстро наполните прейскурант клиники базовым набором (${BASELINE_SERVICE_COUNT_LABEL}) с рекомендованными ценами.`}
+							<p className="text-xs text-[var(--muted)] leading-relaxed max-w-sm m-0">
+								{`Загрузите базовый набор (${BASELINE_SERVICE_COUNT_LABEL}) с рекомендованными ценами, добавьте позиции вручную или импортируйте файл.`}
 							</p>
 						</div>
 						<div className="flex flex-col sm:flex-row items-center gap-2 mt-2 w-full justify-center">
@@ -105,7 +106,7 @@ export function PricesCatalogTable({
 							>
 								<span>
 									{isSeedingBaseline
-										? "Наполнение каталога..."
+										? "Наполняем прейскурант"
 										: `Заполнить базовый прейскурант (${BASELINE_SERVICE_COUNT_LABEL})`}
 								</span>
 							</DenteButton>
@@ -116,22 +117,34 @@ export function PricesCatalogTable({
 								variant="secondary"
 								size="sm"
 								onClick={onAddNewService}
-								leftIcon={<Plus size={14} className="text-[var(--primary-text)] mr-1 inline" />}
+								data-testid="btn-add-service-catalog"
+								leftIcon={<Plus size={14} className="text-[var(--primary-text)] shrink-0" />}
 							>
-								Добавить вручную
-							
+								Добавить услугу
 							</DenteButton>
 							<DenteButton
 								type="button"
 								variant="secondary"
 								size="sm"
 								onClick={onOpenScannerDropzone}
-								leftIcon={<UploadCloud size={14} className="text-[var(--primary-text)] mr-1 inline" />}
+								data-testid="btn-empty-pricelist-import"
+								leftIcon={<UploadCloud size={14} className="text-[var(--primary-text)] shrink-0" />}
 							>
-								Импорт прейскуранта
-							
+								Импортировать файл
 							</DenteButton>
 						</div>
+						{onOpenAiImportTab && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={onOpenAiImportTab}
+								data-testid="btn-empty-pricelist-ai-import"
+								className="text-[var(--primary-text)]"
+							>
+								Загрузить из текста или фото
+							</DenteButton>
+						)}
 					</div>
 				))}
 		</div>

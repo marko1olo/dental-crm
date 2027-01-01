@@ -287,7 +287,7 @@ describe("Wave 3: Reactive DemoModeBanner Exit & Settings Chrome Consistency", (
 	it("8. SovereignScalePresetsCard & ClinicGeneralInfoSection avoid duplicate 'клиники' copy and nested borders", () => {
 		const presetHtml = renderToStaticMarkup(React.createElement(SovereignScalePresetsCard));
 		assert.ok(presetHtml.includes("Профиль клиники"));
-		assert.ok(presetHtml.includes("Подберём кресла, расписание, кассу и протоколы под ваш формат"));
+		assert.ok(presetHtml.includes("Число кресел, роли, ассистента, направления, оплату и модули можно менять независимо в любой момент."));
 		assert.equal(presetHtml.includes("Автоматическая настройка кресел"), false);
 		assert.equal(presetHtml.includes("Готовые варианты"), false);
 		assert.equal(presetHtml.includes("Масштаб клиники"), false);
@@ -329,7 +329,7 @@ describe("Wave 3: Reactive DemoModeBanner Exit & Settings Chrome Consistency", (
 				},
 			}),
 		);
-		assert.ok(soloLegacyHtml.includes("Частный кабинет"), "Legacy solo preset must map to neutral title");
+		assert.ok(soloLegacyHtml.includes("Личная практика"), "Legacy solo preset must map to neutral SSOT title");
 		assert.equal(soloLegacyHtml.includes("Частный кабинет врача"), false);
 		assert.equal(soloLegacyHtml.includes("DENTE"), false, "Default clinic header must not expose DENTE brand");
 
@@ -350,7 +350,7 @@ describe("Wave 3: Reactive DemoModeBanner Exit & Settings Chrome Consistency", (
 				},
 			}),
 		);
-		assert.ok(emptyStandardHtml.includes("Клиника (1–3 кресла)"));
+		assert.ok(emptyStandardHtml.includes("Небольшая клиника"));
 		assert.equal(emptyStandardHtml.includes("Стоматологическая клиника"), false);
 		assert.equal(emptyStandardHtml.includes("ИП Врач-стоматолог"), false);
 		assert.equal(emptyStandardHtml.includes("DENTE"), false);

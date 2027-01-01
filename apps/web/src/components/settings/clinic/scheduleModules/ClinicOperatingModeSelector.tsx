@@ -1,4 +1,5 @@
 import React from "react";
+import { CLINIC_PROFILE_ARCHETYPE_LIST } from "../../../../lib/clinicProfileCatalog";
 import { DenteButton } from "../../../ui";
 
 interface ClinicOperatingModeSelectorProps {
@@ -6,18 +7,11 @@ interface ClinicOperatingModeSelectorProps {
 	onSelectMode: (mode: string) => void;
 }
 
-const MODES = [
-	{
-		value: "solo_doctor",
-		title: "Частный кабинет / Соло-врач",
-		desc: "1 кресло, субаренда или кабинет без обязательного ассистента",
-	},
-	{
-		value: "small_clinic",
-		title: "Стандартная клиника",
-		desc: "3–5 кресел, сменные ассистенты и администратор на ресепшене",
-	},
-] as const;
+const MODES = CLINIC_PROFILE_ARCHETYPE_LIST.map((meta) => ({
+	value: meta.clinicMode,
+	title: meta.title,
+	desc: meta.modeDescription,
+}));
 
 export function ClinicOperatingModeSelector({
 	mode,
@@ -27,9 +21,9 @@ export function ClinicOperatingModeSelector({
 	return (
 		<div>
 			<span className="text-xs font-semibold text-[var(--ink-muted)] block mb-2">
-				Режим приёма в клинике:
+				Стартовый режим приёма:
 			</span>
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="group" aria-label="Режим приёма в клинике">
+			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label="Стартовый режим приёма">
 				{MODES.map((opt) => {
 					const isSelected = normalizedMode === opt.value;
 					return (

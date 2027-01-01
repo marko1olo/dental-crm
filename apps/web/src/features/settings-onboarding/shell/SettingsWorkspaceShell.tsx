@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "../sections/integrations/integrationsSection.css";
-import { ChevronLeft, ChevronRight, SlidersHorizontal, Sparkles, Terminal } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, Sparkles, Wrench } from "lucide-react";
 import type { SettingDefinition, SettingsSectionId } from "@dental/shared/settings";
 import { DenteBadge, DenteButton, DenteSelect } from "../../../components/ui/index.js";
 import { useIsMobile } from "../../../hooks/useIsMobile";
@@ -25,7 +25,8 @@ import { SettingsSectionContent } from "./SettingsSectionContent.js";
 import type { ItAdminTabId } from "../sections/it-admin/ItAdminConsoleSection.js";
 import {
 	SETTINGS_MOBILE_SUMMARY_BY_ID,
-	canRoleOpenSettingsSection,
+	SETTINGS_SECTION_BLUEPRINTS,
+	canRoleOpenExplicitSettingsDeepLink,
 	canRoleUseItAdminMode,
 	getVisibleSettingsSections,
 	getVisibleSubTabsForSection,
@@ -56,20 +57,20 @@ const SETTINGS_MOBILE_TITLE_BY_ID: Readonly<Partial<Record<SettingsSectionId, st
 	integrations: "Каналы связи",
 	ai: "Ассистент и голос",
 	data: "Данные и копии",
-	it_admin: "Диагностика",
+	it_admin: "Обслуживание",
 };
 
 const SETTINGS_DESKTOP_NAV_LABEL_BY_ID: Readonly<Partial<Record<SettingsSectionId, string>>> = {
 	profile: "Профиль и вход",
 	clinic: "Клиника",
 	team: "Команда и права",
-	clinical: "Медкарта и прайс-лист",
+	clinical: "Медкарта и прейскурант",
 	finance: "Финансы и касса",
 	hardware: "Оборудование",
 	integrations: "Каналы связи",
 	ai: "Ассистент и голос",
 	data: "Данные и копии",
-	it_admin: "Диагностика",
+	it_admin: "Обслуживание",
 };
 
 export function resolveSettingsMobileHeaderTitle(
@@ -78,7 +79,11 @@ export function resolveSettingsMobileHeaderTitle(
 	fallbackTitle: string,
 ): string {
 	if (sectionId === "clinical" && activeSubTab === "prices") {
-		return "Прайс-лист";
+		return "Прейскурант";
+	}
+	if (sectionId === "team") {
+		if (activeSubTab === "staff") return "Сотрудники";
+		if (activeSubTab === "access") return "Доступы";
 	}
 	return SETTINGS_MOBILE_TITLE_BY_ID[sectionId] ?? fallbackTitle;
 }
@@ -101,7 +106,7 @@ export function shouldResyncSettingsDeepLinkAfterHydration(params: {
 		return true;
 	}
 	const resolvedNow = resolveSettingsRouteFromHash(params.hash, params.search);
-	if (!canRoleOpenSettingsSection(resolvedNow.section, params.visibility)) {
+	if (!canRoleOpenExplicitSettingsDeepLink(resolvedNow.section, params.visibility)) {
 		return false;
 	}
 	if (params.activeSection !== resolvedNow.section) {
@@ -153,7 +158,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	);
 
 	const [activeSection, setActiveSection] = useState<SettingsSectionId>(() =>
-		canRoleOpenSettingsSection(initialRoute.section, visibility)
+		canRoleOpenExplicitSettingsDeepLink(initialRoute.section, visibility)
 			? initialRoute.section
 			: (visibleSections[0]?.id ?? "profile"),
 	);
@@ -184,7 +189,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	);
 	const pendingHydrationSyncRef = useRef<boolean>(
 		hasExplicitSettingsTargetInHash() &&
-			!canRoleOpenSettingsSection(initialRoute.section, visibility),
+			!canRoleOpenExplicitSettingsDeepLink(initialRoute.section, visibility),
 	);
 	const rightPanelRef = useRef<HTMLDivElement | null>(null);
 	const mobileDetailScrollRef = useRef<HTMLDivElement | null>(null);
@@ -261,7 +266,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	}, [activeSection, activeSubTab, mobileShowDetail, highlightedKey]);
 
 	useEffect(() => {
-		if (!canRoleOpenSettingsSection(activeSection, visibility)) {
+		if (!canRoleOpenExplicitSettingsDeepLink(activeSection, visibility)) {
 			const fallback = visibleSections[0]?.id ?? "profile";
 			setActiveSection(fallback);
 			const subTabs = getVisibleSubTabsForSection(fallback, visibility);
@@ -285,7 +290,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				setShowItAdmin(true);
 				nextVisibility = { ...visibility, showItAdmin: true };
 			}
-			if (canRoleOpenSettingsSection(resolved.section, nextVisibility)) {
+			if (canRoleOpenExplicitSettingsDeepLink(resolved.section, nextVisibility)) {
 				pendingHydrationSyncRef.current = false;
 				setActiveSection(resolved.section);
 				setActiveSubTab(resolved.subTab);
@@ -387,7 +392,11 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	);
 
 	const activeMeta =
-		visibleSections.find((s) => s.id === activeSection) ?? visibleSections[0];
+		visibleSections.find((s) => s.id === activeSection) ??
+		(canRoleOpenExplicitSettingsDeepLink(activeSection, visibility)
+			? SETTINGS_SECTION_BLUEPRINTS.find((s) => s.id === activeSection)
+			: undefined) ??
+		visibleSections[0];
 
 	const handleOpenAiConfigurator = useCallback(() => {
 		const sectionLabel = activeMeta?.titleRu ?? "текущего раздела клиники";
@@ -483,7 +492,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								size="sm"
 								onClick={() => setMobileShowDetail(false)}
 								data-testid="btn-mobile-settings-back"
-								className="min-h-[44px] h-11 px-1.5 max-md:text-[14px] shrink-0"
+								className="min-h-[44px] min-w-[44px] h-11 px-2.5 rounded-xl max-md:text-[14px] inline-flex items-center shrink-0"
 								leftIcon={<ChevronLeft className="w-4 h-4 shrink-0" />}
 							>
 								Назад
@@ -600,14 +609,14 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									data-testid="settings-toggle-it-admin"
 									multiline={true}
 									className="justify-between min-h-[44px]"
-									leftIcon={<Terminal className="w-4 h-4 shrink-0" />}
+									leftIcon={<Wrench className="w-4 h-4 shrink-0" />}
 									rightIcon={
 										<DenteBadge tone={showItAdmin ? "accent" : "neutral"}>
 											{showItAdmin ? "Вкл" : "Выкл"}
 										</DenteBadge>
 									}
 								>
-									Диагностика
+									Обслуживание
 								</DenteButton>
 							</div>
 						) : null}
@@ -736,7 +745,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								}}
 								data-testid="settings-toggle-it-admin"
 								className="justify-between px-2.5 py-1.5 min-h-[34px] text-[13px] leading-snug"
-								leftIcon={<Terminal className="w-3.5 h-3.5 shrink-0" />}
+								leftIcon={<Wrench className="w-3.5 h-3.5 shrink-0" />}
 									rightIcon={
 										<DenteBadge
 											tone={showItAdmin ? "accent" : "neutral"}
@@ -746,7 +755,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 										</DenteBadge>
 									}
 								>
-									Диагностика
+									Обслуживание
 								</DenteButton>
 						</div>
 					) : null}

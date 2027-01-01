@@ -160,8 +160,9 @@ describe("PricesFilterToolbar — Clinical Language & Apple HIG (Mandates 8x, 8a
 		assert.ok(html.includes("Ещё"));
 		assert.equal(html.includes("804н"), false);
 
-		// Search input placeholder
-		assert.ok(html.includes("Услуга или код, например A11.07"));
+		// Search input placeholder without raw A11.07 code
+		assert.ok(html.includes("Название услуги или код, например «Чистка»"));
+		assert.equal(html.includes("A11.07"), false);
 
 		// Portalized secondary actions menu content
 		const menuHtml = renderToString(
@@ -181,7 +182,7 @@ describe("PricesFilterToolbar — Clinical Language & Apple HIG (Mandates 8x, 8a
 		assert.ok(menuHtml.includes("Печать прейскуранта (А4)"));
 		assert.ok(menuHtml.includes("Экспорт в CSV"));
 		assert.ok(menuHtml.includes("Справочник типовых услуг"));
-		assert.ok(menuHtml.includes(`Базовый прайс (${expectedLabel})`));
+		assert.ok(menuHtml.includes(`Базовый прейскурант (${expectedLabel})`));
 	});
 });
 
@@ -208,7 +209,7 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 		);
 
 		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
-		assert.ok(html.includes("Каталог услуг пуст"));
+		assert.ok(html.includes("Прейскурант пока пуст"));
 		assert.ok(html.includes("pricelist-seed-standard-catalog-btn"));
 		assert.ok(html.includes(`Заполнить базовый прейскурант (${expectedLabel})`));
 	});

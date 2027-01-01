@@ -50,60 +50,60 @@ describe("Sovereign Scale Presets (Частный кабинет / Станда�
 		assert.deepEqual(ids, ["solo_doctor", "standard_clinic", "network_center"]);
 	});
 
-	it("configures solo_doctor preset for zero bureaucracy and doctor autonomy", () => {
+	it("configures solo_doctor preset as a flexible personal practice starter", () => {
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		assert.ok(solo, "solo_doctor preset must exist");
-		assert.equal(solo.title, "Частный кабинет / Соло-врач");
-		assert.ok(solo.chairsCountText.includes("Терапия / Хирургия"));
+		assert.equal(solo.title, "Личная практика");
+		assert.ok(solo.chairsCountText.includes("1–2 кресла"));
 		assert.ok(
 			solo.features.some((f) => f.includes("«Соматически здоров»")),
-			"Solo doctor must feature 1-tap norm default",
+			"Solo doctor must feature norm default",
 		);
 		assert.ok(
-			solo.features.some((f) => f.includes("Наличные и СБП без ИНН физлиц")),
-			"Solo doctor must feature express cashier without INN",
+			solo.features.some((f) => f.includes("Оплата и чеки настраиваются отдельно")),
+			"Personal practice must decouple payment/receipts from clinic size",
 		);
 		assert.ok(
-			solo.features.some((f) => f.includes("склад")),
-			"Solo doctor must feature non-blocking warehouse",
+			solo.features.some((f) => f.includes("остатков")),
+			"Solo doctor must feature non-blocking stock accounting",
 		);
 	});
 
 	it("configures standard_clinic preset for balanced team coordination", () => {
 		const standard = SOVEREIGN_PRESETS.find((p) => p.id === "standard_clinic");
 		assert.ok(standard, "standard_clinic preset must exist");
-		assert.equal(standard.title, "Стандартная клиника");
-		assert.ok(standard.chairsCountText.includes("3 кресла"));
+		assert.equal(standard.title, "Небольшая клиника");
+		assert.ok(standard.chairsCountText.includes("Несколько кабинетов и команда"));
 		assert.ok(
 			standard.features.some((f) => f.includes("Касса") || f.includes("кассовые чеки")),
 			"Standard clinic must feature cashier and payment module",
 		);
 		assert.ok(
-			standard.features.some((f) => f.includes("стерилизации") || f.includes("Автоклав")),
-			"Standard clinic must feature sterilization autoclave logs",
+			standard.features.some((f) => f.includes("стерилизации")),
+			"Standard clinic must feature sterilization logs",
 		);
 	});
 
 	it("configures network_center preset for multi-branch scale and warehouse", () => {
 		const network = SOVEREIGN_PRESETS.find((p) => p.id === "network_center");
 		assert.ok(network, "network_center preset must exist");
-		assert.equal(network.title, "Многопрофильный центр / Сеть");
-		assert.ok(network.chairsCountText.includes("5+ кресел"));
+		assert.equal(network.title, "Клиника или сеть");
+		assert.ok(network.chairsCountText.includes("Филиалы и общий контакт-центр"));
 		assert.ok(
 			network.features.some((f) => f.includes("Складской учёт") || f.includes("материалов")),
 			"Network center must feature warehouse management",
 		);
 		assert.ok(
-			network.features.some((f) => f.includes("ЗТЛ")),
-			"Network center must feature dental lab (ZTL)",
+			network.features.some((f) => f.includes("Зуботехническая лаборатория")),
+			"Network center must feature dental lab",
 		);
 	});
 
-	it("renders SovereignScalePresetsCard markup cleanly with buttons and badges", () => {
+	it("renders SovereignScalePresetsCard markup cleanly with buttons and flexible note", () => {
 		const html = renderToStaticMarkup(<SovereignScalePresetsCard />);
-		assert.ok(html.includes("Частный кабинет / Соло-врач"));
-		assert.ok(html.includes("Стандартная клиника"));
-		assert.ok(html.includes("Многопрофильный центр / Сеть"));
+		assert.ok(html.includes("Личная практика"));
+		assert.ok(html.includes("Небольшая клиника"));
+		assert.ok(html.includes("Клиника или сеть"));
 		assert.ok(html.includes("data-testid=\"preset-card-solo_doctor\""));
 		assert.ok(html.includes("data-testid=\"preset-card-standard_clinic\""));
 		assert.ok(html.includes("data-testid=\"preset-card-network_center\""));

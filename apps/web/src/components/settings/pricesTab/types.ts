@@ -58,6 +58,8 @@ export interface PricesFilterToolbarProps {
 	onOpenBulkAdjust?: (() => void) | undefined;
 	selectedCount?: number | undefined;
 	onOpenNewServiceModal: () => void;
+	isCatalogEmpty?: boolean | undefined;
+	onOpenAiImportTab?: (() => void) | undefined;
 }
 
 export interface PriceItemEditModalProps {
@@ -158,6 +160,7 @@ export interface PricesCatalogTableProps {
 	onSeedBaseline: () => void;
 	onAddNewService: () => void;
 	onOpenScannerDropzone: () => void;
+	onOpenAiImportTab?: (() => void) | undefined;
 }
 
 export interface UseSettingsPricesLogicProps {

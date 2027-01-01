@@ -35,17 +35,17 @@ export function SettingsProfileTab({ props }: SettingsProfileTabProps) {
 
 	return (
 		<div className="settings-tab-pane animate-fade-in-up w-full">
-			<div className="mb-6">
-				<h2 id="tabpanel-profile-title" className="text-lg md:text-xl font-bold text-[var(--ink)] tracking-tight m-0">
+			<div className="mb-3">
+				<h2 id="tabpanel-profile-title" className="sr-only">
 					Мой профиль
 				</h2>
-				<p className="text-xs text-[var(--muted)] mt-1 m-0">
-					Личные данные, пароль и PIN-код для входа в систему
+				<p className="text-xs text-[var(--muted)] m-0">
+					Личные данные, пароль и код для входа
 				</p>
 			</div>
 
 			{loadState.phase === "failed" && (
-				<div className="mb-6">
+				<div className="mb-4">
 					<PanelLoadFailure
 						subject={PROFILE_PANEL_SUBJECT}
 						status={loadState.status}
@@ -54,7 +54,7 @@ export function SettingsProfileTab({ props }: SettingsProfileTabProps) {
 				</div>
 			)}
 
-			<div className="flex flex-col gap-6 w-full">
+			<div className="flex flex-col gap-4 w-full">
 				<ProfilePersonalDataSection profile={profile} />
 				<ProfilePasswordSection />
 				<ProfilePinSection />

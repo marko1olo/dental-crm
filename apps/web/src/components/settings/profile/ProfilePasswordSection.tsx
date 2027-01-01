@@ -15,18 +15,18 @@ export const ProfilePasswordSection: React.FC = () => {
 	} = useProfilePasswordUpdate();
 
 	return (
-		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 shadow-xs">
-			<div className="flex items-center gap-3 pb-3 border-b border-[var(--line)] mb-4">
+		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 sm:p-5 shadow-xs">
+			<div className="flex items-center gap-2.5 pb-2.5 border-b border-[var(--line)] mb-3">
 				<div className="w-8 h-8 shrink-0 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
-					<KeyRound size={18} aria-hidden="true" />
+					<KeyRound size={16} aria-hidden="true" />
 				</div>
 				<div>
 					<h3 className="text-sm font-bold text-[var(--ink)] m-0">Смена пароля</h3>
-					<p className="text-xs text-[var(--muted)] m-0">Пароль используется для входа в систему с личных устройств по email</p>
+					<p className="text-xs text-[var(--muted)] m-0">Пароль нужен для входа с личных устройств по электронной почте</p>
 				</div>
 			</div>
 
-			<form onSubmit={handleUpdatePassword} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+			<form onSubmit={handleUpdatePassword} className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
 				<div className="md:col-span-2">
 					<DenteInput
 						label="Текущий пароль"

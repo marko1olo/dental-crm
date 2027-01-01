@@ -1,5 +1,6 @@
 import {
 	Download,
+	FileSpreadsheet,
 	Loader2,
 	MoreHorizontal,
 	Percent,
@@ -41,6 +42,7 @@ export interface PricesMoreActionsMenuProps {
 	readonly onOpenBulkAdjust?: (() => void) | undefined;
 	readonly selectedCount: number;
 	readonly onSeedCatalog?: ((replaceAll?: boolean) => void | Promise<void>) | undefined;
+	readonly onOpenAiImportTab?: (() => void) | undefined;
 }
 
 export function PricesMoreActionsMenu({
@@ -53,6 +55,7 @@ export function PricesMoreActionsMenu({
 	onOpenBulkAdjust,
 	selectedCount,
 	onSeedCatalog,
+	onOpenAiImportTab,
 }: PricesMoreActionsMenuProps) {
 	return (
 		<>
@@ -87,6 +90,24 @@ export function PricesMoreActionsMenu({
 			>
 				Импорт из Excel / CSV
 			</DenteButton>
+			{onOpenAiImportTab && (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					multiline
+					onClick={() => {
+						onClose();
+						onOpenAiImportTab();
+					}}
+					data-testid="btn-pricelist-open-ai-import"
+					className="w-full justify-start text-left"
+					role="menuitem"
+					leftIcon={<FileSpreadsheet size={14} className="text-[var(--primary-text)] shrink-0" />}
+				>
+					Импорт из текста или фото
+				</DenteButton>
+			)}
 			<DenteButton
 				type="button"
 				variant="ghost"
@@ -159,7 +180,7 @@ export function PricesMoreActionsMenu({
 					)
 				}
 			>
-				{isSeedingBaseline ? "Наполнение..." : `Базовый прайс (${BASELINE_SERVICE_COUNT_LABEL})`}
+				{isSeedingBaseline ? "Наполняем" : `Базовый прейскурант (${BASELINE_SERVICE_COUNT_LABEL})`}
 			</DenteButton>
 		</>
 	);
@@ -201,6 +222,8 @@ export function PricesFilterToolbar({
 	onOpenBulkAdjust,
 	selectedCount = 0,
 	onOpenNewServiceModal,
+	isCatalogEmpty = false,
+	onOpenAiImportTab,
 }: PricesFilterToolbarProps) {
 	const isMenuOpen = isCodesMenuOpen ?? is804nCodesMenuOpen ?? false;
 	const closeMenu = () => {
@@ -277,6 +300,13 @@ export function PricesFilterToolbar({
 		return items;
 	}, [searchQuery, onSearchChange]);
 
+	const shouldHideEmptyChrome =
+		isCatalogEmpty && !searchQuery.trim() && selectedCategoryFilter === "all";
+
+	if (shouldHideEmptyChrome) {
+		return null;
+	}
+
 	return (
 		<div className="space-y-1.5 mb-1.5 shrink-0 select-none">
 			{/* Mobile: Search on its own full row so "+ Добавить" never clips past 390px; Desktop: single compact row */}
@@ -284,7 +314,7 @@ export function PricesFilterToolbar({
 				<div className="min-w-0 w-full sm:w-auto sm:flex-1 sm:max-w-[340px]">
 					<DenteInput
 						type="text"
-						placeholder="Услуга или код, например A11.07"
+						placeholder="Название услуги или код, например «Чистка»"
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
 						onClear={() => onSearchChange("")}
@@ -378,6 +408,7 @@ export function PricesFilterToolbar({
 										onOpenBulkAdjust={onOpenBulkAdjust}
 										selectedCount={selectedCount}
 										onSeedCatalog={seedCatalog}
+										onOpenAiImportTab={onOpenAiImportTab}
 									/>
 								</div>,
 								document.body,

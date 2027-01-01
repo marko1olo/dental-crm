@@ -81,7 +81,7 @@ const DEFAULT_FLAGS: WorkspaceFeatureFlags = {
 	hasGnathology: false,
 	hasTasks: true,
 	hasReclamations: true,
-	workspacePreset: "enterprise",
+	workspacePreset: "family_clinic",
 	onboardingCompleted: false,
 	hasPediatricMode: false,
 	isOmniRole: false,

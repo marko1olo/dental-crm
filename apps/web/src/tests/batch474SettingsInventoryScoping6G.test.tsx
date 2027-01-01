@@ -220,7 +220,8 @@ describe("Batch474 Audit28-RO: Settings Access pCTA=1, RBAC SSOT, Menus, Medflex
 				<SettingsPricesTab />
 			</AppLogicProvider>,
 		);
-		assert.ok(pricesTabHtml.includes("Загрузить прайс"));
+		assert.ok(pricesTabHtml.includes("Загрузить из текста или фото"));
+		assert.equal(pricesTabHtml.includes("pricelist-tabs-header"), false);
 		assert.equal(pricesTabHtml.includes("Excel / CSV / ИИ"), false);
 	});
 

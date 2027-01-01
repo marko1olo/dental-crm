@@ -16,12 +16,16 @@ import { showToast } from "../../GlobalToast";
 import { PriceImportModal } from "./PriceImportModal";
 import { PricesCatalogTable } from "./PricesCatalogTable";
 import { PricesFilterToolbar } from "./PricesFilterToolbar";
-import type { useSettingsPricesLogic } from "./useSettingsPricesLogic";
+import {
+	deduplicateActiveServiceCatalog,
+	type useSettingsPricesLogic,
+} from "./useSettingsPricesLogic";
 
 interface Props {
 	prices: ReturnType<typeof useSettingsPricesLogic>;
 	serviceCategoryLabels: Record<string, string>;
 	specialtyLabels: Record<string, string>;
+	onOpenAiImportTab?: (() => void) | undefined;
 }
 
 function mapCatalogItemToStudioItem(item: ServiceCatalogItem): PricelistStudioItem {
@@ -46,11 +50,21 @@ function mapCatalogItemToStudioItem(item: ServiceCatalogItem): PricelistStudioIt
 	};
 }
 
-export const PricesCatalogSection: React.FC<Props> = ({ prices, serviceCategoryLabels, specialtyLabels }) => {
+export const PricesCatalogSection: React.FC<Props> = ({
+	prices,
+	serviceCategoryLabels,
+	specialtyLabels,
+	onOpenAiImportTab,
+}) => {
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 	const [isBulkAdjustOpen, setIsBulkAdjustOpen] = useState(false);
 	const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
 	const [inlinePriceInput, setInlinePriceInput] = useState("");
+
+	const isCatalogEmpty = useMemo(
+		() => deduplicateActiveServiceCatalog(prices.typedServiceCatalog).length === 0,
+		[prices.typedServiceCatalog],
+	);
 
 	const allStudioItems = useMemo(
 		() => prices.typedServiceCatalog.map(mapCatalogItemToStudioItem),
@@ -138,6 +152,8 @@ export const PricesCatalogSection: React.FC<Props> = ({ prices, serviceCategoryL
 				onOpenBulkAdjust={() => setIsBulkAdjustOpen(true)}
 				selectedCount={selectedIds.size}
 				onOpenNewServiceModal={prices.openNewServiceModal}
+				isCatalogEmpty={isCatalogEmpty}
+				onOpenAiImportTab={onOpenAiImportTab}
 			/>
 
 			<PriceImportModal
@@ -206,6 +222,7 @@ export const PricesCatalogSection: React.FC<Props> = ({ prices, serviceCategoryL
 					onSeedBaseline={() => prices.handleSeedBaseline804n(false)}
 					onAddNewService={prices.openNewServiceModal}
 					onOpenScannerDropzone={() => prices.setIsNativeScannerDropzoneOpen(true)}
+					onOpenAiImportTab={onOpenAiImportTab}
 				/>
 			)}
 

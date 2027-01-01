@@ -1,4 +1,11 @@
-import { saveWorkspaceFlags } from "../../../hooks/useWorkspaceProfile";
+import {
+	saveWorkspaceFlags,
+	useWorkspaceProfileStore,
+} from "../../../hooks/useWorkspaceProfile";
+import {
+	buildNonDestructivePresetPlan,
+	getClinicProfileLabelByScaleId,
+} from "../../../lib/clinicProfileCatalog";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { saveSettingsBatchRawRequest } from "../../../services/settingsApi";
 import { useSettingsStore } from "../../../store/settingsStore";
@@ -12,6 +19,8 @@ import type { SovereignPresetId } from "./scalePresetsTypesAndConstants";
 
 export interface ApplyScalePresetContext {
 	readonly clinicName?: string | undefined;
+	readonly applySchedule?: boolean | undefined;
+	readonly hideUnlistedModules?: boolean | undefined;
 	readonly setOperationalMode: (mode: ClinicOperationalMode) => void;
 	readonly updateProfile: (data: Partial<ClinicProfileOnboarding>) => void;
 	readonly updateSchedule: (data: Partial<ClinicScheduleDraft>) => void;
@@ -21,7 +30,42 @@ export async function applyScalePresetStores(
 	presetId: SovereignPresetId,
 	context: ApplyScalePresetContext,
 ): Promise<void> {
-	const { clinicName, setOperationalMode, updateProfile, updateSchedule } = context;
+	const {
+		clinicName,
+		applySchedule = false,
+		hideUnlistedModules = false,
+		setOperationalMode,
+		updateProfile,
+		updateSchedule,
+	} = context;
+
+	const currentFlags = useWorkspaceProfileStore.getState();
+	const plan = buildNonDestructivePresetPlan(currentFlags, presetId, {
+		applySchedule,
+		hideUnlistedModules,
+	});
+
+	const trimmedClinicName = clinicName?.trim() ?? "";
+	const nextClinicNamePatch = trimmedClinicName ? { clinicName: trimmedClinicName } : {};
+
+	useSettingsStore.getState().setClinicMode(plan.clinicMode);
+	setOperationalMode(plan.clinicMode);
+	updateProfile({
+		...nextClinicNamePatch,
+		mode: plan.clinicMode,
+	});
+
+	if (plan.schedulePatch) {
+		updateSchedule({
+			workdayStart: plan.schedulePatch.workdayStart,
+			workdayEnd: plan.schedulePatch.workdayEnd,
+			workingDays: [...plan.schedulePatch.workingDays],
+			defaultVisitMinutes: plan.schedulePatch.defaultVisitMinutes,
+			appointmentBufferMinutes: plan.schedulePatch.appointmentBufferMinutes,
+		});
+	}
+
+	await saveWorkspaceFlags(plan.flagPatch);
 
 	const v2ClinicalItems: Array<{
 		scopeType: "org";
@@ -35,158 +79,7 @@ export async function applyScalePresetStores(
 		},
 	];
 
-	const trimmedClinicName = clinicName?.trim() ?? "";
-	const nextClinicNamePatch = trimmedClinicName ? { clinicName: trimmedClinicName } : {};
-
-	if (presetId === "solo_doctor") {
-		useSettingsStore.getState().setClinicMode("solo_doctor");
-		setOperationalMode("solo_doctor");
-		updateProfile({
-			...nextClinicNamePatch,
-			mode: "solo_doctor",
-		});
-		updateSchedule({
-			workdayStart: "09:00",
-			workdayEnd: "18:00",
-			defaultVisitMinutes: 30,
-		});
-
-		await saveWorkspaceFlags({
-			hasAssistants: false,
-			hasMultipleChairs: false,
-			hasDentalLab: false,
-			hasInsuranceCoPay: false,
-			hasPayrollModule: false,
-			hasMarketingModule: false,
-			hasAnalyticsModule: false,
-			hasInventoryModule: false,
-			hasOrthodontics: false,
-			hasGnathology: false,
-			hasTasks: false,
-			hasCsoScanner: false,
-			hasLeadsKanban: false,
-			hasOmnichannel: false,
-			hasClinicalRules: false,
-			hasEngineeringStatus: false,
-			numberOfDoctors: 1,
-			workspacePreset: "solo_therapist",
-		});
-
-		v2ClinicalItems.push(
-			{
-				scopeType: "org",
-				key: "clinical.autonomy.enable_normal_preset_button",
-				value: true,
-			},
-			{
-				scopeType: "org",
-				key: "clinical.autonomy.require_manual_anesthesia_confirmation",
-				value: false,
-			},
-			{
-				scopeType: "org",
-				key: "clinical.warehouse.enable_bom_auto_writeoff",
-				value: false,
-			},
-		);
-		showToast("Профиль «Частный кабинет / Соло\u2011врач» применён.", "success");
-	} else if (presetId === "standard_clinic") {
-		useSettingsStore.getState().setClinicMode("small_clinic");
-		setOperationalMode("small_clinic");
-		updateProfile({
-			...nextClinicNamePatch,
-			mode: "small_clinic",
-		});
-		updateSchedule({
-			workdayStart: "08:30",
-			workdayEnd: "20:30",
-			defaultVisitMinutes: 45,
-		});
-
-		await saveWorkspaceFlags({
-			hasAssistants: true,
-			hasMultipleChairs: true,
-			hasDentalLab: true,
-			hasInsuranceCoPay: true,
-			hasInstallments: true,
-			hasOrthodontics: true,
-			hasTasks: true,
-			hasReclamations: true,
-			hasPediatricMode: true,
-			hasPayrollModule: true,
-			hasMarketingModule: true,
-			hasAnalyticsModule: true,
-			hasInventoryModule: true,
-			hasOmnichannel: true,
-			hasClinicalRules: true,
-			numberOfDoctors: 4,
-			workspacePreset: "family_clinic",
-		});
-
-		v2ClinicalItems.push(
-			{
-				scopeType: "org",
-				key: "clinical.autonomy.enable_normal_preset_button",
-				value: true,
-			},
-			{
-				scopeType: "org",
-				key: "clinical.warehouse.enable_bom_auto_writeoff",
-				value: true,
-			},
-		);
-		showToast("Профиль «Клиника 1–3 кресла» применён.", "success");
-	} else {
-		useSettingsStore.getState().setClinicMode("network_clinic");
-		setOperationalMode("network_clinic");
-		updateProfile({
-			...nextClinicNamePatch,
-			mode: "network_clinic",
-		});
-		updateSchedule({
-			workdayStart: "08:00",
-			workdayEnd: "21:00",
-			defaultVisitMinutes: 60,
-		});
-
-		await saveWorkspaceFlags({
-			hasAssistants: true,
-			hasMultipleChairs: true,
-			hasDentalLab: true,
-			hasInsuranceCoPay: true,
-			hasInstallments: true,
-			hasOrthodontics: true,
-			hasGnathology: true,
-			hasTasks: true,
-			hasReclamations: true,
-			hasPediatricMode: true,
-			hasPayrollModule: true,
-			hasMarketingModule: true,
-			hasAnalyticsModule: true,
-			hasInventoryModule: true,
-			hasCsoScanner: true,
-			hasLeadsKanban: true,
-			hasOmnichannel: true,
-			hasClinicalRules: true,
-			hasEngineeringStatus: true,
-			numberOfDoctors: 10,
-			workspacePreset: "enterprise",
-		});
-
-		v2ClinicalItems.push(
-			{
-				scopeType: "org",
-				key: "clinical.autonomy.enable_normal_preset_button",
-				value: true,
-			},
-			{
-				scopeType: "org",
-				key: "clinical.warehouse.enable_bom_auto_writeoff",
-				value: true,
-			},
-		);
-		showToast("Профиль «Сеть филиалов» применён.", "success");
-	}
+	showToast(`Профиль «${getClinicProfileLabelByScaleId(presetId)}» применён.`, "success");
 
 	if (typeof fetch === "function") {
 		try {

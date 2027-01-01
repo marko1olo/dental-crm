@@ -12,7 +12,7 @@ export const ruRuSettings = {
 	countryPresetLabel: "Страна клиники",
 	clinicRegionCardTitle: "Язык, страна и валюта",
 	clinicRegionCardSubtitle: "Применяется в картах, счетах и печатных формах",
-	clinicDefaultLocaleTitle: "Язык клиники по умолчанию",
+	clinicDefaultLocaleTitle: "Основной язык интерфейса",
 	personalLanguageCardTitle: "Личный язык интерфейса",
 	personalLanguageCardSubtitle: "Действует только для вашей учётной записи и не меняет настройки клиники",
 	personalToothNotationTitle: "Личное обозначение зубов",

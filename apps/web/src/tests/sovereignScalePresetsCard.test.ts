@@ -31,24 +31,24 @@ describe("SovereignScalePresetsCard Specification & Store Integrity", () => {
 		assert.deepStrictEqual(presetIds, ["solo_doctor", "standard_clinic", "network_center"]);
 	});
 
-	it("preserves Mandate 8d & 8n: Solo Doctor preset optimizes for 1 chair without bureaucracy", () => {
+	it("preserves Mandate 8d & 8n: Solo Doctor preset defines flexible personal practice without bureaucracy", () => {
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		assert.ok(solo);
-		assert.ok(solo.title.includes("Соло-врач"));
-		assert.ok(solo.chairsCountText.includes("Терапия / Хирургия"));
-		assert.strictEqual(solo.features.some((f) => f.includes("FDI")), true);
+		assert.equal(solo.title, "Личная практика");
+		assert.ok(solo.chairsCountText.includes("1–2 кресла"));
+		assert.strictEqual(solo.features.some((f) => f.includes("зубная формула")), true);
 		assert.strictEqual(solo.features.some((f) => f.includes("Соматически здоров")), true);
-		assert.strictEqual(solo.features.some((f) => f.includes("Наличные и СБП без ИНН физлиц")), true);
+		assert.strictEqual(solo.features.some((f) => f.includes("Оплата и чеки настраиваются отдельно")), true);
 		// Check for zero cartoon emojis in titles and features
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 		assert.strictEqual(emojiRegex.test(solo.title), false);
 		assert.strictEqual(emojiRegex.test(solo.chairsCountText), false);
 	});
 
-	it("preserves Standard Clinic preset configuration for 2-5 chairs team workflows", () => {
+	it("preserves Standard Clinic preset configuration for team workflows", () => {
 		const standard = SOVEREIGN_PRESETS.find((p) => p.id === "standard_clinic");
 		assert.ok(standard);
-		assert.ok(standard.chairsCountText.includes("3 кресла"));
+		assert.ok(standard.chairsCountText.includes("Несколько кабинетов и команда"));
 		assert.strictEqual(standard.features.some((f) => f.includes("кассовые чеки")), true);
 		assert.strictEqual(standard.features.some((f) => f.includes("стерилизации")), true);
 	});
@@ -56,9 +56,9 @@ describe("SovereignScalePresetsCard Specification & Store Integrity", () => {
 	it("preserves Network Center preset configuration for multi-branch and dental lab", () => {
 		const network = SOVEREIGN_PRESETS.find((p) => p.id === "network_center");
 		assert.ok(network);
-		assert.ok(network.chairsCountText.includes("5+ кресел"));
-		assert.strictEqual(network.features.some((f) => f.includes("ЗТЛ")), true);
-		assert.strictEqual(network.features.some((f) => f.includes("медицинские карты")), true);
+		assert.ok(network.chairsCountText.includes("Филиалы и общий контакт-центр"));
+		assert.strictEqual(network.features.some((f) => f.includes("Зуботехническая лаборатория")), true);
+		assert.strictEqual(network.features.some((f) => f.includes("медкарты")), true);
 	});
 
 	it("clinicalSettingsPresets enforces non-blocking soft negative stock across all presets", () => {
