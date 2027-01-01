@@ -8,11 +8,11 @@ import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../../security/financeWrite
 import { getRequestIdentity } from "../../../security/identity.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import {
+	fiscalReceiptQueue,
 	organizations,
 	patients,
 	payments,
 	sberbankTransactions,
-	fiscalReceiptQueue,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { resolveDuplicatePaymentAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
@@ -34,8 +34,12 @@ import {
 import type { SberPosOperationType, SberPosTransactionResponse } from "@dental/shared";
 import { initiateSberPosPaymentSchema, executeSberPosTransactionSchema } from "./types.js";
 import {
+	ensureSberAccountingPeriodOpenInTx,
+	hasPendingSberRefundSagaInTx,
 	reconcileInvoiceBalanceInDb,
 	resolveSberFiscalMetaInTx,
+	sumSberPriorRefundsKopecksInTx,
+	validateSberInvoiceInTx,
 } from "./paymentStateTransition.js";
 
 const sberPosOrderIdParamSchema = z
@@ -161,6 +165,17 @@ export const initiateSberPosPaymentHandler = async (
 				error: "PatientNotFound",
 				message: `Пациент с ID '${input.patientId}' не найден.`,
 			});
+		}
+
+		const invoiceCheck = await validateSberInvoiceInTx(
+			tx,
+			orgId,
+			input.invoiceId,
+			input.patientId,
+			{ requireOpenForSale: true },
+		);
+		if (!invoiceCheck.ok) {
+			return reply.code(invoiceCheck.statusCode).send(invoiceCheck.body);
 		}
 
 		// Check idempotency: if transaction already exists for this client mutation / orderId
@@ -405,6 +420,59 @@ export const voidSberPosHandler = async (
 			});
 		}
 
+		const periodCheck = await ensureSberAccountingPeriodOpenInTx(tx, orgId, new Date());
+		if (!periodCheck.ok) {
+			return reply.code(periodCheck.statusCode).send(periodCheck.body);
+		}
+
+		const hasPendingSaga = await hasPendingSberRefundSagaInTx(
+			tx,
+			orgId,
+			lockedTx.orderId,
+			lockedPayment?.id,
+		);
+		if (hasPendingSaga) {
+			return reply.code(409).send({
+				error: "RefundInProgress",
+				message: "Возврат по этому заказу уже выполняется или ожидает сверки с банком.",
+			});
+		}
+
+		const alreadyRefundedKop = await sumSberPriorRefundsKopecksInTx(
+			tx,
+			orgId,
+			lockedTx.orderId,
+			lockedPayment?.id,
+		);
+		const origAmountKop =
+			lockedPayment?.amountKopecks !== null &&
+			lockedPayment?.amountKopecks !== undefined &&
+			lockedPayment.amountKopecks > 0n
+				? lockedPayment.amountKopecks
+				: lockedTx.amountKopecks;
+		const remainingRefundKop =
+			origAmountKop > alreadyRefundedKop ? origAmountKop - alreadyRefundedKop : 0n;
+
+		if (lockedPayment && lockedPayment.status === "paid" && remainingRefundKop <= 0n) {
+			await tx
+				.update(sberbankTransactions)
+				.set({ status: "REVERSED", updatedAt: new Date() })
+				.where(
+					and(
+						eq(sberbankTransactions.id, lockedTx.id),
+						eq(sberbankTransactions.organizationId, orgId),
+					),
+				);
+			return reply.code(200).send({
+				success: true,
+				processed: false,
+				reason: "already_refunded",
+				status: "REVERSED",
+				orderId: lockedTx.orderId,
+				message: "Операция уже полностью возвращена ранее.",
+			});
+		}
+
 		await tx
 			.update(sberbankTransactions)
 			.set({ status: "REVERSED", updatedAt: new Date() })
@@ -416,6 +484,45 @@ export const voidSberPosHandler = async (
 			);
 
 		if (lockedPayment) {
+			let refundLedgerPaymentId = lockedPayment.id;
+			const returnReceiptMutationId =
+				alreadyRefundedKop > 0n
+					? `sberpos:${lockedTx.orderId}:return:final`
+					: `sberpos:${lockedTx.orderId}:return`;
+
+			if (lockedPayment.status === "paid" && alreadyRefundedKop > 0n) {
+				const [counterRow] = await tx
+					.insert(payments)
+					.values({
+						organizationId: orgId,
+						patientId: lockedTx.patientId,
+						visitId: lockedTx.visitId || null,
+						documentId: lockedTx.documentId || null,
+						parentPaymentId: lockedPayment.id,
+						invoiceId:
+							lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
+								? lockedTx.invoiceId
+								: null,
+						method: "card",
+						status: "refunded",
+						amountKopecks: -remainingRefundKop,
+						paidAt: new Date(),
+						clientMutationId: `sberpos:${lockedTx.orderId}:refund:void`,
+						fiscalReceipt: {
+							operationType: "income_return",
+							provider: "sber_pos",
+						},
+						note: `Отмена остатка операции терминала ${lockedTx.orderId}`,
+					})
+					.onConflictDoNothing({
+						target: [payments.organizationId, payments.clientMutationId],
+					})
+					.returning({ id: payments.id });
+				if (counterRow) {
+					refundLedgerPaymentId = counterRow.id;
+				}
+			}
+
 			await tx
 				.update(payments)
 				.set({
@@ -430,11 +537,8 @@ export const voidSberPosHandler = async (
 					),
 				);
 
-			if (lockedPayment.status === "paid") {
-				const refundKopecks =
-					lockedPayment.amountKopecks !== null && lockedPayment.amountKopecks > 0n
-						? Number(lockedPayment.amountKopecks)
-						: Number(lockedTx.amountKopecks);
+			if (lockedPayment.status === "paid" && remainingRefundKop > 0n) {
+				const refundKopecks = Number(remainingRefundKop);
 
 				await applyAcquiringCashboxLedgerInTx(tx, {
 					organizationId: orgId,
@@ -442,7 +546,7 @@ export const voidSberPosHandler = async (
 					amountKopecks: refundKopecks,
 					paymentMethod: "card",
 					patientId: lockedTx.patientId,
-					paymentId: lockedPayment.id,
+					paymentId: refundLedgerPaymentId,
 					invoiceId: lockedTx.invoiceId,
 					reasonText: `Отмена операции терминала ${lockedTx.orderId}`,
 					sourceTag: `sberpos:${lockedTx.orderId}:void`,
@@ -458,7 +562,7 @@ export const voidSberPosHandler = async (
 					visitId: lockedTx.visitId || undefined,
 					documentId: lockedTx.documentId || undefined,
 					invoiceId: lockedTx.invoiceId || undefined,
-					clientMutationId: `sberpos:${lockedTx.orderId}:return`,
+					clientMutationId: returnReceiptMutationId,
 					customerContact: fiscalMeta.customerContact,
 					cashierFullName: fiscalMeta.cashierFullName,
 					operationType: "income_return",
@@ -482,14 +586,14 @@ export const voidSberPosHandler = async (
 					.insert(fiscalReceiptQueue)
 					.values({
 						organizationId: orgId,
-						paymentId: lockedPayment.id,
+						paymentId: refundLedgerPaymentId,
 						visitId: lockedTx.visitId || null,
-						clientMutationId: `sberpos:${lockedTx.orderId}:return`,
+						clientMutationId: returnReceiptMutationId,
 						receiptType: "income_return",
 						status: "pending_print",
 						payloadJson: {
 							...returnFfdPayload,
-							clientMutationId: `sberpos:${lockedTx.orderId}:return`,
+							clientMutationId: returnReceiptMutationId,
 							orderId: lockedTx.orderId,
 							invoiceId: lockedTx.invoiceId,
 						},
@@ -700,19 +804,128 @@ export const sberPosTransactionHandler = async (
 			}
 		}
 
+		const effectiveInvoiceForValidation = input.invoiceId || existingTx?.invoiceId || null;
+		const invoiceCheck = await validateSberInvoiceInTx(
+			tx,
+			orgId,
+			effectiveInvoiceForValidation,
+			patientId,
+			{ requireOpenForSale: status === "SETTLED" },
+		);
+		if (!invoiceCheck.ok) {
+			return reply.code(invoiceCheck.statusCode).send(invoiceCheck.body);
+		}
+
+		const periodCheck = await ensureSberAccountingPeriodOpenInTx(tx, orgId, new Date());
+		if (!periodCheck.ok) {
+			return reply.code(periodCheck.statusCode).send(periodCheck.body);
+		}
+
+		const lockedRefundPayment =
+			status === "REFUNDED" || status === "REVERSED"
+				? (
+						await tx
+							.select()
+							.from(payments)
+							.where(
+								and(
+									eq(payments.organizationId, orgId),
+									or(
+										eq(payments.clientMutationId, `sberpos:${orderId}`),
+										eq(payments.clientMutationId, `sberbank:${orderId}`),
+									),
+								),
+							)
+							.orderBy(asc(payments.id))
+							.for("update")
+							.limit(1)
+					)[0]
+				: undefined;
+
+		let refundAlreadyKop = 0n;
+		let refundRequestedKop = 0n;
+		let refundIsFull = true;
+		let refundOrigAmountKop = 0n;
+
+		if (status === "REFUNDED" || status === "REVERSED") {
+			const hasPendingSaga = await hasPendingSberRefundSagaInTx(
+				tx,
+				orgId,
+				orderId,
+				lockedRefundPayment?.id,
+			);
+			if (hasPendingSaga) {
+				return reply.code(409).send({
+					error: "RefundInProgress",
+					message: "Возврат по этому заказу уже выполняется или ожидает сверки с банком.",
+				});
+			}
+
+			refundAlreadyKop = await sumSberPriorRefundsKopecksInTx(
+				tx,
+				orgId,
+				orderId,
+				lockedRefundPayment?.id,
+			);
+			refundOrigAmountKop =
+				lockedRefundPayment?.amountKopecks !== null &&
+				lockedRefundPayment?.amountKopecks !== undefined &&
+				lockedRefundPayment.amountKopecks > 0n
+					? lockedRefundPayment.amountKopecks
+					: existingTx?.amountKopecks !== undefined && existingTx.amountKopecks > 0n
+						? existingTx.amountKopecks
+						: BigInt(input.amountKopecks);
+			const remainingRefundKop =
+				refundOrigAmountKop > refundAlreadyKop
+					? refundOrigAmountKop - refundAlreadyKop
+					: 0n;
+
+			if (lockedRefundPayment && lockedRefundPayment.status === "paid") {
+				if (remainingRefundKop <= 0n) {
+					return reply.code(200).send({
+						success: true,
+						processed: false,
+						reason: "already_refunded",
+						status,
+						orderId,
+					});
+				}
+				if (input.amountKopecks > 0 && BigInt(input.amountKopecks) > remainingRefundKop) {
+					return reply.code(409).send({
+						error: "RefundAmountExceedsRemaining",
+						message: `Сумма возврата (${input.amountKopecks} коп.) превышает доступный остаток (${remainingRefundKop.toString()} коп.).`,
+					});
+				}
+				refundRequestedKop =
+					input.amountKopecks > 0 ? BigInt(input.amountKopecks) : remainingRefundKop;
+			} else {
+				refundRequestedKop =
+					input.amountKopecks > 0 ? BigInt(input.amountKopecks) : remainingRefundKop;
+			}
+
+			const hasTargetRecord = Boolean(existingTx || lockedRefundPayment);
+			refundIsFull =
+				hasTargetRecord &&
+				(status === "REVERSED" ||
+					(refundOrigAmountKop > 0n &&
+						refundAlreadyKop + refundRequestedKop >= refundOrigAmountKop));
+		}
+
 		if (existingTx) {
-			await tx
-				.update(sberbankTransactions)
-				.set({
-					status,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(sberbankTransactions.id, existingTx.id),
-						eq(sberbankTransactions.organizationId, orgId),
-					),
-				);
+			if (status === "SETTLED" || refundIsFull) {
+				await tx
+					.update(sberbankTransactions)
+					.set({
+						status,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(sberbankTransactions.id, existingTx.id),
+							eq(sberbankTransactions.organizationId, orgId),
+						),
+					);
+			}
 		} else {
 			await tx
 				.insert(sberbankTransactions)
@@ -723,7 +936,7 @@ export const sberPosTransactionHandler = async (
 					invoiceId: input.invoiceId || null,
 					orderId,
 					amountKopecks: BigInt(input.amountKopecks),
-					status,
+					status: status === "SETTLED" || refundIsFull ? status : "SETTLED",
 				})
 				.onConflictDoNothing({
 					target: [sberbankTransactions.organizationId, sberbankTransactions.orderId],
@@ -862,68 +1075,127 @@ export const sberPosTransactionHandler = async (
 				}
 			}
 		} else if (status === "REFUNDED" || status === "REVERSED") {
-			const [lockedPayment] = await tx
-				.select()
-				.from(payments)
-				.where(
-					and(
-						eq(payments.organizationId, orgId),
-						or(
-							eq(payments.clientMutationId, `sberpos:${orderId}`),
-							eq(payments.clientMutationId, `sberbank:${orderId}`),
-						),
-					),
+			const lockedPayment = lockedRefundPayment;
+			const effectiveInvoiceId = input.invoiceId || existingTx?.invoiceId || null;
+			const effectiveVisitId = input.visitId || existingTx?.visitId || null;
+			const rawRefundKeyHeader =
+				typeof request.headers["idempotency-key"] === "string"
+					? request.headers["idempotency-key"].trim()
+					: typeof request.headers["x-idempotency-key"] === "string"
+						? request.headers["x-idempotency-key"].trim()
+						: "";
+			const refundKeyHash = crypto
+				.createHash("sha256")
+				.update(
+					rawRefundKeyHeader ||
+						`${orderId}:${rrn}:${authCode}:${refundRequestedKop.toString()}:${refundAlreadyKop.toString()}`,
+					"utf8",
 				)
-				.orderBy(asc(payments.id))
-				.for("update")
-				.limit(1);
+				.digest("hex")
+				.slice(0, 24);
+			const partialRefundMutationId = `sberpos:${orderId}:refund:${refundKeyHash}`;
 
 			if (lockedPayment) {
-				await tx
-					.update(payments)
-					.set({
-						status: "refunded",
-						fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(payments.organizationId, orgId),
-							eq(payments.id, lockedPayment.id),
-						),
-					);
+				if (lockedPayment.status === "paid" && refundRequestedKop > 0n) {
+					const refundKopecks = Number(refundRequestedKop);
+					const isInPlaceFullRefund = refundIsFull && refundAlreadyKop === 0n;
+					let refundLedgerPaymentId = lockedPayment.id;
+					const returnReceiptMutationId = isInPlaceFullRefund
+						? `sberpos:${orderId}:return`
+						: `${partialRefundMutationId}:return`;
+					let insertedNewCounterRow = true;
 
-				if (lockedPayment.status === "paid") {
-					const refundKopecks =
-						lockedPayment.amountKopecks !== null && lockedPayment.amountKopecks > 0n
-							? Number(lockedPayment.amountKopecks)
-							: input.amountKopecks > 0
-								? input.amountKopecks
-								: Number(existingTx?.amountKopecks ?? 0);
-					if (refundKopecks > 0) {
+					if (isInPlaceFullRefund) {
+						await tx
+							.update(payments)
+							.set({
+								status: "refunded",
+								fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+								updatedAt: new Date(),
+							})
+							.where(
+								and(
+									eq(payments.organizationId, orgId),
+									eq(payments.id, lockedPayment.id),
+								),
+							);
+					} else {
+						const [counterRow] = await tx
+							.insert(payments)
+							.values({
+								organizationId: orgId,
+								patientId,
+								visitId: effectiveVisitId,
+								documentId: existingTx?.documentId || null,
+								parentPaymentId: lockedPayment.id,
+								invoiceId:
+									effectiveInvoiceId && isValidUuid(effectiveInvoiceId)
+										? effectiveInvoiceId
+										: null,
+								method: "card",
+								status: "refunded",
+								amountKopecks: -refundRequestedKop,
+								paidAt: new Date(),
+								clientMutationId: partialRefundMutationId,
+								fiscalReceipt: {
+									operationType: "income_return",
+									provider: "sber_pos",
+									rrn,
+								},
+								note: `${refundIsFull ? "Окончательный" : "Частичный"} возврат POS терминала ${orderId} (RRN ${rrn})`,
+							})
+							.onConflictDoNothing({
+								target: [payments.organizationId, payments.clientMutationId],
+							})
+							.returning({ id: payments.id });
+						if (counterRow) {
+							refundLedgerPaymentId = counterRow.id;
+						} else {
+							insertedNewCounterRow = false;
+						}
+						if (refundIsFull) {
+							await tx
+								.update(payments)
+								.set({
+									status: "refunded",
+									fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+									updatedAt: new Date(),
+								})
+								.where(
+									and(
+										eq(payments.organizationId, orgId),
+										eq(payments.id, lockedPayment.id),
+									),
+								);
+						}
+					}
+
+					if (insertedNewCounterRow) {
 						await applyAcquiringCashboxLedgerInTx(tx, {
 							organizationId: orgId,
 							direction: "refund",
 							amountKopecks: refundKopecks,
 							paymentMethod: "card",
 							patientId,
-							paymentId: lockedPayment.id,
-							invoiceId: input.invoiceId || existingTx?.invoiceId || null,
-							reasonText: `Возврат POS терминала ${orderId}`,
-							sourceTag: `sberpos:${orderId}:refund`,
+							paymentId: refundLedgerPaymentId,
+							invoiceId: effectiveInvoiceId,
+							reasonText: `${refundIsFull ? "Возврат" : "Частичный возврат"} POS терминала ${orderId}`,
+							sourceTag: isInPlaceFullRefund
+								? `sberpos:${orderId}:refund`
+								: partialRefundMutationId,
 						});
 
 						const refundFiscalMeta = await resolveSberFiscalMetaInTx(tx, orgId, {
 							patientId,
-							visitId: input.visitId || existingTx?.visitId || null,
+							visitId: effectiveVisitId,
 							operatorUserId: txCtx?.userId ?? null,
 						});
 						const returnFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 							patientId,
-							visitId: input.visitId || existingTx?.visitId || undefined,
+							visitId: effectiveVisitId || undefined,
 							documentId: existingTx?.documentId || undefined,
-							invoiceId: input.invoiceId || existingTx?.invoiceId || undefined,
-							clientMutationId: `sberpos:${orderId}:return`,
+							invoiceId: effectiveInvoiceId || undefined,
+							clientMutationId: returnReceiptMutationId,
 							customerContact: refundFiscalMeta.customerContact,
 							cashierFullName: refundFiscalMeta.cashierFullName,
 							operationType: "income_return",
@@ -932,7 +1204,7 @@ export const sberPosTransactionHandler = async (
 							totalKopecks: refundKopecks,
 							items: [
 								{
-									name: `Возврат POS терминала ${orderId}`,
+									name: `${refundIsFull ? "Возврат" : "Частичный возврат"} POS терминала ${orderId}`,
 									priceKopecks: refundKopecks,
 									quantity: 1,
 									amountKopecks: refundKopecks,
@@ -947,16 +1219,16 @@ export const sberPosTransactionHandler = async (
 							.insert(fiscalReceiptQueue)
 							.values({
 								organizationId: orgId,
-								paymentId: lockedPayment.id,
-								visitId: input.visitId || existingTx?.visitId || null,
-								clientMutationId: `sberpos:${orderId}:return`,
+								paymentId: refundLedgerPaymentId,
+								visitId: effectiveVisitId,
+								clientMutationId: returnReceiptMutationId,
 								receiptType: "income_return",
 								status: "pending_print",
 								payloadJson: {
 									...returnFfdPayload,
-									clientMutationId: `sberpos:${orderId}:return`,
+									clientMutationId: returnReceiptMutationId,
 									orderId,
-									invoiceId: input.invoiceId || existingTx?.invoiceId || null,
+									invoiceId: effectiveInvoiceId,
 								},
 								retryCount: 0,
 							})
@@ -968,39 +1240,37 @@ export const sberPosTransactionHandler = async (
 							orgId,
 							{
 								entityType: "payment",
-								entityId: lockedPayment.id,
+								entityId: refundLedgerPaymentId,
 								action: status === "REFUNDED" ? "sber_pos_refunded" : "sber_pos_reversed",
-								reason: `${status === "REFUNDED" ? "Возврат" : "Отмена"} через терминал Сбербанк (${orderId}, RRN ${rrn}, ${refundKopecks} коп.)`,
+								reason: `${status === "REFUNDED" ? (refundIsFull ? "Возврат" : "Частичный возврат") : "Отмена"} через терминал Сбербанк (${orderId}, RRN ${rrn}, ${refundKopecks} коп.)`,
 								actorUserId,
 							},
 							tx,
 						);
 					}
+				} else if (refundIsFull) {
+					await tx
+						.update(payments)
+						.set({
+							status: "refunded",
+							fiscalReceipt: sql`jsonb_set(coalesce(${payments.fiscalReceipt}, '{}'::jsonb), '{refundedInPlace}', 'true'::jsonb)`,
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(payments.organizationId, orgId),
+								eq(payments.id, lockedPayment.id),
+							),
+						);
 				}
 			}
 
-			const effectiveInvoiceId = input.invoiceId || existingTx?.invoiceId || null;
-			const effectiveVisitId = input.visitId || existingTx?.visitId || null;
 			await reconcileAcquiringRefundInDb(tx, orgId, {
 				invoiceId: effectiveInvoiceId,
 				visitId: effectiveVisitId,
 			});
 
-			const origTxAmountKop = existingTx?.amountKopecks ?? 0n;
-			const origPayAmountKop = lockedPayment?.amountKopecks ?? 0n;
-			const referenceAmountKop = origPayAmountKop > 0n ? origPayAmountKop : origTxAmountKop;
-			const resolvedRefundKop =
-				origPayAmountKop > 0n
-					? origPayAmountKop
-					: input.amountKopecks > 0
-						? BigInt(input.amountKopecks)
-						: origTxAmountKop;
-			const hasTargetRecord = Boolean(existingTx || lockedPayment);
-			const isFullPosRefund =
-				hasTargetRecord &&
-				(status === "REVERSED" ||
-					(referenceAmountKop > 0n && resolvedRefundKop >= referenceAmountKop));
-			if (isFullPosRefund) {
+			if (refundIsFull) {
 				const resolvedOrderIds = [orderId];
 				if (existingTx?.orderId) resolvedOrderIds.push(existingTx.orderId);
 				if (existingTx?.id) resolvedOrderIds.push(existingTx.id);

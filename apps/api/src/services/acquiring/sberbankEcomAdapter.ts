@@ -96,6 +96,7 @@ export interface SberbankEcomAdapterConfig {
 	readonly gatewayMode?: SberbankGatewayMode | undefined;
 	readonly isTestMode?: boolean | undefined;
 	readonly baseUrl?: string | undefined;
+	readonly organizationId?: string | undefined;
 	readonly circuitKey?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }
@@ -736,10 +737,18 @@ export class SberbankEcomAdapter implements AcquiringProviderAdapter {
 		assertPositiveKopecksBigInt(input.refundKopecks, "refundKopecks");
 		const amountKopNum = safeBigIntToNumber(input.refundKopecks, "amount");
 		const transmitReceipt = isAcquirerFiscalizing(input.fiscalizationOwner);
+		// Sberbank/RBS refund.do enforces externalRefundId maxLength: 32 for idempotency on retries.
+		const externalRefundId = crypto
+			.createHash("sha256")
+			.update(input.idempotencyKeyUuidV7.trim(), "utf8")
+			.digest("hex")
+			.slice(0, 32);
 
 		const refundParams: Record<string, string> = {
 			orderId: input.providerPaymentId,
 			amount: String(amountKopNum),
+			externalRefundId,
+			jsonParams: JSON.stringify({ externalRefundId }),
 		};
 		if (transmitReceipt && input.refundItems.length > 0) {
 			refundParams.orderBundle = JSON.stringify(
@@ -896,11 +905,12 @@ export class SberbankEcomAdapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
 			const res = await ssrfSafeSberbankFetch(
-				"acquiring:probe:sberbank",
+				this.config.circuitKey?.trim() || `acquiring:probe:${orgScope}:sberbank`,
 				`${this.baseUrl}/getOrderStatusExtended.do`,
 				{
 					method: "POST",

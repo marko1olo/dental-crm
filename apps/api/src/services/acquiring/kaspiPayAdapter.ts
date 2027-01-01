@@ -75,6 +75,7 @@ export interface KaspiPayAdapterConfig {
 	readonly apiKey: string;
 	readonly merchantId: string;
 	readonly webhookSecret: string;
+	readonly organizationId?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }
@@ -514,10 +515,11 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
-			await this.requestKaspi("probe", "GET", "/health");
+			await this.requestKaspi(`probe:${orgScope}`, "GET", "/health");
 			return {
 				ok: true,
 				latencyMs: Math.max(0, Date.now() - startedAt),

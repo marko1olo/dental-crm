@@ -51,6 +51,7 @@ import {
 	applySettingsBatchUpdate,
 	resolveOrgCurrencyMirrorDigits,
 } from "../../services/settings/clinicSettingsEngine.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -111,6 +112,16 @@ describe("MAX tester endpoint, DDL 0358 3-digit currencies, sberbankUtils fail-c
 				id: ORG_SBER_ID,
 				name: "Клиника Сбер Адаптер",
 				clinicMode: "small_clinic",
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_SBER_ID,
+				scopeType: "org",
+				scopeId: ORG_SBER_ID,
+				secretKey: "acquiring.sberbank.token",
+				providerGroup: "acquiring",
+				plaintextValue: "synthetic-ecom-token",
+				changeSource: "api",
+				tx,
 			});
 			await tx.insert(users).values({
 				id: USER_SBER_ID,
@@ -579,8 +590,9 @@ describe("MAX tester endpoint, DDL 0358 3-digit currencies, sberbankUtils fail-c
 		process.env.SBERBANK_API_BASE_URL = `http://127.0.0.1:${port}`;
 
 		try {
-			// Verify adapter loads cleanly with allowTestLoopback via settings/env (no webhook secret needed for outbound)
+			// Verify adapter loads cleanly with Vault token + explicit env opt-in for SBERBANK_API_BASE_URL loopback
 			const directAdapter = await loadSberbankEcomAdapterForOrganization(ORG_SBER_ID, {
+				allowEnvFallback: true,
 				transport: { allowTestLoopback: true },
 			});
 			const directStatus = await directAdapter.checkPaymentStatus({

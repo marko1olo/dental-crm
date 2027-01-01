@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { kopecksToRubles } from "@dental/shared";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
@@ -8,13 +8,20 @@ import {
 	fiscalReceiptQueue,
 	generatedDocuments,
 	organizations,
+	patientInvoices,
 	payments,
+	paymentExecutionSagas,
 	sberbankTransactions,
 	users,
 	visits,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { PENDING_REFUND_SAGA_STATES } from "../../../services/acquiring/acquiringGatewayService.js";
 import { resolveDuplicatePaymentAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
+import {
+	AccountingPeriodClosedError,
+	assertAccountingPeriodOpen,
+} from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { applyAcquiringCashboxLedgerInTx } from "../../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
@@ -34,6 +41,178 @@ import type { SberPosTransactionStatus } from "./types.js";
 
 export { reconcileInvoiceBalanceInDb };
 
+export async function ensureSberAccountingPeriodOpenInTx(
+	tx: TenantDb,
+	orgId: string,
+	operationDate: Date,
+): Promise<
+	| { readonly ok: true }
+	| {
+			readonly ok: false;
+			readonly statusCode: 409;
+			readonly body: { readonly error: "AccountingPeriodClosed"; readonly message: string };
+	  }
+> {
+	try {
+		await assertAccountingPeriodOpen(tx, orgId, operationDate);
+		return { ok: true };
+	} catch (err: unknown) {
+		if (err instanceof AccountingPeriodClosedError) {
+			return {
+				ok: false,
+				statusCode: 409,
+				body: {
+					error: "AccountingPeriodClosed",
+					message: err.message,
+				},
+			};
+		}
+		throw err;
+	}
+}
+
+export async function hasPendingSberRefundSagaInTx(
+	tx: TenantDb,
+	orgId: string,
+	orderId: string,
+	origPaymentId: string | null | undefined,
+): Promise<boolean> {
+	const pendingStates = Array.from(PENDING_REFUND_SAGA_STATES);
+	const predicates = [
+		eq(paymentExecutionSagas.providerOrderId, orderId),
+		sql`${paymentExecutionSagas.clientMutationId} LIKE ${`sberpos:${orderId}:refund%`}`,
+		sql`${paymentExecutionSagas.clientMutationId} LIKE ${`acquiring:sberbank:${orderId}:refund:%`}`,
+	];
+	if (origPaymentId) {
+		predicates.push(eq(paymentExecutionSagas.paymentId, origPaymentId));
+	}
+	const [row] = await tx
+		.select({ id: paymentExecutionSagas.id })
+		.from(paymentExecutionSagas)
+		.where(
+			and(
+				eq(paymentExecutionSagas.organizationId, orgId),
+				eq(paymentExecutionSagas.operationKind, "refund"),
+				inArray(paymentExecutionSagas.state, pendingStates),
+				or(...predicates),
+			),
+		)
+		.limit(1);
+	return Boolean(row);
+}
+
+export async function sumSberPriorRefundsKopecksInTx(
+	tx: TenantDb,
+	orgId: string,
+	orderId: string,
+	origPaymentId: string | null | undefined,
+): Promise<bigint> {
+	const matchPredicates = [
+		sql`${payments.clientMutationId} LIKE ${`sberpos:${orderId}:refund%`}`,
+		sql`${payments.clientMutationId} LIKE ${`sberbank:${orderId}:refund%`}`,
+		sql`${payments.clientMutationId} LIKE ${`acquiring:sberbank:${orderId}:refund:%`}`,
+	];
+	if (origPaymentId) {
+		matchPredicates.unshift(eq(payments.parentPaymentId, origPaymentId));
+	}
+	const rows = await tx
+		.select({
+			amountKopecks: payments.amountKopecks,
+			status: payments.status,
+		})
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, orgId),
+				sql`${payments.amountKopecks} < 0`,
+				or(...matchPredicates),
+			),
+		)
+		.limit(500);
+	let totalRefundedKop = 0n;
+	for (const row of rows) {
+		const statusLower = (row.status ?? "").trim().toLowerCase();
+		if (statusLower !== "refunded" && statusLower !== "paid") continue;
+		if (row.amountKopecks !== null && row.amountKopecks < 0n) {
+			totalRefundedKop += -row.amountKopecks;
+		}
+	}
+	return totalRefundedKop;
+}
+
+export async function validateSberInvoiceInTx(
+	tx: TenantDb,
+	orgId: string,
+	invoiceId: string | null | undefined,
+	patientId: string,
+	options: { readonly requireOpenForSale: boolean; readonly allowAlreadyPaid?: boolean | undefined },
+): Promise<
+	| { readonly ok: true }
+	| {
+			readonly ok: false;
+			readonly statusCode: 404 | 409;
+			readonly body: { readonly error: string; readonly message: string };
+	  }
+> {
+	const trimmed = invoiceId?.trim();
+	if (!trimmed || !isValidUuid(trimmed)) {
+		return { ok: true };
+	}
+	const [invoice] = await tx
+		.select({
+			id: patientInvoices.id,
+			patientId: patientInvoices.patientId,
+			status: patientInvoices.status,
+		})
+		.from(patientInvoices)
+		.where(
+			and(
+				eq(patientInvoices.organizationId, orgId),
+				eq(patientInvoices.id, trimmed),
+			),
+		)
+		.limit(1);
+	if (!invoice) {
+		return {
+			ok: false,
+			statusCode: 404,
+			body: {
+				error: "InvoiceNotFound",
+				message: `Счёт с ID '${trimmed}' не найден в клинике.`,
+			},
+		};
+	}
+	if (invoice.patientId !== patientId) {
+		return {
+			ok: false,
+			statusCode: 409,
+			body: {
+				error: "InvoicePatientMismatch",
+				message: "Указанный счёт принадлежит другому пациенту.",
+			},
+		};
+	}
+	if (options.requireOpenForSale) {
+		const st = (invoice.status ?? "").trim().toLowerCase();
+		const blocked =
+			st === "voided" ||
+			st === "cancelled" ||
+			st === "refunded" ||
+			(st === "paid" && !options.allowAlreadyPaid);
+		if (blocked) {
+			return {
+				ok: false,
+				statusCode: 409,
+				body: {
+					error: "InvoiceNotPayable",
+					message: `Счёт находится в статусе '${invoice.status}' и не может быть оплачен.`,
+				},
+			};
+		}
+	}
+	return { ok: true };
+}
+
 export async function resolveSberFiscalMetaInTx(
 	tx: TenantDb,
 	orgId: string,
@@ -48,7 +227,7 @@ export async function resolveSberFiscalMetaInTx(
 	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId, null);
 	const patientContact = await resolvePatientFiscalContactInTx(tx, orgId, params.patientId);
 	const [orgRow] = await tx
-		.select({ email: organizations.email, signatoryName: organizations.signatoryName })
+		.select({ signatoryName: organizations.signatoryName })
 		.from(organizations)
 		.where(eq(organizations.id, orgId))
 		.limit(1);
@@ -63,8 +242,8 @@ export async function resolveSberFiscalMetaInTx(
 		operatorName = userRow?.fullName?.trim() ?? "";
 	}
 
-	const customerContact =
-		params.payloadContact?.trim() || patientContact || orgRow?.email?.trim() || "";
+	// Never leak the clinic's own email into FFD tag 1008 (buyer contact).
+	const customerContact = params.payloadContact?.trim() || patientContact || "";
 	const cashierFullName =
 		params.payloadCashier?.trim() || operatorName || orgRow?.signatoryName?.trim() || "";
 
@@ -205,6 +384,68 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 				};
 			}
 
+			const periodCheck = await ensureSberAccountingPeriodOpenInTx(
+				tx,
+				lockedTx.organizationId,
+				new Date(),
+			);
+			if (!periodCheck.ok) {
+				return { statusCode: periodCheck.statusCode, body: periodCheck.body };
+			}
+
+			const hasPendingSaga = await hasPendingSberRefundSagaInTx(
+				tx,
+				lockedTx.organizationId,
+				lockedTx.orderId,
+				lockedPayment?.id,
+			);
+			if (hasPendingSaga) {
+				return {
+					statusCode: 409,
+					body: {
+						error: "RefundInProgress",
+						message: "Возврат по этому заказу уже выполняется или ожидает сверки с банком.",
+					},
+				};
+			}
+
+			const alreadyRefundedKop = await sumSberPriorRefundsKopecksInTx(
+				tx,
+				lockedTx.organizationId,
+				lockedTx.orderId,
+				lockedPayment?.id,
+			);
+			const origAmountKop =
+				lockedPayment?.amountKopecks !== null &&
+				lockedPayment?.amountKopecks !== undefined &&
+				lockedPayment.amountKopecks > 0n
+					? lockedPayment.amountKopecks
+					: lockedTx.amountKopecks;
+			const remainingRefundKop =
+				origAmountKop > alreadyRefundedKop ? origAmountKop - alreadyRefundedKop : 0n;
+
+			if (remainingRefundKop <= 0n) {
+				await tx
+					.update(sberbankTransactions)
+					.set({ status: rawStatus === "REFUNDED" ? "REFUNDED" : "REVERSED", updatedAt: new Date() })
+					.where(
+						and(
+							eq(sberbankTransactions.id, lockedTx.id),
+							eq(sberbankTransactions.organizationId, lockedTx.organizationId),
+						),
+					);
+				return {
+					statusCode: 200,
+					body: {
+						success: true,
+						processed: false,
+						reason: "already_refunded",
+						status: rawStatus === "REFUNDED" ? "REFUNDED" : "REVERSED",
+						orderId: lockedTx.orderId,
+					},
+				};
+			}
+
 			const nextStatus: SberPosTransactionStatus =
 				rawStatus === "REFUNDED" ? "REFUNDED" : "REVERSED";
 
@@ -220,7 +461,50 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 
 			if (nextStatus === "REFUNDED" || nextStatus === "REVERSED") {
 				const refundTargetPayment = lockedPayment;
+				const refundKopecks = requireSafeKopecksNumber(
+					remainingRefundKop,
+					"sberWebhook.remainingRefundKopecks",
+				);
+				let refundLedgerPaymentId = refundTargetPayment?.id ?? null;
+				const returnReceiptMutationId =
+					alreadyRefundedKop > 0n
+						? `${clientMutationId}:return:final`
+						: `${clientMutationId}:return`;
+
 				if (refundTargetPayment) {
+					if (alreadyRefundedKop > 0n && refundTargetPayment.status === "paid") {
+						const [counterRow] = await tx
+							.insert(payments)
+							.values({
+								organizationId: lockedTx.organizationId,
+								patientId: lockedTx.patientId,
+								visitId: lockedTx.visitId || null,
+								documentId: lockedTx.documentId || null,
+								parentPaymentId: refundTargetPayment.id,
+								invoiceId:
+									lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
+										? lockedTx.invoiceId
+										: null,
+								method: "card",
+								status: "refunded",
+								amountKopecks: -remainingRefundKop,
+								paidAt: new Date(),
+								clientMutationId: `${clientMutationId}:refund:webhook`,
+								fiscalReceipt: {
+									operationType: "income_return",
+									provider: "sber_pos",
+								},
+								note: `Окончательный возврат Sberbank POS (${lockedTx.orderId}) с учётом прошлых частичных возвратов`,
+							})
+							.onConflictDoNothing({
+								target: [payments.organizationId, payments.clientMutationId],
+							})
+							.returning({ id: payments.id });
+						if (counterRow) {
+							refundLedgerPaymentId = counterRow.id;
+						}
+					}
+
 					const existingFiscalReceipt =
 						refundTargetPayment.fiscalReceipt &&
 						typeof refundTargetPayment.fiscalReceipt === "object"
@@ -261,21 +545,19 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 				});
 
 				if (refundTargetPayment && refundTargetPayment.status === "paid") {
-					const refundKopecks =
-						refundTargetPayment.amountKopecks !== null && refundTargetPayment.amountKopecks > 0n
-							? Number(refundTargetPayment.amountKopecks)
-							: Number(lockedTx.amountKopecks);
-
 					await applyAcquiringCashboxLedgerInTx(tx, {
 						organizationId: lockedTx.organizationId,
 						direction: "refund",
 						amountKopecks: refundKopecks,
 						paymentMethod: "card",
 						patientId: lockedTx.patientId,
-						paymentId: refundTargetPayment.id,
+						paymentId: refundLedgerPaymentId ?? refundTargetPayment.id,
 						invoiceId: lockedTx.invoiceId,
 						reasonText: `Возврат оплаты Sberbank POS (${lockedTx.orderId})`,
-						sourceTag: clientMutationId,
+						sourceTag:
+							alreadyRefundedKop > 0n
+								? `${clientMutationId}:refund:webhook`
+								: clientMutationId,
 					});
 
 					const fiscalMeta = await resolveSberFiscalMetaInTx(tx, lockedTx.organizationId, {
@@ -289,7 +571,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 						visitId: lockedTx.visitId || undefined,
 						documentId: lockedTx.documentId || undefined,
 						invoiceId: lockedTx.invoiceId || undefined,
-						clientMutationId: `${clientMutationId}:return`,
+						clientMutationId: returnReceiptMutationId,
 						customerContact: fiscalMeta.customerContact,
 						cashierFullName: fiscalMeta.cashierFullName,
 						operationType: "income_return",
@@ -313,14 +595,14 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 						.insert(fiscalReceiptQueue)
 						.values({
 							organizationId: lockedTx.organizationId,
-							paymentId: refundTargetPayment.id,
+							paymentId: refundLedgerPaymentId ?? refundTargetPayment.id,
 							visitId: lockedTx.visitId || null,
-							clientMutationId: `${clientMutationId}:return`,
+							clientMutationId: returnReceiptMutationId,
 							receiptType: "income_return",
 							status: "pending_print",
 							payloadJson: {
 								...refundFfdPayload,
-								clientMutationId: `${clientMutationId}:return`,
+								clientMutationId: returnReceiptMutationId,
 								orderId: lockedTx.orderId,
 								invoiceId: lockedTx.invoiceId,
 							},
@@ -440,6 +722,28 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 				};
 			}
 
+			const periodCheck = await ensureSberAccountingPeriodOpenInTx(
+				tx,
+				lockedTx.organizationId,
+				new Date(),
+			);
+			if (!periodCheck.ok) {
+				return { statusCode: periodCheck.statusCode, body: periodCheck.body };
+			}
+
+			const resolvedInvoiceId =
+				lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId) ? lockedTx.invoiceId : null;
+			const invoiceCheck = await validateSberInvoiceInTx(
+				tx,
+				lockedTx.organizationId,
+				resolvedInvoiceId,
+				lockedTx.patientId,
+				{ requireOpenForSale: true, allowAlreadyPaid: true },
+			);
+			if (!invoiceCheck.ok) {
+				return { statusCode: invoiceCheck.statusCode, body: invoiceCheck.body };
+			}
+
 			await tx
 				.update(sberbankTransactions)
 				.set({ status: "SETTLED", updatedAt: new Date() })
@@ -449,9 +753,6 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 						eq(sberbankTransactions.organizationId, lockedTx.organizationId),
 					),
 				);
-
-			const resolvedInvoiceId =
-				lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId) ? lockedTx.invoiceId : null;
 
 			// Insert ledger payment with explicit amountKopecks
 			const [newPayment] = await tx

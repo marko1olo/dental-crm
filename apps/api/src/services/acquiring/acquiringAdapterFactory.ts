@@ -178,6 +178,7 @@ async function resolveSberbankConfigInTx(
 	settingsMap: ReadonlyMap<string, unknown>,
 	options: {
 		readonly requireWebhookSecret: boolean;
+		readonly allowEnvFallback?: boolean | undefined;
 		readonly transport?: AcquiringHttpTransportOptions | undefined;
 	},
 ): Promise<{
@@ -191,28 +192,35 @@ async function resolveSberbankConfigInTx(
 	readonly gatewayMode?: SberbankGatewayMode | undefined;
 	readonly isTestMode?: boolean | undefined;
 	readonly baseUrl?: string | undefined;
+	readonly organizationId: string;
+	readonly circuitKey: string;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }> {
+	const readEnv = (key: string): string | undefined => {
+		if (!options.allowEnvFallback) return undefined;
+		const val = process.env[key]?.trim();
+		return val && val.length > 0 ? val : undefined;
+	};
 	const token =
 		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.token")) ??
-		process.env.SBERBANK_TERMINAL_TOKEN?.trim();
+		readEnv("SBERBANK_TERMINAL_TOKEN");
 	const userName =
 		readSettingStr(settingsMap, "finance.acquiring.sberbank.username") ??
 		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.user")) ??
-		process.env.SBERBANK_TERMINAL_USER?.trim();
+		readEnv("SBERBANK_TERMINAL_USER");
 	const password =
 		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.password")) ??
-		process.env.SBERBANK_TERMINAL_PASSWORD?.trim();
+		readEnv("SBERBANK_TERMINAL_PASSWORD");
 	const bearerToken =
 		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.bearer_token")) ??
-		process.env.SBERBANK_BEARER_TOKEN?.trim();
+		readEnv("SBERBANK_BEARER_TOKEN");
 	const ibmClientId =
 		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.ibm_client_id")) ??
-		process.env.SBERBANK_IBM_CLIENT_ID?.trim();
+		readEnv("SBERBANK_IBM_CLIENT_ID");
 	const webhookSecret =
 		(await readOptionalSecret(tx, organizationId, "sberbank", "acquiring.sberbank.webhook_secret")) ??
 		(await readOptionalSecret(tx, organizationId, "sberbank", "finance.acquiring.sber_webhook_secret")) ??
-		process.env.SBERBANK_WEBHOOK_SECRET?.trim() ??
+		readEnv("SBERBANK_WEBHOOK_SECRET") ??
 		"";
 	const rawGatewayMode = readSettingStr(
 		settingsMap,
@@ -238,12 +246,12 @@ async function resolveSberbankConfigInTx(
 			? isTestModeSetting
 			: isTestModeVault !== undefined
 				? isTestModeVault.toLowerCase() === "true" || isTestModeVault === "1"
-				: process.env.SBERBANK_IS_TEST_MODE === "true"
+				: readEnv("SBERBANK_IS_TEST_MODE") === "true"
 					? true
 					: undefined;
 	const baseUrl =
 		readSettingStr(settingsMap, "finance.acquiring.sberbank.base_url") ??
-		process.env.SBERBANK_API_BASE_URL?.trim();
+		readEnv("SBERBANK_API_BASE_URL");
 	const hasAuth = Boolean(
 		token || (userName && password) || (bearerToken && ibmClientId),
 	);
@@ -266,6 +274,8 @@ async function resolveSberbankConfigInTx(
 		...(gatewayMode ? { gatewayMode } : {}),
 		...(isTestMode !== undefined ? { isTestMode } : {}),
 		...(baseUrl ? { baseUrl } : {}),
+		organizationId,
+		circuitKey: `acquiring:${organizationId}:sberbank`,
 		...(options.transport ? { transport: options.transport } : {}),
 	};
 }
@@ -345,7 +355,8 @@ function mergeScopedSettingsMap(
 
 /**
  * Loads `SberbankEcomAdapter` for outbound-only operations (`register.do`, `getOrderStatusExtended.do`,
- * `reverse.do`, `refund.do`) using clinic vault/settings with env fallback, without requiring a webhook secret.
+ * `reverse.do`, `refund.do`) using clinic vault/settings.
+ * Fails closed without `allowEnvFallback: true` (multi-tenant safety against cross-tenant env leakage).
  */
 export async function loadSberbankEcomAdapterForOrganizationInTx(
 	tx: TenantDb,
@@ -354,6 +365,8 @@ export async function loadSberbankEcomAdapterForOrganizationInTx(
 		readonly clinicId?: string | null | undefined;
 		readonly workstationId?: string | null | undefined;
 		readonly userId?: string | null | undefined;
+		/** Explicit opt-in for single-tenant deployments or tests; defaults to fail-closed (false). */
+		readonly allowEnvFallback?: boolean | undefined;
 		readonly transport?: AcquiringHttpTransportOptions | undefined;
 	} = {},
 ): Promise<SberbankEcomAdapter> {
@@ -389,6 +402,7 @@ export async function loadSberbankEcomAdapterForOrganizationInTx(
 	);
 	const cfg = await resolveSberbankConfigInTx(tx, organizationId, settingsMap, {
 		requireWebhookSecret: false,
+		allowEnvFallback: options.allowEnvFallback === true,
 		transport: options.transport,
 	});
 	return new SberbankEcomAdapter(cfg);
@@ -401,6 +415,8 @@ export async function loadSberbankEcomAdapterForOrganization(
 		readonly clinicId?: string | null | undefined;
 		readonly workstationId?: string | null | undefined;
 		readonly userId?: string | null | undefined;
+		/** Explicit opt-in for single-tenant deployments or tests; defaults to fail-closed (false). */
+		readonly allowEnvFallback?: boolean | undefined;
 		readonly transport?: AcquiringHttpTransportOptions | undefined;
 	} = {},
 ): Promise<SberbankEcomAdapter> {
@@ -419,6 +435,7 @@ export async function loadSberbankEcomAdapterForOrganization(
 /**
  * Loads non-secret public acquiring settings (`clinicSettingsV2`) and encrypted
  * credentials (`clinicSecretVaultService`) inside an active READ ONLY tenant TX.
+ * Fails closed without `allowEnvFallback: true` (no cross-tenant global `process.env.*` fallback).
  */
 export async function loadClinicAcquiringContextInTx(
 	tx: TenantDb,
@@ -429,9 +446,17 @@ export async function loadClinicAcquiringContextInTx(
 		readonly workstationId?: string | null | undefined;
 		readonly userId?: string | null | undefined;
 		readonly fiscalizationOwnerOverride?: FiscalizationOwner | undefined;
+		/** Explicit opt-in for single-tenant deployments or tests; defaults to fail-closed (false). */
+		readonly allowEnvFallback?: boolean | undefined;
 		readonly transport?: AcquiringHttpTransportOptions | undefined;
 	} = {},
 ): Promise<ResolvedClinicAcquiringContext> {
+	const allowEnvFallback = options.allowEnvFallback === true;
+	const readEnv = (key: string): string | undefined => {
+		if (!allowEnvFallback) return undefined;
+		const val = process.env[key]?.trim();
+		return val && val.length > 0 ? val : undefined;
+	};
 	const scopeTarget: SettingsScopeTarget = {
 		clinicId: options.clinicId?.trim() || null,
 		workstationId: options.workstationId?.trim() || null,
@@ -471,15 +496,15 @@ export async function loadClinicAcquiringContextInTx(
 		const terminalKey =
 			readSettingStr(settingsMap, "finance.acquiring.tbank.terminal_key") ??
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.tbank.terminal_key")) ??
-			process.env.TBANK_TERMINAL_KEY?.trim() ??
+			readEnv("TBANK_TERMINAL_KEY") ??
 			"";
 		const password =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.tbank.password")) ??
-			process.env.TBANK_TERMINAL_PASSWORD?.trim() ??
+			readEnv("TBANK_TERMINAL_PASSWORD") ??
 			"";
 		const baseUrl =
 			readSettingStr(settingsMap, "finance.acquiring.tbank.base_url") ??
-			process.env.TBANK_EACQ_BASE_URL?.trim();
+			readEnv("TBANK_EACQ_BASE_URL");
 		if (!terminalKey || !password) {
 			throw new AcquiringConfigError(
 				"tbank",
@@ -493,6 +518,7 @@ export async function loadClinicAcquiringContextInTx(
 				providerCode: "tbank",
 				terminalKey,
 				password,
+				organizationId,
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
 			},
@@ -503,11 +529,11 @@ export async function loadClinicAcquiringContextInTx(
 		const shopId =
 			readSettingStr(settingsMap, "finance.acquiring.yookassa.shop_id") ??
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.yookassa.shop_id")) ??
-			process.env.YOOKASSA_SHOP_ID?.trim() ??
+			readEnv("YOOKASSA_SHOP_ID") ??
 			"";
 		const secretKey =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.yookassa.secret_key")) ??
-			process.env.YOOKASSA_SECRET_KEY?.trim() ??
+			readEnv("YOOKASSA_SECRET_KEY") ??
 			"";
 		const webhookHmacSecret = await readOptionalSecret(
 			tx,
@@ -517,7 +543,7 @@ export async function loadClinicAcquiringContextInTx(
 		);
 		const baseUrl =
 			readSettingStr(settingsMap, "finance.acquiring.yookassa.base_url") ??
-			process.env.YOOKASSA_API_BASE_URL?.trim();
+			readEnv("YOOKASSA_API_BASE_URL");
 		if (!shopId || !secretKey) {
 			throw new AcquiringConfigError(
 				"yookassa",
@@ -531,6 +557,7 @@ export async function loadClinicAcquiringContextInTx(
 				providerCode: "yookassa",
 				shopId,
 				secretKey,
+				organizationId,
 				...(webhookHmacSecret ? { webhookHmacSecret } : {}),
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
@@ -541,21 +568,21 @@ export async function loadClinicAcquiringContextInTx(
 	if (providerCode === "alfa") {
 		const token =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.token")) ??
-			process.env.ALFABANK_API_TOKEN?.trim();
+			readEnv("ALFABANK_API_TOKEN");
 		const userName =
 			readSettingStr(settingsMap, "finance.acquiring.alfa.username") ??
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.username")) ??
-			process.env.ALFABANK_USERNAME?.trim();
+			readEnv("ALFABANK_USERNAME");
 		const password =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.password")) ??
-			process.env.ALFABANK_PASSWORD?.trim();
+			readEnv("ALFABANK_PASSWORD");
 		const webhookSecret =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.alfa.webhook_secret")) ??
-			process.env.ALFABANK_WEBHOOK_SECRET?.trim() ??
+			readEnv("ALFABANK_WEBHOOK_SECRET") ??
 			"";
 		const baseUrl =
 			readSettingStr(settingsMap, "finance.acquiring.alfa.base_url") ??
-			process.env.ALFABANK_API_BASE_URL?.trim();
+			readEnv("ALFABANK_API_BASE_URL");
 		if ((!token && (!userName || !password)) || !webhookSecret) {
 			throw new AcquiringConfigError(
 				"alfa",
@@ -571,6 +598,7 @@ export async function loadClinicAcquiringContextInTx(
 				...(userName ? { userName } : {}),
 				...(password ? { password } : {}),
 				webhookSecret,
+				organizationId,
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
 			},
@@ -584,6 +612,7 @@ export async function loadClinicAcquiringContextInTx(
 			settingsMap,
 			{
 				requireWebhookSecret: true,
+				allowEnvFallback,
 				transport: options.transport,
 			},
 		);
@@ -597,7 +626,7 @@ export async function loadClinicAcquiringContextInTx(
 	if (providerCode === "stripe") {
 		const secretKey =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.stripe.secret_key")) ??
-			process.env.STRIPE_SECRET_KEY?.trim() ??
+			readEnv("STRIPE_SECRET_KEY") ??
 			"";
 		const webhookSigningSecret =
 			(await readOptionalSecret(
@@ -606,11 +635,11 @@ export async function loadClinicAcquiringContextInTx(
 				providerCode,
 				"acquiring.stripe.webhook_secret",
 			)) ??
-			process.env.STRIPE_WEBHOOK_SECRET?.trim() ??
+			readEnv("STRIPE_WEBHOOK_SECRET") ??
 			"";
 		const baseUrl =
 			readSettingStr(settingsMap, "finance.acquiring.stripe.base_url") ??
-			process.env.STRIPE_API_BASE_URL?.trim();
+			readEnv("STRIPE_API_BASE_URL");
 		const rawMode = readSettingStr(settingsMap, "finance.acquiring.stripe.mode");
 		const integrationMode =
 			rawMode === "payment_intent" ? "payment_intent" : "checkout_session";
@@ -627,6 +656,7 @@ export async function loadClinicAcquiringContextInTx(
 				providerCode: "stripe",
 				secretKey,
 				webhookSigningSecret,
+				organizationId,
 				integrationMode,
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
@@ -637,12 +667,12 @@ export async function loadClinicAcquiringContextInTx(
 	if (providerCode === "kaspi") {
 		const apiKey =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.kaspi.api_key")) ??
-			process.env.KASPI_PAY_API_KEY?.trim() ??
+			readEnv("KASPI_PAY_API_KEY") ??
 			"";
 		const merchantId =
 			readSettingStr(settingsMap, "finance.acquiring.kaspi.merchant_id") ??
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.kaspi.merchant_id")) ??
-			process.env.KASPI_PAY_MERCHANT_ID?.trim() ??
+			readEnv("KASPI_PAY_MERCHANT_ID") ??
 			"";
 		const webhookSecret =
 			(await readOptionalSecret(
@@ -651,11 +681,11 @@ export async function loadClinicAcquiringContextInTx(
 				providerCode,
 				"acquiring.kaspi.webhook_secret",
 			)) ??
-			process.env.KASPI_PAY_WEBHOOK_SECRET?.trim() ??
+			readEnv("KASPI_PAY_WEBHOOK_SECRET") ??
 			"";
 		const baseUrl =
 			readSettingStr(settingsMap, "finance.acquiring.kaspi.base_url") ??
-			process.env.KASPI_PAY_BASE_URL?.trim();
+			readEnv("KASPI_PAY_BASE_URL");
 		if (!apiKey || !merchantId || !webhookSecret) {
 			throw new AcquiringConfigError(
 				"kaspi",
@@ -670,6 +700,7 @@ export async function loadClinicAcquiringContextInTx(
 				apiKey,
 				merchantId,
 				webhookSecret,
+				organizationId,
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
 			},
@@ -680,11 +711,11 @@ export async function loadClinicAcquiringContextInTx(
 		const merchantId =
 			readSettingStr(settingsMap, "finance.acquiring.payme.merchant_id") ??
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.payme.merchant_id")) ??
-			process.env.PAYME_MERCHANT_ID?.trim() ??
+			readEnv("PAYME_MERCHANT_ID") ??
 			"";
 		const secretKey =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.payme.secret_key")) ??
-			process.env.PAYME_SECRET_KEY?.trim() ??
+			readEnv("PAYME_SECRET_KEY") ??
 			"";
 		const defaultPackageCode = readSettingStr(
 			settingsMap,
@@ -692,7 +723,7 @@ export async function loadClinicAcquiringContextInTx(
 		);
 		const baseUrl =
 			readSettingStr(settingsMap, "finance.acquiring.payme.base_url") ??
-			process.env.PAYME_API_BASE_URL?.trim();
+			readEnv("PAYME_API_BASE_URL");
 		if (!merchantId || !secretKey) {
 			throw new AcquiringConfigError(
 				"payme",
@@ -706,6 +737,7 @@ export async function loadClinicAcquiringContextInTx(
 				providerCode: "payme",
 				merchantId,
 				secretKey,
+				organizationId,
 				...(defaultPackageCode ? { defaultPackageCode } : {}),
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
@@ -717,12 +749,12 @@ export async function loadClinicAcquiringContextInTx(
 		const serviceId =
 			readSettingStr(settingsMap, "finance.acquiring.click.service_id") ??
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.click.service_id")) ??
-			process.env.CLICK_SERVICE_ID?.trim() ??
+			readEnv("CLICK_SERVICE_ID") ??
 			"";
 		const merchantId =
 			readSettingStr(settingsMap, "finance.acquiring.click.merchant_id") ??
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.click.merchant_id")) ??
-			process.env.CLICK_MERCHANT_ID?.trim() ??
+			readEnv("CLICK_MERCHANT_ID") ??
 			"";
 		const merchantUserId =
 			readSettingStr(settingsMap, "finance.acquiring.click.merchant_user_id") ??
@@ -732,11 +764,11 @@ export async function loadClinicAcquiringContextInTx(
 				providerCode,
 				"acquiring.click.merchant_user_id",
 			)) ??
-			process.env.CLICK_MERCHANT_USER_ID?.trim() ??
+			readEnv("CLICK_MERCHANT_USER_ID") ??
 			"";
 		const secretKey =
 			(await readOptionalSecret(tx, organizationId, providerCode, "acquiring.click.secret_key")) ??
-			process.env.CLICK_SECRET_KEY?.trim() ??
+			readEnv("CLICK_SECRET_KEY") ??
 			"";
 		const defaultPackageCode = readSettingStr(
 			settingsMap,
@@ -744,7 +776,7 @@ export async function loadClinicAcquiringContextInTx(
 		);
 		const baseUrl =
 			readSettingStr(settingsMap, "finance.acquiring.click.base_url") ??
-			process.env.CLICK_API_BASE_URL?.trim();
+			readEnv("CLICK_API_BASE_URL");
 		if (!serviceId || !merchantId || !secretKey) {
 			throw new AcquiringConfigError(
 				"click",
@@ -760,6 +792,7 @@ export async function loadClinicAcquiringContextInTx(
 				merchantId,
 				merchantUserId,
 				secretKey,
+				organizationId,
 				...(defaultPackageCode ? { defaultPackageCode } : {}),
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
@@ -769,22 +802,22 @@ export async function loadClinicAcquiringContextInTx(
 
 	const bearerToken =
 		(await readOptionalSecret(tx, organizationId, "tochka", "acquiring.tochka.bearer_token")) ??
-		process.env.TOCHKA_API_TOKEN?.trim() ??
+		readEnv("TOCHKA_API_TOKEN") ??
 		"";
 	const customerCode =
 		readSettingStr(settingsMap, "finance.acquiring.tochka.customer_code") ??
 		(await readOptionalSecret(tx, organizationId, "tochka", "acquiring.tochka.customer_code")) ??
-		process.env.TOCHKA_CUSTOMER_CODE?.trim() ??
+		readEnv("TOCHKA_CUSTOMER_CODE") ??
 		"";
 	const merchantId =
 		readSettingStr(settingsMap, "finance.acquiring.tochka.merchant_id") ??
-		process.env.TOCHKA_MERCHANT_ID?.trim();
+		readEnv("TOCHKA_MERCHANT_ID");
 	const accountId =
 		readSettingStr(settingsMap, "finance.acquiring.tochka.account_id") ??
-		process.env.TOCHKA_ACCOUNT_ID?.trim();
+		readEnv("TOCHKA_ACCOUNT_ID");
 	const webhookSecret =
 		(await readOptionalSecret(tx, organizationId, "tochka", "acquiring.tochka.webhook_secret")) ??
-		process.env.TOCHKA_WEBHOOK_SECRET?.trim();
+		readEnv("TOCHKA_WEBHOOK_SECRET");
 	const webhookPublicKeyPem = await readOptionalSecret(
 		tx,
 		organizationId,
@@ -793,7 +826,7 @@ export async function loadClinicAcquiringContextInTx(
 	);
 	const baseUrl =
 		readSettingStr(settingsMap, "finance.acquiring.tochka.base_url") ??
-		process.env.TOCHKA_API_BASE_URL?.trim();
+		readEnv("TOCHKA_API_BASE_URL");
 
 	if (!bearerToken || !customerCode) {
 		throw new AcquiringConfigError(
@@ -809,6 +842,7 @@ export async function loadClinicAcquiringContextInTx(
 			providerCode: "tochka",
 			bearerToken,
 			customerCode,
+			organizationId,
 			...(merchantId ? { merchantId } : {}),
 			...(accountId ? { accountId } : {}),
 			...(webhookSecret ? { webhookSecret } : {}),

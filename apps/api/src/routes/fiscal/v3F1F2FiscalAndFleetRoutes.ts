@@ -696,10 +696,10 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/system/resource-governor",
 		permission: "settings.read",
-		handler: async () => {
+		handler: async ({ organizationId }) => {
 			return {
 				ok: true,
-				snapshot: globalResourceArbitrator.getSnapshot(),
+				snapshot: globalResourceArbitrator.getSnapshot(Date.now(), organizationId),
 			};
 		},
 	});
@@ -710,12 +710,14 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 		permission: "settings.write",
 		idempotency: "optional_header",
 		bodySchema: resourceLeaseRequestSchema,
-		handler: async ({ body }) => {
-			const decision = globalResourceArbitrator.acquireLease(body);
+		handler: async ({ organizationId, body }) => {
+			const decision = globalResourceArbitrator.acquireLease(body, {
+				organizationId,
+			});
 			return {
 				ok: decision.granted,
 				decision,
-				snapshot: globalResourceArbitrator.getSnapshot(),
+				snapshot: globalResourceArbitrator.getSnapshot(Date.now(), organizationId),
 			};
 		},
 	});
@@ -726,12 +728,12 @@ export function registerV3F1F2FiscalAndFleetRoutes(app: FastifyInstance): void {
 		permission: "settings.write",
 		idempotency: "optional_header",
 		bodySchema: resourceLeaseReleaseSchema,
-		handler: async ({ body }) => {
-			const released = globalResourceArbitrator.releaseLease(body.leaseId);
+		handler: async ({ organizationId, body }) => {
+			const released = globalResourceArbitrator.releaseLease(body.leaseId, organizationId);
 			return {
 				ok: true,
 				released,
-				snapshot: globalResourceArbitrator.getSnapshot(),
+				snapshot: globalResourceArbitrator.getSnapshot(Date.now(), organizationId),
 			};
 		},
 	});

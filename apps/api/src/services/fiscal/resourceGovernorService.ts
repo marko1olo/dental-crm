@@ -17,6 +17,7 @@ const logger = createApiLogger("resourceGovernorService");
 
 interface ActiveLeaseRecord {
 	readonly leaseId: string;
+	readonly organizationId?: string | undefined;
 	readonly workload: ResourceWorkloadKind;
 	readonly holderId: string;
 	readonly priority: ResourcePriorityLevel;
@@ -65,11 +66,13 @@ export class ResourceLeaseArbitrator {
 		request: ResourceLeaseRequest,
 		options?: {
 			readonly nowMs?: number | undefined;
+			readonly organizationId?: string | undefined;
 			readonly onEvict?: (() => void) | undefined;
 		},
 	): ResourceLeaseDecision {
 		const nowMs = options?.nowMs ?? Date.now();
 		this.purgeExpired(nowMs);
+		const ownerOrgId = options?.organizationId?.trim() || undefined;
 
 		const maxForWorkload = this.budget.maxWorkloadMb[request.workload];
 		if (request.requestedRamMb > maxForWorkload) {
@@ -146,6 +149,7 @@ export class ResourceLeaseArbitrator {
 			leaseId,
 			{
 				leaseId,
+				...(ownerOrgId ? { organizationId: ownerOrgId } : {}),
 				workload: request.workload,
 				holderId: request.holderId,
 				priority,
@@ -166,13 +170,24 @@ export class ResourceLeaseArbitrator {
 		};
 	}
 
-	public releaseLease(leaseId: string): boolean {
+	public releaseLease(leaseId: string, organizationId?: string): boolean {
+		if (organizationId !== undefined) {
+			const existing = this.activeLeases.get(leaseId);
+			if (!existing || existing.organizationId !== organizationId.trim()) {
+				return false;
+			}
+		}
 		return this.activeLeases.delete(leaseId);
 	}
 
-	public getSnapshot(nowMs = Date.now()) {
+	public getSnapshot(nowMs = Date.now(), organizationId?: string) {
 		this.purgeExpired(nowMs);
-		const leases = Array.from(this.activeLeases.values()).map((lease) => ({
+		const orgFilter = organizationId?.trim() || undefined;
+		const allLeases = Array.from(this.activeLeases.values());
+		const visibleLeases = orgFilter
+			? allLeases.filter((lease) => lease.organizationId === orgFilter)
+			: allLeases;
+		const leases = visibleLeases.map((lease) => ({
 			leaseId: lease.leaseId,
 			workload: lease.workload,
 			holderId: lease.holderId,
@@ -180,12 +195,15 @@ export class ResourceLeaseArbitrator {
 			grantedRamMb: lease.grantedRamMb,
 			expiresAtMs: lease.expiresAtMs,
 		}));
-		const usedRamMb = leases.reduce((acc, item) => acc + item.grantedRamMb, 0);
+		const totalUsedRamMb = allLeases.reduce((acc, item) => acc + item.grantedRamMb, 0);
+		const usedRamMb = orgFilter
+			? leases.reduce((acc, item) => acc + item.grantedRamMb, 0)
+			: totalUsedRamMb;
 		return {
 			tier: this.tier,
 			budget: this.budget,
 			usedRamMb,
-			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - usedRamMb),
+			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - totalUsedRamMb),
 			activeLeases: leases,
 		};
 	}

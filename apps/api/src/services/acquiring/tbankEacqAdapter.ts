@@ -48,6 +48,7 @@ export const TBANK_DEFAULT_BASE_URL = "https://securepay.tinkoff.ru/v2";
 export interface TbankEacqAdapterConfig {
 	readonly terminalKey: string;
 	readonly password: string;
+	readonly organizationId?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }
@@ -196,7 +197,7 @@ export function buildTbankFfd12Receipt(params: {
 		Tax: mapVatRateToTbankTax(line.vatRate),
 		PaymentMethod: mapTbankPaymentMethod(line.paymentMethod),
 		PaymentObject: mapTbankPaymentObject(line.paymentSubject),
-		MeasurementUnit: "pc",
+		MeasurementUnit: "шт",
 	}));
 
 	return {
@@ -485,24 +486,31 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 			"/Cancel",
 			cancelPayload,
 		);
-		const rawStatus = readStringProp(data, "Status") ?? "REFUNDED";
+		const rawStatus = (readStringProp(data, "Status") ?? "").trim().toUpperCase();
 		const accepted =
-			rawStatus.toUpperCase() === "REFUNDED" ||
-			rawStatus.toUpperCase() === "PARTIAL_REFUNDED" ||
-			rawStatus.toUpperCase() === "REVERSED" ||
-			rawStatus.toUpperCase() === "CANCELED" ||
-			data.Success === true;
+			data.Success !== false &&
+			(rawStatus === "REFUNDED" ||
+				rawStatus === "PARTIAL_REFUNDED" ||
+				rawStatus === "REVERSED" ||
+				rawStatus === "PARTIAL_REVERSED" ||
+				rawStatus === "CANCELED");
+		const providerRefundId =
+			readStringProp(data, "RefundId") ??
+			readStringProp(data, "refundId") ??
+			input.idempotencyKeyUuidV7;
 
 		return {
 			providerCode: "tbank",
-			providerRefundId:
-				readStringProp(data, "PaymentId") ?? input.idempotencyKeyUuidV7,
+			providerRefundId,
 			status: accepted ? "succeeded" : "rejected",
 			refundKopecks: input.refundKopecks,
 			fiscalReceiptTransmittedToProvider: transmitReceipt,
 			message: accepted
 				? "Возврат в Т-Банк Эквайринге подтверждён."
-				: readStringProp(data, "Message") ?? "Возврат отклонён шлюзом Т-Банка.",
+				: readStringProp(data, "Message") ??
+					(rawStatus
+						? `Т-Банк вернул нефинальный статус возврата: ${rawStatus}.`
+						: "Возврат отклонён шлюзом Т-Банка."),
 		};
 	}
 
@@ -613,12 +621,13 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
-			await ssrfSafeAcquiringFetch(
+			const res = await ssrfSafeAcquiringFetch(
 				"tbank",
-				"acquiring:probe:tbank",
+				`acquiring:probe:${orgScope}:tbank`,
 				`${this.baseUrl}/GetState`,
 				{
 					method: "POST",
@@ -634,6 +643,22 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 				},
 				this.config.transport,
 			);
+			const errorCode = readStringProp(res.data, "ErrorCode");
+			if (
+				res.status === 401 ||
+				res.status === 403 ||
+				res.status >= 500 ||
+				errorCode === "204" ||
+				errorCode === "401" ||
+				errorCode === "403"
+			) {
+				return {
+					ok: false,
+					latencyMs: Math.max(0, Date.now() - startedAt),
+					humanMessageRu: "Т-Банк отклонил подключение или шлюз временно недоступен",
+					errorCode: res.status >= 500 ? "ACQUIRING_HTTP_ERROR" : "ACQUIRING_AUTH_REJECTED",
+				};
+			}
 			return {
 				ok: true,
 				latencyMs: Math.max(0, Date.now() - startedAt),

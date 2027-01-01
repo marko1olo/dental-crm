@@ -48,6 +48,7 @@ import {
 } from "../../routes/portal/portalPaymentsHelpers.js";
 import { PORTAL_TOKEN_KIND } from "../../routes/portal/types.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -125,6 +126,26 @@ describe("Batch185 — portal payments 11 bugs regression & FORCE RLS (6G)", { c
 					sbpBankId: "100000000111",
 				}),
 				workspaceFeatureFlags: { taxationSystem: "usn_income" },
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_A,
+				scopeType: "org",
+				scopeId: ORG_A,
+				secretKey: "acquiring.sberbank.token",
+				providerGroup: "acquiring",
+				plaintextValue: "synthetic-sber-b185",
+				changeSource: "api",
+				tx,
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_A,
+				scopeType: "org",
+				scopeId: ORG_A,
+				secretKey: "acquiring.sberbank.is_test_mode",
+				providerGroup: "acquiring",
+				plaintextValue: "true",
+				changeSource: "api",
+				tx,
 			});
 			await tx.insert(patients).values({
 				id: PAT_A,

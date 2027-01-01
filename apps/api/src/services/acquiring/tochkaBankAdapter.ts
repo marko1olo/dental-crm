@@ -55,6 +55,7 @@ const logger = createApiLogger("tochkaBankAdapter");
 export interface TochkaBankAdapterConfig {
 	readonly bearerToken: string;
 	readonly customerCode: string;
+	readonly organizationId?: string | undefined;
 	readonly merchantId?: string | undefined;
 	readonly accountId?: string | undefined;
 	readonly webhookSecret?: string | undefined;
@@ -98,6 +99,21 @@ function mapTaxSystemToTochkaCode(taxSystem: AcquiringTaxSystem): string {
 			return "patent";
 		default:
 			return "usn_income";
+	}
+}
+
+function mapTochkaPaymentObject(
+	subject: AcquiringReceiptLineInput["paymentSubject"],
+): "goods" | "service" | "work" {
+	switch (subject) {
+		case "commodity":
+			return "goods";
+		case "job":
+			return "work";
+		case "payment":
+		case "service":
+		default:
+			return "service";
 	}
 }
 
@@ -317,7 +333,7 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 				vatType: mapVatRateToTochkaVatType(line.vatRate),
 				paymentMethod:
 					line.paymentMethod === "advance" ? "advance" : "full_payment",
-				paymentObject: line.paymentSubject ?? "service",
+				paymentObject: mapTochkaPaymentObject(line.paymentSubject),
 				measure: "шт.",
 			}));
 		}
@@ -486,22 +502,42 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 		);
 
 		const dataObj = isPlainRecord(res.Data) ? res.Data : res;
-		const isSuccess =
-			dataObj.isSuccess !== false &&
-			String(dataObj.status ?? "Accepted").toUpperCase() !== "REJECTED";
+		const rawRefundStatus = (readStringProp(dataObj, "status") ?? "").toUpperCase();
+		const explicitIsRefund = dataObj.isRefund === true;
+		const isExplicitRejected =
+			dataObj.isSuccess === false ||
+			dataObj.isRefund === false ||
+			rawRefundStatus === "REJECTED" ||
+			rawRefundStatus === "DECLINED" ||
+			rawRefundStatus === "FAILED" ||
+			rawRefundStatus === "CANCELLED" ||
+			rawRefundStatus === "CANCELED";
+		const isFinalSucceeded =
+			explicitIsRefund ||
+			rawRefundStatus === "REFUNDED" ||
+			rawRefundStatus === "REFUNDED_PARTIALLY";
+		const status: AcquiringRefundResult["status"] = isExplicitRejected
+			? "rejected"
+			: isFinalSucceeded
+				? "succeeded"
+				: "pending";
 
 		return {
 			providerCode: "tochka",
 			providerRefundId:
 				readStringProp(dataObj, "requestId") ??
+				readStringProp(dataObj, "orderId") ??
 				readStringProp(dataObj, "operationId") ??
 				input.idempotencyKeyUuidV7,
-			status: isSuccess ? "succeeded" : "rejected",
+			status,
 			refundKopecks: input.refundKopecks,
 			fiscalReceiptTransmittedToProvider: transmitReceipt,
-			message: isSuccess
-				? "Возврат через Точка Банк подтверждён."
-				: "Возврат отклонён Точка Банком.",
+			message:
+				status === "succeeded"
+					? "Возврат через Точка Банк подтверждён."
+					: status === "pending"
+						? "Запрос на возврат принят Точка Банком и ожидает подтверждения."
+						: "Возврат отклонён Точка Банком.",
 		};
 	}
 
@@ -657,12 +693,13 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
-			await ssrfSafeAcquiringFetch(
+			const res = await ssrfSafeAcquiringFetch(
 				"tochka",
-				"acquiring:probe:tochka",
+				`acquiring:probe:${orgScope}:tochka`,
 				`${this.baseUrl}/retailers`,
 				{
 					method: "GET",
@@ -673,6 +710,20 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 				},
 				this.config.transport,
 			);
+			if (!res.ok) {
+				return {
+					ok: false,
+					latencyMs: Math.max(0, Date.now() - startedAt),
+					humanMessageRu:
+						res.status === 401 || res.status === 403
+							? "Точка Банк отклонил ключ доступа"
+							: "API Точка Банка временно недоступен",
+					errorCode:
+						res.status === 401 || res.status === 403
+							? "ACQUIRING_AUTH_REJECTED"
+							: "ACQUIRING_HTTP_ERROR",
+				};
+			}
 			return {
 				ok: true,
 				latencyMs: Math.max(0, Date.now() - startedAt),

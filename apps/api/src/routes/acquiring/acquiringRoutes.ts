@@ -404,7 +404,7 @@ export async function registerAcquiringRoutes(
 					deps,
 				);
 
-				return reply.status(200).send({
+				return reply.status(result.status === "pending" ? 202 : 200).send({
 					success: true,
 					provider: result.provider,
 					providerPaymentId: result.providerPaymentId,

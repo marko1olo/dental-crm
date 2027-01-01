@@ -537,7 +537,7 @@ export interface AcquiringProviderAdapter {
 	verifyAndParseWebhook(
 		input: AcquiringWebhookVerifyInput,
 	): Promise<AcquiringWebhookVerifiedEvent>;
-	healthProbe(): Promise<IntegrationHealthProbeResult>;
+	healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult>;
 }
 
 export interface AcquiringHttpTransportOptions {

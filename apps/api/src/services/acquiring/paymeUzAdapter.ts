@@ -46,6 +46,7 @@ export const PAYME_CHECKOUT_URL = "https://checkout.paycom.uz";
 export interface PaymeUzAdapterConfig {
 	readonly merchantId: string;
 	readonly secretKey: string;
+	readonly organizationId?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly useReceiptsApi?: boolean | undefined;
 	readonly defaultPackageCode?: string | undefined;
@@ -352,25 +353,39 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 		input: AcquiringRefundInput,
 	): Promise<AcquiringRefundResult> {
 		assertPositiveKopecksBigInt(input.refundKopecks, "refundKopecks");
+		if (
+			input.originalAmountKopecks !== undefined &&
+			input.refundKopecks < input.originalAmountKopecks
+		) {
+			throw new AcquiringGatewayError(
+				"payme",
+				"ACQUIRING_FISCAL_INVARIANT_ERROR",
+				"Payme Subscribe API (receipts.cancel) поддерживает только полную отмену чека. Частичный возврат отклонён.",
+				422,
+			);
+		}
 		const res = await this.callSubscribeJsonRpc(
 			input.organizationId,
 			"receipts.cancel",
 			{ id: input.providerPaymentId },
 		);
 		const receipt = isPlainRecord(res.receipt) ? res.receipt : res;
-		const stateNum = typeof receipt.state === "number" ? receipt.state : -1;
-		const accepted = stateNum < 0;
+		const stateNum = typeof receipt.state === "number" ? receipt.state : undefined;
+		const accepted = stateNum === 50 || stateNum === -1 || stateNum === -2;
+		const pending = stateNum === 21;
 
 		return {
 			providerCode: "payme",
 			providerRefundId:
 				readStringProp(receipt, "_id") ?? input.providerPaymentId,
-			status: accepted ? "succeeded" : "rejected",
+			status: accepted ? "succeeded" : pending ? "pending" : "rejected",
 			refundKopecks: input.refundKopecks,
 			fiscalReceiptTransmittedToProvider: true,
 			message: accepted
 				? "Отмена/возврат чека в Payme подтверждены."
-				: "Payme отклонил отмену чека.",
+				: pending
+					? "Чек поставлен в очередь отмены Payme."
+					: "Payme отклонил отмену чека.",
 		};
 	}
 
@@ -581,12 +596,13 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 		}
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
-			await ssrfSafeAcquiringFetch(
+			const res = await ssrfSafeAcquiringFetch(
 				"payme",
-				"acquiring:probe:payme",
+				`acquiring:probe:${orgScope}:payme`,
 				this.baseUrl,
 				{
 					method: "POST",
@@ -603,6 +619,20 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 				},
 				this.config.transport,
 			);
+			if (!res.ok) {
+				return {
+					ok: false,
+					latencyMs: Math.max(0, Date.now() - startedAt),
+					humanMessageRu:
+						res.status === 401 || res.status === 403
+							? "Payme отклонил ключ доступа"
+							: "Payme API временно недоступен",
+					errorCode:
+						res.status === 401 || res.status === 403
+							? "ACQUIRING_AUTH_REJECTED"
+							: "ACQUIRING_HTTP_ERROR",
+				};
+			}
 			return {
 				ok: true,
 				latencyMs: Math.max(0, Date.now() - startedAt),

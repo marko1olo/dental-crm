@@ -60,6 +60,7 @@ import {
 	loadSberbankEcomAdapterForOrganization,
 } from "../../services/acquiring/index.js";
 import { upsertClinicTaxProfileInTx } from "../../services/fiscal/taxProfileResolver.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { formatAtolJsonTask } from "../../services/hardware/kktModules/kktProtocolFraming.js";
 import {
 	assertValidFfd12TlvTags,
@@ -149,6 +150,26 @@ describe("Batch494 — Sberbank code===4, FFD 1.2 statutory tags & fractional in
 				name: "Клиника Batch494",
 				currencyCode: "RUB",
 				clinicMode: "small_clinic",
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_ID,
+				scopeType: "org",
+				scopeId: ORG_ID,
+				secretKey: "acquiring.sberbank.token",
+				providerGroup: "acquiring",
+				plaintextValue: "synthetic-b494-ecom-token",
+				changeSource: "api",
+				tx,
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_ID,
+				scopeType: "org",
+				scopeId: ORG_ID,
+				secretKey: "acquiring.sberbank.is_test_mode",
+				providerGroup: "acquiring",
+				plaintextValue: "true",
+				changeSource: "api",
+				tx,
 			});
 			await tx.insert(clinics).values([
 				{ id: CLINIC_A, organizationId: ORG_ID, name: "Филиал А B494" },

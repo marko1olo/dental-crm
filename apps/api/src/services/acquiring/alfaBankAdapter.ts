@@ -52,6 +52,7 @@ export interface AlfaBankAdapterConfig {
 	readonly userName?: string | undefined;
 	readonly password?: string | undefined;
 	readonly token?: string | undefined;
+	readonly organizationId?: string | undefined;
 	readonly webhookSecret: string;
 	readonly baseUrl?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
@@ -674,12 +675,13 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
-			await ssrfSafeAcquiringFetch(
+			const res = await ssrfSafeAcquiringFetch(
 				"alfa",
-				"acquiring:probe:alfa",
+				`acquiring:probe:${orgScope}:alfa`,
 				`${this.baseUrl}/getOrderStatusExtended.do`,
 				{
 					method: "POST",
@@ -691,6 +693,20 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 				},
 				this.config.transport,
 			);
+			const errorCode = readStringProp(res.data, "errorCode");
+			if (
+				res.status === 401 ||
+				res.status === 403 ||
+				res.status >= 500 ||
+				errorCode === "5"
+			) {
+				return {
+					ok: false,
+					latencyMs: Math.max(0, Date.now() - startedAt),
+					humanMessageRu: "Альфа-Банк отклонил подключение или шлюз временно недоступен",
+					errorCode: res.status >= 500 ? "ACQUIRING_HTTP_ERROR" : "ACQUIRING_AUTH_REJECTED",
+				};
+			}
 			return {
 				ok: true,
 				latencyMs: Math.max(0, Date.now() - startedAt),

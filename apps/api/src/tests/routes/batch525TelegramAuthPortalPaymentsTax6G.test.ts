@@ -57,6 +57,7 @@ import {
 	registerPortalTelegramAuthRoutes,
 	validateTelegramWebAppData,
 } from "../../routes/portal/portalTelegramAuthRoutes.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import {
 	findPatientsByPhone,
 	findPendingRegistrationOtp,
@@ -165,6 +166,26 @@ describe("Batch525 — Audit36-RO Telegram, Portal Auth, Payments Race/VAT & Tax
 					sbpBankId: "100000000111",
 				}),
 				workspaceFeatureFlags: { taxationSystem: "usn_income" },
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_A,
+				scopeType: "org",
+				scopeId: ORG_A,
+				secretKey: "acquiring.sberbank.token",
+				providerGroup: "acquiring",
+				plaintextValue: "synthetic-sber-b525",
+				changeSource: "api",
+				tx,
+			});
+			await upsertClinicSecret({
+				organizationId: ORG_A,
+				scopeType: "org",
+				scopeId: ORG_A,
+				secretKey: "acquiring.sberbank.is_test_mode",
+				providerGroup: "acquiring",
+				plaintextValue: "true",
+				changeSource: "api",
+				tx,
 			});
 			await tx.insert(denteTelegramBotConfigs).values({
 				organizationId: ORG_A,

@@ -47,6 +47,7 @@ export interface ClickUzAdapterConfig {
 	readonly merchantId: string;
 	readonly merchantUserId: string;
 	readonly secretKey: string;
+	readonly organizationId?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly defaultPackageCode?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
@@ -286,11 +287,27 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 			`/payment/status/${encodeURIComponent(this.config.serviceId)}/${encodeURIComponent(input.providerPaymentId)}`,
 		);
 		const rawStatus = readScalarStr(data, "payment_status") ?? "0";
+		let paidKopecks = 0n;
+		const rawAmount = data.amount;
+		if (typeof rawAmount === "string" && rawAmount.trim().length > 0) {
+			try {
+				paidKopecks = parseDecimalStringToKopecksBigInt(rawAmount);
+			} catch {
+				throw new AcquiringGatewayError(
+					"click",
+					"ACQUIRING_INVALID_RESPONSE",
+					"Click /payment/status вернул некорректную сумму amount.",
+					502,
+				);
+			}
+		} else if (typeof rawAmount === "number" && Number.isFinite(rawAmount) && rawAmount >= 0) {
+			paidKopecks = parseDecimalStringToKopecksBigInt(rawAmount);
+		}
 		return {
 			providerCode: "click",
 			providerPaymentId: input.providerPaymentId,
 			status: mapClickStatusToNormalized(rawStatus),
-			paidKopecks: 0n,
+			paidKopecks,
 			rawStatus,
 		};
 	}
@@ -299,6 +316,17 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 		input: AcquiringRefundInput,
 	): Promise<AcquiringRefundResult> {
 		assertPositiveKopecksBigInt(input.refundKopecks, "refundKopecks");
+		if (
+			input.originalAmountKopecks !== undefined &&
+			input.refundKopecks < input.originalAmountKopecks
+		) {
+			throw new AcquiringGatewayError(
+				"click",
+				"ACQUIRING_FISCAL_INVARIANT_ERROR",
+				"Click API (DELETE /payment/reversal) поддерживает только полный возврат платежа. Частичный возврат отклонён.",
+				422,
+			);
+		}
 		const data = await this.requestClick(
 			input.organizationId,
 			"DELETE",
@@ -431,11 +459,12 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
 			await this.requestClick(
-				"probe",
+				`probe:${orgScope}`,
 				"GET",
 				`/payment/status/${encodeURIComponent(this.config.serviceId)}/0`,
 			);

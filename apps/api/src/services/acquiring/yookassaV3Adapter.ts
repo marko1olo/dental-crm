@@ -65,6 +65,7 @@ export const YOOKASSA_OFFICIAL_WEBHOOK_CIDRS: readonly string[] = [
 export interface YookassaV3AdapterConfig {
 	readonly shopId: string;
 	readonly secretKey: string;
+	readonly organizationId?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly webhookHmacSecret?: string | undefined;
 	readonly allowedWebhookCidrs?: readonly string[] | undefined;
@@ -718,10 +719,11 @@ export class YookassaV3Adapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
-			await this.requestV3("probe", "GET", "/me");
+			await this.requestV3(`probe:${orgScope}`, "GET", "/me");
 			return {
 				ok: true,
 				latencyMs: Math.max(0, Date.now() - startedAt),

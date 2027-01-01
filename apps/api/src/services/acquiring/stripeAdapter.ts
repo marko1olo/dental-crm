@@ -42,6 +42,7 @@ export const STRIPE_DEFAULT_TOLERANCE_SECONDS = 300;
 export interface StripeAdapterConfig {
 	readonly secretKey: string;
 	readonly webhookSigningSecret: string;
+	readonly organizationId?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly integrationMode?: "checkout_session" | "payment_intent" | undefined;
 	readonly webhookToleranceSeconds?: number | undefined;
@@ -601,10 +602,11 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 		};
 	}
 
-	async healthProbe(): Promise<IntegrationHealthProbeResult> {
+	async healthProbe(organizationId?: string): Promise<IntegrationHealthProbeResult> {
 		const startedAt = Date.now();
+		const orgScope = organizationId?.trim() || this.config.organizationId?.trim() || "default";
 		try {
-			await this.requestStripe("probe", "GET", "/balance");
+			await this.requestStripe(`probe:${orgScope}`, "GET", "/balance");
 			return {
 				ok: true,
 				latencyMs: Math.max(0, Date.now() - startedAt),

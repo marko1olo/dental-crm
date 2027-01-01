@@ -1809,6 +1809,53 @@ export async function refundAcquiringPaymentService(
 		);
 	}
 
+	if (refundRes.status === "pending") {
+		// Async bank refund (e.g. Tochka ON-REFUND / Payme state 21): keep saga TERMINAL_PENDING
+		// so cumulative balance guards block over-refunding until final webhook/reconciliation confirms.
+		try {
+			await txRunner.runWriteTx(async (tx) => {
+				await tx
+					.update(paymentExecutionSagas)
+					.set({
+						state: "TERMINAL_PENDING",
+						providerTrxId: refundRes.providerRefundId,
+						lastError: mergeSagaLastErrorPreservingOwner(
+							preflight.sagaRow?.lastError,
+							refundRes.message,
+							preflight.clinicCtx.fiscalizationOwner,
+						),
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(paymentExecutionSagas.organizationId, input.organizationId),
+							eq(paymentExecutionSagas.id, preflight.reservedSagaId),
+						),
+					);
+			});
+		} catch (sagaErr: unknown) {
+			logger.warn(
+				{
+					organizationId: input.organizationId,
+					reservedSagaId: preflight.reservedSagaId,
+					err: safeLogError(sagaErr),
+				},
+				"Failed to persist pending acquiring refund providerRefundId on saga",
+			);
+		}
+		return {
+			provider: input.provider,
+			providerPaymentId: rawPaymentId,
+			providerRefundId: refundRes.providerRefundId,
+			status: "pending",
+			refundKopecks: input.refundKopecks,
+			isFullRefund: false,
+			fiscalizationOwner: preflight.clinicCtx.fiscalizationOwner,
+			fiscalReceiptTransmittedToProvider:
+				refundRes.fiscalReceiptTransmittedToProvider,
+		};
+	}
+
 	// 3. Short WRITE TX: re-lock, re-check cumulative sum & providerRefundId dedup, recompute isFullRefund, commit atomically
 	const commitResult = await txRunner.runWriteTx(async (tx) => {
 		await acquireSberTxAdvisoryLock(tx, input.organizationId, compositeOrderId);
@@ -3262,5 +3309,5 @@ export async function probeAcquiringProviderHealthService(
 				}),
 	);
 	const adapter = resolveAdapterFromDeps(clinicCtx, deps);
-	return adapter.healthProbe();
+	return adapter.healthProbe(organizationId);
 }
