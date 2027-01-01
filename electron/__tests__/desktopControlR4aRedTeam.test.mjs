@@ -274,10 +274,11 @@ test("Security: killProcess blocks postgres/pg_ctl/postmaster/DENTE by process n
 	const agent = await startDenteHwAgentServer({
 		port: 0,
 		pairingToken: "tok-os-all7-guard",
+		osControlToken: "tok-os-all7-os-secret",
 		osControlBridge: bridge,
 	});
 	try {
-		// All 7 OS endpoints (+ /api/os/screen alias) reject missing token with 401 and bad Origin with 403
+		// All 7 OS endpoints (+ /api/os/screen alias) reject missing token with 401, hw-only token with 401, and bad Origin with 403
 		const osEndpoints = [
 			["GET", "/api/os/windows"],
 			["GET", "/api/os/clipboard"],
@@ -293,13 +294,23 @@ test("Security: killProcess blocks postgres/pg_ctl/postmaster/DENTE by process n
 				method,
 				...(method === "POST" ? { headers: { "content-type": "application/json" }, body: "{}" } : {}),
 			});
-			assert.equal(noTok.status, 401, `${method} ${route} must require X-Dente-Agent-Token`);
+			assert.equal(noTok.status, 401, `${method} ${route} must require X-Dente-Os-Token`);
+
+			const hwTokOnly = await fetch(`${agent.baseUrl}${route}`, {
+				method,
+				headers: {
+					"x-dente-agent-token": "tok-os-all7-guard",
+					...(method === "POST" ? { "content-type": "application/json" } : {}),
+				},
+				...(method === "POST" ? { body: "{}" } : {}),
+			});
+			assert.equal(hwTokOnly.status, 401, `${method} ${route} must reject hw pairingToken`);
 
 			const badOrigin = await fetch(`${agent.baseUrl}${route}`, {
 				method,
 				headers: {
 					origin: "https://evil.example",
-					"x-dente-agent-token": "tok-os-all7-guard",
+					"x-dente-os-token": "tok-os-all7-os-secret",
 					...(method === "POST" ? { "content-type": "application/json" } : {}),
 				},
 				...(method === "POST" ? { body: "{}" } : {}),
@@ -308,7 +319,7 @@ test("Security: killProcess blocks postgres/pg_ctl/postmaster/DENTE by process n
 		}
 
 		const headers = {
-			"x-dente-agent-token": "tok-os-all7-guard",
+			"x-dente-os-token": "tok-os-all7-os-secret",
 			"content-type": "application/json",
 		};
 		for (const protectedPid of [41111, 41112, 41113, 41114]) {
@@ -391,6 +402,7 @@ test("Security: /api/os/screen/capture enforces outputDir allowlist against trav
 	const agent = await startDenteHwAgentServer({
 		port: 0,
 		pairingToken: "tok-cap-guard",
+		osControlToken: "tok-cap-os-secret",
 		osControlBridge: createOsControlBridge({
 			electronApi: fakeElectron,
 			platform: "win32",
@@ -399,7 +411,7 @@ test("Security: /api/os/screen/capture enforces outputDir allowlist against trav
 
 	try {
 		const headers = {
-			"x-dente-agent-token": "tok-cap-guard",
+			"x-dente-os-token": "tok-cap-os-secret",
 			"content-type": "application/json",
 		};
 		const forbiddenDirs = [

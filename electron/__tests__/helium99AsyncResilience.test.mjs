@@ -126,26 +126,28 @@ test("windowLifecycleAndUpdater snapshot/rollback stages copy in sibling dir and
 			[],
 		);
 
-		// Failed copy leaves original live pgDataDir completely intact
-		const origCp = fs.promises.cp;
-		fs.promises.cp = async () => {
+		// Failed streaming copy leaves original live pgDataDir completely intact
+		const failingCopy = async () => {
 			throw new Error("ENOSPC simulated mid-copy");
 		};
-		try {
-			fs.writeFileSync(path.join(pgDataDir, "data.bin"), "STILL_INTACT", "utf8");
-			const failedRestore = await updater.restoreColdPgDataSnapshot(snapDir, pgDataDir);
-			assert.equal(failedRestore.restored, false);
-			assert.equal(failedRestore.reason, "restore_copy_failed");
-			assert.equal(fs.readFileSync(path.join(pgDataDir, "data.bin"), "utf8"), "STILL_INTACT");
+		fs.writeFileSync(path.join(pgDataDir, "data.bin"), "STILL_INTACT", "utf8");
+		const failedRestore = await updater.restoreColdPgDataSnapshot(snapDir, pgDataDir, {
+			copyFileStreamFn: failingCopy,
+		});
+		assert.equal(failedRestore.restored, false);
+		assert.equal(failedRestore.reason, "restore_copy_failed");
+		assert.equal(fs.readFileSync(path.join(pgDataDir, "data.bin"), "utf8"), "STILL_INTACT");
 
-			// Failed snapshot creation cleans up incomplete dir and throws
-			await assert.rejects(
-				() => updater.createColdPgDataSnapshot(pgDataDir, userDataDir, "2.0.1"),
-				/ENOSPC simulated mid-copy/,
-			);
-		} finally {
-			fs.promises.cp = origCp;
-		}
+		// Failed snapshot creation cleans up incomplete dir and .tmp dir and throws
+		await assert.rejects(
+			() => updater.createColdPgDataSnapshot(pgDataDir, userDataDir, "2.0.1", { copyFileStreamFn: failingCopy }),
+			/ENOSPC simulated mid-copy/,
+		);
+		const tmpPreUpdateDir = path.join(userDataDir, "backups", "pre-update");
+		assert.deepEqual(
+			fs.readdirSync(tmpPreUpdateDir).filter((name) => name.startsWith("pgdata-before-v2.0.1-")),
+			[],
+		);
 		const afterFailSiblings = fs.readdirSync(userDataDir);
 		assert.deepEqual(
 			afterFailSiblings.filter((name) => name.startsWith("pgdata.rollback-")),

@@ -107,6 +107,8 @@ let branchLeaseDaemon = null;
 let diskSentinel = null;
 let diagnosticJournal = null;
 let lastGraphicsDiagnostics = null;
+let updateTimer = null;
+let externalQuitAndInstallTriggered = false;
 const ALLOWED_EXTERNAL_NAV_PROTOCOLS = new Set(["tel:", "mailto:", "https:"]);
 
 function withBoundedTimeout(promise, timeoutMs, label, log = logger) {
@@ -385,7 +387,7 @@ function startRoleBasedBackgroundServices({
 		getCachedSecretsFn(userDataDir)?.vaultServiceToken ||
 		"";
 
-	if (nodeRole === "solo_local" || nodeRole === "server_host" || nodeRole === "branch_cache") {
+	if (nodeRole === "solo_local" || nodeRole === "server_host") {
 		const scheduler = createBackupSchedulerFn({
 			userDataDir,
 			nodeRole,
@@ -401,6 +403,19 @@ function startRoleBasedBackgroundServices({
 				getCachedSecretsFn(userDataDir)?.pgPassword ||
 				env.DENTE_PG_PASSWORD ||
 				"",
+			onBackupAlert: (alert) => {
+				recordJournalEvent(
+					"backup",
+					alert?.messageRu || "Предупреждение службы резервного копирования",
+					{
+						kind: alert?.kind || "backup_alert",
+						status: alert?.status ?? null,
+						consecutiveFailures: alert?.consecutiveFailures ?? null,
+					},
+					{ sync: alert?.kind === "offsite_auth_failed" },
+				);
+				broadcastToRenderer("dente:backup-alert", alert);
+			},
 		});
 		scheduler.start();
 		handles.backupScheduler = scheduler;
@@ -569,6 +584,7 @@ const installDesktopUpdate = async (options = {}) => {
 	} else if (result?.success && result.quitAndInstallTriggered === true) {
 		deferredUpdateReady = false;
 		pendingDesktopUpdateVersion = null;
+		externalQuitAndInstallTriggered = true;
 	}
 	return result;
 };
@@ -1006,7 +1022,12 @@ async function createWindow() {
 		}
 	}
 
-	const updateTimer = setTimeout(async () => {
+	if (updateTimer) {
+		clearTimeout(updateTimer);
+		updateTimer = null;
+	}
+	updateTimer = setTimeout(async () => {
+		updateTimer = null;
 		if (mainWindow && !mainWindow.isDestroyed?.()) {
 			try {
 				const updateInfo = await checkForDesktopUpdates();
@@ -1160,11 +1181,37 @@ if (app && app.whenReady) {
 			}
 
 			app.on("activate", () => {
-				if (BrowserWindow && BrowserWindow.getAllWindows().length === 0) void createWindow();
+				if (BrowserWindow && BrowserWindow.getAllWindows().length === 0) {
+					void createWindow().then(async () => {
+						if (activeLifecycleCoordinator && !activeLifecycleCoordinator.shouldStartBackgroundServices(mainWindow)) {
+							return;
+						}
+						if (!backupScheduler && !diskSentinel && !warmStandbyDaemon && !branchLeaseDaemon && !manifestWatcher) {
+							const activeIdentity = await getWorkstationIdentity({ userDataDir });
+							const restartedHandles = startRoleBasedBackgroundServices({
+								userDataDir,
+								wsIdentity: activeIdentity,
+							});
+							diskSentinel = restartedHandles.diskSentinel;
+							warmStandbyDaemon = restartedHandles.warmStandbyDaemon;
+							branchLeaseDaemon = restartedHandles.branchLeaseDaemon;
+							backupScheduler = restartedHandles.backupScheduler;
+							manifestWatcher = restartedHandles.manifestWatcher;
+						}
+					}).catch((activateErr) => {
+						logger.warn("Failed to restore desktop window on activate", {
+							error: activateErr instanceof Error ? activateErr.message : String(activateErr),
+						});
+					});
+				}
 			});
 		});
 
 		const stopAllBackgroundHandles = () => {
+			if (updateTimer) {
+				clearTimeout(updateTimer);
+				updateTimer = null;
+			}
 			const handles = {
 				diskSentinel,
 				backupScheduler,
@@ -1181,6 +1228,9 @@ if (app && app.whenReady) {
 		};
 
 		const runDeferredUpdateIfNeeded = async () => {
+			if (externalQuitAndInstallTriggered) {
+				return { quitAndInstallTriggered: true, skippedAlreadyTriggered: true };
+			}
 			let result = { quitAndInstallTriggered: false };
 			const outcome = beforeQuitUpdateHandler(null);
 			if (outcome && outcome.promise) {
@@ -1216,12 +1266,21 @@ if (app && app.whenReady) {
 			if (event && typeof event.preventDefault === "function") {
 				event.preventDefault();
 			}
-			void lifecycleCoordinator.shutdownOnce({ trigger: "before-quit" });
+			void lifecycleCoordinator.shutdownOnce({
+				trigger: externalQuitAndInstallTriggered ? "quit-and-install" : "before-quit",
+				skipDeferredUpdate: externalQuitAndInstallTriggered,
+			});
 		});
 
 		app.on("window-all-closed", () => {
 			if (process.platform === "darwin") {
 				closeAllWatchers();
+				stopAllBackgroundHandles();
+				void stopManagedServices().catch((stopErr) => {
+					logger.warn("Failed to stop managed services on darwin window-all-closed", {
+						error: stopErr instanceof Error ? stopErr.message : String(stopErr),
+					});
+				});
 				return;
 			}
 			void lifecycleCoordinator.shutdownOnce({ trigger: "window-all-closed" });

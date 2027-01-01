@@ -202,18 +202,20 @@ test("denteHwAgentServer protects /api/os/* and /api/hw/* with X-Dente-Agent-Tok
 	const agent = await startDenteHwAgentServer({
 		port: 0,
 		pairingToken: "tok-os-test-123",
+		osControlToken: "tok-os-control-456",
 		osControlBridge: osBridge,
 	});
 
 	try {
-		// 401 without token across OS & HW endpoints
+		// 401 without respective scoped token across OS & HW endpoints
 		for (const route of ["/api/os/windows", "/api/os/clipboard", "/api/os/system", "/api/hw/twain/devices", "/api/hw/scanner/last"]) {
 			const unauth = await fetch(`${agent.baseUrl}${route}`);
-			assert.equal(unauth.status, 401, `${route} must require X-Dente-Agent-Token`);
+			assert.equal(unauth.status, 401, `${route} must require scoped agent token`);
 		}
 
 		const headers = {
 			"x-dente-agent-token": "tok-os-test-123",
+			"x-dente-os-token": "tok-os-control-456",
 			"content-type": "application/json",
 		};
 

@@ -16,7 +16,7 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { isAllowedKktHost } = require("./lanBeaconDesktopBridge.cjs");
 const barcodeBridgeDefault = require("./barcodeSerialBridge.cjs");
 const kktDriver = require("./kktHardwareDriver.cjs");
-const { createOsControlBridge, defaultOsControlBridge } = require("./osControlBridge.cjs");
+const { createOsControlBridge } = require("./osControlBridge.cjs");
 const posBridge = require("./posTerminalBridge.cjs");
 const printerBridge = require("./printerAndSerialBridge.cjs");
 const secondDisplay = require("./secondDisplayController.cjs");
@@ -77,11 +77,117 @@ function validateKktRequestBody(body) {
 
 const ALLOWED_HOST_HEADERS = new Set(["127.0.0.1", "localhost"]);
 const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_PRINTER_NAME_LENGTH = 256;
+const MAX_DOC_NAME_LENGTH = 128;
+const MAX_TWAIN_DEVICE_ID_LENGTH = 256;
+const MAX_TWAIN_OPTIONS_JSON_BYTES = 16 * 1024;
+const MAX_RAW_LABEL_BASE64_CHARS = 1_400_000;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+const STRICT_BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function validatePrinterName(rawPrinterName) {
+	if (rawPrinterName === undefined || rawPrinterName === null || rawPrinterName === "") {
+		return { ok: true, value: undefined };
+	}
+	if (typeof rawPrinterName !== "string") {
+		return { ok: false, status: 400, errorCode: "INVALID_PRINTER_NAME", error: "Имя принтера должно быть строкой." };
+	}
+	const trimmed = rawPrinterName.trim();
+	if (!trimmed || trimmed.length > MAX_PRINTER_NAME_LENGTH || CONTROL_CHAR_RE.test(rawPrinterName)) {
+		return {
+			ok: false,
+			status: 400,
+			errorCode: "INVALID_PRINTER_NAME",
+			error: "Некорректное имя принтера: допустимы 1–256 символов без управляющих кодов.",
+		};
+	}
+	return { ok: true, value: trimmed };
+}
+
+function validateDocName(rawDocName) {
+	if (rawDocName === undefined || rawDocName === null || rawDocName === "") {
+		return { ok: true, value: "DenteLabel" };
+	}
+	if (typeof rawDocName !== "string") {
+		return { ok: false, status: 400, errorCode: "INVALID_DOC_NAME", error: "Имя задания печати должно быть строкой." };
+	}
+	const trimmed = rawDocName.trim();
+	if (!trimmed || trimmed.length > MAX_DOC_NAME_LENGTH || CONTROL_CHAR_RE.test(rawDocName)) {
+		return {
+			ok: false,
+			status: 400,
+			errorCode: "INVALID_DOC_NAME",
+			error: "Некорректное имя задания печати.",
+		};
+	}
+	return { ok: true, value: trimmed };
+}
+
+function validateRawBase64(rawValue) {
+	if (rawValue === undefined || rawValue === null || rawValue === "") {
+		return { ok: true, buffer: undefined };
+	}
+	if (typeof rawValue !== "string") {
+		return { ok: false, status: 400, errorCode: "INVALID_RAW_BASE64", error: "Данные этикетки должны быть строкой base64." };
+	}
+	const compact = rawValue.replace(/\s+/g, "");
+	if (!compact || compact.length > MAX_RAW_LABEL_BASE64_CHARS || compact.length % 4 !== 0 || !STRICT_BASE64_RE.test(compact)) {
+		return { ok: false, status: 400, errorCode: "INVALID_RAW_BASE64", error: "Некорректный формат или размер данных этикетки base64." };
+	}
+	const buf = Buffer.from(compact, "base64");
+	if (buf.length === 0) {
+		return { ok: false, status: 400, errorCode: "INVALID_RAW_BASE64", error: "Пустые данные этикетки base64." };
+	}
+	return { ok: true, buffer: buf };
+}
+
+function validateTwainRequestBody(body) {
+	if (!isPlainObject(body)) {
+		return { ok: false, status: 400, errorCode: "INVALID_TWAIN_REQUEST", error: "Ожидался JSON-объект параметров сканирования." };
+	}
+	let deviceId;
+	if (body.deviceId !== undefined && body.deviceId !== null && body.deviceId !== "") {
+		if (typeof body.deviceId !== "string") {
+			return { ok: false, status: 400, errorCode: "INVALID_TWAIN_DEVICE_ID", error: "Идентификатор сканера должен быть строкой." };
+		}
+		const trimmed = body.deviceId.trim();
+		if (!trimmed || trimmed.length > MAX_TWAIN_DEVICE_ID_LENGTH || CONTROL_CHAR_RE.test(body.deviceId)) {
+			return { ok: false, status: 400, errorCode: "INVALID_TWAIN_DEVICE_ID", error: "Некорректный идентификатор сканера." };
+		}
+		deviceId = trimmed;
+	}
+	let options = {};
+	if (body.options !== undefined && body.options !== null) {
+		if (!isPlainObject(body.options)) {
+			return { ok: false, status: 400, errorCode: "INVALID_TWAIN_OPTIONS", error: "Параметры сканирования должны быть JSON-объектом." };
+		}
+		for (const key of Object.keys(body.options)) {
+			if (FORBIDDEN_PROTO_KEYS.has(key)) {
+				return { ok: false, status: 400, errorCode: "INVALID_TWAIN_OPTIONS", error: "Обнаружен недопустимый ключ параметров сканирования." };
+			}
+		}
+		const serialized = JSON.stringify(body.options);
+		if (Buffer.byteLength(serialized, "utf8") > MAX_TWAIN_OPTIONS_JSON_BYTES) {
+			return { ok: false, status: 400, errorCode: "INVALID_TWAIN_OPTIONS", error: "Слишком большой объект параметров сканирования." };
+		}
+		options = body.options;
+	}
+	return { ok: true, deviceId, options };
+}
 
 function isAllowedHostHeader(hostHeader) {
 	if (typeof hostHeader !== "string" || !hostHeader.trim()) return false;
 	const trimmed = hostHeader.trim().toLowerCase();
 	if (/[\s/@\\]/.test(trimmed)) return false;
+	const ipv6Match = trimmed.match(/^\[::1\](?::(\d{1,5}))?$/);
+	if (ipv6Match) {
+		if (ipv6Match[1] !== undefined) {
+			const port = Number(ipv6Match[1]);
+			if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+		}
+		return true;
+	}
 	const match = trimmed.match(/^([a-z0-9.-]+)(?::(\d{1,5}))?$/);
 	if (!match) return false;
 	const hostname = match[1];
@@ -236,6 +342,7 @@ function mapPosCommandHttpStatus(result) {
 function startDenteHwAgentServer({
 	port = 4190,
 	pairingToken = crypto.randomBytes(32).toString("hex"),
+	osControlToken = null,
 	extraAllowedOrigins = [],
 	osControlBridge = null,
 	posBridge: posBridgeOverride = null,
@@ -252,27 +359,38 @@ function startDenteHwAgentServer({
 	if (typeof pairingToken !== "string" || pairingToken.trim().length < 8) {
 		throw new Error("startDenteHwAgentServer requires a non-empty CSPRNG pairingToken (>= 8 chars)");
 	}
+	const normalizedPairingToken = pairingToken.trim();
+	const hasOsTokenParam = osControlToken !== null && osControlToken !== undefined && String(osControlToken).trim() !== "";
+	if (hasOsTokenParam) {
+		const rawOsToken = typeof osControlToken === "string" ? osControlToken.trim() : "";
+		if (rawOsToken.length < 8) {
+			throw new Error("osControlToken must be a CSPRNG string (>= 8 chars) when enabled");
+		}
+		if (timingSafeTokenEqual(rawOsToken, normalizedPairingToken)) {
+			throw new Error("osControlToken must be distinct from pairingToken");
+		}
+	}
+	const normalizedOsControlToken = hasOsTokenParam ? String(osControlToken).trim() : null;
+	if (normalizedOsControlToken && !osControlBridge && typeof getProtectedPids !== "function") {
+		throw new Error(
+			"startDenteHwAgentServer requires explicit osControlBridge or getProtectedPids when osControlToken is enabled",
+		);
+	}
 	const activePosBridge = posBridgeOverride || posBridge;
 	const activePrinterBridge = printerBridgeOverride || printerBridge;
 	const mergedExtraOrigins = Array.from(
 		new Set([...extraAllowedOrigins, ...parseConfiguredExtraOrigins()]),
 	);
-	const hasCustomOsDeps =
-		typeof getProtectedPids === "function" ||
-		Boolean(capturesDir) ||
-		Boolean(dropzoneRoot) ||
-		Array.isArray(allowedOutputDirs);
-	const ownsOsBridge = !osControlBridge && hasCustomOsDeps;
-	const osBridge =
-		osControlBridge ||
-		(ownsOsBridge
-			? createOsControlBridge({
-					...(typeof getProtectedPids === "function" ? { getProtectedPids } : {}),
-					...(capturesDir ? { capturesDir } : {}),
-					...(dropzoneRoot ? { dropzoneRoot } : {}),
-					...(Array.isArray(allowedOutputDirs) ? { allowedOutputDirs } : {}),
-				})
-			: defaultOsControlBridge);
+	const ownsOsBridge = Boolean(normalizedOsControlToken && !osControlBridge);
+	const osBridge = normalizedOsControlToken
+		? osControlBridge ||
+			createOsControlBridge({
+				getProtectedPids,
+				...(capturesDir ? { capturesDir } : {}),
+				...(dropzoneRoot ? { dropzoneRoot } : {}),
+				...(Array.isArray(allowedOutputDirs) ? { allowedOutputDirs } : {}),
+			})
+		: null;
 	const server = http.createServer(async (req, res) => {
 		if (!isAllowedHostHeader(req.headers.host)) {
 			sendJson(res, 403, { error: "HostForbidden" }, "");
@@ -292,7 +410,7 @@ function startDenteHwAgentServer({
 			const preflightHeaders = {
 				"Access-Control-Allow-Origin": origin,
 				"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-				"Access-Control-Allow-Headers": "Content-Type, X-Dente-Agent-Token",
+				"Access-Control-Allow-Headers": "Content-Type, X-Dente-Agent-Token, X-Dente-Os-Token",
 				"Access-Control-Max-Age": "600",
 				Vary: "Origin, Access-Control-Request-Private-Network",
 				...(isPrivateNetworkPreflight(req)
@@ -304,7 +422,17 @@ function startDenteHwAgentServer({
 			return;
 		}
 
-		const reqPath = (req.url || "/").split("?")[0];
+		let reqPath = "/";
+		try {
+			reqPath = new URL(req.url || "/", "http://127.0.0.1").pathname.replace(/\/+/g, "/");
+		} catch {
+			sendJson(res, 400, { error: "InvalidRequestUrl" }, origin);
+			return;
+		}
+		if (reqPath.includes("..") || reqPath.includes("\\")) {
+			sendJson(res, 400, { error: "InvalidRequestPath" }, origin);
+			return;
+		}
 		const isHealthRoute = req.method === "GET" && reqPath === "/health";
 		if (isHealthRoute) {
 			const isWin32 = process.platform === "win32";
@@ -314,6 +442,7 @@ function startDenteHwAgentServer({
 				isPosix &&
 				typeof twainBridge.hasBinaryOnPath === "function" &&
 				twainBridge.hasBinaryOnPath("scanimage");
+			const osEnabled = Boolean(normalizedOsControlToken && osBridge);
 			sendJson(
 				res,
 				200,
@@ -322,15 +451,16 @@ function startDenteHwAgentServer({
 					service: "dente-hw-agent",
 					version: "2.0.0",
 					platform: process.platform,
+					osControlEnabled: osEnabled,
 					capabilities: {
-						processes: true,
-						clipboard: true,
-						screenCapture: true,
+						processes: osEnabled,
+						clipboard: osEnabled,
+						screenCapture: osEnabled,
 						printers: true,
-						fileSystem: true,
-						windowControl: isWin32,
-						uiAutomation: isWin32,
-						guiInput: isWin32,
+						fileSystem: osEnabled,
+						windowControl: osEnabled && isWin32,
+						uiAutomation: osEnabled && isWin32,
+						guiInput: osEnabled && isWin32,
 						serialPorts: isWin32 || isPosix,
 						scanners: isWin32 || hasSane,
 					},
@@ -341,11 +471,33 @@ function startDenteHwAgentServer({
 			return;
 		}
 
-		const rawTokenHeader = req.headers["x-dente-agent-token"];
-		const providedToken = typeof rawTokenHeader === "string" ? rawTokenHeader.trim() : "";
-		if (!timingSafeTokenEqual(providedToken, pairingToken)) {
-			sendJson(res, 401, { error: "UnauthorizedAgentToken" }, origin);
-			return;
+		const isOsRoute = reqPath === "/api/os" || reqPath.startsWith("/api/os/");
+		if (isOsRoute) {
+			if (!normalizedOsControlToken || !osBridge) {
+				sendJson(
+					res,
+					403,
+					{
+						error: "OsControlDisabled",
+						message: "Управление операционной системой отключено на этом рабочем месте.",
+					},
+					origin,
+				);
+				return;
+			}
+			const rawOsHeader = req.headers["x-dente-os-token"];
+			const providedOsToken = typeof rawOsHeader === "string" ? rawOsHeader.trim() : "";
+			if (!timingSafeTokenEqual(providedOsToken, normalizedOsControlToken)) {
+				sendJson(res, 401, { error: "UnauthorizedOsControlToken" }, origin);
+				return;
+			}
+		} else {
+			const rawTokenHeader = req.headers["x-dente-agent-token"];
+			const providedToken = typeof rawTokenHeader === "string" ? rawTokenHeader.trim() : "";
+			if (!timingSafeTokenEqual(providedToken, normalizedPairingToken)) {
+				sendJson(res, 401, { error: "UnauthorizedAgentToken" }, origin);
+				return;
+			}
 		}
 
 		try {
@@ -382,9 +534,12 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/twain/acquire") {
 				const body = await readJsonBody(req);
-				const deviceId = body?.deviceId ? String(body.deviceId) : undefined;
-				const opts = body?.options && typeof body.options === "object" ? body.options : {};
-				const result = await twainBridge.acquireTwainImage(deviceId, opts);
+				const validation = validateTwainRequestBody(body);
+				if (!validation.ok) {
+					sendJson(res, validation.status, { success: false, errorCode: validation.errorCode, error: validation.error }, origin);
+					return;
+				}
+				const result = await twainBridge.acquireTwainImage(validation.deviceId, validation.options);
 				sendJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
@@ -418,7 +573,8 @@ function startDenteHwAgentServer({
 				const body = req.method === "POST" ? await readJsonBody(req) : {};
 				const action = req.method === "GET" ? "list" : String(body?.action || "list");
 				const result = await osBridge.performWindowAction(action, body);
-				sendJson(res, result.ok ? 200 : 400, result, origin);
+				const status = result.ok ? 200 : result.code === "PROTECTED_PID" ? 403 : 400;
+				sendJson(res, status, result, origin);
 				return;
 			}
 
@@ -484,7 +640,15 @@ function startDenteHwAgentServer({
 						return;
 					}
 				}
-				const result = await activePrinterBridge.printEscPosReceipt(body);
+				const printerCheck = validatePrinterName(body.printerName);
+				if (!printerCheck.ok) {
+					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
+					return;
+				}
+				const result = await activePrinterBridge.printEscPosReceipt({
+					...body,
+					...(printerCheck.value !== undefined ? { printerName: printerCheck.value } : {}),
+				});
 				sendJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
@@ -505,19 +669,34 @@ function startDenteHwAgentServer({
 						return;
 					}
 				}
-				const rawBytes = body.rawBase64
-					? Buffer.from(String(body.rawBase64), "base64")
-					: undefined;
-				if (rawBytes && body.printerName) {
+				const printerCheck = validatePrinterName(body.printerName);
+				if (!printerCheck.ok) {
+					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
+					return;
+				}
+				const docNameCheck = validateDocName(body.docName);
+				if (!docNameCheck.ok) {
+					sendJson(res, docNameCheck.status, { success: false, errorCode: docNameCheck.errorCode, error: docNameCheck.error }, origin);
+					return;
+				}
+				const rawCheck = validateRawBase64(body.rawBase64);
+				if (!rawCheck.ok) {
+					sendJson(res, rawCheck.status, { success: false, errorCode: rawCheck.errorCode, error: rawCheck.error }, origin);
+					return;
+				}
+				if (rawCheck.buffer && printerCheck.value) {
 					const result = await activePrinterBridge.printRawSpoolerBytes({
-						printerName: String(body.printerName),
-						rawBuffer: rawBytes,
-						docName: String(body.docName || "DenteLabel"),
+						printerName: printerCheck.value,
+						rawBuffer: rawCheck.buffer,
+						docName: docNameCheck.value,
 					});
 					sendJson(res, result.success ? 200 : 502, result, origin);
 					return;
 				}
-				const result = await activePrinterBridge.printThermalLabel(body);
+				const result = await activePrinterBridge.printThermalLabel({
+					...body,
+					...(printerCheck.value !== undefined ? { printerName: printerCheck.value } : {}),
+				});
 				sendJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
@@ -643,13 +822,22 @@ function startDenteHwAgentServer({
 			resolve({
 				server,
 				port: actualPort,
-				pairingToken,
+				pairingToken: normalizedPairingToken,
+				osControlToken: normalizedOsControlToken,
+				osControlEnabled: Boolean(normalizedOsControlToken && osBridge),
 				baseUrl: `http://127.0.0.1:${actualPort}`,
 				close: async () => {
-					await new Promise((closeResolve) => {
+					if (typeof server.closeIdleConnections === "function") {
+						server.closeIdleConnections();
+					}
+					const closeDone = new Promise((closeResolve) => {
 						server.close(() => closeResolve());
 					});
-					if (ownsOsBridge) {
+					if (typeof server.closeAllConnections === "function") {
+						server.closeAllConnections();
+					}
+					await closeDone;
+					if (ownsOsBridge && osBridge) {
 						await osBridge.dispose();
 					}
 				},
@@ -663,5 +851,7 @@ module.exports = {
 	isAllowedOrigin,
 	isAllowedKktHost,
 	validateKktRequestBody,
+	validatePrinterName,
+	validateTwainRequestBody,
 	startDenteHwAgentServer,
 };

@@ -566,6 +566,12 @@ function createAutoBackupScheduler(options = {}) {
 	let backupInFlight = false;
 	let deltaInFlight = false;
 	let consecutiveDeltaFailures = 0;
+	let lastDeltaStatus = null;
+	let lastDeltaError = null;
+	let lastDeltaAuthError = false;
+	let lastDeltaAt = null;
+	let lastBackupFallbackReason = null;
+	let lastBackupApiStatus = null;
 	const minIntervalMs = options.allowShortIntervalForTest ? 10 : 60_000;
 	const intervalMs = Math.max(minIntervalMs, Number(options.intervalMs || 6 * 60 * 60 * 1000));
 	const deltaIntervalMs = Math.max(
@@ -573,6 +579,18 @@ function createAutoBackupScheduler(options = {}) {
 		Number(options.deltaIntervalMs || DEFAULT_OFFSITE_DELTA_INTERVAL_MS),
 	);
 	const isMasterNode = isMasterOffsiteBackupRole(options.nodeRole);
+	const onBackupAlert =
+		typeof options.onBackupAlert === "function" ? options.onBackupAlert : null;
+	const emitBackupAlert = (alert) => {
+		if (!onBackupAlert) return;
+		try {
+			onBackupAlert(alert);
+		} catch (alertErr) {
+			logger.warn("onBackupAlert listener failed", {
+				error: alertErr instanceof Error ? alertErr.message : String(alertErr),
+			});
+		}
+	};
 	const runCycle =
 		typeof options.runBackupCycleFn === "function"
 			? options.runBackupCycleFn
@@ -595,14 +613,61 @@ function createAutoBackupScheduler(options = {}) {
 				mode: "delta",
 			})
 				.then((res) => {
+					lastDeltaAt = new Date().toISOString();
 					if (res && res.ok) {
 						consecutiveDeltaFailures = 0;
-					} else if (res && (res.deferred || res.paused)) {
-						consecutiveDeltaFailures = Math.min(6, consecutiveDeltaFailures + 1);
+						lastDeltaStatus = "ok";
+						lastDeltaError = null;
+						lastDeltaAuthError = false;
+						return;
+					}
+					if (res && res.skipped) {
+						lastDeltaStatus = "skipped";
+						lastDeltaError = res.reason || null;
+						return;
+					}
+					const statusCode = Number(res?.status || 0);
+					const isAuthError = statusCode === 401 || statusCode === 403;
+					consecutiveDeltaFailures = Math.min(6, consecutiveDeltaFailures + 1);
+					lastDeltaAuthError = isAuthError;
+					lastDeltaStatus = isAuthError
+						? "auth_failed"
+						: res?.paused
+							? "paused"
+							: res?.deferred
+								? "deferred"
+								: "failed";
+					lastDeltaError = res?.messageRu || res?.error || res?.reason || "offsite_delta_failed";
+					if (isAuthError) {
+						logger.warn("Offsite delta push rejected by auth; backing off scheduler", {
+							status: statusCode,
+							consecutiveDeltaFailures,
+						});
+						emitBackupAlert({
+							kind: "offsite_auth_failed",
+							status: statusCode,
+							consecutiveFailures: consecutiveDeltaFailures,
+							messageRu:
+								res?.messageRu ||
+								"Служба резервного копирования не смогла подтвердить доступ к локальному серверу. Проверьте настройки программы или обратитесь в поддержку.",
+						});
+					} else if (consecutiveDeltaFailures >= 3) {
+						emitBackupAlert({
+							kind: "offsite_delta_failing",
+							status: statusCode || null,
+							consecutiveFailures: consecutiveDeltaFailures,
+							messageRu:
+								res?.messageRu ||
+								"Не удаётся отправить свежие резервные копии в защищённое хранилище. Повторим попытку автоматически.",
+						});
 					}
 				})
 				.catch((err) => {
+					lastDeltaAt = new Date().toISOString();
 					consecutiveDeltaFailures = Math.min(6, consecutiveDeltaFailures + 1);
+					lastDeltaStatus = "error";
+					lastDeltaAuthError = false;
+					lastDeltaError = err instanceof Error ? err.message : String(err);
 					logger.warn("Scheduled offsite delta push failed", err);
 				})
 				.finally(() => {
@@ -623,7 +688,22 @@ function createAutoBackupScheduler(options = {}) {
 					if (stopped || backupInFlight) return;
 					backupInFlight = true;
 					void runCycle(options)
-						.then(async () => {
+						.then(async (cycleRes) => {
+							if (cycleRes && cycleRes.apiFallbackReason) {
+								lastBackupFallbackReason = cycleRes.apiFallbackReason;
+								lastBackupApiStatus = cycleRes.apiStatus ?? null;
+								emitBackupAlert({
+									kind: "backup_api_fallback",
+									status: cycleRes.apiStatus ?? null,
+									messageRu:
+										cycleRes.apiStatus === 401 || cycleRes.apiStatus === 403
+											? "Сервер клиники отклонил запрос резервного копирования — выполнена локальная шифрованная копия базы."
+											: "Не удалось создать полную копию через сервер — выполнена локальная шифрованная копия базы.",
+								});
+							} else if (cycleRes?.success) {
+								lastBackupFallbackReason = null;
+								lastBackupApiStatus = null;
+							}
 							if (!stopped && isMasterNode) {
 								await runOffsitePush({
 									...options,
@@ -646,8 +726,26 @@ function createAutoBackupScheduler(options = {}) {
 				scheduleNextDeltaTick();
 			}
 		},
+		getStatus() {
+			return {
+				running: !stopped,
+				isMasterNode,
+				consecutiveDeltaFailures,
+				lastDeltaStatus,
+				lastDeltaError,
+				lastDeltaAuthError,
+				lastDeltaAt,
+				lastBackupFallbackReason,
+				lastBackupApiStatus,
+				lastBackupAuthError:
+					lastDeltaAuthError ||
+					lastBackupApiStatus === 401 ||
+					lastBackupApiStatus === 403,
+			};
+		},
 		triggerOffsiteNow(mode = "delta") {
 			consecutiveDeltaFailures = 0;
+			lastDeltaAuthError = false;
 			return runOffsitePush({
 				...options,
 				mode,
@@ -840,7 +938,20 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 							res.on("end", () => {
 								const status = res.statusCode || 0;
 								if (status < 200 || status >= 300) {
-									finish({ ok: false, status, deferred: status >= 500, error: `HTTP ${status}` });
+									const isAuthFailed = status === 401 || status === 403;
+									finish({
+										ok: false,
+										status,
+										authFailed: isAuthFailed,
+										deferred: status >= 500,
+										error: `HTTP ${status}`,
+										...(isAuthFailed
+											? {
+													messageRu:
+														"Локальный сервер отклонил запрос резервного копирования. Проверьте настройки доступа.",
+												}
+											: {}),
+									});
 									return;
 								}
 								try {
@@ -901,11 +1012,19 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 				signal: abortController.signal,
 			});
 			if (!res.ok) {
+				const isAuthFailed = res.status === 401 || res.status === 403;
 				return {
 					ok: false,
 					status: res.status,
+					authFailed: isAuthFailed,
 					deferred: res.status >= 500,
 					error: `HTTP ${res.status}`,
+					...(isAuthFailed
+						? {
+								messageRu:
+									"Локальный сервер отклонил запрос резервного копирования. Проверьте настройки доступа.",
+							}
+						: {}),
 				};
 			}
 			const data = await res.json();
@@ -945,14 +1064,30 @@ async function runVaultBackupCycle(options = {}) {
 		cachedVault?.vaultServiceToken ||
 		"";
 
+	let apiFallbackReason = null;
+	let apiStatus = null;
 	if (resolvedBaseUrl && resolvedToken) {
 		const caCertPem = typeof options.caCertPem === "function" ? options.caCertPem() : options.caCertPem;
 		const apiRes = await triggerApiBackup(resolvedBaseUrl, resolvedToken, 15000, { caCertPem });
 		if (apiRes.ok) {
 			return { success: true, mode: "api", details: apiRes.data };
 		}
+		apiStatus = Number(apiRes.status || 0) || null;
+		apiFallbackReason = apiRes.error || apiRes.reason || "api_backup_failed";
+		logger.warn("API backup cycle failed; falling back to local encrypted pg_dump", {
+			status: apiStatus,
+			reason: apiFallbackReason,
+		});
 	}
-	return await runPgDumpStreamBackup(options);
+	const dumpResult = await runPgDumpStreamBackup(options);
+	if (apiFallbackReason) {
+		return {
+			...dumpResult,
+			apiFallbackReason,
+			apiStatus,
+		};
+	}
+	return dumpResult;
 }
 
 async function createPreUpdateBackupSnapshot(options = {}) {

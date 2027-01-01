@@ -7,10 +7,14 @@ const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
 const { Readable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { createPreUpdateBackupSnapshot } = require("./autoBackupVaultRunner.cjs");
 const {
+	DEFAULT_HDD_THROTTLE_BPS,
+	DEFAULT_MIN_DISK_FLOOR_BYTES,
+	TokenBucketThrottleTransform,
 	checkDiskFreeSpaceGuard,
 	evaluateUpdateSafetyGate,
 	writeJsonDurableSync,
@@ -537,7 +541,170 @@ async function checkForDesktopUpdates(app, options = {}) {
 	}
 }
 
-async function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion) {
+function isPathStrictlyInside(rootDir, targetPath) {
+	const rel = path.relative(rootDir, targetPath);
+	return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+/**
+ * Throttled streaming directory copier for cold PGDATA snapshots/restores.
+ * Caps disk throughput via `TokenBucketThrottleTransform` (<= 15 MB/s), checks free space
+ * before copying and via `DiskSpaceSentinel` during copy, rejects symlinks and path escapes,
+ * and fsyncs copied files so power loss never leaves silently torn snapshots.
+ */
+async function copyDirectoryThrottled(srcDir, dstDir, options = {}) {
+	const resolvedSrc = path.resolve(srcDir);
+	const resolvedDst = path.resolve(dstDir);
+	if (resolvedSrc === resolvedDst || isPathStrictlyInside(resolvedSrc, resolvedDst)) {
+		const err = new Error("Нельзя копировать каталог PGDATA сам в себя.");
+		err.code = "PGDATA_COPY_SELF_CONTAINMENT";
+		throw err;
+	}
+	const srcStat = await fsp.lstat(resolvedSrc);
+	if (srcStat.isSymbolicLink() || !srcStat.isDirectory()) {
+		const err = new Error("Каталог PGDATA не должен быть символической ссылкой или файлом.");
+		err.code = "PGDATA_SYMLINK_FORBIDDEN";
+		throw err;
+	}
+
+	const totalBytes = await computeDirectorySizeBytesBounded(resolvedSrc);
+	if (options.skipDiskCheck !== true) {
+		const diskTargetDir = path.dirname(resolvedDst);
+		await fsp.mkdir(diskTargetDir, { recursive: true });
+		const minFloorBytes =
+			typeof options.minFloorBytes === "number" && Number.isFinite(options.minFloorBytes) && options.minFloorBytes >= 0
+				? options.minFloorBytes
+				: DEFAULT_MIN_DISK_FLOOR_BYTES;
+		const requiredMultiplier =
+			typeof options.requiredSpaceMultiplier === "number" && Number.isFinite(options.requiredSpaceMultiplier) && options.requiredSpaceMultiplier >= 1
+				? options.requiredSpaceMultiplier
+				: 1.25;
+		const diskGuard = await checkDiskFreeSpaceGuard({
+			targetDir: diskTargetDir,
+			pgdataSizeBytes: totalBytes,
+			minFloorBytes: Math.max(minFloorBytes, Math.ceil(totalBytes * requiredMultiplier)),
+			statfsFn: typeof options.statfsFn === "function" ? options.statfsFn : null,
+		});
+		if (!diskGuard.ok) {
+			const err = new Error(
+				`Недостаточно свободного места для копирования базы данных (доступно ${Math.round(diskGuard.freeBytes / (1024 * 1024))} МБ).`,
+			);
+			err.code = "ENOSPC";
+			throw err;
+		}
+	}
+
+	const bytesPerSec = Math.max(
+		64 * 1024,
+		Math.min(DEFAULT_HDD_THROTTLE_BPS, Number(options.bytesPerSec) || DEFAULT_HDD_THROTTLE_BPS),
+	);
+	let carriedTokens = bytesPerSec;
+	let carriedLastRefillMs = Date.now();
+	const copyFileStreamFn =
+		typeof options.copyFileStreamFn === "function" ? options.copyFileStreamFn : null;
+	const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
+	const diskSentinel = options.diskSentinel || null;
+	const signal = options.signal || null;
+
+	await fsp.mkdir(resolvedDst, { recursive: true, mode: 0o700 });
+	let copiedBytes = 0;
+	let filesCopied = 0;
+
+	const stack = [{ src: resolvedSrc, dst: resolvedDst }];
+	while (stack.length > 0) {
+		if (signal?.aborted) {
+			const abortErr = new Error("Копирование каталога базы данных прервано.");
+			abortErr.code = "ABORT_ERR";
+			throw abortErr;
+		}
+		const current = stack.pop();
+		if (!current) continue;
+		const entries = await fsp.readdir(current.src, { withFileTypes: true });
+		for (const entry of entries) {
+			const entrySrc = path.join(current.src, entry.name);
+			const entryDst = path.join(current.dst, entry.name);
+			if (!isPathStrictlyInside(resolvedSrc, entrySrc) || !isPathStrictlyInside(resolvedDst, entryDst)) {
+				const err = new Error("Обнаружен выход пути за пределы каталога PGDATA.");
+				err.code = "PGDATA_PATH_ESCAPE";
+				throw err;
+			}
+			const st = await fsp.lstat(entrySrc);
+			if (st.isSymbolicLink()) {
+				const err = new Error(`Символическая ссылка внутри PGDATA отклонена: ${entry.name}`);
+				err.code = "PGDATA_SYMLINK_FORBIDDEN";
+				throw err;
+			}
+			if (st.isDirectory()) {
+				await fsp.mkdir(entryDst, { recursive: true, mode: 0o700 });
+				stack.push({ src: entrySrc, dst: entryDst });
+				continue;
+			}
+			if (!st.isFile()) continue;
+
+			if (diskSentinel && typeof diskSentinel.shouldPauseHeavyTasks === "function" && diskSentinel.shouldPauseHeavyTasks()) {
+				const err = new Error("Копирование базы данных остановлено: критически мало места на диске.");
+				err.code = "ENOSPC";
+				throw err;
+			}
+			const fileThrottle = new TokenBucketThrottleTransform({ bytesPerSec });
+			fileThrottle.tokens = carriedTokens;
+			fileThrottle.lastRefillMs = carriedLastRefillMs;
+			if (copyFileStreamFn) {
+				try {
+					await copyFileStreamFn(entrySrc, entryDst, { throttle: fileThrottle, sizeBytes: st.size, signal });
+				} finally {
+					carriedTokens = fileThrottle.tokens;
+					carriedLastRefillMs = fileThrottle.lastRefillMs;
+				}
+			} else {
+				const writeMode = (st.mode & 0o666) | 0o600;
+				const readStream = fs.createReadStream(entrySrc, { highWaterMark: 64 * 1024 });
+				const writeStream = fs.createWriteStream(entryDst, { mode: writeMode });
+				try {
+					if (signal) {
+						await pipeline(readStream, fileThrottle, writeStream, { signal });
+					} else {
+						await pipeline(readStream, fileThrottle, writeStream);
+					}
+				} finally {
+					carriedTokens = fileThrottle.tokens;
+					carriedLastRefillMs = fileThrottle.lastRefillMs;
+				}
+				let fh = null;
+				try {
+					fh = await fsp.open(entryDst, "r+");
+					await fh.sync();
+				} finally {
+					if (fh) {
+						await fh.close();
+					}
+				}
+			}
+			copiedBytes += st.size;
+			filesCopied += 1;
+			if (onProgress) {
+				onProgress({ copiedBytes, totalBytes, filesCopied, currentFile: entry.name });
+			}
+			if (diskSentinel && typeof diskSentinel.checkNow === "function" && filesCopied % 64 === 0) {
+				const snap = await diskSentinel.checkNow();
+				if (snap?.pauseHeavyTasks) {
+					const err = new Error("Копирование базы данных остановлено: закончилось свободное место.");
+					err.code = "ENOSPC";
+					throw err;
+				}
+			}
+		}
+	}
+
+	return {
+		copiedBytes,
+		totalBytes,
+		filesCopied,
+		bytesPerSec,
+	};
+}
+
+async function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion, options = {}) {
 	if (!pgDataDir || !(await pathExistsAsync(path.join(pgDataDir, "PG_VERSION")))) {
 		return null;
 	}
@@ -547,11 +714,21 @@ async function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion) {
 		? path.join(path.resolve(userDataDir), "backups", "pre-update")
 		: path.dirname(path.resolve(pgDataDir));
 	const snapshotDir = path.join(baseDir, `pgdata-before-v${safeVer}-${stamp}`);
+	const tmpSnapshotDir = `${snapshotDir}.tmp`;
 	await fs.promises.mkdir(path.dirname(snapshotDir), { recursive: true });
 	try {
-		await fs.promises.cp(pgDataDir, snapshotDir, { recursive: true, force: true });
+		await copyDirectoryThrottled(pgDataDir, tmpSnapshotDir, options);
+		await fs.promises.rename(tmpSnapshotDir, snapshotDir);
 		return snapshotDir;
 	} catch (err) {
+		try {
+			await fs.promises.rm(tmpSnapshotDir, { recursive: true, force: true });
+		} catch (cleanupErr) {
+			logger.warn("Failed to remove incomplete cold PGDATA temp snapshot", {
+				tmpSnapshotDir,
+				error: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+			});
+		}
 		try {
 			await fs.promises.rm(snapshotDir, { recursive: true, force: true });
 		} catch (cleanupErr) {
@@ -685,7 +862,7 @@ async function recoverOrphanedPgDataRenameIfNeeded(pgDataDir) {
 	}
 }
 
-async function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir) {
+async function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir, options = {}) {
 	if (!pgDataSnapshotDir || !(await pathExistsAsync(path.join(pgDataSnapshotDir, "PG_VERSION")))) {
 		return { restored: false, reason: "snapshot_missing" };
 	}
@@ -699,8 +876,12 @@ async function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir) {
 	let oldRenamed = false;
 	try {
 		await fs.promises.mkdir(path.dirname(pgDataDir), { recursive: true });
-		// Stage snapshot into a sibling temp directory FIRST so a mid-copy crash never corrupts live pgDataDir.
-		await fs.promises.cp(pgDataSnapshotDir, stagingDir, { recursive: true, force: true });
+		// Stage snapshot into a sibling temp directory FIRST with HDD throttle so a mid-copy crash never corrupts live pgDataDir.
+		await copyDirectoryThrottled(pgDataSnapshotDir, stagingDir, {
+			minFloorBytes: 512 * 1024 * 1024,
+			requiredSpaceMultiplier: 1.15,
+			...options,
+		});
 
 		if (await pathExistsAsync(pgDataDir)) {
 			brokenBackupDir = `${pgDataDir}.failed-update-${stamp}`;
@@ -907,7 +1088,11 @@ async function installDesktopUpdate(options = {}) {
 
 		let pgDataSnapshotDir = null;
 		if (pgDataDir && (await pathExistsAsync(path.join(pgDataDir, "PG_VERSION")))) {
-			pgDataSnapshotDir = await createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion);
+			pgDataSnapshotDir = await createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion, {
+				bytesPerSec: options.throttleBytesPerSec,
+				diskSentinel: options.diskSentinel,
+				statfsFn: options.statfsFn,
+			});
 		}
 
 		let flagPath = null;
@@ -1528,6 +1713,7 @@ module.exports = {
 	setInstallUpdateOnQuit,
 	formatUpdateErrorMessageRu,
 	checkForDesktopUpdates,
+	copyDirectoryThrottled,
 	createColdPgDataSnapshot,
 	restoreColdPgDataSnapshot,
 	recoverOrphanedPgDataRenameIfNeeded,

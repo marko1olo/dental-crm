@@ -343,6 +343,8 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		options.hwAgentBaseUrl || ctx.supervisorState.hwAgentServer?.baseUrl || undefined;
 	const hwAgentToken =
 		options.hwAgentToken || ctx.supervisorState.hwAgentServer?.pairingToken || undefined;
+	const osControlToken =
+		options.osControlToken || ctx.supervisorState.hwAgentServer?.osControlToken || undefined;
 	let desktopAttestationSecret =
 		options.desktopAttestationSecret || ctx.supervisorState.desktopAttestationSecret || null;
 	if (!desktopAttestationSecret) {
@@ -389,6 +391,7 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 		...(snapshotPublicKeyPem ? { DENTE_SNAPSHOT_PUBLIC_KEY_PEM: snapshotPublicKeyPem } : {}),
 		...(hwAgentBaseUrl ? { DENTE_HW_AGENT_URL: hwAgentBaseUrl } : {}),
 		...(hwAgentToken ? { DENTE_HW_AGENT_TOKEN: hwAgentToken } : {}),
+		...(osControlToken ? { DENTE_OS_CONTROL_TOKEN: osControlToken } : {}),
 		...(defaultDropzonePath ? { DENTAL_DROPZONE_PATH: defaultDropzonePath } : {}),
 		...(defaultCapturesDir ? { DENTE_CAPTURES_DIR: defaultCapturesDir } : {}),
 		...(isServerHost

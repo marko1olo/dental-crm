@@ -274,9 +274,20 @@ async function ensureHwAgentStarted(options = {}) {
 			port: supervisorState.hwAgentServer.port,
 			baseUrl: supervisorState.hwAgentServer.baseUrl,
 			pairingToken: supervisorState.hwAgentServer.pairingToken,
+			...(supervisorState.hwAgentServer.osControlToken
+				? { osControlToken: supervisorState.hwAgentServer.osControlToken }
+				: {}),
+			osControlEnabled: Boolean(supervisorState.hwAgentServer.osControlEnabled),
 		};
 	}
 	const pairingToken = options.hwAgentToken || crypto.randomBytes(32).toString("hex");
+	const enableOsControl =
+		options.enableOsControl === true ||
+		String(options.env?.DENTE_ENABLE_OS_CONTROL ?? process.env.DENTE_ENABLE_OS_CONTROL ?? "").trim() === "1" ||
+		Boolean(options.osControlToken);
+	const osControlToken = enableOsControl
+		? options.osControlToken || crypto.randomBytes(32).toString("hex")
+		: null;
 	const requestedPort = options.hwAgentPort ?? 4190;
 	const defaultCapturesDir =
 		process.env.DENTE_CAPTURES_DIR ||
@@ -287,6 +298,7 @@ async function ensureHwAgentStarted(options = {}) {
 		(options.userDataDir ? path.join(options.userDataDir, "dropzone") : undefined);
 	const serverOpts = {
 		pairingToken,
+		...(osControlToken ? { osControlToken } : {}),
 		extraAllowedOrigins: options.extraAllowedOrigins || [],
 		...(defaultCapturesDir ? { capturesDir: defaultCapturesDir } : {}),
 		...(defaultDropzoneRoot ? { dropzoneRoot: defaultDropzoneRoot } : {}),
@@ -321,6 +333,8 @@ async function ensureHwAgentStarted(options = {}) {
 			port: started.port,
 			baseUrl: started.baseUrl,
 			pairingToken: started.pairingToken,
+			...(started.osControlToken ? { osControlToken: started.osControlToken } : {}),
+			osControlEnabled: Boolean(started.osControlEnabled),
 		};
 	} catch (err) {
 		logger.warn("Failed to start dente-hw-agent", {
@@ -461,7 +475,13 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 				apiBaseUrl,
 				vaultSecrets,
 				memoryProfile,
-				...(hwAgentStarted.started ? { hwAgentBaseUrl: hwAgentStarted.baseUrl, hwAgentToken: hwAgentStarted.pairingToken } : {}),
+				...(hwAgentStarted.started
+					? {
+							hwAgentBaseUrl: hwAgentStarted.baseUrl,
+							hwAgentToken: hwAgentStarted.pairingToken,
+							...(hwAgentStarted.osControlToken ? { osControlToken: hwAgentStarted.osControlToken } : {}),
+						}
+					: {}),
 				desktopAttestationSecret: supervisorState.desktopAttestationSecret,
 			})
 		: (await probeApiHealth(apiBaseUrl, 300)).reachable
@@ -488,7 +508,13 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 	}
 
 	const hwAgentPublicStatus = hwAgentStarted.started
-		? { started: true, alreadyRunning: Boolean(hwAgentStarted.alreadyRunning), port: hwAgentStarted.port, baseUrl: hwAgentStarted.baseUrl }
+		? {
+				started: true,
+				alreadyRunning: Boolean(hwAgentStarted.alreadyRunning),
+				port: hwAgentStarted.port,
+				baseUrl: hwAgentStarted.baseUrl,
+				osControlEnabled: Boolean(hwAgentStarted.osControlEnabled),
+			}
 		: hwAgentStarted.skipped
 			? { started: false, skipped: true, reason: hwAgentStarted.reason }
 			: { started: false, error: hwAgentStarted.error };

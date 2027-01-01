@@ -16,7 +16,6 @@ const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const readline = require("node:readline");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { sharedProcessJobGuard } = require("./processJobObjectGuard.cjs");
 const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
@@ -26,6 +25,8 @@ const logger = createDesktopLogger("Win32DesktopWorker");
 const DEFAULT_REQUEST_TIMEOUT_MS = 25_000;
 const MAX_RESTARTS_IN_WINDOW = 3;
 const RESTART_WINDOW_MS = 30_000;
+const MAX_STDOUT_LINE_BYTES = 2 * 1024 * 1024;
+const DESKTOP_WORKER_ACCESS_MASK = 0x00c3; // READOBJECTS | CREATEWINDOW | ENUMERATE | WRITEOBJECTS
 
 const WIN32_WORKER_SCRIPT = [
 	"$ErrorActionPreference = 'Stop'",
@@ -40,6 +41,7 @@ const WIN32_WORKER_SCRIPT = [
 	"using System.Runtime.InteropServices;",
 	"using System.Text;",
 	"public static class DenteWin32 {",
+	"  private static IntPtr _hDesktop = IntPtr.Zero;",
 	"  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);",
 	"  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }",
 	"  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }",
@@ -49,6 +51,7 @@ const WIN32_WORKER_SCRIPT = [
 	"  [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }",
 	'  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr OpenDesktopW(string lpszDesktop, uint dwFlags, bool fInherit, uint dwDesiredAccess);',
 	'  [DllImport("user32.dll")] public static extern bool SetThreadDesktop(IntPtr hDesktop);',
+	'  [DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr hDesktop);',
 	'  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);',
 	'  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);',
 	'  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);',
@@ -71,7 +74,13 @@ const WIN32_WORKER_SCRIPT = [
 	'  [DllImport("user32.dll")] public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);',
 	"  public static void InitDesktop() {",
 	'    try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch (Exception ex) { Console.Error.WriteLine(ex.Message); }',
-	'    try { IntPtr d = OpenDesktopW("default", 0, false, 0x01FF); if (d != IntPtr.Zero) SetThreadDesktop(d); } catch (Exception ex) { Console.Error.WriteLine(ex.Message); }',
+	`    try { IntPtr d = OpenDesktopW("default", 0, false, 0x${DESKTOP_WORKER_ACCESS_MASK.toString(16).toUpperCase()}); if (d != IntPtr.Zero) { if (SetThreadDesktop(d)) { _hDesktop = d; } else { CloseDesktop(d); } } } catch (Exception ex) { Console.Error.WriteLine(ex.Message); }`,
+	"  }",
+	"  public static void CleanupDesktop() {",
+	"    if (_hDesktop != IntPtr.Zero) {",
+	"      IntPtr h = _hDesktop; _hDesktop = IntPtr.Zero;",
+	"      try { CloseDesktop(h); } catch (Exception ex) { Console.Error.WriteLine(ex.Message); }",
+	"    }",
 	"  }",
 	"  public static List<object> ListWindows() {",
 	"    var items = new List<object>();",
@@ -100,23 +109,23 @@ const WIN32_WORKER_SCRIPT = [
 	"    if (fgThread != 0 && fgThread != curThread) attached = AttachThreadInput(curThread, fgThread, true);",
 	"    try { ShowWindow(hWnd, 5); return SetForegroundWindow(hWnd); } finally { if (attached) AttachThreadInput(curThread, fgThread, false); }",
 	"  }",
-	"  public static void SendUnicodeText(string text) {",
-	"    if (string.IsNullOrEmpty(text)) return;",
+	"  public static uint SendUnicodeText(string text) {",
+	"    if (string.IsNullOrEmpty(text)) return 0u;",
 	"    var list = new List<INPUT>(text.Length * 2);",
 	"    foreach (char ch in text) {",
 	"      list.Add(new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = 0, wScan = (ushort)ch, dwFlags = 0x0004 } } });",
 	"      list.Add(new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = 0, wScan = (ushort)ch, dwFlags = 0x0006 } } });",
 	"    }",
 	"    var arr = list.ToArray();",
-	"    SendInput((uint)arr.Length, arr, Marshal.SizeOf(typeof(INPUT)));",
+	"    return SendInput((uint)arr.Length, arr, Marshal.SizeOf(typeof(INPUT)));",
 	"  }",
-	"  public static void SendVk(ushort vk, bool keyUp) {",
+	"  public static bool SendVk(ushort vk, bool keyUp) {",
 	"    var arr = new INPUT[] { new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, wScan = 0, dwFlags = keyUp ? 0x0002u : 0u } } } };",
-	"    SendInput(1, arr, Marshal.SizeOf(typeof(INPUT)));",
+	"    return SendInput(1, arr, Marshal.SizeOf(typeof(INPUT))) == 1u;",
 	"  }",
-	"  public static void MouseBtn(uint flags, uint data) {",
+	"  public static bool MouseBtn(uint flags, uint data) {",
 	"    var arr = new INPUT[] { new INPUT { type = 0, u = new InputUnion { mi = new MOUSEINPUT { dwFlags = flags, mouseData = data } } } };",
-	"    SendInput(1, arr, Marshal.SizeOf(typeof(INPUT)));",
+	"    return SendInput(1, arr, Marshal.SizeOf(typeof(INPUT))) == 1u;",
 	"  }",
 	"}",
 	"'@",
@@ -197,26 +206,54 @@ const WIN32_WORKER_SCRIPT = [
 	"      return @{ clicked = $true; button = $btn; clicks = $clicks }",
 	"    }",
 	"    'input.mouse_drag' {",
-	"      [DenteWin32]::SetCursorPos([int]$p.fromX, [int]$p.fromY) | Out-Null",
-	"      [DenteWin32]::MouseBtn(0x0002, 0)",
-	"      $steps = 10",
-	"      for ($i = 1; $i -le $steps; $i++) { $cx = [int]($p.fromX + ($p.toX - $p.fromX) * $i / $steps); $cy = [int]($p.fromY + ($p.toY - $p.fromY) * $i / $steps); [DenteWin32]::SetCursorPos($cx, $cy) | Out-Null; Start-Sleep -Milliseconds 12 }",
-	"      [DenteWin32]::MouseBtn(0x0004, 0)",
+	"      $mouseDown = $false",
+	"      try {",
+	"        [DenteWin32]::SetCursorPos([int]$p.fromX, [int]$p.fromY) | Out-Null",
+	"        if (-not [DenteWin32]::MouseBtn(0x0002, 0)) { throw 'SEND_INPUT_BLOCKED: mouse down rejected' }",
+	"        $mouseDown = $true",
+	"        $steps = 10",
+	"        for ($i = 1; $i -le $steps; $i++) { $cx = [int]($p.fromX + ($p.toX - $p.fromX) * $i / $steps); $cy = [int]($p.fromY + ($p.toY - $p.fromY) * $i / $steps); [DenteWin32]::SetCursorPos($cx, $cy) | Out-Null; Start-Sleep -Milliseconds 12 }",
+	"      } finally {",
+	"        if ($mouseDown) { [void][DenteWin32]::MouseBtn(0x0004, 0) }",
+	"      }",
 	"      return @{ dragged = $true }",
 	"    }",
 	"    'input.scroll' {",
 	"      if ($null -ne $p.x -and $null -ne $p.y) { [DenteWin32]::SetCursorPos([int]$p.x, [int]$p.y) | Out-Null }",
 	"      $delta = if ($null -ne $p.deltaY) { [int]$p.deltaY } else { -120 }",
-	"      [DenteWin32]::MouseBtn(0x0800, [uint32]([int64]$delta -band 0xFFFFFFFFL))",
+	"      if (-not [DenteWin32]::MouseBtn(0x0800, [uint32]([int64]$delta -band 0xFFFFFFFFL))) { throw 'SEND_INPUT_BLOCKED: scroll rejected' }",
 	"      return @{ scrolled = $true; deltaY = $delta }",
 	"    }",
-	"    'input.type_text' { [DenteWin32]::SendUnicodeText([string]$p.text); return @{ typed = $true; length = ([string]$p.text).Length } }",
-	"    'input.press_key' { $vk = Resolve-Vk ([string]$p.key); [DenteWin32]::SendVk($vk, $false); [DenteWin32]::SendVk($vk, $true); return @{ pressed = [string]$p.key } }",
+	"    'input.type_text' {",
+	"      $textVal = [string]$p.text",
+	"      $expected = [uint32]($textVal.Length * 2)",
+	"      $sent = [DenteWin32]::SendUnicodeText($textVal)",
+	"      if ($sent -ne $expected) { return @{ ok = $false; code = 'SEND_INPUT_BLOCKED'; sent = $sent; expected = $expected; error = \"SendInput inserted $sent of $expected events (UIPI block or locked desktop)\" } }",
+	"      return @{ typed = $true; length = $textVal.Length; sent = $sent; expected = $expected }",
+	"    }",
+	"    'input.press_key' {",
+	"      $vk = Resolve-Vk ([string]$p.key)",
+	"      $downOk = $false",
+	"      try {",
+	"        if (-not [DenteWin32]::SendVk($vk, $false)) { throw \"SEND_INPUT_BLOCKED: key down rejected ($($p.key))\" }",
+	"        $downOk = $true",
+	"      } finally {",
+	"        if ($downOk) { [void][DenteWin32]::SendVk($vk, $true) }",
+	"      }",
+	"      return @{ pressed = [string]$p.key }",
+	"    }",
 	"    'input.hotkey' {",
 	"      $keys = @($p.keys); $vks = @()",
 	"      foreach ($k in $keys) { $vks += Resolve-Vk ([string]$k) }",
-	"      foreach ($vk in $vks) { [DenteWin32]::SendVk($vk, $false) }",
-	"      for ($i = $vks.Count - 1; $i -ge 0; $i--) { [DenteWin32]::SendVk($vks[$i], $true) }",
+	"      $pressed = New-Object System.Collections.Generic.List[uint16]",
+	"      try {",
+	"        foreach ($vk in $vks) {",
+	"          if (-not [DenteWin32]::SendVk($vk, $false)) { throw \"SEND_INPUT_BLOCKED: hotkey key down rejected (vk=$vk)\" }",
+	"          [void]$pressed.Add($vk)",
+	"        }",
+	"      } finally {",
+	"        for ($i = $pressed.Count - 1; $i -ge 0; $i--) { [void][DenteWin32]::SendVk($pressed[$i], $true) }",
+	"      }",
 	"      return @{ hotkey = $keys }",
 	"    }",
 	"    'ui.tree' {",
@@ -259,9 +296,13 @@ const WIN32_WORKER_SCRIPT = [
 	"      $idx = if ($null -ne $p.screenIndex) { [Math]::Max(0, [Math]::Min($screens.Length - 1, [int]$p.screenIndex)) } else { 0 }",
 	"      $b = $screens[$idx].Bounds",
 	"      if ($p.roi) { $rect = New-Object System.Drawing.Rectangle(($b.X + [int]$p.roi.x), ($b.Y + [int]$p.roi.y), [int]$p.roi.width, [int]$p.roi.height) } else { $rect = $b }",
+	"      $outPath = if ($p.outputPath) { [string]$p.outputPath } else { $capDir = if ($env:DENTE_CAPTURES_DIR) { $env:DENTE_CAPTURES_DIR } else { [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), 'dente-captures') }; [void][System.IO.Directory]::CreateDirectory($capDir); [System.IO.Path]::Combine($capDir, ('screen_w32_' + [Guid]::NewGuid().ToString('N') + '.png')) }",
+	"      $outDir = [System.IO.Path]::GetDirectoryName($outPath)",
+	"      if ($outDir) { [void][System.IO.Directory]::CreateDirectory($outDir) }",
+	"      $tmpOut = $outPath + '.tmp'",
 	"      $bmp = New-Object System.Drawing.Bitmap $rect.Width, $rect.Height",
 	"      $g = [System.Drawing.Graphics]::FromImage($bmp)",
-	"      try { $g.CopyFromScreen($rect.Location, [System.Drawing.Point]::Empty, $rect.Size); $ms = New-Object System.IO.MemoryStream; $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); return @{ pngBase64 = [Convert]::ToBase64String($ms.ToArray()); width = $rect.Width; height = $rect.Height; screenIndex = $idx } } finally { $g.Dispose(); $bmp.Dispose() }",
+	"      try { $g.CopyFromScreen($rect.Location, [System.Drawing.Point]::Empty, $rect.Size); $bmp.Save($tmpOut, [System.Drawing.Imaging.ImageFormat]::Png); if ([System.IO.File]::Exists($outPath)) { [System.IO.File]::Delete($outPath) }; [System.IO.File]::Move($tmpOut, $outPath); $fi = New-Object System.IO.FileInfo($outPath); return @{ filePath = $outPath; bytes = $fi.Length; width = $rect.Width; height = $rect.Height; screenIndex = $idx } } catch { if ([System.IO.File]::Exists($tmpOut)) { [System.IO.File]::Delete($tmpOut) }; throw } finally { $g.Dispose(); $bmp.Dispose() }",
 	"    }",
 	"    default { throw \"Unknown op: $op\" }",
 	"  }",
@@ -269,19 +310,23 @@ const WIN32_WORKER_SCRIPT = [
 	"$stdinReader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8NoBom)",
 	"$stdoutWriter = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $utf8NoBom)",
 	"$stdoutWriter.AutoFlush = $true",
-	"while ($null -ne ($line = $stdinReader.ReadLine())) {",
-	"  if ([string]::IsNullOrWhiteSpace($line)) { continue }",
-	"  $reqId = ''",
-	"  try {",
-	"    $req = $line | ConvertFrom-Json",
-	"    $reqId = [string]$req.id",
-	"    $res = Invoke-Op ([string]$req.op) $req.params",
-	"    $out = @{ id = $reqId; ok = $true; data = $res } | ConvertTo-Json -Depth 12 -Compress",
-	"    $stdoutWriter.WriteLine($out)",
-	"  } catch {",
-	"    $err = @{ id = $reqId; ok = $false; error = $_.Exception.Message } | ConvertTo-Json -Depth 4 -Compress",
-	"    $stdoutWriter.WriteLine($err)",
+	"try {",
+	"  while ($null -ne ($line = $stdinReader.ReadLine())) {",
+	"    if ([string]::IsNullOrWhiteSpace($line)) { continue }",
+	"    $reqId = ''",
+	"    try {",
+	"      $req = $line | ConvertFrom-Json",
+	"      $reqId = [string]$req.id",
+	"      $res = Invoke-Op ([string]$req.op) $req.params",
+	"      $out = @{ id = $reqId; ok = $true; data = $res } | ConvertTo-Json -Depth 12 -Compress",
+	"      $stdoutWriter.WriteLine($out)",
+	"    } catch {",
+	"      $err = @{ id = $reqId; ok = $false; error = $_.Exception.Message } | ConvertTo-Json -Depth 4 -Compress",
+	"      $stdoutWriter.WriteLine($err)",
+	"    }",
 	"  }",
+	"} finally {",
+	"  [DenteWin32]::CleanupDesktop()",
 	"}",
 ].join("\n");
 
@@ -370,17 +415,103 @@ class Win32DesktopWorker extends EventEmitter {
 		this.spawnFn = typeof options.spawnFn === "function" ? options.spawnFn : null;
 		this.jobGuard = options.jobGuard || sharedProcessJobGuard;
 		this.requestTimeoutMs = Number(options.requestTimeoutMs) || DEFAULT_REQUEST_TIMEOUT_MS;
+		this.maxStdoutLineBytes = Math.max(4096, Number(options.maxStdoutLineBytes) || MAX_STDOUT_LINE_BYTES);
 		this.child = null;
-		this.rl = null;
+		this.stdoutListener = null;
+		this.stdoutBuffer = Buffer.alloc(0);
+		this.discardingOversizedLine = false;
 		this.pending = new Map();
 		this.seq = 0;
 		this.restartTimestamps = [];
+		this.startingPromise = null;
 		this.restartingPromise = null;
 		this.disposed = false;
 	}
 
 	isSupported() {
 		return this.platform === "win32";
+	}
+
+	async ensureStartedSerialized() {
+		while (this.restartingPromise || this.startingPromise) {
+			await (this.restartingPromise || this.startingPromise);
+		}
+		if (this.child && !this.child.killed && this.child.exitCode === null) {
+			return { ok: true };
+		}
+		let resolveStart;
+		this.startingPromise = new Promise((r) => {
+			resolveStart = r;
+		});
+		try {
+			return this.ensureStarted();
+		} finally {
+			this.startingPromise = null;
+			resolveStart();
+		}
+	}
+
+	attachStdoutReader(child) {
+		this.stdoutBuffer = Buffer.alloc(0);
+		this.discardingOversizedLine = false;
+		const onData = (chunk) => {
+			if (this.child !== child) return;
+			const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			let offset = 0;
+			while (offset < buf.length) {
+				const nlIdx = buf.indexOf(0x0a, offset);
+				if (this.discardingOversizedLine) {
+					if (nlIdx === -1) {
+						return;
+					}
+					this.discardingOversizedLine = false;
+					offset = nlIdx + 1;
+					continue;
+				}
+				if (nlIdx === -1) {
+					const tail = buf.subarray(offset);
+					if (this.stdoutBuffer.length + tail.length > this.maxStdoutLineBytes) {
+						this.handleOversizedStdoutLine();
+						this.stdoutBuffer = Buffer.alloc(0);
+						this.discardingOversizedLine = true;
+						return;
+					}
+					this.stdoutBuffer = Buffer.concat([this.stdoutBuffer, tail]);
+					return;
+				}
+				const segment = buf.subarray(offset, nlIdx);
+				if (this.stdoutBuffer.length + segment.length > this.maxStdoutLineBytes) {
+					this.handleOversizedStdoutLine();
+					this.stdoutBuffer = Buffer.alloc(0);
+					offset = nlIdx + 1;
+					continue;
+				}
+				const fullLine =
+					this.stdoutBuffer.length > 0
+						? Buffer.concat([this.stdoutBuffer, segment])
+						: segment;
+				this.stdoutBuffer = Buffer.alloc(0);
+				offset = nlIdx + 1;
+				this.handleStdoutLine(fullLine.toString("utf8"));
+			}
+		};
+		this.stdoutListener = onData;
+		child.stdout.on("data", onData);
+	}
+
+	handleOversizedStdoutLine() {
+		logger.warn("Dropped oversized JSONL stdout line from Win32 worker", {
+			maxStdoutLineBytes: this.maxStdoutLineBytes,
+		});
+		for (const [id, entry] of this.pending.entries()) {
+			clearTimeout(entry.timer);
+			entry.resolve({
+				ok: false,
+				code: "WORKER_LINE_TOO_LARGE",
+				error: `Win32 worker response exceeded ${this.maxStdoutLineBytes} bytes`,
+			});
+			this.pending.delete(id);
+		}
 	}
 
 	ensureStarted() {
@@ -428,8 +559,7 @@ class Win32DesktopWorker extends EventEmitter {
 		}
 
 		this.child = child;
-		this.rl = readline.createInterface({ input: child.stdout });
-		this.rl.on("line", (line) => this.handleStdoutLine(line));
+		this.attachStdoutReader(child);
 
 		if (child.stderr && typeof child.stderr.on === "function") {
 			child.stderr.on("data", (chunk) => {
@@ -495,12 +625,10 @@ class Win32DesktopWorker extends EventEmitter {
 	}
 
 	async call(op, params = {}, options = {}) {
-		if (this.restartingPromise) {
-			await this.restartingPromise;
-		}
-		const started = this.ensureStarted();
+		const started = await this.ensureStartedSerialized();
 		if (!started.ok) return started;
-		if (!this.child || !this.child.stdin) {
+		const callChild = this.child;
+		if (!callChild || !callChild.stdin) {
 			return { ok: false, code: "WORKER_UNAVAILABLE", error: "Win32 desktop worker stdin unavailable." };
 		}
 
@@ -511,14 +639,16 @@ class Win32DesktopWorker extends EventEmitter {
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => {
 				this.pending.delete(id);
-				this.restartAfterTimeout(op, timeoutMs);
+				if (this.child === callChild) {
+					this.restartAfterTimeout(op, timeoutMs, callChild);
+				}
 				resolve({ ok: false, code: "WIN32_OP_TIMEOUT", error: `Win32 operation '${op}' timed out after ${timeoutMs}ms` });
 			}, timeoutMs);
 			if (typeof timer.unref === "function") timer.unref();
 
 			this.pending.set(id, { resolve, timer });
 			try {
-				this.child.stdin.write(`${JSON.stringify({ id, op, params })}\n`, "utf8");
+				callChild.stdin.write(`${JSON.stringify({ id, op, params })}\n`, "utf8");
 			} catch (err) {
 				clearTimeout(timer);
 				this.pending.delete(id);
@@ -528,10 +658,16 @@ class Win32DesktopWorker extends EventEmitter {
 		});
 	}
 
-	restartAfterTimeout(op, timeoutMs) {
+	restartAfterTimeout(op, timeoutMs, targetChild = this.child) {
+		if (this.restartingPromise) {
+			return this.restartingPromise;
+		}
+		if (!targetChild || this.child !== targetChild) {
+			return Promise.resolve();
+		}
 		const hungChild = this.child;
 		this.child = null;
-		this.cleanupStreams();
+		this.cleanupStreams(hungChild);
 
 		// Unblock any queued pending calls stuck behind the hung STA thread
 		for (const [pendingId, entry] of this.pending.entries()) {
@@ -572,11 +708,17 @@ class Win32DesktopWorker extends EventEmitter {
 		return this.restartingPromise;
 	}
 
-	cleanupStreams() {
-		if (this.rl) {
-			try { this.rl.close(); } catch (err) { logger.debug("readline close ignored", { error: err instanceof Error ? err.message : String(err) }); }
-			this.rl = null;
+	cleanupStreams(targetChild = this.child) {
+		if (this.stdoutListener && targetChild?.stdout && typeof targetChild.stdout.removeListener === "function") {
+			try {
+				targetChild.stdout.removeListener("data", this.stdoutListener);
+			} catch (err) {
+				logger.debug("stdout listener removal ignored", { error: err instanceof Error ? err.message : String(err) });
+			}
 		}
+		this.stdoutListener = null;
+		this.stdoutBuffer = Buffer.alloc(0);
+		this.discardingOversizedLine = false;
 	}
 
 	async dispose() {
@@ -597,6 +739,8 @@ class Win32DesktopWorker extends EventEmitter {
 
 module.exports = {
 	DEFAULT_REQUEST_TIMEOUT_MS,
+	MAX_STDOUT_LINE_BYTES,
+	DESKTOP_WORKER_ACCESS_MASK,
 	WIN32_WORKER_SCRIPT,
 	ensureWorkerScriptFile,
 	Win32DesktopWorker,

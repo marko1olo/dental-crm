@@ -15,6 +15,8 @@ import {
 	isValidUuid,
 } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { getRequestIdentity } from "../../security/identity.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import { VAULT_LOOPBACK_SCOPE } from "../../security/vaultLoopbackAuth.js";
 import { publicApiErrorMessage } from "../../serverModules/lifecycleHooks.js";
 import { requireSettingsSensitiveReadAccess } from "./settingsHelpers/settingsGuards.js";
 import {
@@ -140,12 +142,23 @@ async function mapWithConcurrency<T, R>(
 	return results;
 }
 
+function isAuthorizedVaultLoopback(principal: VerifiedPrincipal | undefined): boolean {
+	return (
+		principal?.authMode === "vault_loopback" &&
+		principal.role === VAULT_LOOPBACK_SCOPE
+	);
+}
+
 export function registerBackupRoutes(
 	app: FastifyInstance,
 	options: BackupRoutesOptions = {},
 ): void {
 	const backupAuthOptions = {
 		requireStaffToken: true,
+	} as const;
+	const backupVaultAllowedAuthOptions = {
+		requireStaffToken: true,
+		allowInternalBackupVaultLoopback: true,
 	} as const;
 
 	/**
@@ -155,11 +168,15 @@ export function registerBackupRoutes(
 		method: "GET",
 		path: "/api/settings/backup/list",
 		permission: "settings.read",
-		authOptions: backupAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
-			const guardedOrgId = await requireSettingsSensitiveReadAccess(request, reply);
-			if (!guardedOrgId || reply.sent) return;
-			const orgId = organizationId ?? guardedOrgId;
+		authOptions: backupVaultAllowedAuthOptions,
+		handler: async ({ principal, organizationId, request, reply }) => {
+			const isVaultLoopback = isAuthorizedVaultLoopback(principal);
+			let orgId = organizationId;
+			if (!isVaultLoopback) {
+				const guardedOrgId = await requireSettingsSensitiveReadAccess(request, reply);
+				if (!guardedOrgId || reply.sent) return;
+				orgId = organizationId ?? guardedOrgId;
+			}
 
 			try {
 				const dir = backupsDirectory();
@@ -239,7 +256,7 @@ export function registerBackupRoutes(
 		method: "POST",
 		path: "/api/settings/backup/create",
 		permission: "settings.write",
-		authOptions: backupAuthOptions,
+		authOptions: backupVaultAllowedAuthOptions,
 		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			const orgId = organizationId;
 			if (!orgId) {
@@ -256,10 +273,11 @@ export function registerBackupRoutes(
 				};
 			}
 
+			const isVaultLoopback = isAuthorizedVaultLoopback(principal);
 			const identity = getRequestIdentity(request);
 			const actorRole = principal?.role ?? identity.role;
-			const actorUserId = principal?.userId ?? identity.userId;
-			if (actorRole !== "owner" && actorRole !== "system_admin") {
+			const actorUserId = isVaultLoopback ? null : (principal?.userId ?? identity.userId);
+			if (!isVaultLoopback && actorRole !== "owner" && actorRole !== "system_admin") {
 				reply.code(403);
 				return {
 					error: "PermissionDenied",
@@ -269,7 +287,7 @@ export function registerBackupRoutes(
 			}
 
 			let dlpApprovalId: string | null = null;
-			if (principal) {
+			if (principal && !isVaultLoopback) {
 				const armor = await authorizeAndConsumeBulkExport({
 					organizationId: orgId,
 					principal,
@@ -368,7 +386,7 @@ export function registerBackupRoutes(
 							entityId: finalFilename,
 							action: "BACKUP_CREATED",
 							actorUserId,
-							reason: `sizeBytes=${stat.size}, sha256=${sha256.slice(0, 16)}${
+							reason: `${isVaultLoopback ? `scope=${VAULT_LOOPBACK_SCOPE}, ` : ""}sizeBytes=${stat.size}, sha256=${sha256.slice(0, 16)}${
 								mediaVault
 									? `, mediaFiles=${mediaVault.totalFiles}, mediaDedup=${mediaVault.deduplicatedFiles}`
 									: ""
@@ -581,17 +599,18 @@ export function registerBackupRoutes(
 		method: "POST",
 		path: "/api/settings/backup/offsite-push",
 		permission: "settings.write",
-		authOptions: backupAuthOptions,
+		authOptions: backupVaultAllowedAuthOptions,
 		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			const orgId = organizationId;
 			if (!orgId) {
 				return reply.code(401).send({ error: "StaffAuthRequired" });
 			}
 
+			const isVaultLoopback = isAuthorizedVaultLoopback(principal);
 			const identity = getRequestIdentity(request);
 			const actorRole = principal?.role ?? identity.role;
-			const actorUserId = principal?.userId ?? identity.userId;
-			if (actorRole !== "owner" && actorRole !== "system_admin") {
+			const actorUserId = isVaultLoopback ? null : (principal?.userId ?? identity.userId);
+			if (!isVaultLoopback && actorRole !== "owner" && actorRole !== "system_admin") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					message:
@@ -699,7 +718,7 @@ export function registerBackupRoutes(
 								entityId: snapshotResult?.backupId ?? deltaResult?.clientId ?? "offsite_push",
 								action: "OFFSITE_BACKUP_PUSHED",
 								actorUserId,
-								reason: `mode=${mode}, idempotencyKey=${idempotencyKey}, deltaRows=${deltaResult?.uploadedRows ?? 0}, watermark=${deltaResult?.watermarkAfter ?? "n/a"}, snapshot=${snapshotResult?.status ?? "skipped"}`,
+								reason: `${isVaultLoopback ? `scope=${VAULT_LOOPBACK_SCOPE}, ` : ""}mode=${mode}, idempotencyKey=${idempotencyKey}, deltaRows=${deltaResult?.uploadedRows ?? 0}, watermark=${deltaResult?.watermarkAfter ?? "n/a"}, snapshot=${snapshotResult?.status ?? "skipped"}`,
 							},
 							tx,
 						),

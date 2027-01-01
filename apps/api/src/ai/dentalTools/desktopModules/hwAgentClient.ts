@@ -13,6 +13,7 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 export interface HwAgentConfig {
 	readonly baseUrl: string;
 	readonly token: string;
+	readonly osControlToken?: string | undefined;
 }
 
 export type HwAgentResult<T = Record<string, unknown>> =
@@ -35,11 +36,24 @@ export type HwAgentResult<T = Record<string, unknown>> =
 export function resolveHwAgentConfig(): HwAgentConfig | null {
 	const rawUrl = process.env.DENTE_HW_AGENT_URL?.trim();
 	const token = process.env.DENTE_HW_AGENT_TOKEN?.trim() || "";
-	if (!rawUrl || !token) return null;
+	const osControlToken = process.env.DENTE_OS_CONTROL_TOKEN?.trim() || undefined;
+	if (!rawUrl || (!token && !osControlToken)) return null;
 	return {
 		baseUrl: rawUrl.replace(/\/+$/, ""),
 		token,
+		...(osControlToken ? { osControlToken } : {}),
 	};
+}
+
+function isOsControlRoute(routePath: string): boolean {
+	try {
+		const parsed = new URL(routePath.startsWith("/") ? routePath : `/${routePath}`, "http://127.0.0.1");
+		const pathname = parsed.pathname.replace(/\/+/g, "/");
+		return pathname === "/api/os" || pathname.startsWith("/api/os/");
+	} catch {
+		const normalized = routePath.startsWith("/") ? routePath : `/${routePath}`;
+		return normalized === "/api/os" || normalized.startsWith("/api/os/");
+	}
 }
 
 export function isHwAgentConfigured(): boolean {
@@ -110,6 +124,19 @@ export async function requestHwAgent<T extends Record<string, unknown> = Record<
 		};
 	}
 
+	const requiresOsToken = isOsControlRoute(routePath);
+	const selectedToken = requiresOsToken ? (cfg.osControlToken?.trim() || "") : cfg.token.trim();
+	if (!selectedToken) {
+		return {
+			ok: false,
+			status: 403,
+			code: "DESKTOP_AGENT_UNAUTHORIZED",
+			error: requiresOsToken
+				? "Управление операционной системой отключено на этом рабочем месте."
+				: "Не задан ключ доступа локального агента оборудования.",
+		};
+	}
+
 	const targetUrl = new URL(routePath.startsWith("/") ? routePath : `/${routePath}`, parsedBase);
 	const timeoutMs = Math.max(500, Math.min(30_000, options?.timeoutMs ?? DEFAULT_HW_AGENT_TIMEOUT_MS));
 	const { signal: effectiveSignal, cleanup: cleanupAbort } = combineAbortSignals(
@@ -119,7 +146,9 @@ export async function requestHwAgent<T extends Record<string, unknown> = Record<
 
 	try {
 		const headers: Record<string, string> = {
-			"X-Dente-Agent-Token": cfg.token,
+			...(requiresOsToken
+				? { "X-Dente-Os-Token": selectedToken }
+				: { "X-Dente-Agent-Token": selectedToken }),
 			Accept: "application/json",
 		};
 		if (method === "POST") {

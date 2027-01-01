@@ -193,7 +193,7 @@ describe("Helium-188 Electron main.cjs lifecycle wiring", () => {
 		assert.deepEqual(transitions, ["critical"]);
 		desktopMain.stopDesktopBackgroundServices(warmHandles);
 
-		// branch_cache starts branchNode + backupScheduler + diskSentinel, NOT warmStandby
+		// branch_cache starts branchNode + diskSentinel + manifestWatcher, NOT warmStandby or backupScheduler
 		const branchDir = makeTempDir("dente-h188-branch-");
 		const branchEvents = [];
 		const branchHandles = desktopMain.startRoleBasedBackgroundServices({
@@ -216,14 +216,17 @@ describe("Helium-188 Electron main.cjs lifecycle wiring", () => {
 				capturedBranchOpts = opts;
 				return createSpyService("branch", branchEvents);
 			},
-			createBackupSchedulerFn: () => createSpyService("backup", branchEvents),
+			createBackupSchedulerFn: () => {
+				throw new Error("backupScheduler must NOT be created for branch_cache");
+			},
 			createManifestWatcherFn: () => createSpyService("manifest", branchEvents),
 		});
 
 		assert.equal(capturedBranchOpts.clinicId, "clinic-br-7");
 		assert.equal(capturedBranchOpts.deviceId, "fp-br-7");
+		assert.equal(branchHandles.backupScheduler, null);
 		assert.ok(branchEvents.includes("branch:start"));
-		assert.ok(branchEvents.includes("backup:start"));
+		assert.equal(branchEvents.includes("backup:start"), false);
 		assert.ok(branchEvents.includes("manifest:start"));
 
 		// Verify stop continues stopping remaining handles even if one throws
@@ -239,7 +242,7 @@ describe("Helium-188 Electron main.cjs lifecycle wiring", () => {
 			},
 		});
 		assert.ok(stopRes.stopped.includes("diskSentinel"));
-		assert.ok(stopRes.stopped.includes("backupScheduler"));
+		assert.equal(stopRes.stopped.includes("backupScheduler"), false);
 		assert.ok(stopRes.stopped.includes("manifestWatcher"));
 		assert.equal(warnings.length, 1);
 		assert.equal(branchHandles.branchLeaseDaemon, null);

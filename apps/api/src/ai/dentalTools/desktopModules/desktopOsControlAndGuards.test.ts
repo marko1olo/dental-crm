@@ -47,6 +47,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 	let prevDesktopExe: string | undefined;
 	let prevAgentUrl: string | undefined;
 	let prevAgentToken: string | undefined;
+	let prevOsControlToken: string | undefined;
 	let prevKktModel: string | undefined;
 	let prevForceOffline: string | undefined;
 
@@ -54,6 +55,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 		prevDesktopExe = process.env.IS_DESKTOP_EXE;
 		prevAgentUrl = process.env.DENTE_HW_AGENT_URL;
 		prevAgentToken = process.env.DENTE_HW_AGENT_TOKEN;
+		prevOsControlToken = process.env.DENTE_OS_CONTROL_TOKEN;
 		prevKktModel = process.env.KKT_MODEL;
 		prevForceOffline = process.env.KKM_FORCE_OFFLINE;
 		process.env.IS_DESKTOP_EXE = "true";
@@ -66,6 +68,8 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 		else process.env.DENTE_HW_AGENT_URL = prevAgentUrl;
 		if (prevAgentToken === undefined) delete process.env.DENTE_HW_AGENT_TOKEN;
 		else process.env.DENTE_HW_AGENT_TOKEN = prevAgentToken;
+		if (prevOsControlToken === undefined) delete process.env.DENTE_OS_CONTROL_TOKEN;
+		else process.env.DENTE_OS_CONTROL_TOKEN = prevOsControlToken;
 		if (prevKktModel === undefined) delete process.env.KKT_MODEL;
 		else process.env.KKT_MODEL = prevKktModel;
 		if (prevForceOffline === undefined) delete process.env.KKM_FORCE_OFFLINE;
@@ -485,8 +489,11 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 	test("hwAgentClient and 6 OS tools work against loopback mock agent and deny web_browser", async () => {
 		const calls: Array<{ method: string; url: string; token: string | undefined }> = [];
 		const server = http.createServer((req, res) => {
-			calls.push({ method: req.method ?? "", url: req.url ?? "", token: req.headers["x-dente-agent-token"] as string | undefined });
-			if (req.headers["x-dente-agent-token"] !== "unit-tok") {
+			const isOs = (req.url ?? "").startsWith("/api/os/");
+			const provided = (isOs ? req.headers["x-dente-os-token"] : req.headers["x-dente-agent-token"]) as string | undefined;
+			calls.push({ method: req.method ?? "", url: req.url ?? "", token: provided });
+			const expected = isOs ? "unit-os-tok" : "unit-tok";
+			if (provided !== expected) {
 				res.writeHead(401, { "Content-Type": "application/json" });
 				res.end(JSON.stringify({ error: "Unauthorized" }));
 				return;
@@ -508,10 +515,11 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 		try {
 			process.env.DENTE_HW_AGENT_URL = `http://127.0.0.1:${port}`;
 			process.env.DENTE_HW_AGENT_TOKEN = "unit-tok";
+			process.env.DENTE_OS_CONTROL_TOKEN = "unit-os-tok";
 
 			// Rejects non-loopback host
 			const nonLoop = await requestHwAgent("GET", "/api/os/windows", undefined, {
-				configOverride: { baseUrl: "http://8.8.8.8:4190", token: "unit-tok" },
+				configOverride: { baseUrl: "http://8.8.8.8:4190", token: "unit-tok", osControlToken: "unit-os-tok" },
 			});
 			assert.strictEqual(nonLoop.ok, false);
 			if (!nonLoop.ok) assert.strictEqual(nonLoop.code, "DESKTOP_AGENT_INVALID_URL");
@@ -554,7 +562,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			let raw = "";
 			req.on("data", (chunk) => { raw += String(chunk); });
 			req.on("end", () => {
-				if (req.headers["x-dente-agent-token"] !== "cap-tok") {
+				if (req.headers["x-dente-os-token"] !== "cap-os-tok") {
 					res.writeHead(401, { "Content-Type": "application/json" });
 					res.end(JSON.stringify({ ok: false, error: "Unauthorized" }));
 					return;
@@ -590,6 +598,7 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 		process.env.DENTAL_DROPZONE_PATH = dropzoneDir;
 		process.env.DENTE_HW_AGENT_URL = `http://127.0.0.1:${port}`;
 		process.env.DENTE_HW_AGENT_TOKEN = "cap-tok";
+		process.env.DENTE_OS_CONTROL_TOKEN = "cap-os-tok";
 
 		try {
 			const defaultRes = await handleCaptureWorkstationScreen(

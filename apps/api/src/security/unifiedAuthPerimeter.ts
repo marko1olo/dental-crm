@@ -67,6 +67,12 @@ import {
 	isStateChangingRequest,
 } from "./identityModules/tokenSignerAndVerifier.js";
 import {
+	isAllowedVaultLoopbackPermission,
+	rejectIfVaultResolutionFailed,
+	resolveInternalBackupVaultLoopback,
+	VAULT_LOOPBACK_SCOPE,
+} from "./vaultLoopbackAuth.js";
+import {
 	fetchRoleMatrixOverrides,
 	type Permission,
 	permissionRefusalMessage,
@@ -89,7 +95,8 @@ export interface VerifiedPrincipal {
 		| "clinic_token"
 		| "demo_showcase"
 		| "admin_secret"
-		| "api_key";
+		| "api_key"
+		| "vault_loopback";
 }
 
 export type PermissionRequirement =
@@ -130,6 +137,12 @@ export interface PrincipalAuthOptions {
 	 * OPEN_API_SCOPE_BY_PERMISSION) — роль принципала роли не играет.
 	 */
 	allowOpenApiKey?: boolean | undefined;
+	/**
+	 * Разрешает loopback-аутентификацию локальной службы резервного копирования
+	 * (`DENTE_VAULT_SERVICE_TOKEN`, скоуп `internal_backup_vault`) без прав `owner`
+	 * на остальных маршрутах API.
+	 */
+	allowInternalBackupVaultLoopback?: boolean | undefined;
 	distinguishExpiredClinicToken?: boolean | undefined;
 	missingAuthCode?: string | undefined;
 	missingAuthMessage?: string | undefined;
@@ -434,6 +447,29 @@ export async function requireVerifiedPrincipal(
 	});
 	if (openApiErrorSent) return null;
 	if (apiKeyPrincipal) return apiKeyPrincipal;
+
+	if (
+		options?.allowInternalBackupVaultLoopback === true &&
+		isAllowedVaultLoopbackPermission(permission)
+	) {
+		const vaultRes = await resolveInternalBackupVaultLoopback(request);
+		if (vaultRes.matched) {
+			if (!vaultRes.ok) {
+				await rejectIfVaultResolutionFailed(reply, vaultRes);
+				return null;
+			}
+			return {
+				organizationId: vaultRes.organizationId,
+				userId: null,
+				role: VAULT_LOOPBACK_SCOPE,
+				clinicalRole: null,
+				canSignMedicalRecords: false,
+				fullName: "Desktop Backup Vault",
+				sessionId: null,
+				authMode: "vault_loopback",
+			};
+		}
+	}
 
 	const identity = getRequestIdentity(request);
 

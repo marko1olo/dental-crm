@@ -22,6 +22,10 @@ const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("OsControlBridge");
 
 const DEFAULT_MAX_SCREEN_WIDTH = 1600;
+const DEFAULT_MAX_CAPTURE_FILES = 50;
+const DEFAULT_MAX_CAPTURE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_WORKER_CAPTURE_BYTES = 64 * 1024 * 1024;
+const CAPTURE_FILE_NAME_RE = /^screen_\d+_\d+\.png$/;
 const CYRILLIC_RE = /[\u0400-\u04FF]/;
 const PROTECTED_PROCESS_NAMES = new Set([
 	"postgres",
@@ -183,14 +187,64 @@ function createOsControlBridge(deps = {}) {
 		if (action === "minimize") return unpackWorkerResult(await worker.call("windows.minimize", { hwnd }));
 		if (action === "maximize") return unpackWorkerResult(await worker.call("windows.maximize", { hwnd }));
 		if (action === "restore") return unpackWorkerResult(await worker.call("windows.restore", { hwnd }));
-		if (action === "close") return unpackWorkerResult(await worker.call("windows.close", { hwnd }));
+		if (action === "close") {
+			const listed = await listWindows();
+			if (!listed.ok) {
+				return {
+					ok: false,
+					code: "WINDOW_PID_CHECK_FAILED",
+					error: "Не удалось проверить владельца окна перед закрытием.",
+				};
+			}
+			const targetWin = listed.windows.find((w) => Number(w?.hwnd) === hwnd);
+			if (!targetWin) {
+				return { ok: false, code: "WINDOW_NOT_FOUND", error: `Окно hwnd=${hwnd} не найдено.` };
+			}
+			const targetPid = Number(targetWin.pid);
+			if (!Number.isInteger(targetPid) || targetPid <= 0) {
+				return {
+					ok: false,
+					code: "WINDOW_PID_CHECK_FAILED",
+					error: "Не удалось определить PID окна перед закрытием.",
+				};
+			}
+			if (resolveProtectedPidSet().has(targetPid)) {
+				return {
+					ok: false,
+					code: "PROTECTED_PID",
+					error: `Отказ закрыть защищённое окно DENTE/PG18 (PID ${targetPid}).`,
+				};
+			}
+			const inspected = await inspectProcess(targetPid);
+			if (inspected.ok && inspected.process?.protected) {
+				return {
+					ok: false,
+					code: "PROTECTED_PID",
+					error: `Отказ закрыть защищённое окно ${inspected.process.name} (PID ${targetPid}).`,
+				};
+			}
+			return unpackWorkerResult(await worker.call("windows.close", { hwnd }));
+		}
 		if (action === "move_resize") {
-			const x = Number(params.x ?? 0);
-			const y = Number(params.y ?? 0);
+			const x = params.x === undefined ? 0 : Number(params.x);
+			const y = params.y === undefined ? 0 : Number(params.y);
 			const width = Number(params.width);
 			const height = Number(params.height);
-			if (!Number.isFinite(width) || !Number.isFinite(height) || width < 50 || height < 50) {
-				return { ok: false, code: "INVALID_BOUNDS", error: "width and height must be >= 50." };
+			if (
+				!Number.isFinite(x) ||
+				!Number.isFinite(y) ||
+				x < -32768 ||
+				x > 32768 ||
+				y < -32768 ||
+				y > 32768 ||
+				!Number.isFinite(width) ||
+				!Number.isFinite(height) ||
+				width < 50 ||
+				height < 50 ||
+				width > 16384 ||
+				height > 16384
+			) {
+				return { ok: false, code: "INVALID_BOUNDS", error: "x/y must be finite (-32768..32768) and width/height must be 50..16384." };
 			}
 			return unpackWorkerResult(await worker.call("windows.move_resize", { hwnd, x, y, width, height }));
 		}
@@ -291,6 +345,24 @@ function createOsControlBridge(deps = {}) {
 					});
 				}
 			}
+			if (!clipboardHasNonText && typeof el.clipboard.availableFormats === "function") {
+				try {
+					const formats = el.clipboard.availableFormats();
+					if (
+						Array.isArray(formats) &&
+						formats.some((fmt) => {
+							const lower = String(fmt || "").toLowerCase();
+							return lower.includes("html") || lower.includes("rtf") || lower.startsWith("image/");
+						})
+					) {
+						clipboardHasNonText = true;
+					}
+				} catch (fmtErr) {
+					logger.debug("Clipboard formats check before Cyrillic paste failed", {
+						error: fmtErr instanceof Error ? fmtErr.message : String(fmtErr),
+					});
+				}
+			}
 		}
 		if (!clipboardHasNonText && CYRILLIC_RE.test(safeText) && el?.clipboard?.readText && el?.clipboard?.writeText) {
 			let prevText = null;
@@ -315,6 +387,20 @@ function createOsControlBridge(deps = {}) {
 							logger.debug("Skipped clipboard restore because user copied new content during paste window");
 							return;
 						}
+						if (typeof el.clipboard.readHTML === "function") {
+							const currentHtml = el.clipboard.readHTML();
+							if (typeof currentHtml === "string" && currentHtml.length > 0) {
+								logger.debug("Skipped clipboard restore because rich HTML content is now present");
+								return;
+							}
+						}
+						if (typeof el.clipboard.readImage === "function") {
+							const currentImg = el.clipboard.readImage();
+							if (currentImg && typeof currentImg.isEmpty === "function" && !currentImg.isEmpty()) {
+								logger.debug("Skipped clipboard restore because image content is now present");
+								return;
+							}
+						}
 						if (prevText === "" && typeof el.clipboard.clear === "function") {
 							el.clipboard.clear();
 						} else {
@@ -332,7 +418,7 @@ function createOsControlBridge(deps = {}) {
 				return { ok: true, typed: true, length: safeText.length, method: "clipboard_paste" };
 			}
 		}
-		const uniRes = await worker.call("input.type_text", { text: safeText });
+		const uniRes = unpackWorkerResult(await worker.call("input.type_text", { text: safeText }));
 		if (!uniRes.ok) return uniRes;
 		return { ok: true, typed: true, length: safeText.length, method: "send_input_unicode" };
 	}
@@ -359,6 +445,90 @@ function createOsControlBridge(deps = {}) {
 		if (action === "set_value") return unpackWorkerResult(await worker.call("ui.set_value", params));
 		if (action === "read_value") return unpackWorkerResult(await worker.call("ui.read_value", params));
 		return { ok: false, code: "UNKNOWN_UI_ACTION", error: `Unsupported UI automation action: ${action}` };
+	}
+
+	async function writeCaptureFileSafely(dir, fileName, buffer) {
+		const dirStat = await fs.promises.lstat(dir);
+		if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+			const err = new Error("Каталог сохранения скриншотов не должен быть символической ссылкой.");
+			err.code = "OUTPUT_DIR_FORBIDDEN";
+			throw err;
+		}
+		const targetPath = path.join(dir, fileName);
+		try {
+			const existingStat = await fs.promises.lstat(targetPath);
+			if (existingStat.isSymbolicLink()) {
+				const err = new Error("Отказ перезаписи символической ссылки при сохранении скриншота.");
+				err.code = "OUTPUT_DIR_FORBIDDEN";
+				throw err;
+			}
+		} catch (statErr) {
+			const code = statErr && typeof statErr === "object" && "code" in statErr ? String(statErr.code) : "";
+			if (code !== "ENOENT") throw statErr;
+		}
+		const tmpPath = path.join(dir, `.${fileName}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`);
+		let fh = null;
+		try {
+			fh = await fs.promises.open(tmpPath, "wx", 0o600);
+			await fh.writeFile(buffer);
+			await fh.sync();
+			await fh.close();
+			fh = null;
+			await fs.promises.rename(tmpPath, targetPath);
+			return targetPath;
+		} catch (err) {
+			if (fh) {
+				try { await fh.close(); } catch (closeErr) { logger.debug("Capture tmp close failed", { error: closeErr instanceof Error ? closeErr.message : String(closeErr) }); }
+			}
+			try { await fs.promises.unlink(tmpPath); } catch (unlinkErr) {
+				const code = unlinkErr && typeof unlinkErr === "object" && "code" in unlinkErr ? String(unlinkErr.code) : "";
+				if (code !== "ENOENT") logger.debug("Capture tmp unlink failed", { tmpPath, error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr) });
+			}
+			throw err;
+		}
+	}
+
+	async function rotateOldCaptures(dir) {
+		const maxFiles =
+			Number.isInteger(deps.maxCaptureFiles) && deps.maxCaptureFiles > 0
+				? deps.maxCaptureFiles
+				: DEFAULT_MAX_CAPTURE_FILES;
+		const maxAgeMs =
+			Number.isFinite(deps.maxCaptureAgeMs) && deps.maxCaptureAgeMs > 0
+				? deps.maxCaptureAgeMs
+				: DEFAULT_MAX_CAPTURE_AGE_MS;
+		const nowMs = Date.now();
+		let entries;
+		try {
+			entries = await fs.promises.readdir(dir, { withFileTypes: true });
+		} catch (err) {
+			logger.debug("Capture rotation readdir skipped", { dir, error: err instanceof Error ? err.message : String(err) });
+			return;
+		}
+		const files = [];
+		for (const entry of entries) {
+			if (!entry.isFile() || !CAPTURE_FILE_NAME_RE.test(entry.name)) continue;
+			const fullPath = path.join(dir, entry.name);
+			try {
+				const st = await fs.promises.lstat(fullPath);
+				if (st.isSymbolicLink() || !st.isFile()) continue;
+				if (nowMs - st.mtimeMs > maxAgeMs) {
+					await fs.promises.unlink(fullPath);
+					continue;
+				}
+				files.push({ fullPath, mtimeMs: st.mtimeMs });
+			} catch (err) {
+				logger.debug("Capture rotation entry skipped", { fullPath, error: err instanceof Error ? err.message : String(err) });
+			}
+		}
+		files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+		for (const oldFile of files.slice(maxFiles)) {
+			try {
+				await fs.promises.unlink(oldFile.fullPath);
+			} catch (err) {
+				logger.debug("Capture rotation unlink skipped", { fullPath: oldFile.fullPath, error: err instanceof Error ? err.message : String(err) });
+			}
+		}
 	}
 
 	async function captureScreen(params = {}) {
@@ -427,13 +597,39 @@ function createOsControlBridge(deps = {}) {
 		}
 
 		if (!pngBuffer) {
-			const res = await worker.call("screen.capture", { screenIndex, roi });
+			const tempDirVerdict = validatedOutputDir
+				? { ok: true, outputDir: validatedOutputDir }
+				: validateCaptureOutputDir(undefined);
+			if (!tempDirVerdict.ok) return tempDirVerdict;
+			await fs.promises.mkdir(tempDirVerdict.outputDir, { recursive: true });
+			const tempCapturePath = path.join(
+				tempDirVerdict.outputDir,
+				`screen_tmp_${process.pid}_${Date.now()}_${crypto.randomBytes(6).toString("hex")}.png`,
+			);
+			const res = await worker.call("screen.capture", { screenIndex, roi, outputPath: tempCapturePath });
 			if (!res.ok) return res;
-			const rawB64 = String(res.data?.pngBase64 || "");
-			if (!rawB64) {
-				return { ok: false, code: "SCREEN_CAPTURE_EMPTY", error: "Screen capture returned empty buffer." };
+			const workerFilePath = typeof res.data?.filePath === "string" ? path.resolve(res.data.filePath) : "";
+			if (!workerFilePath) {
+				return { ok: false, code: "SCREEN_CAPTURE_EMPTY", error: "Screen capture returned empty file path." };
 			}
-			pngBuffer = Buffer.from(rawB64, "base64");
+			const fileVerdict = isPathAllowed(workerFilePath, [tempDirVerdict.outputDir]);
+			if (!fileVerdict.allowed) {
+				return { ok: false, code: "OUTPUT_DIR_FORBIDDEN", error: "Worker screen capture path escaped allowed directory." };
+			}
+			try {
+				const st = await fs.promises.lstat(fileVerdict.resolvedPath);
+				if (st.isSymbolicLink() || !st.isFile() || st.size === 0 || st.size > MAX_WORKER_CAPTURE_BYTES) {
+					return { ok: false, code: "SCREEN_CAPTURE_INVALID", error: "Worker screen capture file is invalid or exceeds size limit." };
+				}
+				pngBuffer = await fs.promises.readFile(fileVerdict.resolvedPath);
+			} finally {
+				try {
+					await fs.promises.unlink(fileVerdict.resolvedPath);
+				} catch (unlinkErr) {
+					const code = unlinkErr && typeof unlinkErr === "object" && "code" in unlinkErr ? String(unlinkErr.code) : "";
+					if (code !== "ENOENT") logger.debug("Worker capture temp unlink failed", { error: unlinkErr instanceof Error ? unlinkErr.message : String(unlinkErr) });
+				}
+			}
 			width = Number(res.data?.width) || 0;
 			height = Number(res.data?.height) || 0;
 			if (el?.nativeImage?.createFromBuffer && width > maxWidth) {
@@ -450,8 +646,12 @@ function createOsControlBridge(deps = {}) {
 		let savedPath = null;
 		if (params.saveToDisk !== false && validatedOutputDir) {
 			await fs.promises.mkdir(validatedOutputDir, { recursive: true });
-			savedPath = path.join(validatedOutputDir, `screen_${Date.now()}_${screenIndex}.png`);
-			await fs.promises.writeFile(savedPath, pngBuffer);
+			savedPath = await writeCaptureFileSafely(
+				validatedOutputDir,
+				`screen_${Date.now()}_${screenIndex}.png`,
+				pngBuffer,
+			);
+			await rotateOldCaptures(validatedOutputDir);
 		}
 
 		const sha256 = crypto.createHash("sha256").update(pngBuffer).digest("hex");
