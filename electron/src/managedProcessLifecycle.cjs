@@ -460,10 +460,29 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 			process.env.DENTE_API_PID = String(child.pid);
 		}
 
+		let stdoutTail = "";
+		if (child.stdout && typeof child.stdout.on === "function") {
+			child.stdout.on("data", (chunk) => {
+				const text = String(chunk);
+				if (text) {
+					stdoutTail = (stdoutTail + text).slice(-4096);
+				}
+			});
+			child.stdout.on("error", (err) => {
+				logger.debug("Managed API stdout stream error", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			});
+		}
 		if (child.stderr && typeof child.stderr.on === "function") {
 			child.stderr.on("data", (chunk) => {
 				const text = String(chunk).trim();
 				if (text) logger.warn("Managed API stderr", { text: text.slice(0, 400) });
+			});
+			child.stderr.on("error", (err) => {
+				logger.debug("Managed API stderr stream error", {
+					error: err instanceof Error ? err.message : String(err),
+				});
 			});
 		}
 		if (typeof child.on === "function") {
@@ -477,7 +496,12 @@ async function ensureManagedApiStarted(options = {}, ctx) {
 					delete process.env.DENTE_API_PID;
 				}
 				earlyExitInfo = `exited (code=${code ?? "null"}, signal=${signal ?? "null"})`;
-				logger.info("Managed API process stopped", { code, signal });
+				const tail = stdoutTail.trim().slice(-400);
+				if (code !== 0 && code !== null && tail) {
+					logger.warn("Managed API process stopped abnormally", { code, signal, stdoutTail: tail });
+				} else {
+					logger.info("Managed API process stopped", { code, signal });
+				}
 			});
 		}
 

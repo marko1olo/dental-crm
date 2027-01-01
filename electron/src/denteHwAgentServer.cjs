@@ -35,7 +35,7 @@ const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 const ALLOWED_KKT_PROTOCOLS = new Set(["atol", "shtrih"]);
 
 function validateKktRequestBody(body) {
-	if (!isPlainObject(body)) {
+	if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
 		return { ok: false, status: 400, errorCode: "INVALID_KKT_REQUEST", error: "Ожидался JSON-объект параметров чека." };
 	}
 	const host = typeof body.host === "string" ? body.host.trim() : "";
@@ -85,6 +85,8 @@ const MAX_RAW_LABEL_BASE64_CHARS = 1_400_000;
 const MAX_BARCODE_LENGTH = 512;
 const MAX_SYMBOLOGY_LENGTH = 64;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+// GS1 DataMatrix uses ASCII GS (0x1D) as FNC1 field separator (https://www.gs1.org/standards/barcodes/datamatrix).
+const BARCODE_CONTROL_CHAR_RE = /[\u0000-\u001c\u001e\u001f\u007f]/;
 const STRICT_BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -367,6 +369,10 @@ function sendJson(res, statusCode, payload, originHeader, options = {}) {
 	res.end(JSON.stringify(payload));
 }
 
+function sendAgentJson(res, statusCode, payload, originHeader) {
+	return sendJson(res, statusCode, payload, originHeader, { allowPna: true });
+}
+
 function isPlainObject(value) {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -492,7 +498,7 @@ function startDenteHwAgentServer({
 				typeof twainBridge.hasBinaryOnPath === "function" &&
 				twainBridge.hasBinaryOnPath("scanimage");
 			const osEnabled = Boolean(normalizedOsControlToken && osBridge);
-			sendJson(
+			sendAgentJson(
 				res,
 				200,
 				{
@@ -516,7 +522,6 @@ function startDenteHwAgentServer({
 					secondDisplayMode: secondDisplay.getSecondDisplayScene().mode,
 				},
 				origin,
-				{ allowPna: true },
 			);
 			return;
 		}
@@ -553,7 +558,7 @@ function startDenteHwAgentServer({
 		try {
 			if (req.method === "GET" && reqPath === "/comms-discovery") {
 				const result = await commsDiscoveryFn();
-				sendJson(res, 200, result, origin);
+				sendAgentJson(res, 200, result, origin);
 				return;
 			}
 
@@ -568,7 +573,7 @@ function startDenteHwAgentServer({
 							: Promise.resolve([]),
 					twainBridge.getTwainDevices({ skipWia: !isWin32, skipSane: isWin32 }),
 				]);
-				sendJson(res, 200, { printers, serialPorts, twain }, origin);
+				sendAgentJson(res, 200, { printers, serialPorts, twain }, origin);
 				return;
 			}
 
@@ -578,7 +583,7 @@ function startDenteHwAgentServer({
 					skipWia: !isWin32,
 					skipSane: isWin32,
 				});
-				sendJson(res, 200, { ok: true, devices }, origin);
+				sendAgentJson(res, 200, { ok: true, devices }, origin);
 				return;
 			}
 
@@ -586,45 +591,45 @@ function startDenteHwAgentServer({
 				const body = await readJsonBody(req);
 				const validation = validateTwainRequestBody(body);
 				if (!validation.ok) {
-					sendJson(res, validation.status, { success: false, errorCode: validation.errorCode, error: validation.error }, origin);
+					sendAgentJson(res, validation.status, { success: false, errorCode: validation.errorCode, error: validation.error }, origin);
 					return;
 				}
 				const result = await twainBridge.acquireTwainImage(validation.deviceId, validation.options);
-				sendJson(res, result.success ? 200 : 502, result, origin);
+				sendAgentJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
 
 			if (req.method === "GET" && reqPath === "/api/hw/scanner/last") {
 				const last = barcodeBridge.getLastScannedBarcode();
 				if (!last) {
-					sendJson(res, 200, { ok: false, code: "NO_BARCODE_SCANNED", record: null }, origin);
+					sendAgentJson(res, 200, { ok: false, code: "NO_BARCODE_SCANNED", record: null }, origin);
 					return;
 				}
-				sendJson(res, 200, { ok: true, record: last }, origin);
+				sendAgentJson(res, 200, { ok: true, record: last }, origin);
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/hw/scanner/last") {
 				const body = await readJsonBody(req);
 				if (!isPlainObject(body)) {
-					sendJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin, { allowPna: true });
+					sendAgentJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin);
 					return;
 				}
 				const rawBarcode = typeof body.barcode === "string" ? body.barcode : "";
-				if (!rawBarcode.trim() || rawBarcode.length > MAX_BARCODE_LENGTH || CONTROL_CHAR_RE.test(rawBarcode)) {
-					sendJson(res, 400, { ok: false, error: "InvalidBarcode" }, origin, { allowPna: true });
+				if (!rawBarcode.trim() || rawBarcode.length > MAX_BARCODE_LENGTH || BARCODE_CONTROL_CHAR_RE.test(rawBarcode)) {
+					sendAgentJson(res, 400, { ok: false, error: "InvalidBarcode" }, origin);
 					return;
 				}
 				const rawSymbology = body.symbology === undefined ? "GS1 DataMatrix" : body.symbology;
 				if (typeof rawSymbology !== "string" || !rawSymbology.trim() || rawSymbology.length > MAX_SYMBOLOGY_LENGTH || CONTROL_CHAR_RE.test(rawSymbology)) {
-					sendJson(res, 400, { ok: false, error: "InvalidSymbology" }, origin, { allowPna: true });
+					sendAgentJson(res, 400, { ok: false, error: "InvalidSymbology" }, origin);
 					return;
 				}
 				const record = barcodeBridge.recordLastScannedBarcode(
 					rawBarcode,
 					rawSymbology.trim(),
 				);
-				sendJson(res, 200, { ok: true, record }, origin, { allowPna: true });
+				sendAgentJson(res, 200, { ok: true, record }, origin);
 				return;
 			}
 
@@ -633,7 +638,7 @@ function startDenteHwAgentServer({
 				const action = req.method === "GET" ? "list" : String(body?.action || "list");
 				const result = await osBridge.performWindowAction(action, body);
 				const status = result.ok ? 200 : result.code === "PROTECTED_PID" ? 403 : 400;
-				sendJson(res, status, result, origin);
+				sendAgentJson(res, status, result, origin);
 				return;
 			}
 
@@ -641,14 +646,14 @@ function startDenteHwAgentServer({
 				const body = req.method === "POST" ? await readJsonBody(req) : {};
 				const action = req.method === "GET" ? "read_text" : String(body?.action || "read_text");
 				const result = await osBridge.performClipboardAction(action, body);
-				sendJson(res, result.ok ? 200 : 400, result, origin);
+				sendAgentJson(res, result.ok ? 200 : 400, result, origin);
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/os/input") {
 				const body = await readJsonBody(req);
 				const result = await osBridge.performInputAction(String(body?.action || ""), body);
-				sendJson(res, result.ok ? 200 : 400, result, origin);
+				sendAgentJson(res, result.ok ? 200 : 400, result, origin);
 				return;
 			}
 
@@ -656,7 +661,7 @@ function startDenteHwAgentServer({
 				const body = req.method === "POST" ? await readJsonBody(req) : {};
 				const action = req.method === "GET" ? "tree" : String(body?.action || "tree");
 				const result = await osBridge.performUiAutomationAction(action, body);
-				sendJson(res, result.ok ? 200 : 400, result, origin);
+				sendAgentJson(res, result.ok ? 200 : 400, result, origin);
 				return;
 			}
 
@@ -664,7 +669,7 @@ function startDenteHwAgentServer({
 				const body = await readJsonBody(req);
 				const result = await osBridge.captureScreen(body);
 				const status = result.ok ? 200 : result.code === "OUTPUT_DIR_FORBIDDEN" ? 403 : 500;
-				sendJson(res, status, result, origin);
+				sendAgentJson(res, status, result, origin);
 				return;
 			}
 
@@ -673,77 +678,102 @@ function startDenteHwAgentServer({
 				const action = req.method === "GET" ? "list" : String(body?.action || "list");
 				const result = await osBridge.performProcessAction(action, body);
 				const status = result.ok ? 200 : result.code === "PROTECTED_PID" ? 403 : 400;
-				sendJson(res, status, result, origin);
+				sendAgentJson(res, status, result, origin);
 				return;
 			}
 
 			if (req.method === "GET" && reqPath === "/api/os/system") {
 				const result = await osBridge.getSystemStatus();
-				sendJson(res, result.ok ? 200 : 500, result, origin);
+				sendAgentJson(res, result.ok ? 200 : 500, result, origin);
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/hw/print-escpos") {
 				const body = await readJsonBody(req);
 				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
-					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати." }, origin, { allowPna: true });
+					sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати." }, origin);
 					return;
 				}
 				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
 					if (!isAllowedKktHost(String(body.host))) {
-						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin, { allowPna: true });
+						sendAgentJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
 						return;
 					}
 					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
-						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin, { allowPna: true });
+						sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
 						return;
 					}
 				}
 				const printerCheck = validatePrinterName(body.printerName);
 				if (!printerCheck.ok) {
-					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin, { allowPna: true });
+					sendAgentJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
 					return;
 				}
 				const escPosParams = pickEscPosParams(body, printerCheck.value);
 				const result = await activePrinterBridge.printEscPosReceipt(escPosParams);
-				sendJson(res, result.success ? 200 : 502, result, origin, { allowPna: true });
+				sendAgentJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/hw/print-label") {
 				const body = await readJsonBody(req);
 				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
-					sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати этикетки." }, origin, { allowPna: true });
+					sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати этикетки." }, origin);
 					return;
 				}
-				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
+				const hasNetworkHost = body.host !== undefined && body.host !== null && String(body.host).trim() !== "";
+				if (hasNetworkHost) {
 					if (!isAllowedKktHost(String(body.host))) {
-						sendJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера этикеток должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin, { allowPna: true });
+						sendAgentJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера этикеток должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
 						return;
 					}
 					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
-						sendJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin, { allowPna: true });
+						sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
 						return;
 					}
 				}
 				const printerCheck = validatePrinterName(body.printerName);
 				if (!printerCheck.ok) {
-					sendJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin, { allowPna: true });
+					sendAgentJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
 					return;
 				}
 				const docNameCheck = validateDocName(body.docName);
 				if (!docNameCheck.ok) {
-					sendJson(res, docNameCheck.status, { success: false, errorCode: docNameCheck.errorCode, error: docNameCheck.error }, origin, { allowPna: true });
+					sendAgentJson(res, docNameCheck.status, { success: false, errorCode: docNameCheck.errorCode, error: docNameCheck.error }, origin);
 					return;
 				}
 				const rawCheck = validateRawBase64(body.rawBase64);
 				if (!rawCheck.ok) {
-					sendJson(res, rawCheck.status, { success: false, errorCode: rawCheck.errorCode, error: rawCheck.error }, origin, { allowPna: true });
+					sendAgentJson(res, rawCheck.status, { success: false, errorCode: rawCheck.errorCode, error: rawCheck.error }, origin);
+					return;
+				}
+				if (hasNetworkHost) {
+					if (!rawCheck.buffer) {
+						sendAgentJson(
+							res,
+							400,
+							{
+								success: false,
+								errorCode: "NETWORK_LABEL_HOST_NOT_SUPPORTED",
+								error: "Сетевая печать этикеток по host/port поддерживается только с rawBase64. Для HTML/текста укажите имя системного принтера (printerName).",
+							},
+							origin,
+						);
+						return;
+					}
+					const normalizedHost = String(body.host).trim();
+					const result = await activePrinterBridge.printEscPosReceipt({
+						host: normalizedHost.startsWith("[") && normalizedHost.endsWith("]") ? normalizedHost.slice(1, -1) : normalizedHost,
+						port: body.port !== undefined ? body.port : 9100,
+						rawEscPosBase64: rawCheck.buffer.toString("base64"),
+						...(body.timeoutMs !== undefined ? { timeoutMs: body.timeoutMs } : {}),
+					});
+					sendAgentJson(res, result.success ? 200 : 502, result, origin);
 					return;
 				}
 				if (rawCheck.buffer) {
 					if (!printerCheck.value) {
-						sendJson(res, 400, { success: false, errorCode: "PRINTER_NAME_REQUIRED_FOR_RAW", error: "Для прямой печати этикетки укажите имя принтера." }, origin, { allowPna: true });
+						sendAgentJson(res, 400, { success: false, errorCode: "PRINTER_NAME_REQUIRED_FOR_RAW", error: "Для прямой печати этикетки укажите имя принтера." }, origin);
 						return;
 					}
 					const result = await activePrinterBridge.printRawSpoolerBytes({
@@ -751,19 +781,19 @@ function startDenteHwAgentServer({
 						rawBuffer: rawCheck.buffer,
 						docName: docNameCheck.value,
 					});
-					sendJson(res, result.success ? 200 : 502, result, origin, { allowPna: true });
+					sendAgentJson(res, result.success ? 200 : 502, result, origin);
 					return;
 				}
 				const labelParams = pickThermalLabelParams(body, printerCheck.value);
 				const result = await activePrinterBridge.printThermalLabel(labelParams);
-				sendJson(res, result.success ? 200 : 502, result, origin, { allowPna: true });
+				sendAgentJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/hw/pos/ping") {
 				const body = await readJsonBody(req);
-				if (!isPlainObject(body)) {
-					sendJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin);
+				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
+					sendAgentJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin);
 					return;
 				}
 				const config = isPlainObject(body.config) ? body.config : {};
@@ -775,17 +805,17 @@ function startDenteHwAgentServer({
 						: result.hostCode === "POS_DRIVER_NOT_SUPPORTED"
 							? 501
 							: 502;
-				sendJson(res, statusCode, result, origin);
+				sendAgentJson(res, statusCode, result, origin);
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/hw/pos/cancel") {
 				const body = await readJsonBody(req);
-				if (!isPlainObject(body)) {
-					sendJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin);
+				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
+					sendAgentJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin);
 					return;
 				}
-				sendJson(
+				sendAgentJson(
 					res,
 					501,
 					{
@@ -802,8 +832,8 @@ function startDenteHwAgentServer({
 
 			if (req.method === "POST" && reqPath === "/api/hw/pos") {
 				const body = await readJsonBody(req);
-				if (!isPlainObject(body)) {
-					sendJson(
+				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
+					sendAgentJson(
 						res,
 						400,
 						{
@@ -818,7 +848,7 @@ function startDenteHwAgentServer({
 				const command = isPlainObject(body.command) ? body.command : body;
 				const config = isPlainObject(body.config) ? body.config : {};
 				const result = await activePosBridge.executePosTerminalCommand(command, config);
-				sendJson(res, mapPosCommandHttpStatus(result), result, origin);
+				sendAgentJson(res, mapPosCommandHttpStatus(result), result, origin);
 				return;
 			}
 
@@ -826,7 +856,7 @@ function startDenteHwAgentServer({
 				const body = await readJsonBody(req);
 				const validation = validateKktRequestBody(body);
 				if (!validation.ok) {
-					sendJson(
+					sendAgentJson(
 						res,
 						validation.status,
 						{ success: false, errorCode: validation.errorCode, error: validation.error },
@@ -835,14 +865,14 @@ function startDenteHwAgentServer({
 					return;
 				}
 				const result = await kktDriver.printFiscalReceiptTcpSocket(validation.params);
-				sendJson(res, result.success ? 200 : 502, result, origin);
+				sendAgentJson(res, result.success ? 200 : 502, result, origin);
 				return;
 			}
 
 			if (req.method === "POST" && reqPath === "/api/hw/second-display") {
 				const body = await readJsonBody(req);
 				if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
-					sendJson(res, 400, { success: false, errorCode: "INVALID_SECOND_DISPLAY_REQUEST", error: "Ожидался JSON-объект параметров второго экрана." }, origin, { allowPna: true });
+					sendAgentJson(res, 400, { success: false, errorCode: "INVALID_SECOND_DISPLAY_REQUEST", error: "Ожидался JSON-объект параметров второго экрана." }, origin);
 					return;
 				}
 				let scene;
@@ -852,7 +882,7 @@ function startDenteHwAgentServer({
 				} else {
 					const safeScene = pickSecondDisplayScene(body.scene !== undefined ? body.scene : body);
 					if (!safeScene) {
-						sendJson(res, 400, { success: false, errorCode: "INVALID_SECOND_DISPLAY_SCENE", error: "Некорректные параметры сцены второго экрана." }, origin, { allowPna: true });
+						sendAgentJson(res, 400, { success: false, errorCode: "INVALID_SECOND_DISPLAY_SCENE", error: "Некорректные параметры сцены второго экрана." }, origin);
 						return;
 					}
 					const patientId = typeof body.patientId === "string" ? body.patientId : undefined;
@@ -862,11 +892,11 @@ function startDenteHwAgentServer({
 						...(clinicBrandTitle !== undefined ? { clinicBrandTitle } : {}),
 					});
 				}
-				sendJson(res, 200, { success: true, scene }, origin, { allowPna: true });
+				sendAgentJson(res, 200, { success: true, scene }, origin);
 				return;
 			}
 
-			sendJson(res, 404, { error: "NotFound" }, origin);
+			sendAgentJson(res, 404, { error: "NotFound" }, origin);
 		} catch (err) {
 			logger.warn("HW agent request error", {
 				reqPath,
@@ -874,14 +904,14 @@ function startDenteHwAgentServer({
 			});
 			if (res.writableEnded || res.destroyed) return;
 			if (err && err.statusCode === 413) {
-				sendJson(res, 413, { error: "PayloadTooLarge", message: "Размер запроса превышает допустимый лимит." }, origin);
+				sendAgentJson(res, 413, { error: "PayloadTooLarge", message: "Размер запроса превышает допустимый лимит." }, origin);
 				return;
 			}
 			if (err instanceof SyntaxError || (err && err.statusCode === 400)) {
-				sendJson(res, 400, { error: "InvalidRequest", message: "Некорректный формат запроса JSON." }, origin);
+				sendAgentJson(res, 400, { error: "InvalidRequest", message: "Некорректный формат запроса JSON." }, origin);
 				return;
 			}
-			sendJson(res, 500, { error: "HwAgentError", message: "Внутренняя ошибка локального аппаратного агента." }, origin);
+			sendAgentJson(res, 500, { error: "HwAgentError", message: "Внутренняя ошибка локального аппаратного агента." }, origin);
 		}
 	});
 

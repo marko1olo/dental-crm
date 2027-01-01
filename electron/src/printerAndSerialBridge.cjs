@@ -26,28 +26,56 @@ const MAX_RAW_ESCPOS_BASE64_CHARS = 1_400_000;
 const MIN_PRINT_TIMEOUT_MS = 100;
 const MAX_PRINT_TIMEOUT_MS = 60_000;
 const PRINT_CSP_META =
-	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; font-src 'self' data:; object-src 'self' file:;\">";
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none';\">";
+const PRINT_CSP_META_PDF =
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; font-src 'self' data:; object-src 'self' file:; base-uri 'none';\">";
+const PS_UTF8_PREFIX =
+	"[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$OutputEncoding=[Console]::OutputEncoding; ";
 
 function validatePrintTimeoutMs(timeoutMs) {
 	if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs)) return false;
 	return timeoutMs >= MIN_PRINT_TIMEOUT_MS && timeoutMs <= MAX_PRINT_TIMEOUT_MS;
 }
 
-function sanitizePrintHtml(rawHtml) {
+function sanitizePrintHtml(rawHtml, options = {}) {
 	let html = String(rawHtml || "");
-	// Remove executable scripts and nested browsing contexts before loading in hidden BrowserWindow.
+	const allowInternalPdfUrl =
+		typeof options.allowInternalPdfUrl === "string" && options.allowInternalPdfUrl.startsWith("file://")
+			? options.allowInternalPdfUrl
+			: null;
+	// Remove executable scripts, meta CSP/refresh overrides, embeds, and nested browsing contexts.
 	html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
 	html = html.replace(/<script\b[^>]*\/?>/gi, "");
 	html = html.replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "");
 	html = html.replace(/<iframe\b[^>]*\/?>/gi, "");
 	html = html.replace(/<object\b[^>]*>[\s\S]*?<\/object>/gi, "");
-	html = html.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-	if (!/http-equiv\s*=\s*["']?content-security-policy/i.test(html)) {
-		if (/<head\b[^>]*>/i.test(html)) {
-			html = html.replace(/<head\b[^>]*>/i, (match) => `${match}${PRINT_CSP_META}`);
-		} else {
-			html = `<!DOCTYPE html><html><head><meta charset="utf-8">${PRINT_CSP_META}</head><body>${html}</body></html>`;
+	html = html.replace(/<object\b[^>]*\/?>/gi, "");
+	html = html.replace(/<foreignobject\b[^>]*>[\s\S]*?<\/foreignobject>/gi, "");
+	html = html.replace(/<embed\b[^>]*>[\s\S]*?<\/embed>/gi, (match) => {
+		if (allowInternalPdfUrl && match.includes(`src="${allowInternalPdfUrl}"`) && /type\s*=\s*"application\/pdf"/i.test(match)) {
+			return match;
 		}
+		return "";
+	});
+	html = html.replace(/<embed\b[^>]*\/?>/gi, (match) => {
+		if (allowInternalPdfUrl && match.includes(`src="${allowInternalPdfUrl}"`) && /type\s*=\s*"application\/pdf"/i.test(match)) {
+			return match;
+		}
+		return "";
+	});
+	html = html.replace(/<meta\b[^>]*>/gi, (tag) => {
+		if (/http-equiv\s*=\s*(?:"\s*(?:content-security-policy|refresh)\s*"|'\s*(?:content-security-policy|refresh)\s*'|\s*(?:content-security-policy|refresh)(?=[\s/>]))/i.test(tag)) {
+			return "";
+		}
+		return tag;
+	});
+	html = html.replace(/(?<=[\s/])on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+	html = html.replace(/(?<=[\s/])(href|src|xlink:href|action|formaction|data)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*'|\s*(?:javascript|vbscript|data:text\/html)[^\s>]*)/gi, "");
+	const cspTag = allowInternalPdfUrl ? PRINT_CSP_META_PDF : PRINT_CSP_META;
+	if (/<head\b[^>]*>/i.test(html)) {
+		html = html.replace(/<head\b[^>]*>/i, (match) => `${match}${cspTag}`);
+	} else {
+		html = `<!DOCTYPE html><html><head>${cspTag}<meta charset="utf-8"></head><body>${html}</body></html>`;
 	}
 	return html;
 }
@@ -164,7 +192,7 @@ async function getWindowsSerialPorts(deps = {}) {
 				"-NoProfile",
 				"-NonInteractive",
 				"-Command",
-				"Get-CimInstance Win32_PnPEntity -Filter \"Name LIKE '%(COM%'\" | Select-Object Name,Manufacturer,DeviceID | ConvertTo-Json -Compress",
+				`${PS_UTF8_PREFIX}Get-CimInstance Win32_PnPEntity -Filter "Name LIKE '%(COM%'" | Select-Object Name,Manufacturer,DeviceID | ConvertTo-Json -Compress`,
 			],
 			{ encoding: "utf8", timeout: 8000, windowsHide: true },
 		);
@@ -296,7 +324,7 @@ async function getSystemPrinters(getMainWindow) {
 					"-NoProfile",
 					"-NonInteractive",
 					"-Command",
-					"Get-Printer | Select-Object Name,Default,PrinterStatus | ConvertTo-Json -Compress",
+					`${PS_UTF8_PREFIX}Get-Printer | Select-Object Name,Default,PrinterStatus | ConvertTo-Json -Compress`,
 				],
 				{ encoding: "utf8", timeout: 10000, windowsHide: true },
 			);
@@ -334,6 +362,7 @@ async function printWithHiddenWindow({
 	errorPrefix,
 	fallbackPrinterName,
 	tempFilesToClean = [],
+	allowInternalPdfUrl = null,
 }) {
 	const extraTempFiles = Array.isArray(tempFilesToClean) ? [...tempFilesToClean] : [];
 	const BrowserWindow = getElectronBrowserWindow();
@@ -348,7 +377,7 @@ async function printWithHiddenWindow({
 	}
 
 	const safeTimeoutMs = validatePrintTimeoutMs(timeoutMs) ? Math.round(timeoutMs) : 6000;
-	const safeHtml = sanitizePrintHtml(contentHtml);
+	const safeHtml = sanitizePrintHtml(contentHtml, { allowInternalPdfUrl });
 	const tempHtmlPath = path.join(os.tmpdir(), `dente_print_${crypto.randomBytes(6).toString("hex")}.html`);
 	try {
 		writeBufferDurableSync(tempHtmlPath, safeHtml, { mode: 0o600, encoding: "utf8" });
@@ -552,6 +581,7 @@ async function printDocumentSilent({
 	const orientationStyle = landscape ? `size: ${safePageSize} landscape;` : `size: ${safePageSize} portrait;`;
 	const titleText = escapeHtml(title || "Документ DENTE");
 	const tempFilesToClean = [];
+	let internalPdfUrl = null;
 	let contentHtml = htmlContent;
 	if (!contentHtml) {
 		if (cleanPdfBuffer) {
@@ -567,11 +597,11 @@ async function printDocumentSilent({
 				};
 			}
 			tempFilesToClean.push(tempPdfPath);
-			const pdfFileUrl = pathToFileURL(tempPdfPath).href;
+			internalPdfUrl = pathToFileURL(tempPdfPath).href;
 			contentHtml = [
 				`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${titleText}</title>`,
 				`<style>@page{${orientationStyle}margin:10mm;}body{margin:0;}</style></head>`,
-				`<body><embed width="100%" height="100%" src="${pdfFileUrl}" type="application/pdf" /></body></html>`,
+				`<body><embed width="100%" height="100%" src="${internalPdfUrl}" type="application/pdf" /></body></html>`,
 			].join("");
 		} else {
 			contentHtml = [
@@ -592,6 +622,7 @@ async function printDocumentSilent({
 		errorPrefix: "Ошибка печати документа",
 		fallbackPrinterName: "Default System Printer",
 		tempFilesToClean,
+		allowInternalPdfUrl: internalPdfUrl,
 		printOptions: {
 			pageSize: safePageSize,
 			landscape: Boolean(landscape),

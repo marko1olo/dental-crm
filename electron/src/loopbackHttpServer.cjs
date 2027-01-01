@@ -115,16 +115,30 @@ function proxyRequestToApi(req, res, targetApiBaseUrl, agent = defaultApiKeepAli
 	const proxyReq = transport.request(
 		requestOptions,
 		(proxyRes) => {
+			proxyRes.on("error", () => {
+				if (!res.writableEnded && !res.destroyed) {
+					res.destroy();
+				}
+			});
 			res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
 			proxyRes.pipe(res);
 		},
 	);
+
+	const abortUpstream = () => {
+		if (!res.writableEnded && !proxyReq.destroyed) {
+			proxyReq.destroy();
+		}
+	};
+	req.on("aborted", abortUpstream);
+	res.on("close", abortUpstream);
 
 	proxyReq.on("timeout", () => {
 		proxyReq.destroy(new Error("Upstream API request timed out"));
 	});
 
 	proxyReq.on("error", (err) => {
+		if (res.writableEnded || res.destroyed) return;
 		if (!res.headersSent) {
 			res.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
 		}
@@ -171,9 +185,14 @@ async function serveStaticAsset(req, res, webDistDir) {
 	const isAssetPath = decoded.startsWith("/assets/");
 	let targetStat = null;
 	try {
-		targetStat = await fs.promises.stat(targetFile);
+		targetStat = await fs.promises.lstat(targetFile);
 	} catch {
 		targetStat = null;
+	}
+	if (targetStat && targetStat.isSymbolicLink()) {
+		res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+		res.end("Forbidden");
+		return;
 	}
 	if (!targetStat || targetStat.isDirectory()) {
 		if (isAssetPath) {
@@ -183,9 +202,14 @@ async function serveStaticAsset(req, res, webDistDir) {
 		}
 		targetFile = path.join(resolvedRoot, "index.html");
 		try {
-			targetStat = await fs.promises.stat(targetFile);
+			targetStat = await fs.promises.lstat(targetFile);
 		} catch {
 			targetStat = null;
+		}
+		if (targetStat && targetStat.isSymbolicLink()) {
+			res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+			res.end("Forbidden");
+			return;
 		}
 	}
 
@@ -274,6 +298,14 @@ function isAllowedLoopbackHostHeader(hostHeader) {
 	if (typeof hostHeader !== "string" || !hostHeader.trim()) return false;
 	const trimmed = hostHeader.trim().toLowerCase();
 	if (/[\s/@\\]/.test(trimmed)) return false;
+	const ipv6Match = trimmed.match(/^\[::1\](?::(\d{1,5}))?$/);
+	if (ipv6Match) {
+		if (ipv6Match[1] !== undefined) {
+			const port = Number(ipv6Match[1]);
+			if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+		}
+		return true;
+	}
 	const match = trimmed.match(/^([a-z0-9.-]+)(?::(\d{1,5}))?$/);
 	if (!match) return false;
 	const hostname = match[1];
@@ -330,6 +362,7 @@ function createLoopbackServer({ webDistDir, getApiBaseUrl, getCaCertPem, getAtte
 }
 
 module.exports = {
+	isAllowedLoopbackHostHeader,
 	isStreamingProxyPath,
 	createLoopbackServer,
 	proxyRequestToApi,

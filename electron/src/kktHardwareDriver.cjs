@@ -480,20 +480,51 @@ async function tryCancelOpenShtrihReceipt({ host, port, timeoutMs }) {
 async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) {
 	const deadline = Date.now() + Math.max(100, Number(timeoutMs) || 3000);
 	const remainingMs = () => Math.max(50, deadline - Date.now());
+	const hasExplicitTotal =
+		(payload.totalKopecks !== undefined && payload.totalKopecks !== null) ||
+		(payload.totalRub !== undefined && payload.totalRub !== null) ||
+		(payload.total !== undefined && payload.total !== null);
+	let totalKop = hasExplicitTotal
+		? typeof payload.totalKopecks === "number"
+			? Math.round(payload.totalKopecks)
+			: framing.rublesToKopecksCjs(payload.totalRub ?? payload.total ?? 0)
+		: 0;
+	const items = Array.isArray(payload.items) && payload.items.length > 0
+		? payload.items
+		: [{ name: payload.note || "Медицинская услуга", priceKopecks: totalKop, quantity: 1 }];
+	for (const item of items) {
+		const rawQty = item?.quantity === undefined || item?.quantity === null ? 1 : Number(item.quantity);
+		if (!Number.isFinite(rawQty) || rawQty <= 0) {
+			return {
+				success: false,
+				status: "invalid_payload",
+				errorCode: "KKT_INVALID_QUANTITY",
+				error: `Некорректное количество позиции чека ШТРИХ-М: ${String(item?.quantity)}`,
+			};
+		}
+		if (!hasExplicitTotal) {
+			const itemPriceKop =
+				typeof item.priceKopecks === "number"
+					? Math.round(item.priceKopecks)
+					: framing.rublesToKopecksCjs(item.price ?? item.priceRub ?? 0);
+			totalKop += Math.round(itemPriceKop * rawQty);
+		}
+	}
+	if (!Number.isFinite(totalKop) || totalKop <= 0) {
+		return {
+			success: false,
+			status: "invalid_payload",
+			errorCode: "KKT_INVALID_TOTAL",
+			error: `Сумма чека ШТРИХ-М должна быть больше 0 копеек (получено: ${String(totalKop)})`,
+		};
+	}
+
 	const docType = payload.tag1054_operationType === 2 || payload.operationType === "income_return" ? 2 : 0;
 	const openPacket = framing.buildShtrikhMCommandPacket(0x8d, Buffer.from([docType]), 30);
 	const openRes = await sendShtrikhCommandWithHandshake({ host, port, packet: openPacket, timeoutMs: remainingMs() });
 	if (!openRes.success) return openRes;
 
 	try {
-		const totalKop =
-			typeof payload.totalKopecks === "number"
-				? Math.round(payload.totalKopecks)
-				: framing.rublesToKopecksCjs(payload.totalRub ?? payload.total ?? 0);
-		const items = Array.isArray(payload.items) && payload.items.length > 0
-			? payload.items
-			: [{ name: payload.note || "Медицинская услуга", priceKopecks: totalKop, quantity: 1 }];
-
 		const lineCmd = docType === 2 ? 0x82 : 0x80;
 		for (const item of items) {
 			if (Date.now() >= deadline) {
@@ -506,7 +537,8 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 					...cancelInfo,
 				};
 			}
-			const qtyBuf = framing.encodeUIntLE40(Math.round((Number(item.quantity ?? 1) || 1) * 1000));
+			const rawQty = item.quantity === undefined || item.quantity === null ? 1 : Number(item.quantity);
+			const qtyBuf = framing.encodeUIntLE40(Math.round(rawQty * 1000));
 			const priceKop =
 				typeof item.priceKopecks === "number"
 					? Math.round(item.priceKopecks)

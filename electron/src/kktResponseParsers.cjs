@@ -68,36 +68,72 @@ function tryExtractJsonFromKktBuffer(buf) {
 }
 
 function formatQrTimestampInTimezone(date, clinicTimezone) {
-	if (typeof clinicTimezone === "string" && clinicTimezone.trim()) {
-		try {
-			const parts = new Intl.DateTimeFormat("en-GB", {
-				timeZone: clinicTimezone.trim(),
-				year: "numeric",
-				month: "2-digit",
-				day: "2-digit",
-				hour: "2-digit",
-				minute: "2-digit",
-				second: "2-digit",
-				hourCycle: "h23",
-			}).formatToParts(date);
-			const getPart = (type) => parts.find((p) => p.type === type)?.value || "00";
-			return `${getPart("year")}${getPart("month")}${getPart("day")}T${getPart("hour")}${getPart("minute")}${getPart("second")}`;
-		} catch (err) {
-			logger.warn("Invalid clinicTimezone for 54-FZ QR timestamp; falling back to UTC", {
-				clinicTimezone,
-				error: err instanceof Error ? err.message : String(err),
-			});
-		}
+	if (typeof clinicTimezone !== "string" || !clinicTimezone.trim()) {
+		logger.warn("Missing clinicTimezone for 54-FZ QR timestamp; refusing silent UTC fallback");
+		return null;
 	}
-	return date.toISOString().replace(/[-:]/g, "").slice(0, 15);
+	try {
+		const parts = new Intl.DateTimeFormat("en-GB", {
+			timeZone: clinicTimezone.trim(),
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			second: "2-digit",
+			hourCycle: "h23",
+		}).formatToParts(date);
+		const getPart = (type) => parts.find((p) => p.type === type)?.value || "00";
+		return `${getPart("year")}${getPart("month")}${getPart("day")}T${getPart("hour")}${getPart("minute")}${getPart("second")}`;
+	} catch (err) {
+		logger.warn("Invalid clinicTimezone for 54-FZ QR timestamp; refusing silent UTC fallback", {
+			clinicTimezone,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
 }
 
-function build54FzQrString({ fnSerial, fiscalDocNum, fiscalSign, totalRub, operationType, clinicTimezone, issuedAt }) {
+function formatKopecksForQr(totalKopecks) {
+	if (typeof totalKopecks === "bigint") {
+		if (totalKopecks < 0n) return null;
+		const digits = totalKopecks.toString().padStart(3, "0");
+		return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+	}
+	if (
+		typeof totalKopecks === "number" &&
+		Number.isFinite(totalKopecks) &&
+		Number.isInteger(totalKopecks) &&
+		totalKopecks >= 0
+	) {
+		const digits = String(totalKopecks).padStart(3, "0");
+		return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+	}
+	return null;
+}
+
+function build54FzQrString({
+	fnSerial,
+	fiscalDocNum,
+	fiscalSign,
+	totalKopecks,
+	totalRub,
+	operationType,
+	clinicTimezone,
+	issuedAt,
+}) {
 	if (!fnSerial || !fiscalDocNum || !fiscalSign) return undefined;
 	const dateObj = issuedAt instanceof Date ? issuedAt : issuedAt ? new Date(issuedAt) : new Date();
 	const safeDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
 	const ts = formatQrTimestampInTimezone(safeDate, clinicTimezone);
-	const sum = typeof totalRub === "number" && Number.isFinite(totalRub) ? totalRub.toFixed(2) : "0.00";
+	if (!ts) return undefined;
+	let sum = null;
+	if (totalKopecks !== undefined && totalKopecks !== null) {
+		sum = formatKopecksForQr(totalKopecks);
+	} else if (typeof totalRub === "number" && Number.isFinite(totalRub) && totalRub >= 0) {
+		sum = totalRub.toFixed(2);
+	}
+	if (!sum) return undefined;
 	const n = operationType === "income_return" || operationType === 2 ? 2 : 1;
 	return `t=${ts}&s=${sum}&fn=${fnSerial}&i=${fiscalDocNum}&fp=${fiscalSign}&n=${n}`;
 }
@@ -408,9 +444,10 @@ function parseKktTcpResponse(protocol, responseData, requestPayload) {
 							fnSerial,
 							fiscalDocNum,
 							fiscalSign,
+							totalKopecks: requestPayload?.totalKopecks,
 							totalRub: requestPayload?.totalRub,
-							operationType: requestPayload?.operationType,
-							clinicTimezone: requestPayload?.clinicTimezone,
+							operationType: requestPayload?.operationType ?? requestPayload?.tag1054_operationType,
+							clinicTimezone: requestPayload?.clinicTimezone ?? requestPayload?.timeZone,
 						});
 
 		return {
@@ -511,6 +548,7 @@ function parseKktTcpResponse(protocol, responseData, requestPayload) {
 	const fiscalSign = String(responseData.readUInt32LE(9));
 	const shiftNum = payloadEnd >= 15 ? responseData.readUInt16LE(13) : undefined;
 
+	// SHTRIH-M binary 0x85 frame omits fnSerial, so qrString/fnSerial are intentionally left absent rather than fabricated.
 	return {
 		success: true,
 		status: "printed",

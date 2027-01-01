@@ -104,6 +104,14 @@ function resolveAtolVatType(rawVat) {
 	return ATOL_VAT_BY_CODE[rawVat];
 }
 
+function resolveAtolTaxationType(rawTaxation) {
+	if (rawTaxation === undefined || rawTaxation === null) return "usnIncome";
+	if (!Object.prototype.hasOwnProperty.call(ATOL_TAXATION_BY_CODE, rawTaxation)) {
+		throw new RangeError(`Неизвестная система налогообложения для АТОЛ ДТО 10: ${String(rawTaxation)}`);
+	}
+	return ATOL_TAXATION_BY_CODE[rawTaxation];
+}
+
 function buildAtol10ReceiptEnvelope(payload) {
 	const p = payload && typeof payload === "object" ? payload : {};
 	// ATOL DTO 10 Web Server API v2 (`POST /api/v2/requests`) requires `request` to be an array of task objects.
@@ -126,30 +134,55 @@ function buildAtol10ReceiptEnvelope(payload) {
 		p.tag1054_operationType === 2 || p.operationType === "income_return" || p.type === "sellReturn"
 			? "sellReturn"
 			: "sell";
-	const rawTaxation = p.tag1055_taxationSystem ?? p.taxationType ?? p.taxationSystem ?? "usn_income";
-	const taxationType = ATOL_TAXATION_BY_CODE[rawTaxation] ?? "usnIncome";
+	const rawTaxation = p.tag1055_taxationSystem ?? p.taxationType ?? p.taxationSystem;
+	const taxationType = resolveAtolTaxationType(rawTaxation);
 
-	const totalKopecks =
-		typeof p.totalKopecks === "number"
-			? Math.round(p.totalKopecks)
-			: rublesToKopecksCjs(p.totalRub ?? p.total ?? 0);
+	const hasExplicitTotal =
+		(p.totalKopecks !== undefined && p.totalKopecks !== null) ||
+		(p.totalRub !== undefined && p.totalRub !== null) ||
+		(p.total !== undefined && p.total !== null);
+	let explicitTotalKopecks = null;
+	if (p.totalKopecks !== undefined && p.totalKopecks !== null) {
+		const numKop = typeof p.totalKopecks === "bigint" ? Number(p.totalKopecks) : Number(p.totalKopecks);
+		if (!Number.isFinite(numKop) || numKop < 0) {
+			throw new RangeError(`Некорректная сумма чека АТОЛ ДТО 10 (totalKopecks): ${String(p.totalKopecks)}`);
+		}
+		explicitTotalKopecks = Math.round(numKop);
+	} else if (p.totalRub !== undefined && p.totalRub !== null) {
+		explicitTotalKopecks = rublesToKopecksCjs(p.totalRub);
+	} else if (p.total !== undefined && p.total !== null) {
+		explicitTotalKopecks = rublesToKopecksCjs(p.total);
+	}
 
 	const rawItems = Array.isArray(p.items) && p.items.length > 0
 		? p.items
-		: [{ name: p.note || "Медицинская услуга", priceKopecks: totalKopecks, quantity: 1, amountKopecks: totalKopecks }];
+		: explicitTotalKopecks !== null
+			? [{ name: p.note || "Медицинская услуга", priceKopecks: explicitTotalKopecks, quantity: 1, amountKopecks: explicitTotalKopecks }]
+			: [];
 
+	let derivedItemsTotalKopecks = 0;
 	const items = rawItems.map((it) => {
-		const qty = Number(it.quantity ?? 1) || 1;
+		const qty = it?.quantity === undefined || it?.quantity === null ? 1 : Number(it.quantity);
+		if (!Number.isFinite(qty) || qty <= 0) {
+			throw new RangeError(`Некорректное количество позиции чека АТОЛ ДТО 10: ${String(it?.quantity)}`);
+		}
 		const priceKopecks =
 			typeof it.priceKopecks === "number"
 				? Math.round(it.priceKopecks)
-				: rublesToKopecksCjs(it.price ?? 0);
+				: rublesToKopecksCjs(it.price ?? it.priceRub ?? 0);
+		if (!Number.isFinite(priceKopecks) || priceKopecks < 0) {
+			throw new RangeError(`Некорректная цена позиции чека АТОЛ ДТО 10: ${String(it?.priceKopecks ?? it?.price ?? it?.priceRub)}`);
+		}
 		const amountKopecks =
 			typeof it.amountKopecks === "number"
 				? Math.round(it.amountKopecks)
 				: it.amount !== undefined
 					? rublesToKopecksCjs(it.amount)
 					: Math.round(priceKopecks * qty);
+		if (!Number.isFinite(amountKopecks) || amountKopecks < 0) {
+			throw new RangeError(`Некорректная сумма позиции чека АТОЛ ДТО 10: ${String(it?.amountKopecks ?? it?.amount)}`);
+		}
+		derivedItemsTotalKopecks += amountKopecks;
 		const rawVat = it.tag1199_vatRate ?? it.vatRate ?? it.tax?.type;
 		return {
 			type: "position",
@@ -163,6 +196,11 @@ function buildAtol10ReceiptEnvelope(payload) {
 		};
 	});
 
+	const totalKopecks = hasExplicitTotal ? (explicitTotalKopecks ?? 0) : derivedItemsTotalKopecks;
+	if (!Number.isFinite(totalKopecks) || totalKopecks <= 0) {
+		throw new RangeError(`Сумма чека АТОЛ ДТО 10 должна быть больше 0 копеек (получено: ${String(totalKopecks)})`);
+	}
+
 	const paymentSummary = p.payments && !Array.isArray(p.payments) ? p.payments : null;
 	const payments = Array.isArray(p.payments)
 		? p.payments
@@ -175,10 +213,19 @@ function buildAtol10ReceiptEnvelope(payload) {
 				if (elecKop > 0) list.push({ type: "electronically", sum: kopecksToRublesNumberCjs(elecKop) });
 				if (prepaidKop > 0) list.push({ type: "prepaid", sum: kopecksToRublesNumberCjs(prepaidKop) });
 				if (list.length === 0 && totalKopecks > 0) {
-					list.push({ type: "electronically", sum: kopecksToRublesNumberCjs(totalKopecks) });
+					const fallbackType =
+						p.paymentType === "cash"
+							? "cash"
+							: p.paymentType === "deposit" || p.paymentType === "prepaid"
+								? "prepaid"
+								: "electronically";
+					list.push({ type: fallbackType, sum: kopecksToRublesNumberCjs(totalKopecks) });
 				}
 				return list;
 			})();
+	if (payments.length === 0) {
+		throw new RangeError("Невозможно сформировать чек АТОЛ ДТО 10 без оплат (payments.length === 0)");
+	}
 
 	// Tag 1021 (operator.name) is required by 54-FZ FFD 1.2 on manual cash desks unless configured in KKT memory.
 	return {
@@ -262,6 +309,7 @@ module.exports = {
 	resolveTag1199VatCode,
 	resolveShtrikhTaxCode,
 	SHTRIKH_TABLE6_TAX_BY_TAG1199,
+	resolveAtolTaxationType,
 	resolveAtolVatType,
 	computeItemVatKopecksBigInt,
 	decodeTlvStream,

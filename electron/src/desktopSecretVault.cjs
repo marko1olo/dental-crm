@@ -182,16 +182,20 @@ function loadOrCreateDesktopSecrets(options = {}) {
 		const fileBytes = fs.readFileSync(vaultPath);
 		const record = unsealVaultRecord(fileBytes, backend);
 		if (!validateVaultSecretsShape(record.secrets)) {
+			const encKey = record.secrets.clinicEncryptionKey;
+			if (typeof encKey !== "string" || Buffer.byteLength(encKey.trim(), "utf8") < 32) {
+				const err = new Error(
+					"Хранилище секретов повреждено: ключ шифрования архивов clinicEncryptionKey отсутствует или некорректен. Автоматическая перегенерация заблокирована для защиты прошлых резервных копий — восстановите ключ из копии восстановления.",
+				);
+				err.code = "CLINIC_ENCRYPTION_KEY_CORRUPTED";
+				throw err;
+			}
 			let mutated = false;
 			const generatedFallback = generateCryptographicSecrets();
 			for (const keyName of SECRET_KEYS) {
-				const minBytes = keyName === "clinicEncryptionKey" ? 32 : 16;
+				if (keyName === "clinicEncryptionKey") continue;
 				const val = record.secrets[keyName];
-				if (
-					typeof val !== "string" ||
-					val.trim().length < 16 ||
-					(keyName === "clinicEncryptionKey" && Buffer.byteLength(val, "utf8") < minBytes)
-				) {
+				if (typeof val !== "string" || val.trim().length < 16) {
 					record.secrets[keyName] = generatedFallback[keyName];
 					mutated = true;
 				}
@@ -392,6 +396,7 @@ function restoreClinicEncryptionKeyFromRecovery(recoveryInput, options = {}) {
 	}
 
 	let rawKey = "";
+	let isRawInput = false;
 	let expectedChecksum = null;
 	if (typeof recoveryInput === "string") {
 		const trimmed = recoveryInput.trim();
@@ -404,6 +409,7 @@ function restoreClinicEncryptionKeyFromRecovery(recoveryInput, options = {}) {
 				return { ok: false, error: `Некорректный JSON ключа восстановления: ${err.message}` };
 			}
 		} else {
+			isRawInput = true;
 			rawKey = trimmed.replace(/-/g, "").toLowerCase();
 		}
 	} else if (recoveryInput && typeof recoveryInput === "object") {
@@ -411,7 +417,14 @@ function restoreClinicEncryptionKeyFromRecovery(recoveryInput, options = {}) {
 		expectedChecksum = recoveryInput.checksum ? String(recoveryInput.checksum).toUpperCase() : null;
 	}
 
-	if (!rawKey || Buffer.byteLength(rawKey, "utf8") < 32) {
+	if (isRawInput) {
+		if (!/^[0-9a-f]{64}$/.test(rawKey)) {
+			return {
+				ok: false,
+				error: "Некорректный формат ключа восстановления: ожидаются 64 шестнадцатеричных символа (0-9, a-f).",
+			};
+		}
+	} else if (!rawKey || Buffer.byteLength(rawKey, "utf8") < 32) {
 		return { ok: false, error: "Ключ восстановления слишком короткий (требуется >= 32 байт)." };
 	}
 
@@ -427,8 +440,10 @@ function restoreClinicEncryptionKeyFromRecovery(recoveryInput, options = {}) {
 		}
 	}
 
-	const loaded = loadOrCreateDesktopSecrets(options);
-	const vaultPath = loaded.vaultPath;
+	const vaultPath = getVaultFilePath(options.userDataDir);
+	if (!fs.existsSync(vaultPath)) {
+		loadOrCreateDesktopSecrets(options);
+	}
 	const record = unsealVaultRecord(fs.readFileSync(vaultPath), backend);
 	record.secrets.clinicEncryptionKey = rawKey;
 	record.updatedAt = new Date().toISOString();

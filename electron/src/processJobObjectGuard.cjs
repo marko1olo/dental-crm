@@ -17,6 +17,7 @@ const readline = require("node:readline");
 const { execFile, execFileSync, spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const logger = createDesktopLogger("ProcessJobObjectGuard");
 
@@ -285,6 +286,13 @@ class ProcessJobObjectGuard {
 					},
 				);
 				if (typeof sidecar.unref === "function") sidecar.unref();
+				if (sidecar.stdin && typeof sidecar.stdin.on === "function") {
+					sidecar.stdin.on("error", (stdinErr) => {
+						logger.debug("Win32 Job Object sidecar stdin error", {
+							error: stdinErr instanceof Error ? stdinErr.message : String(stdinErr),
+						});
+					});
+				}
 				if (sidecar.stdin && typeof sidecar.stdin.unref === "function") sidecar.stdin.unref();
 				if (sidecar.stdout && typeof sidecar.stdout.unref === "function") sidecar.stdout.unref();
 				if (sidecar.stderr && typeof sidecar.stderr.unref === "function") sidecar.stderr.unref();
@@ -504,7 +512,7 @@ class ProcessJobObjectGuard {
 				startTimeMs: Number.isFinite(meta.startTimeMs) ? Math.trunc(meta.startTimeMs) : Date.now(),
 				commandName: String(meta.commandName || ""),
 			});
-			fs.writeFileSync(filePath, `${payload}\n`, "utf8");
+			writeBufferDurableSync(filePath, `${payload}\n`, { mode: 0o600, encoding: "utf8" });
 			return filePath;
 		} catch (err) {
 			logger.warn("Failed to persist child PID file", {
