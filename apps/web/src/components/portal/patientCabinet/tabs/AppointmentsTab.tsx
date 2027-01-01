@@ -291,7 +291,7 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 								<div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
 									<div style={{ display: "flex", alignItems: "baseline", gap: "12px" }}>
 										<span style={{ fontSize: "1.25rem", fontWeight: 700, color: isPast ? "var(--ink-muted)" : "var(--primary-text)" }}>
-											{apt.timeRu || "12:00"}
+											{apt.timeRu || "—"}
 										</span>
 										<span style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--ink)" }}>
 											{formatFullDateRu(apt.dateIso)}

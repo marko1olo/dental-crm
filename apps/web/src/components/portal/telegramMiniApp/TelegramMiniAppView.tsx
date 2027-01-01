@@ -68,7 +68,7 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 					telegramBotUsername={state.telegramBotUsername}
 					initialTab={cabinetTab}
 					initialTaxSheetOpen={state.isTaxSheetRequested}
-					onBack={() => state.setActiveTab("odontogram")}
+					onBack={() => state.goBack()}
 				/>
 			</ClinicBrandingProvider>
 		);

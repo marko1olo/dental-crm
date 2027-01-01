@@ -13,6 +13,7 @@ import {
 	patientInvoices,
 	sberbankTransactions,
 } from "../../../db/schema.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { extractPortalPatient } from "../portalAuthStore.js";
 import { generateDeterministicQrSvg } from "../portalUtils.js";
 import {
@@ -61,6 +62,7 @@ export async function handleCreateSbpQr(
 	return withTenantWriteCtx(auth.organizationId, async (tx) => {
 		let amountRub = explicitAmount || 0;
 		let resolvedInvoiceKopecks = 0;
+		let resolvedClinicId: string | null = null;
 		let invoiceNumber = `СЧ-${formatShortEntityCode(generateUuidV7(), 8)}`;
 
 		if (invoiceId) {
@@ -92,6 +94,7 @@ export async function handleCreateSbpQr(
 				};
 			}
 
+			resolvedClinicId = inv.clinicId ?? null;
 			invoiceNumber = `СЧ-${formatShortEntityCode(inv.id, 8)}`;
 			const invAmtKop = resolveInvoiceTotalKopecks(inv);
 			const alreadyPaidKop = await computeInvoiceNetPaidKopecks(tx, auth.organizationId, inv.id);
@@ -202,14 +205,39 @@ export async function handleCreateSbpQr(
 			existingTx = foundByInv;
 		}
 
+		const SBP_QR_TTL_MS = 72 * 3600 * 1000;
+		const nowMs = Date.now();
+		let expiredReused = false;
 		let qrId: string;
+		let expiresAtMs = nowMs + SBP_QR_TTL_MS;
+
+		if (existingTx) {
+			const createdMs = existingTx.createdAt ? existingTx.createdAt.getTime() : 0;
+			const isExpired = createdMs <= 0 || nowMs - createdMs >= SBP_QR_TTL_MS;
+			if (isExpired) {
+				expiredReused = true;
+				await tx
+					.update(sberbankTransactions)
+					.set({ status: "expired", updatedAt: new Date(nowMs) })
+					.where(
+						and(
+							eq(sberbankTransactions.id, existingTx.id),
+							eq(sberbankTransactions.organizationId, auth.organizationId),
+						),
+					);
+				existingTx = undefined;
+			}
+		}
+
 		if (existingTx) {
 			qrId = existingTx.orderId;
+			expiresAtMs = existingTx.createdAt.getTime() + SBP_QR_TTL_MS;
 			reply.header("idempotency-replayed", "true");
 		} else {
 			qrId =
-				deterministicQrId ??
-				`SBPA${generateUuidV7().replace(/-/g, "").toUpperCase()}`;
+				deterministicQrId && !expiredReused
+					? deterministicQrId
+					: `SBPA${generateUuidV7().replace(/-/g, "").toUpperCase()}`;
 
 			await tx.insert(sberbankTransactions).values({
 				organizationId: auth.organizationId,
@@ -225,6 +253,11 @@ export async function handleCreateSbpQr(
 			reply.header("X-Idempotency-Key", idempotencyKey);
 		}
 
+		const sbpTaxation = await resolveAcquiringFiscalTaxationInTx(
+			tx,
+			auth.organizationId,
+			resolvedClinicId,
+		);
 		const sbpNspkPayloadString = buildPortalSbpNspkPayload({
 			qrId,
 			amountKopecks,
@@ -232,7 +265,7 @@ export async function handleCreateSbpQr(
 			bic: bankBic,
 		});
 		const qrSvg = generateDeterministicQrSvg(sbpNspkPayloadString, 180);
-		const expiresAt = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+		const expiresAt = new Date(expiresAtMs).toISOString();
 
 		const sbpPayload = {
 			qrId,
@@ -245,9 +278,11 @@ export async function handleCreateSbpQr(
 			recipientInn,
 			recipientAccount,
 			bankBic,
-			paymentPurpose: `Оплата стоматологических услуг по счету № ${invoiceNumber} (НДС не облагается)`,
+			paymentPurpose: `Оплата стоматологических услуг по счету № ${invoiceNumber} (${sbpTaxation.vatLabelRu})`,
 			sbpNspkPayloadString,
 			qrSvg,
+			qrMode: "static_requisites" as const,
+			isDynamicBankQr: false,
 			expiresAtIso: expiresAt,
 			availableBanks: buildAvailablePortalSbpBanks(qrId, sbpNspkPayloadString),
 		};
@@ -296,7 +331,8 @@ export async function handleGetPaymentStatus(
 
 		if (!inv && invoiceNumber) {
 			const cleanId = invoiceNumber.replace(/^СЧ-/i, "").toLowerCase();
-			if (cleanId.length > 0) {
+			const cleanHex = cleanId.replace(/-/g, "");
+			if (cleanHex.length >= 8 && /^[0-9a-f-]+$/.test(cleanId)) {
 				const isExactShortCode =
 					/^[0-9a-f]{8}$/.test(cleanId) &&
 					invoiceNumber === `СЧ-${cleanId.toUpperCase()}`;

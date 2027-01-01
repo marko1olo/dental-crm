@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { fetchPublicBookingConfigApi } from "../../../services/portalApi";
 import type { ToothComplaint } from "./TelegramInteractiveToothPicker";
@@ -62,7 +62,27 @@ export function useTelegramMiniAppState(initialTab?: TelegramTab, options?: UseT
 	const rawTabParam = searchParams?.get("tab") ?? null;
 	const urlTab: TelegramTab | null = isTelegramTab(rawTabParam) ? rawTabParam : null;
 	const isTaxSheetRequested = searchParams?.get("taxSheet") === "1" || searchParams?.get("taxSheet") === "true";
-	const [activeTab, setActiveTab] = useState<TelegramTab>(urlTab ?? initialTab ?? "cabinet");
+	const [activeTab, setActiveTabState] = useState<TelegramTab>(urlTab ?? initialTab ?? "cabinet");
+	const tabHistoryRef = useRef<TelegramTab[]>([]);
+	const setActiveTab = useCallback((nextTab: TelegramTab) => {
+		setActiveTabState((prev) => {
+			if (prev === nextTab) return prev;
+			tabHistoryRef.current = [...tabHistoryRef.current.slice(-19), prev];
+			return nextTab;
+		});
+	}, []);
+	const goBack = useCallback(() => {
+		const history = tabHistoryRef.current;
+		if (history.length > 0) {
+			const previousTab = history[history.length - 1];
+			tabHistoryRef.current = history.slice(0, -1);
+			if (previousTab) {
+				setActiveTabState(previousTab);
+				return;
+			}
+		}
+		setActiveTabState(initialTab ?? "cabinet");
+	}, [initialTab]);
 
 	const [toothComplaints, setToothComplaints] = useState<ToothComplaint[]>(() => options?.initialComplaints ?? []);
 	const [patientName, setPatientName] = useState<string>(() => options?.initialPatientName ?? "");
@@ -145,10 +165,9 @@ export function useTelegramMiniAppState(initialTab?: TelegramTab, options?: UseT
 
 	useEffect(() => {
 		const tg = getTelegramWebAppInstance();
-		const canGoBack = activeTab !== "cabinet" && activeTab !== "odontogram";
-		const onBack = () => setActiveTab("odontogram");
-		return syncTelegramBackButton(tg, canGoBack, onBack);
-	}, [activeTab]);
+		const canGoBack = tabHistoryRef.current.length > 0 || (activeTab !== "cabinet" && activeTab !== "odontogram");
+		return syncTelegramBackButton(tg, canGoBack, goBack);
+	}, [activeTab, goBack]);
 
 	useEffect(() => {
 		const tg = getTelegramWebAppInstance();
@@ -175,6 +194,7 @@ export function useTelegramMiniAppState(initialTab?: TelegramTab, options?: UseT
 	return {
 		activeTab,
 		setActiveTab,
+		goBack,
 		isTaxSheetRequested,
 		toothComplaints,
 		setToothComplaints,

@@ -1,11 +1,15 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import type { PatientCabinetFamilyMember, PatientPersonalCabinetData } from "../../patientCabinetEngine";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../../../lib/demoMode.js";
 import {
 	addPortalFamilyMemberApi,
 	updatePortalFamilyPermissionsApi,
 } from "../../../../../services/portalApi.js";
-import { RELATIONSHIP_OPTIONS, DEFAULT_FAMILY_MEMBERS } from "./familyConstants";
+import {
+	DEFAULT_FAMILY_MEMBERS,
+	RELATIONSHIP_KIND_OPTIONS,
+	relationshipLabelFromKind,
+} from "./familyConstants";
 
 export function useFamilyTabState(
 	data: PatientPersonalCabinetData,
@@ -19,9 +23,12 @@ export function useFamilyTabState(
 	}, [data.familyMembers, isDemo]);
 
 	const [members, setMembers] = useState<readonly PatientCabinetFamilyMember[]>(initialMembers);
+	useEffect(() => {
+		setMembers(initialMembers);
+	}, [initialMembers]);
 	const [isAddingMember, setIsAddingMember] = useState(false);
 	const [newFullName, setNewFullName] = useState("");
-	const [newRelationship, setNewRelationship] = useState(RELATIONSHIP_OPTIONS[0] || "Супруга");
+	const [newRelationship, setNewRelationship] = useState<string>(RELATIONSHIP_KIND_OPTIONS[0]?.value ?? "spouse");
 	const [newBirthDate, setNewBirthDate] = useState("");
 	const [newPhone, setNewPhone] = useState("");
 	const [newCardNumber, setNewCardNumber] = useState("");
@@ -91,13 +98,13 @@ export function useFamilyTabState(
 		const initials = cleanName.split(" ").filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 		const memberSeq = members.length + 1;
 		const cleanCard = newCardNumber.trim();
-		const assignedCard = cleanCard || (data.cardNumber ? `${data.cardNumber}-${memberSeq}` : `К-СЕМЬЯ-${memberSeq}`);
+		const assignedCard = cleanCard || (data.cardNumber ? `${data.cardNumber}-${memberSeq}` : "");
 		const memberId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? `fam-member-${crypto.randomUUID()}` : `fam-member-${data.patientId || "pat"}-${memberSeq}`;
 
 		const newMember: PatientCabinetFamilyMember = {
-			id: memberId, fullName: cleanName, relationshipRu: newRelationship,
+			id: memberId, fullName: cleanName, relationshipRu: relationshipLabelFromKind(newRelationship),
 			birthDate: newBirthDate || undefined, phone: newPhone.trim() || undefined,
-			cardNumber: assignedCard, avatarInitials: initials || "ФС",
+			cardNumber: assignedCard || undefined, avatarInitials: initials || "ФС",
 			allowSpendFamilyBalance: newAllowSpend, allowBooking: newAllowBooking,
 		};
 

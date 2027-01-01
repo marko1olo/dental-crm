@@ -132,7 +132,7 @@ export const TelegramMiniAppBooking: React.FC<TelegramMiniAppBookingProps> = mem
 						timeStr: booking.time,
 						doctorName: booking.doctor?.fullName?.trim() || "",
 						doctorRole: formatBookingDoctorSpecialtyRu(booking.doctor?.specialties?.[0]),
-						cabinet: booking.cabinetNumber || "Кабинет клиники",
+						cabinet: booking.cabinetNumber?.trim() || "—",
 						procedureTitle: booking.service?.title || booking.category?.title || "Стоматологический приём",
 						durationMinutes: booking.service?.durationMinutes || booking.category?.popularServices?.[0]?.durationMinutes || 30,
 						isConfirmed: booking.status === "confirmed",

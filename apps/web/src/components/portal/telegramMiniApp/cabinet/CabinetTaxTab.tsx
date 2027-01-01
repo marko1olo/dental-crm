@@ -34,11 +34,42 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
 		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
 	};
-	const rfMaxRefundFormatted = formatMajorDisplayMoney(19500, {
-		currencyCode: "RUB",
-		locale: "ru-RU",
-		trimWholeFraction: true,
-	});
+	const isRub = effectiveCurrency === "RUB";
+	const rfMaxRefundFormatted = isRub
+		? formatMajorDisplayMoney(19500, {
+				currencyCode: "RUB",
+				locale: "ru-RU",
+				trimWholeFraction: true,
+			})
+		: "";
+
+	if (!isRub) {
+		return (
+			<main className="tg-tab-content pb-24">
+				<div className="tg-section-header">
+					<div>
+						<h2 className="tg-section-title">Документы об оплате</h2>
+						<p className="tg-section-desc">
+							Сводка фактических оплат за {taxYear} год для вашей налоговой службы
+						</p>
+					</div>
+				</div>
+				<div className="tg-tax-hero-card">
+					<div className="flex items-center justify-between mb-3">
+						<span className="tg-tax-period-tag">Период: {taxYear}</span>
+						<span className="tg-fns-law-pill">Расчёт в {effectiveCurrency}</span>
+					</div>
+					<div className="text-xs text-[var(--tg-text-muted)]">Оплачено за лечение за {taxYear} год:</div>
+					<div className="text-2xl font-black text-[var(--tg-text)] mt-0.5">
+						{formatMajorDisplayMoney(totalYearExpense, moneyOpts)}
+					</div>
+					<p className="text-[11px] text-[var(--tg-text-muted)] mt-3">
+						Правила и лимиты налогового вычета зависят от страны клиники. Уточните порядок подачи в местной налоговой службе.
+					</p>
+				</div>
+			</main>
+		);
+	}
 
 	return (
 		<main className="tg-tab-content pb-24">

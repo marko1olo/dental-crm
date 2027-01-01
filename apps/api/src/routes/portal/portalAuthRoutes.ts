@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
@@ -251,6 +251,7 @@ export async function registerPortalAuthRoutes(
 							codeHash: regCodeHash,
 							channel: developerLogFallback ? "developer_log" : "sms",
 							deliveryStatus: "pending",
+							purpose: "portal_registration",
 							expiresAt: otpExpiresAt,
 							attemptCount: 0,
 						})
@@ -258,17 +259,16 @@ export async function registerPortalAuthRoutes(
 				);
 				const regOtpId = insertedRegOtp?.id;
 
-				cacheStore.pendingRegistrationOtp.set(pendingKey, {
-					phoneSuffix,
-					rawPhone,
-					codeHash: regCodeHash,
-					organizationId: effectiveOrgId,
-					expiresAt: otpExpiresAt,
-					attemptCount: 0,
-				});
-
 				if (developerLogFallback) {
 					await markPortalOtpDeliveryStatus(effectiveOrgId, regOtpId, "sent");
+					cacheStore.pendingRegistrationOtp.set(pendingKey, {
+						phoneSuffix,
+						rawPhone,
+						codeHash: regCodeHash,
+						organizationId: effectiveOrgId,
+						expiresAt: otpExpiresAt,
+						attemptCount: 0,
+					});
 					request.log.warn(
 						{ portalOtpDeveloperCode: regCode, phoneMasked: `***${phoneSuffix.slice(-4)}`, isNewPatientRegistration: true },
 						"РЕЖИМ РАЗРАБОТКИ: SMS-шлюз не настроен, одноразовый код для регистрации нового пациента в личном кабинете выведен в журнал сервера и никому не отправлен.",
@@ -299,6 +299,15 @@ export async function registerPortalAuthRoutes(
 						message: `Не удалось отправить код: ${delivery.errorMessage}`,
 					};
 				}
+
+				cacheStore.pendingRegistrationOtp.set(pendingKey, {
+					phoneSuffix,
+					rawPhone,
+					codeHash: regCodeHash,
+					organizationId: effectiveOrgId,
+					expiresAt: otpExpiresAt,
+					attemptCount: 0,
+				});
 
 				reply.status(202);
 				return neutralAccepted;
@@ -352,6 +361,12 @@ export async function registerPortalAuthRoutes(
 						and(
 							eq(portalOtpCodes.organizationId, patient.organizationId),
 							eq(portalOtpCodes.patientId, patient.id),
+							isNull(portalOtpCodes.targetEntityType),
+							isNull(portalOtpCodes.targetEntityId),
+							or(
+								isNull(portalOtpCodes.purpose),
+								eq(portalOtpCodes.purpose, "portal_login"),
+							),
 							isNull(portalOtpCodes.consumedAt),
 						),
 					);
@@ -364,6 +379,7 @@ export async function registerPortalAuthRoutes(
 						codeHash,
 						channel: developerLogFallback ? "developer_log" : "sms",
 						deliveryStatus: "pending",
+						purpose: "portal_login",
 						expiresAt: new Date(now.getTime() + policy.ttlSeconds * 1000),
 					})
 					.returning({ id: portalOtpCodes.id });
@@ -494,12 +510,14 @@ export async function registerPortalAuthRoutes(
 						pendingReg.id,
 						{ incrementAttempt: true },
 					);
-					if (updatedAttempt !== null && updatedAttempt > policy.maxAttempts) {
-						await setPendingRegistrationOtpAttemptOrConsumed(
-							pendingReg.organizationId,
-							pendingReg.id,
-							{ consumedAt: now },
-						);
+					if (updatedAttempt === null || updatedAttempt > policy.maxAttempts) {
+						if (updatedAttempt !== null) {
+							await setPendingRegistrationOtpAttemptOrConsumed(
+								pendingReg.organizationId,
+								pendingReg.id,
+								{ consumedAt: now },
+							);
+						}
 						cacheStore.pendingRegistrationOtp.delete(pendingKey);
 						reply.status(401);
 						return invalidOtp;
@@ -515,7 +533,21 @@ export async function registerPortalAuthRoutes(
 				}
 
 				if ("id" in pendingReg) {
-					await setPendingRegistrationOtpAttemptOrConsumed(pendingReg.organizationId, pendingReg.id, { consumedAt: now });
+					const consumedAttempt = await setPendingRegistrationOtpAttemptOrConsumed(
+						pendingReg.organizationId,
+						pendingReg.id,
+						{ consumedAt: now },
+					);
+					if (consumedAttempt === null) {
+						cacheStore.pendingRegistrationOtp.delete(pendingKey);
+						reply.status(401);
+						return invalidOtp;
+					}
+				} else {
+					if (!cacheStore.pendingRegistrationOtp.has(pendingKey)) {
+						reply.status(401);
+						return invalidOtp;
+					}
 				}
 				cacheStore.pendingRegistrationOtp.delete(pendingKey);
 
@@ -591,6 +623,12 @@ export async function registerPortalAuthRoutes(
 								eq(portalOtpCodes.organizationId, patient.organizationId),
 								eq(portalOtpCodes.patientId, patient.id),
 								eq(portalOtpCodes.deliveryStatus, "sent"),
+								isNull(portalOtpCodes.targetEntityType),
+								isNull(portalOtpCodes.targetEntityId),
+								or(
+									isNull(portalOtpCodes.purpose),
+									eq(portalOtpCodes.purpose, "portal_login"),
+								),
 								isNull(portalOtpCodes.consumedAt),
 								gte(portalOtpCodes.expiresAt, now),
 							),

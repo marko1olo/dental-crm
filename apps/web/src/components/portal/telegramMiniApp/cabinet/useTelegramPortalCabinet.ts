@@ -233,7 +233,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					void fetchPortalProfileApi(sessionTok)
 						.then((profileData) => {
 							const rawInv = profileData.invoices;
-							if (isMounted && Array.isArray(rawInv) && rawInv.length > 0) {
+							if (isMounted && Array.isArray(rawInv)) {
 								setInvoices(rawInv as PatientPersonalCabinetData["invoices"]);
 							}
 						})
@@ -252,7 +252,12 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					void fetchPortalImagingApi(sessionTok)
 						.then((imgData) => {
 							const rawScans = Array.isArray(imgData.scans) ? imgData.scans : [];
-							if (!isMounted || rawScans.length === 0) return;
+							if (!isMounted) return;
+							if (rawScans.length === 0) {
+								setImagingList([]);
+								setSelectedScanId("");
+								return;
+							}
 							const mapped: PatientImagingScan[] = rawScans
 								.filter(isPlainRecord)
 								.map((s) => {
@@ -282,16 +287,16 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 										imageUrl,
 									};
 								});
-							if (mapped.length > 0) {
-								setImagingList(mapped);
-								setSelectedScanId((prev) => prev || mapped[0]?.id || "");
-							}
+							setImagingList(mapped);
+							setSelectedScanId((prev) =>
+								mapped.some((m) => m.id === prev) ? prev : mapped[0]?.id || "",
+							);
 						})
 						.catch((err) => {
 							clientLogger.warn("[useTelegramPortalCabinet] Ошибка загрузки снимков портала:", err);
 						});
 				}
-				if (Array.isArray(data.invoices) && data.invoices.length > 0) {
+				if (Array.isArray(data.invoices)) {
 					setInvoices(data.invoices as PatientPersonalCabinetData["invoices"]);
 				}
 				if (isPlainRecord(data.patient)) {
@@ -394,13 +399,11 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					}
 				}
 
-				if (combinedAppointments.length > 0) {
-					setAppointments(combinedAppointments);
-				}
+				setAppointments(combinedAppointments);
 
 				const rawFamily = Reflect.get(data, "family");
 				const rawMembers = isPlainRecord(rawFamily) ? Reflect.get(rawFamily, "members") : undefined;
-				if (Array.isArray(rawMembers) && rawMembers.length > 0) {
+				if (Array.isArray(rawMembers)) {
 					const mappedFamily: FamilyMember[] = rawMembers
 						.filter(isPlainRecord)
 						.map((m: RawApiFamilyMember) => ({
@@ -408,9 +411,11 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 							name: String(m.fullName || "Член семьи"),
 							relation: String(m.relation || "self"),
 						}));
-					if (mappedFamily.length > 0) {
-						setFamilyMembers(mappedFamily);
-					}
+					setFamilyMembers(
+						mappedFamily.length > 0
+							? mappedFamily
+							: [{ id: "self", name: "Пациент", relation: "self" }],
+					);
 				}
 			} catch (err) {
 				clientLogger.warn("[useTelegramPortalCabinet] Ошибка гидратации сессии WebApp:", err);
@@ -455,11 +460,16 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 				showToast("Не определена клиника для подтверждения визита", "error");
 				return;
 			}
+			if (!propPatientId) {
+				rollbackConfirmation();
+				showToast("Не определена карта пациента для подтверждения визита", "error");
+				return;
+			}
 			const initData = typeof window !== "undefined" ? window.Telegram?.WebApp?.initData : undefined;
 			const token = resolvePortalToken(sessionToken, effectiveOrgId, propPatientId);
 			const result = await submitTelegramAppointmentConfirmation({
 				organizationId: effectiveOrgId,
-				parentPatientId: propPatientId || id,
+				parentPatientId: propPatientId,
 				appointmentId: id,
 				sessionToken: token,
 				initData,
@@ -534,7 +544,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		const referral = buildTelegramReferralLink({
 			botUsername: telegramBotUsername,
 			patientId: propPatientId,
-			shareText: `Дарю сертификат 1 000 ₽ на лечение в клинике «${clinicName}»! Запись на приём:`,
+			shareText: `Записаться в клинику «${clinicName}» можно по этой ссылке:`,
 		});
 		if (!referral) {
 			showToast("Telegram-бот клиники не настроен", "info");
@@ -557,8 +567,13 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		setTaxCopiedNotice(true);
 
 		const patientCodeSuffix = formatShortEntityCode(propPatientId, 6);
+		if (!propPatientId) {
+			showToast("Откройте кабинет из клиники, чтобы скачать справку", "error");
+			setTaxCopiedNotice(false);
+			return;
+		}
 		const cabinetData: PatientPersonalCabinetData = {
-			patientId: propPatientId || "telegram-patient",
+			patientId: propPatientId,
 			fullName: payerFullName.trim(),
 			phone: "",
 			inn: payerInn.trim() || undefined,

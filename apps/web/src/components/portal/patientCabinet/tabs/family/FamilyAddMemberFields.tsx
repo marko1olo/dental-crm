@@ -2,7 +2,7 @@ import React from "react";
 import { DenteDateInput } from "../../../../ui/DenteDateInput";
 import { DenteInput } from "../../../../ui/DenteInput";
 import { DenteSelect } from "../../../../ui/DenteSelect";
-import { RELATIONSHIP_OPTIONS } from "./familyConstants";
+import { RELATIONSHIP_KIND_OPTIONS } from "./familyConstants";
 
 export interface FamilyAddMemberFieldsProps {
 	readonly newFullName: string;
@@ -46,7 +46,7 @@ export const FamilyAddMemberFields: React.FC<FamilyAddMemberFieldsProps> = ({
 				label="Степень родства *"
 				value={newRelationship}
 				onChange={setNewRelationship}
-				options={RELATIONSHIP_OPTIONS.map((rel) => ({ value: rel, label: rel }))}
+				options={RELATIONSHIP_KIND_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
 			/>
 
 			<DenteDateInput
@@ -61,7 +61,7 @@ export const FamilyAddMemberFields: React.FC<FamilyAddMemberFieldsProps> = ({
 				type="tel"
 				value={newPhone}
 				onChange={(e) => setNewPhone(e.target.value)}
-				placeholder="+7 (___) ___-__-__"
+				placeholder="Международный формат E.164"
 			/>
 
 			<DenteInput

@@ -36,6 +36,7 @@ import type {
 import {
 	downloadDetailedReceipt,
 	downloadPaymentInvoice,
+	downloadPatientTaxCertificate1151156,
 	filterInvoices,
 	formatRussianDateIso,
 	formatRubles,
@@ -43,11 +44,12 @@ import {
 	generateDetailedReceiptHtml,
 	generateFnsReceiptCheckUrl,
 	generatePaymentInvoiceHtml,
-	generatePatientTaxCertificate1151156,
 	getPortalClinicYear,
 	openPrintWindow,
 } from "../patientCabinetEngine.js";
 import { groupServicesIntoFriendlyBlocks } from "../patientCareInstructionsEngine.js";
+import { resolvePortalToken } from "../../../../services/portalApi";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { rublesToKopecks } from "@dental/shared";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteMoney } from "../../../ui/DenteMoney";
@@ -139,15 +141,20 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 						className="pc-btn-secondary pc-tax-knd-shortcut-btn"
 						leftIcon={<FileText className="w-3.5 h-3.5" />}
 						onClick={() => {
-							openPrintWindow(
-								generatePatientTaxCertificate1151156(
-									data,
-									getPortalClinicYear(data.clinicInfo?.timezone),
-								),
-							);
-							onShowToast(
-								"Официальная справка для налогового вычета (13% НДФЛ) готова к печати!",
-							);
+							const taxYear = getPortalClinicYear(data.clinicInfo?.timezone);
+							const portalToken = resolvePortalToken(undefined, data.organizationId, data.patientId);
+							void downloadPatientTaxCertificate1151156(data, taxYear, portalToken)
+								.then(() => {
+									onShowToast("Справка для налогового вычета (13% НДФЛ) сформирована");
+								})
+								.catch((err: unknown) => {
+									clientLogger.warn("[InvoicesTab] tax certificate export failed", { err: String(err) });
+									onShowToast(
+										err instanceof Error && err.message
+											? err.message
+											: "Не удалось сформировать справку для налогового вычета",
+									);
+								});
 						}}
 						data-testid="print-tax-deduction-btn"
 					>
@@ -342,23 +349,18 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 												Оплатить через СБП (0% комиссии)
 											</DenteButton>
 
-											<DenteButton
-												variant="secondary"
-												size="md"
-												className="pc-btn-secondary pc-card-pay-btn"
-												leftIcon={<CreditCard className="w-4 h-4" />}
-												onClick={() => {
-													if (onOpenCardPayment) {
-														onOpenCardPayment(inv);
-													} else {
-														onShowToast("Оплата картой подключается — открыта оплата через СБП");
-														onOpenSbpForInvoice(inv);
-													}
-												}}
-												data-testid={`pay-card-btn-${inv.id}`}
-											>
-												Банковской картой
-											</DenteButton>
+											{onOpenCardPayment && (
+												<DenteButton
+													variant="secondary"
+													size="md"
+													className="pc-btn-secondary pc-card-pay-btn"
+													leftIcon={<CreditCard className="w-4 h-4" />}
+													onClick={() => onOpenCardPayment(inv)}
+													data-testid={`pay-card-btn-${inv.id}`}
+												>
+													Банковской картой
+												</DenteButton>
+											)}
 
 											<DenteButton
 												variant="secondary"

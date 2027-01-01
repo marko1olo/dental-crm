@@ -1,7 +1,8 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
+	calculatePatientAgeInTimeZone,
 	classifyNdflServiceCode,
 	classifyTaxDeduction804n,
 	findOrder804nCode,
@@ -11,6 +12,8 @@ import {
 	normalizePaymentsForTaxCertificate,
 	parseKopecks,
 	renderOfficialTaxCertificateKnd1151156Html,
+	RF_MAJORITY_AGE_THRESHOLD,
+	validateRussianInn,
 	type TaxDeductionCertificateParams,
 	type TaxDeductionPaymentItem,
 	type TaxDeductionRelationship,
@@ -53,7 +56,30 @@ const taxCertificateQuerySchema = z
 	})
 	.strict();
 
+class InvalidTaxPayerInnError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "InvalidTaxPayerInnError";
+	}
+}
+
+function injectDraftTaxBanner(html: string): string {
+	const banner = `<div style="margin:0 0 16px 0;padding:10px 14px;border:2px dashed #b45309;background:#fffbeb;color:#78350f;font-size:13px;font-weight:600;text-align:center;">ЧЕРНОВИК СПРАВКИ: ИНН налогоплательщика не указан — документ не предназначен для подачи в налоговую службу.</div>`;
+	const bodyOpen = /<body[^>]*>/i;
+	if (bodyOpen.test(html)) {
+		return html.replace(bodyOpen, (match) => `${match}${banner}`);
+	}
+	return `${banner}${html}`;
+}
+
 function sendTaxPayerRequisitesError(reply: FastifyReply, err: unknown): boolean {
+	if (err instanceof InvalidTaxPayerInnError) {
+		reply.status(400).send({
+			error: "InvalidInn",
+			message: err.message,
+		});
+		return true;
+	}
 	const errCode = err !== null && typeof err === "object" ? Reflect.get(err, "code") : undefined;
 	const isRequisitesErr =
 		err instanceof TaxPayerRequisitesRequiredError ||
@@ -68,6 +94,40 @@ function sendTaxPayerRequisitesError(reply: FastifyReply, err: unknown): boolean
 				: "Для оформления справки по форме КНД 1151156 в соответствии со ст. 219 НК РФ требуются паспортные данные и ИНН налогоплательщика.",
 	});
 	return true;
+}
+
+function doesRelationshipTypeMatchRequested(
+	storedRelationshipType: string,
+	requestedRelationship: string,
+): boolean {
+	const normalized = storedRelationshipType.trim().toLowerCase().replaceAll("ё", "е");
+	switch (requestedRelationship) {
+		case "spouse":
+			return (
+				normalized === "spouse" ||
+				normalized === "супруг" ||
+				normalized === "супруга" ||
+				normalized === "супруг(а)"
+			);
+		case "child":
+			return (
+				normalized === "child" ||
+				normalized === "ward" ||
+				normalized === "ребенок" ||
+				normalized === "сын" ||
+				normalized === "дочь" ||
+				normalized === "подопечный"
+			);
+		case "parent":
+			return (
+				normalized === "parent" ||
+				normalized === "родитель" ||
+				normalized === "отец" ||
+				normalized === "мать"
+			);
+		default:
+			return false;
+	}
 }
 
 export async function registerPortalTaxCertRoutes(server: FastifyInstance): Promise<void> {
@@ -168,7 +228,11 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 					return { error: "PatientNotFound" };
 				}
 
-				const html = renderOfficialTaxCertificateKnd1151156Html(data.certParams);
+				const rawHtml = renderOfficialTaxCertificateKnd1151156Html(data.certParams);
+				const html = data.certificate.isDraft ? injectDraftTaxBanner(rawHtml) : rawHtml;
+				if (data.certificate.isDraft) {
+					reply.header("X-Dente-Certificate-Status", "draft");
+				}
 				reply.type("text/html; charset=utf-8");
 				return reply.send(html);
 			} catch (err) {
@@ -234,6 +298,16 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 		if (!data) {
 			reply.status(404);
 			return { error: "PatientNotFound" };
+		}
+
+		if (data.certificate.isDraft) {
+			reply.status(400);
+			return {
+				error: "TaxPayerInnRequired",
+				message:
+					"Укажите корректный ИНН налогоплательщика (10 или 12 цифр) для формирования официальной справки КНД 1151156.",
+				missingRequisites: data.certificate.missingRequisites,
+			};
 		}
 
 		const targetYear = data.certificate.taxYear;
@@ -337,28 +411,40 @@ async function buildTaxCertificatePayload(
 	}
 
 	// Поддержка семейных справок для налогового вычета (Приказ ФНС РФ № ЕА-7-11/824@):
-	// Только подтверждённый плательщик или законный представитель может включать платежи подопечного.
+	// Только совершеннолетний подтверждённый плательщик или законный представитель
+	// с совпадающей степенью родства может включать платежи родственника/подопечного.
 	let targetPatientIds = [patientId];
 	if (relationship && relationship !== "patient" && relationship !== "patient_self") {
-		const relRows = await tx
-			.select({
-				relatedPatientId: patientRelationships.relatedPatientId,
-				isLegalRepresentative: patientRelationships.isLegalRepresentative,
-				isPrimaryPayer: patientRelationships.isPrimaryPayer,
-			})
-			.from(patientRelationships)
-			.where(
-				and(
-					eq(patientRelationships.organizationId, organizationId),
-					eq(patientRelationships.patientId, patientId),
-				),
-			);
+		const callerAge = patient.birthDate
+			? calculatePatientAgeInTimeZone(patient.birthDate, new Date(), clinicTz)
+			: null;
+		const isCallerMinor = callerAge !== null && callerAge < RF_MAJORITY_AGE_THRESHOLD;
+		if (!isCallerMinor) {
+			const relRows = await tx
+				.select({
+					relatedPatientId: patientRelationships.relatedPatientId,
+					relationshipType: patientRelationships.relationshipType,
+					isLegalRepresentative: patientRelationships.isLegalRepresentative,
+					isPrimaryPayer: patientRelationships.isPrimaryPayer,
+				})
+				.from(patientRelationships)
+				.where(
+					and(
+						eq(patientRelationships.organizationId, organizationId),
+						eq(patientRelationships.patientId, patientId),
+					),
+				);
 
-		const authorizedRelatedIds = relRows
-			.filter((r) => r.isPrimaryPayer || r.isLegalRepresentative)
-			.map((r) => r.relatedPatientId);
-		if (authorizedRelatedIds.length > 0) {
-			targetPatientIds = Array.from(new Set([patientId, ...authorizedRelatedIds]));
+			const authorizedRelatedIds = relRows
+				.filter(
+					(r) =>
+						(r.isPrimaryPayer || r.isLegalRepresentative) &&
+						doesRelationshipTypeMatchRequested(r.relationshipType, relationship),
+				)
+				.map((r) => r.relatedPatientId);
+			if (authorizedRelatedIds.length > 0) {
+				targetPatientIds = Array.from(new Set([patientId, ...authorizedRelatedIds]));
+			}
 		}
 	}
 
@@ -471,7 +557,24 @@ async function buildTaxCertificatePayload(
 		: "";
 
 	const effectivePayerFullName = payerFullName?.trim() || patient.fullName;
-	const effectivePayerInn = payerInn?.trim() || "";
+	const explicitPayerInn = payerInn?.trim() || "";
+	if (explicitPayerInn) {
+		const innCheck = validateRussianInn(explicitPayerInn);
+		if (!innCheck.isValid) {
+			throw new InvalidTaxPayerInnError(
+				innCheck.error || "Проверьте ИНН налогоплательщика: неверная контрольная сумма.",
+			);
+		}
+	}
+	const profileTaxpayerInn =
+		typeof adminProfile?.taxpayerInn === "string" ? adminProfile.taxpayerInn.trim() : "";
+	const profileInnValid = profileTaxpayerInn ? validateRussianInn(profileTaxpayerInn).isValid : false;
+	const effectivePayerInn = explicitPayerInn || (profileInnValid ? profileTaxpayerInn : "");
+	const missingRequisites: string[] = [];
+	if (!effectivePayerInn) {
+		missingRequisites.push("payerInn");
+	}
+	const isDraft = missingRequisites.length > 0;
 	const effectiveRelationship: TaxDeductionRelationship =
 		relationship === "spouse" || relationship === "parent" || relationship === "child"
 			? relationship
@@ -566,6 +669,9 @@ async function buildTaxCertificatePayload(
 			certificateNumber,
 			issueDateIso,
 			taxYear: targetYear,
+			status: isDraft ? ("draft" as const) : ("ready" as const),
+			isDraft,
+			missingRequisites,
 			clinic: {
 				name: clinicLegalName,
 				inn: clinicInn,
@@ -599,7 +705,7 @@ async function buildTaxCertificatePayload(
 	};
 }
 
-async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organizationId: string) {
+export async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organizationId: string) {
 	const [patient] = await tx
 		.select()
 		.from(patients)
@@ -616,7 +722,8 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 				eq(visitDiaries.patientId, patientId),
 				eq(visitDiaries.organizationId, organizationId),
 			),
-		);
+		)
+		.orderBy(desc(visitDiaries.createdAt), desc(visitDiaries.id));
 
 	const [org] = await tx
 		.select()
@@ -654,10 +761,10 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 				.from(users)
 				.where(and(eq(users.organizationId, organizationId), inArray(users.id, authorIds)))
 		: [];
+	const authorNameById = new Map(authorRows.map((a) => [a.id, a.fullName]));
+	const latestAuthorId = diaries.find((d) => typeof d.authorId === "string" && authorNameById.has(d.authorId))?.authorId;
 	const doctorName =
-		typeof authorRows[0]?.fullName === "string"
-			? authorRows[0].fullName
-			: undefined;
+		typeof latestAuthorId === "string" ? authorNameById.get(latestAuthorId) : undefined;
 	const clinicalInterventions = diaries
 		.map((d) => d.treatmentDescription || d.content)
 		.filter(Boolean)

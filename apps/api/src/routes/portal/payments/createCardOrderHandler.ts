@@ -5,10 +5,10 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, desc, eq, notLike } from "drizzle-orm";
+import { and, desc, eq, inArray, notLike, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DenteApiContainer } from "../../../di/types.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { patientInvoices, sberbankTransactions } from "../../../db/schema.js";
 import {
 	AcquiringConfigError,
@@ -123,7 +123,7 @@ export async function handleCreateCardOrder(
 					eq(sberbankTransactions.organizationId, auth.organizationId),
 					eq(sberbankTransactions.patientId, auth.patientId),
 					eq(sberbankTransactions.invoiceId, inv.id),
-					eq(sberbankTransactions.status, "WAITING_FOR_CARD"),
+					inArray(sberbankTransactions.status, ["WAITING_FOR_CARD", "creating", "pending"]),
 					eq(sberbankTransactions.amountKopecks, BigInt(amountKopecks)),
 					notLike(sberbankTransactions.orderId, "SBPA%"),
 				),
@@ -209,6 +209,82 @@ export async function handleCreateCardOrder(
 		? `CARD-${createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 20).toUpperCase()}`
 		: `CARD-${formatShortEntityCode(invoiceCheck.invoice.id, 8)}-${formatShortEntityCode(generateUuidV7(), 10)}`;
 
+	// Atomically reserve a pending card-order row BEFORE contacting the acquiring gateway
+	// so concurrent double-clicks cannot spawn two bank orders or create a sberTx=null window.
+	const reservation = await withTenantWriteCtx(auth.organizationId, async (tx) => {
+		if (typeof tx.execute === "function") {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(${auth.organizationId}), hashtext(${`portal_card_order:${invoiceCheck.invoice.id}`}))`,
+			);
+		}
+		const [existingOpen] = await tx
+			.select({ orderId: sberbankTransactions.orderId })
+			.from(sberbankTransactions)
+			.where(
+				and(
+					eq(sberbankTransactions.organizationId, auth.organizationId),
+					eq(sberbankTransactions.patientId, auth.patientId),
+					eq(sberbankTransactions.invoiceId, invoiceCheck.invoice.id),
+					inArray(sberbankTransactions.status, ["WAITING_FOR_CARD", "creating", "pending"]),
+					eq(sberbankTransactions.amountKopecks, BigInt(invoiceCheck.amountKopecks)),
+					notLike(sberbankTransactions.orderId, "SBPA%"),
+				),
+			)
+			.orderBy(desc(sberbankTransactions.createdAt))
+			.limit(1);
+		if (existingOpen) {
+			return { ok: false as const, orderId: existingOpen.orderId };
+		}
+
+		const reservationOrderId = `CREATING-${generateUuidV7()}`;
+		const [created] = await tx
+			.insert(sberbankTransactions)
+			.values({
+				organizationId: auth.organizationId,
+				patientId: auth.patientId,
+				invoiceId: invoiceCheck.invoice.id,
+				visitId: invoiceCheck.invoice.visitId ?? null,
+				orderId: reservationOrderId,
+				amountKopecks: BigInt(invoiceCheck.amountKopecks),
+				status: "creating",
+			})
+			.returning({ id: sberbankTransactions.id });
+		if (!created) {
+			throw new Error("Failed to reserve card order row");
+		}
+		return { ok: true as const, reservationId: created.id };
+	});
+
+	if (!reservation.ok) {
+		return reply.status(409).send({
+			error: "CardOrderAlreadyPending",
+			message:
+				"Ссылка на оплату картой для этого счёта уже создана. Завершите оплату по открытой ссылке или оплатите через СБП.",
+			orderId: reservation.orderId,
+		});
+	}
+
+	const releaseReservation = async () => {
+		try {
+			await withTenantWriteCtx(auth.organizationId, async (tx) => {
+				await tx
+					.delete(sberbankTransactions)
+					.where(
+						and(
+							eq(sberbankTransactions.id, reservation.reservationId),
+							eq(sberbankTransactions.organizationId, auth.organizationId),
+							eq(sberbankTransactions.status, "creating"),
+						),
+					);
+			});
+		} catch (cleanupErr) {
+			request.log.warn(
+				{ err: cleanupErr, organizationId: auth.organizationId, reservationId: reservation.reservationId },
+				"Failed to release creating card order reservation row",
+			);
+		}
+	};
+
 	let orderId: string;
 	let formUrl: string;
 	try {
@@ -235,6 +311,7 @@ export async function handleCreateCardOrder(
 		orderId = reg.providerPaymentId;
 		formUrl = reg.confirmationUrl;
 	} catch (err) {
+		await releaseReservation();
 		if (err instanceof AcquiringGatewayError) {
 			request.log.error(
 				{ err, organizationId: auth.organizationId, invoiceId: invoiceCheck.invoice.id },
@@ -248,6 +325,7 @@ export async function handleCreateCardOrder(
 		throw err;
 	}
 	if (!orderId || !formUrl) {
+		await releaseReservation();
 		return reply.status(502).send({
 			error: "PaymentGatewayError",
 			message: "Платёжный шлюз не вернул ссылку на форму оплаты.",
@@ -255,18 +333,47 @@ export async function handleCreateCardOrder(
 	}
 
 	await withTenantWriteCtx(auth.organizationId, async (tx) => {
-		await tx
-			.insert(sberbankTransactions)
-			.values({
-				organizationId: auth.organizationId,
-				patientId: auth.patientId,
-				invoiceId: invoiceCheck.invoice.id,
-				visitId: invoiceCheck.invoice.visitId ?? null,
-				orderId,
-				amountKopecks: BigInt(invoiceCheck.amountKopecks),
-				status: "WAITING_FOR_CARD",
-			})
-			.onConflictDoNothing();
+		try {
+			await withSavepoint(tx, async (spTx) => {
+				await spTx
+					.update(sberbankTransactions)
+					.set({
+						orderId,
+						status: "WAITING_FOR_CARD",
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(sberbankTransactions.id, reservation.reservationId),
+							eq(sberbankTransactions.organizationId, auth.organizationId),
+						),
+					);
+			});
+		} catch (updateErr) {
+			const code =
+				updateErr !== null && typeof updateErr === "object"
+					? Reflect.get(updateErr, "code")
+					: undefined;
+			const cause =
+				updateErr !== null && typeof updateErr === "object"
+					? Reflect.get(updateErr, "cause")
+					: undefined;
+			const causeCode =
+				cause !== null && typeof cause === "object" ? Reflect.get(cause, "code") : undefined;
+			if (code === "23505" || causeCode === "23505") {
+				await tx
+					.delete(sberbankTransactions)
+					.where(
+						and(
+							eq(sberbankTransactions.id, reservation.reservationId),
+							eq(sberbankTransactions.organizationId, auth.organizationId),
+							eq(sberbankTransactions.status, "creating"),
+						),
+					);
+				return;
+			}
+			throw updateErr;
+		}
 	});
 
 	return reply.status(200).send({

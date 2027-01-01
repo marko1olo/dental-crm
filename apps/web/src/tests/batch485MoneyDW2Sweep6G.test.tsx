@@ -222,8 +222,8 @@ describe("Batch485 — Audit29-RO §4.1 D-W2 Multi-Currency Sweep (RUB/KWD/JPY/U
 			}),
 		);
 		assert.ok(taxTabKwd.includes("KWD\u00a012.345"));
-		assert.ok(taxTabKwd.includes("KWD\u00a01.605"));
-		assert.ok(taxTabKwd.includes("19\u00a0500\u00a0₽"), "RF statutory max refund stays RUB");
+		assert.equal(taxTabKwd.includes("19\u00a0500\u00a0₽"), false, "Non-RUB tax tab hides RF 19 500 ₽ limit");
+		assert.equal(taxTabKwd.includes("nalog.gov.ru"), false, "Non-RUB tax tab hides nalog.gov.ru");
 
 		const taxSheetJpy = renderToStaticMarkup(
 			React.createElement(CabinetTaxSheet, {
@@ -252,9 +252,11 @@ describe("Batch485 — Audit29-RO §4.1 D-W2 Multi-Currency Sweep (RUB/KWD/JPY/U
 				locale: "ja-JP",
 			}),
 		);
-		assert.ok(taxSheetJpy.includes("1,500"));
-		assert.equal(taxSheetJpy.includes("1,500.00"), false);
-		assert.ok(taxSheetJpy.includes("150\u00a0000\u00a0₽"), "RF statutory limit stays RUB");
+		assert.ok(taxSheetJpy.includes("15,000"));
+		assert.equal(taxSheetJpy.includes("15,000.00"), false);
+		assert.equal(taxSheetJpy.includes("НДФЛ"), false, "Non-RUB tax sheet hides RF 13% НДФЛ");
+		assert.equal(taxSheetJpy.includes("Налоги ФЛ"), false, "Non-RUB tax sheet hides Налоги ФЛ");
+		assert.equal(taxSheetJpy.includes("150\u00a0000\u00a0₽"), false, "Non-RUB tax sheet hides RF 150 000 ₽ limit");
 
 		const plansKwd = renderToStaticMarkup(
 			React.createElement(CabinetTreatmentPlansTab, {

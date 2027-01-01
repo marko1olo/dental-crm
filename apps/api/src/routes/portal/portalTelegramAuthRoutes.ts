@@ -1,6 +1,7 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { normalizePhoneToE164 } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
@@ -86,12 +87,12 @@ export function validateTelegramWebAppData(
 			? Number.parseInt(params.get("auth_date") || "0", 10)
 			: undefined;
 
-		// 24-часовой лимит давности auth_date для защиты от replay-атак
+		// 15-минутный лимит давности auth_date для защиты от replay-атак
 		const nowSec = Math.floor(Date.now() / 1000);
 		if (
 			authDate === undefined ||
 			Number.isNaN(authDate) ||
-			nowSec - authDate > 86400 ||
+			nowSec - authDate > 900 ||
 			authDate > nowSec + 300
 		) {
 			return { isValid: false };
@@ -136,8 +137,25 @@ const telegramOtpVerifyAttempts = new BoundedTtlMap<
 	touchOnGet: false,
 });
 
-function telegramOtpVerifyThrottleKey(orgId: string, phone: string, telegramId: string): string {
-	return `${orgId}:${telegramId}:${phone.replace(/\D/g, "").slice(-10)}`;
+const TELEGRAM_INIT_DATA_REPLAY_TTL_MS = 15 * 60 * 1000;
+const usedTelegramInitDataHashes = new BoundedTtlMap<string, true>({
+	maxEntries: 10_000,
+	ttlMs: TELEGRAM_INIT_DATA_REPLAY_TTL_MS,
+	touchOnGet: false,
+});
+
+function computeTelegramInitDataReplayKey(orgId: string, initData: string): string {
+	const digest = createHash("sha256").update(initData, "utf8").digest("hex");
+	return `${orgId}:${digest}`;
+}
+
+function telegramOtpVerifyPhoneThrottleKey(orgId: string, phone: string): string {
+	const normalized = normalizePhoneToE164(phone) ?? phone.replace(/\D/g, "");
+	return `phone:${orgId}:${normalized}`;
+}
+
+function telegramOtpVerifyIpThrottleKey(orgId: string, ip: string): string {
+	return `ip:${orgId}:${ip || "unknown"}`;
 }
 
 function consumeTelegramOtpVerifyAttempt(key: string): { allowed: boolean; remaining: number } {
@@ -160,6 +178,23 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 	definePublicRoute(server, {
 		method: "POST",
 		path: "/auth/telegram-webapp",
+		rateLimit: {
+			max: 15,
+			timeWindow: "1 minute",
+			hook: "preHandler",
+			keyGenerator: (req: FastifyRequest) => {
+				const ip = req.ip ?? "unknown";
+				const rawBody = req.body;
+				const rawOrg =
+					rawBody !== null &&
+					typeof rawBody === "object" &&
+					"organizationId" in rawBody &&
+					typeof rawBody.organizationId === "string"
+						? rawBody.organizationId.trim()
+						: "no-org";
+				return `portal-tg-webapp|${ip}|${rawOrg}`;
+			},
+		},
 		handler: async ({ request, reply }) => {
 			const parsed = telegramAuthBodySchema.safeParse(request.body);
 			if (!parsed.success) {
@@ -219,6 +254,15 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 				return {
 					error: "Unauthorized",
 					message: "Недействительная или истёкшая подпись Telegram WebApp.",
+				};
+			}
+
+			const replayKey = computeTelegramInitDataReplayKey(orgId, initData);
+			if (usedTelegramInitDataHashes.has(replayKey)) {
+				reply.status(401);
+				return {
+					error: "ReplayDetected",
+					message: "Данные авторизации Telegram WebApp уже использованы. Откройте кабинет заново.",
 				};
 			}
 
@@ -289,12 +333,13 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 							message: "Для первой привязки Telegram-аккаунта к медкарте требуется проверочный SMS-код.",
 						};
 					}
-					const throttleKey = telegramOtpVerifyThrottleKey(
-						orgId,
-						phone ?? "",
-						callerTelegramId ?? "unknown",
+					const phoneAttempt = consumeTelegramOtpVerifyAttempt(
+						telegramOtpVerifyPhoneThrottleKey(orgId, phone ?? ""),
 					);
-					const attempt = consumeTelegramOtpVerifyAttempt(throttleKey);
+					const ipAttempt = consumeTelegramOtpVerifyAttempt(
+						telegramOtpVerifyIpThrottleKey(orgId, request.ip ?? "unknown"),
+					);
+					const attempt = !phoneAttempt.allowed ? phoneAttempt : ipAttempt;
 					if (!attempt.allowed) {
 						request.log.warn(
 							{ orgId, patientId: preBindingCheck.patientId },
@@ -365,6 +410,7 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 						.where(
 							and(
 								eq(patients.organizationId, orgId),
+								eq(patients.status, "active"),
 								sql`${patients.administrativeProfile}->>'telegramUserId' = ${String(validation.user.id)}`,
 							),
 						)
@@ -380,6 +426,7 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 					};
 				}
 
+				usedTelegramInitDataHashes.set(replayKey, true);
 				const token = signToken(
 					{
 						sub: foundPatient.id,

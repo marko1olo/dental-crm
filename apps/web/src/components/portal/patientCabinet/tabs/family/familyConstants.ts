@@ -2,14 +2,21 @@ import { calculatePatientAgeInTimeZone } from "@dental/shared";
 import type { PatientCabinetFamilyMember } from "../../patientCabinetEngine";
 import { resolvePortalClinicTimeZone } from "../../patientCabinetEngine";
 
-export const RELATIONSHIP_OPTIONS: readonly string[] = [
-	"Супруга",
-	"Супруг",
-	"Сын",
-	"Дочь",
-	"Родитель",
-	"Другой родственник",
+export const RELATIONSHIP_KIND_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
+	{ value: "spouse", label: "Супруг(а)" },
+	{ value: "child", label: "Ребёнок" },
+	{ value: "parent", label: "Родитель" },
+	{ value: "sibling", label: "Брат / сестра" },
+	{ value: "guardian", label: "Опекун" },
+	{ value: "other", label: "Другой родственник" },
 ];
+
+export const RELATIONSHIP_OPTIONS: readonly string[] = RELATIONSHIP_KIND_OPTIONS.map((opt) => opt.label);
+
+export function relationshipLabelFromKind(value: string): string {
+	const found = RELATIONSHIP_KIND_OPTIONS.find((opt) => opt.value === value || opt.label === value);
+	return found ? found.label : value;
+}
 
 export const DEFAULT_FAMILY_MEMBERS: readonly PatientCabinetFamilyMember[] = [
 	{

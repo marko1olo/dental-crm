@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import { z } from "zod";
@@ -25,11 +26,12 @@ import {
 	TelegramReferralLoyaltyService,
 } from "../../services/telegram/TelegramReferralLoyaltyService.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
+import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
 import { signToken, verifyCredential } from "../../utils/cryptoHelper.js";
 import { hashTelegramChatFingerprint } from "../../utils/telegramChatHash.js";
-import { bookingVerificationEngine } from "../publicBooking/smsVerificationAndSpamGate.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
-import { extractPortalPatient } from "../portal/portalAuthStore.js";
+import { extractPortalPatient, findUniquePatientByPhone } from "../portal/portalAuthStore.js";
+import { readPortalOtpPolicy } from "../portal/portalUtils.js";
 import { PORTAL_TOKEN_KIND, PORTAL_TOKEN_TTL_SECONDS } from "../portal/types.js";
 import { calculateAvailableSlots } from "../publicBooking/bookingModules/publicBookingSlotEngine.js";
 import {
@@ -84,7 +86,12 @@ async function resolveWebAppBotConfig(
 	}
 
 	const envToken = process.env.TELEGRAM_BOT_TOKEN || process.env.DENTE_TELEGRAM_BOT_TOKEN;
-	if (envToken) return { botToken: envToken, clinicId };
+	if (envToken) {
+		const singleOrg = await resolveSingleOrganizationId();
+		if (singleOrg.status === "found" && singleOrg.organizationId === organizationId) {
+			return { botToken: envToken, clinicId };
+		}
+	}
 	return { botToken: resolveFallbackBotToken?.() ?? null, clinicId };
 }
 
@@ -262,6 +269,24 @@ export async function registerTelegramWebAppSessionRoutes(
 	definePublicRoute(app, {
 		method: "POST",
 		path: "/api/telegram/webapp/session",
+		rateLimit: {
+			max: 15,
+			timeWindow: "1 minute",
+			hook: "preHandler",
+			keyGenerator: (req: FastifyRequest) => {
+				const ip = req.ip ?? "unknown";
+				const rawBody = req.body;
+				const rawPhone =
+					rawBody !== null &&
+					typeof rawBody === "object" &&
+					"phone" in rawBody &&
+					typeof rawBody.phone === "string"
+						? rawBody.phone.trim().replace(/\D/g, "")
+						: "";
+				const phoneSuffix = rawPhone.length >= 10 ? rawPhone.slice(-10) : rawPhone || "no-phone";
+				return `tg-webapp-session|${ip}|${phoneSuffix}`;
+			},
+		},
 		handler: async ({ request, reply }) => {
 		const parsed = webAppSessionSchema.safeParse(request.body);
 		if (!parsed.success) {
@@ -289,6 +314,7 @@ export async function registerTelegramWebAppSessionRoutes(
 			initData,
 			botToken,
 			{
+				maxAgeSeconds: 900,
 				allowDevBypass: false,
 			},
 		);
@@ -335,52 +361,104 @@ export async function registerTelegramWebAppSessionRoutes(
 
 					let isOtpValid = false;
 					const now = new Date();
+					const otpPolicy = readPortalOtpPolicy();
 
 					try {
 						await withSavepoint(tx, async (spTx) => {
 							const activeOtps = await spTx
-								.select({ id: portalOtpCodes.id, codeHash: portalOtpCodes.codeHash })
+								.select({
+									id: portalOtpCodes.id,
+									codeHash: portalOtpCodes.codeHash,
+									attemptCount: portalOtpCodes.attemptCount,
+								})
 								.from(portalOtpCodes)
 								.where(
 									and(
 										eq(portalOtpCodes.organizationId, organizationId),
 										eq(portalOtpCodes.patientId, candidate.id),
 										eq(portalOtpCodes.deliveryStatus, "sent"),
+										isNull(portalOtpCodes.targetEntityType),
+										isNull(portalOtpCodes.targetEntityId),
+										or(
+											isNull(portalOtpCodes.purpose),
+											eq(portalOtpCodes.purpose, "portal_login"),
+										),
 										isNull(portalOtpCodes.consumedAt),
 										gte(portalOtpCodes.expiresAt, now),
 									),
 								)
 								.orderBy(desc(portalOtpCodes.createdAt))
-								.limit(1);
+								.limit(1)
+								.for("update");
 
-							if (activeOtps.length > 0 && activeOtps[0]) {
-								const candidateOtp = activeOtps[0];
-								if (await verifyCredential(verificationCode, candidateOtp.codeHash)) {
-									isOtpValid = true;
-									await spTx
-										.update(portalOtpCodes)
-										.set({ consumedAt: now })
-										.where(eq(portalOtpCodes.id, candidateOtp.id));
-								}
+							const candidateOtp = activeOtps[0];
+							if (!candidateOtp) {
+								return;
+							}
+
+							if (candidateOtp.attemptCount >= otpPolicy.maxAttempts) {
+								await spTx
+									.update(portalOtpCodes)
+									.set({ consumedAt: now })
+									.where(
+										and(
+											eq(portalOtpCodes.id, candidateOtp.id),
+											eq(portalOtpCodes.organizationId, organizationId),
+											isNull(portalOtpCodes.consumedAt),
+										),
+									);
+								return;
+							}
+
+							const [counted] = await spTx
+								.update(portalOtpCodes)
+								.set({ attemptCount: sql`${portalOtpCodes.attemptCount} + 1` })
+								.where(
+									and(
+										eq(portalOtpCodes.id, candidateOtp.id),
+										eq(portalOtpCodes.organizationId, organizationId),
+										isNull(portalOtpCodes.consumedAt),
+										sql`${portalOtpCodes.attemptCount} < ${otpPolicy.maxAttempts}`,
+									),
+								)
+								.returning({ attemptCount: portalOtpCodes.attemptCount });
+
+							if (!counted) {
+								return;
+							}
+
+							if (await verifyCredential(verificationCode, candidateOtp.codeHash)) {
+								const [consumed] = await spTx
+									.update(portalOtpCodes)
+									.set({ consumedAt: now })
+									.where(
+										and(
+											eq(portalOtpCodes.id, candidateOtp.id),
+											eq(portalOtpCodes.organizationId, organizationId),
+											isNull(portalOtpCodes.consumedAt),
+										),
+									)
+									.returning({ id: portalOtpCodes.id });
+								isOtpValid = Boolean(consumed);
+							} else if (counted.attemptCount >= otpPolicy.maxAttempts) {
+								await spTx
+									.update(portalOtpCodes)
+									.set({ consumedAt: now })
+									.where(
+										and(
+											eq(portalOtpCodes.id, candidateOtp.id),
+											eq(portalOtpCodes.organizationId, organizationId),
+											isNull(portalOtpCodes.consumedAt),
+										),
+									);
 							}
 						});
 					} catch (err) {
 						request.log.warn(
-							{ err },
-							"[telegramWebAppSession] DB portal OTP verification failed inside savepoint, falling back to in-memory check",
+							{ err, organizationId, patientId: candidate.id },
+							"[telegramWebAppSession] DB portal OTP verification failed inside savepoint",
 						);
-					}
-
-					if (!isOtpValid) {
-						const targetPhone = candidate.phone || phone || "";
-						const otpCheck = bookingVerificationEngine.verifyPhoneOtp(
-							targetPhone,
-							verificationCode,
-							organizationId,
-						);
-						if (otpCheck.valid) {
-							isOtpValid = true;
-						}
+						isOtpValid = false;
 					}
 
 					if (!isOtpValid) {
@@ -401,7 +479,12 @@ export async function registerTelegramWebAppSessionRoutes(
 								telegramUsername: tgUser.username ?? null,
 							},
 						})
-						.where(eq(patients.id, candidate.id));
+						.where(
+							and(
+								eq(patients.id, candidate.id),
+								eq(patients.organizationId, organizationId),
+							),
+						);
 
 					return { ok: true };
 				}
@@ -417,24 +500,43 @@ export async function registerTelegramWebAppSessionRoutes(
 						),
 					)
 					.limit(1);
+				if (pByTg && pByTg.status !== "active") {
+					return reply.status(403).send({
+						error: "PatientArchived",
+						message: "Карточка пациента перенесена в архив. Обратитесь к администратору клиники.",
+					});
+				}
 				authenticatedPatient = pByTg;
 
-				// 2. Поиск по телефону (если передан)
+				// 2. Поиск по нормализованному телефону (только active)
 				if (!authenticatedPatient && phone) {
-					const [pByPhone] = await tx
-						.select()
-						.from(patients)
-						.where(and(eq(patients.organizationId, organizationId), eq(patients.phone, phone.trim())))
-						.limit(1);
-					if (pByPhone) {
-						const verifyResult = await verifyAndLinkPatient(pByPhone);
-						if (!verifyResult.ok) {
-							return reply.status(verifyResult.status).send({
-								error: verifyResult.error,
-								message: verifyResult.message,
-							});
+					const matchedByPhone = await findUniquePatientByPhone(
+						phone.trim(),
+						organizationId,
+						tx,
+					);
+					if (matchedByPhone) {
+						const [pByPhone] = await tx
+							.select()
+							.from(patients)
+							.where(
+								and(
+									eq(patients.organizationId, organizationId),
+									eq(patients.id, matchedByPhone.id),
+									eq(patients.status, "active"),
+								),
+							)
+							.limit(1);
+						if (pByPhone) {
+							const verifyResult = await verifyAndLinkPatient(pByPhone);
+							if (!verifyResult.ok) {
+								return reply.status(verifyResult.status).send({
+									error: verifyResult.error,
+									message: verifyResult.message,
+								});
+							}
+							authenticatedPatient = pByPhone;
 						}
-						authenticatedPatient = pByPhone;
 					}
 				}
 
@@ -446,6 +548,12 @@ export async function registerTelegramWebAppSessionRoutes(
 						.where(and(eq(patients.organizationId, organizationId), eq(patients.id, patientId)))
 						.limit(1);
 					if (pById) {
+						if (pById.status !== "active") {
+							return reply.status(403).send({
+								error: "PatientArchived",
+								message: "Карточка пациента перенесена в архив. Обратитесь к администратору клиники.",
+							});
+						}
 						const verifyResult = await verifyAndLinkPatient(pById);
 						if (!verifyResult.ok) {
 							return reply.status(verifyResult.status).send({
@@ -550,8 +658,20 @@ export async function registerTelegramWebAppSessionRoutes(
 						diagnosis: visits.diagnosis,
 					})
 					.from(visits)
-					.leftJoin(appointments, eq(visits.appointmentId, appointments.id))
-					.leftJoin(users, eq(appointments.doctorUserId, users.id))
+					.leftJoin(
+						appointments,
+						and(
+							eq(visits.appointmentId, appointments.id),
+							eq(appointments.organizationId, organizationId),
+						),
+					)
+					.leftJoin(
+						users,
+						and(
+							eq(appointments.doctorUserId, users.id),
+							eq(users.organizationId, organizationId),
+						),
+					)
 					.where(and(eq(visits.organizationId, organizationId), eq(visits.patientId, targetPatient.id)))
 					.orderBy(sql`${visits.createdAt} DESC`)
 					.limit(10);
@@ -610,6 +730,7 @@ export async function registerTelegramWebAppSessionRoutes(
 						sub: targetPatient.id,
 						organizationId,
 						kind: PORTAL_TOKEN_KIND,
+						jti: randomUUID(),
 					},
 					authTokenSecret(),
 					PORTAL_TOKEN_TTL_SECONDS,

@@ -10,6 +10,8 @@ export interface CabinetFinanceTabProps {
 	readonly depositBalance: number;
 	readonly isDemo: boolean;
 	readonly onShareReferral?: (() => void) | undefined;
+	readonly referralGiftAmount?: number | undefined;
+	readonly referralRewardBonus?: number | undefined;
 	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly locale?: string | undefined;
 }
@@ -19,6 +21,8 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 	depositBalance,
 	isDemo,
 	onShareReferral,
+	referralGiftAmount,
+	referralRewardBonus,
 	currencyCode,
 	locale,
 }) => {
@@ -40,7 +44,13 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 	const intlCount = new Intl.NumberFormat(
 		effectiveLocale ?? getCurrencySpec(effectiveCurrency).defaultLocale,
 	);
-	const giftLabel = fmtPlain(1000);
+	const hasConfiguredReferralOffer =
+		typeof referralGiftAmount === "number" &&
+		referralGiftAmount > 0 &&
+		typeof referralRewardBonus === "number" &&
+		referralRewardBonus > 0;
+	const giftLabel = hasConfiguredReferralOffer ? fmtPlain(referralGiftAmount) : null;
+	const rewardLabel = hasConfiguredReferralOffer ? intlCount.format(referralRewardBonus) : null;
 
 	return (
 		<main className="tg-tab-content pb-24">
@@ -74,6 +84,7 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 			</div>
 
 			{/* Карточка акции приглашения друга */}
+			{hasConfiguredReferralOffer && giftLabel && rewardLabel ? (
 			<div className="tg-referral-card">
 				<div className="flex items-center gap-2 mb-2">
 					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold">
@@ -81,11 +92,11 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 					</div>
 					<div>
 						<div className="text-sm font-bold text-[var(--tg-text)]">{`Подари другу ${giftLabel}`}</div>
-						<div className="text-xs text-[var(--tg-text-muted)]">И получи +500 бонусов себе на счёт</div>
+						<div className="text-xs text-[var(--tg-text-muted)]">{`И получи +${rewardLabel} бонусов на счёт`}</div>
 					</div>
 				</div>
 				<p className="text-xs text-[var(--tg-text-muted)] leading-relaxed mb-3">
-					{`Ваш друг получит персональный сертификат на ${giftLabel} на первый визит или комплексную чистку, а вы — 500 бонусов DENTE сразу после его записи.`}
+					{`Ваш друг получит сертификат на ${giftLabel} на первый визит или комплексную чистку, а вы — ${rewardLabel} бонусов после его записи.`}
 				</p>
 				{onShareReferral ? (
 					<DenteButton
@@ -103,6 +114,34 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 					</div>
 				)}
 			</div>
+			) : onShareReferral ? (
+			<div className="tg-referral-card">
+				<div className="flex items-center gap-2 mb-2">
+					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold">
+						<Gift size={16} aria-hidden="true" />
+					</div>
+					<div>
+						<div className="text-sm font-bold text-[var(--tg-text)]">Пригласите друга в клинику</div>
+						<div className="text-xs text-[var(--tg-text-muted)]">Условия бонусов определяются программой лояльности клиники</div>
+					</div>
+				</div>
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
+					onClick={onShareReferral}
+					leftIcon={<Share2 className="w-4 h-4 shrink-0" />}
+				>
+					Отправить приглашение другу в Telegram
+				</DenteButton>
+			</div>
+			) : (
+			<div className="tg-referral-card">
+				<div className="text-xs text-[var(--tg-text-muted)] rounded-xl bg-[var(--tg-card-inner)] px-3 py-2">
+					Реферальная ссылка появится после настройки программы лояльности и Telegram-бота клиники.
+				</div>
+			</div>
+			)}
 
 			{/* Детализация начислений и списаний */}
 			<div className="tg-grouped-card p-4">

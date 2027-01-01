@@ -252,7 +252,8 @@ describe("TelegramPatientPortalCabinet Decomposed Architecture Test Suite", () =
 		assert.ok(html.includes("1 бонус = 1 рубль"));
 		assert.ok(html.includes("Депозит клиники (аванс):"));
 		assert.ok(html.includes((15000).toLocaleString("ru-RU")));
-		assert.ok(html.includes("Подари другу 1 000 ₽"));
+		assert.equal(html.includes("Подари другу 1 000 ₽"), false);
+		assert.equal(html.includes("+500 бонусов"), false);
 		assert.ok(html.includes("История начислений и операций:"));
 	});
 

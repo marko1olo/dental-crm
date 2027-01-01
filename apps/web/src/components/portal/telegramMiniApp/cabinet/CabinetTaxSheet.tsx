@@ -4,7 +4,6 @@ import {
 	Download,
 	FileCheck2,
 	RefreshCw,
-	ShieldCheck,
 	X,
 } from "lucide-react";
 import { generateQrCodeSvg, sanitizeSignatureSvg, type WorldCurrencyCode } from "@dental/shared";
@@ -53,6 +52,8 @@ export interface CabinetTaxSheetProps {
 	readonly certificateNumber?: string | undefined;
 	readonly issueDate?: string | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly ukepCertThumbprint?: string | null | undefined;
+	readonly isVerifiedDigitalSignature?: boolean | undefined;
 	readonly onDownloadTaxCert: () => void;
 	readonly onTriggerHaptic?: (style?: "light" | "medium" | "heavy") => void;
 	readonly currencyCode?: WorldCurrencyCode | undefined;
@@ -87,6 +88,8 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 	certificateNumber,
 	issueDate,
 	clinicTimezone,
+	ukepCertThumbprint,
+	isVerifiedDigitalSignature,
 	onDownloadTaxCert,
 	onTriggerHaptic,
 	currencyCode,
@@ -104,13 +107,19 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
 		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
 	};
-	const rfLimitFormatted = formatMajorDisplayMoney(150000, {
-		currencyCode: "RUB",
-		locale: "ru-RU",
-		trimWholeFraction: true,
-	});
+	const isRub = effectiveCurrency === "RUB";
+	const rfLimitFormatted = isRub
+		? formatMajorDisplayMoney(150000, {
+				currencyCode: "RUB",
+				locale: "ru-RU",
+				trimWholeFraction: true,
+			})
+		: "";
 	const clinicTz = useEffectiveClinicTimezone(clinicTimezone);
-	const certNum = certificateNumber || `СПР-${taxYear}/${payerInn ? payerInn.slice(-4) : "001"}`;
+	const certNum = certificateNumber || (payerInn ? `СПР-${taxYear}/${payerInn.slice(-4)}` : `СПР-${taxYear}`);
+	const isUkepVerified =
+		isVerifiedDigitalSignature === true &&
+		Boolean(ukepCertThumbprint && ukepCertThumbprint.trim().length > 0);
 	const certDate =
 		issueDate ||
 		new Date().toLocaleDateString(effectiveLocale ?? "ru-RU", { timeZone: clinicTz });
@@ -152,10 +161,12 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 					<div>
 						<div className="tg-sheet-title">
 							<FileCheck2 size={18} className="text-[var(--primary-text)]" />
-							<span>Справка для налогового вычета</span>
+							<span>{isRub ? "Справка для налогового вычета" : "Сводка оплат за период"}</span>
 						</div>
 						<div className="tg-sheet-subtitle">
-							Для оформления социального вычета на лечение (13%)
+							{isRub
+								? "Для оформления социального вычета на лечение (13%)"
+								: "Документ по фактическим оплатам за выбранный год"}
 						</div>
 					</div>
 					<DenteButton
@@ -230,15 +241,15 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 
 								<div className="grid grid-cols-2 gap-2">
 									<DenteInput
-										label="ИНН (12 цифр):"
+										label={isRub ? "ИНН (12 цифр):" : "Налоговый номер:"}
 										type="text"
 										value={payerInn}
-										maxLength={12}
-										onChange={(e) => onChangePayerInn(e.target.value.replace(/\D/g, ""))}
+										maxLength={isRub ? 12 : 32}
+										onChange={(e) => onChangePayerInn(isRub ? e.target.value.replace(/\D/g, "") : e.target.value)}
 										className="tg-field-input font-mono font-bold"
 									/>
 									<DenteInput
-										label="Паспорт РФ:"
+										label={isRub ? "Паспорт РФ:" : "Удостоверение личности:"}
 										type="text"
 										value={payerPassport}
 										onChange={(e) => onChangePayerPassport(e.target.value)}
@@ -247,40 +258,46 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 								</div>
 							</div>
 
-							{/* Код услуги ФНС */}
-							<DenteRadioGroup<"1" | "2">
-								label="Код медицинской услуги:"
-								name="serviceCode"
-								variant="card"
-								value={serviceCode}
-								onChange={onChangeServiceCode}
-								options={[
-									{
-										value: "1",
-										label: "Код 1 — Медицинские услуги",
-										description: `Терапия, эндодонтия, гигиена (лимит ${rfLimitFormatted})`,
-									},
-									{
-										value: "2",
-										label: "Код 2 — Дорогостоящее лечение",
-										description: "Дентальная имплантация, костная пластика (вычет БЕЗ лимита!)",
-									},
-								]}
-							/>
+							{/* Код услуги ФНС (только для РФ/RUB) */}
+							{isRub ? (
+								<DenteRadioGroup<"1" | "2">
+									label="Код медицинской услуги:"
+									name="serviceCode"
+									variant="card"
+									value={serviceCode}
+									onChange={onChangeServiceCode}
+									options={[
+										{
+											value: "1",
+											label: "Код 1 — Медицинские услуги",
+											description: `Терапия, эндодонтия, гигиена (лимит ${rfLimitFormatted})`,
+										},
+										{
+											value: "2",
+											label: "Код 2 — Дорогостоящее лечение",
+											description: "Дентальная имплантация, костная пластика (без лимита по сумме)",
+										},
+									]}
+								/>
+							) : null}
 
 							{/* Сводка и итоговая кнопка */}
 							{totalYearExpense === 0 ? (
 								<div className="p-3 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--ink)] text-xs">
-									За {taxYear} год оплат не зарегистрировано. Справка для налогового вычета формируется строго на основании фактических фискальных чеков.
+									{isRub
+										? `За ${taxYear} год оплат не зарегистрировано. Справка для налогового вычета формируется строго на основании фактических фискальных чеков.`
+										: `За ${taxYear} год оплат не зарегистрировано. Сводка формируется только по фактическим платежам.`}
 								</div>
 							) : null}
 
 							<div className="tg-deduction-summary-box">
 								<span className="text-xs font-bold text-[var(--ink)]">
-									Расчётная сумма вычета:
+									{isRub ? "Расчётная сумма вычета:" : "Оплачено за период:"}
 								</span>
 								<span className="dente-money font-bold text-[var(--primary-text)] text-sm font-sans tabular-nums">
-									+{formatMajorDisplayMoney(calculatedDeduction, moneyOpts)}
+									{isRub
+										? `+${formatMajorDisplayMoney(calculatedDeduction, moneyOpts)}`
+										: formatMajorDisplayMoney(totalYearExpense, moneyOpts)}
 								</span>
 							</div>
 
@@ -294,7 +311,9 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 									onTriggerHaptic?.("heavy");
 								}}
 							>
-								Сформировать справку для налогового вычета (13% НДФЛ)
+								{isRub
+									? "Сформировать справку для налогового вычета (13% НДФЛ)"
+									: "Сформировать сводку оплат"}
 							</DenteButton>
 						</>
 					) : (
@@ -302,13 +321,13 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 						<div className="space-y-4">
 							<div className="tg-tax-cert-preview">
 								<div className="tg-cert-stamp-badge">
-									<ShieldCheck size={16} className="text-[var(--ok-fg)]" />
-									<span>Подписано УКЭП клиники</span>
+									<FileCheck2 size={16} className={isUkepVerified ? "text-[var(--ok-fg)]" : "text-[var(--warn-fg)]"} />
+									<span>{isVerifiedDigitalSignature && isUkepVerified ? "Подписано УКЭП клиники" : "Черновик справки"}</span>
 								</div>
 
 								<div className="text-center my-2">
 									<div className="text-xs text-[var(--ink-muted)] font-medium">
-										Справка для налогового вычета (13% НДФЛ)
+										{isRub ? "Справка для налогового вычета (13% НДФЛ)" : "Сводка фактических оплат"}
 									</div>
 									<div className="text-sm font-bold text-[var(--ink)] mt-0.5">
 										Справка об оплате медицинских услуг
@@ -324,8 +343,8 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 										<span className="font-bold text-[var(--ink)] text-right">{clinicName || "Стоматологическая клиника"}</span>
 									</div>
 									<div className="flex justify-between gap-2">
-										<span className="text-[var(--ink-muted)]">ИНН / КПП:</span>
-										<span className="font-mono text-[var(--ink)]">{clinicInn ? `${clinicInn}${clinicKpp ? ` / ${clinicKpp}` : ""}` : "—"}</span>
+										<span className="text-[var(--ink-muted)]">{isRub ? "ИНН / КПП:" : "Налоговый номер клиники:"}</span>
+										<span className="font-mono text-[var(--ink)]">{clinicInn ? `${clinicInn}${isRub && clinicKpp ? ` / ${clinicKpp}` : ""}` : "—"}</span>
 									</div>
 									<div className="flex justify-between gap-2">
 										<span className="text-[var(--ink-muted)]">Лицензия:</span>
@@ -336,7 +355,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 										<span className="font-bold text-[var(--ink)] text-right">{payerFullName || "—"}</span>
 									</div>
 									<div className="flex justify-between gap-2">
-										<span className="text-[var(--ink-muted)]">ИНН физлица:</span>
+										<span className="text-[var(--ink-muted)]">{isRub ? "ИНН физлица:" : "Налоговый номер:"}</span>
 										<span className="font-mono text-[var(--primary-text)] font-bold">{payerInn || "—"}</span>
 									</div>
 									<div className="flex justify-between pt-1 border-t border-[var(--line)]">
@@ -347,21 +366,23 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 									</div>
 								</div>
 
-								{/* QR-код для Личного кабинета налогоплательщика */}
-								<div className="flex items-center gap-3 bg-[var(--paper-soft)] p-2.5 rounded-xl border border-[var(--line)]">
-									<div
-										data-testid="tax-sheet-qr"
-										data-preserve-white="true"
-										className="w-14 h-14 bg-white dark:bg-white rounded-lg p-0.5 flex items-center justify-center flex-shrink-0 border border-[var(--line)] overflow-hidden"
-										dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
-									/>
-									<div className="text-[11px] text-[var(--ink-muted)] leading-tight">
-										<span className="font-bold text-[var(--primary-text)] block mb-0.5">
-											QR-код для быстрой загрузки:
-										</span>
-										Отсканируйте камерой в приложении «Налоги ФЛ» для мгновенной предзаполненной декларации.
+								{/* QR-код для Личного кабинета налогоплательщика (только РФ/RUB) */}
+								{isRub ? (
+									<div className="flex items-center gap-3 bg-[var(--paper-soft)] p-2.5 rounded-xl border border-[var(--line)]">
+										<div
+											data-testid="tax-sheet-qr"
+											data-preserve-white="true"
+											className="w-14 h-14 bg-white dark:bg-white rounded-lg p-0.5 flex items-center justify-center flex-shrink-0 border border-[var(--line)] overflow-hidden"
+											dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
+										/>
+										<div className="text-[11px] text-[var(--ink-muted)] leading-tight">
+											<span className="font-bold text-[var(--primary-text)] block mb-0.5">
+												QR-код для быстрой загрузки:
+											</span>
+											Отсканируйте камерой в приложении «Налоги ФЛ» для предзаполненной декларации.
+										</div>
 									</div>
-								</div>
+								) : null}
 							</div>
 
 							{/* Кнопки скачивания и отправки */}
@@ -376,7 +397,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 										onTriggerHaptic?.("medium");
 									}}
 								>
-									Скачать справку (PDF с печатью)
+									{isRub ? "Скачать справку (PDF с печатью)" : "Скачать сводку оплат"}
 								</DenteButton>
 
 								<DenteButton
@@ -395,7 +416,9 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 
 							{taxCopiedNotice && (
 								<div className="p-2.5 rounded-xl bg-[var(--success-soft)] border border-[var(--success)]/40 text-[var(--ok-fg)] text-xs font-bold text-center">
-									✓ Справка для налогового вычета (13% НДФЛ) сформирована и готова к отправке в ФНС!
+									{isRub
+										? "Справка для налогового вычета (13% НДФЛ) сформирована и готова к отправке в ФНС."
+										: "Сводка оплат сформирована."}
 								</div>
 							)}
 						</div>

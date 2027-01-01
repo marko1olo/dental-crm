@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
+import { normalizePhoneToE164 } from "@dental/shared";
+import { and, desc, eq, gt, gte, isNull, or, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { getApiContainerForRequest } from "../../di/createApiContainer.js";
@@ -334,14 +335,19 @@ export async function findPatientsByPhone(
 	targetOrgId?: string | undefined,
 	executor?: TenantDb,
 ): Promise<FoundPatientByPhone[]> {
+	const targetE164 = normalizePhoneToE164(rawPhone);
 	const digits = rawPhone.replace(/\D/g, "");
-	if (digits.length < 10) return [];
+	if (!targetE164 || digits.length < 10) return [];
 	const strictOrgId = await resolveStrictPortalOrganizationId(targetOrgId);
 	if (!strictOrgId) return [];
 	const suffix = digits.slice(-10);
 	const runLookup = async (tx: TenantDb) => {
 		const baseFilter = sql`regexp_replace(${patients.phone}, '\\D', '', 'g') LIKE ${`%${suffix}`}`;
-		const filter = and(eq(patients.organizationId, strictOrgId), baseFilter);
+		const filter = and(
+			eq(patients.organizationId, strictOrgId),
+			eq(patients.status, "active"),
+			baseFilter,
+		);
 		const rows = await tx
 			.select({
 				id: patients.id,
@@ -353,28 +359,30 @@ export async function findPatientsByPhone(
 			})
 			.from(patients)
 			.where(filter)
-			.limit(10);
+			.limit(25);
 
-		return rows.map((r) => {
-			const adminProfile =
-				typeof r.administrativeProfile === "object" &&
-				r.administrativeProfile !== null &&
-				!Array.isArray(r.administrativeProfile)
-					? r.administrativeProfile
-					: null;
-			return {
-				id: r.id,
-				organizationId: r.organizationId,
-				fullName: r.fullName,
-				phone: r.phone,
-				birthDate: r.birthDate ?? undefined,
-				isFamilyHead: Boolean(
-					adminProfile && "isFamilyHead" in adminProfile
-						? Reflect.get(adminProfile, "isFamilyHead")
-						: false,
-				),
-			};
-		});
+		return rows
+			.filter((r) => normalizePhoneToE164(r.phone) === targetE164)
+			.map((r) => {
+				const adminProfile =
+					typeof r.administrativeProfile === "object" &&
+					r.administrativeProfile !== null &&
+					!Array.isArray(r.administrativeProfile)
+						? r.administrativeProfile
+						: null;
+				return {
+					id: r.id,
+					organizationId: r.organizationId,
+					fullName: r.fullName,
+					phone: r.phone,
+					birthDate: r.birthDate ?? undefined,
+					isFamilyHead: Boolean(
+						adminProfile && "isFamilyHead" in adminProfile
+							? Reflect.get(adminProfile, "isFamilyHead")
+							: false,
+					),
+				};
+			});
 	};
 	return executor ? runLookup(executor) : withTenantReadCtx(strictOrgId, runLookup);
 }
@@ -476,6 +484,13 @@ export async function findPendingRegistrationOtp(
 					eq(portalOtpCodes.organizationId, strictOrgId),
 					isNull(portalOtpCodes.patientId),
 					eq(portalOtpCodes.phone, phoneSuffix),
+					eq(portalOtpCodes.deliveryStatus, "sent"),
+					isNull(portalOtpCodes.targetEntityType),
+					isNull(portalOtpCodes.targetEntityId),
+					or(
+						isNull(portalOtpCodes.purpose),
+						eq(portalOtpCodes.purpose, "portal_registration"),
+					),
 					isNull(portalOtpCodes.consumedAt),
 					gt(portalOtpCodes.expiresAt, now),
 				),

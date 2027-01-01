@@ -53,7 +53,7 @@ test("Telegram WebApp Session BOLA Defense & Scans Security Suite", async (t) =>
 		await app.close();
 	});
 
-	await t.test("3. Fake or forged initData with configured bot token is rejected with 401 Unauthorized", async () => {
+	await t.test("3. Fake or forged initData with configured bot token fails closed (503) when multi-org DB lacks single-org match", async () => {
 		const prevToken = process.env.TELEGRAM_BOT_TOKEN;
 		process.env.TELEGRAM_BOT_TOKEN = "123456789:ABCdefGHIjklMNOpqrSTUvwxYZ_12345678";
 
@@ -72,9 +72,9 @@ test("Telegram WebApp Session BOLA Defense & Scans Security Suite", async (t) =>
 				},
 			});
 
-			assert.equal(res.statusCode, 401);
+			assert.equal(res.statusCode, 503);
 			const body = res.json();
-			assert.equal(body.error, "Unauthorized");
+			assert.equal(body.error, "TELEGRAM_INTEGRATION_NOT_CONFIGURED");
 			await app.close();
 		} finally {
 			if (prevToken !== undefined) {
