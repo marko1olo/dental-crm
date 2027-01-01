@@ -31,6 +31,7 @@ interface DeductConsumableItemParams {
 	toothNumberFdi: number;
 	visitId?: string | null | undefined;
 	notesPrefix: string;
+	clinicTz?: string | null | undefined;
 }
 
 async function deductSingleConsumable(
@@ -143,6 +144,8 @@ async function deductSingleConsumable(
 		allowOverdraft: true,
 		transactionType: "treatment_consumable",
 		notes: `${params.notesPrefix} зуба FDI #${params.toothNumberFdi}`,
+		prelockedItem: item,
+		...(params.clinicTz !== undefined ? { clinicTimeZone: params.clinicTz } : {}),
 	});
 
 	const costKopecks = resolveInventoryItemUnitCostKopecks(item);
@@ -164,6 +167,7 @@ export async function deductConsumables(
 	orgId: string,
 	userId: string | null,
 	input: InstallationInput,
+	options?: { clinicTz?: string | null | undefined },
 ) {
 	const deductedMaterials: DeductedMaterial[] = [];
 	let consumablesCostTotalKopecks = 0n;
@@ -179,6 +183,7 @@ export async function deductConsumables(
 			toothNumberFdi: input.toothNumberFdi,
 			visitId: input.visitId ?? null,
 			notesPrefix: "Списание графта",
+			clinicTz: options?.clinicTz,
 		});
 		if (result) {
 			deductedMaterials.push(result);
@@ -197,6 +202,7 @@ export async function deductConsumables(
 			toothNumberFdi: input.toothNumberFdi,
 			visitId: input.visitId ?? null,
 			notesPrefix: "Списание мембраны",
+			clinicTz: options?.clinicTz,
 		});
 		if (result) {
 			deductedMaterials.push(result);
@@ -215,6 +221,7 @@ export async function deductConsumables(
 			toothNumberFdi: input.toothNumberFdi,
 			visitId: input.visitId ?? null,
 			notesPrefix: "Списание швов",
+			clinicTz: options?.clinicTz,
 		});
 		if (result) {
 			deductedMaterials.push(result);

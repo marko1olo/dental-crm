@@ -29,8 +29,10 @@ import {
 	crmLeads,
 	inventoryItems,
 	inventoryTransactions,
+	invoiceItems,
 	organizations,
 	patientImplantInstallations,
+	patientInvoices,
 	patientRelationships,
 	patients,
 	serviceCatalogItems,
@@ -1031,6 +1033,24 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 			});
 		});
 
+		let existingVisitInvoiceTotalBefore = 0n;
+		await withTenantReadCtx(ORG_A, async (tx) => {
+			const [existingInv] = await tx
+				.select({ totalPriceKopecks: patientInvoices.totalPriceKopecks })
+				.from(patientInvoices)
+				.where(
+					and(
+						eq(patientInvoices.organizationId, ORG_A),
+						eq(patientInvoices.patientId, PATIENT_A),
+						eq(patientInvoices.visitId, VISIT_A),
+					),
+				)
+				.limit(1);
+			if (existingInv?.totalPriceKopecks) {
+				existingVisitInvoiceTotalBefore = existingInv.totalPriceKopecks;
+			}
+		});
+
 		const implantRun = await measurePgQueries(() =>
 			app.inject({
 				method: "POST",
@@ -1056,10 +1076,10 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 			}),
 		);
 		assert.equal(implantRun.result.statusCode, 201, `Implant batch failed: ${implantRun.result.body}`);
-		t.diagnostic(`clinicalImplants batch (All-on-4): ${implantRun.sqlCount} total PG queries in ${implantRun.durationMs}ms (was ~95+ incl. per-tooth helpers)`);
+		t.diagnostic(`clinicalImplants batch (All-on-4): ${implantRun.sqlCount} total PG queries in ${implantRun.durationMs}ms (was 99; HTTP req = 28 warm / 32 cold + up to 5 async unit-margin job)`);
 		assert.ok(
-			implantRun.sqlCount >= 10 && implantRun.sqlCount <= 105,
-			`Expected 10..105 total PG queries for All-on-4 implant batch (incl. advisory lock + implant dedup + applyToothStateMutation), got ${implantRun.sqlCount}`,
+			implantRun.sqlCount >= 10 && implantRun.sqlCount <= 38,
+			`Expected 10..38 total PG queries for All-on-4 implant batch incl. cold auth & async unit-margin job (was 99), got ${implantRun.sqlCount}`,
 		);
 		const body = implantRun.result.json();
 		assert.equal(body.count, 4);
@@ -1086,6 +1106,34 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 					),
 				);
 			assert.equal(certRows.length, 4);
+
+			const [invItemRow] = await tx
+				.select({ stockQuantity: inventoryItems.stockQuantity })
+				.from(inventoryItems)
+				.where(and(eq(inventoryItems.organizationId, ORG_A), eq(inventoryItems.id, implantInvId)));
+			assert.equal(Number(invItemRow?.stockQuantity), 16, "20 - 4 implants = 16");
+
+			const invRows = await tx
+				.select({ id: patientInvoices.id, totalPriceKopecks: patientInvoices.totalPriceKopecks })
+				.from(patientInvoices)
+				.where(and(eq(patientInvoices.organizationId, ORG_A), eq(patientInvoices.patientId, PATIENT_A)));
+			assert.equal(invRows.length, 1);
+			assert.equal(
+				invRows[0]?.totalPriceKopecks,
+				existingVisitInvoiceTotalBefore + 14_000_000n,
+				"existing invoice total + 4 * 3_500_000 = exact BIGINT sum",
+			);
+
+			const firstInv = invRows[0];
+			assert.ok(firstInv);
+			const invLineRows = await tx
+				.select({ toothCode: invoiceItems.toothCode })
+				.from(invoiceItems)
+				.where(and(eq(invoiceItems.organizationId, ORG_A), eq(invoiceItems.invoiceId, firstInv.id)));
+			const implantLines = invLineRows.filter((r) =>
+				["12", "14", "22", "24"].includes(r.toothCode ?? ""),
+			);
+			assert.equal(implantLines.length, 4);
 		});
 	});
 

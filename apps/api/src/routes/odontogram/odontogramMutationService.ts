@@ -113,53 +113,61 @@ function parseIncomingNotesAndClinical(
 	return { incomingClinicalData, incomingDoctorNotes };
 }
 
-export async function applyToothStateMutation(
+export interface ToothStateMutationBatchOptions {
+	skipBroadcast?: boolean | undefined;
+	skipReadBack?: boolean | undefined;
+	prelockedPreviousStates?: ReadonlyArray<PreviousToothStateRecord> | undefined;
+}
+
+export async function applyToothStateMutationsBatch(
 	organizationId: string,
 	patientId: string,
 	actorUserId: string | null,
-	data: ToothStateTransitionInput,
-	skipBroadcast = false,
+	items: ReadonlyArray<ToothStateTransitionInput>,
+	options?: ToothStateMutationBatchOptions,
 	externalTx?: TenantDb,
 ): Promise<FormattedToothStateRow[]> {
-	const toothNumbers = [...new Set<number>(data.toothNumbers)].sort(
-		(a, b) => a - b,
-	);
-	if (toothNumbers.length === 0) return [];
+	const skipBroadcast = options?.skipBroadcast ?? false;
+	const skipReadBack = (options?.skipReadBack ?? false) && skipBroadcast;
+	const normalizedItems = items
+		.map((data) => ({
+			data,
+			toothNumbers: [...new Set<number>(data.toothNumbers)].sort((a, b) => a - b),
+		}))
+		.filter((entry) => entry.toothNumbers.length > 0);
+	if (normalizedItems.length === 0) return [];
+
+	const allToothNumbers = Array.from(
+		new Set<number>(normalizedItems.flatMap((entry) => entry.toothNumbers)),
+	).sort((a, b) => a - b);
 
 	const now = new Date();
 	const maxFutureSkewMs = 60 * 1000;
-	const incomingRawTime = data.updatedAt
-		? new Date(data.updatedAt).getTime()
-		: now.getTime();
-	const boundedIncomingTime = Math.min(
-		incomingRawTime,
-		now.getTime() + maxFutureSkewMs,
-	);
-	const incomingUpdatedAt = new Date(boundedIncomingTime);
-	const incomingVersion = data.version ?? 1;
 
 	const runInTx = async (tx: TenantDb): Promise<FormattedToothStateRow[]> => {
-		const previousStates = await tx
-			.select({
-				toothNumber: toothStates.toothNumber,
-				state: toothStates.state,
-				surfaces: toothStates.surfaces,
-				notes: toothStates.notes,
-				clinicalData: toothStates.clinicalData,
-				canalMeasurements: toothStates.canalMeasurements,
-				updatedAt: toothStates.updatedAt,
-				version: toothStates.version,
-			})
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, organizationId),
-					eq(toothStates.patientId, patientId),
-					inArray(toothStates.toothNumber, toothNumbers),
-				),
-			)
-			.orderBy(toothStates.toothNumber)
-			.for("update");
+		const previousStates = options?.prelockedPreviousStates
+			? options.prelockedPreviousStates
+			: await tx
+					.select({
+						toothNumber: toothStates.toothNumber,
+						state: toothStates.state,
+						surfaces: toothStates.surfaces,
+						notes: toothStates.notes,
+						clinicalData: toothStates.clinicalData,
+						canalMeasurements: toothStates.canalMeasurements,
+						updatedAt: toothStates.updatedAt,
+						version: toothStates.version,
+					})
+					.from(toothStates)
+					.where(
+						and(
+							eq(toothStates.organizationId, organizationId),
+							eq(toothStates.patientId, patientId),
+							inArray(toothStates.toothNumber, allToothNumbers),
+						),
+					)
+					.orderBy(toothStates.toothNumber)
+					.for("update");
 
 		const previousByTooth = new Map<number, PreviousToothStateRecord>(
 			(previousStates as PreviousToothStateRecord[]).map((row) => [
@@ -168,93 +176,117 @@ export async function applyToothStateMutation(
 			]),
 		);
 
-		const { incomingClinicalData, incomingDoctorNotes } =
-			parseIncomingNotesAndClinical(data.clinicalData, data.notes);
-
 		const historyToInsert: (typeof toothStateHistory.$inferInsert)[] = [];
-		const statesToInsert: (typeof toothStates.$inferInsert)[] = [];
+		const statesByToothNumber = new Map<number, typeof toothStates.$inferInsert>();
 
-		for (const toothNumber of toothNumbers) {
-			const prev = previousByTooth.get(toothNumber);
-			const prevTime = prev?.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
-			const prevVersion = prev?.version ?? 0;
-			const incomingTime = incomingUpdatedAt.getTime();
+		for (const { data, toothNumbers } of normalizedItems) {
+			const incomingRawTime = data.updatedAt
+				? new Date(data.updatedAt).getTime()
+				: now.getTime();
+			const boundedIncomingTime = Math.min(
+				incomingRawTime,
+				now.getTime() + maxFutureSkewMs,
+			);
+			const incomingUpdatedAt = new Date(boundedIncomingTime);
+			const incomingVersion = data.version ?? 1;
+			const { incomingClinicalData, incomingDoctorNotes } =
+				parseIncomingNotesAndClinical(data.clinicalData, data.notes);
 
-			const incomingWins =
-				!prev ||
-				incomingTime > prevTime ||
-				(incomingTime === prevTime && incomingVersion >= prevVersion);
+			for (const toothNumber of toothNumbers) {
+				const prev = previousByTooth.get(toothNumber);
+				const prevTime = prev?.updatedAt ? new Date(prev.updatedAt).getTime() : 0;
+				const prevVersion = prev?.version ?? 0;
+				const incomingTime = incomingUpdatedAt.getTime();
 
-			const effectiveCanalMeasurements =
-				data.canalMeasurements !== undefined
-					? data.canalMeasurements
-					: prev?.canalMeasurements ?? null;
+				const incomingWins =
+					!prev ||
+					incomingTime > prevTime ||
+					(incomingTime === prevTime && incomingVersion >= prevVersion);
 
-			if (incomingWins) {
-				const prevClinical =
-					toPlainClinicalRecord(prev?.clinicalData) ||
-					parseClinicalDataFromNotes(prev?.notes);
-				const merged = resolveMergedToothState({
-					toothNumber,
-					prev,
-					prevClinical,
-					incomingClinicalData,
-					incomingDoctorNotes,
-					incomingUpdatedAt,
-					data,
-				});
+				const effectiveCanalMeasurements =
+					data.canalMeasurements !== undefined
+						? data.canalMeasurements
+						: prev?.canalMeasurements ?? null;
 
-				historyToInsert.push({
-					organizationId,
-					patientId,
-					visitId: data.visitId ?? null,
-					toothNumber,
-					previousState: prev?.state ?? null,
-					newState: merged.historyNewState,
-					previousSurfaces: prev?.surfaces ?? null,
-					newSurfaces: merged.effectiveSurfaces || null,
-					clinicalData: merged.effectiveClinicalData,
-					canalMeasurements: effectiveCanalMeasurements,
-					changedByUserId: actorUserId,
-					reason: merged.historyReason,
-					changedAt: incomingUpdatedAt,
-				});
+				if (incomingWins) {
+					const prevClinical =
+						toPlainClinicalRecord(prev?.clinicalData) ||
+						parseClinicalDataFromNotes(prev?.notes);
+					const merged = resolveMergedToothState({
+						toothNumber,
+						prev,
+						prevClinical,
+						incomingClinicalData,
+						incomingDoctorNotes,
+						incomingUpdatedAt,
+						data,
+					});
+					const nextVersion = Math.max(prevVersion + 1, incomingVersion, 1);
 
-				statesToInsert.push({
-					organizationId,
-					patientId,
-					toothNumber,
-					state: merged.effectiveState,
-					surfaces: merged.effectiveSurfaces || null,
-					notes: merged.effectiveNotes,
-					clinicalData: merged.effectiveClinicalData,
-					canalMeasurements: effectiveCanalMeasurements,
-					updatedAt: incomingUpdatedAt,
-					isSynced: false,
-					version: Math.max(prevVersion + 1, incomingVersion, 1),
-				});
-			} else {
-				historyToInsert.push({
-					organizationId,
-					patientId,
-					visitId: data.visitId ?? null,
-					toothNumber,
-					previousState: null,
-					newState: data.state,
-					previousSurfaces: null,
-					newSurfaces: data.surfaces || null,
-					clinicalData: toPlainClinicalRecord(data.clinicalData),
-					canalMeasurements: effectiveCanalMeasurements,
-					changedByUserId: actorUserId,
-					reason: data.reason || "Оффлайн-синхронизация (LWW архив)",
-					changedAt: incomingUpdatedAt,
-				});
+					historyToInsert.push({
+						organizationId,
+						patientId,
+						visitId: data.visitId ?? null,
+						toothNumber,
+						previousState: prev?.state ?? null,
+						newState: merged.historyNewState,
+						previousSurfaces: prev?.surfaces ?? null,
+						newSurfaces: merged.effectiveSurfaces || null,
+						clinicalData: merged.effectiveClinicalData,
+						canalMeasurements: effectiveCanalMeasurements,
+						changedByUserId: actorUserId,
+						reason: merged.historyReason,
+						changedAt: incomingUpdatedAt,
+					});
+
+					const nextStateRow: typeof toothStates.$inferInsert = {
+						organizationId,
+						patientId,
+						toothNumber,
+						state: merged.effectiveState,
+						surfaces: merged.effectiveSurfaces || null,
+						notes: merged.effectiveNotes,
+						clinicalData: merged.effectiveClinicalData,
+						canalMeasurements: effectiveCanalMeasurements,
+						updatedAt: incomingUpdatedAt,
+						isSynced: false,
+						version: nextVersion,
+					};
+					statesByToothNumber.set(toothNumber, nextStateRow);
+					previousByTooth.set(toothNumber, {
+						toothNumber,
+						state: merged.effectiveState,
+						surfaces: merged.effectiveSurfaces || null,
+						notes: merged.effectiveNotes,
+						clinicalData: merged.effectiveClinicalData,
+						canalMeasurements: effectiveCanalMeasurements,
+						updatedAt: incomingUpdatedAt,
+						version: nextVersion,
+					});
+				} else {
+					historyToInsert.push({
+						organizationId,
+						patientId,
+						visitId: data.visitId ?? null,
+						toothNumber,
+						previousState: null,
+						newState: data.state,
+						previousSurfaces: null,
+						newSurfaces: data.surfaces || null,
+						clinicalData: toPlainClinicalRecord(data.clinicalData),
+						canalMeasurements: effectiveCanalMeasurements,
+						changedByUserId: actorUserId,
+						reason: data.reason || "Оффлайн-синхронизация (LWW архив)",
+						changedAt: incomingUpdatedAt,
+					});
+				}
 			}
 		}
 
 		if (historyToInsert.length > 0) {
 			await tx.insert(toothStateHistory).values(historyToInsert);
 		}
+		const statesToInsert = Array.from(statesByToothNumber.values());
 		if (statesToInsert.length > 0) {
 			await tx
 				.insert(toothStates)
@@ -278,6 +310,10 @@ export async function applyToothStateMutation(
 				});
 		}
 
+		if (skipReadBack) {
+			return [];
+		}
+
 		const currentStates = await tx
 			.select({
 				toothNumber: toothStates.toothNumber,
@@ -293,7 +329,7 @@ export async function applyToothStateMutation(
 				and(
 					eq(toothStates.organizationId, organizationId),
 					eq(toothStates.patientId, patientId),
-					inArray(toothStates.toothNumber, toothNumbers),
+					inArray(toothStates.toothNumber, allToothNumbers),
 				),
 			);
 
@@ -312,4 +348,22 @@ export async function applyToothStateMutation(
 	return externalTx
 		? await runInTx(externalTx)
 		: await withTenantWriteCtx(organizationId, runInTx);
+}
+
+export async function applyToothStateMutation(
+	organizationId: string,
+	patientId: string,
+	actorUserId: string | null,
+	data: ToothStateTransitionInput,
+	skipBroadcast = false,
+	externalTx?: TenantDb,
+): Promise<FormattedToothStateRow[]> {
+	return applyToothStateMutationsBatch(
+		organizationId,
+		patientId,
+		actorUserId,
+		[data],
+		{ skipBroadcast },
+		externalTx,
+	);
 }

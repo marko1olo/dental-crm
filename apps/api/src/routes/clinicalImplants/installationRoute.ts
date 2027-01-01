@@ -28,11 +28,12 @@ import { clinicTimeZone } from "../../services/reports/managerReports/timezone.j
 import { wsBroker } from "../../services/websocketBroker.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { deductConsumables } from "./deductConsumables.js";
-import { deductImplantScrew } from "./deductImplantScrew.js";
+import { deductImplantScrewsBatch } from "./deductImplantScrew.js";
 import {
 	IMPLANT_BILLING_UNRESOLVED_MESSAGE,
+	type ImplantBillingBatchEntry,
 	type ImplantBillingSummary,
-	linkBillingAndOdontogram,
+	linkBillingAndOdontogramBatch,
 } from "./installationBillingAndOdontogram.js";
 import { chunkBatchRows } from "../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
@@ -535,7 +536,6 @@ export function registerInstallationRoute(app: FastifyInstance) {
 				const allDeductions: unknown[] = [];
 				let primaryFinancials: ImplantBillingSummary | null = null;
 				let firstInventoryDeduction: unknown = null;
-				let batchInvoiceId: string | undefined = input.invoiceId ?? undefined;
 
 				interface PreparedImplantEntry {
 					currentItemInput: ResolvedImplantInstallationInput;
@@ -558,11 +558,36 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					financials: ImplantBillingSummary;
 					installationRow: typeof patientImplantInstallations.$inferInsert;
 				}
-				const preparedEntries: PreparedImplantEntry[] = [];
+
+				// Пакетное списание имплантатов (группировка по SKU, единый ORDER BY id ASC FOR UPDATE, общий clinicTz)
+				const screwResults = await deductImplantScrewsBatch(
+					tx,
+					orgId,
+					principal.userId ?? null,
+					specsToProcess,
+					{ clinicTz },
+				);
+
+				interface StagedImplantEntry {
+					currentItemInput: ResolvedImplantInstallationInput;
+					toothNum: number;
+					toothIsqMean: number | null;
+					toothIsqDelta: number | null;
+					toothProtocol: string;
+					toothStabilityStatus: string;
+					toothDecisionRationale: string;
+					toothImmediateLoadingFeasible: boolean;
+					screw: (typeof screwResults)[number];
+					consumablesCostTotalKopecksBigInt: bigint;
+					itemDeductions: unknown[];
+				}
+				const stagedEntries: StagedImplantEntry[] = [];
+				const billingEntries: ImplantBillingBatchEntry[] = [];
 
 				for (let specIdx = 0; specIdx < specsToProcess.length; specIdx++) {
 					const specItem = specsToProcess[specIdx];
-					if (!specItem) continue;
+					const screw = screwResults[specIdx];
+					if (!specItem || !screw) continue;
 					const toothOverride = explicitSpecs?.[specIdx];
 					const toothNum = specItem.toothNumberFdi;
 					// Операционные расходники (графт/мембрана/шов) списываем ОДИН РАЗ на операцию, а не N раз в пакете (если не указан персональный оверрайд на зуб)
@@ -587,7 +612,7 @@ export function registerInstallationRoute(app: FastifyInstance) {
 
 					const currentItemInput: ResolvedImplantInstallationInput = {
 						...specItem,
-						...(batchInvoiceId ? { invoiceId: batchInvoiceId } : {}),
+						...(input.invoiceId ? { invoiceId: input.invoiceId } : {}),
 					};
 					const toothStability = ImplantStabilityCalculator.calculateMeanIsq(
 						currentItemInput.baselineIsqMesiodistal,
@@ -609,7 +634,6 @@ export function registerInstallationRoute(app: FastifyInstance) {
 						currentItemInput.finalInsertionTorqueNcm >= 35 &&
 						currentItemInput.finalInsertionTorqueNcm <= 55;
 
-					const screw = await deductImplantScrew(tx, orgId, principal.userId ?? null, currentItemInput);
 					const hasAnyConsumable = Boolean(
 						consumableInput.boneGraftMaterial ||
 							consumableInput.boneGraftItemId ||
@@ -619,7 +643,9 @@ export function registerInstallationRoute(app: FastifyInstance) {
 							consumableInput.sutureItemId,
 					);
 					const { deductedMaterials, consumablesCostTotalKopecksBigInt } = hasAnyConsumable
-						? await deductConsumables(tx, orgId, principal.userId ?? null, consumableInput)
+						? await deductConsumables(tx, orgId, principal.userId ?? null, consumableInput, {
+								clinicTz,
+							})
 						: { deductedMaterials: [], consumablesCostTotalKopecksBigInt: 0n };
 					const itemDeductions = [
 						{
@@ -634,20 +660,56 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					];
 					allDeductions.push(...itemDeductions);
 
-					const financials = await linkBillingAndOdontogram(
-						tx,
-						orgId,
+					stagedEntries.push({
 						currentItemInput,
-						screw.implantUnitCostKopecksBigInt,
-						consumablesCostTotalKopecksBigInt,
-						screw.effectiveLotNumber,
+						toothNum,
 						toothIsqMean,
+						toothIsqDelta,
 						toothProtocol,
-						principal.userId ?? null,
-					);
-					if (!batchInvoiceId && financials.invoiceId) {
-						batchInvoiceId = financials.invoiceId;
-					}
+						toothStabilityStatus,
+						toothDecisionRationale,
+						toothImmediateLoadingFeasible,
+						screw,
+						consumablesCostTotalKopecksBigInt,
+						itemDeductions,
+					});
+					billingEntries.push({
+						input: currentItemInput,
+						implantCost: screw.implantUnitCostKopecksBigInt,
+						consumablesCost: consumablesCostTotalKopecksBigInt,
+						effectiveLot: screw.effectiveLotNumber,
+						isqMean: toothIsqMean,
+						protocol: toothProtocol,
+					});
+				}
+
+				// Пакетная линковка биллинга и одонтограммы (единые advisory locks, прайс, счета, дубль-чек и зубы)
+				const billingSummaries = await linkBillingAndOdontogramBatch(
+					tx,
+					orgId,
+					billingEntries,
+					principal.userId ?? null,
+					{ shareNewInvoiceAcrossBatch: true },
+				);
+
+				const preparedEntries: PreparedImplantEntry[] = [];
+				for (let idx = 0; idx < stagedEntries.length; idx++) {
+					const staged = stagedEntries[idx];
+					const financials = billingSummaries[idx];
+					if (!staged || !financials) continue;
+					const {
+						currentItemInput,
+						toothNum,
+						toothIsqMean,
+						toothIsqDelta,
+						toothProtocol,
+						toothStabilityStatus,
+						toothDecisionRationale,
+						toothImmediateLoadingFeasible,
+						screw,
+						itemDeductions,
+					} = staged;
+
 					if (!primaryFinancials) {
 						primaryFinancials = financials;
 					}

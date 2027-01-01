@@ -97,9 +97,10 @@ export async function deductFromActiveBatches(
 	const parsedDefaultCostKopecks = parseStrictDefaultUnitCostKopecks(
 		params.defaultUnitCostKopecks,
 	);
+	let nextActiveBatch: { expirationDate: string | null; batchNumber: string } | null = null;
 
 	for (const batch of params.activeBatches) {
-		if (needed <= 0) break;
+		if (needed <= 0 && nextActiveBatch !== null) break;
 		if (
 			batch.expirationDate &&
 			isExpiredInClinicTimeZone(batch.expirationDate, params.timeZone, referenceNow)
@@ -109,10 +110,24 @@ export async function deductFromActiveBatches(
 		const remaining = Number(batch.remainingQty);
 		if (!Number.isFinite(remaining) || remaining <= 0) continue;
 
+		if (needed <= 0) {
+			nextActiveBatch = {
+				expirationDate: batch.expirationDate,
+				batchNumber: batch.batchNumber,
+			};
+			break;
+		}
+
 		const take = Number(Math.min(remaining, needed).toFixed(3));
 		if (take <= 0) continue;
 		const newRemaining = Math.max(0, Number((remaining - take).toFixed(3)));
 		const isDepleted = newRemaining <= 0;
+		if (!isDepleted && nextActiveBatch === null) {
+			nextActiveBatch = {
+				expirationDate: batch.expirationDate,
+				batchNumber: batch.batchNumber,
+			};
+		}
 
 		await tx
 			.update(stockBatches)
@@ -159,5 +174,5 @@ export async function deductFromActiveBatches(
 		needed = Math.max(0, Number((needed - take).toFixed(3)));
 	}
 
-	return { needed, batchesUsed, batchTransactions };
+	return { needed, batchesUsed, batchTransactions, nextActiveBatch };
 }

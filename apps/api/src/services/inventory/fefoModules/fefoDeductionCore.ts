@@ -37,6 +37,8 @@ export async function deductFefo(
 		transactionType = "treatment_consumable",
 		metadata,
 		now,
+		prelockedItem,
+		clinicTimeZone: providedClinicTimeZone,
 	} = params;
 
 	if (!Number.isFinite(requiredQty) || requiredQty <= 0) {
@@ -46,7 +48,12 @@ export async function deductFefo(
 		throw new RangeError("Коэффициент пересчёта упаковки (unitsPerPack) должен быть больше 0.");
 	}
 
-	const inv = await ensureInventoryItemForDeduction(tx, organizationId, inventoryItemId, allowOverdraft);
+	const inv =
+		prelockedItem &&
+		prelockedItem.id === inventoryItemId &&
+		prelockedItem.organizationId === organizationId
+			? prelockedItem
+			: await ensureInventoryItemForDeduction(tx, organizationId, inventoryItemId, allowOverdraft);
 
 	const storedPackageMultiplier = Number(inv.packageMultiplier ?? 1);
 	const effectiveMultiplier =
@@ -69,7 +76,10 @@ export async function deductFefo(
 		throw new RangeError("Пересчитанное количество для списания должно быть больше 0.");
 	}
 
-	const tz = await clinicTimeZone(organizationId, tx);
+	const tz =
+		providedClinicTimeZone !== undefined
+			? providedClinicTimeZone
+			: await clinicTimeZone(organizationId, tx);
 	const referenceNow = now ?? new Date();
 	const activeBatches = await selectActiveBatchesForFefo(tx, {
 		organizationId,
@@ -79,7 +89,8 @@ export async function deductFefo(
 		now: referenceNow,
 	});
 
-	const { needed, batchesUsed, batchTransactions } = await deductFromActiveBatches(tx, {
+	const { needed, batchesUsed, batchTransactions, nextActiveBatch: deductedNextActiveBatch } =
+		await deductFromActiveBatches(tx, {
 		organizationId,
 		itemId: inv.id,
 		activeBatches,
@@ -114,7 +125,9 @@ export async function deductFefo(
 	});
 
 	const transactionsToInsert: InventoryTransactionInsert[] = [...batchTransactions, ...additionalTransactions];
-	const nextActiveBatch = await findNextActiveBatchInfo(tx, organizationId, inv.id, tz, referenceNow);
+	const nextActiveBatch = warehouseId
+		? await findNextActiveBatchInfo(tx, organizationId, inv.id, tz, referenceNow)
+		: deductedNextActiveBatch;
 
 	await tx
 		.update(inventoryItems)

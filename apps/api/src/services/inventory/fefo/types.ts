@@ -1,6 +1,7 @@
 import type { SupplierPurchaseOrder } from "@dental/shared";
 import type { db } from "../../../db/client.js";
 import type { TenantDb } from "../../../db/rls.js";
+import type { inventoryItems } from "../../../db/schema/inventory.js";
 
 export type DbTransaction =
 	| typeof db
@@ -72,6 +73,8 @@ export interface DeductFefoParams {
 	transactionType?: string | undefined;
 	metadata?: Record<string, unknown> | null | undefined;
 	now?: Date | undefined;
+	prelockedItem?: typeof inventoryItems.$inferSelect | undefined;
+	clinicTimeZone?: string | null | undefined;
 }
 
 export interface DeductForProcedureParams {
