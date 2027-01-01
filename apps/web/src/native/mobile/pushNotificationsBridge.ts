@@ -16,6 +16,40 @@ import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { saveSecureToken } from "./offlineStorageBridge";
 import { logger } from "../../utils/logger";
 
+export interface PushNotificationsAvailability {
+	readonly isAvailable: boolean;
+	readonly channel: "capacitor_fcm" | "native_bridge" | "web_notification" | "unavailable";
+	readonly reason?: string | undefined;
+}
+
+/**
+ * Honestly reports whether push notifications are actually backed by a native plugin
+ * (Capacitor PushNotifications is not bundled in Android APK builds unless explicitly installed).
+ */
+export function getPushNotificationsAvailability(): PushNotificationsAvailability {
+	if (isNativePlatform()) {
+		if (typeof window !== "undefined" && window.Capacitor?.Plugins?.PushNotifications?.register) {
+			return { isAvailable: true, channel: "capacitor_fcm" };
+		}
+		if (getMobileNativeApi()?.registerPushNotifications) {
+			return { isAvailable: true, channel: "native_bridge" };
+		}
+		return {
+			isAvailable: false,
+			channel: "unavailable",
+			reason: "Плагин push-уведомлений не подключён в этой сборке приложения.",
+		};
+	}
+	if (typeof window !== "undefined" && "Notification" in window) {
+		return { isAvailable: true, channel: "web_notification" };
+	}
+	return {
+		isAvailable: false,
+		channel: "unavailable",
+		reason: "Браузер не поддерживает уведомления.",
+	};
+}
+
 /**
  * Requests push notification permissions in browser / mobile environment.
  */

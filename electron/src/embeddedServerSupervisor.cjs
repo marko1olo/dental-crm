@@ -28,6 +28,7 @@ const {
 const { sharedProcessJobGuard } = require("./processJobObjectGuard.cjs");
 const {
 	VALID_LOCAL_DB_MODES,
+	resolveDesktopAppVersion,
 	resolveDefaultWebDistDir,
 	resolveDefaultApiEntryPath,
 	resolveDefaultMigrationsDir,
@@ -417,7 +418,7 @@ async function ensureEmbeddedBackendStarted(options = {}) {
 	if (options.userDataDir) {
 		bootSlotPath = path.join(options.userDataDir, BOOT_SLOT_STATE_FILENAME);
 		try {
-			bootSlotState = initOrReadBootSlotState(bootSlotPath, options.appVersion || "1.0.0");
+			bootSlotState = initOrReadBootSlotState(bootSlotPath, options.appVersion || resolveDesktopAppVersion());
 			supervisorState.bootSlotState = bootSlotState;
 		} catch (slotErr) {
 			logger.warn("Failed to read Zero-Brick boot slot state", { error: slotErr instanceof Error ? slotErr.message : String(slotErr) });
@@ -554,6 +555,7 @@ module.exports = {
 	readRuntimeConfig,
 	writeRuntimeConfig,
 	resolveDefaultWebDistDir,
+	resolveDesktopAppVersion,
 	resolveDefaultApiEntryPath,
 	resolveDefaultMigrationsDir,
 	shouldRunEmbeddedBackend,

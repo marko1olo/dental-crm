@@ -265,7 +265,34 @@ function createOsControlBridge(deps = {}) {
 		const safeText = String(text ?? "");
 		if (!safeText) return { ok: true, typed: true, length: 0, method: "noop" };
 		const el = getElectron();
+		let clipboardHasNonText = false;
 		if (CYRILLIC_RE.test(safeText) && el?.clipboard?.readText && el?.clipboard?.writeText) {
+			if (typeof el.clipboard.readImage === "function") {
+				try {
+					const existingImg = el.clipboard.readImage();
+					if (existingImg && typeof existingImg.isEmpty === "function" && !existingImg.isEmpty()) {
+						clipboardHasNonText = true;
+					}
+				} catch (imgErr) {
+					logger.debug("Clipboard image check before Cyrillic paste failed", {
+						error: imgErr instanceof Error ? imgErr.message : String(imgErr),
+					});
+				}
+			}
+			if (!clipboardHasNonText && typeof el.clipboard.readHTML === "function") {
+				try {
+					const existingHtml = el.clipboard.readHTML();
+					if (typeof existingHtml === "string" && existingHtml.length > 0) {
+						clipboardHasNonText = true;
+					}
+				} catch (htmlErr) {
+					logger.debug("Clipboard HTML check before Cyrillic paste failed", {
+						error: htmlErr instanceof Error ? htmlErr.message : String(htmlErr),
+					});
+				}
+			}
+		}
+		if (!clipboardHasNonText && CYRILLIC_RE.test(safeText) && el?.clipboard?.readText && el?.clipboard?.writeText) {
 			let prevText = null;
 			try {
 				prevText = el.clipboard.readText();
@@ -277,9 +304,17 @@ function createOsControlBridge(deps = {}) {
 			el.clipboard.writeText(safeText);
 			const pasteChord = platform === "darwin" ? ["cmd", "v"] : ["ctrl", "v"];
 			const pasteRes = await worker.call("input.hotkey", { keys: pasteChord });
+			const restoreDelayMs = Number.isFinite(deps.clipboardRestoreDelayMs)
+				? Math.max(10, Number(deps.clipboardRestoreDelayMs))
+				: 350;
 			const restoreTimer = setTimeout(() => {
 				if (prevText !== null) {
 					try {
+						const currentText = el.clipboard.readText();
+						if (currentText !== safeText) {
+							logger.debug("Skipped clipboard restore because user copied new content during paste window");
+							return;
+						}
 						if (prevText === "" && typeof el.clipboard.clear === "function") {
 							el.clipboard.clear();
 						} else {
@@ -291,7 +326,7 @@ function createOsControlBridge(deps = {}) {
 						});
 					}
 				}
-			}, 350);
+			}, restoreDelayMs);
 			if (typeof restoreTimer.unref === "function") restoreTimer.unref();
 			if (pasteRes.ok) {
 				return { ok: true, typed: true, length: safeText.length, method: "clipboard_paste" };

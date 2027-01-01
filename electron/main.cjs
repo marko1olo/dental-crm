@@ -28,7 +28,7 @@ const {
 	startLoopbackHttpServer, stopLoopbackHttpServer, getLoopbackBaseUrl,
 	probePostgresTcpSocket, getLocalServerStatus, switchLocalDatabaseMode, stopManagedServices,
 	ensureEmbeddedBackendStarted, setStartupProgressListener, getStartupProgress,
-	getTrustedLanCaPem, readRuntimeConfig,
+	getTrustedLanCaPem, readRuntimeConfig, resolveDesktopAppVersion: resolveDesktopAppVersionBase,
 } = require("./src/embeddedServerSupervisor.cjs");
 const { verifyCertificateAgainstTrustedCa } = require("./src/lanTlsAndDiscovery.cjs");
 const {
@@ -97,6 +97,7 @@ const BrowserWindow = electron?.BrowserWindow;
 const ipcMain = electron?.ipcMain;
 const session = electron?.session;
 const dialog = electron?.dialog;
+const shell = electron?.shell;
 
 let mainWindow = null;
 let backupScheduler = null;
@@ -106,8 +107,162 @@ let branchLeaseDaemon = null;
 let diskSentinel = null;
 let diagnosticJournal = null;
 let lastGraphicsDiagnostics = null;
+const ALLOWED_EXTERNAL_NAV_PROTOCOLS = new Set(["tel:", "mailto:", "https:"]);
+
+function withBoundedTimeout(promise, timeoutMs, label, log = logger) {
+	const safeMs = Math.max(50, Number(timeoutMs) || 10_000);
+	let timer = null;
+	const timeoutPromise = new Promise((resolve) => {
+		timer = setTimeout(() => {
+			log.warn(`Shutdown step timed out after ${safeMs}ms: ${label}`);
+			resolve({ timedOut: true, label });
+		}, safeMs);
+		if (typeof timer.unref === "function") timer.unref();
+	});
+	return Promise.race([
+		Promise.resolve(promise)
+			.then((value) => ({ timedOut: false, value }))
+			.catch((err) => {
+				log.warn(`Shutdown step failed: ${label}`, {
+					error: err instanceof Error ? err.message : String(err),
+				});
+				return { timedOut: false, error: err };
+			})
+			.finally(() => {
+				if (timer) clearTimeout(timer);
+			}),
+		timeoutPromise,
+	]);
+}
+
+function handleWillNavigateUrl(rawUrl, { allowedOrigins, openExternalFn, log = logger } = {}) {
+	if (!rawUrl || typeof rawUrl !== "string") {
+		return { allowed: false, action: "blocked_invalid" };
+	}
+	let parsed;
+	try {
+		parsed = new URL(rawUrl.trim());
+	} catch (err) {
+		log.warn("Blocked unparseable renderer navigation URL", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return { allowed: false, action: "blocked_unparseable" };
+	}
+	if (allowedOrigins && allowedOrigins.has(parsed.origin)) {
+		return { allowed: false, action: "ignored_same_origin" };
+	}
+	if (!ALLOWED_EXTERNAL_NAV_PROTOCOLS.has(parsed.protocol)) {
+		log.warn("Blocked renderer navigation to disallowed scheme", {
+			protocol: parsed.protocol,
+		});
+		return { allowed: false, action: "blocked_scheme", protocol: parsed.protocol };
+	}
+	if (parsed.protocol === "https:" && (parsed.username || parsed.password)) {
+		log.warn("Blocked external https navigation containing embedded credentials");
+		return { allowed: false, action: "blocked_credentials" };
+	}
+	const opener = typeof openExternalFn === "function" ? openExternalFn : shell?.openExternal?.bind(shell);
+	if (typeof opener !== "function") {
+		log.warn("External shell.openExternal unavailable for allowed navigation", {
+			protocol: parsed.protocol,
+		});
+		return { allowed: false, action: "opener_unavailable", protocol: parsed.protocol };
+	}
+	void Promise.resolve(opener(parsed.href)).catch((err) => {
+		log.warn("Failed to open external navigation URL in system browser/app", {
+			protocol: parsed.protocol,
+			error: err instanceof Error ? err.message : String(err),
+		});
+	});
+	return { allowed: false, action: "opened_external", protocol: parsed.protocol };
+}
+
+/**
+ * Single idempotent shutdown coordinator guaranteeing:
+ * deferredUpdate (while PG18/API are still running) -> closeAllWatchers ->
+ * stopAllBackgroundHandles -> stopManagedServices -> cleanupTemp -> disposeJournal -> exit.
+ * Every async step is bounded by timeout so quit never hangs on a stalled PG18/backup.
+ */
+function createLifecycleCoordinator({
+	appRef = app,
+	runDeferredUpdateFn = async () => ({ quitAndInstallTriggered: false }),
+	closeAllWatchersFn = closeAllWatchers,
+	stopAllBackgroundHandlesFn = () => {},
+	stopManagedServicesFn = stopManagedServices,
+	cleanupTempDirsFn = () => cleanupStaleCtTempDirs({ includeActiveClosed: true }),
+	disposeJournalFn = () => {
+		if (diagnosticJournal) diagnosticJournal.dispose();
+	},
+	recordJournalFn = recordJournalEvent,
+	deferredUpdateTimeoutMs = 15_000,
+	stopServicesTimeoutMs = 10_000,
+	cleanupTimeoutMs = 3_000,
+	log = logger,
+} = {}) {
+	let shuttingDown = false;
+	let shutdownComplete = false;
+	let shutdownPromise = null;
+	let quitAndInstallTriggered = false;
+
+	const runStepSync = (label, fn) => {
+		try {
+			fn();
+		} catch (err) {
+			log.warn(`Shutdown step threw: ${label}`, {
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	};
+
+	const shutdownOnce = ({ trigger = "quit", skipDeferredUpdate = false } = {}) => {
+		if (shutdownPromise) return shutdownPromise;
+		shuttingDown = true;
+
+		shutdownPromise = (async () => {
+			recordJournalFn("lifecycle", `Завершение работы приложения (${trigger})`, { trigger }, { sync: true });
+
+			if (!skipDeferredUpdate && typeof runDeferredUpdateFn === "function") {
+				const updateOutcome = await withBoundedTimeout(
+					runDeferredUpdateFn(),
+					deferredUpdateTimeoutMs,
+					"deferredUpdate",
+					log,
+				);
+				if (!updateOutcome.timedOut && updateOutcome.value?.quitAndInstallTriggered) {
+					quitAndInstallTriggered = true;
+				}
+			}
+
+			runStepSync("closeAllWatchers", closeAllWatchersFn);
+			runStepSync("stopAllBackgroundHandles", stopAllBackgroundHandlesFn);
+			await withBoundedTimeout(stopManagedServicesFn(), stopServicesTimeoutMs, "stopManagedServices", log);
+			await withBoundedTimeout(cleanupTempDirsFn(), cleanupTimeoutMs, "cleanupTempDirs", log);
+			runStepSync("disposeJournal", disposeJournalFn);
+
+			shutdownComplete = true;
+			if (!quitAndInstallTriggered && appRef && typeof appRef.quit === "function") {
+				appRef.quit();
+			}
+			return { completed: true, trigger, quitAndInstallTriggered };
+		})();
+
+		return shutdownPromise;
+	};
+
+	return {
+		isShuttingDown: () => shuttingDown,
+		isShutdownComplete: () => shutdownComplete,
+		shouldStartBackgroundServices: (win) => !shuttingDown && Boolean(win) && !win.isDestroyed?.(),
+		shutdownOnce,
+		requestShuttingDown: () => {
+			shuttingDown = true;
+		},
+	};
+}
+
 let pendingDesktopUpdateVersion = null;
 let deferredUpdateReady = false;
+let activeLifecycleCoordinator = null;
 
 function initializeDesktopPidGuard({ userDataDir, jobGuard = sharedProcessJobGuard, log = logger } = {}) {
 	if (!userDataDir || !jobGuard || typeof jobGuard.cleanupStalePidFiles !== "function") {
@@ -346,29 +501,7 @@ function getMainWindow() {
 }
 
 function resolveDesktopAppVersion() {
-	try {
-		if (app && typeof app.getVersion === "function") {
-			const ver = app.getVersion();
-			if (typeof ver === "string" && ver.trim().length > 0) {
-				return ver.trim();
-			}
-		}
-	} catch (err) {
-		logger.debug("app.getVersion unavailable, falling back to package.json", {
-			error: err instanceof Error ? err.message : String(err),
-		});
-	}
-	try {
-		const pkg = require("./package.json");
-		if (pkg && typeof pkg.version === "string" && pkg.version.trim().length > 0) {
-			return pkg.version.trim();
-		}
-	} catch (err) {
-		logger.warn("Failed to read desktop package.json version", {
-			error: err instanceof Error ? err.message : String(err),
-		});
-	}
-	return "unknown";
+	return resolveDesktopAppVersionBase(app);
 }
 
 function getUserDataDir() {
@@ -746,9 +879,13 @@ async function createWindow() {
 	});
 
 	// why: the window loads web content reachable with hostile query parameters;
-	// deny renderer-initiated navigation and window.open — the app shell owns the URL.
-	mainWindow.webContents.on("will-navigate", (event) => {
+	// deny in-window navigation and route only allowlisted external schemes (tel/mailto/https) via shell.openExternal.
+	mainWindow.webContents.on("will-navigate", (event, targetUrl) => {
 		event.preventDefault();
+		handleWillNavigateUrl(targetUrl, {
+			allowedOrigins: getAllowedAppOrigins(),
+			openExternalFn: shell?.openExternal?.bind(shell),
+		});
 	});
 	mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 	mainWindow.on("closed", () => {
@@ -948,7 +1085,15 @@ if (app && app.whenReady) {
 			});
 
 			await createWindow();
+			if (activeLifecycleCoordinator && !activeLifecycleCoordinator.shouldStartBackgroundServices(mainWindow)) {
+				logger.info("Skipping background services start: window closed or shutdown in progress");
+				return;
+			}
 			const wsIdentity = await getWorkstationIdentity({ userDataDir });
+			if (activeLifecycleCoordinator && !activeLifecycleCoordinator.shouldStartBackgroundServices(mainWindow)) {
+				logger.info("Skipping background services start after identity load: shutdown in progress");
+				return;
+			}
 			const startedHandles = startRoleBasedBackgroundServices({
 				userDataDir,
 				wsIdentity,
@@ -1016,30 +1161,51 @@ if (app && app.whenReady) {
 			branchLeaseDaemon = handles.branchLeaseDaemon;
 		};
 
+		const runDeferredUpdateIfNeeded = async () => {
+			let result = { quitAndInstallTriggered: false };
+			const outcome = beforeQuitUpdateHandler(null);
+			if (outcome && outcome.promise) {
+				const res = await outcome.promise;
+				result = { quitAndInstallTriggered: Boolean(res?.quitAndInstallTriggered), result: res };
+			}
+			return result;
+		};
+
 		const beforeQuitUpdateHandler = createBeforeQuitUpdateHandler({
-			onFinalizeQuitFn: () => {
-				recordJournalEvent("lifecycle", "Завершение работы приложения", undefined, { sync: true });
-				stopAllBackgroundHandles();
-				void cleanupStaleCtTempDirs({ includeActiveClosed: true }).catch((err) => {
-					logger.debug("CT temp dir cleanup on quit skipped", {
-						error: err instanceof Error ? err.message : String(err),
-					});
-				});
+			appRef: { quit: () => {} },
+			onFinalizeQuitFn: () => {},
+		});
+
+		const lifecycleCoordinator = createLifecycleCoordinator({
+			appRef: app,
+			runDeferredUpdateFn: runDeferredUpdateIfNeeded,
+			closeAllWatchersFn: closeAllWatchers,
+			stopAllBackgroundHandlesFn: stopAllBackgroundHandles,
+			stopManagedServicesFn: stopManagedServices,
+			cleanupTempDirsFn: () => cleanupStaleCtTempDirs({ includeActiveClosed: true }),
+			disposeJournalFn: () => {
 				if (diagnosticJournal) diagnosticJournal.dispose();
 			},
+			recordJournalFn: recordJournalEvent,
 		});
+		activeLifecycleCoordinator = lifecycleCoordinator;
 
 		app.on("before-quit", (event) => {
-			beforeQuitUpdateHandler(event);
+			if (lifecycleCoordinator.isShutdownComplete()) {
+				return;
+			}
+			if (event && typeof event.preventDefault === "function") {
+				event.preventDefault();
+			}
+			void lifecycleCoordinator.shutdownOnce({ trigger: "before-quit" });
 		});
 
-		app.on("window-all-closed", async () => {
-			recordJournalEvent("lifecycle", "Все окна закрыты", undefined, { sync: true });
-			closeAllWatchers();
-			stopAllBackgroundHandles();
-			if (diagnosticJournal) diagnosticJournal.dispose();
-			await stopManagedServices();
-			if (process.platform !== "darwin") app.quit();
+		app.on("window-all-closed", () => {
+			if (process.platform === "darwin") {
+				closeAllWatchers();
+				return;
+			}
+			void lifecycleCoordinator.shutdownOnce({ trigger: "window-all-closed" });
 		});
 	}
 }
@@ -1076,6 +1242,8 @@ module.exports = {
 	checkForDesktopUpdates,
 	installDesktopUpdate,
 	createBeforeQuitUpdateHandler,
+	createLifecycleCoordinator,
+	handleWillNavigateUrl,
 	setupAutoHardwareWatchers,
 	handleProtocolUrl,
 	DENTAL_HARDWARE_PRESETS,

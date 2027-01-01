@@ -63,6 +63,26 @@ export function verifyStaffPinCode(enteredPin: string, expectedPin: string): boo
 	return result === 0;
 }
 
+export interface BiometricsAvailability {
+	readonly isAvailable: boolean;
+	readonly reason?: string | undefined;
+}
+
+/**
+ * Honestly reports whether native biometric authentication is registered in this build.
+ * Returns `false` when no native bridge / BiometricPlugin is attached so UI avoids false promises.
+ */
+export function getBiometricsAvailability(): BiometricsAvailability {
+	const api = getMobileNativeApi();
+	if (!api || typeof api.authenticateBiometric !== "function") {
+		return {
+			isAvailable: false,
+			reason: "Нативный модуль биометрии не подключён в этой сборке. Используйте вход по PIN-коду.",
+		};
+	}
+	return { isAvailable: true };
+}
+
 /**
  * Staff biometric authentication (Fingerprint / TouchID / FaceID) with graceful PIN fallback.
  */

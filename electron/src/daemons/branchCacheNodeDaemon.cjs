@@ -99,6 +99,32 @@ const DEFAULT_MAX_OFFLINE_DAYS = 30;
 const DEFAULT_MAX_CACHED_ENTITIES = 5_000;
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
 
+const ACTIVE_CLINICAL_ENTITY_KINDS = new Set([
+	"appointment",
+	"visit",
+	"visit_diary",
+	"clinical_task",
+	"patient_invoice",
+	"payment",
+	"odontogram_state",
+	"treatment_plan",
+	"treatment_item",
+]);
+
+function sanitizeScopeSegment(raw, fallback) {
+	const cleaned = typeof raw === "string" ? raw.trim() : "";
+	if (!cleaned) return fallback;
+	return cleaned.replace(/[:\s/\\]/g, "_");
+}
+
+function buildScopedCacheKey(orgId, clinicId, entityKind, entityId) {
+	return `${sanitizeScopeSegment(orgId, "default_org")}:${sanitizeScopeSegment(clinicId, "default_clinic")}:${entityKind}:${entityId}`;
+}
+
+function buildScopeKey(orgId, clinicId) {
+	return `${sanitizeScopeSegment(orgId, "default_org")}:${sanitizeScopeSegment(clinicId, "default_clinic")}`;
+}
+
 const ENTITY_COLLECTION_MAP = [
 	["patients", "patient"],
 	["visits", "visit"],
@@ -126,10 +152,11 @@ function resolveBranchCacheDir(userDataDir) {
 
 function buildInitialSyncState() {
 	return {
-		version: 1,
+		version: 2,
 		lastSyncedSeqId: 0,
 		latestServerSeqId: 0,
 		requiresFullSnapshot: false,
+		cursorsByScope: {},
 		replicatedChangesCount: 0,
 		tombstonesAppliedCount: 0,
 		consecutiveFailures: 0,
@@ -137,6 +164,15 @@ function buildInitialSyncState() {
 		lastSuccessAtIso: null,
 		lastError: null,
 		updatedAtIso: new Date().toISOString(),
+	};
+}
+
+function buildInitialScopeCursor() {
+	return {
+		lastSyncedSeqId: 0,
+		latestServerSeqId: 0,
+		requiresFullSnapshot: false,
+		lastSuccessAtIso: null,
 	};
 }
 
@@ -260,15 +296,44 @@ function createBranchCacheNodeDaemon(options = {}) {
 				return buildInitialEntitiesCache();
 			}
 		}
-		// Legacy plaintext JSON detected on disk: migrate immediately to AES-256-GCM or wipe without retaining plaintext PHI
+		// Legacy plaintext JSON detected on disk: migrate immediately to AES-256-GCM with scoped keys or wipe without retaining plaintext PHI
 		const legacy = readJsonDurableSync(entitiesCachePath);
 		if (legacy && legacy.entries && typeof legacy.entries === "object" && aesKey) {
 			try {
-				writeBufferDurableSync(entitiesCachePath, sealEntitiesCacheBuffer(legacy, aesKey), { mode: 0o600 });
+				const leaseStatus = leaseDaemon.getLeaseStatus();
+				const migOrg = sanitizeScopeSegment(resolveOptionalValue(options.organizationId) ?? leaseStatus?.organizationId, "default_org");
+				const migClinic = sanitizeScopeSegment(resolveOptionalValue(options.clinicId) ?? leaseStatus?.clinicId, "default_clinic");
+				const migratedEntries = {};
+				const migNowMs = Date.now();
+				for (const [legacyKey, entry] of Object.entries(legacy.entries)) {
+					if (!entry || typeof entry !== "object") continue;
+					const kind = typeof entry.entityKind === "string" ? entry.entityKind : "";
+					const entityId = typeof entry.entityId === "string" ? entry.entityId : "";
+					if (!kind || !entityId) {
+						migratedEntries[legacyKey] = entry;
+						continue;
+					}
+					const entryOrg = sanitizeScopeSegment(entry.organizationId ?? entry.data?.organizationId, migOrg);
+					const entryClinic = sanitizeScopeSegment(entry.clinicId ?? entry.data?.clinicId, migClinic);
+					const scopedKey = buildScopedCacheKey(entryOrg, entryClinic, kind, entityId);
+					migratedEntries[scopedKey] = {
+						...entry,
+						organizationId: entryOrg,
+						clinicId: entryClinic,
+						lastAccessedAtMs: Number.isFinite(entry.lastAccessedAtMs) ? entry.lastAccessedAtMs : migNowMs,
+						lastAccessedSeq: Number.isFinite(entry.lastAccessedSeq) ? entry.lastAccessedSeq : 0,
+					};
+				}
+				const migratedCache = {
+					...legacy,
+					version: 2,
+					entries: migratedEntries,
+				};
+				writeBufferDurableSync(entitiesCachePath, sealEntitiesCacheBuffer(migratedCache, aesKey), { mode: 0o600 });
 				cacheEncryptedAtRest = true;
 				cacheEncryptionError = null;
-				logger.info("Migrated legacy plaintext entities-cache.json to AES-256-GCM");
-				return legacy;
+				logger.info("Migrated legacy plaintext entities-cache.json to tenant-scoped AES-256-GCM");
+				return migratedCache;
 			} catch (err) {
 				cacheEncryptedAtRest = false;
 				cacheEncryptionError = "CACHE_MIGRATION_ENCRYPT_FAILED";
@@ -299,38 +364,96 @@ function createBranchCacheNodeDaemon(options = {}) {
 	}
 
 	let syncState = readJsonDurableSync(syncStatePath) || buildInitialSyncState();
+	if (!syncState.cursorsByScope || typeof syncState.cursorsByScope !== "object") {
+		syncState.cursorsByScope = {};
+	}
 	let entitiesCache = loadInitialEntitiesCache();
 	if (!entitiesCache.entries || typeof entitiesCache.entries !== "object") {
 		entitiesCache = buildInitialEntitiesCache();
 	}
 
+	let accessSeq = 0;
 	let loopTimer = null;
 	let loopRunning = false;
 	let isPulling = false;
 	let activeAbortController = null;
 	let lastBackoffDelayMs = pullIntervalMs;
 
-	function persistSyncState(patch) {
+	function resolveTenantScope(overrides = {}) {
+		const leaseStatus = leaseDaemon.getLeaseStatus();
+		const orgId = sanitizeScopeSegment(
+			overrides.organizationId ?? resolveOptionalValue(options.organizationId) ?? leaseStatus?.organizationId,
+			"default_org",
+		);
+		const clinicId = sanitizeScopeSegment(
+			overrides.clinicId ?? resolveOptionalValue(options.clinicId) ?? leaseStatus?.clinicId,
+			"default_clinic",
+		);
+		return {
+			orgId,
+			clinicId,
+			scopeKey: buildScopeKey(orgId, clinicId),
+		};
+	}
+
+	function getScopeCursor(scopeKey) {
+		const existing = syncState.cursorsByScope?.[scopeKey];
+		if (existing && typeof existing === "object") {
+			return {
+				lastSyncedSeqId: normalizeSeqInt(existing.lastSyncedSeqId, 0),
+				latestServerSeqId: normalizeSeqInt(existing.latestServerSeqId, 0),
+				requiresFullSnapshot: Boolean(existing.requiresFullSnapshot),
+				lastSuccessAtIso: typeof existing.lastSuccessAtIso === "string" ? existing.lastSuccessAtIso : null,
+			};
+		}
+		return buildInitialScopeCursor();
+	}
+
+	function persistSyncState(patch, scopePatch = null) {
+		const nextCursors = { ...(syncState.cursorsByScope || {}) };
+		if (scopePatch && scopePatch.scopeKey) {
+			nextCursors[scopePatch.scopeKey] = {
+				...getScopeCursor(scopePatch.scopeKey),
+				...scopePatch.cursor,
+			};
+		}
 		syncState = {
 			...syncState,
 			...patch,
+			cursorsByScope: nextCursors,
 			updatedAtIso: new Date().toISOString(),
 		};
 		writeJsonDurableSync(syncStatePath, syncState);
 		return syncState;
 	}
 
-	function persistEntitiesCache() {
+	function evictEntitiesIfNeeded() {
 		const keys = Object.keys(entitiesCache.entries);
-		if (keys.length > maxCachedEntities) {
-			const excess = keys.length - maxCachedEntities;
-			for (let i = 0; i < excess; i += 1) {
-				const oldestKey = keys[i];
-				if (oldestKey) {
-					delete entitiesCache.entries[oldestKey];
-				}
+		if (keys.length <= maxCachedEntities) return;
+		const excess = keys.length - maxCachedEntities;
+		const ranked = keys
+			.map((key) => {
+				const entry = entitiesCache.entries[key];
+				const kind = typeof entry?.entityKind === "string" ? entry.entityKind : "";
+				const isActive = ACTIVE_CLINICAL_ENTITY_KINDS.has(kind);
+				const lastAccessedAtMs = Number.isFinite(entry?.lastAccessedAtMs)
+					? Number(entry.lastAccessedAtMs)
+					: (Date.parse(entry?.syncedAtIso || "") || 0);
+				const lastAccessedSeq = Number.isFinite(entry?.lastAccessedSeq) ? Number(entry.lastAccessedSeq) : 0;
+				return { key, tier: isActive ? 1 : 0, lastAccessedAtMs, lastAccessedSeq };
+			})
+			.sort((a, b) => a.tier - b.tier || a.lastAccessedAtMs - b.lastAccessedAtMs || a.lastAccessedSeq - b.lastAccessedSeq);
+
+		for (let i = 0; i < excess; i += 1) {
+			const victim = ranked[i];
+			if (victim) {
+				delete entitiesCache.entries[victim.key];
 			}
 		}
+	}
+
+	function persistEntitiesCache() {
+		evictEntitiesIfNeeded();
 		entitiesCache.updatedAtIso = new Date().toISOString();
 		const aesKey = resolveCacheAesKey();
 		if (!aesKey) {
@@ -346,21 +469,31 @@ function createBranchCacheNodeDaemon(options = {}) {
 		return true;
 	}
 
-	function applyPullPayloadToCache(payload) {
+	function applyPullPayloadToCache(payload, scope) {
 		let upserted = 0;
 		let deleted = 0;
+		const activeScope = scope || resolveTenantScope();
+		const nowMs = Date.now();
+		const nowIso = new Date(nowMs).toISOString();
 
 		for (const [field, entityKind] of ENTITY_COLLECTION_MAP) {
 			const rows = payload?.[field];
 			if (!Array.isArray(rows)) continue;
 			for (const row of rows) {
 				if (!row || typeof row !== "object" || typeof row.id !== "string" || !row.id) continue;
-				const cacheKey = `${entityKind}:${row.id}`;
+				const rowOrgId = sanitizeScopeSegment(row.organizationId, activeScope.orgId);
+				const rowClinicId = sanitizeScopeSegment(row.clinicId, activeScope.clinicId);
+				const cacheKey = buildScopedCacheKey(rowOrgId, rowClinicId, entityKind, row.id);
+				accessSeq += 1;
 				entitiesCache.entries[cacheKey] = {
+					organizationId: rowOrgId,
+					clinicId: rowClinicId,
 					entityKind,
 					entityId: row.id,
 					data: row,
-					syncedAtIso: new Date().toISOString(),
+					syncedAtIso: nowIso,
+					lastAccessedAtMs: nowMs,
+					lastAccessedSeq: accessSeq,
 				};
 				upserted += 1;
 			}
@@ -372,15 +505,17 @@ function createBranchCacheNodeDaemon(options = {}) {
 			const kind = typeof tomb.entityKind === "string" ? tomb.entityKind : "";
 			const entityId = typeof tomb.entityId === "string" ? tomb.entityId : "";
 			if (!kind || !entityId) continue;
-			const cacheKey = `${kind}:${entityId}`;
+			const tombOrgId = sanitizeScopeSegment(tomb.organizationId, activeScope.orgId);
+			const tombClinicId = sanitizeScopeSegment(tomb.clinicId, activeScope.clinicId);
+			const cacheKey = buildScopedCacheKey(tombOrgId, tombClinicId, kind, entityId);
 			if (Object.prototype.hasOwnProperty.call(entitiesCache.entries, cacheKey)) {
 				delete entitiesCache.entries[cacheKey];
 			}
-			// Also remove alias key if odontogram_state vs tooth_state
+			// Also remove alias key within the exact same tenant/clinic scope only
 			if (kind === "tooth_state") {
-				delete entitiesCache.entries[`odontogram_state:${entityId}`];
+				delete entitiesCache.entries[buildScopedCacheKey(tombOrgId, tombClinicId, "odontogram_state", entityId)];
 			} else if (kind === "patient_invoice") {
-				delete entitiesCache.entries[`invoice:${entityId}`];
+				delete entitiesCache.entries[buildScopedCacheKey(tombOrgId, tombClinicId, "invoice", entityId)];
 			}
 			deleted += 1;
 		}
@@ -392,11 +527,11 @@ function createBranchCacheNodeDaemon(options = {}) {
 		return { upserted, deleted };
 	}
 
-	function isLocalCursorStaleForFullSnapshot(nowMs = Date.now()) {
-		if (!syncState.lastSuccessAtIso || syncState.lastSyncedSeqId <= 0) {
+	function isLocalCursorStaleForFullSnapshot(cursorState, nowMs = Date.now()) {
+		if (!cursorState?.lastSuccessAtIso || cursorState.lastSyncedSeqId <= 0) {
 			return false;
 		}
-		const lastSuccessMs = Date.parse(syncState.lastSuccessAtIso);
+		const lastSuccessMs = Date.parse(cursorState.lastSuccessAtIso);
 		if (!Number.isFinite(lastSuccessMs)) return false;
 		return nowMs - lastSuccessMs > maxOfflineDays * 86_400_000;
 	}
@@ -460,22 +595,36 @@ function createBranchCacheNodeDaemon(options = {}) {
 		}
 
 		const nowMs = Number(overrides.nowMs) || Date.now();
-		let sinceSeq = syncState.lastSyncedSeqId;
-		let requiresFullSnapshot = syncState.requiresFullSnapshot;
+		const activeScope = resolveTenantScope(overrides);
+		const scopeCursor = getScopeCursor(activeScope.scopeKey);
+		let sinceSeq = scopeCursor.lastSyncedSeqId;
+		let requiresFullSnapshot = scopeCursor.requiresFullSnapshot;
 
-		if (isLocalCursorStaleForFullSnapshot(nowMs)) {
+		if (isLocalCursorStaleForFullSnapshot(scopeCursor, nowMs)) {
 			sinceSeq = 0;
 			requiresFullSnapshot = true;
-			persistSyncState({
-				lastSyncedSeqId: 0,
-				latestServerSeqId: 0,
-				requiresFullSnapshot: true,
-			});
+			persistSyncState(
+				{
+					lastSyncedSeqId: 0,
+					latestServerSeqId: 0,
+					requiresFullSnapshot: true,
+				},
+				{
+					scopeKey: activeScope.scopeKey,
+					cursor: {
+						lastSyncedSeqId: 0,
+						latestServerSeqId: 0,
+						requiresFullSnapshot: true,
+					},
+				},
+			);
 			logger.warn("Branch cache exceeded max offline window; resetting cursor for full snapshot", {
 				maxOfflineDays,
+				scopeKey: activeScope.scopeKey,
 			});
 		}
 
+		const startedFromZero = sinceSeq === 0;
 		const controller = new AbortController();
 		activeAbortController = controller;
 		isPulling = true;
@@ -484,7 +633,8 @@ function createBranchCacheNodeDaemon(options = {}) {
 		let totalUpserted = 0;
 		let totalTombstones = 0;
 		let nextCursor = null;
-		let latestSeqId = sinceSeq === 0 ? 0 : syncState.latestServerSeqId;
+		let latestSeqId = sinceSeq === 0 ? 0 : scopeCursor.latestServerSeqId;
+		let serverDemandedFullSnapshot = false;
 
 		try {
 			while (pagesFetched < maxPagesPerTick) {
@@ -526,15 +676,26 @@ function createBranchCacheNodeDaemon(options = {}) {
 					sinceSeq = 0;
 					nextCursor = null;
 					requiresFullSnapshot = true;
-					persistSyncState({
-						lastSyncedSeqId: 0,
-						latestServerSeqId: 0,
-						requiresFullSnapshot: true,
-						lastPullAtIso: new Date(nowMs).toISOString(),
-						lastError: "CURSOR_PRUNED_FULL_SNAPSHOT_REQUIRED",
-					});
+					persistSyncState(
+						{
+							lastSyncedSeqId: 0,
+							latestServerSeqId: 0,
+							requiresFullSnapshot: true,
+							lastPullAtIso: new Date(nowMs).toISOString(),
+							lastError: "CURSOR_PRUNED_FULL_SNAPSHOT_REQUIRED",
+						},
+						{
+							scopeKey: activeScope.scopeKey,
+							cursor: {
+								lastSyncedSeqId: 0,
+								latestServerSeqId: 0,
+								requiresFullSnapshot: true,
+							},
+						},
+					);
 					logger.warn("Server signaled 410 cursor pruned; switching branch node to full snapshot", {
-						previousSeq: syncState.lastSyncedSeqId,
+						previousSeq: scopeCursor.lastSyncedSeqId,
+						scopeKey: activeScope.scopeKey,
 					});
 					return {
 						ok: false,
@@ -551,8 +712,14 @@ function createBranchCacheNodeDaemon(options = {}) {
 				const payload = await res.json();
 				if (payload?.requiresFullSnapshot === true) {
 					requiresFullSnapshot = true;
+					serverDemandedFullSnapshot = true;
+					sinceSeq = 0;
+					latestSeqId = 0;
+					nextCursor = null;
+					pagesFetched += 1;
+					break;
 				}
-				const applied = applyPullPayloadToCache(payload);
+				const applied = applyPullPayloadToCache(payload, activeScope);
 				totalUpserted += applied.upserted;
 				totalTombstones += applied.deleted;
 
@@ -569,19 +736,62 @@ function createBranchCacheNodeDaemon(options = {}) {
 				}
 			}
 
-			const completedFullSnapshot = requiresFullSnapshot && nextCursor === null;
+			if (serverDemandedFullSnapshot) {
+				persistSyncState(
+					{
+						lastSyncedSeqId: 0,
+						latestServerSeqId: 0,
+						requiresFullSnapshot: true,
+						lastPullAtIso: new Date(nowMs).toISOString(),
+						lastError: "FULL_SNAPSHOT_REQUIRED",
+					},
+					{
+						scopeKey: activeScope.scopeKey,
+						cursor: {
+							lastSyncedSeqId: 0,
+							latestServerSeqId: 0,
+							requiresFullSnapshot: true,
+						},
+					},
+				);
+				return {
+					ok: false,
+					requiresFullSnapshot: true,
+					code: "FULL_SNAPSHOT_REQUIRED",
+					pagesFetched,
+					lastSyncedSeqId: 0,
+					latestServerSeqId: 0,
+					status: getStatus(nowMs),
+				};
+			}
+
+			const completedFullSnapshot =
+				requiresFullSnapshot && startedFromZero && !serverDemandedFullSnapshot && nextCursor === null && pagesFetched > 0;
+			const nextRequiresFullSnapshot = completedFullSnapshot ? false : requiresFullSnapshot;
+			const nextLastSyncedSeqId = Math.max(sinceSeq, latestSeqId > 0 && nextCursor === null ? latestSeqId : sinceSeq);
 			const nowIso = new Date().toISOString();
-			persistSyncState({
-				lastSyncedSeqId: Math.max(sinceSeq, latestSeqId > 0 && nextCursor === null ? latestSeqId : sinceSeq),
-				latestServerSeqId: latestSeqId,
-				requiresFullSnapshot: completedFullSnapshot ? false : requiresFullSnapshot,
-				replicatedChangesCount: syncState.replicatedChangesCount + totalUpserted,
-				tombstonesAppliedCount: syncState.tombstonesAppliedCount + totalTombstones,
-				consecutiveFailures: 0,
-				lastPullAtIso: nowIso,
-				lastSuccessAtIso: nowIso,
-				lastError: null,
-			});
+			persistSyncState(
+				{
+					lastSyncedSeqId: nextLastSyncedSeqId,
+					latestServerSeqId: latestSeqId,
+					requiresFullSnapshot: nextRequiresFullSnapshot,
+					replicatedChangesCount: syncState.replicatedChangesCount + totalUpserted,
+					tombstonesAppliedCount: syncState.tombstonesAppliedCount + totalTombstones,
+					consecutiveFailures: 0,
+					lastPullAtIso: nowIso,
+					lastSuccessAtIso: nowIso,
+					lastError: null,
+				},
+				{
+					scopeKey: activeScope.scopeKey,
+					cursor: {
+						lastSyncedSeqId: nextLastSyncedSeqId,
+						latestServerSeqId: latestSeqId,
+						requiresFullSnapshot: nextRequiresFullSnapshot,
+						lastSuccessAtIso: nowIso,
+					},
+				},
+			);
 			lastBackoffDelayMs = pullIntervalMs;
 
 			return {
@@ -678,9 +888,15 @@ function createBranchCacheNodeDaemon(options = {}) {
 		leaseDaemon.stop();
 	}
 
-	function getCachedEntity(entityKind, entityId) {
-		const key = `${entityKind}:${entityId}`;
-		return entitiesCache.entries[key]?.data || null;
+	function getCachedEntity(entityKind, entityId, scopeOverrides = {}) {
+		const scope = resolveTenantScope(scopeOverrides);
+		const key = buildScopedCacheKey(scope.orgId, scope.clinicId, entityKind, entityId);
+		const entry = entitiesCache.entries[key];
+		if (!entry) return null;
+		accessSeq += 1;
+		entry.lastAccessedAtMs = Date.now();
+		entry.lastAccessedSeq = accessSeq;
+		return entry.data || null;
 	}
 
 	function getStatus(nowMs = Date.now()) {
@@ -736,6 +952,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 
 module.exports = {
 	ENTITIES_CACHE_MAGIC,
+	ACTIVE_CLINICAL_ENTITY_KINDS,
 	DEFAULT_PULL_INTERVAL_MS,
 	DEFAULT_PULL_PAGE_LIMIT,
 	DEFAULT_LEASE_WARNING_THRESHOLD_MS,

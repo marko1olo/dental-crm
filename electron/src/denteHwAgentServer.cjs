@@ -12,8 +12,8 @@
 
 const crypto = require("node:crypto");
 const http = require("node:http");
-const net = require("node:net");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isAllowedKktHost } = require("./lanBeaconDesktopBridge.cjs");
 const barcodeBridgeDefault = require("./barcodeSerialBridge.cjs");
 const kktDriver = require("./kktHardwareDriver.cjs");
 const { createOsControlBridge, defaultOsControlBridge } = require("./osControlBridge.cjs");
@@ -33,47 +33,6 @@ const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 ];
 
 const ALLOWED_KKT_PROTOCOLS = new Set(["atol", "shtrih"]);
-
-function isPrivateOrLoopbackIpv4(ip) {
-	const parts = ip.split(".").map((p) => Number(p));
-	if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-		return false;
-	}
-	const [a, b] = parts;
-	if (a === 127) return true;
-	if (a === 10) return true;
-	if (a === 172 && b >= 16 && b <= 31) return true;
-	if (a === 192 && b === 168) return true;
-	return false;
-}
-
-function isAllowedKktHost(rawHost) {
-	if (typeof rawHost !== "string") return false;
-	const trimmed = rawHost.trim().toLowerCase();
-	if (!trimmed || /[\s/@\\]/.test(trimmed)) return false;
-	const unbracketed =
-		trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed;
-	if (unbracketed === "localhost" || unbracketed === "dente.local") return true;
-	const family = net.isIP(unbracketed);
-	if (family === 4) {
-		return isPrivateOrLoopbackIpv4(unbracketed);
-	}
-	if (family === 6) {
-		if (unbracketed === "::1") return true;
-		if (unbracketed.startsWith("::ffff:")) {
-			return isPrivateOrLoopbackIpv4(unbracketed.slice(7));
-		}
-		const firstHex = unbracketed.split(":")[0] || "";
-		if (firstHex.length >= 2) {
-			const firstByte = Number.parseInt(firstHex.slice(0, 2), 16);
-			if (Number.isInteger(firstByte) && (firstByte === 0xfc || firstByte === 0xfd)) {
-				return true;
-			}
-		}
-		return false;
-	}
-	return false;
-}
 
 function validateKktRequestBody(body) {
 	if (!isPlainObject(body)) {

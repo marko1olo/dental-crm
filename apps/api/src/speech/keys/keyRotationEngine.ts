@@ -29,12 +29,18 @@ import {
 	speechProviderTimeoutMs,
 	splitKeyList,
 } from "./keyHashing.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("speechKeyRotationEngine");
 
-const keyHealthByFingerprint = new Map<string, KeyHealth>();
+const KEY_HEALTH_MAX_ENTRIES = 500;
+const ROUND_ROBIN_PROVIDER_MAX_ENTRIES = 200;
+const keyHealthByFingerprint = new BoundedTtlMap<string, KeyHealth>({
+	maxEntries: KEY_HEALTH_MAX_ENTRIES,
+	touchOnGet: true,
+});
 let keyHealthLoadedFromDisk = false;
 let keyHealthPersistChain: Promise<void> = Promise.resolve();
 let keyHealthPersistDirty = false;
@@ -463,7 +469,10 @@ export function getProviderKeyHealthSnapshots(
 	});
 }
 
-const roundRobinIndexByProvider = new Map<string, number>();
+const roundRobinIndexByProvider = new BoundedTtlMap<string, number>({
+	maxEntries: ROUND_ROBIN_PROVIDER_MAX_ENTRIES,
+	touchOnGet: true,
+});
 
 export function selectProviderKey(
 	providerId: KeyPoolProviderId,

@@ -23,6 +23,7 @@ const {
 } = require("./dentalHardwareCatalog.cjs");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { isLoopbackOrPrivateUrl, isPrivateIpv4 } = require("./lanBeaconDesktopBridge.cjs");
+const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
 const {
 	clampBatchSize,
 	pickWatermarkColumn,
@@ -1065,11 +1066,73 @@ function serializeNdjsonRowsBounded(rows, sourceKey) {
 	return lines;
 }
 
-async function extractToLocalNdjson(params = {}, deps = {}) {
-	const outputDir = String(params.outputDir || "").trim();
-	if (!outputDir) {
-		return { ok: false, error: "Не указан каталог outputDir для выгрузки NDJSON.", files: [] };
+function validateMigrationOutputDir(outputDir, protectedDirs = []) {
+	const trimmed = String(outputDir || "").trim();
+	if (!trimmed || /[\0\r\n]/.test(trimmed)) {
+		return { ok: false, code: "OUTPUT_DIR_REQUIRED", error: "Не указан каталог outputDir для выгрузки NDJSON." };
 	}
+	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//") || trimmed.split(/[\\/]+/).includes("..")) {
+		return { ok: false, code: "UNSAFE_OUTPUT_DIR", error: "Каталог выгрузки NDJSON не допускает сетевые шары (UNC) и '..'." };
+	}
+	const resolved = path.resolve(trimmed);
+	if (isProtectedDesktopDataPath(resolved, protectedDirs)) {
+		return { ok: false, code: "PROTECTED_OUTPUT_DIR", error: "Выгрузка NDJSON в защищённые каталоги приложения запрещена." };
+	}
+	const lower = resolved.toLowerCase().replace(/\\/g, "/");
+	const forbiddenPrefixes = ["c:/windows", "c:/program files", "c:/program files (x86)", "/etc", "/usr/bin", "/usr/sbin", "/bin", "/sbin"];
+	if (forbiddenPrefixes.some((p) => lower === p || lower.startsWith(`${p}/`))) {
+		return { ok: false, code: "PROTECTED_OUTPUT_DIR", error: "Выгрузка NDJSON в системный каталог ОС запрещена." };
+	}
+	return { ok: true, resolved };
+}
+
+function resolveTrustedGbakBinary(rawGbakPath) {
+	if (!rawGbakPath || String(rawGbakPath).trim() === "") {
+		return { ok: true, binary: "gbak" };
+	}
+	const trimmed = String(rawGbakPath).trim();
+	if (trimmed === "gbak" || trimmed === "gbak.exe") {
+		return { ok: true, binary: trimmed };
+	}
+	if (/[\0\r\n]/.test(trimmed) || trimmed.startsWith("\\\\") || trimmed.startsWith("//") || trimmed.split(/[\\/]+/).includes("..")) {
+		return { ok: false, code: "UNTRUSTED_GBAK_PATH", error: "Путь к gbak содержит недопустимые символы или сетевой путь." };
+	}
+	if (!path.isAbsolute(trimmed)) {
+		return { ok: false, code: "UNTRUSTED_GBAK_PATH", error: "Разрешено только имя 'gbak' из PATH или проверенный абсолютный путь установки Firebird." };
+	}
+	const resolved = path.resolve(trimmed);
+	const base = path.basename(resolved).toLowerCase();
+	if (base !== "gbak" && base !== "gbak.exe") {
+		return { ok: false, code: "UNTRUSTED_GBAK_PATH", error: "Исполняемый файл восстановления Firebird обязан называться gbak / gbak.exe." };
+	}
+	const normalized = resolved.toLowerCase().replace(/\\/g, "/");
+	const allowedRoots = [
+		"c:/program files/firebird",
+		"c:/program files (x86)/firebird",
+		"/opt/firebird",
+		"/usr/bin",
+		"/usr/local/bin",
+	];
+	if (!allowedRoots.some((root) => normalized === root || normalized.startsWith(`${root}/`))) {
+		return { ok: false, code: "UNTRUSTED_GBAK_PATH", error: "gbak разрешён только из стандартного каталога установки Firebird." };
+	}
+	try {
+		const st = fs.lstatSync(resolved);
+		if (st.isSymbolicLink() || !st.isFile()) {
+			return { ok: false, code: "UNTRUSTED_GBAK_PATH", error: "gbak не является обычным локальным файлом." };
+		}
+	} catch (err) {
+		return { ok: false, code: "UNTRUSTED_GBAK_PATH", error: `Не удалось проверить gbak: ${err instanceof Error ? err.message : String(err)}` };
+	}
+	return { ok: true, binary: resolved };
+}
+
+async function extractToLocalNdjson(params = {}, deps = {}) {
+	const dirCheck = validateMigrationOutputDir(params.outputDir, deps.protectedDirs);
+	if (!dirCheck.ok) {
+		return { ok: false, code: dirCheck.code, error: dirCheck.error, files: [] };
+	}
+	const outputDir = dirCheck.resolved;
 	// why: the renderer supplies ingestUrl; without this guard a compromised renderer
 	// can stream the full patient-data NDJSON dump (with auth token) to an external host.
 	if (params.ingestUrl && !isLoopbackOrPrivateUrl(String(params.ingestUrl))) {
@@ -1085,9 +1148,13 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 	try {
 		// Support Firebird .fbk transport backup via gbak -c into temp .fdb
 		if (params.fbkPath && params.connectorKind === "firebird_ro") {
+			const gbakCheck = resolveTrustedGbakBinary(params.gbakPath);
+			if (!gbakCheck.ok) {
+				return { ok: false, code: gbakCheck.code, error: gbakCheck.error, files: [] };
+			}
 			tempFdbDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dente-fbk-"));
 			const tempFdbPath = path.join(tempFdbDir, "restored_ro.fdb");
-			const gbakBin = params.gbakPath || "gbak";
+			const gbakBin = gbakCheck.binary;
 			// why: Firebird reads ISC_PASSWORD from the environment, keeping the
 			// credential out of argv where any local user could see it via ps/Process Explorer.
 			const gbakEnv = params.password ? { ...process.env, ISC_PASSWORD: params.password } : { ...process.env };

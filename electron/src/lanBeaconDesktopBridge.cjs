@@ -10,6 +10,7 @@
 
 const dgram = require("node:dgram");
 const https = require("node:https");
+const net = require("node:net");
 const os = require("node:os");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
@@ -536,12 +537,54 @@ async function rediscoverRelocatedClinicServer(options = {}) {
 	};
 }
 
+function isPrivateOrLoopbackIpv4(ip) {
+	const parts = ip.split(".").map((p) => Number(p));
+	if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+		return false;
+	}
+	const [a, b] = parts;
+	if (a === 127) return true;
+	if (a === 10) return true;
+	if (a === 172 && b >= 16 && b <= 31) return true;
+	if (a === 192 && b === 168) return true;
+	return false;
+}
+
+function isAllowedKktHost(rawHost) {
+	if (typeof rawHost !== "string") return false;
+	const trimmed = rawHost.trim().toLowerCase();
+	if (!trimmed || /[\s/@\\]/.test(trimmed)) return false;
+	const unbracketed =
+		trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed;
+	if (unbracketed === "localhost" || unbracketed === "dente.local") return true;
+	const family = net.isIP(unbracketed);
+	if (family === 4) {
+		return isPrivateOrLoopbackIpv4(unbracketed);
+	}
+	if (family === 6) {
+		if (unbracketed === "::1") return true;
+		if (unbracketed.startsWith("::ffff:")) {
+			return isPrivateOrLoopbackIpv4(unbracketed.slice(7));
+		}
+		const firstHex = unbracketed.split(":")[0] || "";
+		if (firstHex.length >= 2) {
+			const firstByte = Number.parseInt(firstHex.slice(0, 2), 16);
+			if (Number.isInteger(firstByte) && (firstByte === 0xfc || firstByte === 0xfd)) {
+				return true;
+			}
+		}
+		return false;
+	}
+	return false;
+}
+
 module.exports = {
 	DEFAULT_LAN_BEACON_PORT,
 	DEFAULT_LAN_HTTPS_PORT,
 	CANONICAL_LAN_MDNS_HOST,
 	CANONICAL_LAN_DNS_SUFFIX,
 	isPrivateIpv4,
+	isAllowedKktHost,
 	isCredentialFreeHttpUrl,
 	isStrictLoopbackUrl,
 	isHttpsOrStrictLoopbackUrl,

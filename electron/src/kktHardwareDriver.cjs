@@ -448,6 +448,35 @@ async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) 
 	return framing.parseKktTcpResponse("atol", normalizedBuf, payload);
 }
 
+async function tryCancelOpenShtrihReceipt({ host, port, timeoutMs }) {
+	const cancelTimeoutMs = Math.max(200, Math.min(1500, Number(timeoutMs) || 1000));
+	try {
+		const cancelPacket = framing.buildShtrikhMCommandPacket(0x88, Buffer.alloc(0), 30);
+		const cancelRes = await sendShtrikhCommandWithHandshake({
+			host,
+			port,
+			packet: cancelPacket,
+			timeoutMs: cancelTimeoutMs,
+		});
+		if (!cancelRes.success) {
+			logger.warn("Shtrih-M cancel receipt command (0x88) did not confirm", {
+				host,
+				port,
+				errorCode: cancelRes.errorCode || null,
+				error: cancelRes.error || null,
+			});
+		}
+		return { cancelAttempted: true, cancelSucceeded: Boolean(cancelRes.success) };
+	} catch (cancelErr) {
+		logger.warn("Shtrih-M cancel receipt command (0x88) threw", {
+			host,
+			port,
+			error: cancelErr instanceof Error ? cancelErr.message : String(cancelErr),
+		});
+		return { cancelAttempted: true, cancelSucceeded: false };
+	}
+}
+
 async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) {
 	const deadline = Date.now() + Math.max(100, Number(timeoutMs) || 3000);
 	const remainingMs = () => Math.max(50, deadline - Date.now());
@@ -456,63 +485,76 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 	const openRes = await sendShtrikhCommandWithHandshake({ host, port, packet: openPacket, timeoutMs: remainingMs() });
 	if (!openRes.success) return openRes;
 
-	const totalKop =
-		typeof payload.totalKopecks === "number"
-			? Math.round(payload.totalKopecks)
-			: framing.rublesToKopecksCjs(payload.totalRub ?? payload.total ?? 0);
-	const items = Array.isArray(payload.items) && payload.items.length > 0
-		? payload.items
-		: [{ name: payload.note || "Медицинская услуга", priceKopecks: totalKop, quantity: 1 }];
+	try {
+		const totalKop =
+			typeof payload.totalKopecks === "number"
+				? Math.round(payload.totalKopecks)
+				: framing.rublesToKopecksCjs(payload.totalRub ?? payload.total ?? 0);
+		const items = Array.isArray(payload.items) && payload.items.length > 0
+			? payload.items
+			: [{ name: payload.note || "Медицинская услуга", priceKopecks: totalKop, quantity: 1 }];
 
-	const lineCmd = docType === 2 ? 0x82 : 0x80;
-	for (const item of items) {
-		if (Date.now() >= deadline) {
-			return {
-				success: false,
-				status: "hardware_offline",
-				errorCode: "SHTRIKH_TIMEOUT",
-				error: `Таймаут обмена ШТРИХ-М (${host}:${port}, ${timeoutMs}мс)`,
-			};
+		const lineCmd = docType === 2 ? 0x82 : 0x80;
+		for (const item of items) {
+			if (Date.now() >= deadline) {
+				const cancelInfo = await tryCancelOpenShtrihReceipt({ host, port, timeoutMs: 1000 });
+				return {
+					success: false,
+					status: "hardware_offline",
+					errorCode: "SHTRIKH_TIMEOUT",
+					error: `Таймаут обмена ШТРИХ-М (${host}:${port}, ${timeoutMs}мс)`,
+					...cancelInfo,
+				};
+			}
+			const qtyBuf = framing.encodeUIntLE40(Math.round((Number(item.quantity ?? 1) || 1) * 1000));
+			const priceKop =
+				typeof item.priceKopecks === "number"
+					? Math.round(item.priceKopecks)
+					: framing.rublesToKopecksCjs(item.price ?? 0);
+			const priceBuf = framing.encodeUIntLE40(priceKop);
+			const nameCp1251 = framing.encodeWindows1251(String(item.tag1030_subjectName || item.name || "Услуга").slice(0, 40));
+			const paddedName = Buffer.alloc(40, 0x20);
+			nameCp1251.copy(paddedName, 0, 0, Math.min(40, nameCp1251.length));
+			// Shtrikh-M 0x80/0x82 binary layout: qty(5B LE) + price(5B LE) + dept(1B) + tax1(1B) + tax2(1B) + tax3(1B) + tax4(1B) + name(40B CP1251)
+			const dept =
+				Number.isInteger(item.department) && item.department >= 0 && item.department <= 16
+					? item.department
+					: 1;
+			const tax1 = framing.resolveShtrikhTaxCode(item.tag1199_vatRate ?? item.vatRate ?? item.tax?.type);
+			const itemPayload = Buffer.concat([qtyBuf, priceBuf, Buffer.from([dept, tax1, 0, 0, 0]), paddedName]);
+			const itemPacket = framing.buildShtrikhMCommandPacket(lineCmd, itemPayload, 30);
+			const itemRes = await sendShtrikhCommandWithHandshake({ host, port, packet: itemPacket, timeoutMs: remainingMs() });
+			if (!itemRes.success) {
+				const cancelInfo = await tryCancelOpenShtrihReceipt({ host, port, timeoutMs: remainingMs() });
+				return { ...itemRes, ...cancelInfo };
+			}
 		}
-		const qtyBuf = framing.encodeUIntLE40(Math.round((Number(item.quantity ?? 1) || 1) * 1000));
-		const priceKop =
-			typeof item.priceKopecks === "number"
-				? Math.round(item.priceKopecks)
-				: framing.rublesToKopecksCjs(item.price ?? 0);
-		const priceBuf = framing.encodeUIntLE40(priceKop);
-		const nameCp1251 = framing.encodeWindows1251(String(item.tag1030_subjectName || item.name || "Услуга").slice(0, 40));
-		const paddedName = Buffer.alloc(40, 0x20);
-		nameCp1251.copy(paddedName, 0, 0, Math.min(40, nameCp1251.length));
-		// Shtrikh-M 0x80/0x82 binary layout: qty(5B LE) + price(5B LE) + dept(1B) + tax1(1B) + tax2(1B) + tax3(1B) + tax4(1B) + name(40B CP1251)
-		const dept =
-			Number.isInteger(item.department) && item.department >= 0 && item.department <= 16
-				? item.department
-				: 1;
-		const tax1 = framing.resolveShtrikhTaxCode(item.tag1199_vatRate ?? item.vatRate ?? item.tax?.type);
-		const itemPayload = Buffer.concat([qtyBuf, priceBuf, Buffer.from([dept, tax1, 0, 0, 0]), paddedName]);
-		const itemPacket = framing.buildShtrikhMCommandPacket(lineCmd, itemPayload, 30);
-		const itemRes = await sendShtrikhCommandWithHandshake({ host, port, packet: itemPacket, timeoutMs: remainingMs() });
-		if (!itemRes.success) return itemRes;
+
+		const pay = payload.payments && !Array.isArray(payload.payments) ? payload.payments : null;
+		const cashKop = Number(pay?.cashKopecks ?? 0);
+		const elecKop = Number(pay?.electronicCardKopecks ?? 0) + Number(pay?.sbpKopecks ?? 0);
+		const prepaidKop = Number(pay?.prepaidKopecks ?? 0);
+		const finalElecKop = cashKop + elecKop + prepaidKop > 0 ? elecKop : totalKop;
+
+		// [ЗАКРЫТАЯ СПЕКА — WebTruth]: хвост команды 0x85 ШТРИХ-М (скидка + налоги 1..4 + текст 40Б) не дописывается без официальной раскладки ШТРИХ-М PDF / fr_drv_ng.
+		const closePayload = Buffer.concat([
+			framing.encodeUIntLE40(cashKop),
+			framing.encodeUIntLE40(finalElecKop),
+			framing.encodeUIntLE40(prepaidKop),
+			framing.encodeUIntLE40(0),
+		]);
+		const closePacket = framing.buildShtrikhMCommandPacket(0x85, closePayload, 30);
+		const closeRes = await sendShtrikhCommandWithHandshake({ host, port, packet: closePacket, timeoutMs: remainingMs() });
+		if (!closeRes.success) {
+			const cancelInfo = await tryCancelOpenShtrihReceipt({ host, port, timeoutMs: remainingMs() });
+			return { ...closeRes, ...cancelInfo };
+		}
+
+		return framing.parseKktTcpResponse("shtrih", closeRes.frame || Buffer.alloc(0), payload);
+	} catch (receiptErr) {
+		await tryCancelOpenShtrihReceipt({ host, port, timeoutMs: 1000 });
+		throw receiptErr;
 	}
-
-	const pay = payload.payments && !Array.isArray(payload.payments) ? payload.payments : null;
-	const cashKop = Number(pay?.cashKopecks ?? 0);
-	const elecKop = Number(pay?.electronicCardKopecks ?? 0) + Number(pay?.sbpKopecks ?? 0);
-	const prepaidKop = Number(pay?.prepaidKopecks ?? 0);
-	const finalElecKop = cashKop + elecKop + prepaidKop > 0 ? elecKop : totalKop;
-
-	// [ЗАКРЫТАЯ СПЕКА — WebTruth]: хвост команды 0x85 ШТРИХ-М (скидка + налоги 1..4 + текст 40Б) не дописывается без официальной раскладки ШТРИХ-М PDF / fr_drv_ng.
-	const closePayload = Buffer.concat([
-		framing.encodeUIntLE40(cashKop),
-		framing.encodeUIntLE40(finalElecKop),
-		framing.encodeUIntLE40(prepaidKop),
-		framing.encodeUIntLE40(0),
-	]);
-	const closePacket = framing.buildShtrikhMCommandPacket(0x85, closePayload, 30);
-	const closeRes = await sendShtrikhCommandWithHandshake({ host, port, packet: closePacket, timeoutMs: remainingMs() });
-	if (!closeRes.success) return closeRes;
-
-	return framing.parseKktTcpResponse("shtrih", closeRes.frame || Buffer.alloc(0), payload);
 }
 
 const ALLOWED_STATUS_KKT_PROTOCOLS = new Set(["atol", "atol_v3", "shtrih"]);

@@ -8,6 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
 const { writeBufferDurableSync } = require("./zeroBrickFleetGuard.cjs");
 
 const execFileAsync = promisify(execFile);
@@ -163,7 +164,7 @@ function hasUncOrTraversalPath(rawPath) {
 	return segments.includes("..");
 }
 
-function assertNoSymlinkInExistingPath(targetPath, label = "imaging bridge path") {
+function assertNoSymlinkInExistingPath(targetPath, label = "imaging bridge path", { allowDirectory = false } = {}) {
 	if (hasUncOrTraversalPath(targetPath)) {
 		throw new Error(`Invalid or unsafe ${label}: ${targetPath}`);
 	}
@@ -191,8 +192,9 @@ function assertNoSymlinkInExistingPath(targetPath, label = "imaging bridge path"
 	}
 	try {
 		const targetStat = fs.lstatSync(resolved);
-		if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
-			throw new Error(`Refusing to overwrite symlink or non-regular ${label}: ${resolved}`);
+		const validKind = allowDirectory ? targetStat.isDirectory() : targetStat.isFile();
+		if (targetStat.isSymbolicLink() || !validKind) {
+			throw new Error(`Refusing to use symlink or non-${allowDirectory ? "directory" : "regular"} ${label}: ${resolved}`);
 		}
 	} catch (err) {
 		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
@@ -258,6 +260,72 @@ function validateImagingExecutablePath(rawExe, deps = {}) {
 		};
 	}
 	return { ok: true, resolvedExe };
+}
+
+function validateBridgeOutputDir(rawDir, deps = {}) {
+	if (!rawDir || typeof rawDir !== "string" || !rawDir.trim()) {
+		return { ok: false, code: "OUTPUT_DIR_REQUIRED", error: "Не указан каталог вывода для обмена снимками." };
+	}
+	const trimmed = rawDir.trim();
+	if (hasUncOrTraversalPath(trimmed)) {
+		return {
+			ok: false,
+			code: "UNSAFE_OUTPUT_DIR",
+			error: "Каталог вывода должен быть локальным путём без сетевых шар (UNC) и '..'.",
+		};
+	}
+	const resolvedDir = path.resolve(trimmed);
+	const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
+	if (isProtectedDesktopDataPath(resolvedDir, protectedDirs)) {
+		return {
+			ok: false,
+			code: "PROTECTED_OUTPUT_DIR",
+			error: "Запись файлов обмена снимками в защищённые каталоги приложения запрещена.",
+		};
+	}
+	const normalizedLower = resolvedDir.toLowerCase().replace(/\\/g, "/");
+	const forbiddenSystemPrefixes = [
+		"c:/windows",
+		"c:/program files",
+		"c:/program files (x86)",
+		"/etc",
+		"/usr/bin",
+		"/usr/sbin",
+		"/bin",
+		"/sbin",
+		"/system",
+	];
+	if (forbiddenSystemPrefixes.some((p) => normalizedLower === p || normalizedLower.startsWith(`${p}/`))) {
+		return {
+			ok: false,
+			code: "PROTECTED_OUTPUT_DIR",
+			error: "Запись файлов обмена снимками в системный каталог ОС запрещена.",
+		};
+	}
+	try {
+		assertNoSymlinkInExistingPath(resolvedDir, "imaging bridge outputDir", { allowDirectory: true });
+	} catch (err) {
+		return {
+			ok: false,
+			code: "UNSAFE_OUTPUT_DIR",
+			error: err instanceof Error ? err.message : String(err),
+		};
+	}
+	return { ok: true, resolvedDir };
+}
+
+function isSafeExtraCliArg(arg) {
+	if (typeof arg !== "string") return false;
+	const trimmed = arg.trim();
+	if (!trimmed || /[\0\r\n;&|`$<>]/.test(trimmed)) return false;
+	if (/^(?:file|http|https|ftp|javascript|data|smb|unc):/i.test(trimmed)) return false;
+	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) return false;
+	const segments = trimmed.split(/[\\/]+/);
+	if (segments.includes("..")) return false;
+	// Reject CLI flags/switches (e.g., --config=..., -c, -e, /c, /ini:...) while allowing POSIX absolute paths (/tmp/.../file).
+	if (trimmed.startsWith("-")) return false;
+	if (/^\/[a-zA-Z]{1,16}(?:[:=].*)?$/.test(trimmed)) return false;
+	return true;
 }
 
 function writeBridgeTextFile(filePath, content, encoding = "cp1251") {
@@ -479,7 +547,14 @@ const VENDOR_CLI_TEMPLATES = {
 };
 
 function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiledbPath, encoding = "cp1251" } = {}, deps = {}) {
-	const outDir = targetDir || path.join(os.tmpdir(), "dente_slida_bridge");
+	let outDir = path.join(os.tmpdir(), "dente_slida_bridge");
+	if (targetDir) {
+		const dirVerdict = validateBridgeOutputDir(targetDir, deps);
+		if (!dirVerdict.ok) {
+			return { success: false, code: dirVerdict.code, error: dirVerdict.error, vendor: vendor || "sirona" };
+		}
+		outDir = dirVerdict.resolvedDir;
+	}
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
 	}
@@ -762,7 +837,14 @@ function parseVddsMediaResponse(content) {
 }
 
 function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath, executePatdat = false, encoding = "cp1251" } = {}, deps = {}) {
-	const outDir = targetDir || path.join(os.tmpdir(), "dente_vdds_bridge");
+	let outDir = path.join(os.tmpdir(), "dente_vdds_bridge");
+	if (targetDir) {
+		const dirVerdict = validateBridgeOutputDir(targetDir, deps);
+		if (!dirVerdict.ok) {
+			return { success: false, code: dirVerdict.code, error: dirVerdict.error, systemName: systemName || "DENTE", patdatLaunched: false };
+		}
+		outDir = dirVerdict.resolvedDir;
+	}
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
 	}
@@ -1011,8 +1093,8 @@ function buildCliArgsFromTemplate(template, patient, options = {}) {
 	const parsedArgs = splitCliArguments(substituted);
 	if (Array.isArray(options.extraArgs) && options.extraArgs.length > 0) {
 		for (const extra of options.extraArgs) {
-			if (typeof extra === "string" && extra.length > 0 && !/[\r\n\0]/.test(extra)) {
-				parsedArgs.push(extra);
+			if (isSafeExtraCliArg(extra)) {
+				parsedArgs.push(extra.trim());
 			}
 		}
 	}
@@ -1070,14 +1152,37 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 		};
 	}
 
+	if (Array.isArray(extraArgs) && extraArgs.length > 0) {
+		const unsafeArg = extraArgs.find((arg) => !isSafeExtraCliArg(arg));
+		if (unsafeArg !== undefined) {
+			return {
+				success: false,
+				code: "UNSAFE_EXTRA_ARG",
+				error: "Дополнительные параметры запуска содержат запрещённые флаги конфигурации или небезопасные символы.",
+				vendor: activeVendor,
+			};
+		}
+	}
+
 	const defaultVatechDir =
 		activeVendor === "vatech"
 			? path.dirname(resolvedExe)
 			: null;
-	const bridgeWorkDir =
-		outputDir ||
+	let bridgeWorkDir =
 		defaultVatechDir ||
 		path.join(os.tmpdir(), `dente_${activeVendor}_bridge`);
+	if (outputDir) {
+		const dirVerdict = validateBridgeOutputDir(outputDir, deps);
+		if (!dirVerdict.ok) {
+			return {
+				success: false,
+				code: dirVerdict.code,
+				error: dirVerdict.error,
+				vendor: activeVendor,
+			};
+		}
+		bridgeWorkDir = dirVerdict.resolvedDir;
+	}
 	let linkageXmlPath;
 	let importIniPath;
 	let carestreamPatientDir;
@@ -1195,6 +1300,8 @@ module.exports = {
 	sanitizeCliPatientValue,
 	escapeXmlAttr,
 	validateImagingExecutablePath,
+	validateBridgeOutputDir,
+	isSafeExtraCliArg,
 	generateVddsPatIniContent,
 	parseVddsMmiIni,
 	readVddsMmiIni,

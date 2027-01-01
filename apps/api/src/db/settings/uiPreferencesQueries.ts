@@ -1,5 +1,6 @@
 import { type UiPreferences, uiPreferencesSchema } from "@dental/shared";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
@@ -8,7 +9,10 @@ import {
 	useInMemory,
 } from "./types.js";
 
-const memoryUiPreferences = new Map<string, UiPreferences>();
+const UI_PREFERENCES_MEMORY_MAX_ENTRIES = 500;
+const memoryUiPreferences = new BoundedTtlMap<string, UiPreferences>({
+	maxEntries: UI_PREFERENCES_MEMORY_MAX_ENTRIES,
+});
 const UI_PREFERENCES_SAVE_ATTEMPTS = 5;
 
 function memoryKey(organizationId: string, userId?: string | null): string {

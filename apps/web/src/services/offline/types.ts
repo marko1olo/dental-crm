@@ -19,6 +19,7 @@ import type {
 } from "@dental/shared/sync/types";
 
 export type MutationEntityType =
+	| "RECORD_DIARY_DRAFT"
 	| "DIARY_043_DRAFT"
 	| "ODONTOGRAM_STATUS"
 	| "PRESCRIPTION_107_DRAFT"

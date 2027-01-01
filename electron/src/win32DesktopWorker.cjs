@@ -375,6 +375,7 @@ class Win32DesktopWorker extends EventEmitter {
 		this.pending = new Map();
 		this.seq = 0;
 		this.restartTimestamps = [];
+		this.restartingPromise = null;
 		this.disposed = false;
 	}
 
@@ -494,6 +495,9 @@ class Win32DesktopWorker extends EventEmitter {
 	}
 
 	async call(op, params = {}, options = {}) {
+		if (this.restartingPromise) {
+			await this.restartingPromise;
+		}
 		const started = this.ensureStarted();
 		if (!started.ok) return started;
 		if (!this.child || !this.child.stdin) {
@@ -540,7 +544,8 @@ class Win32DesktopWorker extends EventEmitter {
 			});
 		}
 
-		if (hungChild) {
+		const waitForHungExit = async () => {
+			if (!hungChild) return;
 			try {
 				if (typeof hungChild.kill === "function") {
 					hungChild.kill();
@@ -551,17 +556,20 @@ class Win32DesktopWorker extends EventEmitter {
 				});
 			}
 			if (this.jobGuard && typeof this.jobGuard.terminateProcessTree === "function") {
-				void this.jobGuard.terminateProcessTree(hungChild, { gracefulTimeoutMs: 250 }).catch((termErr) => {
-					logger.debug("terminateProcessTree after STA timeout finished with warning", {
+				try {
+					await this.jobGuard.terminateProcessTree(hungChild, { gracefulTimeoutMs: 250 });
+				} catch (termErr) {
+					logger.warn("terminateProcessTree after STA timeout failed", {
 						error: termErr instanceof Error ? termErr.message : String(termErr),
 					});
-				});
+				}
 			}
-		}
+		};
 
-		if (!this.disposed) {
-			this.ensureStarted();
-		}
+		this.restartingPromise = waitForHungExit().finally(() => {
+			this.restartingPromise = null;
+		});
+		return this.restartingPromise;
 	}
 
 	cleanupStreams() {

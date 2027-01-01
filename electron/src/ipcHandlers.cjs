@@ -62,6 +62,7 @@ const {
 	getLoopbackBaseUrl,
 	getStartupProgress,
 	getTrustedLanCaPem,
+	resolveDesktopAppVersion,
 	setActiveApiBaseUrl,
 	setTrustedLanCaPem,
 	switchLocalDatabaseMode,
@@ -77,7 +78,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
-const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
+const { isPathAllowed, isProtectedDesktopDataPath } = require("./pathGuard.cjs");
 const {
 	getLastUpdateRecoveryReport,
 	readUpdatePrefs,
@@ -116,6 +117,7 @@ const {
 } = require("./aiSecretsAndConnectivityBridge.cjs");
 const {
 	getLocalPhysicalLanAddresses,
+	isAllowedKktHost,
 	probeClinicDiscoveryEndpoint,
 	probeLanServersViaUdp,
 	rediscoverRelocatedClinicServer,
@@ -186,6 +188,25 @@ function registerIpcHandlers({
 				channel,
 			}),
 	});
+	const resolveProtectedDesktopDirs = (userDataDir) =>
+		userDataDir
+			? [
+					path.join(path.resolve(userDataDir), "pgdata"),
+					path.join(path.resolve(userDataDir), "backups"),
+					path.join(path.resolve(userDataDir), "vault"),
+					path.join(path.resolve(userDataDir), "lan-tls"),
+					path.join(path.resolve(userDataDir), "win32-worker"),
+				]
+			: [];
+	const assertAllowedKktHostIfProvided = (rawHost) => {
+		if (rawHost !== undefined && rawHost !== null && String(rawHost).trim() !== "") {
+			if (!isAllowedKktHost(String(rawHost))) {
+				const err = new Error("Адрес ККТ или принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники.");
+				err.code = "KKT_HOST_FORBIDDEN";
+				throw err;
+			}
+		}
+	};
 	const requireUserDataDir = () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 		if (!userDataDir || typeof userDataDir !== "string" || !userDataDir.trim()) {
@@ -277,15 +298,24 @@ function registerIpcHandlers({
 	validatedHandle(
 		"dente:launch-slida-export",
 		ipcSchemas["dente:launch-slida-export"],
-		async (params) => launchSlidaExport(params || {}));
+		async (params) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			return launchSlidaExport(params || {}, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
+		});
 	validatedHandle(
 		"dente:launch-vdds-export",
 		ipcSchemas["dente:launch-vdds-export"],
-		async (params) => launchVddsExport(params || {}));
+		async (params) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			return launchVddsExport(params || {}, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
+		});
 	validatedHandle(
 		"dente:launch-cli-bridge",
 		ipcSchemas["dente:launch-cli-bridge"],
-		async (params) => await launchCliBridge(params || {}));
+		async (params) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			return await launchCliBridge(params || {}, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
+		});
 	validatedHandle(
 		"dente:parse-slida-response",
 		ipcSchemas["dente:parse-slida-response"],
@@ -320,23 +350,38 @@ function registerIpcHandlers({
 	validatedHandle(
 		"dente:print-escpos-receipt",
 		ipcSchemas["dente:print-escpos-receipt"],
-		async (params) => await printEscPosReceipt(params));
+		async (params) => {
+			assertAllowedKktHostIfProvided(params?.host);
+			return await printEscPosReceipt(params);
+		});
 	validatedHandle(
 		"dente:print-fiscal-receipt-tcp",
 		ipcSchemas["dente:print-fiscal-receipt-tcp"],
-		async (params) => await printFiscalReceiptTcpSocket(params));
+		async (params) => {
+			assertAllowedKktHostIfProvided(params?.host);
+			return await printFiscalReceiptTcpSocket(params);
+		});
 	validatedHandle(
 		"dente:check-kkt-status-tcp",
 		ipcSchemas["dente:check-kkt-status-tcp"],
-		async (params) => await checkKktStatusTcpSocket(params));
+		async (params) => {
+			assertAllowedKktHostIfProvided(params?.host);
+			return await checkKktStatusTcpSocket(params);
+		});
 	validatedHandle(
 		"dente:print-atol10-fiscal-receipt",
 		ipcSchemas["dente:print-atol10-fiscal-receipt"],
-		async (params) => await printAtol10FiscalReceipt(params));
+		async (params) => {
+			assertAllowedKktHostIfProvided(params?.host);
+			return await printAtol10FiscalReceipt(params);
+		});
 	validatedHandle(
 		"dente:print-shtrih-fiscal-receipt",
 		ipcSchemas["dente:print-shtrih-fiscal-receipt"],
-		async (params) => await printShtrihMFiscalReceipt(params));
+		async (params) => {
+			assertAllowedKktHostIfProvided(params?.host);
+			return await printShtrihMFiscalReceipt(params);
+		});
 	validatedHandle(
 		"dente:print-document-silent",
 		ipcSchemas["dente:print-document-silent"],
@@ -568,19 +613,36 @@ function registerIpcHandlers({
 		"dente:run-vault-backup",
 		ipcSchemas["dente:run-vault-backup"],
 		async (options) => {
-		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
-		return await runVaultBackupCycle({ ...(options || {}), userDataDir });
-	});
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const safeOptions = {
+				...(options?.apiBaseUrl ? { apiBaseUrl: options.apiBaseUrl } : {}),
+				...(options?.authToken ? { authToken: options.authToken } : {}),
+				userDataDir,
+			};
+			return await runVaultBackupCycle(safeOptions);
+		});
 	validatedHandle(
 		"dente:list-vault-backups",
 		ipcSchemas["dente:list-vault-backups"],
 		async (options) => {
 			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 			const requestedVaultDir = options?.vaultDir;
-			if (requestedVaultDir && isProtectedDesktopDataPath(requestedVaultDir, userDataDir ? [path.join(path.resolve(userDataDir), "pgdata")] : [])) {
-				throw new Error("ACCESS_DENIED_PGDATA");
+			if (requestedVaultDir) {
+				if (!userDataDir || typeof userDataDir !== "string" || !userDataDir.trim()) {
+					const err = new Error("Доступ к каталогу резервных копий вне папки приложения запрещён.");
+					err.code = "ACCESS_DENIED_VAULT_DIR";
+					throw err;
+				}
+				const allowedBackupsRoot = path.join(path.resolve(userDataDir), "backups");
+				const verdict = isPathAllowed(requestedVaultDir, [allowedBackupsRoot]);
+				if (!verdict.allowed) {
+					const err = new Error("Доступ разрешён только к каталогу резервных копий приложения (backups).");
+					err.code = "ACCESS_DENIED_VAULT_DIR";
+					throw err;
+				}
+				return await listVaultBackups({ vaultDir: verdict.resolvedPath, userDataDir });
 			}
-			return await listVaultBackups({ ...(options || {}), userDataDir });
+			return await listVaultBackups({ userDataDir });
 		});
 
 	validatedHandle(
@@ -706,8 +768,10 @@ function registerIpcHandlers({
 		"dente:migration-extract-to-local-ndjson",
 		ipcSchemas["dente:migration-extract-to-local-ndjson"],
 		async (params) => {
-		return await extractToLocalNdjson(params || {});
-	});
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const protectedDirs = resolveProtectedDesktopDirs(userDataDir);
+			return await extractToLocalNdjson(params || {}, { protectedDirs });
+		});
 	validatedHandle(
 		"dente:migration-scan-imaging-root",
 		ipcSchemas["dente:migration-scan-imaging-root"],
@@ -757,12 +821,19 @@ function registerIpcHandlers({
 					if (tlsMat?.caCertPem) {
 						setTrustedLanCaPem(tlsMat.caCertPem);
 					}
+					setActiveApiBaseUrl(`https://127.0.0.1:${httpsPort}`);
 				} catch (tlsErr) {
+					const tlsErrorMessage = tlsErr instanceof Error ? tlsErr.message : String(tlsErr);
 					logger.warn("Proactive LAN TLS bootstrap on server_host switch failed", {
-						error: tlsErr instanceof Error ? tlsErr.message : String(tlsErr),
+						error: tlsErrorMessage,
 					});
+					return {
+						ok: false,
+						code: "LAN_TLS_BOOTSTRAP_FAILED",
+						error: `Не удалось подготовить локальный TLS-сертификат для работы по сети клиники: ${tlsErrorMessage}`,
+						config: saved.config,
+					};
 				}
-				setActiveApiBaseUrl(`https://127.0.0.1:${httpsPort}`);
 			} else if (role === "solo_local" || role === "branch_cache") {
 				const apiPort = Number(process.env.API_PORT || 4100);
 				setActiveApiBaseUrl(`http://127.0.0.1:${apiPort}`);
@@ -820,6 +891,7 @@ function registerIpcHandlers({
 		const context = params?.context || {};
 		const deps = {};
 		if (context.kktHost && context.kktPort) {
+			assertAllowedKktHostIfProvided(context.kktHost);
 			deps.probeKktPortFn = async () => {
 				const res = await checkKktStatusTcpSocket({
 					host: String(context.kktHost),
@@ -933,7 +1005,7 @@ function registerIpcHandlers({
 		async () => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		const statePath = path.join(userDataDir, BOOT_SLOT_STATE_FILENAME);
-		return initOrReadBootSlotState(statePath, "1.0.0");
+		return initOrReadBootSlotState(statePath, resolveDesktopAppVersion());
 	});
 	validatedHandle(
 		"dente:evaluate-upgrade-safety-gate",
@@ -941,7 +1013,7 @@ function registerIpcHandlers({
 		async (params) => {
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
 		const statePath = path.join(userDataDir, BOOT_SLOT_STATE_FILENAME);
-		const bootState = initOrReadBootSlotState(statePath, "1.0.0");
+		const bootState = initOrReadBootSlotState(statePath, resolveDesktopAppVersion());
 		const diskGuard = await checkDiskFreeSpaceGuard({
 			targetDir: params?.targetDir || userDataDir,
 			pgdataSizeBytes: Number(params?.pgdataSizeBytes || 0),

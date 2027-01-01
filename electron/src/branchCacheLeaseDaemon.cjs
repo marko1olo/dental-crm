@@ -332,6 +332,7 @@ function createBranchCacheLeaseDaemon(options = {}) {
 			running: Boolean(timer),
 			leaseId: lease?.leaseId || null,
 			leaseEpoch: lease?.leaseEpoch ?? 0,
+			organizationId: lease?.organizationId || null,
 			clinicId: lease?.clinicId || null,
 			deviceId: lease?.deviceId || null,
 			legalInn: lease?.legalInn || null,

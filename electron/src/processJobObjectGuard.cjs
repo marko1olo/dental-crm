@@ -14,7 +14,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
-const { execFile, spawn } = require("node:child_process");
+const { execFile, execFileSync, spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
@@ -145,12 +145,89 @@ function defaultExecFileNoShell(cmd, args, opts = {}) {
 	});
 }
 
+function defaultInspectLiveProcess(pid, platform = process.platform) {
+	if (!Number.isInteger(pid) || pid <= 0) return null;
+	try {
+		if (platform === "win32") {
+			const ps = `$p = Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}' -ErrorAction SilentlyContinue; if ($p) { @{ name = [string]$p.Name; startTimeMs = if ($p.CreationDate) { ([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds() } else { $null } } | ConvertTo-Json -Compress }`;
+			const stdout = execFileSync(
+				"powershell.exe",
+				["-NoProfile", "-NonInteractive", "-Command", ps],
+				{ encoding: "utf8", timeout: 2500, windowsHide: true, maxBuffer: 64 * 1024 },
+			);
+			const raw = String(stdout || "").replace(/^\uFEFF+/, "").trim();
+			if (!raw) return null;
+			const parsed = JSON.parse(raw);
+			const name = typeof parsed?.name === "string" ? path.basename(parsed.name).toLowerCase() : "";
+			const startTimeMs = Number.isFinite(parsed?.startTimeMs) ? Number(parsed.startTimeMs) : null;
+			return { pid, name, startTimeMs };
+		}
+		const stdout = execFileSync(
+			"ps",
+			["-p", String(pid), "-o", "lstart=,comm="],
+			{ encoding: "utf8", timeout: 2500, maxBuffer: 64 * 1024 },
+		);
+		const line = String(stdout || "").trim();
+		if (!line) return null;
+		// Typical POSIX format: "Mon Jan  1 12:34:56 2027 /usr/bin/node" (5 date fields + command)
+		const match = line.match(/^(\S+\s+\S+\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+)$/);
+		if (!match) return null;
+		const parsedStart = Date.parse(match[1]);
+		const name = path.basename(match[2].trim()).toLowerCase();
+		return {
+			pid,
+			name,
+			startTimeMs: Number.isFinite(parsedStart) ? parsedStart : null,
+		};
+	} catch (err) {
+		logger.debug("Live OS PID identity inspection unavailable (fail-closed)", {
+			pid,
+			platform,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+}
+
+function normalizeComparableCommandName(rawName) {
+	return path.basename(String(rawName || "").trim()).toLowerCase().replace(/\.exe$/i, "");
+}
+
+function doesLiveProcessMatchMetadata(liveInfo, { expectedStartMs, expectedCommand, maxStartSkewMs = 15_000 }) {
+	if (!liveInfo || typeof liveInfo !== "object") return { match: false, reason: "live_process_info_unavailable" };
+	const hasStart = expectedStartMs !== null && Number.isFinite(expectedStartMs);
+	const hasCommand = typeof expectedCommand === "string" && expectedCommand.trim().length > 0;
+	if (!hasStart && !hasCommand) {
+		return { match: false, reason: "missing_expected_metadata" };
+	}
+	if (hasCommand) {
+		const expectedNorm = normalizeComparableCommandName(expectedCommand);
+		const actualNorm = normalizeComparableCommandName(liveInfo.name);
+		if (!expectedNorm || !actualNorm || expectedNorm !== actualNorm) {
+			return { match: false, reason: `command_mismatch:${actualNorm || "unknown"}!=${expectedNorm}` };
+		}
+	}
+	if (hasStart) {
+		const actualStartMs = Number.isFinite(liveInfo.startTimeMs) ? Number(liveInfo.startTimeMs) : null;
+		if (actualStartMs === null) {
+			return { match: false, reason: "actual_start_time_unavailable" };
+		}
+		if (Math.abs(actualStartMs - expectedStartMs) > maxStartSkewMs) {
+			return { match: false, reason: `start_time_mismatch_skew_${Math.abs(actualStartMs - expectedStartMs)}ms` };
+		}
+	}
+	return { match: true, reason: "verified" };
+}
+
 class ProcessJobObjectGuard {
 	constructor(options = {}) {
 		this.platform = options.platform || process.platform;
 		this.hasCustomSpawnFn = typeof options.spawnFn === "function";
 		this.spawnFn = this.hasCustomSpawnFn ? options.spawnFn : spawn;
 		this.execFileFn = typeof options.execFileFn === "function" ? options.execFileFn : defaultExecFileNoShell;
+		this.inspectProcessFn = typeof options.inspectProcessFn === "function"
+			? options.inspectProcessFn
+			: (pid) => defaultInspectLiveProcess(pid, this.platform);
 		this.pidDir = options.pidDir || null;
 		this.enableWin32JobObject =
 			options.enableWin32JobObject !== undefined
@@ -461,15 +538,29 @@ class ProcessJobObjectGuard {
 					if (!hasIdentityHint) {
 						logger.warn("Skipped orphan reap for legacy .pid without startTime/command metadata", { fullPath, pid });
 					} else {
-						try {
-							process.kill(pid, "SIGTERM");
-							reapedPids.push(pid);
-							reaped = true;
-						} catch (killErr) {
-							logger.debug("Could not signal stale orphan PID", {
+						// Only hit OS process inspection when reapOrphans is requested AND a live PID file with metadata exists.
+						const liveInfo = this.inspectProcessFn(pid);
+						const verdict = doesLiveProcessMatchMetadata(liveInfo, {
+							expectedStartMs,
+							expectedCommand,
+						});
+						if (!verdict.match) {
+							logger.warn("Blocked orphan reap due to PID identity mismatch (possible PID reuse)", {
+								fullPath,
 								pid,
-								error: killErr instanceof Error ? killErr.message : String(killErr),
+								reason: verdict.reason,
 							});
+						} else {
+							try {
+								process.kill(pid, "SIGTERM");
+								reapedPids.push(pid);
+								reaped = true;
+							} catch (killErr) {
+								logger.debug("Could not signal stale orphan PID", {
+									pid,
+									error: killErr instanceof Error ? killErr.message : String(killErr),
+								});
+							}
 						}
 					}
 				}
@@ -583,6 +674,8 @@ const sharedProcessJobGuard = new ProcessJobObjectGuard();
 module.exports = {
 	JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 	ProcessJobObjectGuard,
+	defaultInspectLiveProcess,
+	doesLiveProcessMatchMetadata,
 	isProcessAlive,
 	sharedProcessJobGuard,
 };

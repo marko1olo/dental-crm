@@ -181,7 +181,7 @@ export async function captureAndAttachPatientPhoto(params: {
 			const { saveOfflineDraft } = await import("../../services/offline/index.js");
 			await saveOfflineDraft(
 				`photo_attachment_${params.patientId}_${Date.now()}`,
-				"DIARY_043_DRAFT",
+				"RECORD_DIARY_DRAFT",
 				params.patientId,
 				{
 					patientId: params.patientId,

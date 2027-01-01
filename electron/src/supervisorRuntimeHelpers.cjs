@@ -428,12 +428,39 @@ async function collectLocalServerStatus(options = {}, ctx) {
 	};
 }
 
+function resolveDesktopAppVersion(appRef) {
+	try {
+		if (appRef && typeof appRef.getVersion === "function") {
+			const ver = appRef.getVersion();
+			if (typeof ver === "string" && ver.trim().length > 0) {
+				return ver.trim();
+			}
+		}
+	} catch (err) {
+		logger.debug("app.getVersion unavailable, falling back to package.json", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	try {
+		const pkg = require("../package.json");
+		if (pkg && typeof pkg.version === "string" && pkg.version.trim().length > 0) {
+			return pkg.version.trim();
+		}
+	} catch (err) {
+		logger.warn("Failed to read desktop package.json version", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	return "unknown";
+}
+
 module.exports = {
 	VALID_LOCAL_DB_MODES,
 	DEFAULT_LOCAL_LOOPBACK_API_PORT,
 	DEFAULT_LAN_HTTPS_PORT,
 	EMBEDDED_DB_NODE_ROLES,
 	THIN_CLIENT_NODE_ROLES,
+	resolveDesktopAppVersion,
 	resolveDefaultWebDistDir,
 	resolveDefaultApiEntryPath,
 	resolveDefaultMigrationsDir,

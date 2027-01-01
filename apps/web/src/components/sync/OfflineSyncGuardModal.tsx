@@ -225,6 +225,7 @@ function readStringValue(
 function mapEntityTypeToConflictDomain(entityType: string): ConflictDomainKind {
 	switch (entityType) {
 		case "visit_diary":
+		case "RECORD_DIARY_DRAFT":
 		case "DIARY_043_DRAFT":
 			return "visit_diary";
 		case "appointment":

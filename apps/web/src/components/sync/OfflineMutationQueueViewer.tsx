@@ -132,6 +132,7 @@ function formatEntityTypeRu(type: string): string {
 		case "ODONTOGRAM_STATUS":
 			return "Зубная формула";
 		case "visit_diary":
+		case "RECORD_DIARY_DRAFT":
 		case "DIARY_043_DRAFT":
 			return "Дневник приёма";
 		case "visit":

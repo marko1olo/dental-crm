@@ -284,6 +284,15 @@ export interface DesktopWindowState {
 	isMaximized?: boolean | undefined;
 }
 
+export interface DesktopStartupProgress {
+	readonly stage: string;
+	readonly progress: number;
+	readonly message: string;
+	readonly slowFirstLaunchNotice?: string | null | undefined;
+	readonly elapsedMs?: number | undefined;
+	readonly updatedAt?: string | null | undefined;
+}
+
 export interface DesktopUpdateInfo {
 	updateAvailable: boolean;
 	currentVersion: string;
@@ -938,8 +947,8 @@ export interface DesktopNativeApi {
 	detectInstalledCtViewers?: () => Promise<InstalledCtViewerInfo[]>;
 	launchExternalCtViewer?: (params: LaunchCtViewerParams) => Promise<LaunchCtViewerResult>;
 	getLoopbackUrl?: () => Promise<{ loopbackUrl: string | null }>;
-	getStartupProgress?: () => Promise<{ stage: string; progressPercent: number; messageRu: string }>;
-	onStartupProgress?: (callback: (payload: { stage: string; progressPercent: number; messageRu: string }) => void) => () => void;
+	getStartupProgress?: () => Promise<DesktopStartupProgress>;
+	onStartupProgress?: (callback: (payload: DesktopStartupProgress) => void) => () => void;
 	getVaultStatus?: () => Promise<Record<string, unknown>>;
 	exportRecoveryKey?: (options?: { forceReexport?: boolean }) => Promise<Record<string, unknown>>;
 	restoreRecoveryKey?: (recoveryInput: string | Record<string, unknown>) => Promise<{ ok: boolean; vaultId?: string; error?: string }>;

@@ -7,6 +7,7 @@
  */
 const { z } = require("zod");
 const {
+	isAllowedKktHost,
 	isCredentialFreeHttpUrl,
 	isHttpsOrLoopbackPrivateUrl,
 	isHttpsOrStrictLoopbackUrl,
@@ -32,6 +33,15 @@ const looseObject = z.object({}).passthrough();
 
 const stringy = z.string().max(4096);
 const idString = z.string().min(1).max(512);
+
+/** KKT / LAN thermal printer host: strictly loopback or RFC1918 private clinic address. */
+const allowedKktHost = z
+	.string()
+	.max(253)
+	.refine(
+		(v) => isAllowedKktHost(v),
+		"host must be a loopback or private clinic LAN address",
+	);
 
 /** Local file path: no shell metacharacters, no URI encoding tricks. */
 const safePath = z
@@ -202,7 +212,7 @@ const ipcSchemas = {
 		.optional(),
 	"dente:print-escpos-receipt": z
 		.object({
-			host: z.string().max(253).optional(),
+			host: allowedKktHost.optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			printerName: z.string().max(256).optional(),
 			rawEscPosBase64: z.string().max(8_000_000).optional(),
@@ -216,7 +226,7 @@ const ipcSchemas = {
 		.optional(),
 	"dente:print-fiscal-receipt-tcp": z
 		.object({
-			host: z.string().max(253).optional(),
+			host: allowedKktHost.optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			protocol: z.enum(["atol", "shtrih"]).optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
@@ -225,7 +235,7 @@ const ipcSchemas = {
 		.optional(),
 	"dente:check-kkt-status-tcp": z
 		.object({
-			host: z.string().max(253).optional(),
+			host: allowedKktHost.optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			protocol: z.enum(["atol", "shtrih"]).optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
@@ -233,7 +243,7 @@ const ipcSchemas = {
 		.optional(),
 	"dente:print-atol10-fiscal-receipt": z
 		.object({
-			host: z.string().max(253).optional(),
+			host: allowedKktHost.optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			payloadJson: z.union([z.string().max(2_000_000), looseObject]).optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
@@ -241,7 +251,7 @@ const ipcSchemas = {
 		.optional(),
 	"dente:print-shtrih-fiscal-receipt": z
 		.object({
-			host: z.string().max(253).optional(),
+			host: allowedKktHost.optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			payloadJson: z.union([z.string().max(2_000_000), looseObject]).optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
@@ -345,10 +355,9 @@ const ipcSchemas = {
 		.object({
 			apiBaseUrl: loopbackOrPrivateUrl.optional(),
 			authToken: z.string().max(4096).optional(),
-			vaultSecrets: looseObject.optional(),
 		})
 		.optional(),
-	"dente:list-vault-backups": z.object({ vaultDir: safePath.optional() }).passthrough().optional(),
+	"dente:list-vault-backups": z.object({ vaultDir: safePath.optional() }).strict().optional(),
 	"dente:check-for-updates": z.undefined(),
 	"dente:install-update": z.undefined(),
 	"dente:get-update-prefs": z.undefined(),
@@ -537,7 +546,7 @@ const ipcSchemas = {
 			actions: z.array(z.string().max(128)).max(64).optional(),
 			context: z
 				.object({
-					kktHost: z.string().max(253).optional(),
+					kktHost: allowedKktHost.optional(),
 					kktPort: z.number().int().min(1).max(65535).optional(),
 					kktProtocol: z.enum(["atol", "shtrih"]).optional(),
 				})
