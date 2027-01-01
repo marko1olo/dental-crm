@@ -1,4 +1,5 @@
 # Doctor Payout & Earnings Wallet Specification (Mandates 8b, 8e, 8n)
+> ℹ️ **Обновление `2027-01-01` (`B471` `d01e6fb2a8`, `7/7 mut`, `11/11 PG18`):** `doctorMyEarningsHandler.ts` сериализует `paidAmountKop`/`unpaidAmountKop`/`unpaidOrdersCount`; `DoctorPieceRateWalletView` (`pieceRateWallet/{WalletKpiLedger,WalletAdjustmentsSection,ReconciliationModal}`, `@layer` CSS) выводит `stornoItems`, `refundDeductions`, `ndflBreakdownByRateKop`, `chairRentalKop`, `netPayoutToDoctorKop` через `<DenteMoney>` и серверный НДФЛ YTD. Хвост: `packages/shared/src/finance/payrollModules/doctorRefundProcessor.ts:63-64` (`toLocaleString("ru-RU") ₽` в `labelRu`).
 > ℹ️ **Актуализация путей (2026-12-16):** Часть тестов и модулей ниже переименована или удалена. Сейчас: UI — `apps/web/src/components/payroll/` (`DoctorPayrollStudioModal.tsx`, `exports/*`), движок и его тест — `packages/shared/src/tests/doctorPayrollEngine.test.ts`, API-тест — `apps/api/src/tests/routes/doctorPayroll.test.ts`.
 
 

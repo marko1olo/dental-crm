@@ -1,6 +1,10 @@
 # Том 08S — Универсальный Agent Harness v2: экономика токенов (DeepSeek / мульти-LLM Relay), модульный MCP, 3 среды и кросс-девайсная синхронизация
 
-> **Синхронизация `2026-12-30` (`HEAD = d134816f1d`, `DocsSync-Wave21` — `B192` + `B195` + `B177` + `B183` + `B184` + `B186` ✅):**
+> **Синхронизация `2027-01-01` (`HEAD = bb3a7fc591`, `DocsSync-Wave48` — `B467` `eed96f3d69` ✅, `B475` `bb3a7fc591` ✅ + `check-route-callers --live`):**
+> - **✅ `B475` (`bb3a7fc591`, `5/5 mut KILLED`) & `B467` (`eed96f3d69`, `5/5 mut`):** `emk.save_diary`/`save_diary` в `actionConfirmStoreSync.ts` и `crmCallDomainHandlers.ts` (`RT-R2-06`), `untrusted`/`taintedLabels` в live SSE `tool_call_finished` & `tool_end` (`agentChatRoutes.ts`), SSOT `copilotStreamProtocol` (`14` расхождений SSE). *(Хвост `B475`: нет live HTTP SSE теста на `taintedLabels`.)*
+> - **🔴 `check-route-callers.mjs --live` (`HEAD = bb3a7fc591`, `2 > 0` сверх лимита!):** `apps/web/src/services/ai/modelManifestClient.ts` — **`fetchModelAvailabilitySummary:29[only_unmounted_ui_callers]`** и **`triggerModelManifestSync:84[only_unmounted_ui_callers]`** требуют реального монтирования в `Settings → AI` (достижимого из `main.tsx`) либо 2FP-сноса.
+>
+> *Предыдущая синхронизация `2026-12-30` (`HEAD = d134816f1d`, `DocsSync-Wave21` — `B192` + `B195` + `B177` + `B183` + `B184` + `B186` ✅):**
 > - **✅ `d134816f1d` (`Batch192`, `8/8 mut`, `relay tsc OK`, `HEAD`):** динамический `resolveSlotDescriptor` в `apps/cloud-relay/src/services/manifestSigner.ts` (`RF_SAFE_SLOT_PROVIDERS` + `FOREIGN_CLOUD_MODEL_RE`), честный `AI_VOICE_PROBE_UNSUPPORTED` + фикс утечки `groq` BYOK в `networkIntegrationTesters.ts`. *В работе `B202`:* `modelManifestV2.ts:1170` (`rf_only`).
 > - **✅ `d81bec34c4` (`Batch195`, `9/9 mut`, `7/7 suites PASS`):** WebTruth Anthropic BYOK (`/v1/messages` + OpenAI-compat `/v1/chat/completions`, `include_usage`, `maskKeysInText` + `clearTimeout`). *Хвосты:* `modelAdapters.ts:855-914`, `anthropic-workspace-id` / нативный `/v1/messages` SSE.
 >

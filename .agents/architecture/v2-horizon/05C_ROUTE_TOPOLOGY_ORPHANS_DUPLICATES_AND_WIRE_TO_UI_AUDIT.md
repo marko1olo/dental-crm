@@ -1,6 +1,16 @@
 # 🕸️ Том 05C — Топология Маршрутов, Живой `--live` Аудит Fastify, Сироты (`665 → 0`), Динамические `fetch(url)` (`314 → 14`), Клиентские Дубли (`231`) и `Wire to UI` (`H-57` / `MINE-44`)
 
-> **Срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B452` `89e69ff5b0` ✅, `B453` `c84856343a` ✅, `B445` `68242e9c26` ✅ + `Audit26-RO`):**
+> **Срез `2027-01-01` (`HEAD = bb3a7fc591`, `DocsSync-Wave48` — `Audit30/31-RO` + `check-route-callers --live`):**
+> - **🔴 Живой `check-route-callers.mjs --live` на `HEAD = bb3a7fc591` (`2 > 0` сверх лимита!):**
+>   * **`apps/web/src/services/ai/modelManifestClient.ts`:** `fetchModelAvailabilitySummary:29[only_unmounted_ui_callers]`, `triggerModelManifestSync:84[only_unmounted_ui_callers]` — требуется реальное монтирование в `Settings → AI` (достижимое из `main.tsx`) либо 2FP-снос!
+>   * **`Batch470` (в работе):** 2FP-разбор **`GET /api/settings/clinic`** (остался без web-вызывающих после переключения `fetchStaffDirectoryApi` на минимальный `GET /api/auth/staff-directory`).
+> - **✅ `check-route-callers` / `Audit31-RO`:** `KNOWN_DEAD_ROUTES = 0`, `KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS = 0`, `MAX_MULTIPLE_IMPLEMENTATIONS = 222`; `0` сырых HTTP-роутов вне `routeFactories` (`3` WS upgrade); живой `allowClinicTokenWithoutStaff: true` non-test = **`19 ф. / 22 х.`** (подробнее — `SYSTEMIC_ROT_RATCHET.md`).
+> - **🔴 Критические роут/контракт находки `Audit31-RO`:**
+>   * **`ROT-GENERATED-CLIENT-STALE`:** `packages/shared/src/apiClient/generatedClient.ts:13-26,10406-10420,15628-15640` устарел после `B461` (`c6fdf55553`) — содержит удалённый `POST /api/ai/treatment-plan-validate-and-comment`, **`duplicateCount: 3`**, а `post_api_onboarding_v2_complete` помечен `"hasBody": false` / `"idempotency": null` → перегенерировать `generate:openapi` + `@dental/shared` rebuild.
+>   * **`ROT-ONBOARDING-V2-SCHEDULE-SPLIT`:** `onboardingContracts.ts:108-132` (`.strict()` без `schedule`) + `onboardingV2Routes.ts:192` (`defineStreamRoute` без `Idempotency-Key`) + `ClinicLaunchWizard.tsx:538-560` (2-й неатомарный `fetch("/api/onboarding/complete")`).
+>   * **`marketingPromoHandlers.ts:166`:** `POST`/`PATCH /api/marketing/promos*` принимают голый `clinicToken`; **`appointmentsQueryRoutes.ts:224`:** тихий `.limit(1000)` без `hasMore`; **`leadConversionRoutes.ts:28-33,85-90`:** перевести на `idempotency: "required_header"` (`Audit30-RO`).
+
+*Предыдущий срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B452` `89e69ff5b0` ✅, `B453` `c84856343a` ✅, `B445` `68242e9c26` ✅ + `Audit26-RO`):*
 > - **✅ Срез `allowClinicTokenWithoutStaff: true` (non-test `git grep`):** было `58209cc9f0` (`180 ф. / 256 х.`) → **`HEAD = c84856343a`: `101 ф. / 127 х.`** (весь `apps/api/src` non-test: `101 ф. / 127 х.`, с тестами `105 ф. / 132 х.`) → **`WT`: `20 ф. / 26 х.`** (с тестами `24 ф. / 31 х.`).
 > - **✅ Сохранены легитимные / гибридные точки:** **`B452`** (`56` ф.) сохранил парный Android `/mobile-companion/event`, АТС `/asterisk/ami-event` и вебхуки; **`B453`** (`10` ф.) сохранил `GET /api/settings/branding` (`brandingRoutes.ts:14-31`, ТВ-табло + `stampUrl`) и `GET /api/licensing/status` (`licensingRoutes.ts:35-38`), подтвердил `registrar` `settings.read`/`finance.write` (`permissionMatrix.ts:196,198`).
 > - **🔴 Открыто (`Audit26-RO`):** мега-монолит `scripts/lib/route-topology.mjs` (`5 645 L`; `collectClientUsage` `cognitive=601`, `clientUsageIn` `cognitive=390`, `collectZeroUiApiExports` `cognitive=370`); в `route-topology.mjs:4564` расширить regex на `*Client.ts`.

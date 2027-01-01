@@ -1,6 +1,16 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B446` `fff5cca1de` ✅, `B440` `2bc469605c` ✅ + `Audit26-RO`):**
+> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B479/B480/B481`):**
+> - **🔴 Открыто из `Audit30-RO` (`390×844` / `<=768px` / `88dvh`):**
+>   * **`[data-pointer="coarse"]`:** не должен раздувать ПК `>=1024px` (`touchStyles/*.css` — только `<=1023px` / `html.mobile-touch-shell`).
+>   * **`modalMobileBottomSheet.css:14-29`:** `max-height: 88vh !important` → **`88dvh`** (клавиатура Android/iOS съедает футер) и снять `!important` с `animation`.
+>   * **3 сырые модалки без Bottom Sheet и `Escape`:** `LeadConvertModal.tsx:125-156` (`88vh`), `PatientRecallsHubModal.tsx:125-134`, `TelephonyStudioModal.tsx:644-662` (`min-h-0`/`min-w-0` на `:273,319,366` ломают `44×44px`).
+>   * **`AlignerCaseTracker.tsx:392,437,448,482,496`:** `min-h-0` и `!h-7` ломают Apple HIG `>=44×44px` на `390×844`.
+>   * **`PatientCardModal` + `ResponsiveModalSurface.tsx:282-369`:** на `<768px` стек `drag handle + title + subtitle + headerActions + tabs` раздувается до **`210–250px`** (`>> 110px` лимита — скрывать `subtitle`, убирать `headerActions` в `Ещё`); автофокус `:130-154` поднимает клавиатуру при открытии.
+>   * **`GlobalToast.tsx:83-87`:** `4.75rem` → `var(--bottom-nav-height)`; `DenteDropdownMenu.tsx:239` мобильный backdrop `z-100` → `z-[var(--z-modal-popover,150)]`.
+>   * **`AppointmentCardContainer.tsx:457`:** быстрое действие скрыто под `hidden sm:flex` (проверить мобильный аналог в `ScheduleMobileTimelineRow`).
+
+*Предыдущий срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B446` `fff5cca1de` ✅, `B440` `2bc469605c` ✅ + `Audit26-RO`):*
 > - **✅ Закрыто в `Wave46`:** `B446` (`VisitEmk`/`Patients` UI-оси, 2FP `PediatricWeightQuickChips`); `B440` (UI-оси кассы и СБП-ленты).
 > - **🔴 Открыто из `Audit26-RO`:** `apps/website/src/layouts/BaseLayout.tsx:108,130` (`w-11 sm:w-10` → `40px < 44px` на `640–768px`, `!px-*` — в работе `B456`); `apps/web/index.html:103-109` (bootstrap подавления анимаций не проверяет `html.low-spec-mode`); `apps/web/index.html:2,257` (bootstrap `lang`/`dir` до гидратации); `ar-AE/clinical.ts:5-7` (Bidi `\u2066...\u2069`).
 >

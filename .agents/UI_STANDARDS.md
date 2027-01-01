@@ -1,7 +1,15 @@
 # 🎨 Web UI Standards, 3-Tier Architecture & Clinical Ergonomics
 
+> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B479/B480`):**
+> - **🔴 Критические находки `Audit30-RO` (`→ B479 / B480`, в очереди):**
+>   * **`[data-pointer="coarse"]` на ПК `>=1024px` (`ROT-DATA-POINTER-COARSE-PC`):** `environmentDetector.ts:246` + `touchStyles/{touchTargetPrimitives,touchBottomBarActions,touchChairsideGlove}.css` глобально раздувают кнопки/селекты/зубы до `44–48px !important` на тачскрин-ноутбуках и моноблоках (ограничить `@media (max-width: 1023px)` / `html.mobile-touch-shell`).
+>   * **`modalMobileBottomSheet.css:27` (`!important` ломает `.low-spec-mode`/`prefers-reduced-motion`, `88vh→88dvh`) & `overflowModalViewport.css:38` (`left` ломает RTL → `inset-inline-start`).**
+>   * **`GlobalToast.tsx:80-87,166-172`:** на ПК при `isModalOpen && !isCopilotOpen` перекрывает заголовок модалки (`md:top-2`), глобальный `MutationObserver` на всём `body` (`subtree+attributes`), `4.75rem` вместо `--bottom-nav-height`.
+>   * **`DenteButton.tsx:169` & `DenteDropdownMenu.tsx:78,239`:** принудительный `truncate` (`...`) на не-multiline кнопках; хардкод `menuWidth = 248` и `z-100` backdrop (перекрывается `z-[110..115]`); `uiPrimitives.css:10-20` (дубль z-index + лишний слой `theme` вне `styles/index.css:12`).
+>   * **3 сырые модалки мимо `ResponsiveModalSurface` (`ROT-RAW-MODALS-3`):** `LeadConvertModal.tsx:125-156`, `PatientRecallsHubModal.tsx:125-134`, `TelephonyStudioModal.tsx:644-662` (нет `Escape`/focus-trap/`useRootInertLock`/`88dvh`, не распознаются `GlobalToast`).
+> - **✅ `[ПРОВЕРЕНО: ЧИСТО]` (`Audit30-RO`):** `styles/index.css:12-64` (`0` неслойных утилит), `0` активных `@media (pointer: coarse)`, `0` прод `z-[500+]`, `0` `max-h-[90..100dvh]` вне `size="full"`, `useRootInertLock.ts:1-70`.
 
-> **Срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `Audit26-RO` `.low-spec-mode` / `ROT-SHOWCASE-DRIFT` / `dente-editorial-copy`):**
+*Предыдущий срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `Audit26-RO` `.low-spec-mode` / `ROT-SHOWCASE-DRIFT` / `dente-editorial-copy`):*
 > - **🔴 Пробои `.low-spec-mode` (`Audit26-RO`):** `hardwareSvgFilterSuppression.css:34-74` пропускает `<feConvolveMatrix>` и inline `style="filter: url(...)"` (`DirectRvgCaptureModal.tsx:69-74`, `HotFolderImageCanvas.tsx:196-205,227`); `Raster3dToothLayer.tsx:379` (`mixBlendMode: "screen"`) и `Tooth46AdvancedPathologyOverlay.tsx:39,45` (`multiply`) не проверяют `lowSpec`; `apps/web/index.html:103-109` проверяет `data-low-spec`/`data-perf`, но не `html.low-spec-mode`. **`[ПРОВЕРЕНО: ЧИСТО]`:** `hardwareBlurSuppression.css:6-68` глобально гасит `backdrop-filter`.
 > - **🔴 Анти-фантом и Dark Mode:** `LabPhotoExportDrawer.tsx:33,87,118` — предзаполненный комментарий «Фронтальная реставрация...» + light fallback `#f8fafc/#e2e8f0`.
 > - **📝 Оценки `dente-editorial-copy` (`Audit26-RO`):** `apps/website` **`8.4/10`**, `apps/web/index.html` **`7.5/10`** (убрать «современная»/«Автоматизация» + bootstrap `lang`/`dir`), `README.md` **`7.0/10`**, `docs/index.html` **`6.5/10`** (синхрон цифр и счётчиков ИИ в работе у `B456`).

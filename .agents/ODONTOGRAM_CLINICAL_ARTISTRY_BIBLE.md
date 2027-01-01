@@ -2,7 +2,10 @@
 # (БИБЛИЯ ХУДОЖЕСТВЕННОЙ И АНАТОМИЧЕСКОЙ ОЦИФРОВКИ ОДОНТОГРАММЫ DENTE)
 
 > ⚠️ СТАТУС ДОКУМЕНТА: ВЫСШИЙ КАНОНИЧЕСКИЙ СТАНДАРТ ДЛЯ ОДОНТОГРАММЫ DENTE.
-> - **Срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B446` `fff5cca1de` ✅ + `Audit26-RO`):**
+> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `B469` `2e383ebea9` ✅ + `Audit29/30-RO`):**
+> - **✅ `B469` (`2e383ebea9`, `5/5 mut`) + `B476` (`6a81e864dc`, `8/8 mut KILLED`):** `getOrthogonalSliceGeometry` (`<0.5px` паритет CPU/GL/overlay/slab/ruler), все `implants3DWorld`, per-implant аудит нерва в `mpr/cbctAxialOverlayRenderer.ts`, spline-arc `panoCrossX`/`worldMmToSlicePx` в `cbctVolumeLifecycleMath.ts`, симметричный X/Y в `cbctObliqueMatrixMath.ts`, All-on-4 `#FDI` stacking, `activeAngle` preview.
+> - **🔴 Открыто из `Audit30-RO`:** **`OrthodonticsTabsContent.tsx` (`1 439 L`)** — некалиброванный дефолт `scaleMmPerPixel = 0.125`, `--palette-graphite-750`, `!` overrides Tailwind (биометрия `:305-320` `[ПРОВЕРЕНО: ЧИСТО]`).
+> - *Предыдущий срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B446` `fff5cca1de` ✅ + `Audit26-RO`):*
 >   * **✅ `B446` (`fff5cca1de`, `5/5 mut`):** дедуп `ToothStatusBadge` + `Planned_Crown`, строгий обязательный `toothNumber` в `Tooth46ShaderDefs` (без фантомного `46`), `null` на Day-1 индексах гигиены и пародонта.
 >   * **🔴 `Audit26-RO` (`.low-spec-mode` / `i18n`):** `hardwareSvgFilterSuppression.css:34-74` не глушит `<feConvolveMatrix>` и inline `style="filter: url(...)"` (`DirectRvgCaptureModal.tsx:69-74`, `HotFolderImageCanvas.tsx:196-205,227`); `Raster3dToothLayer.tsx:379` (`mixBlendMode: "screen"`) и `Tooth46AdvancedPathologyOverlay.tsx:39,45` (`multiply`) не проверяют `lowSpec`; `Raster3dToothLayer.tsx:433` зашивает русский `aria-label` и FDI мимо локали/нотации.
 > - *Предыдущий срез `2026-12-31` (`HEAD = 26302e1b09`, `DocsSync-Wave44` — `Audit20` `53.5 KB`):* открыты `ToothStatusBadgeMatrix` (коллизии ярлыков + `Planned_Crown`), `AnatomicalTooth32.test.tsx` (неверные props), `Tooth46CrownMaps` (мёртвый экспорт), `Tooth11Container` (`class1→class3`), `odontogramStateMerge` (`concurrentLayers`), `r3d-soft`. **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit20`):** `gate0/teeth/*` (`0` unscoped SVG URL).

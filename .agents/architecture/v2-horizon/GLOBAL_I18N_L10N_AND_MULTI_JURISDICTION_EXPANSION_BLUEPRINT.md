@@ -1,7 +1,11 @@
 # 🌍 ГЛОБАЛЬНАЯ ИНТЕРНАЦИОНАЛИЗАЦИЯ (`i18n / l10n`), МУЛЬТИ-ЮРИСДИКЦИИ И МЕЖДУНАРОДНОЕ МАСШТАБИРОВАНИЕ (`СНГ → ЕС / UK → MENA → US / GLOBAL`, `I1–I5`)
 
 > **Статус документа:** Мастер-чертёж глобального масштабирования (`I1–I5`, поверх текущей базы РФ и `V3-B4 DDL 0321` + `0343`).
-> **Срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `Audit26-RO` `ROT-I18N-BIDI-FLOAT` + `B447` `d8c606105e`):**
+> **Срез `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `B465` `0d63a15986` ✅ + `B471` `d01e6fb2a8` + `Audit29/30-RO`):**
+> - **✅ `B465` (`0d63a15986`, `3/3 mut`):** `encodeCp866` переводит `U+00A0`/`U+202F` в ASCII-пробел; добавлен SSOT **`formatDisplayMoney.ts`**; `16` web-модулей (`MarketingCampaignLaunchControls` + `15`) переведены с жёстких `₽`/`toFixed`/`toLocaleString` на `minorDigits`-инпуты и BigInt комиссию *(нужна пересборка `packages/shared/dist/**`!)*.
+> - **🔴 Открыто (`D-W1..D-W3` + `CP1251` + `B471` + `Audit30-RO`):** волны **`D-W1`** (`18` ф. врач/пациент/расписание), **`D-W2`** (`18` ф. портал/доки/маркетинг/воронка), **`D-W3`** (`~20` ф. касса/склад/ЗТЛ/настройки) — остатки `toLocaleString("ru-RU")`/`₽` с учётом `minorDigits` (`KWD=3`, `UZS/JPY=0`); **`financialReportPdfExporter.ts:88-90`** — ограничение **CP1251** ломает символы `₸`/`сўм`/`د.إ`; **`doctorRefundProcessor.ts:63-64`** (`B471` хвост: `kopecksToRubles(...).toLocaleString("ru-RU") ₽`); **`overflowModalViewport.css:38`** (`left` ломает RTL `ar-AE` → `inset-inline-start`); **`ar-AE/clinical.ts:5-7`** (Bidi `\u2066...\u2069`).
+
+*Предыдущий срез `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `Audit26-RO` `ROT-I18N-BIDI-FLOAT` + `B447` `d8c606105e`):*
 > - **✅ Подтверждённый паритет (`Audit26-RO`, `7` локалей × `10` нс):** `ru-RU`, `en-US`, `de-DE`, `es-ES`, `kk-KZ`, `uz-Latn-UZ`, `ar-AE` — идентично `1 288` ключ-строк на локаль (`338/17/22/45/732/12/9/65/14/34`), `0` кириллицы в не-КИР локалях, `0` утечек `₽`/`+7`/`ru-RU`/`54-ФЗ`/`804н`/`043/у`/`257/у`/`SNILS` в `6` не-RU словарях, `0` боевых `rtl:rotate-180`/`rtl:-scale-x-100` (SSOT `.dente-rtl-mirror-icon` в `rtlLogical.css:62`), `0` `required` на `ИНН`/`СНИЛС`/«Отчество» и `0` `/^\+7/` в `patients`.
 > - **🔴 Открыто из `Audit26-RO` (`ROT-I18N-BIDI-FLOAT`):**
 >   * **Bidi-инверсия в `ar-AE/clinical.ts:5-7`:** `notationFdi`/`notationUniversal`/`notationPalmer` без LRI/PDI `\u2066...\u2069` (эталон — `ar-AE/settings.ts:25-27`); расширить проверку Bidi-диапазонов в `scripts/check-i18n.mjs`.

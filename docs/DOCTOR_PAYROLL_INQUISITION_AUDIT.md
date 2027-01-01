@@ -1,4 +1,5 @@
 # DOCTOR PAYROLL, COMMISSIONS, NET REVENUE & SHIFT TIMESHEET AUDIT (MANDATES 8e, 8n, 8x, HIG)
+> ℹ️ **Обновление `2027-01-01` (`B471` `d01e6fb2a8`, `7/7 mut`, `11/11 PG18`):** `wave8 D3/D8` со строгим RBAC; `doctorMyEarningsHandler.ts` отдаёт `paidAmountKop`/`unpaidAmountKop`/`unpaidOrdersCount`; `DoctorPieceRateWalletView` переведён на `<DenteMoney>` и серверный НДФЛ YTD (`stornoItems`, `refundDeductions`, `ndflBreakdownByRateKop`, `chairRentalKop`, `netPayoutToDoctorKop`, `@layer` CSS). Открытый хвост: `packages/shared/src/finance/payrollModules/doctorRefundProcessor.ts:63-64`.
 > ℹ️ **Актуализация путей (2026-12-16):** Отчёт зафиксирован на дату аудита: часть тестов и модулей в тексте позже переименована или удалена. Актуальная раскладка — `apps/web/src/components/payroll/`, `packages/shared/src/tests/doctorPayrollEngine.test.ts`, `apps/api/src/tests/routes/doctorPayroll.test.ts`.
 
 

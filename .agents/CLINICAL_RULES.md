@@ -1,6 +1,16 @@
 # 🩺 Clinical Rules Engine, EHR & Protocols Highway
 
-> **Срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B446` `fff5cca1de` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = 6a81e864dc`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B469` `2e383ebea9` ✅ + `Audit29-RO`):**
+> - **🔴 Открыто из `Audit30-RO` (`→ B481`):**
+>   * **`useStudioPlanLifecycle.ts` (`1 863 L`, `:1227-1244`):** в `handleAddCustomStage` подставляет фантомную услугу `"Первичный клинический осмотр и диагностика"`, `SRV-DIAG-EXAM-01`, **`2 500 ₽`** (и `:486-491` `localStorage` без `orgId`, `:647-667` двойной `buildDsdTreatmentPlanStage`).
+>   * **`AlignerCaseTracker.tsx:68-79,358-496`:** старое поле `code804n` → `serviceCode`, **авто-подстановка и авто-отметка `10` контактов IPR (`0.2/0.3 мм`)** без ввода врача.
+>   * **`shiftAutofillDefaults.ts:12-23` + `shiftAutofillSterilAndPsoBatch.ts` + `SanPinSterilizationJournal.tsx:73`:** фантомные описания хирургической загрузки циклов (`09:30`/`14:30`) и дефолт `12 пакетов` на Дне 1. *(В `B443` параметры `temperature/pressure/duration` уже честно `null`, `indicatorStatus = "unchecked"`.)*
+>   * **`HygieneStudioModal.tsx:49,116-121,161-214`:** фантом `"Пациент приёма"`, нет `resetDraft()` при внешнем `!isOpen`, `commitHygieneVisitProtocol` без `await`/проверки ошибки.
+>   * **`PatientCardModalHeader.tsx:316,460`:** `Number(patientBalanceRub ?? 0)` (заменить на `parseStrictRublesToKopecks`) + дубль заголовка; **`PatientCardModal.tsx:148-156`**: добавить `creationForm.reset()`.
+>   * **`DentalLabKanbanCardMenu.tsx:86-98`:** fallback частичной сдачи в полную переделку; **`appointmentStatusTransitions.ts:81-94`**: англ. enum в 409; **`LeadConvertModal.tsx:56`**: `consentMedical = true` по умолчанию.
+> - **✅ `B469` (`2e383ebea9`) + `B476` (`6a81e864dc`, `8/8 mut KILLED`):** в `B469` унифицированы корональные/сагиттальные Z-срезы (`getOrthogonalSliceGeometry`) и все `implants3DWorld`; **`B476`** закрыл `mpr/cbctAxialOverlayRenderer.ts` (per-implant аудит нерва), `cbctVolumeLifecycleMath.ts` (spline-arc `panoCrossX`/`worldMmToSlicePx`), `cbctObliqueMatrixMath.ts` (симметрия X/Y), All-on-4 `#FDI` stacking и `medflexIntegrationService.ts` (`BOOKABLE_CLINICAL_ROLES`, `isSyncEnabled: false`).
+
+*Предыдущий срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B446` `fff5cca1de` ✅, `B452` `89e69ff5b0` ✅ + `Audit26-RO`):*
 > - **✅ Закрыто в `Wave46`:**
 >   * **`B446` (`fff5cca1de`, `75` ф., `5/5 mut`):** `Audit20` — блок голого `admin` и перезаписи подписанного дневника не-подписантом, фикс цены единицы и API-гарда `liveInvoice`, `A16.07.054.001` + дедуп оплаченных имплантов, SSOT шапки аллергий, `A11.07.012` глубокое фторирование, `null` на Day-1 индексах гигиены и пародонта (закрыты `5` соседей `B427`), `HygieneStudio` save-before-commit, дедуп `ToothStatusBadge` + `Planned_Crown`, обязательный `toothNumber` в `Tooth46ShaderDefs` (без фантомного `46`), 2FP-снос `PediatricWeightQuickChips`, UI-оси `VisitEmk`/`Patients`.
 >   * **`B452` (`89e69ff5b0`):** `requireStaffToken: true` на роутах `visits`, `implantsOrtho`, `orthodontics`, `surgery`, `dicomwebRegistration`.

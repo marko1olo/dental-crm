@@ -1,6 +1,14 @@
 # 📞 Telephony Highway, Doctor Sterile Zone & Patient Self-Checkin Portal
 
-> **Срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B452` `89e69ff5b0` ✅, `B453` `c84856343a` ✅ + `Audit26-RO`):**
+> **Срез синхронизации `2027-01-01` (`HEAD = bb3a7fc591`, `DocsSync-Wave48` — `Audit30-RO` `81.3 KB` + `B462` `61ccccfdbc` ✅ + `B475` `bb3a7fc591` ✅ + `B476` `6a81e864dc` ✅ + `B478/B480`):**
+> - **✅ `B462` (`61ccccfdbc`), `B475` (`bb3a7fc591`) & `B476` (`6a81e864dc`):** `192`/`512` PWA-иконки и манифесты; `DELETE /api/photo-bridge/session/:token` nested TX `500` и **`isDemoOrganizationId` в `photoBridgeSessionRoutes.ts:59-67,113`**; снят `one_chair` в `marketingChannelRoutes.ts:89-93`; `medflexIntegrationService.ts` отфильтрован по `BOOKABLE_CLINICAL_ROLES` (`isSyncEnabled: false`).
+> - **🔴 Открыто из `Audit30-RO` (`→ B480`):**
+>   * **`TelephonyStudioModal.tsx:499,526,644-662,273,319,366`:** голый overlay мимо `ResponsiveModalSurface` (нет `Escape`/focus-trap/backdrop close/`useRootInertLock`), ложный `balanceRub: 0` при отображении долга, **`selectedCallId` в deps `fetchCallHistory` вызывает шторм `/api/telephony/calls` при клике по звонку**, `min-h-0`/`min-w-0` ломают `44×44px` на мобилке, placeholder с `...`, label без `htmlFor`.
+>   * **`useRecallHubActions.ts:147-186` & `PatientRecallsHubModal.tsx:125-134`:** оптимистичный статус `"invited"` без отката и `window.open` до серверной проверки согласия; сырая модалка без `Escape`.
+>   * **`useScheduleInspectorState.ts:21,101,107`:** `window.open` без `"noopener,noreferrer"`, hardcoded `"Europe/Moscow"`, нечищеный `setTimeout`.
+>   * **`B478` WT:** `omnichannelBots/index.ts:397-400`, `telegramRuntimeDefaults.ts:88-107`. **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit30-RO`):** `apps/api/src/routes/telephony/` (`0` `TODO|FIXME|mock|stub|Math.random|catch ()`).
+
+*Предыдущий срез синхронизации `2027-01-01` (`HEAD = c84856343a`, `DocsSync-Wave46` — `B452` `89e69ff5b0` ✅, `B453` `c84856343a` ✅ + `Audit26-RO`):*
 > - **✅ Закрыто в `Wave46`:** **`B452` (`89e69ff5b0`, `56` роут-ф.)** — `requireStaffToken: true` в `telephony` admin и `comms/bots/MAX/VK/WA/TG` closer; сохранены парный Android `/mobile-companion/event`, АТС `/asterisk/ami-event` и вебхуки. **`B453` (`c84856343a`, `10` роут-ф.)** — `requireStaffToken: true` в `aggregators`/`bookingHub`, сохранён **`GET /api/settings/branding`** (`brandingRoutes.ts:14-31`, ТВ-табло `WaitingLoungeSignage` + `stampUrl`).
 > - **🔴 Открыто (`Audit26-RO`, в работе `B456`):** `ROT-SHOWCASE-DRIFT` — формулировки `apps/website` («PWA вместо мобильного приложения», «локальный режим / корп. тариф» для AI, «акт сверки до запуска»), тач-цель `BaseLayout.tsx:108,130` (`w-11 sm:w-10` → `w-11 md:w-10`, `!px-*`). **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit26-RO`):** `apps/website` без фейковых ИНН/ОГРН/рейтингов, `build-ssg.tsx` (`93 HTML / 47 routes / 43 sitemap`, CSP `'self'`).
 >
