@@ -1,13 +1,79 @@
-import { escapeHtml } from "@dental/shared";
+import {
+	escapeHtml,
+	getCurrencySpec,
+	majorToMinorUnits,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import {
+	formatMinorDisplayMoney,
+	type FormatDisplayMoneyOptions,
+} from "../../../i18n/formatDisplayMoney";
 import { compileCompletedWorksAct } from "./invoiceActCompiler";
 import { invoicePrintStyles } from "./invoiceHtmlStyles";
 import type { CompletedWorksActParams } from "./invoiceTypes";
 
+function toExactMinorUnits(amount: number, currencyCode: WorldCurrencyCode): bigint {
+	if (!Number.isFinite(amount)) return 0n;
+	const spec = getCurrencySpec(currencyCode);
+	const fixed = amount.toFixed(spec.minorUnitDigits);
+	const normalized = /^-0(?:\.0+)?$/.test(fixed) ? "0" : fixed;
+	return majorToMinorUnits(normalized, currencyCode);
+}
+
+function multiplyMinorByQuantity(unitMinor: bigint, quantity: number): bigint {
+	if (!Number.isFinite(quantity) || quantity <= 0) return 0n;
+	if (Number.isInteger(quantity)) return unitMinor * BigInt(quantity);
+	const raw = quantity.toString();
+	const match = /^(\d+)(?:\.(\d+))?$/.exec(raw);
+	if (!match) {
+		const fallbackFixed = quantity.toFixed(6);
+		const fm = /^(\d+)(?:\.(\d+))?$/.exec(fallbackFixed);
+		if (!fm) return 0n;
+		const fracStr = fm[2] ?? "";
+		const denom = 10n ** BigInt(fracStr.length);
+		const num = BigInt(`${fm[1]}${fracStr}`);
+		return (unitMinor * num + denom / 2n) / denom;
+	}
+	const fracStr = match[2] ?? "";
+	const denom = 10n ** BigInt(fracStr.length);
+	const num = BigInt(`${match[1]}${fracStr}`);
+	return (unitMinor * num + denom / 2n) / denom;
+}
+
 /**
  * Generates official printable HTML for Act of Completed Works & Warranty Certificate (A4).
  */
-export function generateCompletedActAndWarrantyHtml(params: CompletedWorksActParams): string {
+export function generateCompletedActAndWarrantyHtml(
+	params: CompletedWorksActParams,
+	options?: FormatDisplayMoneyOptions,
+): string {
 	const summary = compileCompletedWorksAct(params);
+	const currencyCode: WorldCurrencyCode = options?.currencyCode ?? "RUB";
+	const spec = getCurrencySpec(currencyCode);
+	const moneyOpts: FormatDisplayMoneyOptions = {
+		currencyCode,
+		...(options?.locale !== undefined ? { locale: options.locale } : {}),
+	};
+	const unitSymbol = spec.symbol;
+	let totalNetMinor = 0n;
+	const itemRowsHtml = summary.items
+		.map((it, idx) => {
+			const unitMinor = toExactMinorUnits(it.priceRub, currencyCode);
+			const grossMinor = multiplyMinorByQuantity(unitMinor, it.quantity);
+			const discMinor = it.discountRub && it.discountRub > 0 ? toExactMinorUnits(it.discountRub, currencyCode) : 0n;
+			const netMinor = it.isWarranty ? 0n : grossMinor > discMinor ? grossMinor - discMinor : 0n;
+			totalNetMinor += netMinor;
+			const safeName = escapeHtml(it.name);
+			const nameDisplay = it.isWarranty
+				? `${safeName} <span style="color: #0f766e; font-weight: bold;">[ГАРАНТИЙНАЯ ПЕРЕДЕЛКА 100%]</span>`
+				: safeName;
+			return `<tr><td class="num-cell">${idx + 1}</td><td class="num-cell">${escapeHtml(it.code804n || "—")}</td><td class="num-cell font-bold">${escapeHtml(it.toothNumber || "—")}</td><td>${nameDisplay}</td><td class="num-cell">${escapeHtml(it.quantity)}</td><td class="money-cell">${escapeHtml(formatMinorDisplayMoney(unitMinor, moneyOpts))}</td><td class="money-cell">${escapeHtml(formatMinorDisplayMoney(netMinor, moneyOpts))}</td></tr>`;
+		})
+		.join("");
+	const formattedTotalNet =
+		currencyCode === "RUB"
+			? formatMinorDisplayMoney(summary.totalNetKopecks, moneyOpts)
+			: formatMinorDisplayMoney(totalNetMinor, moneyOpts);
 	const actDateStr = params.actDateIso ? new Date(params.actDateIso).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU");
 	const contractDateStr = params.contractDateIso ? new Date(params.contractDateIso).toLocaleDateString("ru-RU") : actDateStr;
 
@@ -55,16 +121,11 @@ export function generateCompletedActAndWarrantyHtml(params: CompletedWorksActPar
 	</table>
 	<table class="items-table">
 		<thead>
-			<tr><th style="width: 25px;">№</th><th style="width: 75px;">Код услуги</th><th style="width: 45px;">Зуб</th><th>Наименование оказанной медицинской услуги / работы</th><th style="width: 40px;">Кол.</th><th style="width: 70px;">Цена, ₽</th><th style="width: 80px;">Сумма, ₽</th></tr>
+			<tr><th style="width: 25px;">№</th><th style="width: 75px;">Код услуги</th><th style="width: 45px;">Зуб</th><th>Наименование оказанной медицинской услуги / работы</th><th style="width: 40px;">Кол.</th><th style="width: 70px;">Цена, ${escapeHtml(unitSymbol)}</th><th style="width: 80px;">Сумма, ${escapeHtml(unitSymbol)}</th></tr>
 		</thead>
 		<tbody>
-			${summary.items.map((it, idx) => {
-				const sum = it.isWarranty ? 0 : Math.max(0, it.priceRub * it.quantity - (it.discountRub || 0));
-				const safeName = escapeHtml(it.name);
-				const nameDisplay = it.isWarranty ? `${safeName} <span style="color: #0f766e; font-weight: bold;">[ГАРАНТИЙНАЯ ПЕРЕДЕЛКА 100%]</span>` : safeName;
-				return `<tr><td class="num-cell">${idx + 1}</td><td class="num-cell">${escapeHtml(it.code804n || "—")}</td><td class="num-cell font-bold">${escapeHtml(it.toothNumber || "—")}</td><td>${nameDisplay}</td><td class="num-cell">${escapeHtml(it.quantity)}</td><td class="money-cell">${it.priceRub.toFixed(2)}</td><td class="money-cell">${sum.toFixed(2)}</td></tr>`;
-			}).join("")}
-			<tr style="background-color: #f5f5f5; font-weight: bold;"><td colspan="6" style="text-align: right;">Итого оказано услуг (Без НДС, ст. 149 НК РФ):</td><td class="money-cell" style="font-size: 11pt;">${escapeHtml(summary.totalNetRubFormatted)} ₽</td></tr>
+			${itemRowsHtml}
+			<tr style="background-color: #f5f5f5; font-weight: bold;"><td colspan="6" style="text-align: right;">Итого оказано услуг (Без НДС, ст. 149 НК РФ):</td><td class="money-cell" style="font-size: 11pt;">${escapeHtml(formattedTotalNet)}</td></tr>
 		</tbody>
 	</table>
 	<div style="font-size: 9.5pt; margin-bottom: 10px;"><strong>Сумма прописью:</strong> <em>${escapeHtml(summary.totalInWords)}</em>.</div>

@@ -4,11 +4,16 @@ import { AlertTriangle, ChevronDown, Download, FileDown, PlusCircle, Printer, Sh
 import {
 	escapeCsvCell,
 	formatDateKeyInTimeZone,
-	formatKopecksToRub,
 	resolveValidIanaTimeZone,
-	rublesToKopecks,
 	type ManagerialPnlReport,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+	type FormatDisplayMoneyOptions,
+} from "../../../../i18n/formatDisplayMoney";
 import type { LedgerIntegrityReport } from "../../../../lib/managerialPnlApi";
 import { useEffectiveClinicName } from "../../../../lib/effectiveClinicName";
 import { exportManagerialPnlPdf } from "../../shared/financialReportPdfExporter";
@@ -22,14 +27,14 @@ const COST_NATURE_LABELS_RU: Readonly<Record<ManagerialPnlReport["statutoryExpen
 	taxes: "Налоги и сборы",
 };
 
-function formatRublesCsvRu(rub: number): string {
-	return formatKopecksToRub(rublesToKopecks(rub)).replace(/,00(?=\u00a0?₽)/, "");
+function formatRublesCsvRu(rub: number, options?: FormatDisplayMoneyOptions): string {
+	return formatMajorDisplayMoney(rub, { ...options, trimWholeFraction: true });
 }
 
 const UUID_INLINE_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-function formatRublesNoTrailingZero(kopecks: number): string {
-	return formatKopecksToRub(kopecks).replace(/,00(?=\u00a0?₽)/, "");
+function formatRublesNoTrailingZero(kopecks: number, options?: FormatDisplayMoneyOptions): string {
+	return formatMinorDisplayMoney(kopecks, { ...options, trimWholeFraction: true });
 }
 
 function formatDateRuInTz(value: unknown, timeZone: string): string | null {
@@ -44,6 +49,7 @@ function formatDateRuInTz(value: unknown, timeZone: string): string | null {
 export function formatReconciliationDiscrepancyMessage(
 	discrepancy: LedgerIntegrityReport["discrepancies"][number],
 	clinicTimezone?: string,
+	moneyOptions?: FormatDisplayMoneyOptions,
 ): string {
 	const tz = resolveValidIanaTimeZone(clinicTimezone);
 	const details = discrepancy.details;
@@ -56,8 +62,8 @@ export function formatReconciliationDiscrepancyMessage(
 		details && typeof details.cashBoxName === "string" && details.cashBoxName.trim().length > 0
 			? details.cashBoxName.trim()
 			: null;
-	const expectedFormatted = formatRublesNoTrailingZero(discrepancy.expectedKopecks);
-	const actualFormatted = formatRublesNoTrailingZero(discrepancy.actualKopecks);
+	const expectedFormatted = formatRublesNoTrailingZero(discrepancy.expectedKopecks, moneyOptions);
+	const actualFormatted = formatRublesNoTrailingZero(discrepancy.actualKopecks, moneyOptions);
 
 	if (discrepancy.code === "CLOSED_SHIFT_MUTATED_AFTER_CLOSE") {
 		const parts: string[] = [];
@@ -73,7 +79,7 @@ export function formatReconciliationDiscrepancyMessage(
 		.replace(/\s*\(\s*-?\d+\s*коп\.?\s*\)/gi, "")
 		.replace(/\s+/g, " ")
 		.trim();
-	const deltaFormatted = formatRublesNoTrailingZero(Math.abs(discrepancy.deltaKopecks));
+	const deltaFormatted = formatRublesNoTrailingZero(Math.abs(discrepancy.deltaKopecks), moneyOptions);
 	return cleaned
 		? `${cleaned} Ожидалось ${expectedFormatted}, фактически ${actualFormatted} (расхождение ${deltaFormatted}).`
 		: `Расхождение учёта: ожидалось ${expectedFormatted}, фактически ${actualFormatted} (разница ${deltaFormatted}).`;
@@ -85,6 +91,8 @@ export interface PnlActionFooterProps {
 	readonly periodLabel?: string | undefined;
 	readonly initialIntegrityReport?: LedgerIntegrityReport | null | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
@@ -93,7 +101,16 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 	periodLabel,
 	initialIntegrityReport = null,
 	clinicTimezone,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts: FormatDisplayMoneyOptions = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+	};
 	const [isExportOpen, setIsExportOpen] = useState(false);
 	const effectiveClinicName = useEffectiveClinicName(report?.clinicName);
 	const discrepancies = initialIntegrityReport?.discrepancies ?? [];
@@ -112,18 +129,18 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 			...(effectiveClinicName ? [["Клиника", effectiveClinicName]] : []),
 			[],
 			["КЛЮЧЕВЫЕ ПОКАЗАТЕЛИ", "Сумма", "Доля / Примечание"],
-			["Валовая выручка", formatRublesCsvRu(report.grossRevenueRub), report.grossRevenueRub > 0 ? "100%" : "—"],
-			["Себестоимость COGS", formatRublesCsvRu(report.totalCogsRub), `ЗТЛ: ${formatRublesCsvRu(report.directLabCostRub)}`],
-			["Валовая прибыль", formatRublesCsvRu(report.grossProfitRub), `Маржинальность: ${formatPnlPercentOrDash(report.grossMarginPct)}`],
-			["Расходы клиники OPEX", formatRublesCsvRu(report.totalOpexRub), ""],
-			["EBITDA", formatRublesCsvRu(report.ebitdaRub), `Рентабельность: ${formatPnlPercentOrDash(report.ebitdaMarginPct)}`],
-			["Чистая прибыль Net", formatRublesCsvRu(report.netProfitRub), `Рентабельность: ${formatPnlPercentOrDash(report.netMarginPct)}`],
+			["Валовая выручка", formatRublesCsvRu(report.grossRevenueRub, moneyOpts), report.grossRevenueRub > 0 ? "100%" : "—"],
+			["Себестоимость COGS", formatRublesCsvRu(report.totalCogsRub, moneyOpts), `ЗТЛ: ${formatRublesCsvRu(report.directLabCostRub, moneyOpts)}`],
+			["Валовая прибыль", formatRublesCsvRu(report.grossProfitRub, moneyOpts), `Маржинальность: ${formatPnlPercentOrDash(report.grossMarginPct)}`],
+			["Расходы клиники OPEX", formatRublesCsvRu(report.totalOpexRub, moneyOpts), ""],
+			["EBITDA", formatRublesCsvRu(report.ebitdaRub, moneyOpts), `Рентабельность: ${formatPnlPercentOrDash(report.ebitdaMarginPct)}`],
+			["Чистая прибыль Net", formatRublesCsvRu(report.netProfitRub, moneyOpts), `Рентабельность: ${formatPnlPercentOrDash(report.netMarginPct)}`],
 			[],
 			["ВЫРУЧКА ПО ОТДЕЛЕНИЯМ", "Выручка", "Доля (%)", "Маржа"],
-			...report.departmentRevenue.map((d) => [d.titleRu, formatRublesCsvRu(d.revenueRub), formatPnlPercentOrDash(d.sharePct), formatRublesCsvRu(d.marginRub)]),
+			...report.departmentRevenue.map((d) => [d.titleRu, formatRublesCsvRu(d.revenueRub, moneyOpts), formatPnlPercentOrDash(d.sharePct), formatRublesCsvRu(d.marginRub, moneyOpts)]),
 			[],
 			["РАСХОДЫ ПО СТАТЬЯМ", "Категория", "Сумма", "Доля (%)"],
-			...report.statutoryExpenses.map((e) => [e.titleRu, COST_NATURE_LABELS_RU[e.costNature], formatRublesCsvRu(e.amountRub), formatPnlPercentOrDash(e.shareOfExpensesPct)]),
+			...report.statutoryExpenses.map((e) => [e.titleRu, COST_NATURE_LABELS_RU[e.costNature], formatRublesCsvRu(e.amountRub, moneyOpts), formatPnlPercentOrDash(e.shareOfExpensesPct)]),
 		];
 
 		const csvContent = rows.map((r) => r.map((c) => escapeCsvCell(c)).join(";")).join("\r\n");
@@ -159,7 +176,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 					<div className="flex flex-col gap-1 min-w-0">
 						{discrepancies.map((d) => (
 							<span key={`${d.code}-${d.entityId}`}>
-								{formatReconciliationDiscrepancyMessage(d, clinicTimezone)}
+								{formatReconciliationDiscrepancyMessage(d, clinicTimezone, moneyOpts)}
 							</span>
 						))}
 					</div>

@@ -1,8 +1,26 @@
 import React from "react";
+import {
+	getCurrencySpec,
+	majorToMinorUnits,
+	type WorldCurrencyCode,
+} from "@dental/shared";
 import { CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
-import { money } from "../../../AppHelpers";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteCheckbox } from "../../ui";
 import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
+
+function toExactMinor(amount: number, currencyCode: WorldCurrencyCode): bigint {
+	if (!Number.isFinite(amount)) return 0n;
+	const spec = getCurrencySpec(currencyCode);
+	const fixed = amount.toFixed(spec.minorUnitDigits);
+	const normalized = /^-0(?:\.0+)?$/.test(fixed) ? "0" : fixed;
+	return majorToMinorUnits(normalized, currencyCode);
+}
 
 export interface DoctorShiftCloseReconciliationCardProps {
 	readonly cashRub: number;
@@ -15,6 +33,8 @@ export interface DoctorShiftCloseReconciliationCardProps {
 	readonly onSetPrintShiftSummary: (val: boolean) => void;
 	readonly onExecuteEncashment?: (() => void) | undefined;
 	readonly isEncashmentDone?: boolean | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconciliationCardProps> = ({
@@ -28,9 +48,29 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 	onSetPrintShiftSummary,
 	onExecuteEncashment,
 	isEncashmentDone,
+	currencyCode,
+	locale,
 }) => {
-	const cashDifferenceRub = countedCashRub - cashRub;
-	const isCashBalanced = Math.abs(cashDifferenceRub) < 0.01;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const money = (amount: number): string =>
+		formatMajorDisplayMoney(amount, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		});
+	const zeroMoneyLabel = money(0);
+	const cashDifferenceMinor =
+		toExactMinor(countedCashRub, effectiveCurrency) - toExactMinor(cashRub, effectiveCurrency);
+	const isCashBalanced = cashDifferenceMinor === 0n;
+	const absDiffMinor = cashDifferenceMinor < 0n ? -cashDifferenceMinor : cashDifferenceMinor;
+	const absDiffLabel = formatMinorDisplayMoney(absDiffMinor, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	});
 	const encashmentTargetRub = countedCashRub > 0 ? countedCashRub : cashRub;
 
 	return (
@@ -64,7 +104,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 								onClick={() => onSetCountedCashRub(cashRub)}
 								className="text-[var(--primary-text)]"
 							>
-								Сверено (0 ₽)
+								Сверено ({zeroMoneyLabel})
 							</DenteButton>
 						)}
 					</div>
@@ -72,12 +112,14 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 						<StrictNumericDraftInput
 							id="counted-cash-input"
 							mode="rubles"
+							currencyCode={effectiveCurrency}
 							value={countedCashRub}
 							onValidChange={onSetCountedCashRub}
+							placeholder={inputMeta.placeholder}
 							className="font-bold"
 							aria-label="Фактическая наличность в кассе"
 						/>
-						<span className="text-xs font-bold text-[var(--muted)]">₽</span>
+						<span className="text-xs font-bold text-[var(--muted)]">{inputMeta.symbol}</span>
 					</div>
 				</div>
 			</div>
@@ -93,10 +135,10 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 				<div className="flex items-center justify-between">
 					<div className="flex items-center gap-1.5">
 						<CheckCircle2 className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
-						<span>{isCashBalanced ? "Сверено без расхождений (0 ₽):" : "Расхождение кассы:"}</span>
+						<span>{isCashBalanced ? `Сверено без расхождений (${zeroMoneyLabel}):` : "Расхождение кассы:"}</span>
 					</div>
 					<span className="dente-money font-sans tabular-nums">
-						{isCashBalanced ? "Касса сходится (0 ₽)" : `${money(Math.abs(cashDifferenceRub))} (${cashDifferenceRub > 0 ? "излишек" : "недостача"})`}
+						{isCashBalanced ? `Касса сходится (${zeroMoneyLabel})` : `${absDiffLabel} (${cashDifferenceMinor > 0n ? "излишек" : "недостача"})`}
 					</span>
 				</div>
 				{!isCashBalanced && (

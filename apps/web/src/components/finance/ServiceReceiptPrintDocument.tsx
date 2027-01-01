@@ -7,7 +7,9 @@
  */
 
 import React, { useMemo } from "react";
-import { generateQrCodeSvg } from "@dental/shared";
+import { generateQrCodeSvg, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import type { FiscalReceiptResult, FiscalReceipt54FzResult } from "./fiscalReceiptEngine.js";
 import {
@@ -20,14 +22,26 @@ import {
 export interface ServiceReceiptPrintDocumentProps {
 	readonly receipt: FiscalReceiptResult;
 	readonly className?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const ServiceReceiptPrintDocument: React.FC<ServiceReceiptPrintDocumentProps> = ({
 	receipt,
 	className = "",
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const zeroMoneyLabel = formatMajorDisplayMoney(0, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	});
 	const receiptTitle = receipt.isWarrantyZeroAct
-		? "АКТ ГАРАНТИЙНОГО ОБСЛУЖИВАНИЯ (0 ₽)"
+		? `АКТ ГАРАНТИЙНОГО ОБСЛУЖИВАНИЯ (${zeroMoneyLabel})`
 		: receipt.isCorrection
 			? receipt.operationType === "income_return"
 				? "КАССОВЫЙ ЧЕК КОРРЕКЦИИ / ВОЗВРАТ ПРИХОДА"

@@ -9,7 +9,12 @@ import {
 	QrCode,
 	Wallet,
 } from "lucide-react";
-import { formatKopecksHumanRu, formatKopecksToRublesDisplay, rublesToKopecks } from "@dental/shared";
+import { RU_MONEY_MINUS, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteSwitch } from "../../ui";
 import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 import type { AcquiringReconciliationReport } from "../acquiringReconciliation.js";
@@ -39,9 +44,9 @@ export interface CashShiftRevenueAndCashPanelProps {
 	readonly onChangeFundRetainChange: (val: number) => void;
 	readonly printZReport: boolean;
 	readonly onPrintZReportChange: (checked: boolean) => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
-
-const fmtRub = (value: number): string => formatKopecksHumanRu(rublesToKopecks(value));
 
 export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanelProps> = ({
 	hasOpenShift,
@@ -68,7 +73,25 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 	onChangeFundRetainChange,
 	printZReport,
 	onPrintZReportChange,
-}) => (
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const fmtRub = (value: number): string =>
+		formatMajorDisplayMoney(value, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		});
+	const fmtExact = (value: number): string =>
+		formatMajorDisplayMoney(value, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+		});
+	return (
 	<>
 		{hasOpenShift === false && (
 			<div className="p-3 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-soft)] text-xs text-[var(--warning-ink,var(--warning))] flex items-center gap-2">
@@ -91,7 +114,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			<span className="text-xs text-[var(--ink-muted)] mt-1 font-sans tabular-nums tracking-tight">
 				Разменный фонд на начало: {fmtRub(initialChangeFundRub)}
 				{(totalReturnRub > 0 || totalInsuranceRub > 0) &&
-					` • Возвраты: -${fmtRub(totalReturnRub)} • ДМС: ${fmtRub(totalInsuranceRub)}`}
+					` • Возвраты: ${RU_MONEY_MINUS}${fmtRub(totalReturnRub)} • ДМС: ${fmtRub(totalInsuranceRub)}`}
 			</span>
 		</div>
 
@@ -153,11 +176,12 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			<div className="flex items-center gap-3">
 				<StrictNumericDraftInput
 					containerClassName="flex-1 min-w-0"
-					label="Фактическая наличность в кассе (₽)"
+					label={`Фактическая наличность в кассе (${inputMeta.symbol})`}
 					mode="rubles"
+					currencyCode={effectiveCurrency}
 					value={countedCashRub}
 					onValidChange={onCountedCashChange}
-					placeholder="0"
+					placeholder={inputMeta.placeholder}
 					className="font-sans font-medium tabular-nums tracking-tight"
 				/>
 
@@ -170,7 +194,11 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					) : (
 						<span className="h-6 px-2 rounded-full bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--warning-ink,var(--warning))] text-xs font-medium inline-flex items-center gap-1 shrink-0 font-sans tabular-nums">
 							<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-							{discrepancyRub > 0 ? `+${fmtRub(discrepancyRub)}` : fmtRub(discrepancyRub)}
+							{discrepancyRub > 0
+								? `+${fmtRub(discrepancyRub)}`
+								: discrepancyRub < 0
+									? `${RU_MONEY_MINUS}${fmtRub(Math.abs(discrepancyRub))}`
+									: fmtRub(0)}
 						</span>
 					)}
 				</div>
@@ -220,7 +248,7 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 							? "Ожидает выгрузки терминала"
 							: acquiringReport.isExactMatch
 								? "100% совпадение с чеками"
-								: `Разница: ${formatKopecksToRublesDisplay(rublesToKopecks(acquiringReport.totalDiffRub))}`}
+								: `Разница: ${fmtExact(acquiringReport.totalDiffRub)}`}
 					</span>
 				</div>
 			</div>
@@ -272,14 +300,15 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 					<span className="text-xs text-[var(--ink-muted)] shrink-0">Сумма размена:</span>
 					<StrictNumericDraftInput
 						mode="rubles"
+						currencyCode={effectiveCurrency}
 						value={changeFundRetainRub}
 						onValidChange={onChangeFundRetainChange}
-						aria-label="Сумма размена на утро (₽)"
-						placeholder="0"
+						aria-label={`Сумма размена на утро (${inputMeta.symbol})`}
+						placeholder={inputMeta.placeholder}
 						containerClassName="w-28 shrink-0"
 						className="font-sans font-medium tabular-nums tracking-tight"
 					/>
-					<span className="text-xs text-[var(--ink)]">₽</span>
+					<span className="text-xs text-[var(--ink)]">{inputMeta.symbol}</span>
 				</div>
 			)}
 		</div>
@@ -297,4 +326,5 @@ export const CashShiftRevenueAndCashPanel: React.FC<CashShiftRevenueAndCashPanel
 			/>
 		</div>
 	</>
-);
+	);
+};

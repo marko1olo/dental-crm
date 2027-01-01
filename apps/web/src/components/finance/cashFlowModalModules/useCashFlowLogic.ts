@@ -5,6 +5,14 @@ import {
 	CASH_RECEIPT_CATALOG,
 } from "@dental/shared";
 import { useEffect, useState } from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+	type FormatDisplayMoneyOptions,
+} from "../../../i18n/formatDisplayMoney";
 import {
 	isPlainRecord,
 	readApiErrorMessage,
@@ -19,10 +27,53 @@ import {
 	type CashBoxSummary,
 	type CashFlowModalProps,
 	type CashFlowMode,
-	formatMoneyRu,
 } from "./types";
 
-export function useCashFlowLogic(props: CashFlowModalProps) {
+export function validateAndFormatCashFlowAmount(
+	rawAmount: string,
+	currencyOptions?: FormatDisplayMoneyOptions,
+):
+	| { readonly ok: true; readonly amount: number; readonly minorUnits: bigint; readonly formatted: string }
+	| { readonly ok: false; readonly message: string } {
+	const effectiveCurrency = currencyOptions?.currencyCode ?? "RUB";
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const parsed = parseNonNegativeMajorDraft(rawAmount, effectiveCurrency);
+	if (parsed.kind !== "valid") {
+		return {
+			ok: false,
+			message: `Укажите корректную сумму операции (например, ${inputMeta.example} ${inputMeta.symbol})`,
+		};
+	}
+	if (parsed.minorUnits <= 0n) {
+		return {
+			ok: false,
+			message: `Укажите корректную сумму операции (больше ${formatMajorDisplayMoney(0, { ...currencyOptions, currencyCode: effectiveCurrency, trimWholeFraction: true })})`,
+		};
+	}
+	return {
+		ok: true,
+		amount: parsed.majorAmount,
+		minorUnits: parsed.minorUnits,
+		formatted: formatMinorDisplayMoney(parsed.minorUnits, {
+			...currencyOptions,
+			currencyCode: effectiveCurrency,
+		}),
+	};
+}
+
+export function useCashFlowLogic(
+	props: CashFlowModalProps,
+	currencyOptions?: FormatDisplayMoneyOptions,
+) {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyOptions?.currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		currencyOptions?.locale ??
+		(currencyOptions?.currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const moneyOpts: FormatDisplayMoneyOptions = {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+	};
 	const {
 		isOpen,
 		initialMode = "cash_in",
@@ -71,12 +122,28 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 				if (!active || !Array.isArray(raw)) return;
 				const parsed: CashBoxSummary[] = raw
 					.filter(isPlainRecord)
-					.map((item) => ({
-						id: String(item.id ?? ""),
-						name: String(item.name ?? "Касса"),
-						type: String(item.type ?? "main"),
-						balanceRub: Number(item.balanceRub ?? 0),
-					}))
+					.map((item) => {
+						const rawBalance = item.balanceRub;
+						const parsedBalance =
+							typeof rawBalance === "number"
+								? rawBalance
+								: typeof rawBalance === "string" && rawBalance.trim().length > 0
+									? Number(rawBalance.replace(/[\s\u00a0]+/g, "").replace(",", "."))
+									: Number.NaN;
+						if (!Number.isFinite(parsedBalance)) {
+							clientLogger.warn(
+								"[useCashFlowLogic] Некорректный баланс кассы в ответе сервера",
+								{ cashBoxId: String(item.id ?? ""), rawBalance },
+								{ module: "Finance" },
+							);
+						}
+						return {
+							id: String(item.id ?? ""),
+							name: String(item.name ?? "Касса"),
+							type: String(item.type ?? "main"),
+							balanceRub: Number.isFinite(parsedBalance) ? parsedBalance : 0,
+						};
+					})
 					.filter((b) => b.id.length > 0);
 				setCashBoxes(parsed);
 				if (parsed.length > 0) {
@@ -114,16 +181,13 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 
 	const handleSubmit = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
-		const normalizedAmount = cashFlowAmount.replace(/[\s\u00a0]+/g, "").replace(",", ".");
-		if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedAmount)) {
-			showToast("Укажите корректную сумму операции (например, 15 000 или 1500,50 ₽)", "warning");
+		const validated = validateAndFormatCashFlowAmount(cashFlowAmount, moneyOpts);
+		if (!validated.ok) {
+			showToast(validated.message, "warning");
 			return;
 		}
-		const amount = Number.parseFloat(normalizedAmount);
-		if (!Number.isFinite(amount) || amount <= 0) {
-			showToast("Укажите корректную сумму операции (больше 0 ₽)", "warning");
-			return;
-		}
+		const amount = validated.amount;
+		const formattedAmount = validated.formatted;
 
 		if (cashFlowMode === "transfer") {
 			if (!fromCashBoxId || !toCashBoxId) {
@@ -164,7 +228,7 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 					);
 				}
 				showToast(
-					`Перевели ${formatMoneyRu(amount)} между кассами`,
+					`Перевели ${formattedAmount} между кассами`,
 					"success",
 					3500,
 				);
@@ -186,7 +250,7 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 						? ` (Кассовый чек: ${getFfd1054Label(item.ffdTag1054)})`
 						: " (Нефискально)";
 				showToast(
-					`Внесение ${formatMoneyRu(amount)} зафиксировано${ffdLabel}`,
+					`Внесение ${formattedAmount} зафиксировано${ffdLabel}`,
 					"success",
 					3500,
 				);
@@ -206,7 +270,7 @@ export function useCashFlowLogic(props: CashFlowModalProps) {
 						? ` (Кассовый чек: ${getFfd1054Label(item.ffdTag1054)})`
 						: " (Нефискально)";
 				showToast(
-					`Изъятие ${formatMoneyRu(amount)} зафиксировано${ffdLabel}`,
+					`Изъятие ${formattedAmount} зафиксировано${ffdLabel}`,
 					"success",
 					3500,
 				);

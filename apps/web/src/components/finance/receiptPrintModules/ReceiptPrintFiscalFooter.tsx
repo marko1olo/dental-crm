@@ -1,13 +1,30 @@
 import React from "react";
-import { sanitizeSignatureSvg } from "@dental/shared";
+import { sanitizeSignatureSvg, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface ReceiptPrintFiscalFooterProps {
 	readonly receipt: FiscalReceipt54FzResult;
 	readonly fnsQrSvg: string | null;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
-export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> = ({ receipt, fnsQrSvg }) => {
+export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> = ({
+	receipt,
+	fnsQrSvg,
+	currencyCode,
+	locale,
+}) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const zeroMoneyLabel = formatMajorDisplayMoney(0, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	});
 	return (
 		<>
 			{/* Fiscal Requisites (54-FZ mandatory tags) */}
@@ -50,7 +67,7 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 					<div className="p-3 rounded-xl bg-[var(--violet-50)] border border-[var(--violet-200)] text-xs text-[var(--violet-700)]">
 						<span className="font-bold block">Гарантия 100% · Внутренний акт клиники</span>
 						<span className="text-[11px] opacity-90">
-							Внутренний документ: чек на 0 ₽ не направляется в онлайн-кассу.
+							Внутренний документ: чек на {zeroMoneyLabel} не направляется в онлайн-кассу.
 						</span>
 					</div>
 				) : (

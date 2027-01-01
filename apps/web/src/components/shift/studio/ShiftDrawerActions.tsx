@@ -16,10 +16,14 @@ import {
 	Printer,
 	RefreshCw,
 } from "lucide-react";
-import { kopecksToRub } from "@dental/shared";
+import { RU_MONEY_MINUS, type WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteCheckbox } from "../../ui";
 import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
-import { formatKopecksToRub } from "../shiftCatalogData";
 
 export interface ShiftDrawerActionsProps {
 	readonly expectedCashInDrawerKop: number;
@@ -38,6 +42,8 @@ export interface ShiftDrawerActionsProps {
 	readonly setPrintZReport: (val: boolean) => void;
 	readonly onPrintXReport?: () => void;
 	readonly onExportJournal?: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
@@ -57,7 +63,19 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 	setPrintZReport,
 	onPrintXReport,
 	onExportJournal,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const fmtMinor = (kop: number): string =>
+		formatMinorDisplayMoney(kop, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		});
 	return (
 		<div className="space-y-4">
 			{/* Cash Reconciliation */}
@@ -69,18 +87,19 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 					</span>
 					<span className="text-xs text-[var(--muted)]">
 						В ящике должно быть:{" "}
-						<b>{formatKopecksToRub(expectedCashInDrawerKop)}</b>
+						<b>{fmtMinor(expectedCashInDrawerKop)}</b>
 					</span>
 				</div>
 
 				<div className="flex items-center gap-3">
 					<StrictNumericDraftInput
 						containerClassName="flex-1 min-w-0"
-						label="Фактическая наличность в кассе (₽)"
+						label={`Фактическая наличность в кассе (${inputMeta.symbol})`}
 						mode="rubles"
+						currencyCode={effectiveCurrency}
 						value={countedCashRub}
 						onValidChange={setCountedCashRub}
-						placeholder="0"
+						placeholder={inputMeta.placeholder}
 						className="font-bold"
 					/>
 
@@ -94,9 +113,10 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 							<span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-border)] text-[var(--warn-fg)] text-xs font-semibold">
 								<AlertTriangle className="w-4 h-4 text-current shrink-0" aria-hidden="true" />
 								{cashDiscrepancyKop > 0
-									? `+${kopecksToRub(cashDiscrepancyKop)}`
-									: kopecksToRub(cashDiscrepancyKop)}{" "}
-								₽
+									? `+${fmtMinor(cashDiscrepancyKop)}`
+									: cashDiscrepancyKop < 0
+										? `${RU_MONEY_MINUS}${fmtMinor(Math.abs(cashDiscrepancyKop))}`
+										: fmtMinor(0)}
 							</span>
 						)}
 					</div>
@@ -106,7 +126,7 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 				<div className="pt-2 border-t border-[var(--line-subtle)] flex items-center justify-between">
 					<span className="text-xs text-[var(--ink)] flex items-center gap-1.5">
 						<CreditCard className="w-3.5 h-3.5 text-[var(--info-fg)] shrink-0" aria-hidden="true" />
-						Сверка терминала эквайринга ({formatKopecksToRub(cardRevenueKop)})
+						Сверка терминала эквайринга ({fmtMinor(cardRevenueKop)})
 					</span>
 					<DenteButton
 						type="button"
@@ -173,14 +193,15 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 						</span>
 						<StrictNumericDraftInput
 							mode="rubles"
+							currencyCode={effectiveCurrency}
 							value={retainedChangeRub}
 							onValidChange={setRetainedChangeRub}
-							aria-label="Сумма размена на утро (₽)"
-							placeholder="0"
+							aria-label={`Сумма размена на утро (${inputMeta.symbol})`}
+							placeholder={inputMeta.placeholder}
 							containerClassName="w-28 shrink-0"
 							className="font-bold"
 						/>
-						<span className="text-xs text-[var(--ink)]">₽</span>
+						<span className="text-xs text-[var(--ink)]">{inputMeta.symbol}</span>
 					</div>
 				)}
 			</div>

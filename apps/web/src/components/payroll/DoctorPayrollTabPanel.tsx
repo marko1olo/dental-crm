@@ -13,7 +13,14 @@ import {
 	todayDateKeyInTimeZone,
 	type CashAdvanceAllocationPolicy,
 	type IdentSalaryModel,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney";
 import { isPlainRecord, readApiErrorMessage, sanitizeServerErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone";
@@ -65,6 +72,8 @@ export interface DoctorPayrollTabPanelProps {
 	readonly onSummaryCalculated?:
 		| ((summary: DoctorPayrollSummary, advanceRub: number, customPercent: number | null) => void)
 		| undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 const IDENT_MODEL_OPTIONS = [
@@ -118,7 +127,13 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	cashAdvancePolicy = "proportional",
 	onChangeCashAdvancePolicy,
 	onSummaryCalculated,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [shiftsCount, setShiftsCount] = useState<number>(0);
 	const [advanceRub, setAdvanceRub] = useState<number>(0);
 	const [customPercent, setCustomPercent] = useState<number | null>(null);
@@ -184,10 +199,14 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	const handlePayAdvance = async () => {
 		const advanceIncrement = resolveAdvancePayAmountRub(advanceRub);
 		if (advanceIncrement === null || advanceIncrement <= 0) {
-			setFeedbackMsg("Укажите корректную сумму аванса в рублях.");
+			setFeedbackMsg(`Укажите корректную сумму аванса (${inputMeta.symbol}).`);
 			return;
 		}
-		const amountLabel = advanceIncrement.toLocaleString("ru-RU");
+		const amountLabel = formatMajorDisplayMoney(advanceIncrement, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		});
 		const amountKopecks = rublesToKopecks(advanceIncrement);
 		setFeedbackMsg("Оформляем аванс в кассе клиники");
 		if (!isDemo) {
@@ -214,7 +233,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					throw new Error(serverMsg);
 				}
 				setAdvanceRub(advanceIncrement);
-				setFeedbackMsg(`Аванс ${amountLabel} ₽ выдан врачу по РКО`);
+				setFeedbackMsg(`Аванс ${amountLabel} выдан врачу по РКО`);
 			} catch (err: unknown) {
 				const rawMsg = err instanceof Error ? err.message : "";
 				const safeMsg = sanitizeServerErrorMessage(
@@ -225,7 +244,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 			}
 		} else {
 			setAdvanceRub(advanceIncrement);
-			setFeedbackMsg(`Аванс ${amountLabel} ₽ учтён врачу (демо-режим)`);
+			setFeedbackMsg(`Аванс ${amountLabel} учтён врачу (демо-режим)`);
 		}
 		setTimeout(() => setFeedbackMsg(null), 4000);
 	};
@@ -283,7 +302,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				key: "gross",
 				header: "Кассовый чек",
 				align: "right",
-				render: (ord) => <DenteMoney kopecks={ord.grossKopecks} size="xs" className="font-semibold" />,
+				render: (ord) => <DenteMoney kopecks={ord.grossKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="xs" className="font-semibold" />,
 			},
 			{
 				key: "salaryPrice",
@@ -291,7 +310,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				align: "right",
 				render: (ord) =>
 					ord.salaryPriceKopecks !== undefined ? (
-						<DenteMoney kopecks={ord.salaryPriceKopecks} size="xs" emphasize="muted" />
+						<DenteMoney kopecks={ord.salaryPriceKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="xs" emphasize="muted" />
 					) : (
 						<span className="text-[var(--ink-muted)]">—</span>
 					),
@@ -304,7 +323,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					ord.labCostKopecks > 0 ? (
 						<span className="inline-flex items-center gap-0.5 text-[var(--danger)]">
 							<span>−</span>
-							<DenteMoney kopecks={ord.labCostKopecks} size="xs" emphasize="debt" />
+							<DenteMoney kopecks={ord.labCostKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="xs" emphasize="debt" />
 						</span>
 					) : (
 						<span className="text-[var(--ink-muted)]">—</span>
@@ -318,7 +337,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					ord.materialCostKopecks > 0 ? (
 						<span className="inline-flex items-center gap-0.5 text-[var(--warning)]">
 							<span>−</span>
-							<DenteMoney kopecks={ord.materialCostKopecks} size="xs" />
+							<DenteMoney kopecks={ord.materialCostKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="xs" />
 						</span>
 					) : (
 						<span className="text-[var(--ink-muted)]">—</span>
@@ -330,7 +349,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				align: "right",
 				render: (ord) => {
 					const { netBase } = calculateOrderNetAndFee(ord, doctor, customPercent, identSalaryModel, cashAdvancePolicy);
-					return <DenteMoney kopecks={netBase} size="xs" className="font-medium" />;
+					return <DenteMoney kopecks={netBase} currencyCode={effectiveCurrency} locale={effectiveLocale} size="xs" className="font-medium" />;
 				},
 			},
 			{
@@ -342,6 +361,8 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					return (
 						<DenteMoney
 							kopecks={fee}
+							currencyCode={effectiveCurrency}
+							locale={effectiveLocale}
 							size="xs"
 							emphasize="positive"
 							className="font-bold text-[var(--primary-text)]"
@@ -350,7 +371,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				},
 			},
 		],
-		[doctor, customPercent, identSalaryModel, cashAdvancePolicy],
+		[doctor, customPercent, identSalaryModel, cashAdvancePolicy, effectiveCurrency, effectiveLocale],
 	);
 
 	return (
@@ -399,27 +420,27 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				<div className="payroll-studio-kpi-card">
 					<span className="payroll-studio-kpi-label">Выручка услуг</span>
 					<span className="payroll-studio-kpi-value">
-						<DenteMoney kopecks={summary.totalGrossKopecks} size="md" align="left" />
+						<DenteMoney kopecks={summary.totalGrossKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" align="left" />
 					</span>
 				</div>
 				<div className="payroll-studio-kpi-card">
 					<span className="payroll-studio-kpi-label">ЗТЛ (Лаборатория)</span>
 					<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
 						<span>−</span>
-						<DenteMoney kopecks={summary.totalLabCostKopecks} size="md" emphasize="debt" align="left" />
+						<DenteMoney kopecks={summary.totalLabCostKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" emphasize="debt" align="left" />
 					</span>
 				</div>
 				<div className="payroll-studio-kpi-card">
 					<span className="payroll-studio-kpi-label">Расходные материалы</span>
 					<span className="payroll-studio-kpi-value text-[var(--warning)] inline-flex items-center gap-1">
 						<span>−</span>
-						<DenteMoney kopecks={summary.totalMaterialCostKopecks} size="md" align="left" />
+						<DenteMoney kopecks={summary.totalMaterialCostKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" align="left" />
 					</span>
 				</div>
 				<div className="payroll-studio-kpi-card">
 					<span className="payroll-studio-kpi-label">Чистая база</span>
 					<span className="payroll-studio-kpi-value">
-						<DenteMoney kopecks={summary.totalNetBaseKopecks} size="md" align="left" />
+						<DenteMoney kopecks={summary.totalNetBaseKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" align="left" />
 					</span>
 				</div>
 			</div>
@@ -428,7 +449,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				<div>
 					<div className="text-xs font-bold text-[var(--primary-text)]">Начислено врачу по ставке</div>
 					<div className="payroll-studio-hero-accrued mt-0.5">
-						<DenteMoney kopecks={summary.doctorAccruedKopecks} size="hero" align="left" />
+						<DenteMoney kopecks={summary.doctorAccruedKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="hero" align="left" />
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
 						{doctor.payoutModel === "chair_rental"
@@ -460,7 +481,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 				<div className="sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-[var(--line)]">
 					<div className="text-xs text-[var(--ink-muted)]">К выплате на руки (с учётом аванса и аренды):</div>
 					<div className="text-xl sm:text-2xl font-black text-[var(--ink)] mt-0.5">
-						<DenteMoney kopecks={summary.payoutKopecks} size="hero" align="right" />
+						<DenteMoney kopecks={summary.payoutKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="hero" align="right" />
 					</div>
 				</div>
 			</div>
@@ -539,19 +560,24 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 								<DenteInput
 									type="number"
 									min={0}
-									step={500}
-									inputMode="decimal"
-									aria-label="Сумма аванса врачу в рублях"
+									step={inputMeta.step}
+									inputMode={inputMeta.inputMode}
+									aria-label={`Сумма аванса врачу (${inputMeta.symbol})`}
 									value={advanceRub || ""}
-									placeholder="0 ₽"
+									placeholder={inputMeta.placeholder}
 									onChange={(e) => {
-										const parsed = Number(e.target.value);
-										setAdvanceRub(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
+										const parsed = parseNonNegativeMajorDraft(e.target.value, effectiveCurrency);
+										if (parsed.kind === "empty") {
+											setAdvanceRub(0);
+										} else if (parsed.kind === "valid") {
+											setAdvanceRub(parsed.majorAmount);
+										}
 									}}
 									containerClassName="w-full"
 									className="md:!h-8 md:!min-h-[32px] font-mono tabular-nums text-xs"
 								/>
 							</div>
+							<span className="text-[var(--ink-muted)] text-xs shrink-0">{inputMeta.symbol}</span>
 							<DenteButton
 								variant="secondary"
 								size="sm"
@@ -628,6 +654,8 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 								</div>
 								<DenteMoney
 									kopecks={fee}
+									currencyCode={effectiveCurrency}
+									locale={effectiveLocale}
 									size="xs"
 									emphasize="positive"
 									className="font-bold text-[var(--primary-text)]"
@@ -635,11 +663,11 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 							</div>
 							<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-1 border-t border-[var(--line)]">
 								<span className="inline-flex items-center gap-1">
-									Чек: <DenteMoney kopecks={ord.grossKopecks} size="xs" />
+									Чек: <DenteMoney kopecks={ord.grossKopecks} currencyCode={effectiveCurrency} locale={effectiveLocale} size="xs" />
 								</span>
 								<span>{ord.labCostKopecks > 0 ? `ЗТЛ: −${rub(ord.labCostKopecks)}` : "Без ЗТЛ"}</span>
 								<span className="inline-flex items-center gap-1 font-medium text-[var(--ink)]">
-									База: <DenteMoney kopecks={netBase} size="xs" />
+									База: <DenteMoney kopecks={netBase} currencyCode={effectiveCurrency} locale={effectiveLocale} size="xs" />
 								</span>
 							</div>
 						</div>

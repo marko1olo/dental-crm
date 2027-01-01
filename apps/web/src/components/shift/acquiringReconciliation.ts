@@ -3,15 +3,58 @@
  * Canonical implementation consolidated in shift domain.
  */
 
-import { escapeHtml, kopecksToNumericString, kopecksToRub, rublesToKopecks } from "@dental/shared";
+import {
+	escapeCsvCell,
+	escapeHtml,
+	getCurrencySpec,
+	kopecksToNumericString,
+	kopecksToRub,
+	rublesToKopecks,
+	type MinorUnitDigits,
+	type WorldCurrencyCode,
+} from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { activeStaffUiLocaleState } from "../../i18n/activeLocaleState";
+import {
+	formatMinorDisplayMoney,
+	type FormatDisplayMoneyOptions,
+} from "../../i18n/formatDisplayMoney";
 
 export function formatRubles(rub: number): string {
 	return kopecksToNumericString(rublesToKopecks(rub));
+}
+
+function resolveReconciliationCurrency(options?: FormatDisplayMoneyOptions): {
+	readonly currencyCode: WorldCurrencyCode;
+	readonly locale: string;
+} {
+	const currencyCode: WorldCurrencyCode =
+		options?.currencyCode ?? activeStaffUiLocaleState.currencyCode ?? "RUB";
+	const spec = getCurrencySpec(currencyCode);
+	const locale =
+		options?.locale?.trim() ||
+		(currencyCode === activeStaffUiLocaleState.currencyCode
+			? activeStaffUiLocaleState.current
+			: "") ||
+		spec.defaultLocale;
+	return { currencyCode, locale };
+}
+
+function formatMinorUnitsCsv(minorUnits: number | bigint, minorDigits: MinorUnitDigits): string {
+	const big = typeof minorUnits === "bigint" ? minorUnits : BigInt(Math.round(minorUnits));
+	const negative = big < 0n;
+	const abs = negative ? -big : big;
+	if (minorDigits === 0) {
+		return negative ? `-${abs.toString()}` : abs.toString();
+	}
+	const factor = minorDigits === 3 ? 1000n : 100n;
+	const whole = abs / factor;
+	const frac = (abs % factor).toString().padStart(minorDigits, "0");
+	return `${negative ? "-" : ""}${whole.toString()},${frac}`;
 }
 
 export interface AcquiringTerminalTransaction {
@@ -78,7 +121,11 @@ export interface AcquiringReconciliationReport {
 export function reconcileAcquiringWithKkt(
 	terminalTxs: readonly AcquiringTerminalTransaction[],
 	kktRecords: readonly KktFiscalElectronicRecord[],
+	options?: FormatDisplayMoneyOptions,
 ): AcquiringReconciliationReport {
+	const { currencyCode, locale } = resolveReconciliationCurrency(options);
+	const fmtMinor = (minor: number | bigint): string =>
+		formatMinorDisplayMoney(minor, { currencyCode, locale });
 	const approvedTerminal = terminalTxs.filter((t) => t.status === "approved");
 	const matchedKktIds = new Set<string>();
 	const matchedTerminalIds = new Set<string>();
@@ -122,8 +169,10 @@ export function reconcileAcquiringWithKkt(
 				diffRub: kopecksToRub(diffKop),
 				diffKopecks: diffKop,
 				explanationRu: isAmountSame
-					? "Сумма по терминалу и кассовый чек совпадают копейка в копейку"
-					: `Расхождение суммы: терминал ${formatRubles(t.amountRub)} ₽, касса ${formatRubles(match.electronicAmountRub)} ₽`,
+					? currencyCode === "RUB"
+						? "Сумма по терминалу и кассовый чек совпадают копейка в копейку"
+						: "Сумма по терминалу и кассовый чек полностью совпадают"
+					: `Расхождение суммы: терминал ${fmtMinor(t.amountKopecks)}, касса ${fmtMinor(match.electronicAmountKopecks)}`,
 				suggestedActionRu: isAmountSame
 					? "Действий не требуется. Сверка успешна."
 					: "Проверить частичную оплату или провести чек коррекции на разницу.",
@@ -208,8 +257,10 @@ export function reconcileAcquiringWithKkt(
 	const isExactMatch = totalDiffKop === 0 && missingKktCount === 0 && missingTerminalCount === 0 && mismatchAmountCount === 0;
 
 	const summaryTitleRu = isExactMatch
-		? "Сверка сошлась на 100% (Расхождений 0.00 ₽ — точно в копейку)"
-		: `Обнаружены расхождения: терминал ${formatRubles(kopecksToRub(totalTerminalKop))} ₽ vs касса ${formatRubles(kopecksToRub(totalKktKop))} ₽ (разница ${formatRubles(kopecksToRub(Math.abs(totalDiffKop)))} ₽)`;
+		? currencyCode === "RUB"
+			? `Сверка сошлась на 100% (Расхождений ${fmtMinor(0)} — точно в копейку)`
+			: `Сверка сошлась на 100% (Расхождений ${fmtMinor(0)})`
+		: `Обнаружены расхождения: терминал ${fmtMinor(totalTerminalKop)} vs касса ${fmtMinor(totalKktKop)} (разница ${fmtMinor(Math.abs(totalDiffKop))})`;
 
 	return {
 		totalTerminalRub: kopecksToRub(totalTerminalKop),
@@ -228,9 +279,14 @@ export function reconcileAcquiringWithKkt(
 	};
 }
 
-export function exportAcquiringReconciliationToCsv(report: AcquiringReconciliationReport): string {
+export function exportAcquiringReconciliationToCsv(
+	report: AcquiringReconciliationReport,
+	options?: FormatDisplayMoneyOptions,
+): string {
+	const { currencyCode } = resolveReconciliationCurrency(options);
+	const spec = getCurrencySpec(currencyCode);
 	const BOM = "\uFEFF";
-	const header = "Статус сверки;RRN Эквайринга;Карта / Тип;Сумма терминала (руб);ФД ККТ №;ФПД;Сумма ККТ (руб);Разница (руб);Пояснение;Рекомендуемое действие\n";
+	const header = `Статус сверки;RRN Эквайринга;Карта / Тип;Сумма терминала (${spec.code});ФД ККТ №;ФПД;Сумма ККТ (${spec.code});Разница (${spec.code});Пояснение;Рекомендуемое действие\n`;
 
 	const rows = report.reconciledItems.map((item) => {
 		const statusRu =
@@ -244,15 +300,17 @@ export function exportAcquiringReconciliationToCsv(report: AcquiringReconciliati
 
 		const rrn = item.terminalTx?.rrn || "";
 		const card = item.terminalTx ? `${item.terminalTx.panMasked} (${item.terminalTx.paymentType})` : "";
-		const termRub = formatRubles(item.terminalAmountRub || 0).replace(".", ",");
+		const termCsv = formatMinorUnitsCsv(item.terminalTx?.amountKopecks ?? 0, spec.minorUnitDigits);
 		const fdNum = item.kktRecord?.fiscalDocNumber || "";
 		const fpd = item.kktRecord?.fiscalSign || "";
-		const kktRub = formatRubles(item.kktAmountRub || 0).replace(".", ",");
-		const diffRub = formatRubles(item.diffRub || 0).replace(".", ",");
+		const kktCsv = formatMinorUnitsCsv(item.kktRecord?.electronicAmountKopecks ?? 0, spec.minorUnitDigits);
+		const diffCsv = formatMinorUnitsCsv(item.diffKopecks, spec.minorUnitDigits);
 		const expl = (item.explanationRu || "").replace(/[;\n]/g, " ");
 		const act = (item.suggestedActionRu || "").replace(/[;\n]/g, " ");
 
-		return `"${statusRu}";"${rrn}";"${card}";"${termRub}";"${fdNum}";"${fpd}";"${kktRub}";"${diffRub}";"${expl}";"${act}"`;
+		return [statusRu, rrn, card, termCsv, fdNum, fpd, kktCsv, diffCsv, expl, act]
+			.map((cell) => escapeCsvCell(cell))
+			.join(";");
 	});
 
 	return BOM + header + rows.join("\n");
@@ -268,8 +326,16 @@ export function generateAcquiringReconciliationPrintHtml(
 		reconciliationDate?: string;
 		clinicTimezone?: string | null;
 		referenceDate?: Date | string | number;
+		currencyCode?: WorldCurrencyCode | undefined;
+		locale?: string | undefined;
 	},
 ): string {
+	const { currencyCode, locale } = resolveReconciliationCurrency({
+		currencyCode: clinicInfo.currencyCode,
+		locale: clinicInfo.locale,
+	});
+	const fmtMinor = (minor: number | bigint): string =>
+		formatMinorDisplayMoney(minor, { currencyCode, locale });
 	const candidateTz = clinicInfo.clinicTimezone?.trim();
 	const resolvedTz =
 		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
@@ -313,10 +379,10 @@ export function generateAcquiringReconciliationPrintHtml(
 				<td style="padding: 6px 8px;"><span style="color: ${badgeColor}; font-weight: bold;">${badgeText}</span></td>
 				<td style="padding: 6px 8px; font-family: monospace;">${escapeHtml(item.terminalTx?.rrn || "—")}</td>
 				<td style="padding: 6px 8px;">${escapeHtml(item.terminalTx?.panMasked || "—")}</td>
-				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${escapeHtml(formatRubles(item.terminalAmountRub))} ₽</td>
+				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${escapeHtml(fmtMinor(item.terminalTx?.amountKopecks ?? 0))}</td>
 				<td style="padding: 6px 8px; font-family: monospace;">${item.kktRecord ? `ФД №${escapeHtml(item.kktRecord.fiscalDocNumber)}` : "—"}</td>
-				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${escapeHtml(formatRubles(item.kktAmountRub))} ₽</td>
-				<td style="padding: 6px 8px; text-align: right; font-weight: bold; color: ${item.diffRub === 0 ? "#059669" : "#dc2626"};">${escapeHtml(formatRubles(item.diffRub))} ₽</td>
+				<td style="padding: 6px 8px; text-align: right; font-weight: bold;">${escapeHtml(fmtMinor(item.kktRecord?.electronicAmountKopecks ?? 0))}</td>
+				<td style="padding: 6px 8px; text-align: right; font-weight: bold; color: ${item.diffKopecks === 0 ? "#059669" : "#dc2626"};">${escapeHtml(fmtMinor(item.diffKopecks))}</td>
 				<td style="padding: 6px 8px; color: #4b5563;">${escapeHtml(item.explanationRu)}</td>
 			</tr>
 		`;
@@ -351,20 +417,20 @@ export function generateAcquiringReconciliationPrintHtml(
 	<div class="kpi-box">
 		<div class="kpi-card">
 			<div class="kpi-label">Реестр эквайринга</div>
-			<div class="kpi-value">${formatRubles(report.totalTerminalRub)} ₽</div>
+			<div class="kpi-value">${escapeHtml(fmtMinor(report.totalTerminalKopecks))}</div>
 		</div>
 		<div class="kpi-card">
 			<div class="kpi-label">Чеки безналичной оплаты</div>
-			<div class="kpi-value">${formatRubles(report.totalKktRub)} ₽</div>
+			<div class="kpi-value">${escapeHtml(fmtMinor(report.totalKktKopecks))}</div>
 		</div>
 		<div class="kpi-card">
 			<div class="kpi-label">Расхождение</div>
-			<div class="kpi-value" style="color: ${report.isExactMatch ? "#059669" : "#dc2626"};">${formatRubles(report.totalDiffRub)} ₽</div>
+			<div class="kpi-value" style="color: ${report.isExactMatch ? "#059669" : "#dc2626"};">${escapeHtml(fmtMinor(report.totalDiffKopecks))}</div>
 		</div>
 		<div class="kpi-card">
 			<div class="kpi-label">Статус баланса</div>
 			<div class="kpi-value" style="font-size: 13px; color: ${report.isExactMatch ? "#059669" : "#dc2626"};">
-				${report.isExactMatch ? "Сошлось копейка в копейку" : "Есть расхождения"}
+				${report.isExactMatch ? (currencyCode === "RUB" ? "Сошлось копейка в копейку" : "Сходится полностью") : "Есть расхождения"}
 			</div>
 		</div>
 	</div>

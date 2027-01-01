@@ -7,7 +7,10 @@ import {
 	kopecksToRubles,
 	type CashAdvanceAllocationPolicy,
 	type IdentSalaryModel,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import {
 	type ClosedPayrollPeriodItem,
 	type DoctorPayrollSummary,
@@ -160,6 +163,8 @@ export interface DoctorPayrollStudioModalProps {
 	readonly closedPeriods?: readonly ClosedPayrollPeriodItem[] | undefined;
 	readonly initialIdentSalaryModel?: IdentSalaryModel | undefined;
 	readonly initialCashAdvancePolicy?: CashAdvanceAllocationPolicy | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> = ({
@@ -173,7 +178,12 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 	closedPeriods: propsClosedPeriods,
 	initialIdentSalaryModel,
 	initialCashAdvancePolicy,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
 	const isDemo = isDemoShowcaseMode();
 	const [apiDoctors, setApiDoctors] = useState<PayrollDoctorProfile[]>([]);
 	const [apiOrders, setApiOrders] = useState<PayrollServiceOrder[] | null>(null);
@@ -522,7 +532,12 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 		[allDoctorsSummaries],
 	);
 
-	const rub = (kop: number) => `${kopecksToRubles(kop).toLocaleString("ru-RU")} ₽`;
+	const rub = (kop: number) =>
+		formatMinorDisplayMoney(kop, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		});
 	const calcCompat = useMemo(
 		() => buildDoctorPayrollCalculation(effectiveDoctorSummary, selectedDoctor, periodDates, activeTabCustomPercent),
 		[effectiveDoctorSummary, selectedDoctor, periodDates, activeTabCustomPercent],
@@ -667,6 +682,8 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 				<span className="text-base font-bold text-[var(--ink)]">
 					<DenteMoney
 						kopecks={activeTab === "summary" ? clinicTotals.payout : effectiveDoctorSummary.payoutKopecks}
+						currencyCode={effectiveCurrency}
+						locale={effectiveLocale}
 						size="md"
 						align="left"
 					/>
@@ -878,34 +895,34 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 							<div className="payroll-studio-kpi-card">
 								<span className="payroll-studio-kpi-label">Выручка клиники (касса)</span>
 								<span className="payroll-studio-kpi-value">
-									<DenteMoney kopecks={clinicTotals.gross} size="md" align="left" />
+									<DenteMoney kopecks={clinicTotals.gross} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" align="left" />
 								</span>
 							</div>
 							<div className="payroll-studio-kpi-card">
 								<span className="payroll-studio-kpi-label">Затраты на ЗТЛ</span>
 								<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
 									<span>−</span>
-									<DenteMoney kopecks={clinicTotals.lab} size="md" emphasize="debt" align="left" />
+									<DenteMoney kopecks={clinicTotals.lab} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" emphasize="debt" align="left" />
 								</span>
 							</div>
 							<div className="payroll-studio-kpi-card">
 								<span className="payroll-studio-kpi-label">Материалы</span>
 								<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
 									<span>−</span>
-									<DenteMoney kopecks={clinicTotals.materials} size="md" emphasize="debt" align="left" />
+									<DenteMoney kopecks={clinicTotals.materials} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" emphasize="debt" align="left" />
 								</span>
 							</div>
 							<div className="payroll-studio-kpi-card">
 								<span className="payroll-studio-kpi-label">Чистая база</span>
 								<span className="payroll-studio-kpi-value">
-									<DenteMoney kopecks={clinicTotals.netBase} size="md" align="left" />
+									<DenteMoney kopecks={clinicTotals.netBase} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" align="left" />
 								</span>
 							</div>
 							<div className="payroll-studio-kpi-card">
 								<span className="payroll-studio-kpi-label">НДФЛ (13%)</span>
 								<span className="payroll-studio-kpi-value text-[var(--danger)] inline-flex items-center gap-1">
 									<span>−</span>
-									<DenteMoney kopecks={clinicTotals.ndfl} size="md" emphasize="debt" align="left" />
+									<DenteMoney kopecks={clinicTotals.ndfl} currencyCode={effectiveCurrency} locale={effectiveLocale} size="md" emphasize="debt" align="left" />
 								</span>
 							</div>
 							<div className="payroll-studio-kpi-card bg-[var(--teal-surface)] border-[var(--primary)]/30">
@@ -915,6 +932,8 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 								<span className="payroll-studio-kpi-value text-[var(--primary-text)]">
 									<DenteMoney
 										kopecks={clinicTotals.payout}
+										currencyCode={effectiveCurrency}
+										locale={effectiveLocale}
 										size="md"
 										emphasize="positive"
 										align="left"
@@ -968,6 +987,8 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 							onChangeIdentSalaryModel={setIdentSalaryModel}
 							cashAdvancePolicy={cashAdvancePolicy}
 							onChangeCashAdvancePolicy={setCashAdvancePolicy}
+							currencyCode={effectiveCurrency}
+							locale={effectiveLocale}
 							onSummaryCalculated={(s, adv, pct) => {
 								setActiveTabDoctorSummary(s);
 								setActiveTabAdvanceRub(adv);

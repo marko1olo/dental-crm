@@ -4,6 +4,9 @@
  */
 
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { DenteSegmented, ResponsiveModalSurface } from "../ui";
 import { ServiceReceiptPrintDocument } from "./ServiceReceiptPrintDocument.js";
 import {
@@ -15,8 +18,21 @@ import {
 
 export type { CashReceiptPrintModalProps };
 
-export const CashReceiptPrintModal: React.FC<CashReceiptPrintModalProps> = (props) => {
-	const { isOpen, onClose } = props;
+export const CashReceiptPrintModal: React.FC<
+	CashReceiptPrintModalProps & {
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: string | undefined;
+	}
+> = (props) => {
+	const { isOpen, onClose, currencyCode, locale } = props;
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const zeroMoneyLabel = formatMajorDisplayMoney(0, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	});
 	const {
 		format,
 		setFormat,
@@ -36,7 +52,7 @@ export const CashReceiptPrintModal: React.FC<CashReceiptPrintModalProps> = (prop
 			onClose={onClose}
 			title={
 				effectiveReceipt.isWarrantyZeroAct
-					? "Гарантийный акт (0 ₽)"
+					? `Гарантийный акт (${zeroMoneyLabel})`
 					: "Кассовый чек и слип"
 			}
 			subtitle={`${effectiveReceipt.isWarrantyZeroAct ? "Акт" : "Чек"} №${effectiveReceipt.receiptNumber} · ${effectiveReceipt.receiptDateRu}`}

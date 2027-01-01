@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-	formatKopecksRu,
 	generateUuidV7,
 	type CrptMarkingValidationResponse,
 	type PaymentExecutionSagaDto,
 	type PaymentSagaChannel,
 	type PaymentSagaState,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import {
 	AlertTriangle,
@@ -16,9 +16,13 @@ import {
 	ShieldCheck,
 	XCircle,
 } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing";
-import { DenteButton, DenteInput, DenteSelect, DenteTextarea } from "../../ui";
+import { DenteButton, DenteInput, DenteMoney, DenteSelect, DenteTextarea } from "../../ui";
 import {
 	confirmPaymentSagaTerminalRequest,
 	fetchPatientsForShiftSaga,
@@ -80,13 +84,21 @@ export interface PaymentSagaAndMarkingPanelProps {
 	readonly isOpen: boolean;
 	readonly defaultExpanded?: boolean | undefined;
 	readonly hideCollapseToggle?: boolean | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProps> = ({
 	isOpen,
 	defaultExpanded = false,
 	hideCollapseToggle = false,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 	const [patients, setPatients] = useState<SagaPatientOption[]>([]);
 	const [patientsLoadError, setPatientsLoadError] = useState<string | null>(null);
@@ -157,12 +169,12 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 			setSagaError("Выберите пациента из списка для запуска терминальной операции.");
 			return;
 		}
-		const parsedAmount = parseNonNegativeRublesDraft(amountRub);
+		const parsedAmount = parseNonNegativeMajorDraft(amountRub, effectiveCurrency);
 		if (parsedAmount.kind !== "valid") {
-			setSagaError("Укажите сумму операции цифрами, например 1500 или 1 500,50.");
+			setSagaError(`Укажите сумму операции цифрами, например ${inputMeta.example}.`);
 			return;
 		}
-		const amountKopecks = Number(parsedAmount.kopecks);
+		const amountKopecks = Number(parsedAmount.minorUnits);
 		if (!Number.isSafeInteger(amountKopecks) || amountKopecks <= 0) {
 			setSagaError("Укажите положительную сумму операции.");
 			return;
@@ -342,10 +354,10 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 								}))}
 							/>
 							<DenteInput
-								label="Сумма (₽)"
+								label={`Сумма (${inputMeta.symbol})`}
 								type="text"
-								inputMode="decimal"
-								placeholder="1 500,00"
+								inputMode={inputMeta.inputMode}
+								placeholder={inputMeta.placeholder}
 								value={amountRub}
 								onChange={(e) => setAmountRub(e.target.value)}
 								aria-label="Сумма терминальной операции"
@@ -423,9 +435,15 @@ export const PaymentSagaAndMarkingPanel: React.FC<PaymentSagaAndMarkingPanelProp
 										>
 											<div className="flex flex-wrap items-center justify-between gap-2">
 												<div className="flex items-center gap-2 min-w-0">
-													<span className="dente-money text-sm font-semibold font-sans tabular-nums text-[var(--ink)]">
-														{formatKopecksRu(saga.amountKopecks)}
-													</span>
+													<DenteMoney
+														kopecks={saga.amountKopecks}
+														currencyCode={effectiveCurrency}
+														locale={effectiveLocale}
+														size="sm"
+														align="left"
+														showKopecks
+														className="font-semibold"
+													/>
 													<span className="text-xs text-[var(--ink-muted)] truncate">
 														{PAYMENT_SAGA_CHANNELS.find((c) => c.value === saga.paymentChannel)?.label ??
 															saga.paymentChannel}

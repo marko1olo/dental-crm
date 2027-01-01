@@ -1,5 +1,8 @@
 import React from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Receipt, ShieldCheck, X } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteBadge, DenteButton, DenteSegmented } from "../../ui";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
@@ -8,6 +11,8 @@ export interface CashReceiptModalHeaderProps {
 	readonly format: "80mm" | "a4";
 	readonly onSetFormat: (f: "80mm" | "a4") => void;
 	readonly onClose: () => void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const CashReceiptModalHeader: React.FC<CashReceiptModalHeaderProps> = ({
@@ -15,7 +20,17 @@ export const CashReceiptModalHeader: React.FC<CashReceiptModalHeaderProps> = ({
 	format,
 	onSetFormat,
 	onClose,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const zeroMoneyLabel = formatMajorDisplayMoney(0, {
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
+		trimWholeFraction: true,
+	});
 	return (
 		<div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)] bg-[var(--paper-soft)] shrink-0 gap-2">
 			<div className="flex items-center gap-2.5 min-w-0">
@@ -31,7 +46,7 @@ export const CashReceiptModalHeader: React.FC<CashReceiptModalHeaderProps> = ({
 					>
 						<span>
 							{effectiveReceipt.isWarrantyZeroAct
-								? "Гарантийный акт (0 ₽)"
+								? `Гарантийный акт (${zeroMoneyLabel})`
 								: "Кассовый чек и слип"}
 						</span>
 						<DenteBadge tone={effectiveReceipt.isWarrantyZeroAct ? "info" : "accent"}>
