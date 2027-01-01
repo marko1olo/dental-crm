@@ -158,6 +158,7 @@ describe("STOW-RS Route Security & Zero Dead-Ends Endpoints", () => {
 			const node: {
 				from: (tbl: unknown) => typeof node;
 				where: () => typeof node;
+				orderBy: () => typeof node;
 				limit: () => Promise<unknown[]>;
 				then: (onfulfilled?: ((value: unknown[]) => unknown) | null) => Promise<unknown>;
 			} = {
@@ -166,6 +167,7 @@ describe("STOW-RS Route Security & Zero Dead-Ends Endpoints", () => {
 					return node;
 				},
 				where: () => node,
+				orderBy: () => node,
 				limit: () => {
 					if (currentTable === schema.organizations) {
 						return Promise.resolve([{ id: ORG_ID }]);
@@ -194,7 +196,10 @@ describe("STOW-RS Route Security & Zero Dead-Ends Endpoints", () => {
 					onInsert?.(vals);
 					return node;
 				},
-				returning: () => Promise.resolve([{ id: "generated-uuid-id" }]),
+				onConflictDoNothing: () => node,
+				returning: () => Promise.resolve([{ id: "generated-uuid-id", patientId: null }]),
+				then: (onfulfilled?: ((value: unknown[]) => unknown) | null) =>
+					Promise.resolve([{ id: "generated-uuid-id", patientId: null }]).then(onfulfilled ?? undefined),
 			};
 			return node;
 		};
@@ -202,7 +207,11 @@ describe("STOW-RS Route Security & Zero Dead-Ends Endpoints", () => {
 		const update = () => {
 			const node = {
 				set: () => node,
-				where: () => Promise.resolve([]),
+				where: () => ({
+					returning: () => Promise.resolve([]),
+					then: (onfulfilled?: ((value: unknown[]) => unknown) | null) =>
+						Promise.resolve([]).then(onfulfilled ?? undefined),
+				}),
 			};
 			return node;
 		};

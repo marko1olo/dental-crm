@@ -9,12 +9,17 @@ import {
 	type ImagingFilenameHints,
 } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import {
+	evaluateBirthDateScore,
+	FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
+} from "../../routes/imaging/fioBinding/fioMatcher.js";
 import { matchPatientForDicom } from "../../routes/imaging/patientFioBindingEngine.js";
 import { resolveClinicTimeZone } from "../../routes/payrollModules/payrollTypesAndQueries.js";
+import { resolveUnmatchedImagingTaskInTx } from "../tasks/actionTaskMaterializer.js";
 import {
 	formatStudyDimensions,
 	formatStudyVoxelSpacing,
@@ -110,6 +115,9 @@ export async function resolveOrAutoCreatePatientForDicom(
 			};
 		}
 
+		const effectiveDicomBirthDate =
+			patientBirthDate?.trim() || filenameHints?.birthDate?.trim() || null;
+
 		// 1. Поиск по прямому номеру карты / UUID / подсказке из имени файла
 		const effectiveChartNumber =
 			patientChartNumber?.trim() ||
@@ -125,6 +133,7 @@ export async function resolveOrAutoCreatePatientForDicom(
 					.select({
 						id: schema.patients.id,
 						fullName: schema.patients.fullName,
+						birthDate: schema.patients.birthDate,
 						mergedIntoPatientId: schema.patients.mergedIntoPatientId,
 					})
 					.from(schema.patients)
@@ -138,6 +147,21 @@ export async function resolveOrAutoCreatePatientForDicom(
 
 				if (directUuidMatch) {
 					const effectiveId = directUuidMatch.mergedIntoPatientId ?? directUuidMatch.id;
+					const birthDateEval = evaluateBirthDateScore(
+						effectiveDicomBirthDate,
+						directUuidMatch.birthDate,
+					);
+					if (birthDateEval.conflict) {
+						return {
+							patientId: effectiveId,
+							patientFullName: directUuidMatch.fullName,
+							isNewPatientCreated: false,
+							bindingStatus: "pending_review",
+							bindingConfidence: FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
+							matchMethod: "uuid_birth_year_conflict_pending_review",
+							matchDetails: `UUID карты совпал с ${directUuidMatch.fullName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется ручная проверка.`,
+						};
+					}
 					return {
 						patientId: effectiveId,
 						patientFullName: directUuidMatch.fullName,
@@ -155,6 +179,7 @@ export async function resolveOrAutoCreatePatientForDicom(
 				.select({
 					id: schema.patients.id,
 					fullName: schema.patients.fullName,
+					birthDate: schema.patients.birthDate,
 					mergedIntoPatientId: schema.patients.mergedIntoPatientId,
 				})
 				.from(schema.patients)
@@ -183,6 +208,21 @@ export async function resolveOrAutoCreatePatientForDicom(
 			const chartMatch = chartMatches[0];
 			if (chartMatch) {
 				const effectiveId = chartMatch.mergedIntoPatientId ?? chartMatch.id;
+				const birthDateEval = evaluateBirthDateScore(
+					effectiveDicomBirthDate,
+					chartMatch.birthDate,
+				);
+				if (birthDateEval.conflict) {
+					return {
+						patientId: effectiveId,
+						patientFullName: chartMatch.fullName,
+						isNewPatientCreated: false,
+						bindingStatus: "pending_review",
+						bindingConfidence: FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
+						matchMethod: "chart_number_birth_year_conflict_pending_review",
+						matchDetails: `Номер карты/ID аппарата (${rawChart}) совпал с ${chartMatch.fullName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется ручная проверка.`,
+					};
+				}
 				return {
 					patientId: effectiveId,
 					patientFullName: chartMatch.fullName,
@@ -350,11 +390,10 @@ export async function syncExistingStudyPatientBinding(
 	organizationId: string,
 ): Promise<void> {
 	if (existingPatientId === null && patientBinding.patientId) {
-		const nextStatus =
-			patientBinding.bindingStatus === "pending_review" ||
-			patientBinding.bindingStatus === "unassigned"
-				? "needs_review"
-				: "available";
+		const isResolvedBind =
+			patientBinding.bindingStatus === "auto_bound" ||
+			patientBinding.bindingStatus === "manual_bound";
+		const nextStatus = isResolvedBind ? "available" : "needs_review";
 		await executor
 			.update(schema.imagingStudies)
 			.set({
@@ -369,6 +408,9 @@ export async function syncExistingStudyPatientBinding(
 					eq(schema.imagingStudies.id, studyId),
 				),
 			);
+		if (isResolvedBind) {
+			await resolveUnmatchedImagingTaskInTx(executor, organizationId, studyId, "bound");
+		}
 	}
 }
 
@@ -394,6 +436,12 @@ export async function ensureStudyRecord(
 		metadata,
 		patientBinding,
 	} = params;
+
+	// Serialize parallel study creation until DDL adds UNIQUE (organization_id, study_instance_uid).
+	const studyLockKey = `dente_imaging_study:${organizationId}:${metadata.studyInstanceUid}`;
+	await executor.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${studyLockKey}, 0))`,
+	);
 
 	const [existingStudy] = await executor
 		.select()
@@ -459,10 +507,34 @@ export async function ensureStudyRecord(
 			dicomPatientId: metadata.patientChartNumber,
 			dicomBirthDate: metadata.patientBirthDate,
 		})
+		.onConflictDoNothing()
 		.returning({ id: schema.imagingStudies.id });
 
 	if (!insertedStudy) {
-		throw new Error("Не удалось создать запись исследования в PostgreSQL.");
+		const [winnerStudy] = await executor
+			.select({
+				id: schema.imagingStudies.id,
+				patientId: schema.imagingStudies.patientId,
+			})
+			.from(schema.imagingStudies)
+			.where(
+				and(
+					eq(schema.imagingStudies.organizationId, organizationId),
+					eq(schema.imagingStudies.studyInstanceUid, metadata.studyInstanceUid),
+				),
+			)
+			.limit(1);
+		if (!winnerStudy) {
+			throw new Error("Не удалось создать запись исследования в PostgreSQL.");
+		}
+		await syncExistingStudyPatientBinding(
+			winnerStudy.id,
+			winnerStudy.patientId,
+			patientBinding,
+			executor,
+			organizationId,
+		);
+		return { studyId: winnerStudy.id, isNewStudy: false };
 	}
 
 	return { studyId: insertedStudy.id, isNewStudy: true };
@@ -477,6 +549,12 @@ export async function ensureSeriesRecord(
 	metadata: DicomIngestMetadataWithRequiredUids,
 	executor: TenantDb,
 ): Promise<string> {
+	// Serialize parallel series creation until DDL adds UNIQUE (organization_id, study_id, dicom_series_uid).
+	const seriesLockKey = `dente_imaging_series:${organizationId}:${studyId}:${metadata.seriesInstanceUid}`;
+	await executor.execute(
+		sql`SELECT pg_advisory_xact_lock(hashtextextended(${seriesLockKey}, 0))`,
+	);
+
 	const [existingSeries] = await executor
 		.select()
 		.from(schema.imagingSeries)
@@ -504,10 +582,25 @@ export async function ensureSeriesRecord(
 			bodyPartExamined: "JAW",
 			seriesDescription: metadata.seriesDescription ?? metadata.suggestedStudyTitle,
 		})
+		.onConflictDoNothing()
 		.returning({ id: schema.imagingSeries.id });
 
 	if (!insertedSeries) {
-		throw new Error("Не удалось создать запись серии в PostgreSQL.");
+		const [winnerSeries] = await executor
+			.select({ id: schema.imagingSeries.id })
+			.from(schema.imagingSeries)
+			.where(
+				and(
+					eq(schema.imagingSeries.organizationId, organizationId),
+					eq(schema.imagingSeries.studyId, studyId),
+					eq(schema.imagingSeries.dicomSeriesUid, metadata.seriesInstanceUid),
+				),
+			)
+			.limit(1);
+		if (!winnerSeries) {
+			throw new Error("Не удалось создать запись серии в PostgreSQL.");
+		}
+		return winnerSeries.id;
 	}
 
 	return insertedSeries.id;
@@ -550,8 +643,13 @@ export async function mirrorIntraoralXrayScan(
 		.where(
 			and(
 				eq(schema.xrayScans.organizationId, organizationId),
-				eq(schema.xrayScans.patientId, patientId),
-				eq(schema.xrayScans.originalFilename, `${metadata.sopInstanceUid}.dcm`),
+				or(
+					eq(schema.xrayScans.id, studyId),
+					and(
+						eq(schema.xrayScans.patientId, patientId),
+						eq(schema.xrayScans.originalFilename, `${metadata.sopInstanceUid}.dcm`),
+					),
+				),
 			),
 		)
 		.limit(1);
@@ -564,11 +662,12 @@ export async function mirrorIntraoralXrayScan(
 	const maNote = metadata.ma ? ` ${metadata.ma} мА` : "";
 	const expNote = metadata.exposureTimeMs ? ` ${metadata.exposureTimeMs} мс` : "";
 	const dapNote = metadata.doseAreaProductDap ? ` (DAP: ${metadata.doseAreaProductDap})` : "";
-	const technicalNote = `Визиограф EzSensor:${kvpNote}${maNote}${expNote}${dapNote}`.trim();
+	const technicalNote = `Визиограф:${kvpNote}${maNote}${expNote}${dapNote}`.trim();
 
 	const [insertedXray] = await executor
 		.insert(schema.xrayScans)
 		.values({
+			id: studyId,
 			organizationId,
 			patientId,
 			visitId,
@@ -582,9 +681,25 @@ export async function mirrorIntraoralXrayScan(
 			toothCode,
 			notes: technicalNote,
 		})
+		.onConflictDoNothing()
 		.returning({ id: schema.xrayScans.id });
 
-	return insertedXray?.id ?? null;
+	if (insertedXray) {
+		return insertedXray.id;
+	}
+
+	const [winnerXray] = await executor
+		.select({ id: schema.xrayScans.id })
+		.from(schema.xrayScans)
+		.where(
+			and(
+				eq(schema.xrayScans.organizationId, organizationId),
+				eq(schema.xrayScans.id, studyId),
+			),
+		)
+		.limit(1);
+
+	return winnerXray?.id ?? null;
 }
 
 /**
@@ -654,6 +769,8 @@ export async function rebindStudyToPatient(
 			throw new Error(`Исследование с ID ${studyId} не найдено в базе клиники.`);
 		}
 
+		await resolveUnmatchedImagingTaskInTx(tx, organizationId, studyId, "bound");
+
 		return {
 			success: true,
 			studyId,
@@ -703,6 +820,8 @@ export async function unbindStudy(
 		if (!updatedStudy) {
 			throw new Error(`Исследование с ID ${studyId} не найдено в базе клиники.`);
 		}
+
+		await resolveUnmatchedImagingTaskInTx(tx, organizationId, studyId, "bound");
 
 		return {
 			success: true,

@@ -261,12 +261,13 @@ describe("08P Watch Folder P1: bounded SQL binding, .7z/.rar archive reuse, and 
 	after(async () => {
 		dicomCrawlerDaemon.stop();
 		await withFixtureTenant(orgId, async (tx) => {
-			await tx.delete(schema.syncTombstones).where(eq(schema.syncTombstones.organizationId, orgId));
 			await tx.delete(schema.imagingStudies).where(eq(schema.imagingStudies.organizationId, orgId));
 			await tx.delete(schema.appointments).where(eq(schema.appointments.organizationId, orgId));
 			await tx.delete(schema.patients).where(eq(schema.patients.organizationId, orgId));
 			await tx.delete(schema.chairs).where(eq(schema.chairs.organizationId, orgId));
+			await tx.delete(schema.syncTombstones).where(eq(schema.syncTombstones.organizationId, orgId));
 			await tx.delete(schema.clinics).where(eq(schema.clinics.organizationId, orgId));
+			await tx.delete(schema.syncTombstones).where(eq(schema.syncTombstones.organizationId, orgId));
 			await tx.delete(schema.organizations).where(eq(schema.organizations.id, orgId));
 		});
 		if (tempDir && fs.existsSync(tempDir)) {

@@ -319,16 +319,37 @@ export function calculateMatchScore(
 	},
 	context?: MatchScoreContext | undefined,
 ): ScoredMatch {
-	// 1. Проверка по DICOM PatientID (0010,0020)
+	const rawDicomName = dicom.dicomPatientName?.trim() ?? "";
+	const rawFilenameName = context?.filenamePatientName?.trim() ?? "";
+	const effectiveBirthDate =
+		dicom.dicomBirthDate?.trim() || context?.filenameBirthDate?.trim() || null;
+
+	// 1. Проверка по DICOM PatientID (0010,0020) со сверкой конфликта года рождения
 	if (dicom.dicomPatientId) {
 		const trimmedPid = dicom.dicomPatientId.trim().toLowerCase();
 		if (trimmedPid === patient.id.toLowerCase()) {
+			const idBirthDateEval = evaluateBirthDateScore(
+				effectiveBirthDate,
+				patient.birthDate,
+			);
+			if (idBirthDateEval.conflict) {
+				return {
+					patientId: patient.id,
+					patientFullName: patient.fullName,
+					confidence: FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
+					rawScore: 100 + idBirthDateEval.bonus,
+					exactBirthDateMatch: false,
+					status: "pending_review",
+					matchMethod: "dicom_patient_id_birth_year_conflict_pending_review",
+					matchDetails: `UUID карты совпал с ${patient.fullName}, но обнаружен конфликт даты рождения. ${idBirthDateEval.explanation}. Требуется проверка.`,
+				};
+			}
 			return {
 				patientId: patient.id,
 				patientFullName: patient.fullName,
 				confidence: 100,
 				rawScore: 100,
-				exactBirthDateMatch: true,
+				exactBirthDateMatch: idBirthDateEval.bonus === 30,
 				status: "auto_bound",
 				matchMethod: "dicom_patient_id_exact",
 				matchDetails: "Точное совпадение PatientID с UUID карты пациента в CRM",
@@ -336,8 +357,6 @@ export function calculateMatchScore(
 		}
 	}
 
-	const rawDicomName = dicom.dicomPatientName?.trim() ?? "";
-	const rawFilenameName = context?.filenamePatientName?.trim() ?? "";
 	const dicomNameIsGeneric = isGenericPlaceholderPatientName(rawDicomName);
 	const filenameNameIsGeneric = isGenericPlaceholderPatientName(rawFilenameName);
 	const effectiveName = !dicomNameIsGeneric
@@ -347,9 +366,6 @@ export function calculateMatchScore(
 			: "";
 	const isGenericIdentity =
 		context?.isGenericIdentity ?? effectiveName.length === 0;
-
-	const effectiveBirthDate =
-		dicom.dicomBirthDate?.trim() || context?.filenameBirthDate?.trim() || null;
 
 	// 2. Расчет сходства по ФИО (0 при пустом / generic-placeholder имени)
 	const fioScore = isGenericIdentity

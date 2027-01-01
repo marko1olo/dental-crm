@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
@@ -8,6 +9,7 @@ import * as schema from "../../../db/schema.js";
 import { getRequestIdentity, requireOrganizationId } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
+import { writeFileAtomicExclusive } from "../../../services/dicom/ingest/studyIngestCore.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { normalizeUid, organizationExists, parseDicomBufferForStow, UUID_SHAPE } from "../../dicomwebHelpers.js";
 import { resolveStowBinding } from "./stowBindingHelper.js";
@@ -222,8 +224,32 @@ export async function handleDicomwebStow(
 
 	const normalizedRelativePath = path.posix.join("uploads", "dicom", organizationId, studyUid, seriesUid, `${sopInstanceUid}.dcm`);
 	const permanentDiskPath = path.resolve(process.cwd(), normalizedRelativePath);
-	await fs.mkdir(path.dirname(permanentDiskPath), { recursive: true });
-	await fs.rename(tempFilePath, permanentDiskPath);
+	let createdNewFile = false;
+	try {
+		const promoteRes = await writeFileAtomicExclusive(
+			path.dirname(permanentDiskPath),
+			permanentDiskPath,
+			async (stagedTempPath) => {
+				try {
+					await fs.rename(tempFilePath, stagedTempPath);
+				} catch (moveErr: unknown) {
+					if (
+						typeof moveErr === "object" &&
+						moveErr !== null &&
+						"code" in moveErr &&
+						moveErr.code === "EXDEV"
+					) {
+						await fs.copyFile(tempFilePath, stagedTempPath, fsConstants.COPYFILE_EXCL);
+						return;
+					}
+					throw moveErr;
+				}
+			},
+		);
+		createdNewFile = promoteRes.createdNewFile;
+	} finally {
+		await cleanupFileBestEffort(tempFilePath, "promoted_to_permanent_storage");
+	}
 
 	let fileSizeOnDisk: number | undefined;
 	try {
@@ -278,10 +304,20 @@ export async function handleDicomwebStow(
 			fileSizeOnDisk,
 		});
 	} catch (dbErr) {
-		await cleanupFileBestEffort(permanentDiskPath, "db_persist_failed");
+		if (createdNewFile) {
+			await cleanupFileBestEffort(permanentDiskPath, "db_persist_failed");
+		}
 		request.log.error(
-			{ err: dbErr, permanentDiskPath, studyUid: parsed.studyUid, sopInstanceUid: parsed.sopInstanceUid },
-			"Сбой сохранения метаданных DICOM STOW в БД, осиротевший файл удален с диска",
+			{
+				err: dbErr,
+				permanentDiskPath,
+				createdNewFile,
+				studyUid: parsed.studyUid,
+				sopInstanceUid: parsed.sopInstanceUid,
+			},
+			createdNewFile
+				? "Сбой сохранения метаданных DICOM STOW в БД, новый файл удален с диска"
+				: "Сбой сохранения метаданных DICOM STOW в БД; существующий файл победителя гонки сохранён",
 		);
 		return reply.code(500).send({
 			error: "DicomStoragePersistenceFailed",

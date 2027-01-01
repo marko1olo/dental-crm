@@ -55,6 +55,7 @@ import {
 	ZIP_MAX_HEADER_PREFIX,
 	JUNK_VIEWER_EXTENSIONS,
 	JUNK_VIEWER_PATH_REGEX,
+	buildContentHashArchiveStudyUid,
 	type ZipCentralEntry,
 	type StudyUnpackMetadata,
 	type ArchiveStatsCollector,
@@ -310,8 +311,7 @@ export async function inspectZipForDicom(
 
 		const sliceCount = finalCandidates.length;
 		const studyInstanceUid =
-			metadata?.studyInstanceUid ||
-			`archive.study.${path.basename(filePath).replace(/[^a-zA-Z0-9.-]/g, "_")}`;
+			metadata?.studyInstanceUid || (await buildContentHashArchiveStudyUid(filePath));
 
 		return {
 			isDicomArchive: true,
@@ -583,9 +583,8 @@ export async function unpackZipArchive(
 					const prefixBuf = Buffer.concat(prefixChunks, prefixBytes);
 					const isPart10 = hasDicomPart10Magic(prefixBuf);
 					const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(safeRelPath);
-					const isDicomExt = ext === ".dcm" || ext === ".dicom" || ext === ".ima";
 
-					if (!isPart10 && !isDicomdir && !isDicomExt) {
+					if (!isPart10 && !isDicomdir) {
 						await unlink(tmpPath).catch((unlinkErr: unknown) => {
 							logger.debug({ err: safeLogError(unlinkErr), tmpPath }, "Cleanup of non-DICOM ZIP tmp file skipped");
 						});

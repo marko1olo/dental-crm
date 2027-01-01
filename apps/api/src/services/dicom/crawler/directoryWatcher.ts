@@ -3,14 +3,13 @@
  * рекурсивный поиск исследований и мониторинг горячих папок (fs.watch) с debouncing.
  */
 
-import { createHash } from "node:crypto";
-import { createReadStream, existsSync, lstatSync, realpathSync, statSync, readdirSync, watch, type FSWatcher } from "node:fs";
+import { existsSync, lstatSync, realpathSync, statSync, readdirSync, watch, type FSWatcher } from "node:fs";
 import { lstat, open, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { BoundedStringSet, BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
-import { DEBOUNCE_FILE_STABILIZE_MS, JUNK_VIEWER_PATH_REGEX } from "./types.js";
+import { computeFileSha256Stream, DEBOUNCE_FILE_STABILIZE_MS, JUNK_VIEWER_PATH_REGEX } from "./types.js";
 import { isSupportedDicomArchiveExt } from "./archiveInspector.js";
 
 const logger = createApiLogger("dicomDirectoryWatcher");
@@ -20,6 +19,9 @@ const DEFAULT_HOT_REQUIRED_STABLE_PASSES = 2;
 const DEFAULT_MAX_WATCH_DEPTH = 6;
 const DEFAULT_MAX_FALLBACK_WATCH_DIRS = 256;
 const WATCH_DEDUPE_LIMIT = 10_000;
+const DEFAULT_MAX_HANDLER_FAILURE_ATTEMPTS = 3;
+const DEFAULT_HANDLER_FAILURE_BACKOFF_MS = 1000;
+const HANDLER_FAILURE_CACHE_TTL_MS = 30 * 60_000;
 
 function isSkippedWatchSubdirName(dirName: string): boolean {
 	const dirLower = dirName.toLowerCase();
@@ -101,16 +103,6 @@ export function validateHotFolderCandidatePath(
 		return { ok: false, code: "EXECUTABLE_BLOCKED" };
 	}
 	return { ok: true, resolvedPath: resolvedCandidate };
-}
-
-async function computeHotFileSha256Stream(filePath: string): Promise<string> {
-	return new Promise<string>((resolve, reject) => {
-		const hash = createHash("sha256");
-		const rs = createReadStream(filePath, { highWaterMark: 64 * 1024 });
-		rs.on("data", (chunk) => hash.update(chunk));
-		rs.on("error", reject);
-		rs.on("end", () => resolve(hash.digest("hex")));
-	});
 }
 
 /**
@@ -353,6 +345,8 @@ export interface HotFolderWatchOptions {
 	readonly forceNonRecursiveFallback?: boolean | undefined;
 	readonly maxWatchDepth?: number | undefined;
 	readonly maxFallbackWatchDirs?: number | undefined;
+	readonly maxHandlerFailureAttempts?: number | undefined;
+	readonly handlerFailureBackoffMs?: number | undefined;
 	readonly openFileFn?: HotFileOpenFn | undefined;
 }
 
@@ -371,8 +365,18 @@ export class HotFolderWatchController {
 	private readonly forceNonRecursiveFallback: boolean;
 	private readonly maxWatchDepth: number;
 	private readonly maxFallbackWatchDirs: number;
+	private readonly maxHandlerFailureAttempts: number;
+	private readonly handlerFailureBackoffMs: number;
 	private readonly openFileFn: HotFileOpenFn;
 	private readonly handledContentHashes = new BoundedStringSet(WATCH_DEDUPE_LIMIT);
+	private readonly inFlightContentHashes = new BoundedStringSet(WATCH_DEDUPE_LIMIT);
+	private readonly failedContentRetries = new BoundedTtlMap<
+		string,
+		{ attempts: number; nextRetryAt: number }
+	>({
+		maxEntries: WATCH_DEDUPE_LIMIT,
+		ttlMs: HANDLER_FAILURE_CACHE_TTL_MS,
+	});
 	private readonly watchedSubdirPaths = new BoundedStringSet(WATCH_DEDUPE_LIMIT);
 	private readonly visitedRealDirs = new BoundedStringSet(WATCH_DEDUPE_LIMIT);
 	private pendingFileChecks = new BoundedTtlMap<string, NodeJS.Timeout>({
@@ -400,6 +404,14 @@ export class HotFolderWatchController {
 		this.forceNonRecursiveFallback = options?.forceNonRecursiveFallback === true;
 		this.maxWatchDepth = Math.max(0, options?.maxWatchDepth ?? DEFAULT_MAX_WATCH_DEPTH);
 		this.maxFallbackWatchDirs = Math.max(1, options?.maxFallbackWatchDirs ?? DEFAULT_MAX_FALLBACK_WATCH_DIRS);
+		this.maxHandlerFailureAttempts = Math.max(
+			1,
+			options?.maxHandlerFailureAttempts ?? DEFAULT_MAX_HANDLER_FAILURE_ATTEMPTS,
+		);
+		this.handlerFailureBackoffMs = Math.max(
+			0,
+			options?.handlerFailureBackoffMs ?? DEFAULT_HANDLER_FAILURE_BACKOFF_MS,
+		);
 		this.openFileFn = options?.openFileFn ?? ((filePath, flags) => open(filePath, flags));
 	}
 
@@ -743,17 +755,81 @@ export class HotFolderWatchController {
 			}
 			if (this.closed) return;
 
+			let computedSha256: string | null = null;
 			if (this.deduplicateBySha256) {
-				const sha256 = await computeHotFileSha256Stream(targetPath);
-				if (this.handledContentHashes.has(sha256)) {
-					logger.debug({ targetPath, sha256 }, "Skipped duplicate hot-folder file by SHA-256");
+				computedSha256 = await computeFileSha256Stream(targetPath);
+				if (
+					this.handledContentHashes.has(computedSha256) ||
+					this.inFlightContentHashes.has(computedSha256)
+				) {
+					logger.debug(
+						{ targetPath, sha256: computedSha256 },
+						"Skipped duplicate hot-folder file by SHA-256",
+					);
 					return;
 				}
-				this.handledContentHashes.add(sha256);
+				const retryState = this.failedContentRetries.get(computedSha256);
+				if (retryState) {
+					if (retryState.attempts >= this.maxHandlerFailureAttempts) {
+						logger.warn(
+							{ targetPath, sha256: computedSha256, attempts: retryState.attempts },
+							"Skipped hot-folder file after reaching max handler failure attempts",
+						);
+						return;
+					}
+					if (Date.now() < retryState.nextRetryAt) {
+						logger.debug(
+							{ targetPath, sha256: computedSha256, nextRetryAt: retryState.nextRetryAt },
+							"Skipped hot-folder file during failure backoff window",
+						);
+						return;
+					}
+				}
+				this.inFlightContentHashes.add(computedSha256);
 			}
 
-			// Размер и mtimeMs стабильны по 2 проходам, файл открывается — передаём в обработчик
-			await handler(targetPath);
+			// Размер и mtimeMs стабильны по 2 проходам, файл открывается — передаём в обработчик.
+			// SHA-256 фиксируется строго ПОСЛЕ успешного handler(), а сбои ограничены retry+backoff.
+			try {
+				await handler(targetPath);
+				if (computedSha256) {
+					this.failedContentRetries.delete(computedSha256);
+					this.handledContentHashes.add(computedSha256);
+				}
+			} catch (handlerErr: unknown) {
+				if (computedSha256) {
+					const prevAttempts = this.failedContentRetries.get(computedSha256)?.attempts ?? 0;
+					const attempts = prevAttempts + 1;
+					const backoffDelay =
+						attempts >= this.maxHandlerFailureAttempts
+							? HANDLER_FAILURE_CACHE_TTL_MS
+							: this.handlerFailureBackoffMs * 2 ** Math.max(0, attempts - 1);
+					this.failedContentRetries.set(computedSha256, {
+						attempts,
+						nextRetryAt: Date.now() + backoffDelay,
+					});
+					logger.warn(
+						{
+							err: safeLogError(handlerErr),
+							targetPath,
+							sha256: computedSha256,
+							attempts,
+							maxAttempts: this.maxHandlerFailureAttempts,
+							backoffDelayMs: backoffDelay,
+						},
+						"Hot-folder handler failed; SHA-256 was not cached permanently so bounded retry can succeed",
+					);
+				} else {
+					logger.warn(
+						{ err: safeLogError(handlerErr), targetPath },
+						"Hot-folder handler failed",
+					);
+				}
+			} finally {
+				if (computedSha256) {
+					this.inFlightContentHashes.delete(computedSha256);
+				}
+			}
 		} catch (err: unknown) {
 			logger.debug({ err: safeLogError(err), targetPath }, "Transient hot-file stability probe error");
 		}

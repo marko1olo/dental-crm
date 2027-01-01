@@ -77,7 +77,7 @@ async function unlinkIfOwned(filePath: string, createdNewFile: boolean): Promise
 	});
 }
 
-async function writeFileAtomicExclusive(
+export async function writeFileAtomicExclusive(
 	targetDir: string,
 	fullFilePath: string,
 	writeTemp: (tempPath: string) => Promise<void>,

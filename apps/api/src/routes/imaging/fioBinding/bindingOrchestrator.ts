@@ -17,9 +17,12 @@ import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { inferMimeTypeFromStoragePath } from "../imagingHelpers.js";
 import {
 	calculateMatchScore,
+	evaluateBirthDateScore,
 	FIO_AUTO_BIND_MIN_CONFIDENCE,
+	FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
 	normalizeBirthDate,
 } from "./fioMatcher.js";
+import { resolveUnmatchedImagingTaskInTx } from "../../../services/tasks/actionTaskMaterializer.js";
 import {
 	cleanDicomName,
 	tokenizeName,
@@ -556,6 +559,11 @@ export async function matchPatientForDicom(
 	options?: PatientMatchLookupOptions | undefined,
 ): Promise<PatientFioBindingResult> {
 	const runLookup = async (tx: TenantDb): Promise<PatientFioBindingResult> => {
+		const effectiveDicomBirthDate =
+			dicomData.dicomBirthDate?.trim() ||
+			options?.filenameHints?.birthDate?.trim() ||
+			null;
+
 		// 1. Поиск по прямому PatientID (DICOM тег или подсказка UUID / chartNumber из имени файла)
 		const effectiveIdCandidate =
 			dicomData.dicomPatientId?.trim() ||
@@ -584,6 +592,20 @@ export async function matchPatientForDicom(
 
 				if (patientById) {
 					const targetId = patientById.mergedIntoPatientId ?? patientById.id;
+					const birthDateEval = evaluateBirthDateScore(
+						effectiveDicomBirthDate,
+						patientById.birthDate,
+					);
+					if (birthDateEval.conflict) {
+						return {
+							patientId: targetId,
+							patientFullName: patientById.fullName,
+							confidence: FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
+							status: "pending_review",
+							matchMethod: "dicom_patient_id_birth_year_conflict_pending_review",
+							matchDetails: `UUID карты совпал с ${patientById.fullName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется проверка.`,
+						};
+					}
 					return {
 						patientId: targetId,
 						patientFullName: patientById.fullName,
@@ -629,6 +651,20 @@ export async function matchPatientForDicom(
 				const patientByChart = chartMatches[0];
 				if (patientByChart) {
 					const targetId = patientByChart.mergedIntoPatientId ?? patientByChart.id;
+					const birthDateEval = evaluateBirthDateScore(
+						effectiveDicomBirthDate,
+						patientByChart.birthDate,
+					);
+					if (birthDateEval.conflict) {
+						return {
+							patientId: targetId,
+							patientFullName: patientByChart.fullName,
+							confidence: FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
+							status: "pending_review",
+							matchMethod: "dicom_chart_number_birth_year_conflict_pending_review",
+							matchDetails: `Номер карты/ID аппарата (${trimmedId}) совпал с ${patientByChart.fullName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется проверка.`,
+						};
+					}
 					return {
 						patientId: targetId,
 						patientFullName: patientByChart.fullName,
@@ -779,6 +815,7 @@ export async function autoBindUnassignedStudies(
 					.update(schema.imagingStudies)
 					.set({
 						patientId: assignedPatientId,
+						status: "available",
 						bindingStatus: "auto_bound",
 						bindingConfidence: matchResult.confidence,
 						aiSummary: `Автопривязано к пациенту: ${matchResult.patientFullName} (${matchResult.matchMethod}). ${matchResult.matchDetails}`,
@@ -842,6 +879,8 @@ export async function autoBindUnassignedStudies(
 					null,
 					tx,
 				);
+
+				await resolveUnmatchedImagingTaskInTx(tx, organizationId, study.id, "bound");
 			} else if (matchResult.status === "pending_review") {
 				summary.pendingReview++;
 				const isHomonymCollision =

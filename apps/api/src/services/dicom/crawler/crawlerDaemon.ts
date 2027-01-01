@@ -44,9 +44,19 @@ import { dicomIngestLogger } from "../ingest/dicomIngestLogger.js";
 
 const MAX_CRAWLER_ERRORS = 200;
 const MAX_STUDY_REGISTRY_ENTRIES = 5000;
+const MAX_CHAIR_FOLDER_MAPPINGS = 256;
+
+export type DicomCrawlerDaemonOptions = Partial<DicomCrawlerDaemonConfig> & {
+	readonly activeChairId?: string | null | undefined;
+	readonly folderChairIdMap?: Readonly<Record<string, string>> | undefined;
+};
 
 export class DicomCrawlerDaemon extends EventEmitter {
 	private config: DicomCrawlerDaemonConfig;
+	private defaultActiveChairId: string | null = null;
+	private folderChairIdMap = new BoundedTtlMap<string, string>({
+		maxEntries: MAX_CHAIR_FOLDER_MAPPINGS,
+	});
 	private intervalTimer: NodeJS.Timeout | null = null;
 	private readonly hotFolderWatcher = new HotFolderWatchController({
 		stabilityIntervalMs: 400,
@@ -76,7 +86,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	private totalJunkFilesSkipped = 0;
 	private totalJunkBytesFiltered = 0;
 
-	constructor(configOverrides?: Partial<DicomCrawlerDaemonConfig>) {
+	constructor(configOverrides?: DicomCrawlerDaemonOptions) {
 		super();
 		const defaultCache = dicomStoragePackagingService.getSystemStorageDir();
 		this.config = {
@@ -88,6 +98,43 @@ export class DicomCrawlerDaemon extends EventEmitter {
 			hotFolders: configOverrides?.hotFolders ?? this.getDefaultHotFolders(),
 			defaultOrganizationId: configOverrides?.defaultOrganizationId ?? null,
 		};
+		this.defaultActiveChairId = configOverrides?.activeChairId ?? null;
+		if (configOverrides?.folderChairIdMap) {
+			this.setFolderChairIdMap(configOverrides.folderChairIdMap);
+		}
+	}
+
+	public setFolderChairIdMap(map: Readonly<Record<string, string>>): void {
+		this.folderChairIdMap.clear();
+		for (const [folder, chairId] of Object.entries(map)) {
+			const trimmedChair = chairId.trim();
+			if (!folder.trim() || !trimmedChair) continue;
+			this.folderChairIdMap.set(path.resolve(folder), trimmedChair);
+		}
+	}
+
+	private resolveActiveChairId(candidatePath?: string): string | null {
+		if (candidatePath && this.folderChairIdMap.size > 0) {
+			const resolved = path.resolve(candidatePath);
+			const comparableTarget = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+			let bestMatchLen = -1;
+			let bestChairId: string | null = null;
+			for (const [mappedFolder, chairId] of this.folderChairIdMap.entries()) {
+				const comparableFolder =
+					process.platform === "win32" ? mappedFolder.toLowerCase() : mappedFolder;
+				if (
+					comparableTarget === comparableFolder ||
+					comparableTarget.startsWith(comparableFolder + path.sep)
+				) {
+					if (comparableFolder.length > bestMatchLen) {
+						bestMatchLen = comparableFolder.length;
+						bestChairId = chairId;
+					}
+				}
+			}
+			if (bestChairId) return bestChairId;
+		}
+		return this.defaultActiveChairId;
 	}
 
 	public getMacWatchPaths(homedir?: string): string[] {
@@ -232,6 +279,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 					const errMsg = `DICOM Crawler failed to process candidate ${targetPath}: ${String(err)}`;
 					this.pushError(errMsg);
 					dicomIngestLogger.error("DICOM Crawler failed to process candidate", err, { targetPath });
+					throw err;
 				}
 			},
 			(errMsg: string) => {
@@ -412,23 +460,30 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	public async processArchiveCandidate(
 		archivePath: string,
 		orgId: string,
+		activeChairId?: string | null,
 	): Promise<DicomCrawlerDiscoveredStudy | null> {
-		return processArchive(archivePath, orgId, this.createPipelineContext());
+		const resolvedChairId =
+			activeChairId !== undefined ? activeChairId : this.resolveActiveChairId(archivePath);
+		return processArchive(archivePath, orgId, this.createPipelineContext(resolvedChairId));
 	}
 
 	public async processFolderCandidate(
 		folderPath: string,
 		orgId: string,
+		activeChairId?: string | null,
 	): Promise<DicomCrawlerDiscoveredStudy | null> {
-		return processFolder(folderPath, orgId, this.createPipelineContext());
+		const resolvedChairId =
+			activeChairId !== undefined ? activeChairId : this.resolveActiveChairId(folderPath);
+		return processFolder(folderPath, orgId, this.createPipelineContext(resolvedChairId));
 	}
 
-	private createPipelineContext(): CrawlerPipelineContext {
+	private createPipelineContext(activeChairId?: string | null): CrawlerPipelineContext {
 		return {
 			config: this.config,
 			registeredStudies: this.registeredStudies,
 			fingerprintIndex: this.fingerprintIndex,
 			errors: this.errors,
+			activeChairId: activeChairId ?? null,
 			incrementDuplicatesAvoided: () => {
 				this.duplicatesAvoided++;
 			},

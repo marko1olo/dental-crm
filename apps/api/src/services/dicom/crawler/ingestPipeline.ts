@@ -4,7 +4,7 @@
  */
 
 import path from "node:path";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { wsBroker } from "../../websocketBroker.js";
@@ -14,19 +14,42 @@ import {
 	extractImagingFilenameHints,
 	type DicomCrawlerDiscoveredStudy,
 } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { resolveClinicTimeZone } from "../../../routes/payrollModules/payrollTypesAndQueries.js";
 import { scanDicomSeriesFolder } from "../../../routes/imaging/dicomParsing.js";
 import { resolveOrAutoCreatePatientForDicom } from "../dicomPatientAutoBinder.js";
 import { inspectArchiveForDicom, unpackArchive } from "./archiveInspector.js";
 import type { CrawlerPipelineContext } from "./types.js";
 
-function parseSafeStudyCapturedAt(rawDate: string | null | undefined): Date {
-	if (!rawDate) return new Date();
+function parseSafeStudyCapturedAt(rawDate: string | null | undefined): {
+	capturedAt: Date;
+	dateOnlyIso: string | null;
+} {
+	if (!rawDate) return { capturedAt: new Date(), dateOnlyIso: null };
 	const trimmed = rawDate.trim();
-	const isoCandidate = /^\d{8}$/.test(trimmed)
-		? `${trimmed.slice(0, 4)}-${trimmed.slice(4, 6)}-${trimmed.slice(6, 8)}`
-		: trimmed;
+	const compactMatch = /^(\d{4})(\d{2})(\d{2})$/.exec(trimmed);
+	const isoDateOnly = compactMatch
+		? `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`
+		: /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+			? trimmed
+			: null;
+	const isoCandidate = isoDateOnly ?? trimmed;
 	const parsed = new Date(isoCandidate);
-	return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+	if (Number.isNaN(parsed.getTime())) {
+		return { capturedAt: new Date(), dateOnlyIso: null };
+	}
+	return { capturedAt: parsed, dateOnlyIso: isoDateOnly };
+}
+
+function resolveChairReferenceTime(
+	capturedAt: Date,
+	dateOnlyIso: string | null,
+	clinicTimeZone: string,
+	now = new Date(),
+): Date {
+	if (!dateOnlyIso) return capturedAt;
+	const todayInClinicTz = formatInClinicTz(now, clinicTimeZone, "YYYY-MM-DD");
+	return dateOnlyIso === todayInClinicTz ? now : capturedAt;
 }
 
 /**
@@ -157,12 +180,47 @@ export async function processArchiveCandidate(
 		: `Рентген${studyPatientLabel}`;
 
 	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
-	const capturedAt = parseSafeStudyCapturedAt(inspection.studyDate);
+	const { capturedAt, dateOnlyIso } = parseSafeStudyCapturedAt(inspection.studyDate);
 	const filenameHints = extractImagingFilenameHints(archivePath, {
 		parentFolderName: path.basename(path.dirname(archivePath)),
 		referenceDate: capturedAt,
 	});
-	const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
+	const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+		const studyLockKey = `dente_imaging_study:${orgId}:${studyUid}`;
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${studyLockKey}, 0))`,
+		);
+
+		const [existingInTx] = await tx
+			.select({
+				id: schema.imagingStudies.id,
+				storagePath: schema.imagingStudies.storagePath,
+			})
+			.from(schema.imagingStudies)
+			.where(
+				and(
+					eq(schema.imagingStudies.organizationId, orgId),
+					eq(schema.imagingStudies.studyInstanceUid, studyUid),
+				),
+			)
+			.limit(1);
+
+		if (existingInTx) {
+			return {
+				inserted: false as const,
+				existingStoragePath: existingInTx.storagePath,
+			};
+		}
+
+		const clinicTimeZone = dateOnlyIso
+			? await resolveClinicTimeZone(tx, orgId)
+			: "UTC";
+		const chairReferenceTime = resolveChairReferenceTime(
+			capturedAt,
+			dateOnlyIso,
+			clinicTimeZone,
+		);
+
 		const binding = await resolveOrAutoCreatePatientForDicom(
 			orgId,
 			{
@@ -171,7 +229,7 @@ export async function processArchiveCandidate(
 				patientBirthDate: inspection.patientBirthDate ?? null,
 				filenameHints,
 				activeChairId: context.activeChairId ?? null,
-				capturedAt,
+				capturedAt: chairReferenceTime,
 				autoCreateDraftIfNotFound: false,
 			},
 			tx,
@@ -182,7 +240,7 @@ export async function processArchiveCandidate(
 				? "needs_review"
 				: "available";
 
-		await tx
+		const [insertedStudy] = await tx
 			.insert(schema.imagingStudies)
 			.values({
 				organizationId: orgId,
@@ -210,9 +268,27 @@ export async function processArchiveCandidate(
 				dicomBirthDate: inspection.patientBirthDate,
 				aiSummary: `Автодетект КТ: архив ${path.basename(archivePath)}. Сигнатура Part 10 DICM проверена. Распакован в локальный кэш: ${unpackedPath ? "Да" : "Нет"}.`,
 			})
-			.onConflictDoNothing();
+			.onConflictDoNothing()
+			.returning({ id: schema.imagingStudies.id });
 
-		studyRecord = {
+		if (!insertedStudy) {
+			const [winner] = await tx
+				.select({ storagePath: schema.imagingStudies.storagePath })
+				.from(schema.imagingStudies)
+				.where(
+					and(
+						eq(schema.imagingStudies.organizationId, orgId),
+						eq(schema.imagingStudies.studyInstanceUid, studyUid),
+					),
+				)
+				.limit(1);
+			return {
+				inserted: false as const,
+				existingStoragePath: winner?.storagePath ?? null,
+			};
+		}
+
+		const createdRecord: DicomCrawlerDiscoveredStudy = {
 			studyInstanceUid: studyUid,
 			seriesInstanceUid: inspection.seriesInstanceUid,
 			sopInstanceUid: inspection.sopInstanceUid,
@@ -233,22 +309,46 @@ export async function processArchiveCandidate(
 			discoveredAt: new Date().toISOString(),
 		};
 
-		const committedRecord = studyRecord;
 		onTenantTxCommit(() => {
 			wsBroker.broadcastToOrganization(orgId, {
 				type: "DICOM_CRAWLER_STUDY_DISCOVERED",
-				payload: committedRecord,
+				payload: createdRecord,
 			});
-			context.emitEvent("studyDiscovered", committedRecord);
+			context.emitEvent("studyDiscovered", createdRecord);
 		});
 
-		return binding;
+		return { inserted: true as const, record: createdRecord };
 	});
 
-	if (!studyRecord) {
-		throw new Error(`DICOM study record creation returned null for ${studyUid} (patient ${patientBinding.patientId})`);
+	if (!txOutcome.inserted) {
+		context.incrementDuplicatesAvoided();
+		const duplicateRecord: DicomCrawlerDiscoveredStudy = {
+			studyInstanceUid: studyUid,
+			seriesInstanceUid: inspection.seriesInstanceUid,
+			sopInstanceUid: inspection.sopInstanceUid,
+			patientName: inspection.patientName ?? null,
+			patientId: inspection.patientId ?? null,
+			patientBirthDate: inspection.patientBirthDate ?? null,
+			studyDate: inspection.studyDate ?? null,
+			modality: inspection.modality ?? "CT",
+			sliceCount: inspection.sliceCount,
+			isArchive: true,
+			archivePath,
+			unpackedFolderPath: txOutcome.existingStoragePath ?? unpackedPath ?? undefined,
+			fingerprint,
+			status: "duplicate_resolved",
+			dimensions: inspection.dimensions,
+			voxelSpacing: inspection.voxelSpacing,
+			fileSizeBytes: inspection.totalArchiveBytes,
+			discoveredAt: new Date().toISOString(),
+		};
+		context.registeredStudies.set(studyUid, duplicateRecord);
+		context.fingerprintIndex.set(fingerprint, studyUid);
+		context.emitEvent("duplicateAvoided", { studyUid, archivePath });
+		return duplicateRecord;
 	}
 
+	studyRecord = txOutcome.record;
 	context.registeredStudies.set(studyUid, studyRecord);
 	context.fingerprintIndex.set(fingerprint, studyUid);
 
@@ -339,12 +439,50 @@ export async function processFolderCandidate(
 		`3D КЛКТ ${seriesSummary.patientName ?? path.basename(folderPath)} (${seriesSummary.sliceCount} ср.)`;
 
 	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
-	const capturedAt = parseSafeStudyCapturedAt(seriesSummary.studyDate);
+	const { capturedAt, dateOnlyIso } = parseSafeStudyCapturedAt(seriesSummary.studyDate);
 	const filenameHints = extractImagingFilenameHints(folderPath, {
 		parentFolderName: path.basename(path.dirname(folderPath)),
 		referenceDate: capturedAt,
 	});
-	const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
+	const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
+		const studyLockKey = `dente_imaging_study:${orgId}:${studyUid}`;
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${studyLockKey}, 0))`,
+		);
+
+		const [existingInTx] = await tx
+			.select({
+				id: schema.imagingStudies.id,
+				storagePath: schema.imagingStudies.storagePath,
+			})
+			.from(schema.imagingStudies)
+			.where(
+				and(
+					eq(schema.imagingStudies.organizationId, orgId),
+					or(
+						eq(schema.imagingStudies.studyInstanceUid, studyUid),
+						eq(schema.imagingStudies.storagePath, folderPath),
+					),
+				),
+			)
+			.limit(1);
+
+		if (existingInTx) {
+			return {
+				inserted: false as const,
+				existingStoragePath: existingInTx.storagePath,
+			};
+		}
+
+		const clinicTimeZone = dateOnlyIso
+			? await resolveClinicTimeZone(tx, orgId)
+			: "UTC";
+		const chairReferenceTime = resolveChairReferenceTime(
+			capturedAt,
+			dateOnlyIso,
+			clinicTimeZone,
+		);
+
 		const binding = await resolveOrAutoCreatePatientForDicom(
 			orgId,
 			{
@@ -353,7 +491,7 @@ export async function processFolderCandidate(
 				patientBirthDate: seriesSummary.patientBirthDate ?? null,
 				filenameHints,
 				activeChairId: context.activeChairId ?? null,
-				capturedAt,
+				capturedAt: chairReferenceTime,
 				autoCreateDraftIfNotFound: false,
 			},
 			tx,
@@ -364,7 +502,7 @@ export async function processFolderCandidate(
 				? "needs_review"
 				: "available";
 
-		await tx
+		const [insertedStudy] = await tx
 			.insert(schema.imagingStudies)
 			.values({
 				organizationId: orgId,
@@ -391,11 +529,29 @@ export async function processFolderCandidate(
 				dicomPatientName: seriesSummary.patientName,
 				dicomPatientId: seriesSummary.patientId,
 				dicomBirthDate: seriesSummary.patientBirthDate,
-				aiSummary: `Автодетект папки КТ: ${folderPath}. Аппарат: ${seriesSummary.manufacturer ?? "Стандартный DICOM"}. Срезов: ${seriesSummary.sliceCount}.`,
+				aiSummary: `Автодетект папки КТ: ${path.basename(folderPath)}. Аппарат: ${seriesSummary.manufacturer ?? "Стандартный DICOM"}. Срезов: ${seriesSummary.sliceCount}.`,
 			})
-			.onConflictDoNothing();
+			.onConflictDoNothing()
+			.returning({ id: schema.imagingStudies.id });
 
-		studyRecord = {
+		if (!insertedStudy) {
+			const [winner] = await tx
+				.select({ storagePath: schema.imagingStudies.storagePath })
+				.from(schema.imagingStudies)
+				.where(
+					and(
+						eq(schema.imagingStudies.organizationId, orgId),
+						eq(schema.imagingStudies.studyInstanceUid, studyUid),
+					),
+				)
+				.limit(1);
+			return {
+				inserted: false as const,
+				existingStoragePath: winner?.storagePath ?? null,
+			};
+		}
+
+		const createdRecord: DicomCrawlerDiscoveredStudy = {
 			studyInstanceUid: studyUid,
 			seriesInstanceUid: seriesSummary.seriesInstanceUid,
 			patientName: binding.patientFullName ?? seriesSummary.patientName,
@@ -414,22 +570,44 @@ export async function processFolderCandidate(
 			discoveredAt: new Date().toISOString(),
 		};
 
-		const committedRecord = studyRecord;
 		onTenantTxCommit(() => {
 			wsBroker.broadcastToOrganization(orgId, {
 				type: "DICOM_CRAWLER_STUDY_DISCOVERED",
-				payload: committedRecord,
+				payload: createdRecord,
 			});
-			context.emitEvent("studyDiscovered", committedRecord);
+			context.emitEvent("studyDiscovered", createdRecord);
 		});
 
-		return binding;
+		return { inserted: true as const, record: createdRecord };
 	});
 
-	if (!studyRecord) {
-		throw new Error(`DICOM folder study record creation returned null for ${studyUid} (patient ${patientBinding.patientId})`);
+	if (!txOutcome.inserted) {
+		context.incrementDuplicatesAvoided();
+		const duplicateRecord: DicomCrawlerDiscoveredStudy = {
+			studyInstanceUid: studyUid,
+			seriesInstanceUid: seriesSummary.seriesInstanceUid,
+			patientName: seriesSummary.patientName,
+			patientId: seriesSummary.patientId,
+			patientBirthDate: seriesSummary.patientBirthDate,
+			studyDate: seriesSummary.studyDate,
+			modality: seriesSummary.modality,
+			sliceCount: seriesSummary.sliceCount,
+			isArchive: false,
+			unpackedFolderPath: txOutcome.existingStoragePath ?? folderPath,
+			fingerprint,
+			status: "duplicate_resolved",
+			dimensions: seriesSummary.dimensions,
+			voxelSpacing: seriesSummary.voxelSpacing,
+			fileSizeBytes: seriesSummary.totalSizeBytes,
+			discoveredAt: new Date().toISOString(),
+		};
+		context.registeredStudies.set(studyUid, duplicateRecord);
+		context.fingerprintIndex.set(fingerprint, studyUid);
+		context.emitEvent("duplicateAvoided", { studyUid, folderPath });
+		return duplicateRecord;
 	}
 
+	studyRecord = txOutcome.record;
 	context.registeredStudies.set(studyUid, studyRecord);
 	context.fingerprintIndex.set(fingerprint, studyUid);
 

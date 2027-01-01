@@ -3,6 +3,8 @@
  * демона мониторинга и индексации DICOM исследований.
  */
 
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import type {
 	DicomCrawlerDiscoveredStudy,
 	DicomArchiveInspectionResult,
@@ -90,4 +92,26 @@ export interface CrawlerPipelineContext {
 	incrementDuplicatesAvoided: () => void;
 	incrementJunkSkipped: (bytes: number) => void;
 	emitEvent: (event: string, ...args: unknown[]) => void;
+}
+
+/**
+ * Потоковый расчёт SHA-256 файла без загрузки целиком в ОЗУ (64 КБ буфер).
+ */
+export async function computeFileSha256Stream(filePath: string): Promise<string> {
+	return new Promise<string>((resolve, reject) => {
+		const hash = createHash("sha256");
+		const rs = createReadStream(filePath, { highWaterMark: 64 * 1024 });
+		rs.on("data", (chunk) => hash.update(chunk));
+		rs.on("error", reject);
+		rs.on("end", () => resolve(hash.digest("hex")));
+	});
+}
+
+/**
+ * Детерминированный content-hash идентификатор архива при отсутствии StudyInstanceUID
+ * в заголовке (исключает коллизии разных файлов с одинаковым именем вроде export.zip).
+ */
+export async function buildContentHashArchiveStudyUid(filePath: string): Promise<string> {
+	const sha256 = await computeFileSha256Stream(filePath);
+	return `archive.sha256.${sha256.slice(0, 32)}`;
 }

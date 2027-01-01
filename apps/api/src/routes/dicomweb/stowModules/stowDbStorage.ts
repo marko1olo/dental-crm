@@ -1,6 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { resolveUnmatchedImagingTaskInTx } from "../../../services/tasks/actionTaskMaterializer.js";
 import type { StowStoreResult } from "./stowTypes.js";
 import { persistStowSeriesAndInstance } from "./stowSeriesInstanceStorage.js";
 
@@ -32,12 +33,30 @@ export interface StowPersistParams {
 
 export async function persistStowDicomEntities(p: StowPersistParams): Promise<StowStoreResult> {
 	return withTenantWriteCtx(p.organizationId, async (tx) => {
+		// Serialize concurrent STOW-RS writes for the same study until DDL adds UNIQUE (org, dicom_study_uid).
+		const studyLockKey = `dente_imaging_study:${p.organizationId}:${p.parsed.studyUid}`;
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${studyLockKey}, 0))`,
+		);
+
 		// 1. Study
 		let [study] = await tx
-			.select({ id: schema.imagingStudies.id })
+			.select({
+				id: schema.imagingStudies.id,
+				patientId: schema.imagingStudies.patientId,
+			})
 			.from(schema.imagingStudies)
-			.where(and(eq(schema.imagingStudies.organizationId, p.organizationId), eq(schema.imagingStudies.dicomStudyUid, p.parsed.studyUid)))
+			.where(
+				and(
+					eq(schema.imagingStudies.organizationId, p.organizationId),
+					eq(schema.imagingStudies.dicomStudyUid, p.parsed.studyUid),
+				),
+			)
 			.limit(1);
+
+		const isResolvedBind =
+			p.resolvedPatientId !== null &&
+			(p.bindingStatus === "manual_bound" || p.bindingStatus === "auto_bound");
 
 		if (!study) {
 			const [createdStudy] = await tx
@@ -52,7 +71,7 @@ export async function persistStowDicomEntities(p: StowPersistParams): Promise<St
 					capturedAt: new Date(),
 					sourceKind: "dicomweb",
 					sourceName: `STOW-RS${p.operatorLabel}`,
-					status: "available",
+					status: isResolvedBind ? "available" : "needs_review",
 					dicomStudyUid: p.parsed.studyUid,
 					studyInstanceUid: p.parsed.studyUid,
 					seriesInstanceUid: p.parsed.seriesUid,
@@ -68,18 +87,65 @@ export async function persistStowDicomEntities(p: StowPersistParams): Promise<St
 					fileSizeBytes: p.fileSizeOnDisk !== undefined ? BigInt(Math.round(p.fileSizeOnDisk)) : null,
 					aiSummary: `Загружено через STOW-RS. Врач/Оператор: ${p.staffId ?? p.validDoctorId ?? "Клинический персонал"}. Сопоставление: ${p.matchMethod} (${p.matchDetailsText}).`,
 				})
-				.returning({ id: schema.imagingStudies.id });
-			if (!createdStudy) throw new Error("Не удалось создать запись исследования");
-			study = createdStudy;
+				.onConflictDoNothing()
+				.returning({
+					id: schema.imagingStudies.id,
+					patientId: schema.imagingStudies.patientId,
+				});
+
+			if (createdStudy) {
+				study = createdStudy;
+			} else {
+				const [winnerStudy] = await tx
+					.select({
+						id: schema.imagingStudies.id,
+						patientId: schema.imagingStudies.patientId,
+					})
+					.from(schema.imagingStudies)
+					.where(
+						and(
+							eq(schema.imagingStudies.organizationId, p.organizationId),
+							eq(schema.imagingStudies.dicomStudyUid, p.parsed.studyUid),
+						),
+					)
+					.limit(1);
+				if (!winnerStudy) throw new Error("Не удалось создать запись исследования");
+				study = winnerStudy;
+			}
 		} else {
-			await tx.update(schema.imagingStudies).set({
-				storagePath: p.normalizedRelativePath,
-				studyInstanceUid: p.parsed.studyUid,
-				seriesInstanceUid: p.parsed.seriesUid,
-				modality: "CT",
-				...(p.fileSizeOnDisk !== undefined ? { fileSizeBytes: BigInt(Math.round(p.fileSizeOnDisk)) } : {}),
-				dimensions: p.parsed.rows && p.parsed.columns ? `${p.parsed.columns}x${p.parsed.rows}` : undefined,
-			}).where(and(eq(schema.imagingStudies.id, study.id), eq(schema.imagingStudies.organizationId, p.organizationId)));
+			const shouldApplyBinding =
+				isResolvedBind && (study.patientId === null || p.bindingStatus === "manual_bound");
+			await tx
+				.update(schema.imagingStudies)
+				.set({
+					storagePath: p.normalizedRelativePath,
+					studyInstanceUid: p.parsed.studyUid,
+					seriesInstanceUid: p.parsed.seriesUid,
+					modality: "CT",
+					...(shouldApplyBinding
+						? {
+								patientId: p.resolvedPatientId,
+								bindingStatus: p.bindingStatus,
+								bindingConfidence: p.bindingConfidence,
+								status: "available" as const,
+							}
+						: {}),
+					...(p.fileSizeOnDisk !== undefined
+						? { fileSizeBytes: BigInt(Math.round(p.fileSizeOnDisk)) }
+						: {}),
+					dimensions:
+						p.parsed.rows && p.parsed.columns ? `${p.parsed.columns}x${p.parsed.rows}` : undefined,
+				})
+				.where(
+					and(
+						eq(schema.imagingStudies.id, study.id),
+						eq(schema.imagingStudies.organizationId, p.organizationId),
+					),
+				);
+		}
+
+		if (isResolvedBind) {
+			await resolveUnmatchedImagingTaskInTx(tx, p.organizationId, study.id, "bound");
 		}
 
 		// 2. Series & Instance in the same atomic transaction
