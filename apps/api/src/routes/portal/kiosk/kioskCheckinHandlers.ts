@@ -6,16 +6,15 @@
  */
 
 import { createHash } from "node:crypto";
-import { escapeHtml, resolveValidIanaTimeZone, type PatientAdministrativeProfile } from "@dental/shared";
+import { escapeHtml, formatShortEntityCode, resolveValidIanaTimeZone, type PatientAdministrativeProfile } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	generatedDocuments,
 	patientConsents,
-	patientDrugAllergies,
 	patients,
 	portalOtpCodes,
 } from "../../../db/schema.js";
@@ -130,7 +129,7 @@ export async function handleKioskCheckinRequest(
 	}
 
 	// 2. Поиск или создание пациента
-	const targetPatient = await lookupPatient(organizationId, {
+	const targetPatientResult = await lookupPatient(organizationId, {
 		rawPatientId,
 		rawPhone,
 		rawPhoneLast4,
@@ -140,6 +139,16 @@ export async function handleKioskCheckinRequest(
 		patientFullName,
 	});
 
+	if (targetPatientResult && "ambiguous" in targetPatientResult) {
+		return {
+			success: true,
+			arrived: false,
+			requiresVerification: true,
+			message: "Найдено несколько записей по последним цифрам. Введите полный номер телефона или код записи из SMS.",
+		};
+	}
+
+	const targetPatient = targetPatientResult;
 	if (!targetPatient) {
 		reply.status(404);
 		return {
@@ -151,23 +160,30 @@ export async function handleKioskCheckinRequest(
 
 	// 3. SEV-1 BOLA & PII Protection: Верификация личности пациента
 	// При частичном совпадении (только 4 цифры) данные существующего приёма (время, врач, кабинет) НЕ возвращаются.
-	// Требуется подтверждение: совпадение полного номера телефона с картой пациента, либо валидный SMS-код.
-	const targetPhoneDigits = (targetPatient.phone || "").replace(/\D/g, "");
-	const inputPhoneDigits = rawPhone.replace(/\D/g, "");
+	// Совпадение полного номера телефона (isPhoneVerified) разрешает только чекин существующего визита и черновики,
+	// а подтверждённые ПЭП-документы открывает только одноразовый SMS-код (isCheckinCodeVerified).
+	const normalizeFullDigits = (raw: string): string => {
+		const digits = raw.replace(/\D/g, "");
+		return digits.length === 11 && digits.startsWith("8") ? `7${digits.slice(1)}` : digits;
+	};
+	const targetPhoneDigits = normalizeFullDigits(targetPatient.phone || "");
+	const inputPhoneDigits = normalizeFullDigits(rawPhone);
 	const isPhoneVerified = Boolean(
+		!targetPatient.isVirtualGuest &&
 		inputPhoneDigits.length >= 10 &&
 		targetPhoneDigits.length >= 10 &&
-		(targetPhoneDigits === inputPhoneDigits || targetPhoneDigits.endsWith(inputPhoneDigits.slice(-10)))
+		targetPhoneDigits === inputPhoneDigits
 	);
 
 	let isCheckinCodeVerified = false;
 	if (rawCheckinCode && rawCheckinCode.length >= 4 && !targetPatient.isVirtualGuest) {
 		const now = new Date();
-		const [activeOtp] = await withTenantReadCtx(organizationId, async (tx) => {
-			return tx
+		isCheckinCodeVerified = await withTenantWriteCtx(organizationId, async (tx) => {
+			const [activeOtp] = await tx
 				.select({
 					id: portalOtpCodes.id,
 					codeHash: portalOtpCodes.codeHash,
+					attemptCount: portalOtpCodes.attemptCount,
 				})
 				.from(portalOtpCodes)
 				.where(
@@ -175,26 +191,46 @@ export async function handleKioskCheckinRequest(
 						eq(portalOtpCodes.organizationId, organizationId),
 						eq(portalOtpCodes.patientId, targetPatient.id),
 						isNull(portalOtpCodes.consumedAt),
-						gte(portalOtpCodes.expiresAt, now),
+						gt(portalOtpCodes.expiresAt, now),
 					),
 				)
 				.orderBy(desc(portalOtpCodes.createdAt))
-				.limit(1);
-		});
-		if (activeOtp) {
-			const incremented = await withTenantWriteCtx(organizationId, async (tx) => {
-				const [updated] = await tx
+				.limit(1)
+				.for("update");
+
+			if (!activeOtp) {
+				return false;
+			}
+			if (activeOtp.attemptCount >= MAX_KIOSK_OTP_ATTEMPTS) {
+				await tx
 					.update(portalOtpCodes)
-					.set({ attemptCount: sql`${portalOtpCodes.attemptCount} + 1` })
+					.set({ consumedAt: now })
 					.where(
 						and(
 							eq(portalOtpCodes.id, activeOtp.id),
 							eq(portalOtpCodes.organizationId, organizationId),
 							isNull(portalOtpCodes.consumedAt),
 						),
-					)
-					.returning({ attemptCount: portalOtpCodes.attemptCount });
-				if (updated && updated.attemptCount > MAX_KIOSK_OTP_ATTEMPTS) {
+					);
+				return false;
+			}
+
+			const nextAttemptCount = activeOtp.attemptCount + 1;
+			await tx
+				.update(portalOtpCodes)
+				.set({ attemptCount: nextAttemptCount })
+				.where(
+					and(
+						eq(portalOtpCodes.id, activeOtp.id),
+						eq(portalOtpCodes.organizationId, organizationId),
+						isNull(portalOtpCodes.consumedAt),
+						gt(portalOtpCodes.expiresAt, now),
+					),
+				);
+
+			const isMatch = await verifyCredential(rawCheckinCode, activeOtp.codeHash);
+			if (!isMatch) {
+				if (nextAttemptCount >= MAX_KIOSK_OTP_ATTEMPTS) {
 					await tx
 						.update(portalOtpCodes)
 						.set({ consumedAt: now })
@@ -206,28 +242,23 @@ export async function handleKioskCheckinRequest(
 							),
 						);
 				}
-				return updated ?? null;
-			});
-			if (incremented && incremented.attemptCount <= MAX_KIOSK_OTP_ATTEMPTS) {
-				const isMatch = await verifyCredential(rawCheckinCode, activeOtp.codeHash);
-				if (isMatch) {
-					const consumed = await withTenantWriteCtx(organizationId, async (tx) => {
-						return tx
-							.update(portalOtpCodes)
-							.set({ consumedAt: now })
-							.where(
-								and(
-									eq(portalOtpCodes.id, activeOtp.id),
-									eq(portalOtpCodes.organizationId, organizationId),
-									isNull(portalOtpCodes.consumedAt),
-								),
-							)
-							.returning({ id: portalOtpCodes.id });
-					});
-					isCheckinCodeVerified = consumed.length === 1;
-				}
+				return false;
 			}
-		}
+
+			const consumed = await tx
+				.update(portalOtpCodes)
+				.set({ consumedAt: now })
+				.where(
+					and(
+						eq(portalOtpCodes.id, activeOtp.id),
+						eq(portalOtpCodes.organizationId, organizationId),
+						isNull(portalOtpCodes.consumedAt),
+						gt(portalOtpCodes.expiresAt, now),
+					),
+				)
+				.returning({ id: portalOtpCodes.id });
+			return consumed.length === 1;
+		});
 	}
 
 	const isPhoneOrCodeVerified = isPhoneVerified || isCheckinCodeVerified;
@@ -245,25 +276,36 @@ export async function handleKioskCheckinRequest(
 			success: true,
 			arrived: false,
 			requiresVerification: true,
-			patientName: maskPatientName(targetPatient.fullName),
-			message: "Для подтверждения явки введите полный номер телефона или 4-значный код записи из SMS.",
+			message: "Для подтверждения явки введите полный номер телефона или код записи из SMS.",
 		};
 	}
 
-	// 4b. Если записи на сегодня нет — экстренное или первичное обращение
+	// 4b. Если записи на сегодня нет — экстренное или первичное обращение.
+	// Для существующих пациентов без подтверждения одноразовым SMS-кодом (isCheckinCodeVerified)
+	// ЗАПРЕЩЕНО создавать боевые записи appointments: выдаётся только виртуальный гостевой талон (guest-*).
+	const allowPersistentAppointment =
+		!targetPatient.isVirtualGuest && isCheckinCodeVerified;
 	if (!appointment && isEmergency) {
+		const emergencyTargetId = allowPersistentAppointment
+			? targetPatient.id
+			: `guest-${Date.now().toString(36)}`;
 		appointment = await createEmergencyAppointment(
 			organizationId,
-			targetPatient.id,
+			emergencyTargetId,
 			emergencyChiefComplaint,
 		);
 	}
 
 	if (!appointment && isFirstTime) {
+		const firstTimeTargetId = allowPersistentAppointment
+			? targetPatient.id
+			: `guest-${Date.now().toString(36)}`;
 		appointment = await createFirstTimeAppointment(
 			organizationId,
-			targetPatient.id,
-			patientFullName || targetPatient.fullName || "Первичный визит",
+			firstTimeTargetId,
+			allowPersistentAppointment
+				? (patientFullName || targetPatient.fullName || "Первичный визит")
+				: "Первичный посетитель",
 		);
 	}
 
@@ -287,29 +329,36 @@ export async function handleKioskCheckinRequest(
 		withTenantReadCtx(organizationId, (tx) => resolveClinicTimeZone(tx, organizationId)),
 	]);
 
+	const cabinetSuffix = cabinetName ? ` (${cabinetName})` : "";
 	const apptTimeStr = isEmergency
-		? `Экстренный приём прямо сейчас (${cabinetName})`
+		? `Экстренный приём прямо сейчас${cabinetSuffix}`
 		: isFirstTime
-			? `Первичный приём прямо сейчас (${cabinetName})`
-			: `Сегодня в ${appointment.startsAt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: clinicTimeZone })} (${cabinetName})`;
+			? `Первичный приём прямо сейчас${cabinetSuffix}`
+			: `Сегодня в ${appointment.startsAt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: clinicTimeZone })}${cabinetSuffix}`;
 
-	// 5. Генерация талона очереди (Э-xx для острой боли, П-xx для первичных, А-xx для плановых)
+	// 5. Генерация талона очереди (Э-XXXXXX для острой боли, П-XXXXXX для первичных, А-XXXXXX для плановых)
 	const ticketPrefix = isEmergency ? "Э" : isFirstTime ? "П" : "А";
-	const ticketSuffix = appointment.id.slice(-2).toUpperCase();
+	const ticketSuffix = formatShortEntityCode(appointment.id, 6);
 	const queueTicket = `Талон № ${ticketPrefix}-${ticketSuffix}`;
 
 	const isVirtualAppointment = appointment.id.startsWith("emg-") || appointment.id.startsWith("first-");
 
-	// 6. Единая транзакция прихода пациента (arrived + согласия + заметка об аллергиях)
+	// 6. Единая транзакция прихода пациента (arrived + согласия + черновик анкеты для врача).
+	// Аллергии с терминала НИКОГДА не пишутся напрямую в боевую patient_drug_allergies —
+	// только в черновик somaticQuestionnaire.kioskAllergyDraft (и только после проверки SMS-кода).
 	const shouldPersistConsents =
 		isPhoneOrCodeVerified && !targetPatient.isVirtualGuest && signedConsents.length > 0;
 	const allergiesObj = toPlainRecord(somaticProfile?.allergies);
 	const detailsStr = typeof allergiesObj?.details === "string" ? allergiesObj.details.trim() : "";
-	const shouldPersistAllergies = Boolean(
-		isPhoneOrCodeVerified && !targetPatient.isVirtualGuest && somaticProfile && allergiesObj?.hasAllergies && detailsStr,
+	const shouldPersistSomaticDraft = Boolean(
+		isCheckinCodeVerified && !targetPatient.isVirtualGuest && somaticProfile && allergiesObj?.hasAllergies && detailsStr,
 	);
+	const displayPatientName =
+		isVirtualAppointment && !allowPersistentAppointment
+			? (isEmergency ? "Экстренный посетитель" : "Первичный посетитель")
+			: maskPatientName(targetPatient.fullName);
 
-	if (!isVirtualAppointment || shouldPersistConsents || shouldPersistAllergies) {
+	if (!isVirtualAppointment || shouldPersistConsents || shouldPersistSomaticDraft) {
 		await withTenantWriteCtx(organizationId, async (tx) => {
 			if (!isVirtualAppointment) {
 				await tx
@@ -336,15 +385,46 @@ export async function handleKioskCheckinRequest(
 				);
 			}
 
-			if (shouldPersistAllergies) {
-				await tx.insert(patientDrugAllergies).values({
-					organizationId,
-					patientId: targetPatient.id,
-					allergenGroup: "dental_anesthetics_or_antibiotics",
-					reactionSeverity: "unverified",
-					clinicalManifestations: detailsStr.slice(0, 255),
-					notes: "Самочекин терминал (не подтверждено врачом)",
-				});
+			if (shouldPersistSomaticDraft) {
+				const nowDraft = new Date();
+				const [patientRow] = await tx
+					.select({ administrativeProfile: patients.administrativeProfile })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, targetPatient.id),
+							eq(patients.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+				const currentProfile: Partial<PatientAdministrativeProfile> =
+					patientRow?.administrativeProfile ?? {};
+				const currentQuestionnaire = toPlainRecord(currentProfile.somaticQuestionnaire) ?? {};
+				await tx
+					.update(patients)
+					.set({
+						administrativeProfile: {
+							...currentProfile,
+							somaticQuestionnaire: {
+								...currentQuestionnaire,
+								kioskAllergyDraft: {
+									details: detailsStr.slice(0, 500),
+									verificationStatus: isCheckinCodeVerified
+										? "otp_verified_awaiting_doctor"
+										: "unverified_phone_only_awaiting_doctor",
+									source: "kiosk_self_checkin",
+									submittedAtIso: nowDraft.toISOString(),
+								},
+							},
+						},
+						updatedAt: nowDraft,
+					})
+					.where(
+						and(
+							eq(patients.id, targetPatient.id),
+							eq(patients.organizationId, organizationId),
+						),
+					);
 			}
 		});
 	}
@@ -354,7 +434,7 @@ export async function handleKioskCheckinRequest(
 			type: "APPOINTMENT_UPDATED",
 			payload: {
 				id: appointment.id,
-				patientId: targetPatient.id,
+				...(isVirtualAppointment && !allowPersistentAppointment ? {} : { patientId: targetPatient.id }),
 				status: "arrived",
 				isEmergency,
 				isFirstTime,
@@ -363,7 +443,7 @@ export async function handleKioskCheckinRequest(
 					: isFirstTime
 						? "Первичный визит / Осмотр и консультация"
 						: undefined,
-				patientMaskedName: maskPatientName(targetPatient.fullName),
+				patientMaskedName: displayPatientName,
 				cabinetName,
 				doctorName,
 				queueTicket,
@@ -383,16 +463,16 @@ export async function handleKioskCheckinRequest(
 		arrived: true,
 		isEmergency,
 		isFirstTime,
-		patientName: maskPatientName(targetPatient.fullName),
+		patientName: displayPatientName,
 		appointmentTime: apptTimeStr,
 		doctorName,
 		cabinetName,
 		queueTicket,
 		visitStatus: isEmergency
-			? "⚡ В холле / Ожидает экстренного врача"
+			? "В холле / Ожидает экстренного врача"
 			: isFirstTime
-				? "🆕 В холле / Ожидает первичного осмотра и оформления"
-				: "✓ Пациент в клинике / ожидает приёма",
+				? "В холле / Ожидает первичного осмотра и оформления"
+				: "Пациент в клинике / ожидает приёма",
 	};
 }
 

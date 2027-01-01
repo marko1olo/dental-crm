@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -14,6 +14,7 @@ import {
 	crmLeads,
 	crmLeadStageHistory,
 	organizations,
+	portalOtpCodes,
 	users,
 } from "../../../db/schema.js";
 import { FREED_APPOINTMENT_STATUSES } from "../../appointmentErrors.js";
@@ -45,8 +46,12 @@ import {
 	loadDoctorRosterIntervalsForDate,
 } from "./publicBookingSlotEngine.js";
 import {
+	BOOKING_OTP_PROOF_TTL_MS,
 	isRateLimited,
-	verifyPhoneOtp,
+	normalizePhoneDigits as normalizeOtpFullPhoneDigits,
+	releaseUnverifiedBookingIpSlot,
+	reserveUnverifiedBookingIpSlot,
+	verifyBookingOtpProofTokenClaims,
 	verifyPhoneOtpAsync,
 } from "../smsVerificationAndSpamGate.js";
 import { normalizePhoneDigits } from "../slotAvailabilityEngine.js";
@@ -230,12 +235,28 @@ export async function handleBookAppointment(
 			),
 		});
 	}
-	const { doctorId, startsAt, endsAt, patientName, patientPhone, comment, verificationCode, serviceCategory, website } =
+	const { doctorId, startsAt, endsAt, patientName, patientPhone, comment, verificationCode, bookingOtpProofToken, serviceCategory, website } =
 		parsed.data;
 
-	// [POR-05] Проверка кода подтверждения, если передан. Если код не передан, запись сохраняется в статусе предзаписи
+	// [POR-05 / Batch516] Подтверждение телефона: либо короткоживущий одноразовый bookingOtpProofToken
+	// (выдаётся /verify-otp и атомарно погашается внутри TX бронирования), либо сырой verificationCode.
 	let isVerified = false;
-	if (verificationCode) {
+	let verifiedProofOtpId: string | null = null;
+	if (bookingOtpProofToken) {
+		const proofCheck = verifyBookingOtpProofTokenClaims({
+			token: bookingOtpProofToken,
+			organizationId,
+			phone: patientPhone,
+		});
+		if (!proofCheck.valid) {
+			return reply.status(400).send({
+				error: "Неверный код подтверждения",
+				message: proofCheck.error,
+			});
+		}
+		verifiedProofOtpId = proofCheck.otpId;
+		isVerified = true;
+	} else if (verificationCode) {
 		const check = await verifyPhoneOtpAsync(patientPhone, verificationCode, organizationId);
 		if (!check.valid) {
 			return reply.status(400).send({
@@ -513,54 +534,160 @@ export async function handleBookAppointment(
 
 			const isConfirmed = isVerified || isTelegramAuthorized;
 			const bookingStatus = isConfirmed ? "confirmed" : "preliminary";
-
-			const result = await tenantTx.transaction(async (tx) => {
-				const appointmentComment = isConfirmed
-					? comment
-					: [comment, "[Предварительная / Требует звонка]"].filter(Boolean).join(" ");
-
-				const bookingResult = await executePublicBookingAppointment(tx, {
-					organizationId,
-					doctorId,
-					startDate,
-					endDate,
-					patientName,
-					patientPhone,
-					comment: appointmentComment,
-					source: effectiveSource,
-					utmSource: parsed.data.utm_source || parsed.data.utmSource,
-					utmCampaign: parsed.data.utm_campaign,
-					utmMedium: parsed.data.utm_medium,
-					idempotencyKey: effectiveIdempotencyKey,
-					status: isConfirmed ? "confirmed" : "planned",
-					hasAgreedToPrivacy: parsed.data.hasAgreedToPrivacy,
-					timeZone: bookingTimeZone,
-				});
-
-				if (bookingResult.conflict || ("blocked" in bookingResult && bookingResult.blocked)) {
-					return bookingResult;
-				}
-
-				if (!bookingResult.replayed) {
-					// Honest First-Principles: create/sync CRM Lead with marketing source & UTM attribution
-					await createCrmLeadFromPublicIntake(tx, {
-						organizationId,
-						patientName,
-						patientPhone,
-						patientId: ("appointment" in bookingResult && bookingResult.appointment?.patientId) || ("patientId" in bookingResult ? bookingResult.patientId : undefined),
-						source: effectiveSource,
-						receiptStatus: isConfirmed || Boolean("appointment" in bookingResult && bookingResult.appointment) ? "CONFIRMED" : "PRELIMINARY",
-						comment: comment
-							? `Приём врача: ${comment}${isConfirmed ? "" : " [Предварительная / Требует звонка]"}`
-							: isConfirmed
-							? (isVerified ? "Онлайн-запись подтверждена кодом" : "Онлайн-запись авторизована через Telegram")
-							: "Предварительная бронь без СМС (требуется звонок администратора)",
-						doctorId,
+			const clientIp = request.ip ?? "unknown";
+			const reservedUnverifiedSlot = !isConfirmed && !clinicRequiresSms;
+			if (reservedUnverifiedSlot) {
+				const ipLimit = reserveUnverifiedBookingIpSlot(clientIp);
+				if (!ipLimit.allowed) {
+					return reply.status(429).send({
+						error: "BookingIpLimitExceeded",
+						message: ipLimit.message ?? "Превышен лимит предварительных записей с вашего IP-адреса.",
 					});
 				}
+			}
 
-				return bookingResult;
-			});
+			let result: BookingMutationResult | { conflict: false; blocked: true; status: number; error: string; message: string };
+			try {
+				result = await tenantTx.transaction(async (tx) => {
+					const now = new Date();
+					const fullCleanPhone = normalizeOtpFullPhoneDigits(patientPhone);
+					if (verifiedProofOtpId) {
+						const [otpRow] = await tx
+							.select({
+								id: portalOtpCodes.id,
+								phone: portalOtpCodes.phone,
+								verifiedAt: portalOtpCodes.verifiedAt,
+								consumedAt: portalOtpCodes.consumedAt,
+								expiresAt: portalOtpCodes.expiresAt,
+							})
+							.from(portalOtpCodes)
+							.where(
+								and(
+									eq(portalOtpCodes.id, verifiedProofOtpId),
+									eq(portalOtpCodes.organizationId, organizationId),
+								),
+							)
+							.limit(1)
+							.for("update");
+
+						if (!otpRow || !otpRow.verifiedAt || otpRow.phone !== fullCleanPhone) {
+							return {
+								conflict: false as const,
+								blocked: true as const,
+								status: 400,
+								error: "Неверный код подтверждения",
+								message: "Подтверждение номера не найдено или не совпадает с телефоном. Запросите новый код.",
+							};
+						}
+						if (otpRow.consumedAt) {
+							return {
+								conflict: false as const,
+								blocked: true as const,
+								status: 400,
+								error: "Неверный код подтверждения",
+								message: "Код подтверждения уже использован. Запросите новый код.",
+							};
+						}
+						if (
+							otpRow.expiresAt <= now ||
+							now.getTime() - otpRow.verifiedAt.getTime() > BOOKING_OTP_PROOF_TTL_MS
+						) {
+							return {
+								conflict: false as const,
+								blocked: true as const,
+								status: 400,
+								error: "Неверный код подтверждения",
+								message: "Срок действия подтверждения номера истёк. Запросите новый код.",
+							};
+						}
+					}
+
+					const appointmentComment = isConfirmed
+						? comment
+						: [comment, "[Предварительная / Требует звонка]"].filter(Boolean).join(" ");
+
+					const bookingResult = await executePublicBookingAppointment(tx, {
+						organizationId,
+						doctorId,
+						startDate,
+						endDate,
+						patientName,
+						patientPhone,
+						comment: appointmentComment,
+						source: effectiveSource,
+						utmSource: parsed.data.utm_source || parsed.data.utmSource,
+						utmCampaign: parsed.data.utm_campaign,
+						utmMedium: parsed.data.utm_medium,
+						idempotencyKey: effectiveIdempotencyKey,
+						status: isConfirmed ? "confirmed" : "planned",
+						hasAgreedToPrivacy: parsed.data.hasAgreedToPrivacy,
+						timeZone: bookingTimeZone,
+					});
+
+					if (bookingResult.conflict || ("blocked" in bookingResult && bookingResult.blocked)) {
+						return bookingResult;
+					}
+
+					if (verifiedProofOtpId && !bookingResult.replayed) {
+						const consumed = await tx
+							.update(portalOtpCodes)
+							.set({ consumedAt: now })
+							.where(
+								and(
+									eq(portalOtpCodes.id, verifiedProofOtpId),
+									eq(portalOtpCodes.organizationId, organizationId),
+									eq(portalOtpCodes.phone, fullCleanPhone),
+									isNull(portalOtpCodes.consumedAt),
+									gt(portalOtpCodes.expiresAt, now),
+								),
+							)
+							.returning({ id: portalOtpCodes.id });
+						if (consumed.length === 0) {
+							throw new Error("BOOKING_OTP_PROOF_ALREADY_USED");
+						}
+					}
+
+					if (!bookingResult.replayed) {
+						// Honest First-Principles: create/sync CRM Lead with marketing source & UTM attribution
+						await createCrmLeadFromPublicIntake(tx, {
+							organizationId,
+							patientName,
+							patientPhone,
+							patientId: ("appointment" in bookingResult && bookingResult.appointment?.patientId) || ("patientId" in bookingResult ? bookingResult.patientId : undefined),
+							source: effectiveSource,
+							receiptStatus: isConfirmed || Boolean("appointment" in bookingResult && bookingResult.appointment) ? "CONFIRMED" : "PRELIMINARY",
+							comment: comment
+								? `Приём врача: ${comment}${isConfirmed ? "" : " [Предварительная / Требует звонка]"}`
+								: isConfirmed
+								? (isVerified ? "Онлайн-запись подтверждена кодом" : "Онлайн-запись авторизована через Telegram")
+								: "Предварительная бронь без СМС (требуется звонок администратора)",
+							doctorId,
+						});
+					}
+
+					return bookingResult;
+				});
+			} catch (txErr) {
+				if (reservedUnverifiedSlot) {
+					releaseUnverifiedBookingIpSlot(clientIp);
+				}
+				if (txErr instanceof Error && txErr.message === "BOOKING_OTP_PROOF_ALREADY_USED") {
+					return reply.status(400).send({
+						error: "Неверный код подтверждения",
+						message: "Код подтверждения уже использован. Запросите новый код.",
+					});
+				}
+				throw txErr;
+			}
+
+			if (
+				reservedUnverifiedSlot &&
+				(result.conflict ||
+					("blocked" in result && result.blocked) ||
+					("replayed" in result && result.replayed))
+			) {
+				releaseUnverifiedBookingIpSlot(clientIp);
+			}
 
 			if ("blocked" in result && result.blocked) {
 				return reply.status(result.status).send({
@@ -574,6 +701,8 @@ export async function handleBookAppointment(
 					organizationId,
 					date: localSlot.dateIso,
 					requestedDoctorId: doctorId,
+					serviceCategory,
+					enforcePolicyLimits: true,
 				});
 				const nearestAlternativeSlots = slotCalc.success
 					? slotCalc.slots

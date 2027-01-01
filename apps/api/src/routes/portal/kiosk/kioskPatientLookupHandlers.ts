@@ -63,6 +63,10 @@ export async function resolveOrganizationId(rawOrgId?: string | null): Promise<s
 	return organizationExistsInTenantCtx(rawOrgId);
 }
 
+export type KioskPatientLookupResult =
+	| KioskPatientRecord
+	| { ambiguous: true; candidateCount: number };
+
 /**
  * 2. Поиск пациента: по patientId, полному телефону, последним 4 цифрам, либо экстренное создание
  */
@@ -77,7 +81,7 @@ export async function lookupPatient(
 		isFirstTime?: boolean;
 		patientFullName?: string;
 	},
-): Promise<KioskPatientRecord | null> {
+): Promise<KioskPatientLookupResult | null> {
 	return withTenantReadCtx(organizationId, async (tx) => {
 		const {
 			rawPatientId,
@@ -168,31 +172,7 @@ export async function lookupPatient(
 					targetPatient = cand;
 				}
 			} else if (candidates.length > 1) {
-				const clinicTz = await resolveClinicTimeZone(tx, organizationId);
-				const { startUtc: startOfDay, endUtc: endOfDay } = getClinicDayBoundsUtc(
-					getClinicTodayYmd(clinicTz),
-					clinicTz,
-				);
-
-				for (const cand of candidates) {
-					const [apt] = await tx
-						.select({ id: appointments.id })
-						.from(appointments)
-						.where(
-							and(
-								eq(appointments.organizationId, organizationId),
-								eq(appointments.patientId, cand.id),
-								gte(appointments.startsAt, startOfDay),
-								lt(appointments.startsAt, endOfDay),
-								notInArray(appointments.status, ["cancelled"]),
-							),
-						)
-						.limit(1);
-					if (apt) {
-						targetPatient = cand;
-						break;
-					}
-				}
+				return { ambiguous: true, candidateCount: candidates.length };
 			}
 		}
 
@@ -206,7 +186,7 @@ export async function lookupPatient(
 			targetPatient = {
 				id: `guest-${Date.now().toString(36)}`,
 				fullName: guestName,
-				phone: rawPhone || (rawPhoneLast4 ? `+7 (***) ***-${rawPhoneLast4}` : null),
+				phone: rawPhone || (rawPhoneLast4 ? `***-${rawPhoneLast4}` : null),
 				organizationId,
 				isVirtualGuest: true,
 			};
@@ -371,8 +351,8 @@ export async function getDoctorAndCabinetInfo(
 	chairId: string | null,
 ): Promise<{ doctorName: string; cabinetName: string }> {
 	return withTenantReadCtx(organizationId, async (tx) => {
-		let doctorName = doctorUserId ? "Дежурный врач-стоматолог" : "Дежурный врач";
-		let cabinetName = chairId ? "Кабинет 1" : "Стойка регистрации";
+		let doctorName = "";
+		let cabinetName = "";
 
 		if (doctorUserId) {
 			const [doc] = await tx

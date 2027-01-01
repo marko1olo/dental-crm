@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull, lt, notInArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, lt, notInArray } from "drizzle-orm";
 import type { FastifyReply } from "fastify";
 import {
 	isReservationMatchingChair,
@@ -174,9 +174,10 @@ export async function calculateAvailableSlots(
 		.select({ timezone: clinics.timezone })
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 
-	const timeZone = clinic?.timezone || DEFAULT_TIMEZONE;
+	const timeZone = resolveValidIanaTimeZone(clinic?.timezone, DEFAULT_TIMEZONE);
 	const schedule: unknown = org.clinicSchedule;
 	const policy = await resolvePublicBookingPolicyInTx(tx, organizationId, schedule);
 	if (enforcePolicyLimits && !policy.onlineBookingEnabled) {
@@ -584,6 +585,7 @@ export async function findNextOpenBookingDate(
 		.select({ timezone: clinics.timezone })
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 
 	const timeZone = resolveValidIanaTimeZone(clinic?.timezone, DEFAULT_TIMEZONE);
@@ -801,8 +803,9 @@ export async function handleDoctorList(
 			.select({ timezone: clinics.timezone })
 			.from(clinics)
 			.where(eq(clinics.organizationId, organizationId))
+			.orderBy(asc(clinics.createdAt), asc(clinics.id))
 			.limit(1);
-		const timeZone = clinicRow?.timezone || DEFAULT_TIMEZONE;
+		const timeZone = resolveValidIanaTimeZone(clinicRow?.timezone, DEFAULT_TIMEZONE);
 
 		const rawDoctors = await tx
 			.select({

@@ -1,5 +1,7 @@
 import type React from "react";
 
+import type { BookingSlotItem } from "../contracts/bookingContracts";
+
 export interface BookingContactsSectionProps {
 	isTelegramContext: boolean;
 	patientName: string;
@@ -24,6 +26,8 @@ export interface BookingContactsSectionProps {
 	handleTelegramShareContact: () => void;
 	submitError: string | null;
 	setSubmitError: (error: string | null) => void;
+	alternativeSlots?: BookingSlotItem[] | undefined;
+	onSelectAlternativeSlot?: ((slot: BookingSlotItem) => void) | undefined;
 	isSubmitting: boolean;
 	onSubmit: (e?: React.FormEvent) => void;
 	honeypotSpamShield?: boolean | undefined;

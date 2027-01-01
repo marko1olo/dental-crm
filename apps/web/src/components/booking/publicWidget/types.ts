@@ -94,6 +94,8 @@ export interface BookingPatientFormStepProps {
 	handleTelegramShareContact: () => void;
 	submitError: string | null;
 	setSubmitError: (error: string | null) => void;
+	alternativeSlots?: BookingSlotItem[] | undefined;
+	onSelectAlternativeSlot?: ((slot: BookingSlotItem) => void) | undefined;
 	isSubmitting: boolean;
 	onSubmit: (e?: React.FormEvent) => void;
 	honeypotSpamShield?: boolean | undefined;

@@ -368,46 +368,36 @@ export async function executeBookingTransaction(
 	}
 
 	if (!patientId && patientPhone.trim().length >= 5) {
-		const [existingByPhone] = await tx
-			.select({ id: patients.id, status: patients.status })
+		const incomingNameNormalized = patientName.trim().toLowerCase();
+		const fullIncomingDigits = normalizePhoneDigits(patientPhone);
+		const last10 = fullIncomingDigits.length >= 10 ? fullIncomingDigits.slice(-10) : "";
+		const candidates = await tx
+			.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone, status: patients.status })
 			.from(patients)
 			.where(
 				and(
 					eq(patients.organizationId, organizationId),
 					or(
 						eq(patients.phone, patientPhone),
-						...(phoneDigits.length >= 5 ? [eq(patients.phone, phoneDigits)] : []),
+						...(fullIncomingDigits.length >= 5 ? [eq(patients.phone, fullIncomingDigits)] : []),
+						...(last10 ? [ilike(patients.phone, `%${last10}%`)] : []),
 					),
 				),
 			)
-			.limit(1);
+			.limit(10);
 
-		patientId = existingByPhone?.id;
-		patientStatus = existingByPhone?.status;
-	}
-
-	if (!patientId) {
-		const last10 = phoneDigits.slice(-10);
-		if (last10.length === 10) {
-			const candidates = await tx
-				.select({ id: patients.id, phone: patients.phone, status: patients.status })
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, organizationId),
-						ilike(patients.phone, `%${last10}%`),
-					),
-				)
-				.limit(10);
-
-			const matched = candidates.find(
-				(candidate) =>
-					normalizePhoneDigits(candidate.phone ?? "") === phoneDigits,
-			);
-			if (matched) {
-				patientId = matched.id;
-				patientStatus = matched.status;
-			}
+		const exactPhoneMatches = candidates.filter((candidate) => {
+			const candidateDigits = normalizePhoneDigits(candidate.phone ?? "");
+			return candidateDigits.length >= 5 && candidateDigits === fullIncomingDigits;
+		});
+		// Family-shared phone safety: match existing patient only when BOTH exact phone AND fullName match
+		// so a mother booking a child under her phone never merges into her own card.
+		const matched = exactPhoneMatches.find(
+			(candidate) => candidate.fullName?.trim().toLowerCase() === incomingNameNormalized,
+		);
+		if (matched) {
+			patientId = matched.id;
+			patientStatus = matched.status;
 		}
 	}
 

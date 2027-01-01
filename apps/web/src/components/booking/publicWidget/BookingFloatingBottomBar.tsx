@@ -124,11 +124,13 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 					<div
 						className="dbw-floating-summary-meta text-xs leading-tight text-[var(--ink-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5"
 						title={fullSlotSummary}
-						aria-label={`${selectedCategory.priceLabel}, ${fullSlotSummary}`}
+						aria-label={selectedCategory.priceLabel ? `${selectedCategory.priceLabel}, ${fullSlotSummary}` : fullSlotSummary}
 					>
-						<span aria-hidden="true" className="font-semibold text-[var(--primary-text)] whitespace-nowrap shrink-0">
-							{selectedCategory.priceLabel}
-						</span>
+						{selectedCategory.priceLabel ? (
+							<span aria-hidden="true" className="font-semibold text-[var(--primary-text)] whitespace-nowrap shrink-0">
+								{selectedCategory.priceLabel}
+							</span>
+						) : null}
 						<span aria-hidden="true" className="sm:hidden whitespace-nowrap" data-testid="floating-summary-compact-date">
 							{compactSlotSummary}
 						</span>

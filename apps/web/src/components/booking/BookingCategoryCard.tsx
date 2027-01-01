@@ -90,10 +90,14 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 						{category.subtitle}
 					</p>
 					<div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)] mt-1">
-						<span className="font-bold text-[var(--ink)]">
-							{category.priceLabel}
-						</span>
-						<span>•</span>
+						{category.priceLabel ? (
+							<>
+								<span className="font-bold text-[var(--ink)]">
+									{category.priceLabel}
+								</span>
+								<span>•</span>
+							</>
+						) : null}
 						<span className="inline-flex items-center gap-1">
 							<Clock size={12} className="text-[var(--muted)]" />
 							{category.durationMinutes} мин

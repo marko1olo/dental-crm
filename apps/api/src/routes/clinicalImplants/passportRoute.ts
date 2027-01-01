@@ -78,7 +78,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 				.where(and(eq(patients.id, installation.patientId), eq(patients.organizationId, orgId)))
 				.limit(1);
 
-			let doctorName = "Хирург-имплантолог";
+			let doctorName = "";
 			if (installation.surgeonDoctorId) {
 				const [doc] = await tx
 					.select()

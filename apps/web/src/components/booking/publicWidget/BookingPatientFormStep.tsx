@@ -26,6 +26,8 @@ export const BookingPatientFormStep: React.FC<BookingPatientFormStepProps> = ({
 	handleTelegramShareContact,
 	submitError,
 	setSubmitError,
+	alternativeSlots,
+	onSelectAlternativeSlot,
 	isSubmitting,
 	onSubmit,
 	honeypotSpamShield,
@@ -84,6 +86,8 @@ export const BookingPatientFormStep: React.FC<BookingPatientFormStepProps> = ({
 				handleTelegramShareContact={handleTelegramShareContact}
 				submitError={submitError}
 				setSubmitError={setSubmitError}
+				alternativeSlots={alternativeSlots}
+				onSelectAlternativeSlot={onSelectAlternativeSlot}
 				isSubmitting={isSubmitting}
 				onSubmit={onSubmit}
 				honeypotSpamShield={honeypotSpamShield}

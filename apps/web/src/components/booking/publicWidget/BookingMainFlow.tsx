@@ -109,6 +109,13 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				handleTelegramShareContact={state.handleTelegramShareContact}
 				submitError={state.submitError}
 				setSubmitError={state.setSubmitError}
+				alternativeSlots={state.alternativeSlots}
+				onSelectAlternativeSlot={(slot) => {
+					state.setSelectedSlot(slot);
+					state.setHasUserSelectedSlot(true);
+					state.setAlternativeSlots([]);
+					state.setSubmitError(null);
+				}}
 				isSubmitting={state.isSubmitting}
 				onSubmit={state.handleFinalSubmit}
 				honeypotSpamShield={state.honeypotSpamShield}

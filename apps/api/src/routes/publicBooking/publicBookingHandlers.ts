@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
 	CLINIC_SLUG_REGEX,
@@ -52,6 +52,7 @@ import {
 } from "./bookingModules/publicBookingMutations.js";
 import {
 	isRateLimited,
+	normalizePhoneDigits as normalizeOtpFullPhoneDigits,
 	requestPhoneVerification,
 	resolveDefaultOrganizationId,
 	verifyPhoneOtp,
@@ -88,6 +89,7 @@ async function loadPublicClinicInfo(tx: TenantDb, organizationId: string) {
 		.from(organizations)
 		.leftJoin(clinics, eq(clinics.organizationId, organizations.id))
 		.where(eq(organizations.id, organizationId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
 		.limit(1);
 	if (!clinicRow) return null;
 	const branding = toPublicBrandingSummary(await resolveClinicBrandingInTx(tx, organizationId));
@@ -195,6 +197,10 @@ export const registerPublicBookingRoutes = async (
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
+		const clientIp = request.ip || "unknown";
+		if (isRateLimited(clientIp)) {
+			return reply.status(429).send({ error: "Слишком много запросов." });
+		}
 		const parsed = sendOtpSchema.safeParse(request.body);
 		if (!parsed.success) {
 			return reply.status(400).send({
@@ -203,7 +209,6 @@ export const registerPublicBookingRoutes = async (
 			});
 		}
 
-		const clientIp = request.ip || "unknown";
 		const parsedParams = optionalOrgIdContainerSchema.safeParse(request.params ?? {});
 		const parsedQuery = optionalOrgIdContainerSchema.safeParse(request.query ?? {});
 		const effectiveOrgId =
@@ -290,6 +295,7 @@ export const registerPublicBookingRoutes = async (
 			parsed.data.phone,
 			parsed.data.code,
 			effectiveOrgId,
+			{ consume: false },
 		);
 		if (!check.valid) {
 			return reply.status(400).send({
@@ -301,6 +307,7 @@ export const registerPublicBookingRoutes = async (
 		return reply.send({
 			success: true,
 			verified: true,
+			bookingOtpProofToken: check.proofToken,
 			message: "Номер телефона подтверждён",
 		});
 	};
@@ -700,9 +707,11 @@ export const registerPublicBookingRoutes = async (
 				}
 				patientId = ownedPatient.id;
 			} else {
-				const last10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
+				const fullIncomingDigits = normalizeOtpFullPhoneDigits(rawPhone);
+				const last10 = fullIncomingDigits.length >= 10 ? fullIncomingDigits.slice(-10) : "";
+				const normalizedCleanName = cleanName.toLowerCase();
 				const phoneCandidates = await tx
-					.select({ id: patients.id, phone: patients.phone })
+					.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
 					.from(patients)
 					.where(
 						and(
@@ -710,20 +719,23 @@ export const registerPublicBookingRoutes = async (
 							or(
 								eq(patients.phone, rawPhone),
 								...(normalizedPhone !== rawPhone ? [eq(patients.phone, normalizedPhone)] : []),
-								...(phoneDigits.length >= 5 ? [eq(patients.phone, phoneDigits)] : []),
+								...(fullIncomingDigits.length >= 5 ? [eq(patients.phone, fullIncomingDigits)] : []),
 								...(last10 ? [ilike(patients.phone, `%${last10}%`)] : []),
 							),
 						),
 					)
 					.limit(10);
 
-				const existing =
-					phoneCandidates.find((c) => {
-						const cDigits = normalizePhoneDigits(c.phone ?? "");
-						return last10 && cDigits.length >= 10
-							? cDigits.slice(-10) === last10
-							: c.phone === rawPhone || c.phone === normalizedPhone;
-					}) ?? phoneCandidates[0];
+				const exactPhoneCandidates = phoneCandidates.filter((c) => {
+					const cFullDigits = normalizeOtpFullPhoneDigits(c.phone ?? "");
+					if (fullIncomingDigits.length >= 10 && cFullDigits.length >= 10) {
+						return cFullDigits === fullIncomingDigits;
+					}
+					return c.phone === rawPhone || c.phone === normalizedPhone;
+				});
+				const existing = exactPhoneCandidates.find(
+					(c) => c.fullName?.trim().toLowerCase() === normalizedCleanName,
+				);
 
 				if (existing) {
 					patientId = existing.id;

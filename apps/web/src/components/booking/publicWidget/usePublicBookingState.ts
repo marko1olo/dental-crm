@@ -8,7 +8,12 @@ import { useBookingCalendarNavigation } from "../hooks/useBookingCalendarNavigat
 import { useBookingTelegramContext } from "../hooks/useBookingTelegramContext";
 import { useBookingFormState } from "../hooks/useBookingFormState";
 import { useBookingSmsState } from "../hooks/useBookingSmsState";
-import { submitBookingRequest, submitWaitlistRequest } from "../engine/bookingSubmissionEngine";
+import {
+	BookingSlotConflictError,
+	submitBookingRequest,
+	submitWaitlistRequest,
+} from "../engine/bookingSubmissionEngine";
+import type { BookingSlotItem } from "../contracts/bookingContracts";
 import { validatePublicBookingForm } from "../engine/bookingWorkflowHelpers";
 import type { BookingCategoryOption, BookingConfirmationData, BookingDoctorData, ClinicBranch } from "../contracts/bookingContracts";
 import type { PublicBookingWidgetProps } from "./types";
@@ -39,6 +44,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const [hasUserSelectedSlot, setHasUserSelectedSlot] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
+	const [alternativeSlots, setAlternativeSlots] = useState<BookingSlotItem[]>([]);
 	const [confirmationData, setConfirmationData] = useState<BookingConfirmationData | null>(null);
 
 	const cal = useBookingCalendarNavigation(undefined, clinicTimezone);
@@ -92,7 +98,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			title: "Консультация",
 			subtitle: "Первичный осмотр врача",
 			durationMinutes: 30,
-			priceLabel: "Бесплатно",
+			priceLabel: "",
 			iconName: "Stethoscope",
 		};
 		return (
@@ -222,8 +228,10 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 
 		setIsSubmitting(true);
 		setSubmitError(null);
+		setAlternativeSlots([]);
 		try {
 			const refNumber = generateBookingReference(clinicTimezone);
+			const proofToken = sms.bookingOtpProofToken?.trim() || undefined;
 			const finalData = await submitBookingRequest({
 				organizationId: effectiveOrgId,
 				apiBaseUrl,
@@ -238,12 +246,17 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 				bookingStatus: isPreBookingMode ? "unconfirmed" : "confirmed",
 				isPreBookingMode,
 				referenceNumber: refNumber,
-				verificationCode: sms.enteredSmsCode.trim() || undefined,
+				...(proofToken
+					? { bookingOtpProofToken: proofToken }
+					: sms.enteredSmsCode.trim()
+						? { verificationCode: sms.enteredSmsCode.trim() }
+						: {}),
 				hasAgreedToPrivacy: form.hasAgreedToPrivacy,
 				serviceCategory: selectedCategory.id,
 				...(websiteHoneypot ? { website: websiteHoneypot } : {}),
 			});
 			setConfirmationData(finalData);
+			setAlternativeSlots([]);
 			setIsSubmitting(false);
 			if (typeof window !== "undefined") {
 				emitClinicEvent("schedule:booking-completed", finalData);
@@ -253,6 +266,9 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			handleStepChange(5);
 			onSuccess?.(finalData);
 		} catch (err: unknown) {
+			if (err instanceof BookingSlotConflictError && err.nearestAlternativeSlots.length > 0) {
+				setAlternativeSlots(err.nearestAlternativeSlots);
+			}
 			const message = err instanceof Error ? err.message : "Сбой связи с сервером клиники";
 			setSubmitError(message);
 			setIsSubmitting(false);
@@ -269,12 +285,14 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		form.setPatientComment("");
 		sms.setSmsCodeSent(false);
 		sms.setIsSmsVerified(false);
+		sms.setBookingOtpProofToken(null);
 		sms.setIsSmsFallbackActive(false);
 		sms.setEnteredSmsCode("");
+		setAlternativeSlots([]);
 		setConfirmationData(null);
 		setWebsiteHoneypot("");
 		handleStepChange(1);
 	};
 
-	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, hasUserSelectedSlot, setHasUserSelectedSlot, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
+	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, hasUserSelectedSlot, setHasUserSelectedSlot, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, alternativeSlots, setAlternativeSlots, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
 }

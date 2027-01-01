@@ -1,6 +1,6 @@
 import { AlertCircle, Phone, User } from "lucide-react";
 import type React from "react";
-import { DenteInput } from "../ui";
+import { DenteButton, DenteInput } from "../ui";
 import { BookingContactsFormFields } from "./BookingContactsFormFields";
 import { BookingPrivacyRow } from "./BookingPrivacyRow";
 import { BookingSmsBlock } from "./BookingSmsBlock";
@@ -34,6 +34,8 @@ export const BookingContactsSection: React.FC<BookingContactsSectionProps> = ({
 	handleTelegramShareContact,
 	submitError,
 	setSubmitError,
+	alternativeSlots = [],
+	onSelectAlternativeSlot,
 	isSubmitting,
 	onSubmit,
 	honeypotSpamShield = true,
@@ -115,10 +117,32 @@ export const BookingContactsSection: React.FC<BookingContactsSectionProps> = ({
 				{submitError && (
 					<div
 						role="alert"
-						className="dbw-alert-error"
+						className="dbw-alert-error flex flex-col gap-2"
 						data-testid="step4-submit-error"
 					>
-						<AlertCircle size={18} /> {submitError}
+						<div className="flex items-start gap-2">
+							<AlertCircle size={18} className="shrink-0 mt-0.5" />
+							<span>{submitError}</span>
+						</div>
+						{alternativeSlots.length > 0 && onSelectAlternativeSlot && (
+							<div
+								className="flex flex-wrap gap-2 pt-1"
+								data-testid="booking-alternative-slots"
+							>
+								{alternativeSlots.map((slot) => (
+									<DenteButton
+										key={slot.startsAt}
+										variant="secondary"
+										size="sm"
+										type="button"
+										className="min-h-[36px] max-md:min-h-[44px]"
+										onClick={() => onSelectAlternativeSlot(slot)}
+									>
+										{slot.time}
+									</DenteButton>
+								))}
+							</div>
+						)}
 					</div>
 				)}
 

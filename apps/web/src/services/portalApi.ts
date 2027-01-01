@@ -18,6 +18,7 @@ import {
 } from "../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
 import { publicPortalRouteFromHash, resolvePublicPortalCandidateHash } from "../lib/publicPortalRoute";
+import { createCombinedAbortSignal } from "../lib/query/combinedAbortSignal";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import { clientLogger } from "./logging/clientLogger";
 
@@ -222,20 +223,26 @@ export async function sendPortalSmsOtpApi(
 	phone: string,
 	organizationId?: string | undefined,
 ): Promise<{ success: boolean; error?: string }> {
-	const res = await fetch(apiPath("/api/portal/auth/send-otp"), {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		},
-		body: JSON.stringify({ phone, organizationId }),
-	});
-	if (!res.ok) {
-		const msg = await readPortalErrorMessage(res, "Не удалось отправить SMS-код.");
-		return { success: false, error: msg };
+	const { signal, cleanup } = createCombinedAbortSignal(undefined, 10_000);
+	try {
+		const res = await fetch(apiPath("/api/portal/auth/send-otp"), {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				Accept: "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			},
+			body: JSON.stringify({ phone, organizationId }),
+			signal,
+		});
+		if (!res.ok) {
+			const msg = await readPortalErrorMessage(res, "Не удалось отправить SMS-код.");
+			return { success: false, error: msg };
+		}
+		return { success: true };
+	} finally {
+		cleanup();
 	}
-	return { success: true };
 }
 
 export async function signPortalConsentViaOtpApi(
@@ -483,6 +490,34 @@ export async function probePortalManifestApi(clinicSlug: string): Promise<boolea
 		{ method: "GET" },
 	);
 	return res.ok || res.status === 404;
+}
+
+export async function requestPortalTreatmentPlanPepApi(
+	planId: string,
+	token: string,
+): Promise<{ readonly targetPhone?: string | undefined; readonly cooldownSeconds?: number | undefined }> {
+	const res = await fetch(
+		apiPath(`/api/portal/treatment-plans/${encodeURIComponent(planId)}/request-pep`),
+		{
+			method: "POST",
+			headers: buildPortalAuthHeaders(token, true, generateUuidV7()),
+			body: JSON.stringify({}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readPortalErrorMessage(
+			res,
+			`Не удалось отправить код подтверждения из SMS (${res.status})`,
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const raw: unknown = await res.json();
+	const unwrapped = unwrapApiEnvelope(raw);
+	const root = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	const targetPhone = root && typeof root.targetPhone === "string" ? root.targetPhone : undefined;
+	const cooldownSeconds =
+		root && typeof root.cooldownSeconds === "number" ? root.cooldownSeconds : undefined;
+	return { targetPhone, cooldownSeconds };
 }
 
 export async function approvePortalTreatmentPlanApi(

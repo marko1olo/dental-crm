@@ -5,16 +5,17 @@
  * Eliminates backdoor passwords, enforces cryptographic OTP checks & SMS abuse guards.
  */
 
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { isValidUuid } from "@dental/shared";
 import { and, asc, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { organizationExistsInTenantCtx } from "../../security/publicTokenResolver.js";
 import { clinics, organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
-import { hashCredential, verifyCredential } from "../../utils/cryptoHelper.js";
+import { hashCredential, signToken, verifyCredential, verifyToken } from "../../utils/cryptoHelper.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import { resolveChannelCredentials, sendThroughChannel } from "../../services/communications/channelRouter.js";
 import { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_MS } from "./types.js";
@@ -22,10 +23,14 @@ import { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW_MS } from "./types.js";
 const logger = createApiLogger("publicBookingOtp");
 
 export const OTP_TTL_MS = 5 * 60 * 1000; // 5 минут
+export const BOOKING_OTP_PROOF_TTL_MS = 10 * 60 * 1000; // 10 минут
+export const BOOKING_OTP_PROOF_KIND = "booking_otp_proof";
 export const OTP_COOLDOWN_MS = 60 * 1000; // 60 секунд
 export const OTP_MAX_ATTEMPTS = 3;
 export const OTP_MAX_PER_PHONE_WINDOW = 3;
 export const OTP_PHONE_WINDOW_MS = 10 * 60 * 1000;
+export const UNVERIFIED_BOOKING_IP_WINDOW_MS = 10 * 60 * 1000;
+export const UNVERIFIED_BOOKING_IP_MAX_PER_WINDOW = 10;
 
 export interface OtpChallenge {
 	phone: string;
@@ -40,7 +45,72 @@ export interface OtpChallenge {
 }
 
 export function normalizePhoneDigits(phone: string): string {
-	return phone.replace(/\D/g, "");
+	const digits = String(phone ?? "").replace(/\D/g, "");
+	if (digits.length === 11 && digits.startsWith("8")) {
+		return `7${digits.slice(1)}`;
+	}
+	return digits;
+}
+
+function getBookingOtpProofSigningSecret(): string {
+	return createHash("sha256")
+		.update(`dente:booking-otp-proof:v1:${authTokenSecret()}`, "utf8")
+		.digest("hex");
+}
+
+function computeBookingOtpPhoneHash(organizationId: string, fullNormalizedPhone: string): string {
+	return createHash("sha256")
+		.update(`${organizationId}:${fullNormalizedPhone}`, "utf8")
+		.digest("hex");
+}
+
+export function issueBookingOtpProofToken(params: {
+	readonly organizationId: string;
+	readonly phone: string;
+	readonly otpId: string;
+	readonly ttlMs?: number | undefined;
+}): string {
+	const cleanPhone = normalizePhoneDigits(params.phone);
+	const ttlSeconds = Math.max(1, Math.floor((params.ttlMs ?? BOOKING_OTP_PROOF_TTL_MS) / 1000));
+	return signToken(
+		{
+			kind: BOOKING_OTP_PROOF_KIND,
+			organizationId: params.organizationId,
+			phoneHash: computeBookingOtpPhoneHash(params.organizationId, cleanPhone),
+			otpId: params.otpId,
+			jti: randomUUID(),
+		},
+		getBookingOtpProofSigningSecret(),
+		ttlSeconds,
+	);
+}
+
+export function verifyBookingOtpProofTokenClaims(params: {
+	readonly token: string;
+	readonly organizationId: string;
+	readonly phone: string;
+}): { valid: true; otpId: string } | { valid: false; error: string } {
+	const cleanPhone = normalizePhoneDigits(params.phone);
+	if (!cleanPhone || cleanPhone.length < 10 || !isValidUuid(params.organizationId)) {
+		return { valid: false, error: "Некорректные параметры подтверждения телефона." };
+	}
+	const payload = verifyToken(params.token, getBookingOtpProofSigningSecret());
+	if (!payload || payload.kind !== BOOKING_OTP_PROOF_KIND) {
+		return { valid: false, error: "Подтверждение номера недействительно или истекло. Запросите новый код." };
+	}
+	if (payload.organizationId !== params.organizationId) {
+		return { valid: false, error: "Подтверждение номера выдано для другой клиники." };
+	}
+	const expectedPhoneHash = computeBookingOtpPhoneHash(params.organizationId, cleanPhone);
+	const tokenPhoneHash = typeof payload.phoneHash === "string" ? payload.phoneHash : "";
+	if (!timingSafeSecretEqual(tokenPhoneHash, expectedPhoneHash)) {
+		return { valid: false, error: "Подтверждение номера не совпадает с указанным телефоном." };
+	}
+	const otpId = typeof payload.otpId === "string" ? payload.otpId : "";
+	if (!isValidUuid(otpId)) {
+		return { valid: false, error: "Подтверждение номера повреждено. Запросите новый код." };
+	}
+	return { valid: true, otpId };
 }
 
 export async function resolveDefaultOrganizationId(targetOrgId?: string): Promise<string | null> {
@@ -65,8 +135,42 @@ export function isRateLimited(ip: string): boolean {
 	return entry.count > RATE_LIMIT_MAX_REQUESTS;
 }
 
+const ipUnverifiedBookingCounts = new BoundedTtlMap<string, { count: number; windowStart: number }>({
+	maxEntries: 10_000,
+	ttlMs: UNVERIFIED_BOOKING_IP_WINDOW_MS,
+	touchOnGet: false,
+});
+
+export function reserveUnverifiedBookingIpSlot(clientIp: string): { allowed: boolean; message?: string } {
+	const now = Date.now();
+	const entry = ipUnverifiedBookingCounts.get(clientIp);
+	if (!entry || now - entry.windowStart > UNVERIFIED_BOOKING_IP_WINDOW_MS) {
+		ipUnverifiedBookingCounts.set(clientIp, { count: 1, windowStart: now });
+		return { allowed: true };
+	}
+	if (entry.count >= UNVERIFIED_BOOKING_IP_MAX_PER_WINDOW) {
+		return {
+			allowed: false,
+			message: "Превышен лимит предварительных записей с вашего IP-адреса. Подождите 10 минут или позвоните в клинику.",
+		};
+	}
+	entry.count += 1;
+	return { allowed: true };
+}
+
+export function releaseUnverifiedBookingIpSlot(clientIp: string): void {
+	const entry = ipUnverifiedBookingCounts.get(clientIp);
+	if (!entry) return;
+	if (entry.count <= 1) {
+		ipUnverifiedBookingCounts.delete(clientIp);
+	} else {
+		entry.count -= 1;
+	}
+}
+
 export function resetRateLimitsForTesting(): void {
 	ipRequestCounts.clear();
+	ipUnverifiedBookingCounts.clear();
 	bookingVerificationEngine.clearChallengesForTesting();
 }
 
@@ -207,34 +311,40 @@ export class BookingVerificationEngine {
 		return { allowed: true };
 	}
 
-	private checkAndRecordPhone(
-		_cleanPhone: string,
+	private checkPhoneCooldownAndWindow(
 		existing: OtpChallenge | undefined,
 		now: number,
 	): { allowed: boolean; message?: string; cooldownSeconds?: number } {
-		if (existing) {
-			if (now - existing.lastSentAt < OTP_COOLDOWN_MS) {
-				const remaining = Math.ceil((OTP_COOLDOWN_MS - (now - existing.lastSentAt)) / 1000);
-				return {
-					allowed: false,
-					message: `Повторная отправка кода возможна через ${remaining} сек.`,
-					cooldownSeconds: remaining,
-				};
-			}
-			if (now - existing.windowStart > OTP_PHONE_WINDOW_MS) {
-				existing.windowStart = now;
-				existing.sendCountInWindow = 1;
-			} else if (existing.sendCountInWindow >= OTP_MAX_PER_PHONE_WINDOW) {
-				return {
-					allowed: false,
-					message: "Превышен лимит запросов кода на этот номер (максимум 3 за 10 мин). Повторите позже.",
-				};
-			} else {
-				existing.sendCountInWindow++;
-			}
-			existing.lastSentAt = now;
+		if (!existing) return { allowed: true };
+		if (now - existing.lastSentAt < OTP_COOLDOWN_MS) {
+			const remaining = Math.ceil((OTP_COOLDOWN_MS - (now - existing.lastSentAt)) / 1000);
+			return {
+				allowed: false,
+				message: `Повторная отправка кода возможна через ${remaining} сек.`,
+				cooldownSeconds: remaining,
+			};
+		}
+		if (
+			now - existing.windowStart <= OTP_PHONE_WINDOW_MS &&
+			existing.sendCountInWindow >= OTP_MAX_PER_PHONE_WINDOW
+		) {
+			return {
+				allowed: false,
+				message: "Превышен лимит запросов кода на этот номер (максимум 3 за 10 мин). Повторите позже.",
+			};
 		}
 		return { allowed: true };
+	}
+
+	private recordPhoneSend(existing: OtpChallenge | undefined, now: number): void {
+		if (!existing) return;
+		if (now - existing.windowStart > OTP_PHONE_WINDOW_MS) {
+			existing.windowStart = now;
+			existing.sendCountInWindow = 1;
+		} else {
+			existing.sendCountInWindow++;
+		}
+		existing.lastSentAt = now;
 	}
 
 	private getChallengeKey(cleanPhone: string, organizationId?: string): string {
@@ -268,6 +378,14 @@ export class BookingVerificationEngine {
 		clientIp: string = "unknown",
 		organizationId?: string,
 	): Promise<{ allowed: boolean; message: string; cooldownSeconds?: number; challengeId?: string; developerCode?: string; errorClass?: RequestPhoneVerificationErrorClass }> {
+		if (method === "flash_call") {
+			return {
+				allowed: false,
+				errorClass: "not_configured",
+				message: "Подтверждение звонком временно недоступно: провайдер не подключён. Выберите SMS-код или позвоните в клинику.",
+			};
+		}
+
 		const cleanPhone = normalizePhoneDigits(phone);
 		if (cleanPhone.length < 10) {
 			return { allowed: false, message: "Некорректный номер телефона" };
@@ -275,17 +393,9 @@ export class BookingVerificationEngine {
 
 		const now = Date.now();
 
-		const ipCheck = this.checkAndRecordIp(clientIp, now);
-		if (!ipCheck.allowed) {
-			return {
-				allowed: false,
-				message: ipCheck.message || "Слишком много запросов с вашего IP-адреса. Подождите 10 минут.",
-			};
-		}
-
 		const challengeKey = this.getChallengeKey(cleanPhone, organizationId);
 		const existing = this.otpChallenges.get(challengeKey);
-		const phoneCheck = this.checkAndRecordPhone(challengeKey, existing, now);
+		const phoneCheck = this.checkPhoneCooldownAndWindow(existing, now);
 		if (!phoneCheck.allowed) {
 			return {
 				allowed: false,
@@ -295,6 +405,16 @@ export class BookingVerificationEngine {
 					: {}),
 			};
 		}
+
+		const ipCheck = this.checkAndRecordIp(clientIp, now);
+		if (!ipCheck.allowed) {
+			return {
+				allowed: false,
+				message: ipCheck.message || "Слишком много запросов с вашего IP-адреса. Подождите 10 минут.",
+			};
+		}
+
+		this.recordPhoneSend(existing, now);
 
 		if (!organizationId || !organizationId.trim()) {
 			return {
@@ -449,7 +569,7 @@ export class BookingVerificationEngine {
 			}
 		}
 
-		const message = method === "sms" ? "Код отправлен по SMS" : "Заказ звонка-сброса выполнен (введите 6 цифр)";
+		const message = "Код отправлен по SMS";
 		return {
 			allowed: true,
 			message,
@@ -518,7 +638,8 @@ export class BookingVerificationEngine {
 		phone: string,
 		code: string,
 		organizationId?: string,
-	): Promise<{ valid: boolean; error?: string }> {
+		options?: { readonly consume?: boolean | undefined },
+	): Promise<{ valid: boolean; error?: string; otpId?: string; proofToken?: string }> {
 		if (!organizationId || !isValidUuid(organizationId)) {
 			return {
 				valid: false,
@@ -526,9 +647,8 @@ export class BookingVerificationEngine {
 			};
 		}
 
-		// PostgreSQL 18 portal_otp_codes is authoritative when available; fallback to in-memory only if DB has no challenge or is unavailable.
+		const shouldConsume = options?.consume !== false;
 		const cleanPhone = normalizePhoneDigits(phone);
-		const phoneSuffix = cleanPhone.length >= 10 ? cleanPhone.slice(-10) : cleanPhone;
 		const trimmedCode = code.trim();
 		const now = new Date();
 
@@ -548,10 +668,7 @@ export class BookingVerificationEngine {
 					.where(
 						and(
 							eq(portalOtpCodes.organizationId, targetOrgId),
-							or(
-								eq(portalOtpCodes.phone, cleanPhone),
-								eq(portalOtpCodes.phone, phoneSuffix),
-							),
+							eq(portalOtpCodes.phone, cleanPhone),
 							isNull(portalOtpCodes.consumedAt),
 							gt(portalOtpCodes.expiresAt, now),
 						),
@@ -573,10 +690,7 @@ export class BookingVerificationEngine {
 						.where(
 							and(
 								eq(portalOtpCodes.organizationId, targetOrgId),
-								or(
-									eq(portalOtpCodes.phone, cleanPhone),
-									eq(portalOtpCodes.phone, phoneSuffix),
-								),
+								eq(portalOtpCodes.phone, cleanPhone),
 							),
 						)
 						.orderBy(desc(portalOtpCodes.createdAt))
@@ -603,6 +717,13 @@ export class BookingVerificationEngine {
 						}
 					}
 					return null;
+				}
+
+				if (row.verifiedAt !== null) {
+					return {
+						valid: false,
+						error: "Код подтверждения уже проверен. Завершите запись с выданным подтверждением или запросите новый код.",
+					};
 				}
 
 				if (row.attemptCount >= OTP_MAX_ATTEMPTS) {
@@ -651,24 +772,61 @@ export class BookingVerificationEngine {
 					return { valid: false, error: `Неверный код подтверждения. Осталось попыток: ${remaining}` };
 				}
 
-				const consumed = await tx
+				if (shouldConsume) {
+					const consumed = await tx
+						.update(portalOtpCodes)
+						.set({ consumedAt: now, verifiedAt: now })
+						.where(
+							and(
+								eq(portalOtpCodes.id, row.id),
+								eq(portalOtpCodes.organizationId, targetOrgId),
+								isNull(portalOtpCodes.consumedAt),
+								isNull(portalOtpCodes.verifiedAt),
+								gt(portalOtpCodes.expiresAt, now),
+							),
+						)
+						.returning({ id: portalOtpCodes.id });
+
+					if (consumed.length === 0) {
+						return { valid: false, error: "Код подтверждения уже использован." };
+					}
+
+					this.otpChallenges.delete(this.getChallengeKey(cleanPhone, targetOrgId));
+					return { valid: true, otpId: row.id };
+				}
+
+				const proofExpiresAt = new Date(
+					Math.max(row.expiresAt.getTime(), now.getTime() + BOOKING_OTP_PROOF_TTL_MS),
+				);
+				const verified = await tx
 					.update(portalOtpCodes)
-					.set({ consumedAt: now })
+					.set({
+						verifiedAt: now,
+						purpose: "public_booking_verified",
+						expiresAt: proofExpiresAt,
+					})
 					.where(
 						and(
 							eq(portalOtpCodes.id, row.id),
 							eq(portalOtpCodes.organizationId, targetOrgId),
 							isNull(portalOtpCodes.consumedAt),
+							isNull(portalOtpCodes.verifiedAt),
+							gt(portalOtpCodes.expiresAt, now),
 						),
 					)
 					.returning({ id: portalOtpCodes.id });
 
-				if (consumed.length === 0) {
-					return { valid: false, error: "Код подтверждения уже использован." };
+				if (verified.length === 0) {
+					return { valid: false, error: "Код подтверждения уже использован или проверен." };
 				}
 
 				this.otpChallenges.delete(this.getChallengeKey(cleanPhone, targetOrgId));
-				return { valid: true };
+				const proofToken = issueBookingOtpProofToken({
+					organizationId: targetOrgId,
+					phone: cleanPhone,
+					otpId: row.id,
+				});
+				return { valid: true, otpId: row.id, proofToken };
 			});
 
 			if (dbResult !== null) {
@@ -732,8 +890,9 @@ export async function verifyPhoneOtpAsync(
 	phone: string,
 	code: string,
 	organizationId?: string,
-): Promise<{ valid: boolean; error?: string }> {
-	return bookingVerificationEngine.verifyPhoneOtpAsync(phone, code, organizationId);
+	options?: { readonly consume?: boolean | undefined },
+): Promise<{ valid: boolean; error?: string; otpId?: string; proofToken?: string }> {
+	return bookingVerificationEngine.verifyPhoneOtpAsync(phone, code, organizationId, options);
 }
 
 export function getActiveCodeForTesting(phone: string, organizationId?: string): string | undefined {

@@ -14,13 +14,12 @@ import {
 	resolveValidIanaTimeZone,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../../db/client.js";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import {
-	inventoryItems,
 	inventoryTransactions,
 	labItems,
 	labOrders,
@@ -135,7 +134,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 					createdAt: labOrders.createdAt,
 				})
 				.from(labOrders)
-				.leftJoin(patients, eq(patients.id, labOrders.patientId))
+				.leftJoin(patients, and(eq(patients.id, labOrders.patientId), eq(patients.organizationId, orgId)))
 				.leftJoin(users, and(eq(users.id, labOrders.doctorId), eq(users.organizationId, orgId)))
 				.leftJoin(organizations, eq(organizations.id, labOrders.organizationId))
 				.where(and(eq(labOrders.id, id), eq(labOrders.organizationId, orgId)))
@@ -154,13 +153,20 @@ export async function buildWarrantyPassportSnapshotInTx(
 				.from(labItems)
 				.where(and(eq(labItems.labOrderId, order.id), eq(labItems.organizationId, orgId)));
 
-			// SEV-2 #4: Честный поиск реальной партии материала в stockBatches
+			// SEV-2 #4 / Batch516: Только реально списанная по визиту партия из stockBatches.
+			// Без списания возвращаем честный batchCode: null (запрет ilike('%targetMat.slice(0,8)%').limit(1)!).
 			let realBatchNumber: string | null = null;
 			if (order.appointmentId) {
 				const [txBatch] = await tx
 					.select({ batchNumber: stockBatches.batchNumber })
 					.from(inventoryTransactions)
-					.innerJoin(stockBatches, eq(stockBatches.id, inventoryTransactions.batchId))
+					.innerJoin(
+						stockBatches,
+						and(
+							eq(stockBatches.id, inventoryTransactions.batchId),
+							eq(stockBatches.organizationId, orgId),
+						),
+					)
 					.where(
 						and(
 							eq(inventoryTransactions.organizationId, orgId),
@@ -174,35 +180,13 @@ export async function buildWarrantyPassportSnapshotInTx(
 				}
 			}
 
-			if (!realBatchNumber) {
-				const targetMat = items[0]?.material || order.material;
-				if (targetMat) {
-					const [matchedBatch] = await tx
-						.select({ batchNumber: stockBatches.batchNumber })
-						.from(stockBatches)
-						.innerJoin(inventoryItems, eq(inventoryItems.id, stockBatches.inventoryItemId))
-						.where(
-							and(
-								eq(stockBatches.organizationId, orgId),
-								eq(stockBatches.status, "active"),
-								ilike(inventoryItems.name, `%${targetMat.slice(0, 8)}%`),
-							),
-						)
-						.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt))
-						.limit(1);
-					if (matchedBatch?.batchNumber) {
-						realBatchNumber = matchedBatch.batchNumber;
-					}
-				}
-			}
-
 			const primaryItem = items[0];
 			const baseDate = order.completedAt ?? order.createdAt ?? new Date();
 			const baseYear = getClinicWallClockParts(baseDate, resolvedClinicTimeZone).year;
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
 				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${formatShortEntityCode(order.id, 6)}`);
-			const batchCode = realBatchNumber || formattedOrderNum;
+			const batchCode = realBatchNumber;
 			const orgShortHash = orgId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = `WP-${orgShortHash}-${formattedOrderNum}`;
 

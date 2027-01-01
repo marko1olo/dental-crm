@@ -77,6 +77,12 @@ export const bookingRequestSchema = z
 			.min(4, "Код подтверждения должен быть от 4 до 8 символов")
 			.max(8)
 			.optional(),
+		bookingOtpProofToken: z
+			.string()
+			.trim()
+			.min(20, "Некорректный токен подтверждения телефона")
+			.max(1024)
+			.optional(),
 		telegramInitData: z.string().trim().optional(),
 		status: z.string().trim().max(40).optional(),
 		source: z.string().trim().max(100).optional(),

@@ -56,7 +56,7 @@ export function buildSelfCheckinElectronicStampSvg(
 	const clinicTz = resolveClinicTimeZone(clinicTimezone);
 	const dtStr = escapeHtml(formatInClinicTz(now, clinicTz, "DD.MM.YYYY HH:mm"));
 	const safePhoneLabel = escapeHtml(
-		phoneDigits ? `***-**-${phoneDigits}` : "+7 (***) ***-**-**",
+		phoneDigits ? `***-**-${phoneDigits}` : "***",
 	);
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80"><rect width="100%" height="100%" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,4" rx="8"/><text x="160" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="bold" fill="#15803d">ПОДПИСАНО ЭЛЕКТРОННО</text><text x="160" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Код SMS / Киоск • ${safePhoneLabel}</text><text x="160" y="65" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#64748b">${dtStr}</text></svg>`;
 }
@@ -234,19 +234,26 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 	}, [effectiveDoctorName, effectiveAppointmentTime, props.cabinetName, serverCabinetName]);
 
 	const checkinCode = useMemo(() => {
-		const raw = `${effectivePatientName || "PATIENT"}-${effectiveAppointmentTime || "TIME"}`;
-		let hash = 0;
-		for (let i = 0; i < raw.length; i++) {
-			hash = (hash * 31 + raw.charCodeAt(i)) & 0x7fffffff;
+		if (serverQueueTicket) {
+			const normalizedTicket = serverQueueTicket.replace(/^Талон\s*№\s*/i, "").trim();
+			if (normalizedTicket) return normalizedTicket;
 		}
 		const clinicTz = resolveActiveClinicTimeZone();
-		const suffix = ((hash % 9000) + 1000).toString();
-		return `CK-${getClinicWallClockParts(new Date(), clinicTz).year}-${suffix}`;
-	}, [effectivePatientName, effectiveAppointmentTime]);
+		const year = getClinicWallClockParts(new Date(), clinicTz).year;
+		const cryptoApi = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+		if (cryptoApi && typeof cryptoApi.getRandomValues === "function") {
+			const bytes = new Uint8Array(4);
+			cryptoApi.getRandomValues(bytes);
+			const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+			return `CK-${year}-${token}`;
+		}
+		return `CK-${year}-TERM`;
+	}, [serverQueueTicket]);
 
 	const checkinQrPayload = useMemo(() => {
-		return `DENTE:CHECKIN:v1|pid=${props.patientId || "selfcheckin"}|ticket=${checkinCode}|phone=${phoneDigits}|ts=${Date.now()}`;
-	}, [props.patientId, checkinCode, phoneDigits]);
+		const last4 = phoneDigits.replace(/\D/g, "").slice(-4);
+		return `DENTE:CHECKIN:v1|ticket=${checkinCode}|last4=${last4}|ts=${Date.now()}`;
+	}, [checkinCode, phoneDigits]);
 
 	const checkinQrSvg = useMemo(() => {
 		return generateQrCodeSvg(checkinQrPayload, {

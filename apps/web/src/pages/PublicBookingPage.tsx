@@ -31,6 +31,7 @@ import {
 	normalizeClinicBrandingConfig,
 	type ClinicBrandingConfig,
 } from "../providers/ClinicBrandingProvider";
+import { createCombinedAbortSignal } from "../lib/query/combinedAbortSignal";
 import { clientLogger } from "../services/logging/clientLogger";
 import {
 	fetchPublicBookingClinicInfoResponseApi,
@@ -38,6 +39,7 @@ import {
 	removePortalTokenFromStorage,
 	resolvePortalToken,
 	savePortalTokenToStorage,
+	sendPortalSmsOtpApi,
 } from "../services/portalApi";
 import { AuthArtBackground } from "../components/auth/AuthArtBackground";
 import "./PublicBookingWidget.css";
@@ -180,10 +182,10 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 
 	useEffect(() => {
 		let cancelled = false;
-		const controller = new AbortController();
+		const { signal, cleanup } = createCombinedAbortSignal(undefined, 10_000);
 		const clinicInfoPromise = organizationId
-			? fetchPublicBookingClinicInfoResponseApi(organizationId, { signal: controller.signal })
-			: fetch("/api/public/booking/default-clinic?allowDefault=1", { signal: controller.signal });
+			? fetchPublicBookingClinicInfoResponseApi(organizationId, { signal })
+			: fetch("/api/public/booking/default-clinic?allowDefault=1", { signal });
 
 		clinicInfoPromise
 			.then((res) => {
@@ -235,7 +237,11 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 				setIsResolvingClinic(false);
 			})
 			.catch((err: unknown) => {
-				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+				if (signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+					if (!cancelled) {
+						if (organizationId) setEffectiveOrgId(organizationId);
+						setIsResolvingClinic(false);
+					}
 					return;
 				}
 				clientLogger.warn("[PublicBookingPage] Failed to resolve clinic info", err, {
@@ -245,10 +251,13 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					if (organizationId) setEffectiveOrgId(organizationId);
 					setIsResolvingClinic(false);
 				}
+			})
+			.finally(() => {
+				cleanup();
 			});
 		return () => {
 			cancelled = true;
-			controller.abort();
+			cleanup();
 		};
 	}, [organizationId]);
 
@@ -263,6 +272,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			tg.ready?.();
 			tg.expand?.();
 			if (tg.initData && effectiveOrgId) {
+				const { signal, cleanup } = createCombinedAbortSignal(undefined, 10_000);
 				void fetch("/api/portal/auth/telegram-webapp", {
 					method: "POST",
 					headers: {
@@ -270,6 +280,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						"Idempotency-Key": generateUuidV7(),
 					},
 					body: JSON.stringify({ initData: tg.initData, organizationId: effectiveOrgId }),
+					signal,
 				})
 					.then((res) => {
 						if (!res.ok) {
@@ -298,9 +309,16 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						clientLogger.warn("[PublicBookingPage] Telegram WebApp auth check failed", err, {
 							module: "PublicBookingPage",
 						});
+					})
+					.finally(() => {
+						cleanup();
 					});
+				return () => {
+					cleanup();
+				};
 			}
 		}
+		return undefined;
 	}, [effectiveOrgId]);
 
 	const handleSendOtp = async () => {
@@ -317,41 +335,14 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		setIsLoading(true);
 		setAuthError(null);
 		try {
-			const res = await fetch("/api/portal/auth/send-otp", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				},
-				body: JSON.stringify({ phone: loginPhone.trim(), organizationId: effectiveOrgId }),
-			});
-			if (res.ok || res.status === 202) {
+			const sendResult = await sendPortalSmsOtpApi(loginPhone.trim(), effectiveOrgId);
+			if (sendResult.success) {
 				setOtpSent(true);
 			} else {
-				let errMessage = "Не удалось отправить код подтверждения. Проверьте номер и нажмите «Повторить».";
-				try {
-					const errRaw: unknown = await res.json();
-					const unwrappedErr = unwrapApiEnvelope(errRaw);
-					const payloadForMsg =
-						isPlainRecord(unwrappedErr) && (typeof unwrappedErr.message === "string" || typeof unwrappedErr.error === "string")
-							? unwrappedErr
-							: errRaw;
-					errMessage = extractErrorMessageFromPayload(
-						payloadForMsg,
+				setAuthError(
+					sendResult.error ||
 						"Не удалось отправить код подтверждения. Проверьте номер и нажмите «Повторить».",
-						res.status,
-					);
-				} catch (parseErr) {
-					clientLogger.warn("[PublicBookingPage] Failed to parse send-otp error response", parseErr, {
-						module: "PublicBookingPage",
-						status: res.status,
-					});
-				}
-				clientLogger.warn("[PublicBookingPage] send-otp returned non-OK", {
-					status: res.status,
-					module: "PublicBookingPage",
-				});
-				setAuthError(errMessage);
+				);
 			}
 		} catch (err) {
 			clientLogger.warn("[PublicBookingPage] Network error sending OTP", err, {
@@ -375,6 +366,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		}
 		setIsLoading(true);
 		setAuthError(null);
+		const { signal, cleanup } = createCombinedAbortSignal(undefined, 10_000);
 		try {
 			const res = await fetch("/api/portal/auth/verify-otp", {
 				method: "POST",
@@ -383,6 +375,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					"Idempotency-Key": generateUuidV7(),
 				},
 				body: JSON.stringify({ phone: loginPhone.trim(), code: otpCode.trim(), organizationId: effectiveOrgId }),
+				signal,
 			});
 			if (res.ok) {
 				const raw: unknown = await res.json();
@@ -422,6 +415,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			});
 			setAuthError("Нет связи с сервером — код не проверился. Введённые цифры сохранились, нажмите «Повторить».");
 		} finally {
+			cleanup();
 			setIsLoading(false);
 		}
 	};

@@ -11,14 +11,40 @@ import {
 	fetchPortalTaxCertificateHtmlApi,
 } from "../../../../services/portalApi.js";
 import type { PatientPersonalCabinetData } from "../patientCabinetEngine.js";
-import { getPortalClinicYear } from "../engine/patientCabinetFormatters.js";
+import {
+	formatDateIsoInTimeZone,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
+import {
+	getPortalClinicYear,
+	resolvePortalClinicTimeZone,
+} from "../engine/patientCabinetFormatters.js";
 import { downloadHtmlFile } from "./documentsDownloadUtils.js";
+
+function resolveTaxPaymentDateIso(
+	paidAtIso: string,
+	clinicTimeZone: string,
+): { year: number; dateIso: string } | null {
+	const trimmed = paidAtIso.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		const year = Number.parseInt(trimmed.slice(0, 4), 10);
+		return Number.isFinite(year) ? { year, dateIso: trimmed } : null;
+	}
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return null;
+	const parts = getClinicWallClockParts(parsed, clinicTimeZone);
+	return {
+		year: parts.year,
+		dateIso: formatDateIsoInTimeZone(parsed, clinicTimeZone),
+	};
+}
 
 export function generatePatientTaxCertificate1151156(
 	data: PatientPersonalCabinetData,
 	taxYear = getPortalClinicYear(data.clinicInfo?.timezone),
 ): string {
 	const isDemo = isDemoShowcaseMode();
+	const clinicTimeZone = resolvePortalClinicTimeZone(data.clinicInfo?.timezone);
 	const nameParts = data.fullName.trim().split(/\s+/).filter(Boolean);
 	const family = nameParts[0] || "";
 	const given = nameParts[1] || "";
@@ -28,14 +54,18 @@ export function generatePatientTaxCertificate1151156(
 		if (inv.status !== "paid") return false;
 		if (taxYear) {
 			if (!inv.paidAtIso) return false;
-			const paidYear = parseInt(inv.paidAtIso.slice(0, 4), 10);
-			return paidYear === taxYear;
+			const resolved = resolveTaxPaymentDateIso(inv.paidAtIso, clinicTimeZone);
+			return resolved !== null && resolved.year === taxYear;
 		}
 		return true;
 	});
 
 	const receipts: FnsFiscalReceiptItem[] = [];
 	for (const inv of paidInvoices) {
+		const resolvedPaid = inv.paidAtIso
+			? resolveTaxPaymentDateIso(inv.paidAtIso, clinicTimeZone)
+			: null;
+		const receiptDate = resolvedPaid ? resolvedPaid.dateIso : inv.issueDateIso;
 		for (const [i, item] of inv.items.entries()) {
 			const isExpensive =
 				item.code.startsWith("A16.07.054") ||
@@ -47,7 +77,7 @@ export function generatePatientTaxCertificate1151156(
 				id: `rec-${inv.id}-${i}`,
 				receiptNumber: inv.fiscalReceiptNumber || `ФД-${inv.invoiceNumber}`,
 				fiscalDocumentNumber: inv.fiscalReceiptNumber?.replace(/\D/g, "") || undefined,
-				receiptDate: inv.paidAtIso ? inv.paidAtIso.slice(0, 10) : inv.issueDateIso,
+				receiptDate,
 				serviceName: `${item.titleRu}${item.toothFdi ? ` (зуб №${item.toothFdi})` : ""}`,
 				deductionCode: isExpensive ? "2" : "1",
 				amountRub: item.totalRub,
