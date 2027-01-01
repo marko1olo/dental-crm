@@ -7,8 +7,8 @@
  *    touchscreen PCs >= 1024px from 44-48px bloat.
  * 2. `modalMobileBottomSheet.css` removes `!important` from `animation` (and legacy sheet props),
  *    uses `88dvh` (and `calc(88dvh - 140px)`), and removes the duplicate `@media (max-width: 768px)` block.
- * 3. `overflowModalViewport.css` uses logical `inset-inline-start`/`inset-inline-end`/`padding-inline-*`
- *    for RTL (`ar-AE`) and carries zero `!important` inside `layer(overrides)`.
+ * 3. `overflowModalViewport.css` drops dead `#payment-checkout-bar` selectors, uses RTL logical
+ *    properties, and carries zero `!important` inside `layer(overrides)`.
  * 4. `components/ui/uiPrimitives.css` removes duplicate `:root { --z-* }` and matches the exact
  *    6-layer `@layer` declaration of `styles/index.css` (zero phantom `theme` layer).
  * 5. `GlobalToast` + `shadowAnalystMobile.css` align on bottom-right desktop modal toast,
@@ -168,23 +168,28 @@ describe("Batch 481: Touch PC density, CSS DAG, Modal/RTL hygiene, GlobalToast, 
 		assert.equal(collectImportantDecls(badAnim, "bad.css").length, 1);
 	});
 
-	it("3. overflowModalViewport.css uses RTL logical properties and 0 !important in layer(overrides)", () => {
+	it("3. overflowModalViewport.css drops dead #payment-checkout-bar, uses RTL logical properties and 0 !important in layer(overrides)", () => {
 		const root = parseCss("styles/overflowStyles/overflowModalViewport.css");
 		assert.deepEqual(collectImportantDecls(root, "overflowModalViewport.css"), []);
 
-		const checkoutProps: string[] = [];
+		const liveSelectors: string[] = [];
 		root.walkRules((rule) => {
-			if (!rule.selector.includes("#payment-checkout-bar")) return;
+			liveSelectors.push(rule.selector);
+			assert.equal(rule.selector.includes("payment-checkout-bar"), false, "Dead payment-checkout-bar must stay removed");
+			assert.equal(rule.selector.includes("payment-total-due-banner"), false, "Dead payment-total-due-banner must stay removed");
 			rule.walkDecls((decl) => {
-				checkoutProps.push(`${decl.prop}:${decl.value}`);
 				assert.notEqual(decl.prop, "left", "Physical left must be replaced with inset-inline-start");
 				assert.notEqual(decl.prop, "right", "Physical right must be replaced with inset-inline-end");
 			});
 		});
-		assert.ok(checkoutProps.includes("inset-inline-start:var(--sidebar-width, 200px)"));
-		assert.ok(checkoutProps.includes("inset-inline-end:0"));
-		assert.ok(checkoutProps.includes("inset-inline-start:var(--sidebar-width, 190px)"));
-		assert.ok(checkoutProps.includes("inset-inline-start:0"));
+		assert.ok(
+			liveSelectors.some((sel) => sel.includes(".modal-viewport-guard")),
+			"Live .modal-viewport-guard selector must remain",
+		);
+		assert.ok(
+			liveSelectors.some((sel) => sel.includes('[data-testid="lan-qr-connection-modal-backdrop"]')),
+			"Live lan-qr-connection-modal-backdrop z-index guard must remain",
+		);
 		assert.equal(root.toString().includes("padding-left:"), false);
 		assert.equal(root.toString().includes("padding-right:"), false);
 	});

@@ -8,11 +8,11 @@
 		bottom: 0;
 		inset-inline-start: 0;
 		inset-inline-end: 0;
-		height: 60px;
+		min-height: calc(60px + env(safe-area-inset-bottom, 0px));
 		flex-direction: row;
 		align-items: center;
 		gap: 6px;
-		padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+		padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
 		position: fixed;
 		z-index: 100;
 		overflow: hidden;
@@ -66,9 +66,8 @@
 		font-weight: 600;
 		line-height: 1.05;
 		color: inherit;
-		max-width: 56px;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow: visible;
+		text-overflow: clip;
 		white-space: nowrap;
 	}
 
@@ -92,7 +91,7 @@
 	}
 
 	.finance-panel {
-		padding-bottom: calc(140px + env(safe-area-inset-bottom)) !important;
+		padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px));
 	}
 
 	.workspace {
@@ -181,7 +180,7 @@
 	}
 
 	.dictation-system-status summary strong {
-		text-align: left;
+		text-align: start;
 	}
 
 	.dictation-system-status dl > div {
@@ -378,76 +377,73 @@
 		padding-bottom: 10px;
 	}
 
-	/* PaymentCapture mobile above-the-fold squeeze (T.A.R.S. Mandate 8p & 8c Hot Path) */
+	/* PaymentCapture mobile ergonomics (Apple HIG >=44px chips) */
 	.payment-capture {
-		padding: 4px 6px !important;
-		gap: 2.5px !important;
+		padding: 4px 6px;
+		gap: 4px;
 	}
 	.payment-smart-ai-booking {
-		margin-bottom: 2px !important;
-		padding: 3px 6px !important;
-		border-radius: 8px !important;
+		margin-bottom: 2px;
+		padding: 3px 6px;
+		border-radius: 8px;
 	}
 	.payment-smart-chips {
-		margin-bottom: 2px !important;
-		gap: 3px !important;
-		flex-wrap: nowrap !important;
-		overflow-x: auto !important;
-		-webkit-overflow-scrolling: touch !important;
-		scrollbar-width: none !important;
+		margin-bottom: 4px;
+		gap: 6px;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: none;
 	}
 	.payment-smart-chips::-webkit-scrollbar {
-		display: none !important;
+		display: none;
 	}
 	.payment-smart-chips .quick-chip {
-		min-height: 26px !important;
-		height: 26px !important;
-		padding: 2px 6px !important;
-		font-size: 10.5px !important;
-		flex-shrink: 0 !important;
+		min-height: 44px;
+		padding: 6px 12px;
+		font-size: 12px;
+		flex-shrink: 0;
 	}
 	.payment-amount-presets {
-		margin-top: 2px !important;
-		gap: 3px !important;
-		flex-wrap: nowrap !important;
-		overflow-x: auto !important;
-		-webkit-overflow-scrolling: touch !important;
-		scrollbar-width: none !important;
+		margin-top: 4px;
+		gap: 6px;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: none;
 	}
 	.payment-amount-presets::-webkit-scrollbar {
-		display: none !important;
+		display: none;
 	}
 	.payment-amount-presets .quick-chip {
-		min-height: 26px !important;
-		height: 26px !important;
-		padding: 2px 6px !important;
-		font-size: 10.5px !important;
-		flex-shrink: 0 !important;
+		min-height: 44px;
+		padding: 6px 12px;
+		font-size: 12px;
+		flex-shrink: 0;
 	}
 	.doctor-discounts-section {
-		margin-top: 2px !important;
-		margin-bottom: 2px !important;
+		margin-top: 4px;
+		margin-bottom: 4px;
 	}
 	.doctor-discounts-section span {
-		margin-bottom: 1px !important;
-		font-size: 9.5px !important;
+		margin-bottom: 2px;
+		font-size: 11px;
 	}
 	.doctor-discount-chips {
-		gap: 3px !important;
-		flex-wrap: nowrap !important;
-		overflow-x: auto !important;
-		-webkit-overflow-scrolling: touch !important;
-		scrollbar-width: none !important;
+		gap: 6px;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: none;
 	}
 	.doctor-discount-chips::-webkit-scrollbar {
-		display: none !important;
+		display: none;
 	}
 	.doctor-discount-chips .quick-chip {
-		min-height: 26px !important;
-		height: 26px !important;
-		padding: 2px 6px !important;
-		font-size: 10.5px !important;
-		flex-shrink: 0 !important;
+		min-height: 44px;
+		padding: 6px 12px;
+		font-size: 12px;
+		flex-shrink: 0;
 	}
 	.payment-methods-toolbar {
 		margin-bottom: 8px;
@@ -465,115 +461,12 @@
 		justify-content: center;
 		text-align: center;
 	}
-	#payment-capture #payment-checkout-bar,
-	#payment-checkout-bar,
-	.payment-checkout-bar {
-		position: fixed;
-		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
-		inset-inline-start: 0;
-		inset-inline-end: 0;
-		background: var(--paper);
-		padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)) 14px;
-		margin: 0;
-		border-top: 1px solid var(--line);
-		box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
-		z-index: 45;
-		display: flex;
-		flex-direction: row;
-		flex-wrap: nowrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		width: 100%;
-		max-width: 100%;
-		box-sizing: border-box;
-	}
-
 	#payment-capture {
 		padding-bottom: 112px;
 	}
-	#payment-checkout-bar .payment-total-due-banner,
-	.payment-total-due-banner {
-		padding: 0;
-		margin: 0;
-		background: transparent;
-		border: none;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		gap: 4px;
-		flex: 1 1 auto;
-		min-width: 0;
-	}
-	#payment-checkout-bar .payment-total-due-banner span:first-child,
-	.payment-total-due-banner span:first-child {
-		font-size: 11px;
-		line-height: 1.1;
-		color: var(--muted);
-		white-space: nowrap;
-	}
-	#payment-checkout-bar .payment-total-due-banner span:last-child,
-	.payment-total-due-banner span:last-child {
-		font-size: 15px;
-		line-height: 1.15;
-		font-weight: 900;
-		white-space: nowrap;
-	}
-	#payment-capture .payment-actions,
-	#payment-checkout-bar .payment-actions,
-	.payment-actions {
-		position: static;
-		margin: 0;
-		padding: 0;
-		border: none;
-		box-shadow: none;
-		background: transparent;
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 6px;
-		flex: 1 1 auto;
-		min-width: 0;
-		width: auto;
-		max-width: 100%;
-	}
-	#payment-capture .payment-actions .primary-button,
-	#payment-checkout-bar .payment-actions .primary-button,
-	.payment-actions .primary-button {
-		flex: 1 1 auto;
-		min-height: 44px;
-		height: 44px;
-		font-size: 12px;
-		font-weight: 800;
-		min-width: 0;
-		width: auto;
-		padding: 0 10px;
-		white-space: nowrap;
-		justify-content: center;
-	}
-	#payment-capture .payment-actions .secondary-button:not([aria-label="Дополнительные способы оплаты"]),
-	#payment-checkout-bar .payment-actions .secondary-button:not([aria-label="Дополнительные способы оплаты"]),
-	.payment-actions .secondary-button:not([aria-label="Дополнительные способы оплаты"]) {
-		display: none;
-	}
-	#payment-capture .payment-actions .secondary-button[aria-label="Дополнительные способы оплаты"],
-	#payment-checkout-bar .payment-actions .secondary-button[aria-label="Дополнительные способы оплаты"],
-	.payment-actions .secondary-button[aria-label="Дополнительные способы оплаты"] {
-		flex: 0 0 44px;
-		min-height: 44px;
-		height: 44px;
-		width: 44px;
-		min-width: 44px;
-		max-width: 44px;
-		padding: 0;
-		justify-content: center;
-		align-items: center;
-	}
 	.clinical-recommendations-accordion {
-		margin: 2px 0 !important;
-		padding: 3px 6px !important;
+		margin: 2px 0;
+		padding: 3px 6px;
 	}
 
 	.folder-scan-row label {
@@ -631,7 +524,7 @@
 	}
 
 	.import-actions span {
-		text-align: left;
+		text-align: start;
 	}
 
 	.speech-provider-head {
@@ -648,6 +541,6 @@
 	}
 
 	.document-quality > div:first-child span {
-		text-align: left;
+		text-align: start;
 	}
 }

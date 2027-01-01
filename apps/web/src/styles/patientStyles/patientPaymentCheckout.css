@@ -1,4 +1,4 @@
-/* Payment Actions & Fixed Mobile Checkout Bar (DEF-FIN-02, Mandate 8p) */
+/* Payment Actions Mobile Padding (DEF-FIN-02, Mandate 8p) */
 @media (max-width: 860px) {
 	.payment-actions {
 		position: static;
@@ -15,29 +15,5 @@
 
 	.finance-panel {
 		padding-bottom: 140px;
-	}
-
-	#payment-capture #payment-checkout-bar,
-	#payment-checkout-bar,
-	.payment-checkout-bar {
-		position: fixed;
-		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
-		inset-inline-start: 0;
-		inset-inline-end: 0;
-		z-index: 45;
-		background: var(--paper);
-		padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)) 12px;
-		margin: 0;
-		border-top: 1px solid var(--line);
-		box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
-		display: flex;
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 6px;
-		width: 100%;
-		max-width: 100vw;
-		box-sizing: border-box;
 	}
 }

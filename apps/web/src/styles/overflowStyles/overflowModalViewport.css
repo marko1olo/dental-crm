@@ -31,59 +31,6 @@
 	}
 }
 
-#payment-checkout-bar,
-.payment-checkout-bar {
-	position: fixed;
-	bottom: 0;
-	inset-inline-start: var(--sidebar-width, 200px);
-	inset-inline-end: 0;
-	width: auto;
-	z-index: 50;
-	box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
-	background: var(--paper-strong, var(--paper, #ffffff));
-	max-width: 100%;
-	box-sizing: border-box;
-}
-
-.payment-checkout-bar .payment-actions {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: 6px;
-	min-width: 0;
-	flex-shrink: 1;
-}
-
-@media (max-width: 1200px) {
-	.payment-checkout-bar .payment-total-due-banner {
-		min-width: 0;
-		padding-inline-start: 6px;
-		padding-inline-end: 6px;
-	}
-	.payment-checkout-bar .payment-actions button {
-		padding-inline-start: 8px;
-		padding-inline-end: 8px;
-	}
-}
-
-@media (max-width: 1024px) {
-	#payment-checkout-bar,
-	.payment-checkout-bar {
-		inset-inline-start: var(--sidebar-width, 190px);
-		inset-inline-end: 0;
-	}
-}
-
-@media (max-width: 767px) {
-	#payment-checkout-bar,
-	.payment-checkout-bar {
-		inset-inline-start: 0;
-		inset-inline-end: 0;
-		bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px));
-		z-index: 45;
-	}
-}
-
 .modal-viewport-guard,
 [role="dialog"]:where(
 	:not(.fixed):not(.studio-overlay):not(.pricelist-studio-overlay):not(.emr-studio-backdrop):not(.ortho-studio-backdrop):not(.warehouse-inventory-overlay):not(.document-package-modal-overlay):not(.dente-modal-surface):not(.dente-drawer-panel)

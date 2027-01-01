@@ -67,6 +67,12 @@
         "name": "DENTE Clinical Export Package",
         "description": "Клинический архив DENTE Dental CRM",
         "role": "Editor"
+      },
+      {
+        "ext": "dentalbackup",
+        "name": "DENTE Encrypted Clinic Backup",
+        "description": "Резервная копия клиники DENTE Dental CRM",
+        "role": "Editor"
       }
     ]
   },
@@ -120,6 +126,12 @@
         "ext": "dente",
         "name": "DENTE Clinical Export Package",
         "description": "Клинический архив DENTE Dental CRM",
+        "role": "Editor"
+      },
+      {
+        "ext": "dentalbackup",
+        "name": "DENTE Encrypted Clinic Backup",
+        "description": "Резервная копия клиники DENTE Dental CRM",
         "role": "Editor"
       }
     ]

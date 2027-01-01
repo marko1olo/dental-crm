@@ -1,9 +1,16 @@
-import { formatKopecksRu, rublesToKopecks, type ManagerialPnlReport } from "@dental/shared";
+import { rublesToKopecks, type ManagerialPnlReport } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared/intl";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicTodayYmd,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { activeStaffUiLocaleState } from "../../../i18n/activeLocaleState.js";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../../i18n/formatDisplayMoney.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { ClinicAnalyticsSSOT } from "../../analytics/analyticsCatalogData";
 import type {
 	AssistantPayrollItem,
@@ -82,10 +89,81 @@ function buildCyrillicToUnicodeCmap(): string {
 	].join("\n");
 }
 
-function normalizeTextForPdf(raw: string): string {
+const EXTENDED_CYRILLIC_TRANSLIT: Readonly<Record<string, string>> = {
+	// Kazakh extended Cyrillic
+	"Қ": "Q",
+	"қ": "q",
+	"Ғ": "G",
+	"ғ": "g",
+	"Ң": "N",
+	"ң": "n",
+	"Ө": "O",
+	"ө": "o",
+	"Ұ": "U",
+	"ұ": "u",
+	"Ү": "U",
+	"ү": "u",
+	"Һ": "H",
+	"һ": "h",
+	"Ә": "A",
+	"ә": "a",
+	"І": "I",
+	"і": "i",
+	// Uzbek extended Cyrillic (Ғ/ғ and Қ/қ shared above)
+	"Ў": "O'",
+	"ў": "o'",
+	"Ҳ": "H",
+	"ҳ": "h",
+};
+
+const EXTENDED_CYRILLIC_RE = /[ҚқҒғҢңӨөҰұҮүҺһӘәІіЎўҲҳ]/g;
+const BIDI_AND_ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g;
+const ARABIC_INDIC_DIGIT_RE = /[\u0660-\u0669\u06F0-\u06F9]/g;
+
+/**
+ * Normalizes Unicode currency tokens, bidi marks, typography, and Kazakh/Uzbek
+ * extended Cyrillic letters into CP1251-safe readable equivalents (zero "?" fallbacks).
+ * Note: For native Arabic RTL (`ar-AE`) PDF shaping, prefer HTML→Print A4 via DentePrintEngine.
+ */
+export function normalizeTextForPdf(raw: string, locale?: string | undefined): string {
+	const resolvedLocale = (locale ?? activeStaffUiLocaleState.current ?? "ru-RU").trim().toLowerCase();
+	const rubToken = resolvedLocale.startsWith("ru") ? "руб." : "RUB";
 	return raw
-		.replace(/₽/g, "руб.")
-		.replace(/[\u00A0\u202F]/g, " ")
+		.replace(BIDI_AND_ZERO_WIDTH_RE, "")
+		.replace(ARABIC_INDIC_DIGIT_RE, (ch) => {
+			const cp = ch.codePointAt(0) ?? 0;
+			return String(cp >= 0x06f0 ? cp - 0x06f0 : cp - 0x0660);
+		})
+		.replace(/\u066b/g, ",")
+		.replace(/\u066c/g, " ")
+		.replace(/\u060c/g, ",")
+		.replace(/\u061b/g, ";")
+		.replace(/\u062f\.\u0625\.?/g, "AED")
+		.replace(/(\d)\s+\u0635(?=$|[\s,;.)])/g, "$1 AM")
+		.replace(/(\d)\s+\u0645(?=$|[\s,;.)])/g, "$1 PM")
+		.replace(/сўм/gi, "UZS")
+		.replace(/so[\u02bb\u02bc'`ʼ]m/gi, "UZS")
+		.replace(/zł/gi, "PLN")
+		.replace(/CA\$/g, "CAD")
+		.replace(/₽/g, rubToken)
+		.replace(/₸/g, "KZT")
+		.replace(/€/g, "EUR")
+		.replace(/£/g, "GBP")
+		.replace(/\$/g, "USD")
+		.replace(/֏/g, "AMD")
+		.replace(/₼/g, "AZN")
+		.replace(/₾/g, "GEL")
+		.replace(/₺/g, "TRY")
+		.replace(/₴/g, "UAH")
+		.replace(/₪/g, "ILS")
+		.replace(/¥/g, "JPY")
+		.replace(/₩/g, "KRW")
+		.replace(EXTENDED_CYRILLIC_RE, (ch) => EXTENDED_CYRILLIC_TRANSLIT[ch] ?? ch)
+		.replace(/[\u00A0\u202F\u2009\u2007]/g, " ")
+		.replace(/·/g, "•")
+		.replace(/…/g, "...")
+		.replace(/[“”„]/g, '"')
+		.replace(/[‘’‚ʼʻ`]/g, "'")
 		.replace(/−/g, "-")
 		.replace(/✓/g, "+")
 		.replace(/✕/g, "x");
@@ -99,8 +177,8 @@ function asciiToBytes(text: string): Uint8Array {
 	return bytes;
 }
 
-function encodeCp1251Literal(raw: string): Uint8Array {
-	const text = normalizeTextForPdf(raw);
+export function encodeCp1251Literal(raw: string, locale?: string | undefined): Uint8Array {
+	const text = normalizeTextForPdf(raw, locale);
 	const out: number[] = [];
 	for (const ch of text) {
 		const cp = ch.codePointAt(0);
@@ -141,8 +219,8 @@ function concatUint8Arrays(chunks: readonly Uint8Array[]): Uint8Array {
 	return out;
 }
 
-function estimateTextWidthPt(raw: string, fontSize: number): number {
-	const text = normalizeTextForPdf(raw);
+function estimateTextWidthPt(raw: string, fontSize: number, locale?: string | undefined): number {
+	const text = normalizeTextForPdf(raw, locale);
 	let units = 0;
 	for (const ch of text) {
 		if (ch === " ") units += 0.278;
@@ -181,7 +259,10 @@ export interface PdfDrawOperation {
 	readonly align?: "left" | "right" | undefined;
 }
 
-function serializePageContentStream(ops: readonly PdfDrawOperation[]): Uint8Array {
+function serializePageContentStream(
+	ops: readonly PdfDrawOperation[],
+	locale?: string | undefined,
+): Uint8Array {
 	const streamParts: Uint8Array[] = [];
 	for (const op of ops) {
 		if (op.type === "rect" && op.w !== undefined && op.h !== undefined) {
@@ -211,14 +292,14 @@ function serializePageContentStream(ops: readonly PdfDrawOperation[]): Uint8Arra
 			const b = (op.b ?? 0.16).toFixed(3);
 			const drawX =
 				op.align === "right"
-					? Math.max(24, op.x - estimateTextWidthPt(op.text, size))
+					? Math.max(24, op.x - estimateTextWidthPt(op.text, size, locale))
 					: op.x;
 			streamParts.push(
 				asciiToBytes(
 					`BT ${r} ${g} ${b} rg /${font} ${size} Tf ${drawX.toFixed(1)} ${op.y.toFixed(1)} Td (`,
 				),
 			);
-			streamParts.push(encodeCp1251Literal(op.text));
+			streamParts.push(encodeCp1251Literal(op.text, locale));
 			streamParts.push(asciiToBytes(") Tj ET\n"));
 		}
 	}
@@ -230,6 +311,7 @@ function serializePageContentStream(ops: readonly PdfDrawOperation[]): Uint8Arra
  */
 export function buildCyrillicMultiPagePdf(
 	pages: readonly (readonly PdfDrawOperation[])[],
+	locale?: string | undefined,
 ): Uint8Array {
 	const safePages = pages.length > 0 ? pages : [[]];
 	const differences = buildCyrillicEncodingDifferences();
@@ -262,7 +344,7 @@ export function buildCyrillicMultiPagePdf(
 	for (let i = 0; i < safePages.length; i += 1) {
 		const pageObjId = 7 + i * 2;
 		const contentObjId = 8 + i * 2;
-		const contentStream = serializePageContentStream(safePages[i] ?? []);
+		const contentStream = serializePageContentStream(safePages[i] ?? [], locale);
 		objects.push(
 			asciiToBytes(
 				`${pageObjId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjId} 0 R >>\nendobj\n`,
@@ -339,6 +421,9 @@ export interface FinancialPdfReportInput {
 	readonly rows: readonly FinancialPdfTableRow[];
 	readonly footerNote?: string | undefined;
 	readonly filename: string;
+	readonly locale?: string | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 const A4_WIDTH = 595;
@@ -347,19 +432,46 @@ const MARGIN_X = 36;
 const CONTENT_RIGHT_X = A4_WIDTH - MARGIN_X;
 const BOTTOM_MARGIN_Y = 54;
 
-export function buildFinancialReportPdfBytes(input: FinancialPdfReportInput): Uint8Array {
-	const pages: PdfDrawOperation[][] = [];
-	let currentOps: PdfDrawOperation[] = [];
-
-	const generatedLabel =
-		input.generatedAtLabel ??
-		new Date().toLocaleString("ru-RU", {
+function formatPdfTimestamp(
+	date: Date,
+	locale: string,
+	clinicTimezone?: string | null | undefined,
+): string {
+	const tzCandidate = typeof clinicTimezone === "string" ? clinicTimezone.trim() : "";
+	const tz = tzCandidate && isValidIanaTimeZone(tzCandidate) ? tzCandidate : DEFAULT_CLINIC_TIMEZONE;
+	try {
+		return new Intl.DateTimeFormat(locale, {
+			timeZone: tz,
 			day: "2-digit",
 			month: "2-digit",
 			year: "numeric",
 			hour: "2-digit",
 			minute: "2-digit",
+		}).format(date);
+	} catch (err: unknown) {
+		clientLogger.warn("[financialReportPdfExporter] Invalid locale for timestamp, falling back to ru-RU", err, {
+			module: "financialReportPdfExporter",
+			locale,
 		});
+		return new Intl.DateTimeFormat("ru-RU", {
+			timeZone: tz,
+			day: "2-digit",
+			month: "2-digit",
+			year: "numeric",
+			hour: "2-digit",
+			minute: "2-digit",
+		}).format(date);
+	}
+}
+
+export function buildFinancialReportPdfBytes(input: FinancialPdfReportInput): Uint8Array {
+	const pages: PdfDrawOperation[][] = [];
+	let currentOps: PdfDrawOperation[] = [];
+	const resolvedLocale = input.locale?.trim() || activeStaffUiLocaleState.current || "ru-RU";
+
+	const generatedLabel =
+		input.generatedAtLabel ??
+		formatPdfTimestamp(new Date(), resolvedLocale, input.clinicTimezone);
 
 	const trimmedClinicName = input.clinicName.trim();
 	const drawHeaderBanner = (isContinuation: boolean): number => {
@@ -668,7 +780,7 @@ export function buildFinancialReportPdfBytes(input: FinancialPdfReportInput): Ui
 		});
 	}
 
-	return buildCyrillicMultiPagePdf(pages);
+	return buildCyrillicMultiPagePdf(pages, resolvedLocale);
 }
 
 export function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
@@ -703,13 +815,31 @@ export function resolvePdfTodayYmd(clinicTimezone?: string | null, now: Date = n
 	return getClinicTodayYmd(tz, now);
 }
 
+function resolvePdfMoneyContext(): {
+	readonly currencyCode: WorldCurrencyCode;
+	readonly locale: string;
+} {
+	return {
+		currencyCode: activeStaffUiLocaleState.currencyCode ?? "RUB",
+		locale: activeStaffUiLocaleState.current || "ru-RU",
+	};
+}
+
 function moneyKopecksPdf(kopecks: number | bigint | null | undefined): string {
-	const safe = typeof kopecks === "bigint" ? kopecks : Math.round(kopecks ?? 0);
-	return formatKopecksRu(safe).replace(/₽/g, "руб.");
+	const { currencyCode, locale } = resolvePdfMoneyContext();
+	const safe =
+		typeof kopecks === "bigint"
+			? kopecks
+			: typeof kopecks === "number" && Number.isFinite(kopecks)
+				? Math.round(kopecks)
+				: 0;
+	return normalizeTextForPdf(formatMinorDisplayMoney(safe, { currencyCode, locale }), locale);
 }
 
 function moneyRubPdf(rub: number | null | undefined): string {
-	return moneyKopecksPdf(rublesToKopecks(rub ?? 0));
+	const { currencyCode, locale } = resolvePdfMoneyContext();
+	const safe = typeof rub === "number" && Number.isFinite(rub) ? rub : 0;
+	return normalizeTextForPdf(formatMajorDisplayMoney(safe, { currencyCode, locale }), locale);
 }
 
 export function exportExecutiveAnalyticsPdf(
@@ -747,6 +877,7 @@ export function exportExecutiveAnalyticsPdf(
 		clinicName,
 		periodLabel: data.periodLabel,
 		filename: `Аналитика_${data.period}_${resolvePdfTodayYmd(clinicTimezone)}.pdf`,
+		clinicTimezone,
 		kpis: [
 			{ label: "Выручка кассы", value: moneyKopecksPdf(data.revenueKopecks) },
 			{ label: "Средний чек", value: moneyKopecksPdf(data.averageCheckKopecks) },
@@ -861,6 +992,7 @@ export function exportDoctorPayrollReportPdf(
 			clinicName,
 			periodLabel,
 			filename: `Ведомость_ассистенты_${resolvePdfTodayYmd(clinicTimezone)}.pdf`,
+			clinicTimezone,
 			kpis: [
 				{ label: "Сотрудников", value: String(assistants.length) },
 				{ label: "Начислено (Gross)", value: moneyKopecksPdf(totalGrossKop) },
@@ -912,6 +1044,7 @@ export function exportDoctorPayrollReportPdf(
 		clinicName,
 		periodLabel,
 		filename: `Ведомость_врачи_${resolvePdfTodayYmd(clinicTimezone)}.pdf`,
+		clinicTimezone,
 		kpis: [
 			{ label: "Врачей в ведомости", value: String(doctors.length) },
 			{ label: "Закрыто визитов", value: String(totalVisits) },
@@ -1005,6 +1138,7 @@ export function exportExecutiveSummaryReportPdf(input: ExecutiveSummaryPdfSectio
 		clinicName: input.clinicName || "",
 		periodLabel: input.periodLabel,
 		filename: `Финансы_${resolvePdfTodayYmd(input.clinicTimezone)}.pdf`,
+		clinicTimezone: input.clinicTimezone,
 		kpis: [
 			{ label: "Выручка кассы", value: moneyKopecksPdf(totalRevKop) },
 			{ label: "Записей / визитов", value: String(input.visitsTotal) },

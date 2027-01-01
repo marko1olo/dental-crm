@@ -25,7 +25,6 @@
 	}
 
 	/* Lift toast above sticky bottom CTAs when present so overlappingControlsCount stays 0 */
-	body:has(.payment-checkout-bar) .sa-toast,
 	body:has(.mobile-sticky-cta) .sa-toast,
 	body:has([data-sticky-cta="true"]) .sa-toast,
 	body:has([data-mobile-sticky-cta="true"]) .sa-toast,
