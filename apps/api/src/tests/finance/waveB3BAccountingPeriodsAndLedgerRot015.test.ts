@@ -16,7 +16,12 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { generateUuidV7 } from "@dental/shared";
+import {
+	formatInClinicTz,
+	generateUuidV7,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared";
 import { safeJsonStringify } from "../../core/safeJson.js";
 import { endPool } from "../../db/client.js";
 import {
@@ -60,6 +65,7 @@ import {
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const TEST_NS = "waveB3BAccountingPeriodsAndLedgerRot015";
+const CLINIC_TZ = resolveClinicTimeZone("Europe/Moscow");
 const TEST_SECRET = "wave-b3-b-accounting-periods-secret-key-64chars-long".padEnd(64, "x");
 
 const ORG_PERIODS_ID = fixtureUuid(TEST_NS, 1);
@@ -398,7 +404,8 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		});
 		assert.equal(crossRefundRes.statusCode, 200, crossRefundRes.body);
 
-		const currentPeriodMonth = new Date().toISOString().slice(0, 7);
+		const nowParts = getClinicWallClockParts(new Date(), CLINIC_TZ);
+		const currentPeriodMonth = `${String(nowParts.year).padStart(4, "0")}-${String(nowParts.month).padStart(2, "0")}`;
 		await withFixtureTenant(ORG_PERIODS_ID, async (tx) => {
 			const [refundRow] = await tx
 				.select()
@@ -498,7 +505,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 			payload: {
 				category: "supplies",
 				amountKopecks: 120_000,
-				expenseDate: new Date().toISOString().slice(0, 10),
+				expenseDate: formatInClinicTz(new Date(), CLINIC_TZ, "YYYY-MM-DD"),
 				description: "Перчатки смотровые",
 				paymentMethod: "cash_register",
 			},
@@ -572,7 +579,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		});
 
 		// Seed completed visit & payment in current month -> close payroll -> reopen payroll -> assert storno row
-		const todayIso = new Date().toISOString().slice(0, 10);
+		const todayIso = formatInClinicTz(new Date(), CLINIC_TZ, "YYYY-MM-DD");
 		const currentMonth = todayIso.slice(0, 7);
 		const svcId = fixtureUuid(TEST_NS, 40);
 		const apptId = fixtureUuid(TEST_NS, 41);
@@ -719,7 +726,7 @@ describe("Wave B3-B: Accounting Periods, Append-Only CashOps, DDL 0309 FKs & F9-
 		const svcId = fixtureUuid(TEST_NS, 63);
 		const apptId = fixtureUuid(TEST_NS, 64);
 		const visitId = fixtureUuid(TEST_NS, 65);
-		const todayIso = new Date().toISOString().slice(0, 10);
+		const todayIso = formatInClinicTz(new Date(), CLINIC_TZ, "YYYY-MM-DD");
 
 		await withFixtureTenant(ORG_FK_SERIES_ID, async (tx) => {
 			const allBoxes = await tx

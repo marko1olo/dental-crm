@@ -18,16 +18,7 @@ import {
 	MAX_PIN_RATE_LIMIT_ENTRIES,
 	recordStaffPinFailure,
 } from "../routes/auth/loginModules/loginRateLimiter.js";
-import {
-	cleanupExpiredFallbackSessions,
-	clearFallbackSessionsForTesting,
-	getFallbackMessagesForTesting,
-	getFallbackSessionsCountForTesting,
-	MAX_FALLBACK_MESSAGES_PER_SESSION,
-	MAX_FALLBACK_SESSIONS,
-	saveFallbackSession,
-	appendFallbackMessage,
-} from "../routes/agentSessionRoutes.js";
+import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { LanKktDriverService } from "../services/hardware/lanKktDriverService.js";
 import { verifyFamilySpendAuthorization } from "../services/familyWallet/modules/familySpendAuthorization.js";
 import { FamilyWalletError, type FamilyGroupRow } from "../services/familyWallet/familyWalletTypes.js";
@@ -179,59 +170,31 @@ describe("Red Team Fixer Surgeon 3 — Complete Architectural Defect Elimination
 			clearAllStaffPinRateLimitsForTesting();
 		});
 
-		test("agentSessionRoutes fallback коллекции ограничивают размер и усекают сообщения", () => {
-			clearFallbackSessionsForTesting();
+		test("BoundedTtlMap SSOT ограничивает число записей и вытесняет истёкшие по TTL", () => {
+			const maxEntries = 50;
+			const evictedKeys: string[] = [];
+			const cache = new BoundedTtlMap<string, { summary: string }>({
+				maxEntries,
+				ttlMs: 60_000,
+				touchOnGet: true,
+				onEvict: (key) => evictedKeys.push(String(key)),
+			});
 
-			// Создаем сессии сверх лимита
-			for (let i = 0; i < MAX_FALLBACK_SESSIONS + 50; i++) {
-				saveFallbackSession({
-					id: `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`,
-					organizationId: "org-fallback",
-					userId: null,
-					patientId: null,
-					activeView: "Одонтограмма",
-					summary: `Тестовая сессия ${i}`,
-					createdAt: new Date(),
-					updatedAt: new Date(),
-				});
+			for (let i = 0; i < maxEntries + 20; i++) {
+				cache.set(`session-${i}`, { summary: `Тестовая сессия ${i}` });
 			}
 
-			// Добавляем сообщения в одну сессию сверх лимита на сессию
-			const targetId = `00000000-0000-0000-0000-${String(MAX_FALLBACK_SESSIONS + 10).padStart(12, "0")}`;
-			for (let m = 0; m < MAX_FALLBACK_MESSAGES_PER_SESSION + 30; m++) {
-				appendFallbackMessage(targetId, {
-					id: `msg-${m}`,
-					sessionId: targetId,
-					role: "user",
-					content: `Сообщение ${m}`,
-					toolCalls: null,
-					createdAt: new Date(),
-				});
-			}
-
-			const sessionCount = getFallbackSessionsCountForTesting();
 			assert.ok(
-				sessionCount <= MAX_FALLBACK_SESSIONS,
-				`fallbackSessions (${sessionCount}) обязан не превышать лимит ${MAX_FALLBACK_SESSIONS}`,
+				cache.size <= maxEntries,
+				`BoundedTtlMap (${cache.size}) не должен превышать лимит ${maxEntries}`,
 			);
-			const retainedMessages = getFallbackMessagesForTesting(targetId);
-			assert.strictEqual(
-				retainedMessages.length,
-				MAX_FALLBACK_MESSAGES_PER_SESSION,
-				"Сообщения сверх MAX_FALLBACK_MESSAGES_PER_SESSION обязаны усекаться",
-			);
-			assert.strictEqual(
-				retainedMessages[0]?.id,
-				"msg-30",
-				"Первые 30 устаревших сообщений должны быть вытеснены (FIFO)",
-			);
-			assert.strictEqual(
-				retainedMessages[retainedMessages.length - 1]?.id,
-				`msg-${MAX_FALLBACK_MESSAGES_PER_SESSION + 29}`,
-			);
+			assert.strictEqual(cache.get("session-0"), undefined, "Самая старая запись должна быть вытеснена");
+			assert.strictEqual(cache.get(`session-${maxEntries + 19}`)?.summary, `Тестовая сессия ${maxEntries + 19}`);
+			assert.ok(evictedKeys.length >= 20, "onEvict обязан вызываться при вытеснении по capacity");
 
-			clearFallbackSessionsForTesting();
-			assert.strictEqual(getFallbackSessionsCountForTesting(), 0);
+			const pruned = cache.pruneExpired(Date.now() + 120_000);
+			assert.strictEqual(pruned, maxEntries, "Все просроченные записи должны удаляться по TTL");
+			assert.strictEqual(cache.size, 0);
 		});
 	});
 

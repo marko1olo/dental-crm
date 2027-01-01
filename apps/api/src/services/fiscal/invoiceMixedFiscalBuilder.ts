@@ -21,6 +21,7 @@ import {
 } from "../../db/schema/billingModules/billingInvoicesSchema.js";
 import { serviceCatalogItems } from "../../db/schema/clinical/treatmentPlans/treatmentPlanItemsTable.js";
 import { paymentFiscalLineAllocations } from "../../db/schema/v3F1F2FiscalAndFleet.js";
+import { parseStrictKopecksBigInt } from "../../lib/moneyBigint.js";
 import {
 	FiscalReceiptFactory,
 	type Ffd12ReceiptPayload,
@@ -99,18 +100,6 @@ export interface BuildMixedPaymentFiscalParams {
 	readonly isAdvanceDeposit?: boolean | undefined;
 	readonly fallbackTaxDeductionCode?: string | null | undefined;
 	readonly fallbackItemName: string;
-}
-
-/**
- * Нормализация суммы из строки инвойса на границе драйвера (ROT-031/N-2):
- * mode:"bigint" колонки могут прийти числом/строкой — Hamilton-арифметика
- * ниже требует настоящий BigInt (`%`/`+` со строкой падает).
- */
-function toKopecksBigInt(value: unknown): bigint {
-	if (typeof value === "bigint") return value;
-	if (typeof value === "number" && Number.isFinite(value)) return BigInt(Math.trunc(value));
-	if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return BigInt(value.trim());
-	return 0n;
 }
 
 /**
@@ -215,11 +204,19 @@ export async function buildAndPersistMixedPaymentFiscalPayloadInTx(
 
 	if (rawInvoiceRows.length > 0 && !params.isAdvanceDeposit) {
 		const rawWeights = rawInvoiceRows.map((row) => {
-			const totalPriceKop = toKopecksBigInt(row.totalPriceKopecks);
+			const totalPriceKop = parseStrictKopecksBigInt(
+				row.totalPriceKopecks,
+				"invoiceItems.totalPriceKopecks",
+				{ allowNegative: false },
+			);
 			if (totalPriceKop > 0n) return totalPriceKop;
 			const parsedQty = Number.parseInt(String(row.quantity ?? 1), 10);
 			const qtyNum = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
-			const unitPriceKop = toKopecksBigInt(row.unitPriceKopecks);
+			const unitPriceKop = parseStrictKopecksBigInt(
+				row.unitPriceKopecks,
+				"invoiceItems.unitPriceKopecks",
+				{ allowNegative: false },
+			);
 			return (unitPriceKop > 0n ? unitPriceKop : 0n) * BigInt(qtyNum);
 		});
 		const weightsSum = rawWeights.reduce((acc, w) => acc + w, 0n);

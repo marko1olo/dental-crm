@@ -16,7 +16,11 @@ import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
-import { generateUuidV7 } from "@dental/shared";
+import {
+	generateUuidV7,
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "@dental/shared";
 import { endPool } from "../../db/client.js";
 import {
 	appointments,
@@ -267,12 +271,11 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		assert.equal(refundRes.statusCode, 200, refundRes.body);
 
 		const nowDate = new Date();
-		const yearMonth = nowDate.toISOString().slice(0, 7);
-		const lastDay = new Date(
-			Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth() + 1, 0),
-		)
-			.toISOString()
-			.slice(0, 10);
+		const clinicTz = resolveClinicTimeZone("Europe/Moscow");
+		const clinicParts = getClinicWallClockParts(nowDate, clinicTz);
+		const yearMonth = `${String(clinicParts.year).padStart(4, "0")}-${String(clinicParts.month).padStart(2, "0")}`;
+		const lastDayOfMonth = new Date(Date.UTC(clinicParts.year, clinicParts.month, 0)).getUTCDate();
+		const lastDay = `${yearMonth}-${String(lastDayOfMonth).padStart(2, "0")}`;
 
 		const pnlRes = await app.inject({
 			method: "GET",
@@ -888,7 +891,9 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		const visitId = fixtureUuid(TEST_NS, 65);
 		const invId = fixtureUuid(TEST_NS, 66);
 		const invItemId = fixtureUuid(TEST_NS, 67);
+		const returnableItemId = fixtureUuid(TEST_NS, 73);
 		const txDeductId = fixtureUuid(TEST_NS, 68);
+		const txReturnableDeductId = fixtureUuid(TEST_NS, 74);
 
 		await withFixtureTenant(ORG_RECONCILE_ID, async (tx) => {
 			await tx.insert(serviceCatalogItems).values({
@@ -943,14 +948,25 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 				status: "completed",
 			});
 
-			// Seed an inventory deduction with batchQty that violates stock invariant (or corrupt batch link)
-			await tx.insert(inventoryItems).values({
-				id: invItemId,
-				organizationId: ORG_RECONCILE_ID,
-				name: "Карпула тестовая",
-				unit: "шт",
-				currentQty: "0",
-			});
+			// Seed a non-returnable consumable (B443 must filter it out on refund without firing storno)
+			// and a returnable prosthetic item (triggers savepoint failure so manual reconciliation is enqueued)
+			await tx.insert(inventoryItems).values([
+				{
+					id: invItemId,
+					organizationId: ORG_RECONCILE_ID,
+					name: "Карпула тестовая",
+					unit: "шт",
+					currentQty: "0",
+				},
+				{
+					id: returnableItemId,
+					organizationId: ORG_RECONCILE_ID,
+					name: "Абатмент титановый нераспечатанный",
+					category: "prosthetics",
+					unit: "шт",
+					currentQty: "0",
+				},
+			]);
 
 			// Seed a non-empty refund flow on the visit so revertTreatmentItemsOnFullRefundTx enters full-refund path
 			await tx.insert(payments).values({
@@ -998,6 +1014,32 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 			`);
 
 			try {
+				// Step A: ONLY non-returnable "Карпула тестовая" deducted -> B443 filters it out, so storno trigger never fires
+				await revertTreatmentItemsOnFullRefundTx(tx, ORG_RECONCILE_ID, {
+					invoiceId: invId,
+					visitId,
+				});
+				const [afterNonReturnable] = await tx
+					.select()
+					.from(treatmentItems)
+					.where(eq(treatmentItems.id, itemId));
+				assert.equal(afterNonReturnable?.status, "approved");
+
+				// Step B: Re-mark item completed and add a returnable item deduction -> storno trigger fires inside savepoint
+				await tx
+					.update(treatmentItems)
+					.set({ status: "completed" })
+					.where(eq(treatmentItems.id, itemId));
+				await tx.insert(inventoryTransactions).values({
+					id: txReturnableDeductId,
+					organizationId: ORG_RECONCILE_ID,
+					itemId: returnableItemId,
+					inventoryItemId: returnableItemId,
+					visitId,
+					transactionType: "auto_deduct",
+					quantityChanged: "-1",
+					qty: "-1",
+				});
 				await revertTreatmentItemsOnFullRefundTx(tx, ORG_RECONCILE_ID, {
 					invoiceId: invId,
 					visitId,

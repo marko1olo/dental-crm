@@ -25,7 +25,6 @@ import {
 	encodeBooleanTimestampIdCursor,
 } from "../db/keysetPagination.js";
 import { copilotMessages, copilotSessions } from "../db/schema/copilot.js";
-import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
 	listCopilotEventsAfterSeq,
 	stopCopilotRunInTx,
@@ -46,101 +45,9 @@ import {
 	normalizeOptionalRuntimeMode,
 	normalizeStoredTaintedLabels,
 	UUID_REGEX,
-	type CopilotRole,
 	type CopilotSessionRecord,
 	type CopilotMessageRecord,
 } from "../ai/session/copilotSessionTypes.js";
-
-// Resilient in-memory fallback store when PostgreSQL constraint fails or during synthetic unit testing
-interface MemorySession {
-	id: string;
-	organizationId: string;
-	userId: string | null;
-	patientId: string | null;
-	activeView: string | null;
-	summary: string | null;
-	createdAt: Date;
-	updatedAt: Date;
-}
-
-interface MemoryMessage {
-	id: string;
-	sessionId: string;
-	role: CopilotRole;
-	content: string;
-	toolCalls: Record<string, unknown>[] | null;
-	createdAt: Date;
-}
-
-export const MAX_FALLBACK_SESSIONS = 500;
-export const MAX_FALLBACK_MESSAGES_PER_SESSION = 100;
-export const FALLBACK_SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-const fallbackMessages = new BoundedTtlMap<string, MemoryMessage[]>({
-	maxEntries: MAX_FALLBACK_SESSIONS,
-	ttlMs: FALLBACK_SESSION_TTL_MS,
-	touchOnGet: true,
-});
-
-const fallbackSessions = new BoundedTtlMap<string, MemorySession>({
-	maxEntries: MAX_FALLBACK_SESSIONS,
-	ttlMs: FALLBACK_SESSION_TTL_MS,
-	touchOnGet: true,
-	onEvict: (id) => {
-		if (typeof id === "string") {
-			fallbackMessages.delete(id);
-		}
-	},
-});
-
-export function cleanupExpiredFallbackSessions(currentTime?: number): number {
-	const now = currentTime ?? Date.now();
-	let evicted = fallbackSessions.pruneExpired(now);
-	evicted += fallbackMessages.pruneExpired(now);
-
-	for (const [id, session] of fallbackSessions.entries()) {
-		if (now - session.updatedAt.getTime() > FALLBACK_SESSION_TTL_MS) {
-			fallbackSessions.delete(id);
-			fallbackMessages.delete(id);
-			evicted++;
-		}
-	}
-
-	return evicted;
-}
-
-export function saveFallbackSession(session: MemorySession): void {
-	cleanupExpiredFallbackSessions();
-	fallbackSessions.set(session.id, session);
-}
-
-export function appendFallbackMessage(sessionId: string, message: MemoryMessage): void {
-	const existingList = fallbackMessages.get(sessionId) || [];
-	existingList.push(message);
-	while (existingList.length > MAX_FALLBACK_MESSAGES_PER_SESSION) {
-		existingList.shift();
-	}
-	fallbackMessages.set(sessionId, existingList);
-
-	const session = fallbackSessions.get(sessionId);
-	if (session) {
-		session.updatedAt = message.createdAt;
-		fallbackSessions.set(sessionId, session);
-	}
-}
-
-export function clearFallbackSessionsForTesting(): void {
-	fallbackSessions.clear();
-	fallbackMessages.clear();
-}
-
-export function getFallbackSessionsCountForTesting(): number {
-	return fallbackSessions.size;
-}
-
-export function getFallbackMessagesForTesting(sessionId: string): readonly MemoryMessage[] {
-	return fallbackMessages.get(sessionId) ?? [];
-}
 
 const runtimeModeInputSchema = z.enum([
 	"web_browser",

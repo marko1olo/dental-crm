@@ -213,27 +213,49 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 	// 1. LOCAL FISCALIZATION 54-FZ & LAN KKT BUFFER
 	// =========================================================================
 
-	it("1.1 GET /api/fiscal/devices/status returns live status and paper check of LAN KKT register", async () => {
+	it("1.1 GET /api/fiscal/devices/status returns live status, empty fnSerial when unconfigured, and configured fnSerial when set", async () => {
 		delete process.env.KKM_FORCE_OFFLINE;
 		delete process.env.KKM_OUT_OF_PAPER;
+		const prevFnSerial = process.env.KKT_FN_SERIAL;
+		delete process.env.KKT_FN_SERIAL;
 
-		const response = await app.inject({
-			method: "GET",
-			url: "/api/fiscal/devices/status",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
-			},
-		});
+		try {
+			const unconfiguredRes = await app.inject({
+				method: "GET",
+				url: "/api/fiscal/devices/status",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": staffTokenA,
+					"idempotency-key": "00000000-0000-7000-8000-000000000104",
+				},
+			});
 
-		assert.equal(response.statusCode, 200);
-		const json = response.json();
-		assert.equal(json.success, true);
-		assert.equal(json.status.online, true);
-		assert.equal(json.status.paperOk, true);
-		assert.ok(json.status.modelName);
-		assert.ok(json.status.fnSerial);
+			assert.equal(unconfiguredRes.statusCode, 200);
+			const unconfiguredJson = unconfiguredRes.json();
+			assert.equal(unconfiguredJson.success, true);
+			assert.equal(unconfiguredJson.status.online, true);
+			assert.equal(unconfiguredJson.status.paperOk, true);
+			assert.ok(unconfiguredJson.status.modelName);
+			assert.equal(unconfiguredJson.status.fnSerial, "");
+
+			process.env.KKT_FN_SERIAL = "0000000000000001";
+			const configuredRes = await app.inject({
+				method: "GET",
+				url: "/api/fiscal/devices/status",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": staffTokenA,
+					"idempotency-key": "00000000-0000-7000-8000-000000000105",
+				},
+			});
+			assert.equal(configuredRes.statusCode, 200);
+			const configuredJson = configuredRes.json();
+			assert.equal(configuredJson.success, true);
+			assert.equal(configuredJson.status.fnSerial, "0000000000000001");
+		} finally {
+			if (prevFnSerial === undefined) delete process.env.KKT_FN_SERIAL;
+			else process.env.KKT_FN_SERIAL = prevFnSerial;
+		}
 	});
 
 	it("1.2 POST /api/fiscal/devices/test-connection performs socket ping in clinic LAN", async () => {
@@ -356,10 +378,10 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
+				"idempotency-key": "00000000-0000-7000-8000-000000000106",
 			},
 		});
-		assert.equal(startRes.statusCode, 200);
+		assert.equal(startRes.statusCode, 200, startRes.body);
 		assert.equal(startRes.json().success, true);
 
 		const stopRes = await app.inject({
@@ -368,10 +390,10 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": staffTokenA,
-				"idempotency-key": "00000000-0000-7000-8000-000000000104",
+				"idempotency-key": "00000000-0000-7000-8000-000000000107",
 			},
 		});
-		assert.equal(stopRes.statusCode, 200);
+		assert.equal(stopRes.statusCode, 200, stopRes.body);
 		assert.equal(stopRes.json().success, true);
 	});
 

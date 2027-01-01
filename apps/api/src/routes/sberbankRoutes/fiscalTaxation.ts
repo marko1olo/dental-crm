@@ -20,6 +20,7 @@ import {
 	serviceCatalogItems,
 } from "../../db/schema.js";
 import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
+import { parseStrictKopecksBigInt } from "../../lib/moneyBigint.js";
 import {
 	acquiringCurrencyCodeSchema,
 	fromHamiltonMixedLines,
@@ -139,17 +140,6 @@ export function mapFfd12ToAcquiringTaxSystem(
 			return exhaustive;
 		}
 	}
-}
-
-function toKopecksBigInt(value: unknown): bigint {
-	if (typeof value === "bigint") return value;
-	if (typeof value === "number" && Number.isFinite(value)) {
-		return BigInt(Math.trunc(value));
-	}
-	if (typeof value === "string" && /^-?\d+$/.test(value.trim())) {
-		return BigInt(value.trim());
-	}
-	return 0n;
 }
 
 function narrowAcquiringVatOverride(
@@ -343,8 +333,16 @@ export async function resolveAcquiringOrderFiscalContextInTx(
 			const qtyNum = Number.parseInt(String(row.quantity ?? 1), 10);
 			const safeQty =
 				Number.isFinite(qtyNum) && qtyNum > 0 ? BigInt(qtyNum) : 1n;
-			const totalPriceKop = toKopecksBigInt(row.totalPriceKopecks);
-			const unitPriceKop = toKopecksBigInt(row.unitPriceKopecks);
+			const totalPriceKop = parseStrictKopecksBigInt(
+				row.totalPriceKopecks,
+				"invoiceItems.totalPriceKopecks",
+				{ allowNegative: false },
+			);
+			const unitPriceKop = parseStrictKopecksBigInt(
+				row.unitPriceKopecks,
+				"invoiceItems.unitPriceKopecks",
+				{ allowNegative: false },
+			);
 			const unitKop =
 				totalPriceKop > 0n && totalPriceKop % safeQty === 0n
 					? totalPriceKop / safeQty

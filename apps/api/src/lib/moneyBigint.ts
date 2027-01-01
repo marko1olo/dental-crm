@@ -68,6 +68,41 @@ export function toNullableBigIntKopecks(
 	return toBigIntKopecks(value);
 }
 
+export interface ParseStrictKopecksBigIntOptions {
+	readonly allowNegative?: boolean | undefined;
+}
+
+/**
+ * Strictly parses an unknown boundary value (Drizzle row, JSON, mock driver) into exact integer
+ * `bigint` kopecks. Fails closed with `MoneyBigIntError` on `null`, `undefined`, objects, booleans,
+ * `NaN`, `Infinity`, fractional values (e.g. `"100.50"`, `100.5`), unsafe JS integers, and
+ * negative values when `allowNegative: false`.
+ */
+export function parseStrictKopecksBigInt(
+	value: unknown,
+	field = "kopecks",
+	options?: ParseStrictKopecksBigIntOptions,
+): bigint {
+	if (typeof value !== "bigint" && typeof value !== "number" && typeof value !== "string") {
+		throw new MoneyBigIntError(
+			`Expected integer kopecks for ${field}, received ${value === null ? "null" : typeof value}`,
+		);
+	}
+	let parsed: bigint;
+	try {
+		parsed = toBigIntKopecks(value);
+	} catch (err: unknown) {
+		const detail = err instanceof Error ? err.message : String(err);
+		throw new MoneyBigIntError(`${field}: ${detail}`);
+	}
+	if (options?.allowNegative === false && parsed < 0n) {
+		throw new MoneyBigIntError(
+			`Expected non-negative integer kopecks for ${field}, received: ${parsed.toString(10)}`,
+		);
+	}
+	return parsed;
+}
+
 /**
  * Serializes a BigInt kopecks value to a canonical decimal string safe for JSON / Fastify `reply.send()`.
  * Accepts `bigint | number | string` for convenience at DTO boundaries.

@@ -38,6 +38,7 @@ import {
 } from "../../db/schema.js";
 import { ensureOrganizationCashBoxes } from "../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { parseStrictKopecksBigInt } from "../../lib/moneyBigint.js";
 import { parseSafeHttpUrl } from "../../lib/publicOrigin.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { reconcileInvoiceBalanceInDb } from "../../routes/billingRoutes/invoiceBalanceReconciler.js";
@@ -336,7 +337,7 @@ async function sumAlreadyRefundedKopecksInTx(
 	for (const row of candidateRows) {
 		const statusLower = String(row.status ?? "").trim().toLowerCase();
 		if (statusLower !== "refunded" && statusLower !== "paid") continue;
-		const amtKop = toKopecksBigInt(row.amountKopecks);
+		const amtKop = parseStrictKopecksBigInt(row.amountKopecks, "payments.amountKopecks");
 		if (amtKop >= 0n) continue;
 
 		const matchesParent = Boolean(
@@ -791,18 +792,6 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 		: null;
 }
 
-/**
- * Нормализация суммы из строки инвойса на границе драйвера (ROT-031/N-2):
- * mode:"bigint" колонки могут прийти числом/строкой от моков и альтернативных
- * пулов — арифметика ниже требует настоящий BigInt (`%` со строкой падает).
- */
-function toKopecksBigInt(value: unknown): bigint {
-	if (typeof value === "bigint") return value;
-	if (typeof value === "number" && Number.isFinite(value)) return BigInt(Math.trunc(value));
-	if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return BigInt(value.trim());
-	return 0n;
-}
-
 function resolveOptionalSafeCallbackUrl(
 	provider: AcquiringProviderCode,
 	label: "failUrl" | "notificationUrl",
@@ -1059,8 +1048,16 @@ export async function createAcquiringPaymentLinkService(
 						const qtyNum = Number.parseInt(String(row.quantity ?? 1), 10);
 						const safeQty =
 							Number.isFinite(qtyNum) && qtyNum > 0 ? BigInt(qtyNum) : 1n;
-						const totalPriceKop = toKopecksBigInt(row.totalPriceKopecks);
-						const unitPriceKop = toKopecksBigInt(row.unitPriceKopecks);
+						const totalPriceKop = parseStrictKopecksBigInt(
+							row.totalPriceKopecks,
+							"invoiceItems.totalPriceKopecks",
+							{ allowNegative: false },
+						);
+						const unitPriceKop = parseStrictKopecksBigInt(
+							row.unitPriceKopecks,
+							"invoiceItems.unitPriceKopecks",
+							{ allowNegative: false },
+						);
 						const unitKop =
 							totalPriceKop > 0n && totalPriceKop % safeQty === 0n
 								? totalPriceKop / safeQty
@@ -1494,8 +1491,10 @@ export async function refundAcquiringPaymentService(
 					},
 				);
 
-		const origAmountKop = toKopecksBigInt(
+		const origAmountKop = parseStrictKopecksBigInt(
 			origPayment?.amountKopecks ?? txRow?.amountKopecks ?? 0,
+			"acquiring.origAmountKopecks",
+			{ allowNegative: false },
 		);
 		if (origAmountKop <= 0n) {
 			throw new AcquiringGatewayError(
@@ -1565,7 +1564,11 @@ export async function refundAcquiringPaymentService(
 		for (const s of orderSagas) {
 			if (s.operationKind !== "refund") continue;
 			if (!PENDING_REFUND_SAGA_STATES.has(s.state)) continue;
-			pendingRefundKop += toKopecksBigInt(s.amountKopecks);
+			pendingRefundKop += parseStrictKopecksBigInt(
+				s.amountKopecks,
+				"paymentExecutionSagas.amountKopecks",
+				{ allowNegative: false },
+			);
 		}
 
 		const remainingKop = origAmountKop - alreadyRefundedKop - pendingRefundKop;
@@ -2645,9 +2648,22 @@ export async function processAcquiringWebhookService(
 				const matchedSaga = explicitWebhookRefundId
 					? pendingRefundSagas.find((s) => s.providerTrxId === explicitWebhookRefundId) ??
 						pendingRefundSagas.find(
-							(s) => !s.providerTrxId && toKopecksBigInt(s.amountKopecks) === refundKop,
+							(s) =>
+								!s.providerTrxId &&
+								parseStrictKopecksBigInt(
+									s.amountKopecks,
+									"paymentExecutionSagas.amountKopecks",
+									{ allowNegative: false },
+								) === refundKop,
 						)
-					: pendingRefundSagas.find((s) => toKopecksBigInt(s.amountKopecks) === refundKop);
+					: pendingRefundSagas.find(
+							(s) =>
+								parseStrictKopecksBigInt(
+									s.amountKopecks,
+									"paymentExecutionSagas.amountKopecks",
+									{ allowNegative: false },
+								) === refundKop,
+						);
 				if (!matchedSaga) return;
 				await tx
 					.update(paymentExecutionSagas)

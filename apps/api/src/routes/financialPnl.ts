@@ -418,7 +418,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				cashBoxType: PnlCashBoxType;
 			}> = [];
 			let totalNetRevenueKopecks = 0n;
-			let negativeNetBucketKopecks = 0n;
 			for (const bucket of aggregatedPaymentBuckets.values()) {
 				totalNetRevenueKopecks += bucket.netKopecks;
 				if (bucket.netKopecks !== 0n) {
@@ -432,9 +431,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 						department: bucket.department,
 						cashBoxType: bucket.cashBoxType,
 					});
-					if (bucket.netKopecks < 0n) {
-						negativeNetBucketKopecks += bucket.netKopecks;
-					}
 				}
 			}
 
@@ -675,36 +671,9 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 				chairEconomics: chairEconomicsConfig,
 			};
 
+			// calculateManagerialPnl already aggregates signed negative buckets into grossRevenueRub/ebitdaRub/netProfitRub
+			// and returns null margins/break-even when grossRevenueKop <= 0 (do NOT subtract negativeNetBucketKopecks twice).
 			const pnlReport = calculateManagerialPnl(pnlInput);
-			const adjustedGrossRevenueRub =
-				negativeNetBucketKopecks < 0n
-					? kopecksToRubles(
-							requireSafeKopecksNumber(
-								BigInt(parseKopecks(pnlReport.grossRevenueRub)) + negativeNetBucketKopecks,
-								"pnl.adjustedGrossRevenueKopecks",
-							),
-						)
-					: pnlReport.grossRevenueRub;
-			const adjustedEbitdaRub =
-				negativeNetBucketKopecks < 0n
-					? kopecksToRubles(
-							requireSafeKopecksNumber(
-								BigInt(parseKopecks(pnlReport.ebitdaRub)) + negativeNetBucketKopecks,
-								"pnl.adjustedEbitdaKopecks",
-							),
-						)
-					: pnlReport.ebitdaRub;
-			const adjustedNetProfitRub =
-				negativeNetBucketKopecks < 0n
-					? kopecksToRubles(
-							requireSafeKopecksNumber(
-								BigInt(parseKopecks(pnlReport.netProfitRub)) + negativeNetBucketKopecks,
-								"pnl.adjustedNetProfitKopecks",
-							),
-						)
-					: pnlReport.netProfitRub;
-			const adjustedGrossRevKop = BigInt(parseKopecks(adjustedGrossRevenueRub));
-			const hasNegativeZeroedRevenue = negativeNetBucketKopecks < 0n && adjustedGrossRevKop <= 0n;
 			const operatingExpensesKopecks = parseKopecks(pnlReport.totalExpensesRub);
 			const seriesRes = await buildFinancialTimeseries(tx, {
 				organizationId: orgId,
@@ -717,24 +686,6 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			return reply.send({
 				data: {
 					...pnlReport,
-					grossRevenueRub: adjustedGrossRevenueRub,
-					ebitdaRub: adjustedEbitdaRub,
-					netProfitRub: adjustedNetProfitRub,
-					...(hasNegativeZeroedRevenue
-						? {
-								grossMarginPct: null,
-								ebitdaMarginPct: null,
-								netMarginPct: null,
-								breakEven: {
-									...pnlReport.breakEven,
-									contributionMarginRatio: null,
-									breakEvenRevenueRub: null,
-									breakEvenVisitsCount: null,
-									marginOfSafetyPct: null,
-									isBreakEvenReached: false,
-								},
-							}
-						: {}),
 					netRevenueKopecks: safeNetRevenueKopecks,
 					grossInflowKopecks: safeGrossInflowKopecks,
 					refundTotalKopecks: safeRefundTotalKopecks,
