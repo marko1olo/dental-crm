@@ -104,8 +104,8 @@ describe("MarketingRomiTable Component & SSR Rendering", () => {
 		assert.ok(recallsHtml.includes("data-testid=\"marketing-recalls-container\""));
 		assert.ok(recallsHtml.includes("data-testid=\"patient-recalls-hub-modal\""));
 		assert.ok(recallsHtml.includes("Плановые профосмотры и профгигиена"));
-		assert.ok(recallsHtml.includes("Очередь звонков"));
-		assert.ok(recallsHtml.includes("Реестр обзвона"));
+		assert.ok(recallsHtml.includes("Обзвон"));
+		assert.ok(recallsHtml.includes("Плановые осмотры"));
 
 		const promosChild = createElement(MarketingView, {
 			clinicName: "Стоматология ДЕНТЕ",

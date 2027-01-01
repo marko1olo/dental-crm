@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { CheckCircle2, Search, SlidersHorizontal } from "lucide-react";
+import { CheckCircle2, LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import {
@@ -46,7 +46,7 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 		<div className="recall-registry-section">
 			{filteredCandidates.length > 0 || searchQuery.trim().length > 0 ? (
 				<div className="flex flex-col gap-1.5">
-					{/* Компактная строка на мобилке: поиск + кнопка раскрытия фильтров, чтобы сразу видеть 2–3 карточки */}
+					{/* Компактная строка на мобилке: поиск + вид + кнопка раскрытия фильтров */}
 					<div className="flex md:hidden items-center gap-2">
 						<div className="recall-search-input-wrap flex-1 min-w-0">
 							<DenteInput
@@ -59,6 +59,17 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 								onClear={searchQuery ? () => onSearchChange("") : undefined}
 							/>
 						</div>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							aria-label={viewMode === "list" ? "Переключить на канбан" : "Переключить на список"}
+							title={viewMode === "list" ? "Канбан" : "Список"}
+							data-testid="recalls-mobile-view-toggle"
+							onClick={() => setViewMode((prev) => (prev === "list" ? "kanban" : "list"))}
+							leftIcon={viewMode === "list" ? <LayoutGrid size={16} className="shrink-0" aria-hidden="true" /> : <List size={16} className="shrink-0" aria-hidden="true" />}
+							className="min-h-[44px] min-w-[44px] h-11 w-11 px-0 shrink-0 rounded-xl"
+						/>
 						<DenteButton
 							type="button"
 							variant="secondary"

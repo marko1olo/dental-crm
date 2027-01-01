@@ -43,11 +43,11 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					</span>
 					<span
 						data-testid="hygiene-ohis-status-badge"
-						className={`text-xs px-2.5 py-0.5 rounded-full border font-semibold ${
+						className={
 							isUnmeasured
-								? "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)]"
-								: selectedOhiS.badgeClass
-						}`}
+								? "text-xs font-medium text-[var(--ink-muted)]"
+								: `text-xs px-2.5 py-0.5 rounded-full border font-semibold ${selectedOhiS.badgeClass}`
+						}
 					>
 						{isUnmeasured ? "Не измерено" : formattedRatingText}
 					</span>
@@ -66,7 +66,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 						data-testid="hygiene-btn-ideal-ohis-studio"
 						onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
 						leftIcon={isIdealMeasured ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : undefined}
-						className={`max-md:min-h-[44px] px-2.5 py-1 text-xs font-semibold rounded-lg ${
+						className={`max-md:min-h-[44px] max-md:[&.dente-ui-btn]:px-3 max-md:[&.dente-ui-btn]:text-xs px-2.5 py-1 text-xs font-semibold rounded-lg ${
 							isIdealMeasured
 								? "border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 								: ""
@@ -76,7 +76,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					</DenteButton>
 					<DenteButton
 						type="button"
-						variant="ghost"
+						variant="secondary"
 						size="sm"
 						aria-expanded={isDetailedOpen}
 						data-testid="hygiene-toggle-tooth-matrix-btn"
@@ -86,29 +86,29 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								? <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 								: <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 						}
-						className="max-md:min-h-[44px] px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
+						className="max-md:min-h-[44px] max-md:[&.dente-ui-btn]:px-3 max-md:[&.dente-ui-btn]:text-xs px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					>
 						{isDetailedOpen ? "Скрыть расчёт по зубам" : "Позубный расчёт"}
 					</DenteButton>
 				</div>
 			</div>
 
-			{/* Быстрый выбор уровня гигиены OHI-S (без дубля кнопки нормы) */}
+			{/* Быстрый выбор уровня гигиены OHI-S (без дубля нормы — 0,1–1,2 / 1,3–3,0 / от 3,1) */}
 			<div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 text-xs">
 				{OHI_S_PRESETS.filter((preset) => preset.id !== "ideal").map((preset) => {
 					const isPresetActive = selectedOhiS.score !== null && selectedOhiS.id === preset.id;
 					const presetLabel =
 						preset.id === "fair"
-							? "Хорошая"
+							? "Лёгкий налёт"
 							: preset.id === "poor"
-								? "Средняя"
-								: "Плохая";
+								? "Средний"
+								: "Выраженный";
 					const presetHint =
 						preset.id === "fair"
-							? "Хорошая гигиена: OHI-S 0,1–1,2"
+							? "Лёгкий налёт (хорошая гигиена): OHI-S 0,1–1,2"
 							: preset.id === "poor"
-								? "Удовлетворительная гигиена: OHI-S 1,3–3,0"
-								: "Плохая гигиена: OHI-S от 3,1";
+								? "Средний налёт (удовлетворительная): OHI-S 1,3–3,0"
+								: "Выраженные отложения (плохая): OHI-S от 3,1";
 					return (
 						<DenteButton
 							key={preset.id}

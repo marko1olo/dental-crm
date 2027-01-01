@@ -75,7 +75,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 
 	const [activeTab, setActiveTab] = useState<OrthoStudioTabId>(initialTab ?? "brackets");
 	const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
-	const [selectedElasticSize, setSelectedElasticSize] = useState<string>("3/16 Medium");
+	const [selectedElasticSize, setSelectedElasticSize] = useState<string>("");
 	const [isSaving, setIsSaving] = useState<boolean>(false);
 	const isSavingRef = useRef<boolean>(false);
 	const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
@@ -101,6 +101,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 	const handleClose = useCallback(() => {
 		clearAllTimers();
 		setFeedbackToast(null);
+		setSelectedElasticSize("");
 		setProtocol(createDefaultOrthoProtocolState());
 		onClose();
 	}, [clearAllTimers, onClose]);
@@ -108,6 +109,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 	useEffect(() => {
 		if (!isOpen) {
 			clearAllTimers();
+			setSelectedElasticSize("");
 			setProtocol(initialProtocol ? { ...initialProtocol } : createDefaultOrthoProtocolState());
 		}
 	}, [isOpen, initialProtocol, clearAllTimers]);
@@ -143,7 +145,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 			archwireSection: isPlate ? undefined : `верхняя: ${protocol.upperSection} / нижняя: ${protocol.lowerSection}`,
 			targetArch: "both",
 			elasticScheme: elastic ? `${elastic.classNameRu} (${elastic.animalName})` : undefined,
-			elasticSize: selectedElasticSize,
+			elasticSize: protocol.selectedElasticId ? (selectedElasticSize || undefined) : undefined,
 			isAligners: protocol.applianceCategory === "aligners",
 			isPlate,
 			currentAligner: protocol.alignerTracking.currentStep > 0 ? protocol.alignerTracking.currentStep : undefined,
@@ -235,6 +237,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 			setFeedbackToast("✓ Активация этапа зафиксирована");
 			scheduleTimeout(() => {
 				setFeedbackToast(null);
+				setSelectedElasticSize("");
 				setProtocol(createDefaultOrthoProtocolState());
 				onClose();
 			}, 400);
@@ -272,17 +275,17 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							<h2 className="m-0 text-sm sm:text-base font-bold leading-snug tracking-tight text-[var(--ink)] truncate">
 								Ортодонтическая студия
 							</h2>
-							<p className="m-0 text-xs leading-4 text-[var(--ink-muted)] truncate">
+							<p className="m-0 text-xs leading-4 text-[var(--ink-muted)] sm:truncate break-words">
 								<span>{patientName}</span>
 								{" · "}
 								<span>
 									{skeletalClassInfo ? `${skeletalClassInfo.skeletalClass} класс` : "Нет расчёта ТРГ"}
 								</span>
-								<span className="max-sm:hidden">
-									{" · "}
+								{" · "}
+								<span>
 									{[
 										protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап",
-										`визит через ${protocol.nextVisitWeeks} нед.`,
+										`Визит через ${countLabel(protocol.nextVisitWeeks, "неделю", "недели", "недель")}`,
 									].join(" · ")}
 								</span>
 							</p>
@@ -304,8 +307,8 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							options={[
 								{ value: "brackets", label: "Брекеты" },
 								{ value: "aligners", label: "Элайнеры" },
-								{ value: "remote_inbox", label: "Фотоконтроль" },
-								{ value: "photo_trg", label: "Фото и ТРГ" },
+								{ value: "remote_inbox", label: "Фотоконтроль от пациента" },
+								{ value: "photo_trg", label: "Фотопротокол и ТРГ" },
 								{ value: "timelapse", label: "Динамика" },
 								{ value: "biometrics", label: "Биометрия" },
 								{ value: "diary", label: "Дневник" },
@@ -319,10 +322,10 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("aligners")} leftIcon={<Smile className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "aligners" ? "active" : ""}`}>
 							Элайнеры
 						</DenteButton>
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("remote_inbox")} aria-label="Фотоконтроль" leftIcon={<Inbox className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn ${activeTab === "remote_inbox" ? "active" : ""}`}>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("remote_inbox")} aria-label="Фотоконтроль от пациента" title="Входящие домашние фото от пациента" leftIcon={<Inbox className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn ${activeTab === "remote_inbox" ? "active" : ""}`}>
 							Фотоконтроль
 						</DenteButton>
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "photo_trg" ? "active" : ""}`}>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} title="Студийный фотопротокол и расчёт ТРГ" leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn ${activeTab === "photo_trg" ? "active" : ""}`}>
 							Фото и ТРГ
 						</DenteButton>
 						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("timelapse")} leftIcon={<Film className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "timelapse" ? "active" : ""}`}>

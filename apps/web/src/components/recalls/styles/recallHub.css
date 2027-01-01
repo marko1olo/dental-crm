@@ -25,7 +25,7 @@
 	height: 36px;
 	border-radius: var(--rm-radius-sm);
 	background: var(--rm-primary-light);
-	color: var(--rm-primary);
+	color: var(--primary-text, #0f766e);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -81,7 +81,7 @@
 .recall-tab-btn.active {
 	background: var(--rm-bg);
 	color: var(--rm-text-main);
-	border: 1px solid var(--rm-border);
+	border: none;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 	font-weight: 700;
 }

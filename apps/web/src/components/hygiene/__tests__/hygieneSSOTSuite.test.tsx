@@ -450,7 +450,7 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				"Copy button must not be wrapped inside hidden sm:inline-flex container",
 			);
 			assert.ok(footerHtml.includes("Копировать текст"), "Unified copy label must be preserved");
-			assert.ok(footerHtml.includes("Распечатать памятку"), "Unified print label must be preserved");
+			assert.ok(footerHtml.includes("Печать памятки"), "Concise print label prevents right-border crowding on 390px");
 			assert.equal(footerHtml.includes(">Печать А4<"), false, "Must unify mobile print label with desktop");
 
 			const printBtnTag = findButtonTags(footerHtml).find((tag) =>

@@ -36,7 +36,7 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 		assert.equal(html.includes("SIP АТС подключена"), false);
 		assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
 		assert.ok(html.includes('data-testid="telephony-search-input"'));
-		assert.ok(html.includes('data-testid="telephony-dialpad-call-btn"'));
+		assert.ok(html.includes('data-testid="telephony-dialpad-connect-ats-btn"') || html.includes('data-testid="telephony-dialpad-call-btn"'));
 		assert.ok(html.includes('data-testid="telephony-secondary-book-btn"'));
 	});
 
@@ -55,7 +55,7 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 	it("MANDATE 8am (Single CTA Law): Exactly ONE primary CTA button without hanging note CTA on empty journal", () => {
 		const emptyHtml = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 		assert.equal(emptyHtml.includes("Сохранить заметку звонка"), false, "Empty journal must NOT show hanging note save CTA");
-		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-call-btn"'), "Dialpad must provide real Позвонить button");
+		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-connect-ats-btn"'), "Disconnected empty studio must offer Connect ATS action");
 		assert.ok(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'));
 		assert.ok(emptyHtml.includes("Записать на приём"));
 

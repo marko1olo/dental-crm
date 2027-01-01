@@ -166,9 +166,8 @@ describe("Wave 113 — DENTE Cash Out (РКО КО-2) & Task Calls Workflow", ()
 			);
 
 			assert.ok(html.includes('data-testid="tab-task-calls"'), "Missing tab-task-calls button");
-			assert.ok(html.includes("Задачи сервисных звонков") || html.includes("Задачи звонков"), "Missing tab label");
-			assert.ok(html.includes("Список на обзвон") || html.includes("Реестр пациентов") || html.includes("Реестр плановых визитов"), "Missing registry tab");
-			assert.ok(html.includes("Очередь на сегодня") || html.includes("Очередь звонков") || html.includes("Задачи звонков"), "Missing calls queue tab");
+			assert.ok(html.includes("Обзвон") || html.includes("Очередь звонков"), "Missing calls queue tab");
+			assert.ok(html.includes("Плановые осмотры") || html.includes("Список на обзвон"), "Missing registry tab");
 		});
 
 		it("contains zero synthetic mocks in recalls hub modal", () => {

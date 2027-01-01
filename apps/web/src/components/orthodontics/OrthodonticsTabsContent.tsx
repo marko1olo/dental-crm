@@ -36,6 +36,7 @@ import { DARKROOM_TOKEN_SCOPE } from "../imaging/darkroomTokens";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
+import { DenteSegmented } from "../ui/DenteSegmented";
 import { DenteSelect } from "../ui/DenteSelect";
 
 export type OrthoStudioTabId =
@@ -398,7 +399,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2 min-w-0">
 						<Layers className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
-						<span className="text-sm font-semibold text-[var(--ink)]">{title}</span>
+						<span className="text-sm font-semibold text-[var(--ink)] whitespace-nowrap">{title}</span>
 					</div>
 					{isUpper && (
 						<DenteButton
@@ -406,8 +407,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							variant="secondary"
 							size="sm"
 							onClick={handleSyncUpperToLower}
+							className="shrink-0 whitespace-nowrap"
 						>
-							Перенести на нижнюю челюсть
+							На нижнюю
 						</DenteButton>
 					)}
 				</div>
@@ -481,29 +483,19 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							className="w-full min-w-0"
 						/>
 					</div>
-					<div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="radiogroup" aria-label="Выбор челюсти">
-						<DenteButton
-							type="button"
-							variant={mobileActiveJaw === "upper" ? "secondary" : "ghost"}
+					<div className="sm:hidden">
+						<DenteSegmented
+							ariaLabel="Выбор челюсти"
 							size="sm"
-							role="radio"
-							aria-checked={mobileActiveJaw === "upper"}
-							onClick={() => setMobileActiveJaw("upper")}
-							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "upper" ? "ortho-jaw-tab-active font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
-						>
-							Верхняя
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant={mobileActiveJaw === "lower" ? "secondary" : "ghost"}
-							size="sm"
-							role="radio"
-							aria-checked={mobileActiveJaw === "lower"}
-							onClick={() => setMobileActiveJaw("lower")}
-							className={`min-h-[44px] h-auto rounded-lg text-xs ${mobileActiveJaw === "lower" ? "ortho-jaw-tab-active font-bold shadow-xs" : "text-[var(--ink-muted)] font-semibold"}`}
-						>
-							Нижняя
-						</DenteButton>
+							fullWidth
+							mobileLayout="grid2"
+							value={mobileActiveJaw}
+							onChange={setMobileActiveJaw}
+							options={[
+								{ value: "upper", label: "Верхняя" },
+								{ value: "lower", label: "Нижняя" },
+							]}
+						/>
 					</div>
 					{renderJawCard("Верхняя челюсть", true)}
 					{renderJawCard("Нижняя челюсть", false)}
@@ -513,14 +505,17 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							<div className="min-w-0">
 								<span className="text-sm font-semibold text-[var(--ink)] block">Межчелюстные эластики</span>
 								<span className="text-xs text-[var(--ink-muted)]">
-									{selectedElastic ? `${selectedElastic.classNameRu} · ${selectedElasticSize}` : "Схема тяг не выбрана"}
+									{selectedElastic
+										? `${selectedElastic.classNameRu}${selectedElasticSize ? ` · ${selectedElasticSize}` : ""}`
+										: "Схема тяг не выбрана"}
 								</span>
 							</div>
 							<div className="flex items-end gap-2 shrink-0">
 								<DenteSelect
 									label="Размер"
 									ariaLabel="Размер эластиков"
-									value={selectedElasticSize}
+									placeholder="Не выбран"
+									value={selectedElastic ? selectedElasticSize : ""}
 									options={[
 										{ value: "3/16 Medium", label: '3/16" (4.5 oz)' },
 										{ value: "1/4 Medium", label: '1/4" (4.5 oz)' },
@@ -547,7 +542,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							<div className="space-y-2 pt-2 border-t border-[var(--line)]">
 								{protocol.selectedElasticId ? (
 									<div className="flex items-center justify-end">
-										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: null }))}>
+										<DenteButton type="button" variant="ghost" size="sm" onClick={() => { setSelectedElasticSize(""); setProtocol((p) => ({ ...p, selectedElasticId: null })); }}>
 											Снять тяги
 										</DenteButton>
 									</div>
@@ -563,7 +558,14 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 												size="md"
 												multiline
 												fullWidth
-												onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: isSelected ? null : elastic.id }))}
+												onClick={() => {
+													if (isSelected) {
+														setSelectedElasticSize("");
+														setProtocol((p) => ({ ...p, selectedElasticId: null }));
+													} else {
+														setProtocol((p) => ({ ...p, selectedElasticId: elastic.id }));
+													}
+												}}
 												className={`min-h-[44px] ortho-picker-btn px-2.5 py-1.5 rounded-lg border text-left flex flex-col items-stretch justify-start gap-0.5 ${isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--ink)]" : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"}`}
 											>
 												<div className="text-xs font-semibold">{elastic.classNameRu} · {elastic.forceOz}</div>

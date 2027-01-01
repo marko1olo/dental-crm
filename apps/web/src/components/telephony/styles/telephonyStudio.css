@@ -6,6 +6,7 @@
  * Sweet Spot: 250-350 lines (Mandates 8b, 8e, 8am, Apple HIG).
  */
 
+@layer components {
 /* 1. Modal Root Container & Backdrop */
 .dnt-telephony-studio-overlay {
 	position: fixed;
@@ -142,7 +143,7 @@
 	.dnt-telephony-journal-pane {
 		width: 48%;
 		border-right: 1px solid var(--line, #e2e8f0);
-		display: flex !important;
+		display: flex;
 	}
 }
 
@@ -163,7 +164,7 @@
 @media (min-width: 640px) {
 	.dnt-telephony-details-pane {
 		width: 52%;
-		display: flex !important;
+		display: flex;
 	}
 }
 
@@ -175,7 +176,7 @@
 
 @media (max-width: 639px) {
 	.dnt-telephony-split > .is-mobile-hidden {
-		display: none !important;
+		display: none;
 	}
 }
 
@@ -308,10 +309,6 @@
 
 /* 8. Single Primary CTA Button (Mandate 8am & 8e) */
 .dnt-telephony-primary-cta {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.5rem;
 	padding: 0 1.5rem;
 	height: 2.75rem;
 	min-height: 44px;
@@ -423,4 +420,5 @@
 		border-radius: 9999px;
 		margin: 0.5rem auto 0.25rem;
 	}
+}
 }

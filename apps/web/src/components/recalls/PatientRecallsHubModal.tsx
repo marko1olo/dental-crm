@@ -130,17 +130,17 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 		);
 	}
 
+	const subtitleText =
+		hub.candidates.length > 0
+			? countLabel(hub.candidates.length, "пациент в очереди", "пациента в очереди", "пациентов в очереди")
+			: undefined;
+
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={handleClose}
 			title="Профосмотры и гигиена"
-			subtitle={
-				hub.candidates.length > 0
-					? countLabel(hub.candidates.length, "пациент в очереди", "пациента в очереди", "пациентов в очереди")
-					: undefined
-			}
-			hideSubtitleOnMobile
+			subtitle={subtitleText}
 			titleId="recalls-hub-title"
 			size="studio"
 			fillBody

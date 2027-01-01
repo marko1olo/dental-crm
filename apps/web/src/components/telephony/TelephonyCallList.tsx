@@ -41,7 +41,8 @@ export interface TelephonyCallListProps {
 	activeFilter: TelephonyFilterType;
 	onFilterChange: (filter: TelephonyFilterType) => void;
 	activeMobileTab: "journal" | "dialer";
-	onOpenDialer?: (() => void) | undefined;
+	isAtsConnected?: boolean | undefined;
+	onOpenAtsSettings?: (() => void) | undefined;
 }
 
 export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
@@ -53,7 +54,8 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 	activeFilter,
 	onFilterChange,
 	activeMobileTab,
-	onOpenDialer,
+	isAtsConnected = true,
+	onOpenAtsSettings,
 }) => {
 	return (
 		<div
@@ -76,7 +78,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 				<div
 					role="tablist"
 					aria-label="Фильтр звонков"
-					className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] grid grid-cols-3 gap-1"
+					className="p-1 bg-[var(--paper-soft)] rounded-xl flex items-center gap-1 overflow-x-auto no-scrollbar"
 				>
 					{TELEPHONY_FILTER_TABS.map((tab) => {
 						const isActive = activeFilter === tab.id;
@@ -89,7 +91,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 								aria-selected={isActive}
 								type="button"
 								onClick={() => onFilterChange(tab.id)}
-								className={`w-full min-w-0 justify-center px-2 py-1 md:h-7 md:min-h-[28px] max-md:min-h-[44px] max-md:h-11 text-xs font-medium rounded-lg whitespace-nowrap ${
+								className={`flex-1 min-w-max justify-center px-2.5 max-md:px-3 py-1 md:h-7 md:min-h-[28px] max-md:min-h-[44px] max-md:h-11 text-xs font-medium rounded-lg whitespace-nowrap ${
 									isActive
 										? "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] font-semibold shadow-xs"
 										: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -109,17 +111,20 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 						<PhoneIncoming className="w-8 h-8 text-[var(--ink-muted)]/60" />
 						<div className="text-sm font-semibold text-[var(--ink)]">Пока нет звонков</div>
 						<p className="text-xs max-w-xs">
-							Входящие и исходящие звонки появятся здесь автоматически.
+							{isAtsConnected
+								? "Входящие и исходящие звонки появятся здесь автоматически."
+								: "Подключите АТС в настройках, чтобы видеть звонки и звонить из карты."}
 						</p>
-						{onOpenDialer && (
+						{!isAtsConnected && onOpenAtsSettings && (
 							<DenteButton
 								type="button"
 								variant="secondary"
 								size="sm"
-								onClick={onOpenDialer}
-								className="sm:hidden mt-1 min-h-[44px] px-4 rounded-xl text-xs font-semibold"
+								onClick={onOpenAtsSettings}
+								data-testid="telephony-empty-connect-ats-btn"
+								className="mt-1 min-h-[44px] md:min-h-[36px] px-4 rounded-xl md:rounded-lg text-xs font-semibold"
 							>
-								Открыть набор
+								Подключить АТС
 							</DenteButton>
 						)}
 					</div>

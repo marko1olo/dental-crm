@@ -33,12 +33,24 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 
 			assert.ok(offlineHtml.includes("dnt-telephony-mobile-drag-handle"));
 			assert.ok(offlineHtml.includes("Телефония и журнал звонков"));
-			assert.ok(offlineHtml.includes("Линия 2: нет связи с АТС"));
+			assert.ok(offlineHtml.includes("Линия 2: АТС не подключена"));
 			assert.ok(offlineHtml.includes("Офлайн"));
 			assert.equal(offlineHtml.includes("SIP АТС подключена"), false);
 			assert.ok(offlineHtml.includes('data-testid="telephony-studio-close-btn"'));
 
 			const onlineHtml = renderToString(
+				<TelephonyStudioHeader
+					activeLineId="2"
+					isAtsConnected={true}
+					activeMobileTab="journal"
+					onTabChange={() => {}}
+					onClose={() => {}}
+				/>,
+			);
+			assert.ok(onlineHtml.includes("Линия 2: АТС подключена"));
+			assert.ok(onlineHtml.includes("Онлайн"));
+
+			const wsOnlyHtml = renderToString(
 				<TelephonyStudioHeader
 					activeLineId="2"
 					isWsConnected={true}
@@ -47,8 +59,8 @@ describe("Telephony Studio Decomposed Architecture (Wave 26)", () => {
 					onClose={() => {}}
 				/>,
 			);
-			assert.ok(onlineHtml.includes("Линия 2: онлайн (АТС подключена)"));
-			assert.ok(onlineHtml.includes("Онлайн"));
+			assert.ok(wsOnlyHtml.includes("Линия 2: АТС не подключена"));
+			assert.equal(wsOnlyHtml.includes("Онлайн"), false);
 		});
 	});
 

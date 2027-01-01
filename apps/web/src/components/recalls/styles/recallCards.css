@@ -59,7 +59,7 @@
 	font-size: 0.875rem;
 	line-height: 1.4;
 }
-.recall-patient-card__procedure { font-weight: 600; color: var(--primary-text); }
+.recall-patient-card__procedure { font-weight: 600; color: var(--primary-text, #0f766e); }
 .recall-patient-card__divider { color: var(--muted); font-size: 0.75rem; }
 .recall-patient-card__last-visit { color: var(--rm-text-main); font-size: 0.8125rem; }
 .recall-patient-card__no-phone { color: var(--muted); font-style: italic; }
@@ -76,7 +76,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	color: var(--primary-text);
+	color: var(--primary-text, #0f766e);
 	text-decoration: none;
 	font-weight: 600;
 	min-height: 36px;

@@ -49,6 +49,8 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 	});
 
 	const recommendedProcedure = getRecommendedProcedureTitle(candidate.cycleType);
+	const cycleShortTitle = cycleDef?.shortTitle || candidate.cycleType;
+	const showCycleTag = candidate.cycleType !== "standard_prophylaxis";
 	const telHref = sanitizeTelHref(candidate.phone);
 
 	return (
@@ -100,9 +102,11 @@ export const RecallPatientRowCard: React.FC<RecallPatientRowCardProps> = ({
 					) : (
 						<span className="recall-patient-card__no-phone">телефон не указан</span>
 					)}
-					<span className="recall-cycle-tag">
-						{cycleDef?.shortTitle || candidate.cycleType}
-					</span>
+					{showCycleTag && (
+						<span className="recall-cycle-tag">
+							{cycleShortTitle}
+						</span>
+					)}
 				</div>
 			</div>
 

@@ -1,6 +1,7 @@
 import type React from "react";
-import { PhoneCall, ShieldCheck, Users, X } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
 
 export type RecallHubActiveTab = "task_calls" | "registry";
 
@@ -13,35 +14,28 @@ export const RecallHubTabSwitcher: React.FC<RecallHubTabSwitcherProps> = ({
 	activeTab,
 	onTabChange,
 }) => (
-	<div className="recall-view-mode-tabs dente-segmented-bar" role="tablist">
-		<DenteButton
-			variant="ghost"
-			size="sm"
-			role="tab"
-			data-testid="tab-task-calls"
-			aria-selected={activeTab === "task_calls"}
-			leftIcon={<PhoneCall size={16} />}
-			className={`recall-tab-btn ${activeTab === "task_calls" ? "active" : ""}`}
-			onClick={() => onTabChange("task_calls")}
-			title="Очередь сервисных звонков администратора"
-		>
-			Очередь звонков
-		</DenteButton>
-
-		<DenteButton
-			variant="ghost"
-			size="sm"
-			role="tab"
-			data-testid="tab-registry"
-			aria-selected={activeTab === "registry"}
-			leftIcon={<Users size={16} />}
-			className={`recall-tab-btn ${activeTab === "registry" ? "active" : ""}`}
-			onClick={() => onTabChange("registry")}
-			title="Список плановых профилактических осмотров"
-		>
-			Список обзвона
-		</DenteButton>
-	</div>
+	<DenteSegmented
+		ariaLabel="Разделы профосмотров"
+		size="sm"
+		fullWidth
+		mobileLayout="grid2"
+		value={activeTab}
+		onChange={onTabChange}
+		options={[
+			{
+				value: "task_calls",
+				label: "Обзвон",
+				title: "Задачи сервисных звонков администратора",
+				testId: "tab-task-calls",
+			},
+			{
+				value: "registry",
+				label: "Плановые осмотры",
+				title: "Реестр плановых профилактических осмотров",
+				testId: "tab-registry",
+			},
+		]}
+	/>
 );
 
 export interface RecallHubHeaderProps {

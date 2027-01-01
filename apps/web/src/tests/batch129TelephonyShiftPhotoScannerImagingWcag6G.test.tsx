@@ -378,7 +378,7 @@ describe("Batch129 WCAG 11 Themes + OLED + A4 Print + Honesty", () => {
 				onClose: () => {},
 			}),
 		);
-		assert.ok(offlineHeader.includes("нет связи с АТС"));
+		assert.ok(offlineHeader.includes("АТС не подключена"));
 		assert.ok(offlineHeader.includes("Офлайн"));
 		assert.equal(offlineHeader.includes("SIP АТС подключена"), false);
 		assert.ok(offlineHeader.includes("bg-[var(--teal-soft)] text-[var(--primary-text)]"));
@@ -386,7 +386,7 @@ describe("Batch129 WCAG 11 Themes + OLED + A4 Print + Honesty", () => {
 		const onlineHeader = renderToStaticMarkup(
 			React.createElement(TelephonyStudioHeader, {
 				activeLineId: "1",
-				isWsConnected: true,
+				isAtsConnected: true,
 				activeMobileTab: "journal",
 				onTabChange: () => {},
 				onClose: () => {},

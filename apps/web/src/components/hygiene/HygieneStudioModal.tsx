@@ -21,6 +21,7 @@ import {
 import { showToast } from "../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { useAppStore } from "../../store/appStore";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { HygieneStudioOhisSection } from "./HygieneStudioOhisSection";
 import { HygieneStudioProtocolSection } from "./HygieneStudioProtocolSection";
@@ -55,6 +56,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	previousOhiS,
 }) => {
 	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
+	const serviceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
 	const [dynamicPreviousOhiS, setDynamicPreviousOhiS] = useState<{ ohi_s: number; date?: string } | number | null>(null);
 
 	useEffect(() => {
@@ -98,7 +100,6 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const [selectedProtocol, setSelectedProtocol] = useState<CleaningProtocol | null>(null);
 	const [selectedCarePlan, setSelectedCarePlan] = useState<HomeCarePlan>(HOME_CARE_PLANS[0]);
 	const [activeSection, setActiveSection] = useState<"protocol" | "homecare">("protocol");
-	const [mobilePane, setMobilePane] = useState<"ohis" | "protocol" | "homecare">("ohis");
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const commitIdempotencyKeyRef = useRef<string | null>(null);
 	const warehouseIdempotencyKeyRef = useRef<string | null>(null);
@@ -110,7 +111,6 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 		setSelectedProtocol(null);
 		setSelectedCarePlan(HOME_CARE_PLANS[0]);
 		setActiveSection("protocol");
-		setMobilePane("ohis");
 		setDynamicPreviousOhiS(null);
 		commitIdempotencyKeyRef.current = null;
 		warehouseIdempotencyKeyRef.current = null;
@@ -317,79 +317,39 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				</div>
 			)}
 
-			<div className="space-y-2.5 pb-4">
-				{/* Sub-navigation tabs */}
-				<div
-					role="radiogroup"
-					aria-label="Разделы гигиены"
-					className="sm:hidden p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] grid grid-cols-3 gap-1"
-				>
-					{(
-						[
-							{ value: "ohis", label: "Индекс OHI-S" },
-							{ value: "protocol", label: "Протокол" },
-							{ value: "homecare", label: "Памятка" },
-						] as const
-					).map((item) => {
-						const isActive = mobilePane === item.value;
-						return (
-							<DenteButton
-								key={item.value}
-								type="button"
-								role="radio"
-								aria-checked={isActive}
-								variant={isActive ? "secondary" : "ghost"}
-								size="sm"
-								onClick={() => {
-									setMobilePane(item.value);
-									if (item.value === "protocol" || item.value === "homecare") {
-										setActiveSection(item.value);
-									}
-								}}
-								className={`w-full justify-center max-md:px-1.5 max-md:text-xs ${
-									isActive ? "font-semibold text-[var(--ink)] shadow-xs" : ""
-								}`}
-							>
-								{item.label}
-							</DenteButton>
-						);
-					})}
-				</div>
-				<div className="hidden sm:block">
-					<DenteSegmented
-						options={[
-							{ value: "protocol", label: "Процедуры у кресла" },
-							{ value: "homecare", label: "Памятка ухода" },
-						]}
-						value={activeSection}
-						onChange={setActiveSection}
-						size="sm"
-						ariaLabel="Разделы студии гигиены"
-					/>
-				</div>
-
-				<div className={mobilePane === "ohis" ? "block" : "hidden sm:block"}>
-					<HygieneStudioOhisSection
-						ohisTeeth={ohisTeeth}
-						setOhisTeeth={setOhisTeeth}
-						selectedOhiS={selectedOhiS}
-					/>
-				</div>
+			<div className="space-y-3 pb-2">
+				{/* Unified tabs across desktop & mobile (clean DenteSegmented, zero active colored border) */}
+				<DenteSegmented
+					options={[
+						{ value: "protocol", label: "Процедуры у кресла" },
+						{ value: "homecare", label: "Памятка ухода" },
+					]}
+					value={activeSection}
+					onChange={setActiveSection}
+					size="sm"
+					fullWidth
+					mobileLayout="grid2"
+					ariaLabel="Разделы студии гигиены"
+				/>
 
 				{activeSection === "protocol" ? (
-					<div className={mobilePane === "protocol" ? "block" : "hidden sm:block"}>
+					<>
+						<HygieneStudioOhisSection
+							ohisTeeth={ohisTeeth}
+							setOhisTeeth={setOhisTeeth}
+							selectedOhiS={selectedOhiS}
+						/>
 						<HygieneStudioProtocolSection
 							selectedProtocol={selectedProtocol}
 							setSelectedProtocol={setSelectedProtocol}
+							serviceCatalog={serviceCatalog}
 						/>
-					</div>
+					</>
 				) : (
-					<div className={mobilePane === "homecare" ? "block" : "hidden sm:block"}>
-						<HygieneStudioHomeCareSection
-							selectedCarePlan={selectedCarePlan}
-							setSelectedCarePlan={setSelectedCarePlan}
-						/>
-					</div>
+					<HygieneStudioHomeCareSection
+						selectedCarePlan={selectedCarePlan}
+						setSelectedCarePlan={setSelectedCarePlan}
+					/>
 				)}
 			</div>
 		</ResponsiveModalSurface>

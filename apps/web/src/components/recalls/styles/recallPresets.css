@@ -7,8 +7,8 @@
 	align-items: center;
 	gap: 8px;
 	padding: 6px 16px;
-	background: var(--rm-surface);
-	border-bottom: 1px solid var(--rm-border);
+	background: transparent;
+	border: none;
 	overflow-x: auto;
 	scrollbar-width: none;
 	-webkit-overflow-scrolling: touch;
@@ -52,13 +52,15 @@
 
 @media (max-width: 768px) {
 	.recall-solo-presets {
-		padding: 6px 12px 6px 12px;
-		padding-inline-end: 16px;
+		padding: 6px 12px;
+		padding-inline-end: 36px;
 		gap: 6px;
 		overflow-x: auto;
 		flex-wrap: nowrap;
 		justify-content: flex-start;
 		scroll-snap-type: x proximity;
+		-webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
+		mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
 	}
 	.recall-preset-btn {
 		min-height: 44px;

@@ -23,7 +23,7 @@
 	justify-content: center;
 	padding: 0;
 	margin: 0;
-	background-color: rgba(0, 0, 0, 0.65);
+	background-color: rgba(0, 0, 0, 0.8);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	animation: orthoFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -70,7 +70,11 @@
 }
 
 .ortho-drag-handle-wrapper {
-	display: none;
+	display: flex;
+	justify-content: center;
+	padding-top: 0.75rem;
+	padding-bottom: 0.25rem;
+	flex-shrink: 0;
 }
 @media (min-width: 640px) {
 	.ortho-drag-handle-wrapper {
@@ -80,9 +84,9 @@
 
 .ortho-drag-handle {
 	width: 36px;
-	height: 5px;
+	height: 6px;
 	border-radius: 9999px;
-	background-color: var(--line);
+	background-color: var(--line-strong, var(--line));
 }
 
 .ortho-header {
@@ -310,7 +314,7 @@
 .ortho-jaw-tab-active {
 	background-color: var(--paper-strong);
 	color: var(--ink);
-	border-color: var(--primary);
+	border-color: transparent;
 }
 
 .ortho-picker-btn {

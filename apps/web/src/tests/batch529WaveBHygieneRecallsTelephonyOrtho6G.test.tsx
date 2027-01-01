@@ -47,7 +47,7 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.equal(modalHtml.includes("Зафиксировать"), false, "Must replace bureaucratic 'Зафиксировать' with 'Сохранить протокол'");
 		assert.equal(modalHtml.includes("Пакетное списание"), false, "Must replace bureaucratic 'Пакетное списание'");
 		assert.ok(modalHtml.includes("Сохранить протокол"));
-		assert.ok(modalHtml.includes("Распечатать памятку"));
+		assert.ok(modalHtml.includes("Печать памятки"));
 		assert.ok(modalHtml.includes("Копировать текст"));
 		const footerHtml = renderToStaticMarkup(
 			<HygieneStudioFooter
@@ -59,14 +59,14 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 			/>,
 		);
 		const footerButtons = findButtonTags(footerHtml);
-		assert.equal(footerButtons.length, 4, "Footer renders 2 shared secondary + desktop-only Cancel + 1 primary CTA");
-		assert.equal((footerHtml.match(/>Отмена</g) ?? []).length, 1, "Cancel must NOT be duplicated for mobile");
+		assert.equal(footerButtons.length, 4, "Footer renders 2 shared secondary + shared Cancel + 1 primary CTA");
+		assert.equal((footerHtml.match(/>Отмена</g) ?? []).length, 1, "Cancel must NOT be duplicated");
 		const cancelIdx = footerHtml.indexOf(">Отмена<");
-		const cancelWrapperIdx = footerHtml.lastIndexOf("<div", cancelIdx);
-		assert.ok(cancelWrapperIdx >= 0, "Cancel button must live inside responsive wrapper");
-		assert.ok(
-			footerHtml.slice(cancelWrapperIdx, cancelIdx).includes("hidden sm:inline-flex"),
-			"Cancel button must stay hidden on mobile because top [X] closes the sheet",
+		assert.ok(cancelIdx >= 0, "Cancel button must render on both desktop and mobile");
+		assert.equal(
+			footerHtml.slice(Math.max(0, cancelIdx - 240), cancelIdx).includes("hidden sm:inline-flex"),
+			false,
+			"Cancel button must remain visible on mobile alongside primary CTA",
 		);
 		const invoiceEvents: unknown[] = [];
 		const unsubInv = onClinicEvent("billing:add-services-to-invoice", (detail) => invoiceEvents.push(detail));
@@ -92,7 +92,10 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.equal(modalHtml.includes("100% автономия"), false, "Must purge internal dev jargon '100% автономия'");
 		assert.equal(modalHtml.includes("A16.07.051"), false, "Must not show copy-pasted service code A16.07.051 on protocol cards");
 		assert.equal(modalHtml.includes("Удовл."), false, "Must not truncate 'Удовлетворительно'");
-		assert.ok(modalHtml.includes("Хорошая") && modalHtml.includes("Средняя") && modalHtml.includes("Плохая"), "Must show concise single-line OHI-S levels");
+		assert.ok(
+			modalHtml.includes("Лёгкий налёт") && modalHtml.includes("Средний") && modalHtml.includes("Выраженный"),
+			"Must show non-duplicate single-line OHI-S levels without duplicating Хорошая/Норма",
+		);
 		assert.equal(modalHtml.includes("Удовлетворительно (1,8)"), false, "Must not show hardcoded point estimate (1,8) on preset chip");
 		assert.equal(modalHtml.includes("✓ Зафиксировать"), false, "Primary CTA must not duplicate check glyph as text");
 
@@ -187,8 +190,11 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.ok(recallHtml.includes("Фильтры"), "Mobile button must be labeled 'Фильтры'");
 		assert.ok(recallHtml.includes("Срок подошёл"), "Badge must spell 'Срок подошёл' with ё");
 		assert.ok(recallHtml.includes("Профосмотры и гигиена"));
-		assert.ok(recallHtml.includes("Очередь звонков"));
-		assert.ok(recallHtml.includes("Список обзвона"));
+		assert.ok(recallHtml.includes("Обзвон"));
+		assert.ok(recallHtml.includes("Плановые осмотры"));
+		assert.ok(recallHtml.includes('data-testid="recalls-mobile-view-toggle"'));
+		assert.equal(recallHtml.includes("Очередь звонков"), false);
+		assert.equal(recallHtml.includes("Список обзвона"), false);
 		assert.equal(recallHtml.includes("recall-tab-label-short"), false, "Must unify desktop and mobile tab labels");
 		assert.equal(recallHtml.includes("recall-preset-label-short"), false, "Must not render duplicate responsive preset spans");
 		assert.equal(recallHtml.includes("recall-patient-card__divider"), false, "Must not render dangling bullet divider spans");
@@ -207,21 +213,21 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 			<TelephonyStudioModal isOpen={true} onClose={() => {}} />,
 		);
 
-		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-call-btn"'), "Dialpad must expose real call button");
-		assert.ok(emptyHtml.includes('data-testid="telephony-mobile-primary-call-btn"'), "Mobile must render solid Primary CTA Позвонить");
-		assert.ok(emptyHtml.includes("Позвонить"), "Call button must read Позвонить");
+		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-connect-ats-btn"'), "Disconnected ATS must guide user to settings");
+		assert.ok(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'), "Disconnected mobile journal must show Connect ATS CTA");
+		assert.ok(emptyHtml.includes('data-testid="telephony-empty-connect-ats-btn"'), "Empty disconnected journal must expose Connect ATS button");
+		assert.equal(emptyHtml.includes("автоматически"), false, "Must NOT promise calls appear automatically when ATS is disconnected");
+		assert.ok(emptyHtml.includes("Подключить АТС"));
 		assert.ok(emptyHtml.includes("АТС не подключена"), "Must NOT lie about ATS connected when only local WS exists");
 		assert.equal(emptyHtml.includes("онлайн — АТС подключена"), false);
 		assert.equal(emptyHtml.includes("Сохранить заметку звонка"), false, "Must NOT display hanging note save CTA when journal is empty");
 		assert.equal(emptyHtml.includes("Выберите звонок из списка для просмотра деталей"), false, "Must NOT contradict empty journal with select-call box");
 		assert.ok(emptyHtml.includes("Пока нет звонков"), "Empty journal must read 'Пока нет звонков'");
-		assert.equal(emptyHtml.includes("Например: +7 999 123-45-67"), false, "Must not use truncated +7 placeholder");
-		assert.ok(emptyHtml.includes("Номер телефона"), "Dialpad input must use clean neutral placeholder");
+		assert.equal(emptyHtml.includes('placeholder="Номер телефона"'), false, "Dialpad placeholder must show sample phone format instead of repeating label");
 		assert.ok(emptyHtml.includes(">Телефон<"), "Dialpad input must have explicit label");
 		assert.ok(emptyHtml.includes("Поиск по номеру или имени"), "Search placeholder must avoid ФИО and ellipsis");
 		assert.equal(emptyHtml.includes("Поиск по номеру или ФИО..."), false);
 		assert.ok(emptyHtml.includes('role="tablist"'), "Journal filters must render as segmented tablist");
-		assert.ok(emptyHtml.includes("grid-cols-3"), "Journal filter tabs must use even 3-column grid so 'С записью' has proper right inset");
 	});
 
 	it("4. OrthodonticsStudioModal: 'Динамика', mobile status parity 'Нет расчёта ТРГ', gender-agreed appliance name, clean arch labels without (ВЧ)/(НЧ), no duplicate footer status", () => {
@@ -234,7 +240,8 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.equal(orthoHtml.includes("Таймлапс"), false, "Must remove anglicism 'Таймлапс' from studio modal");
 		assert.ok(orthoHtml.includes("Нет расчёта ТРГ"), "Must show clinical TRG status on both desktop and mobile");
 		assert.equal(orthoHtml.includes("ТРГ не заполнена"), false);
-		assert.ok(orthoHtml.includes("Перенести на нижнюю челюсть"), "Copy upper archwire button must use full Russian phrasing");
+		assert.ok(orthoHtml.includes("На нижнюю"), "Copy upper archwire button must use compact Russian phrasing");
+		assert.equal(orthoHtml.includes("Перенести на нижнюю челюсть"), false);
 		assert.equal(orthoHtml.includes("Скопировать на НЧ"), false);
 		assert.equal(orthoHtml.includes("0.014 круг"), false);
 		assert.ok(orthoHtml.includes("0.014&quot; (круглая)") || orthoHtml.includes('0.014" (круглая)'));

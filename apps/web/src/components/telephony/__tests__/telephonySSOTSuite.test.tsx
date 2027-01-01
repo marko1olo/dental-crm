@@ -25,6 +25,7 @@ import {
 	TELEPHONY_CATALOG_DATA,
 } from "../telephonyCatalogData";
 import { CallAudioEmptyState } from "../audioPlayer/CallAudioEmptyState";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 import { TelephonyStudioModal } from "../TelephonyStudioModal";
 
 describe("Telephony SSOT & Studio Inquisitor Suite", () => {
@@ -112,9 +113,15 @@ describe("Telephony SSOT & Studio Inquisitor Suite", () => {
 	});
 
 	it("9. TelephonyStudioModal renders with exactly 1 Primary CTA button and no disabled locks (Mandates 8am, 8e)", () => {
-		const html = renderToStaticMarkup(
-			<TelephonyStudioModal isOpen={true} onClose={() => {}} />,
-		);
+		setRuntimeDemoMode(true);
+		let html = "";
+		try {
+			html = renderToStaticMarkup(
+				<TelephonyStudioModal isOpen={true} onClose={() => {}} />,
+			);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 
 		assert.ok(html.includes("data-testid=\"telephony-studio-modal-root\""));
 		assert.ok(html.includes("data-testid=\"telephony-primary-cta-btn\""));

@@ -84,9 +84,14 @@ export function formatOrthodonticPatientMemo(params: OrthodonticPatientMemoParam
 	let elasticsBlock = "";
 	if (params.elasticScheme && params.elasticScheme !== "none") {
 		const schemeLabel = params.elasticScheme;
-		const sizeLabel = params.elasticSize || '3/16" Medium';
+		const sizeLabel = params.elasticSize?.trim();
 		const wearMode = params.elasticWear || "22 часа/сутки";
-		elasticsBlock = `Схема межчелюстных эластиков (тяг):\n- Направление: ${schemeLabel}\n- Размер/сила: ${sizeLabel}\n- Режим ношения: ${wearMode} (смена на свежие 2 раза в день)\n`;
+		elasticsBlock = [
+			"Схема межчелюстных эластиков (тяг):",
+			`- Направление: ${schemeLabel}`,
+			...(sizeLabel ? [`- Размер/сила: ${sizeLabel}`] : []),
+			`- Режим ношения: ${wearMode} (смена на свежие 2 раза в день)`,
+		].join("\n") + "\n";
 	}
 
 	const memoRules = isPlate

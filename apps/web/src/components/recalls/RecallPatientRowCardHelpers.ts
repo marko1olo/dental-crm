@@ -18,7 +18,7 @@ export function getRecommendedProcedureTitle(cycleType: string): string {
 		case "endodontic_check":
 			return "Рентген-контроль эндодонтии";
 		default:
-			return "Профгигиена и осмотр";
+			return "Плановая гигиена и осмотр (6 мес.)";
 	}
 }
 
