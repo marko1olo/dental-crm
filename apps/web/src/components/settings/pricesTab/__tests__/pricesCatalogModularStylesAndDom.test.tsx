@@ -211,7 +211,8 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 		const expectedLabel = countLabel(BASELINE_PRICELIST_SERVICES.length, "услуга", "услуги", "услуг");
 		assert.ok(html.includes("Прейскурант пока пуст"));
 		assert.ok(html.includes("pricelist-seed-standard-catalog-btn"));
-		assert.ok(html.includes(`Заполнить базовый прейскурант (${expectedLabel})`));
+		assert.ok(html.includes(`Загрузить базовый прайс (${BASELINE_PRICELIST_SERVICES.length})`));
+		assert.ok(html.includes("Загрузите готовый список из 34 услуг"));
 	});
 
 	it("renders grouped services with tabular prices and action buttons", () => {

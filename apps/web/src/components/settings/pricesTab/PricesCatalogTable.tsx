@@ -7,10 +7,10 @@ import { SettingsPricesCategoryGroup } from "../SettingsPricesCategoryGroup";
 import type { PricesCatalogTableProps } from "./types";
 
 const BASELINE_SERVICE_COUNT = BASELINE_PRICELIST_SERVICES.length;
-const BASELINE_SERVICE_COUNT_LABEL = countLabel(
+const BASELINE_SERVICE_COUNT_GENITIVE_LABEL = countLabel(
 	BASELINE_SERVICE_COUNT,
-	"услуга",
 	"услуги",
+	"услуг",
 	"услуг",
 );
 const BASELINE_SERVICE_TITLE_LABEL = `${BASELINE_SERVICE_COUNT} ${pluralizeRu(
@@ -77,29 +77,30 @@ export function PricesCatalogTable({
 						</DenteButton>
 					</div>
 				) : (
-					<div className="empty-catalog-state p-6 max-w-lg mx-auto my-6 bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-sm text-center flex flex-col items-center gap-3">
+					<div className="empty-catalog-state w-full max-w-full sm:max-w-lg min-w-0 box-border p-4 sm:p-6 mx-auto my-4 sm:my-6 bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-sm text-center flex flex-col items-center gap-3">
 						<div className="w-12 h-12 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 							<Sparkles size={24} />
 						</div>
-						<div className="flex flex-col gap-1">
-							<h4 className="text-base font-bold text-[var(--ink)] m-0">
+						<div className="flex flex-col gap-1 w-full min-w-0">
+							<h4 className="text-base font-bold text-[var(--ink)] m-0 break-words">
 								Прейскурант пока пуст
 							</h4>
-							<p className="text-xs text-[var(--muted)] leading-relaxed max-w-sm m-0">
-								{`Загрузите базовый набор (${BASELINE_SERVICE_COUNT_LABEL}) с рекомендованными ценами, добавьте позиции вручную или импортируйте файл.`}
+							<p className="text-xs text-[var(--muted)] leading-relaxed w-full max-w-sm mx-auto m-0 break-words">
+								{`Загрузите готовый список из ${BASELINE_SERVICE_COUNT_GENITIVE_LABEL} с ценами, добавьте позиции вручную или импортируйте файл.`}
 							</p>
 						</div>
-						<div className="flex flex-col sm:flex-row items-center gap-2 mt-2 w-full justify-center">
+						<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-2 w-full min-w-0 justify-center">
 							<DenteButton
 								type="button"
 								variant="primary"
+								multiline={true}
 								data-testid="pricelist-seed-standard-catalog-btn"
 								data-testid-alias="pricelist-seed-baseline-804n-btn"
 								title={`Заполнить рекомендованный прейскурант (${BASELINE_SERVICE_TITLE_LABEL})`}
 								onClick={() => {
 									if (!isSeedingBaseline) onSeedBaseline?.();
 								}}
-								className={`w-full sm:w-auto ${
+								className={`w-full sm:w-auto max-w-full min-w-0 max-md:min-h-[44px] [&>span:last-child]:text-center ${
 									isSeedingBaseline ? "pointer-events-none opacity-70" : ""
 								}`}
 								leftIcon={isSeedingBaseline ? <Loader2 size={15} className="shrink-0 animate-spin" /> : <Sparkles size={15} className="shrink-0" />}
@@ -107,17 +108,19 @@ export function PricesCatalogTable({
 								<span>
 									{isSeedingBaseline
 										? "Наполняем прейскурант"
-										: `Заполнить базовый прейскурант (${BASELINE_SERVICE_COUNT_LABEL})`}
+										: `Загрузить базовый прайс (${BASELINE_SERVICE_COUNT})`}
 								</span>
 							</DenteButton>
 						</div>
-						<div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+						<div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-2 mt-1 w-full sm:w-auto min-w-0">
 							<DenteButton
 								type="button"
 								variant="secondary"
 								size="sm"
+								multiline={true}
 								onClick={onAddNewService}
 								data-testid="btn-add-service-catalog"
+								className="w-full sm:w-auto max-w-full min-w-0 max-md:min-h-[44px] [&>span:last-child]:text-center"
 								leftIcon={<Plus size={14} className="text-[var(--primary-text)] shrink-0" />}
 							>
 								Добавить услугу
@@ -126,8 +129,10 @@ export function PricesCatalogTable({
 								type="button"
 								variant="secondary"
 								size="sm"
+								multiline={true}
 								onClick={onOpenScannerDropzone}
 								data-testid="btn-empty-pricelist-import"
+								className="w-full sm:w-auto max-w-full min-w-0 max-md:min-h-[44px] [&>span:last-child]:text-center"
 								leftIcon={<UploadCloud size={14} className="text-[var(--primary-text)] shrink-0" />}
 							>
 								Импортировать файл
@@ -138,9 +143,10 @@ export function PricesCatalogTable({
 								type="button"
 								variant="ghost"
 								size="sm"
+								multiline={true}
 								onClick={onOpenAiImportTab}
 								data-testid="btn-empty-pricelist-ai-import"
-								className="text-[var(--primary-text)]"
+								className="w-full sm:w-auto max-w-full min-w-0 max-md:min-h-[44px] text-[var(--primary-text)] [&>span:last-child]:text-center"
 							>
 								Загрузить из текста или фото
 							</DenteButton>

@@ -12,7 +12,7 @@ export const DoctorSnilsValidationCard: React.FC<DoctorSnilsValidationWidgetProp
 		useDoctorSnilsValidation(initialSnils, onValidSnils);
 
 	return (
-		<div className="rounded-xl border border-[var(--line)] p-3 bg-[var(--paper-soft)] space-y-2">
+		<div className="rounded-xl p-2.5 bg-[var(--paper-soft)] space-y-2 min-w-0">
 			<DoctorSnilsInputForm
 				snils={snils}
 				setSnils={setSnils}

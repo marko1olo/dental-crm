@@ -101,7 +101,7 @@ test("карточка сотрудника честно выводит теле
 	);
 	assert.ok(withPhone.includes("+7 (999) 123-45-67"), "Карточка обязана выводить сам номер телефона");
 	assert.ok(withPhone.includes('href="tel:'), "Валидный номер должен становиться безопасной ссылкой tel:");
-	assert.equal(withPhone.includes("телефон не указан"), false);
+	assert.equal(withPhone.includes("Телефон не указан"), false);
 
 	const withUnsafePhone = renderToStaticMarkup(
 		React.createElement(StaffMemberCard, {
@@ -132,7 +132,7 @@ test("карточка сотрудника честно выводит теле
 			loading: false,
 		}),
 	);
-	assert.ok(withoutPhone.includes("телефон не указан"));
+	assert.ok(withoutPhone.includes("Телефон не указан"));
 	assert.equal(withoutPhone.includes('href="tel:'), false);
 });
 

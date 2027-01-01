@@ -120,7 +120,8 @@ describe("ROT-034 Wave 2B — Settings, Documents, Pricelist, Schedule & Imaging
 
 	it("renders StaffAddForm duplicate check control and StaffMemberCard", () => {
 		const addHtml = renderToStaticMarkup(React.createElement(StaffAddForm, {}));
-		assert.ok(addHtml.includes("Проверить на совпадения"));
+		assert.ok(addHtml.includes("Найти дубликаты"));
+		assert.equal(addHtml.includes("Проверить на совпадения"), false);
 		assert.ok(addHtml.includes("Создать сотрудника"));
 
 		const cardHtml = renderToStaticMarkup(

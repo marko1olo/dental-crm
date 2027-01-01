@@ -41,7 +41,7 @@ const SCALE_CARDS: ReadonlyArray<{
 	{
 		id: "solo_doctor",
 		title: CLINIC_PROFILE_ARCHETYPES.solo_doctor.title,
-		badge: "1–2 кресла",
+		badge: "1–3 кресла",
 		description: CLINIC_PROFILE_ARCHETYPES.solo_doctor.modeDescription,
 		icon: "solo",
 	},

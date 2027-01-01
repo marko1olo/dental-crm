@@ -1,4 +1,4 @@
-import { KeyRound, MoreVertical, Phone, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { KeyRound, MoreVertical, Phone, ShieldCheck, Trash2, User } from "lucide-react";
 import type React from "react";
 import { useMemo } from "react";
 import type { StaffListMember } from "../SettingsStaffTab";
@@ -54,7 +54,7 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 				size="sm"
 				className="flex-1"
 				onClick={() => onOpenProfile(member)}
-				leftIcon={<UserPlus size={14} />}
+				leftIcon={<User size={14} />}
 			>
 				<span>Карточка</span>
 			</DenteButton>

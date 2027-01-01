@@ -192,7 +192,7 @@ export function DenteSegmented<T extends string>({
 							isActive
 								? pill && !isGridMobile
 									? "bg-transparent text-[var(--ink)] font-semibold"
-									: "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
+									: "bg-[var(--elev)] text-[var(--ink)] font-semibold shadow-xs"
 								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]",
 						]
 							.filter(Boolean)

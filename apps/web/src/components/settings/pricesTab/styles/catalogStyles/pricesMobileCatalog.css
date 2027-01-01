@@ -6,8 +6,11 @@
 @media (max-width: 640px) {
 	.pricelist-studio-container {
 		gap: 6px;
+		width: 100%;
+		min-width: 0;
 		max-width: 100%;
 		overflow-x: clip;
+		box-sizing: border-box;
 		padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 	}
 
@@ -17,8 +20,17 @@
 		box-shadow: none;
 		padding: 0;
 		gap: 6px;
+		width: 100%;
+		min-width: 0;
 		max-width: 100%;
 		overflow-x: clip;
+		box-sizing: border-box;
+	}
+
+	.catalog-groups {
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
 		box-sizing: border-box;
 	}
 
@@ -29,6 +41,20 @@
 
 	.pricelist-search-wrapper .dente-search-input {
 		width: 100% !important;
+		box-sizing: border-box;
+	}
+
+	.empty-catalog-state {
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+		padding: 16px;
+	}
+
+	.empty-catalog-state .dente-ui-btn {
+		max-width: 100%;
+		min-width: 0;
 		box-sizing: border-box;
 	}
 }

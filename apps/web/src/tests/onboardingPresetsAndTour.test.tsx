@@ -54,7 +54,7 @@ describe("Sovereign Scale Presets (Частный кабинет / Станда�
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		assert.ok(solo, "solo_doctor preset must exist");
 		assert.equal(solo.title, "Личная практика");
-		assert.ok(solo.chairsCountText.includes("1–2 кресла"));
+		assert.ok(solo.chairsCountText.includes("1–3 кресла"));
 		assert.ok(
 			solo.features.some((f) => f.includes("«Соматически здоров»")),
 			"Solo doctor must feature norm default",

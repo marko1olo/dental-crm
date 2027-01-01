@@ -428,7 +428,7 @@ describe("Batch 386 — Remaining 11 settings files semantic tokens, touch >=768
 		const addHtml = renderToStaticMarkup(React.createElement(StaffAddForm, {}));
 		assert.equal(RAW_TW_PALETTE_RE.test(addHtml), false);
 		assert.equal(MOBILE_SM_CLAMP_RE.test(addHtml), false);
-		assert.ok(addHtml.includes("w-full min-h-[44px] md:min-h-[36px]"));
+		assert.ok(addHtml.includes("w-full sm:w-auto min-h-[44px] md:min-h-[36px]"));
 		assertSvgsCarryCurrentShrink("StaffAddForm", addHtml);
 
 		const cardDefaultColor = renderToStaticMarkup(

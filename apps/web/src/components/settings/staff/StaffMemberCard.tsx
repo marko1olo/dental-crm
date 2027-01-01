@@ -75,7 +75,7 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 					) : member.phone ? (
 						<span className="block text-xs text-[var(--ink)]">{member.phone}</span>
 					) : (
-						<span className="block text-xs text-[var(--muted)]">телефон не указан</span>
+						<span className="block text-xs text-[var(--muted)]">Телефон не указан</span>
 					)}
 				</div>
 			</div>

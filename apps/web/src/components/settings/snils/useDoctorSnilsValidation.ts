@@ -53,7 +53,7 @@ export function useDoctorSnilsValidation(
 				setValidationResult({
 					ok: true,
 					...(formattedSnils ? { formatted: formattedSnils } : {}),
-					message: "СНИЛС подтверждён в реестре медицинских работников (ФРМР).",
+					message: "СНИЛС подтверждён в реестре медработников.",
 				});
 				if (onValidSnils && formattedSnils) {
 					onValidSnils(formattedSnils);

@@ -45,8 +45,8 @@ describe("Mandate 8n: Scale Sovereignty Presets Specification", () => {
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		assert.ok(solo);
 		assert.equal(solo.title, "Личная практика");
-		assert.ok(solo.subtitle.includes("1–2 кресла"));
-		assert.ok(solo.chairsCountText.includes("1–2 кресла"));
+		assert.ok(solo.subtitle.includes("1–3 кресла"));
+		assert.ok(solo.chairsCountText.includes("1–3 кресла"));
 		assert.equal(solo.recommendationText.toLowerCase().includes("субаренд"), false);
 		assert.ok(solo.features.some((f) => f.includes("зубная формула")));
 		assert.ok(solo.features.some((f) => f.includes("«Соматически здоров»")));

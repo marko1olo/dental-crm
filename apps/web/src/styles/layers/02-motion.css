@@ -67,8 +67,8 @@
 		top: 0;
 		left: 0;
 		border-radius: 0.5rem;
-		background: var(--surface-l1, var(--paper));
-		border: 1px solid var(--line);
+		background: var(--elev, var(--surface-l1, var(--paper)));
+		border: 0;
 		box-shadow: var(--shadow-1), var(--surface-specular, inset 0 1px 0 rgba(255, 255, 255, 0.05));
 		pointer-events: none;
 		z-index: 0;
@@ -80,8 +80,8 @@
 	}
 
 	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-pill {
-		background: color-mix(in srgb, var(--ink) 14%, var(--paper-strong, var(--paper)));
-		border-color: var(--line-strong);
+		background: var(--elev, color-mix(in srgb, var(--ink) 16%, var(--paper-strong, var(--paper))));
+		border: 0;
 		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 	}
 

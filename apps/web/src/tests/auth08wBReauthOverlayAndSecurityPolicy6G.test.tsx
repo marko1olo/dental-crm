@@ -216,10 +216,16 @@ describe("08W-B Frontend 6G — ReauthOverlay, MustChangePassword, SecurityPolic
 		);
 		assert.ok(cardHtml.includes("Безопасность входов и устройств"));
 		assert.ok(cardHtml.includes("Автоблокировка экрана"));
-		assert.ok(cardHtml.includes("Срок жизни входа"));
+		assert.ok(cardHtml.includes("Время до повторного входа"));
+		assert.equal(cardHtml.includes("Срок жизни входа"), false);
 		assert.ok(cardHtml.includes("Одновременно устройств"));
 		assert.ok(cardHtml.includes("Я сохранил(а) лист в надёжном месте"));
-		assert.ok(cardHtml.includes("Завершить все входы"));
+		assert.ok(cardHtml.includes("Выйти на остальных устройствах"));
+		assert.ok(cardHtml.includes("кассовые смены не закроются"));
+		assert.ok(cardHtml.includes("Завершить сеансы"));
+		assert.equal(cardHtml.includes("Закроет смены"), false);
+		assert.equal(cardHtml.includes("Завершить все входы"), false);
+		assert.ok(cardHtml.includes("При превышении лимита самый старый вход завершится сам"));
 		assert.equal(cardHtml.includes("<script>alert(1)</script>"), false);
 
 		const printHtml = buildOwnerRecoverySheetPrintHtml(

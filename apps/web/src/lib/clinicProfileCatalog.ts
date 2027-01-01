@@ -103,7 +103,7 @@ export interface ClinicProfileArchetypeMeta {
 }
 
 export const CLINIC_PROFILE_FLEXIBILITY_NOTE =
-	"Пресет задаёт только удобный старт. Число кресел, роли, ассистента, направления, оплату и модули можно менять независимо в любой момент.";
+	"Профиль задаёт только стартовые настройки. Число кресел, роли, оплату и модули можно менять в любой момент.";
 
 export const CLINIC_PROFILE_ARCHETYPES: Readonly<
 	Record<SovereignScalePresetId, ClinicProfileArchetypeMeta>
@@ -114,9 +114,9 @@ export const CLINIC_PROFILE_ARCHETYPES: Readonly<
 		workspacePresetId: "solo_therapist",
 		title: "Личная практика",
 		mobileLabel: "Личная",
-		subtitle: "1–2 кресла · один врач",
+		subtitle: "1–3 кресла · один врач",
 		badge: "Быстрый старт",
-		chairsRangeLabel: "1–2 кресла · один врач",
+		chairsRangeLabel: "1–3 кресла · один врач",
 		modeDescription:
 			"Подходит для частного кабинета, аренды и ординатуры. Кресла, роли и модули меняются отдельно.",
 		recommendationText:

@@ -3,7 +3,7 @@
  * Мандаты 8b, 8c, 8d, Apple HIG. Строго <= 120 строк.
  */
 
-.pricelist-studio-container { display: flex; flex-direction: column; gap: 24px; width: 100%; }
+.pricelist-studio-container { display: flex; flex-direction: column; gap: 24px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 
 .pricelist-tabs-header {
 	display: inline-flex; align-items: center; gap: 3px; padding: 3px;
@@ -30,7 +30,7 @@
 .pricelist-section-card {
 	background: transparent; border: 0; border-radius: 0;
 	padding: 0; box-shadow: none; animation: fadeIn 0.3s ease;
-	display: flex; flex-direction: column; gap: 16px;
+	display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0; max-width: 100%;
 }
 
 .pricelist-section-header {
@@ -48,7 +48,7 @@
 .pricelist-section-title h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .pricelist-section-title p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 
-.catalog-groups { display: flex; flex-direction: column; gap: 32px; }
+.catalog-groups { display: flex; flex-direction: column; gap: 32px; width: 100%; min-width: 0; max-width: 100%; }
 
 /* Dark Mode Hygiene */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .pricelist-section-card {

@@ -2,7 +2,6 @@ import type React from "react";
 import { viewLabels as workspaceViewLabels } from "../../utils/routeUtils";
 import { GranularRoleMatrixView } from "./GranularRoleMatrixView";
 import { AccessSecurityGuaranteesGrid } from "./access/AccessSecurityGuaranteesGrid";
-import { AccessSecurityHero } from "./access/AccessSecurityHero";
 import { ActiveWorkspaceProfileCard } from "./access/ActiveWorkspaceProfileCard";
 import { ClinicSecurityPolicyCard } from "./access/ClinicSecurityPolicyCard";
 import { InviteStaffCard } from "./access/InviteStaffCard";
@@ -39,7 +38,6 @@ export function SettingsAccessTab({ props = {} }: SettingsAccessTabProps) {
 			className="access-settings flex flex-col gap-4 sm:gap-6 pb-32 sm:pb-24 w-full max-w-full min-w-0"
 			aria-label="Доступы, рабочие профили и роли"
 		>
-			<AccessSecurityHero />
 			<ClinicSecurityPolicyCard clinicTimezone={clinicTimezone} />
 			<GranularRoleMatrixView />
 			<AccessSecurityGuaranteesGrid />

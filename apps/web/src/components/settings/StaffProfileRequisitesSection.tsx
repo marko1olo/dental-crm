@@ -11,6 +11,7 @@
 import React from "react";
 import { User, FileText, CheckCircle2, X, AlertCircle, Lock } from "lucide-react";
 import { DenteDateInput, DenteInput, DenteTextarea } from "../ui";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../i18n";
 import type {
 	validateStaffSnils,
 	validateStaffInn,
@@ -77,6 +78,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 	activeTabMobile,
 	clinicTimezone,
 }) => {
+	const { countryCode } = useClinicLocale();
 	return (
 		<div
 			className={`staff-profile-column ${
@@ -110,7 +112,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 						type="tel"
 						value={phone}
 						onChange={(e) => setPhone(e.target.value)}
-						placeholder="С кодом страны"
+						placeholder={getSamplePhoneForCountry(countryCode)}
 					/>
 					<DenteInput
 						id="staff-email"

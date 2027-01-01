@@ -254,7 +254,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 					: prev,
 			);
 			showToast(
-				"Новый лист восстановления выпущен. Распечатайте и уберите его в сейф.",
+				"Создан новый лист восстановления. Распечатайте и уберите его в сейф.",
 				"success",
 			);
 		} catch (err: unknown) {
@@ -262,7 +262,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 			const msg =
 				err instanceof HttpResponseError && err.message.trim()
 					? err.message
-					: "Не удалось выпустить лист восстановления владельца";
+					: "Не удалось создать лист восстановления владельца";
 			showToast(msg, "error");
 			setError(msg);
 		} finally {
@@ -328,7 +328,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 			aria-label="Политика безопасности клиники"
 			data-testid="clinic-security-policy-card"
 		>
-			<div className="flex items-start justify-between gap-3 flex-wrap">
+			<div className="flex items-start justify-between gap-2.5 flex-nowrap">
 				<div className="flex items-center gap-2.5 min-w-0">
 					<span className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<ShieldCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -349,11 +349,12 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 					variant="secondary"
 					size="sm"
 					loading={loading}
+					aria-label="Обновить"
 					onClick={() => void loadPolicy()}
 					leftIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
-					className="max-md:min-h-[44px] max-md:h-11 shrink-0"
+					className="max-md:min-h-[44px] max-md:h-11 max-sm:min-w-[44px] max-sm:px-2.5 shrink-0"
 				>
-					Обновить
+					<span className="hidden sm:inline">Обновить</span>
 				</DenteButton>
 			</div>
 
@@ -380,26 +381,27 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 			) : null}
 
 			{loading && !policy ? (
-				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/50 px-4 py-5 text-xs text-[var(--ink-muted)]">
+				<div className="rounded-xl bg-[var(--paper-soft)] px-4 py-4 text-xs text-[var(--ink-muted)]">
 					Загрузка параметров безопасности
 				</div>
 			) : null}
 
 			{policy ? (
-				<div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/45 p-3.5 space-y-2.5 min-w-0">
+				<div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
+					<div className="rounded-xl bg-[var(--paper-soft)] p-3 sm:p-3.5 space-y-2 min-w-0">
 						<div>
 							<div className="text-xs font-semibold text-[var(--ink)]">
 								Автоблокировка экрана
 							</div>
 							<p className="m-0 mt-0.5 text-[11px] text-[var(--ink-muted)]">
-								Закрывает карту при бездействии, ввод не теряется
+								Закроет карту при бездействии, ввод сохранится
 							</p>
 						</div>
 						<DenteSegmented
 							ariaLabel="Автоблокировка экрана"
 							fullWidth
 							size="sm"
+							className="border-0 bg-[var(--surface-l2)]"
 							value={String(policy.autoLockMinutes)}
 							onChange={(val) => {
 								if (savingKey !== null) return;
@@ -414,19 +416,20 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 						/>
 					</div>
 
-					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/45 p-3.5 space-y-2.5 min-w-0">
+					<div className="rounded-xl bg-[var(--paper-soft)] p-3 sm:p-3.5 space-y-2 min-w-0">
 						<div>
 							<div className="text-xs font-semibold text-[var(--ink)]">
-								Срок жизни входа
+								Время до повторного входа
 							</div>
 							<p className="m-0 mt-0.5 text-[11px] text-[var(--ink-muted)]">
-								Как долго устройство остаётся в системе без пароля
+								Сколько устройство остаётся в системе без ввода пароля
 							</p>
 						</div>
 						<DenteSegmented
-							ariaLabel="Срок жизни входа"
+							ariaLabel="Время до повторного входа"
 							fullWidth
 							size="sm"
+							className="border-0 bg-[var(--surface-l2)]"
 							value={String(policy.sessionTtlHours)}
 							onChange={(val) => {
 								if (savingKey !== null) return;
@@ -441,19 +444,20 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 						/>
 					</div>
 
-					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/45 p-3.5 space-y-2.5 min-w-0">
+					<div className="rounded-xl bg-[var(--paper-soft)] p-3 sm:p-3.5 space-y-2 min-w-0">
 						<div>
 							<div className="text-xs font-semibold text-[var(--ink)]">
 								Одновременно устройств
 							</div>
 							<p className="m-0 mt-0.5 text-[11px] text-[var(--ink-muted)]">
-								При превышении самый старый вход завершается сам
+								При превышении лимита самый старый вход завершится сам
 							</p>
 						</div>
 						<DenteSegmented
 							ariaLabel="Максимум одновременных устройств"
 							fullWidth
 							size="sm"
+							className="border-0 bg-[var(--surface-l2)]"
 							value={String(policy.maxConcurrentDevices)}
 							onChange={(val) => {
 								if (savingKey !== null) return;
@@ -473,7 +477,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 			) : null}
 
 			{snapshot ? (
-				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/45 p-3.5 sm:p-4 space-y-3">
+				<div className="pt-4 border-t border-[var(--line-subtle)] space-y-3">
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div className="flex items-start gap-2.5 min-w-0">
 							<KeyRound
@@ -495,7 +499,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 								<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
 									{snapshot.hasOwnerRecoveryKey && keyIssuedLabel
 										? `Последний выпуск: ${keyIssuedLabel}. При выпуске нового листа прежний сразу перестанет работать.`
-										: "12 слов на случай потери пароля владельца. Показываются один раз — распечатайте и уберите в сейф."}
+										: "12 слов на случай потери пароля владельца. Покажем один раз — распечатайте и уберите в сейф."}
 								</p>
 							</div>
 						</div>
@@ -512,8 +516,8 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 								data-testid="btn-generate-owner-recovery-key"
 							>
 								{snapshot.hasOwnerRecoveryKey
-									? "Выпустить новый лист"
-									: "Выпустить лист (12 слов)"}
+									? "Создать новый лист"
+									: "Создать лист восстановления"}
 							</DenteButton>
 						) : (
 							<span className="text-xs text-[var(--ink-muted)]">
@@ -524,7 +528,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 
 					{generatedSheet ? (
 						<div
-							className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3"
+							className="rounded-xl bg-[var(--paper-soft)] p-3.5 sm:p-4 space-y-3"
 							data-testid="owner-recovery-sheet-panel"
 						>
 							<p className="m-0 text-xs text-[var(--ink)] leading-snug">
@@ -535,7 +539,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 								{generatedSheet.words.map((word, idx) => (
 									<div
 										key={`${idx}-${word}`}
-										className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]/70 px-2.5 py-2 flex items-baseline gap-1.5 text-xs"
+										className="rounded-lg border border-[var(--line-subtle)] bg-[var(--paper)] px-2.5 py-2 flex items-baseline gap-1.5 text-xs"
 									>
 										<span className="text-[var(--ink-muted)] font-mono tabular-nums min-w-[18px]">
 											{idx + 1}.
@@ -608,10 +612,10 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 						<div className="pt-3 border-t border-[var(--line-subtle)] flex flex-wrap items-center justify-between gap-3">
 							<div className="min-w-0">
 								<div className="text-xs font-semibold text-[var(--ink)]">
-									Экстренный выход всех сотрудников
+									Выйти на остальных устройствах
 								</div>
 								<p className="m-0 mt-0.5 text-[11px] text-[var(--ink-muted)]">
-									Завершит входы на всех устройствах клиники, кроме этого
+									Сбросит вход на всех остальных устройствах клиники. На этом устройстве вы останетесь в системе; кассовые смены не закроются.
 								</p>
 							</div>
 
@@ -637,7 +641,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 										className="max-md:min-h-[44px] max-md:h-11"
 										data-testid="btn-confirm-revoke-all-clinic-sessions"
 									>
-										Подтвердить выход
+										Завершить сеансы
 									</DenteButton>
 								</div>
 							) : (
@@ -651,7 +655,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 									className="max-md:min-h-[44px] max-md:h-auto max-md:py-2 max-sm:w-full shrink-0"
 									data-testid="btn-revoke-all-clinic-sessions"
 								>
-									Завершить все входы
+									Завершить сеансы
 								</DenteButton>
 							)}
 						</div>

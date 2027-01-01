@@ -1,4 +1,5 @@
 import type React from "react";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import { DenteButton, DenteInput } from "../../ui";
 
 interface CredentialsFormProps {
@@ -20,6 +21,7 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 	loading,
 	fullName = "",
 }) => {
+	const { countryCode } = useClinicLocale();
 	if (mode === "phone") {
 		return (
 			<form onSubmit={onSubmit} className="flex flex-wrap gap-2">
@@ -27,7 +29,7 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 					type="tel"
 					inputMode="tel"
 					maxLength={80}
-					placeholder="С кодом страны"
+					placeholder={getSamplePhoneForCountry(countryCode)}
 					aria-label={`Телефон сотрудника ${fullName}`}
 					value={draftValue}
 					onChange={(e) => onChangeDraft(e.target.value)}

@@ -35,7 +35,7 @@ describe("SovereignScalePresetsCard Specification & Store Integrity", () => {
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		assert.ok(solo);
 		assert.equal(solo.title, "Личная практика");
-		assert.ok(solo.chairsCountText.includes("1–2 кресла"));
+		assert.ok(solo.chairsCountText.includes("1–3 кресла"));
 		assert.strictEqual(solo.features.some((f) => f.includes("зубная формула")), true);
 		assert.strictEqual(solo.features.some((f) => f.includes("Соматически здоров")), true);
 		assert.strictEqual(solo.features.some((f) => f.includes("Оплата и чеки настраиваются отдельно")), true);

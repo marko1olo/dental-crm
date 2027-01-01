@@ -1,6 +1,6 @@
-import type { StaffRole } from "@dental/shared";
 import { ShieldCheck, UserPlus } from "lucide-react";
 import type React from "react";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import { DoctorSnilsValidationWidget } from "../DoctorSnilsValidationWidget";
 import { CREATABLE_STAFF_ROLES, staffRoleTitle } from "../settingsInviteRoles";
 import type { SettingsAccessHeaders } from "../staffMutationRequest";
@@ -13,6 +13,8 @@ interface StaffAddFormProps {
 }
 
 export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadDashboard }) => {
+	const { countryCode } = useClinicLocale();
+	const phonePlaceholder = getSamplePhoneForCountry(countryCode);
 	const {
 		loading,
 		checkingDuplicates,
@@ -32,48 +34,50 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 	} = useStaffAddForm(accessHeaders, loadDashboard);
 
 	return (
-		<article className="settings-card" data-testid="staff-add-form-card">
-			<div className="settings-card-header mb-3">
+		<article className="settings-card min-w-0" data-testid="staff-add-form-card">
+			<div className="settings-card-header mb-2.5">
 				<h4 className="flex items-center gap-2 m-0 text-sm font-semibold text-[var(--ink)]">
 					<UserPlus size={18} className="text-[var(--teal-text)] shrink-0" /> Добавить сотрудника
 				</h4>
 			</div>
-			<form noValidate onSubmit={handleSubmit} className="settings-card-body space-y-3">
-				<DenteInput
-					label="ФИО"
-					type="text"
-					placeholder="Иванов Иван Иванович"
-					value={name}
-					onChange={(e) => setName(e.target.value)}
-					required
-				/>
-				<DenteSelect
-					label="Должность"
-					value={role}
-					onChange={(val) => {
-						const matched = CREATABLE_STAFF_ROLES.find((r) => r === val);
-						if (matched) setRole(matched);
-					}}
-					options={CREATABLE_STAFF_ROLES.map((r) => ({
-						value: r,
-						label: staffRoleTitle(r),
-					}))}
-				/>
-				<DenteInput
-					label="Телефон"
-					type="tel"
-					inputMode="tel"
-					placeholder="С кодом страны"
-					value={phone}
-					onChange={(e) => setPhone(e.target.value)}
-				/>
-				<DenteInput
-					label="Email (логин)"
-					type="email"
-					placeholder="doctor@clinic.com"
-					value={email}
-					onChange={(e) => setEmail(e.target.value)}
-				/>
+			<form noValidate onSubmit={handleSubmit} className="settings-card-body space-y-2.5">
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+					<DenteInput
+						label="ФИО"
+						type="text"
+						placeholder="Петрова Анна Сергеевна"
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+						required
+					/>
+					<DenteSelect
+						label="Должность"
+						value={role}
+						onChange={(val) => {
+							const matched = CREATABLE_STAFF_ROLES.find((r) => r === val);
+							if (matched) setRole(matched);
+						}}
+						options={CREATABLE_STAFF_ROLES.map((r) => ({
+							value: r,
+							label: staffRoleTitle(r),
+						}))}
+					/>
+					<DenteInput
+						label="Телефон"
+						type="tel"
+						inputMode="tel"
+						placeholder={phonePlaceholder}
+						value={phone}
+						onChange={(e) => setPhone(e.target.value)}
+					/>
+					<DenteInput
+						label="Email для входа"
+						type="email"
+						placeholder="doctor@clinic.com"
+						value={email}
+						onChange={(e) => setEmail(e.target.value)}
+					/>
+				</div>
 				{role === "doctor" && (
 					<DoctorSnilsValidationWidget initialSnils={snils} onValidSnils={(val) => setSnils(val)} />
 				)}
@@ -86,24 +90,24 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 						{duplicateWarning}
 					</div>
 				)}
-				<div className="pt-2 flex flex-col gap-2">
+				<div className="pt-1 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
 					<DenteButton
 						variant="secondary"
 						size="sm"
 						type="button"
-						className="w-full"
+						className="w-full sm:w-auto max-md:min-h-[44px] max-md:h-11"
 						onClick={() => {
 							void checkDuplicates();
 						}}
 						disabled={checkingDuplicates || loading}
 						data-testid="btn-staff-check-duplicates"
 					>
-						<span>{checkingDuplicates ? "Проверяем дубли" : "Проверить на совпадения"}</span>
+						<span>{checkingDuplicates ? "Проверяем дубли" : "Найти дубликаты"}</span>
 					</DenteButton>
 					<DenteButton
 						variant="primary"
 						clinicalAutonomy={false}
-						className="w-full min-h-[44px] md:min-h-[36px]"
+						className="w-full sm:w-auto min-h-[44px] md:min-h-[36px]"
 						type="submit"
 						disabled={loading}
 						leftIcon={<ShieldCheck size={16} className="text-current shrink-0" />}

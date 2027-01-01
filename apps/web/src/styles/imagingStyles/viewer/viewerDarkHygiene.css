@@ -33,7 +33,7 @@
 
 :root [data-radiology-darkroom="true"] .dente-segmented-pill {
 	background: var(--palette-graphite-750);
-	border: 1px solid rgba(150, 180, 172, 0.34);
+	border: 0;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
