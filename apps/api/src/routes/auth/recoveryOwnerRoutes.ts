@@ -7,7 +7,7 @@
  * - POST /api/auth/owner/local-physical-reset (strict loopback + HMAC dente-hw-agent)
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	definePublicRoute,
@@ -35,6 +35,7 @@ import {
 	normalizeBip39Phrase,
 	ownerBip39ResetBodySchema,
 	ownerLocalPhysicalResetBodySchema,
+	PreTenantPolicyError,
 	RECOVERY_BIP39_MAX_GLOBAL_ID_HOUR,
 	RECOVERY_BIP39_MAX_PER_HOUR,
 	RECOVERY_BIP39_MAX_PER_IP_HOUR,
@@ -43,7 +44,7 @@ import {
 	signLocalPhysicalResetChallenge,
 	usedLocalResetChallenges,
 } from "./recoveryHelpers.js";
-import { authFailureDelay } from "./tokenHelpers.js";
+import { authFailureDelay, replyPreTenantPolicyFailure } from "./tokenHelpers.js";
 
 export function registerOwnerRecoveryRoutes(app: FastifyInstance): void {
 	// ─── 1. Owner-Only: Generate 12-Word BIP-39 Recovery Sheet (shown ONCE) ──────
@@ -181,7 +182,15 @@ export function registerOwnerRecoveryRoutes(app: FastifyInstance): void {
 				return reply.code(401).send(NEUTRAL_BIP39_FAILURE);
 			}
 
-			const matched = await lookupActiveOwnerByIdentifier(parsed.data.identifier);
+			let matched: Awaited<ReturnType<typeof lookupActiveOwnerByIdentifier>>;
+			try {
+				matched = await lookupActiveOwnerByIdentifier(parsed.data.identifier);
+			} catch (err: unknown) {
+				if (err instanceof PreTenantPolicyError) {
+					return replyPreTenantPolicyFailure(request, reply, err.context);
+				}
+				throw err;
+			}
 			if (!matched || !matched.org.ownerRecoveryKeyHash) {
 				await authFailureDelay();
 				return reply.code(401).send(NEUTRAL_BIP39_FAILURE);
@@ -342,7 +351,15 @@ export function registerOwnerRecoveryRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const matched = await lookupActiveOwnerByIdentifier(parsed.data.identifier);
+			let matched: Awaited<ReturnType<typeof lookupActiveOwnerByIdentifier>>;
+			try {
+				matched = await lookupActiveOwnerByIdentifier(parsed.data.identifier);
+			} catch (err: unknown) {
+				if (err instanceof PreTenantPolicyError) {
+					return replyPreTenantPolicyFailure(request, reply, err.context);
+				}
+				throw err;
+			}
 			if (!matched) {
 				await authFailureDelay();
 				return reply.code(404).send({
@@ -354,7 +371,25 @@ export function registerOwnerRecoveryRoutes(app: FastifyInstance): void {
 			const newPasswordHash = await hashCredential(parsed.data.newPassword);
 			const now = new Date();
 
-			await withTenantWriteCtx(matched.org.id, async (tx) => {
+			const txOutcome = await withTenantWriteCtx(matched.org.id, async (tx) => {
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtextextended(${`local_physical_reset:${matched.org.id}:${challengeKey}`}, 0))`,
+				);
+				const [existingChallenge] = await tx
+					.select({ id: authRecoveryTokens.id })
+					.from(authRecoveryTokens)
+					.where(
+						and(
+							eq(authRecoveryTokens.organizationId, matched.org.id),
+							eq(authRecoveryTokens.tokenHash, challengeKey),
+							eq(authRecoveryTokens.channel, "local_uac"),
+						),
+					)
+					.limit(1);
+				if (existingChallenge) {
+					return "replayed" as const;
+				}
+
 				await tx
 					.update(users)
 					.set({
@@ -375,7 +410,7 @@ export function registerOwnerRecoveryRoutes(app: FastifyInstance): void {
 					channel: "local_uac",
 					expiresAt: now,
 					usedAt: now,
-					requestIp: request.ip || "127.0.0.1",
+					requestIp: request.ip || null,
 				});
 
 				await revokeAllStaffSessionsForUser({
@@ -403,7 +438,17 @@ export function registerOwnerRecoveryRoutes(app: FastifyInstance): void {
 						LOCAL_RESET_CHALLENGE_TTL_MS,
 					);
 				});
+
+				return "ok" as const;
 			});
+
+			if (txOutcome === "replayed") {
+				return reply.code(409).send({
+					error: "ChallengeReplayed",
+					message:
+						"Это подтверждение уже использовано. Повторите сброс заново.",
+				});
+			}
 
 			return reply.code(200).send({
 				ok: true,

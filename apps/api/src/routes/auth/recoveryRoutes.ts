@@ -6,7 +6,7 @@
  */
 
 import crypto from "node:crypto";
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	definePublicRoute,
@@ -18,10 +18,17 @@ import {
 	authRecoveryTokens,
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
+	organizations,
 	users,
 } from "../../db/schema.js";
+import {
+	isValidEmailAddress,
+	readSmtpCredentialsFromEnv,
+	sendEmail,
+} from "../../emailTransport.js";
 import { safeLogError } from "../../observability/logger.js";
 import { revokeAllStaffSessionsForUser } from "../../security/staffSessionService.js";
+import { upsertProactiveClinicalAlertInTx } from "../../services/daemons/proactiveAlertsRepository.js";
 import { TelegramTokenCrypto } from "../../services/telegram/hosting/tokenCrypto.js";
 import { sendTelegramTextMessage } from "../../telegramTransport.js";
 import { hashCredential } from "../../utils/cryptoHelper.js";
@@ -46,6 +53,7 @@ import {
 	authFailureDelay,
 	readRowsUnderBypass,
 	readUnderBypass,
+	replyPreTenantPolicyFailure,
 } from "./tokenHelpers.js";
 
 export { clearRecoveryRateLimitsForTesting, signLocalPhysicalResetChallenge };
@@ -68,6 +76,16 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 			}
 
 			const normalizedId = parsed.data.identifier.toLowerCase();
+			const preferredChannel = parsed.data.channel ?? "auto";
+			const smtpCreds = readSmtpCredentialsFromEnv();
+			if (preferredChannel === "email" && !smtpCreds) {
+				return reply.code(503).send({
+					error: "EmailDeliveryUnavailable",
+					message:
+						"Отправка писем сейчас не настроена. Выберите запрос администратору клиники или обратитесь к владельцу.",
+				});
+			}
+
 			const clientIp = (request.ip || "unknown").trim();
 
 			const idLimit = consumeHourlyLimit(
@@ -94,11 +112,28 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const digitsOnly = parsed.data.identifier.replace(/\D/g, "");
+			const trimmedIdentifier = parsed.data.identifier.trim();
+			const digitsOnly = trimmedIdentifier.replace(/\D/g, "");
 			const isPhoneLike =
-				!parsed.data.identifier.includes("@") &&
+				!trimmedIdentifier.includes("@") &&
 				digitsOnly.length >= 10 &&
 				digitsOnly.length <= 15;
+			const normalizedPhoneDigits: string[] = [];
+			if (isPhoneLike) {
+				normalizedPhoneDigits.push(digitsOnly);
+				if (
+					!trimmedIdentifier.startsWith("+") &&
+					digitsOnly.length === 11 &&
+					digitsOnly.startsWith("8")
+				) {
+					normalizedPhoneDigits.push(`7${digitsOnly.slice(1)}`);
+				} else if (
+					digitsOnly.length === 11 &&
+					digitsOnly.startsWith("7")
+				) {
+					normalizedPhoneDigits.push(`8${digitsOnly.slice(1)}`);
+				}
+			}
 
 			const lookup = await readRowsUnderBypass((tx) =>
 				tx
@@ -114,8 +149,11 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 						and(
 							isPhoneLike
 								? or(
-										eq(users.phone, parsed.data.identifier),
-										sql`regexp_replace(${users.phone}, '[^0-9]', '', 'g') LIKE ${`%${digitsOnly.slice(-10)}`}`,
+										eq(users.phone, trimmedIdentifier),
+										inArray(
+											sql`regexp_replace(${users.phone}, '[^0-9]', '', 'g')`,
+											normalizedPhoneDigits,
+										),
 									)
 								: eq(users.email, normalizedId),
 							eq(users.isActive, true),
@@ -123,6 +161,14 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 					)
 					.limit(2),
 			);
+
+			if (!lookup.bypassActive) {
+				return replyPreTenantPolicyFailure(
+					request,
+					reply,
+					"recovery-request:lookup-user",
+				);
+			}
 
 			if (lookup.rows.length !== 1 || !lookup.rows[0]) {
 				await authFailureDelay();
@@ -135,20 +181,59 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 			const now = new Date();
 			const expiresAt = new Date(now.getTime() + RECOVERY_TOKEN_TTL_MS);
 
-			const telegramTarget = await withTenantWriteCtx(
+			const deliveryPlan = await withTenantWriteCtx(
 				targetUser.organizationId,
-				async (tx): Promise<{ botToken: string; chatId: string } | null> => {
-					await tx
-						.update(authRecoveryTokens)
-						.set({ revokedAt: now })
-						.where(
-							and(
-								eq(authRecoveryTokens.organizationId, targetUser.organizationId),
-								eq(authRecoveryTokens.userId, targetUser.id),
-								isNull(authRecoveryTokens.usedAt),
-								isNull(authRecoveryTokens.revokedAt),
-							),
+				async (
+					tx,
+				): Promise<
+					| { kind: "telegram"; botToken: string; chatId: string }
+					| { kind: "email"; to: string }
+					| { kind: "admin_task" }
+					| { kind: "none" }
+				> => {
+					if (preferredChannel === "admin_request") {
+						const [orgRow] = await tx
+							.select({ clinicMode: organizations.clinicMode })
+							.from(organizations)
+							.where(eq(organizations.id, targetUser.organizationId))
+							.limit(1);
+						const targetRoles =
+							orgRow?.clinicMode === "solo_doctor"
+								? ["owner"]
+								: ["owner", "senior_admin", "administrator", "admin"];
+
+						await upsertProactiveClinicalAlertInTx(
+							tx,
+							{
+								organizationId: targetUser.organizationId,
+								alertDomain: "password_recovery_request",
+								dedupeKey: `password_recovery_request:${targetUser.id}`,
+								severity: "warning",
+								title: "Запрос сброса пароля",
+								message: `Сотрудник ${targetUser.fullName} запросил сброс пароля. Откройте карточку сотрудника в разделе «Персонал» и выдайте одноразовую ссылку.`,
+								payloadJson: {
+									taskCode: "PASSWORD_RECOVERY_REQUEST",
+									targetUserId: targetUser.id,
+									actionKind: "issue_recovery_link",
+									actionLabel: "Открыть карточку сотрудника",
+									targetRoles,
+								},
+								expiresAt: new Date(now.getTime() + 24 * 60 * 60_000),
+							},
+							{ now, reactivateResolved: true },
 						);
+
+						await tx.insert(auditEvents).values({
+							organizationId: targetUser.organizationId,
+							actorUserId: targetUser.id,
+							entityType: "user",
+							entityId: targetUser.id,
+							action: "password_recovery_requested",
+							reason: `Сотрудник ${targetUser.fullName} запросил сброс пароля у администратора клиники (задача создана).`,
+						});
+
+						return { kind: "admin_task" };
+					}
 
 					const [tgLink] = await tx
 						.select({ chatTransportRef: denteTelegramChatLinks.chatTransportRef })
@@ -166,38 +251,11 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 						)
 						.limit(1);
 
-					const preferredChannel = parsed.data.channel ?? "auto";
-					const effectiveChannel =
-						preferredChannel === "email"
-							? "email"
-							: preferredChannel === "admin_request"
-								? "admin_link"
-								: tgLink?.chatTransportRef
-									? "telegram"
-									: "email";
-
-					await tx.insert(authRecoveryTokens).values({
-						organizationId: targetUser.organizationId,
-						userId: targetUser.id,
-						tokenHash,
-						channel: effectiveChannel,
-						expiresAt,
-						requestIp: clientIp,
-					});
-
-					await tx.insert(auditEvents).values({
-						organizationId: targetUser.organizationId,
-						actorUserId: targetUser.id,
-						entityType: "user",
-						entityId: targetUser.id,
-						action: "password_recovery_requested",
-						reason:
-							preferredChannel === "admin_request"
-								? `Сотрудник ${targetUser.fullName} запросил сброс пароля у администратора клиники.`
-								: `Запрос восстановления пароля (${effectiveChannel}) для ${targetUser.fullName}.`,
-					});
-
-					if (effectiveChannel === "telegram" && tgLink?.chatTransportRef) {
+					let telegramTarget: { botToken: string; chatId: string } | null = null;
+					if (
+						(preferredChannel === "telegram" || preferredChannel === "auto") &&
+						tgLink?.chatTransportRef
+					) {
 						const [botCfg] = await tx
 							.select({ tokenSecretRef: denteTelegramBotConfigs.tokenSecretRef })
 							.from(denteTelegramBotConfigs)
@@ -216,7 +274,7 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 									botCfg.tokenSecretRef,
 									targetUser.organizationId,
 								)
-							: process.env.DENTE_TELEGRAM_BOT_TOKEN?.trim() || null;
+							: null;
 						const chatId = decryptTelegramChatId(tgLink.chatTransportRef);
 						if (!chatId) {
 							request.log.warn(
@@ -226,20 +284,97 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 								},
 								"Skipping Telegram recovery delivery: chatTransportRef decryption failed",
 							);
-							return null;
-						}
-						if (botToken) {
-							return { botToken, chatId };
+						} else if (botToken) {
+							telegramTarget = { botToken, chatId };
 						}
 					}
-					return null;
+
+					const validEmail =
+						(preferredChannel === "email" || preferredChannel === "auto") &&
+						smtpCreds &&
+						targetUser.email &&
+						isValidEmailAddress(targetUser.email)
+							? targetUser.email.trim()
+							: null;
+
+					if (telegramTarget) {
+						await tx
+							.update(authRecoveryTokens)
+							.set({ revokedAt: now })
+							.where(
+								and(
+									eq(authRecoveryTokens.organizationId, targetUser.organizationId),
+									eq(authRecoveryTokens.userId, targetUser.id),
+									isNull(authRecoveryTokens.usedAt),
+									isNull(authRecoveryTokens.revokedAt),
+								),
+							);
+						await tx.insert(authRecoveryTokens).values({
+							organizationId: targetUser.organizationId,
+							userId: targetUser.id,
+							tokenHash,
+							channel: "telegram",
+							expiresAt,
+							requestIp: clientIp,
+						});
+						await tx.insert(auditEvents).values({
+							organizationId: targetUser.organizationId,
+							actorUserId: targetUser.id,
+							entityType: "user",
+							entityId: targetUser.id,
+							action: "password_recovery_requested",
+							reason: `Запрос восстановления пароля (telegram) для ${targetUser.fullName}.`,
+						});
+						return { kind: "telegram", ...telegramTarget };
+					}
+
+					if (validEmail) {
+						await tx
+							.update(authRecoveryTokens)
+							.set({ revokedAt: now })
+							.where(
+								and(
+									eq(authRecoveryTokens.organizationId, targetUser.organizationId),
+									eq(authRecoveryTokens.userId, targetUser.id),
+									isNull(authRecoveryTokens.usedAt),
+									isNull(authRecoveryTokens.revokedAt),
+								),
+							);
+						await tx.insert(authRecoveryTokens).values({
+							organizationId: targetUser.organizationId,
+							userId: targetUser.id,
+							tokenHash,
+							channel: "email",
+							expiresAt,
+							requestIp: clientIp,
+						});
+						await tx.insert(auditEvents).values({
+							organizationId: targetUser.organizationId,
+							actorUserId: targetUser.id,
+							entityType: "user",
+							entityId: targetUser.id,
+							action: "password_recovery_requested",
+							reason: `Запрос восстановления пароля (email) для ${targetUser.fullName}.`,
+						});
+						return { kind: "email", to: validEmail };
+					}
+
+					await tx.insert(auditEvents).values({
+						organizationId: targetUser.organizationId,
+						actorUserId: targetUser.id,
+						entityType: "user",
+						entityId: targetUser.id,
+						action: "password_recovery_delivery_unavailable",
+						reason: `Запрос восстановления пароля для ${targetUser.fullName} не доставлен: канал (${preferredChannel}) не настроен.`,
+					});
+					return { kind: "none" };
 				},
 			);
 
-			if (telegramTarget) {
+			if (deliveryPlan.kind === "telegram") {
 				void sendTelegramTextMessage({
-					botToken: telegramTarget.botToken,
-					chatId: telegramTarget.chatId,
+					botToken: deliveryPlan.botToken,
+					chatId: deliveryPlan.chatId,
 					text:
 						`Запрос сброса пароля в DENTE (действует 15 минут).\n` +
 						`Код восстановления: ${rawToken}\n` +
@@ -254,6 +389,38 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 						"Failed to deliver recovery token via Telegram",
 					);
 				});
+			} else if (deliveryPlan.kind === "email" && smtpCreds) {
+				void sendEmail({
+					credentials: smtpCreds,
+					to: deliveryPlan.to,
+					subject: "Восстановление доступа в DENTE",
+					text:
+						`Запрос сброса пароля в DENTE (действует 15 минут).\n` +
+						`Код восстановления: ${rawToken}\n` +
+						`Введите код на экране восстановления доступа. Если вы не запрашивали сброс, проигнорируйте это письмо.`,
+					timeoutMs: 4000,
+				})
+					.then((res) => {
+						if (!res.ok) {
+							request.log.warn(
+								{
+									organizationId: targetUser.organizationId,
+									errorClass: res.errorClass,
+									errorCode: res.errorCode,
+								},
+								"Failed to deliver recovery token via email",
+							);
+						}
+					})
+					.catch((emailErr: unknown) => {
+						request.log.warn(
+							{
+								err: safeLogError(emailErr),
+								organizationId: targetUser.organizationId,
+							},
+							"Unexpected email transport failure during recovery delivery",
+						);
+					});
 			}
 
 			return reply.code(200).send(NEUTRAL_RECOVERY_RESPONSE);
@@ -407,6 +574,13 @@ export function registerRecoveryRoutes(app: FastifyInstance): void {
 					.limit(1),
 			);
 
+			if (!preLookup.bypassActive) {
+				return replyPreTenantPolicyFailure(
+					request,
+					reply,
+					"recovery-confirm:lookup-token",
+				);
+			}
 			if (!preLookup.row) {
 				await authFailureDelay();
 				return reply.code(400).send({

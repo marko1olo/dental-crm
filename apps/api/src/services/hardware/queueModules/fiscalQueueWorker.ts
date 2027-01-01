@@ -4,7 +4,7 @@
  */
 
 import { randomInt, randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { clinics, fiscalReceiptQueue, payments } from "../../../db/schema.js";
@@ -25,6 +25,7 @@ import {
 } from "./queuePayloadUtils.js";
 
 export const MAX_FISCAL_RETRIES = 10;
+export const FISCAL_FLUSH_BATCH_LIMIT = 50;
 
 function isNextRetryDue(payloadJson: unknown, nowMs: number): boolean {
 	if (!payloadJson || typeof payloadJson !== "object" || !("nextRetryAt" in payloadJson)) {
@@ -135,6 +136,45 @@ function buildRetryFailurePatch(
 	};
 }
 
+function buildTransientOfflinePatch(
+	payloadJson: unknown,
+	now: Date,
+): {
+	status: "hardware_offline";
+	payloadJson: Record<string, unknown>;
+	offlineAttempts: number;
+} {
+	const basePayload = toPlainPayloadRecord(payloadJson);
+	const rawPrevAttempts = basePayload.offlineAttempts;
+	const prevAttempts =
+		typeof rawPrevAttempts === "number" && Number.isFinite(rawPrevAttempts) && rawPrevAttempts >= 0
+			? Math.floor(rawPrevAttempts)
+			: 0;
+	const offlineAttempts = prevAttempts + 1;
+	const nextRetryAt = new Date(
+		now.getTime() +
+			FiscalQueueRetryWorker.calculateNextAttemptDelayMs(
+				offlineAttempts,
+				15_000,
+				300_000,
+				true,
+			),
+	).toISOString();
+	return {
+		status: "hardware_offline",
+		offlineAttempts,
+		payloadJson: {
+			...basePayload,
+			offlineAttempts,
+			nextRetryAt,
+		},
+	};
+}
+
+function getActiveFiscalLogger() {
+	return FiscalQueueRetryWorker.logger ?? fallbackFiscalQueueLogger;
+}
+
 export class FiscalQueueRetryWorker {
 	public static readonly DEFAULT_MAX_IDLE_TICKS = 20;
 	private static orgTimers = new BoundedTtlMap<string, NodeJS.Timeout>({
@@ -157,7 +197,7 @@ export class FiscalQueueRetryWorker {
 		warn: (obj: unknown, msg?: string) => void;
 		error: (obj: unknown, msg?: string) => void;
 		info?: (obj: unknown, msg?: string) => void;
-	} | null = null;
+	} = fallbackFiscalQueueLogger;
 
 	public static calculateNextAttemptDelayMs(
 		retryCount: number,
@@ -296,9 +336,9 @@ export class FiscalQueueRetryWorker {
 					? "KKT connection timed out or printer offline in clinic LAN"
 					: "Отсутствует чековая лента (Out of Paper)");
 
-			const failurePatch = buildRetryFailurePatch(
+			// Temporary device outage / out-of-paper must NOT consume retry budget toward dead_letter.
+			const offlinePatch = buildTransientOfflinePatch(
 				queueItem.payloadJson,
-				queueItem.retryCount ?? 0,
 				now,
 			);
 			const updated = await withTenantWriteCtx(organizationId, async (tx) => {
@@ -306,16 +346,16 @@ export class FiscalQueueRetryWorker {
 				const [row] = await targetDb
 					.update(fiscalReceiptQueue)
 					.set({
-						status: failurePatch.status,
+						status: offlinePatch.status,
 						lastError: errorMessage,
-						payloadJson: failurePatch.payloadJson,
-						retryCount: sql`${fiscalReceiptQueue.retryCount} + 1`,
+						payloadJson: offlinePatch.payloadJson,
 						updatedAt: now,
 					})
 					.where(
 						and(
 							eq(fiscalReceiptQueue.id, queueItemId),
 							eq(fiscalReceiptQueue.organizationId, organizationId),
+							eq(fiscalReceiptQueue.status, "printing"),
 						),
 					)
 					.returning();
@@ -324,9 +364,9 @@ export class FiscalQueueRetryWorker {
 
 			return {
 				success: false,
-				status: failurePatch.status,
+				status: offlinePatch.status,
 				item: updated,
-				retryCount: updated?.retryCount ?? queueItem.retryCount + 1,
+				retryCount: updated?.retryCount ?? queueItem.retryCount ?? 0,
 				error: errorMessage,
 			};
 		}
@@ -401,6 +441,8 @@ export class FiscalQueueRetryWorker {
 				ofdVerificationUrl: printResult.ofdVerificationUrl,
 				qrString: printResult.qrString ?? null,
 				receiptIssuedAt: printResult.receiptIssuedAt,
+				offlineAttempts: 0,
+				nextRetryAt: null,
 			};
 
 			const [updated] = await targetDb
@@ -450,8 +492,8 @@ export class FiscalQueueRetryWorker {
 						await runPaySync(targetDb);
 					}
 				} catch (paySyncErr) {
-					FiscalQueueRetryWorker.logger?.warn(
-						{ paySyncErr, paymentIds: targetPaymentIds },
+					getActiveFiscalLogger().warn(
+						{ err: safeLogError(paySyncErr), paymentIds: targetPaymentIds, queueItemId },
 						`[FiscalQueueRetryWorker] Failed to sync fiscal receipt to payments ${targetPaymentIds.join(", ")}`,
 					);
 				}
@@ -495,7 +537,8 @@ export class FiscalQueueRetryWorker {
 						]),
 					),
 				)
-				.orderBy(fiscalReceiptQueue.createdAt);
+				.orderBy(asc(fiscalReceiptQueue.createdAt), asc(fiscalReceiptQueue.id))
+				.limit(FISCAL_FLUSH_BATCH_LIMIT);
 
 			const rows = await (
 				typeof selectQuery === "object" &&
@@ -614,19 +657,63 @@ export class FiscalQueueRetryWorker {
 
 		let printedCount = 0;
 		let failedCount = 0;
-		const now = new Date();
+		let currentDeviceStatus: KktDeviceStatus = deviceStatus;
 
 		for (const item of pendingItems) {
-			if (!deviceStatus.online || !deviceStatus.paperOk) {
+			const attemptNow = new Date();
+			// Re-check device status before each receipt attempt in multi-item batches.
+			if (currentDeviceStatus.online && currentDeviceStatus.paperOk && (printedCount > 0 || failedCount > 0)) {
+				currentDeviceStatus = await safeCheckDeviceStatus(config);
+			}
+
+			// Re-verify claim ownership / lease before printing.
+			const leaseValid = await withTenantWriteCtx(organizationId, async (tx) => {
+				const targetDb = tx ?? db;
+				const [row] = await targetDb
+					.select({
+						status: fiscalReceiptQueue.status,
+						externalRequestId: fiscalReceiptQueue.externalRequestId,
+					})
+					.from(fiscalReceiptQueue)
+					.where(
+						and(
+							eq(fiscalReceiptQueue.id, item.id),
+							eq(fiscalReceiptQueue.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+				if (!row || row.status !== "printing") return false;
+				if (item.externalRequestId && row.externalRequestId !== item.externalRequestId) return false;
+				await targetDb
+					.update(fiscalReceiptQueue)
+					.set({ updatedAt: attemptNow })
+					.where(
+						and(
+							eq(fiscalReceiptQueue.id, item.id),
+							eq(fiscalReceiptQueue.organizationId, organizationId),
+							eq(fiscalReceiptQueue.status, "printing"),
+						),
+					);
+				return true;
+			});
+			if (!leaseValid) {
+				getActiveFiscalLogger().warn(
+					{ organizationId, queueItemId: item.id },
+					"[FiscalQueueRetryWorker] Skipping receipt because claim lease is no longer held",
+				);
+				continue;
+			}
+
+			if (!currentDeviceStatus.online || !currentDeviceStatus.paperOk) {
 				const offlineError =
-					deviceStatus.error ||
-					(!deviceStatus.online
+					currentDeviceStatus.error ||
+					(!currentDeviceStatus.online
 						? "KKT hardware offline or connection timed out"
 						: "Отсутствует чековая лента (Out of Paper)");
-				const failurePatch = buildRetryFailurePatch(
+				// Do not burn retry budget into dead_letter while device is offline or out of paper.
+				const offlinePatch = buildTransientOfflinePatch(
 					item.payloadJson,
-					item.retryCount ?? 0,
-					now,
+					attemptNow,
 				);
 
 				await withTenantWriteCtx(organizationId, async (tx) => {
@@ -634,16 +721,16 @@ export class FiscalQueueRetryWorker {
 					await targetDb
 						.update(fiscalReceiptQueue)
 						.set({
-							status: failurePatch.status,
+							status: offlinePatch.status,
 							lastError: offlineError,
-							payloadJson: failurePatch.payloadJson,
-							retryCount: sql`${fiscalReceiptQueue.retryCount} + 1`,
-							updatedAt: now,
+							payloadJson: offlinePatch.payloadJson,
+							updatedAt: attemptNow,
 						})
 						.where(
 							and(
 								eq(fiscalReceiptQueue.id, item.id),
 								eq(fiscalReceiptQueue.organizationId, organizationId),
+								eq(fiscalReceiptQueue.status, "printing"),
 							),
 						);
 				});
@@ -670,7 +757,7 @@ export class FiscalQueueRetryWorker {
 				printResult = {
 					success: false,
 					status: "hardware_offline",
-					receiptIssuedAt: now.toISOString(),
+					receiptIssuedAt: attemptNow.toISOString(),
 					errorCode: "PRINT_ERROR",
 					errorMessage: printErrorMsg,
 				};
@@ -682,7 +769,7 @@ export class FiscalQueueRetryWorker {
 					const failurePatch = buildRetryFailurePatch(
 						item.payloadJson,
 						item.retryCount ?? 0,
-						now,
+						attemptNow,
 					);
 					await targetDb
 						.update(fiscalReceiptQueue)
@@ -691,7 +778,7 @@ export class FiscalQueueRetryWorker {
 							lastError: printResult.errorMessage || "KKT print execution failed",
 							payloadJson: failurePatch.payloadJson,
 							retryCount: sql`${fiscalReceiptQueue.retryCount} + 1`,
-							updatedAt: now,
+							updatedAt: attemptNow,
 						})
 						.where(
 							and(
@@ -711,17 +798,19 @@ export class FiscalQueueRetryWorker {
 						ofdVerificationUrl: printResult.ofdVerificationUrl,
 						qrString: printResult.qrString ?? null,
 						receiptIssuedAt: printResult.receiptIssuedAt,
+						offlineAttempts: 0,
+						nextRetryAt: null,
 					};
 
 					await targetDb
 						.update(fiscalReceiptQueue)
 						.set({
 							status: "printed",
-							printedAt: now,
+							printedAt: attemptNow,
 							lastError: null,
 							payloadJson: updatedPayload,
 							retryCount: sql`${fiscalReceiptQueue.retryCount} + 1`,
-							updatedAt: now,
+							updatedAt: attemptNow,
 						})
 						.where(
 							and(
@@ -744,7 +833,7 @@ export class FiscalQueueRetryWorker {
 										fiscalReceiptIssuedAt: printResult.receiptIssuedAt,
 										fiscalReceiptUrl: printResult.ofdVerificationUrl?.trim() || null,
 										fiscalReceipt: buildFiscalReceiptDetails(payload, printResult),
-										updatedAt: now,
+										updatedAt: attemptNow,
 									})
 									.where(
 										and(
@@ -759,8 +848,8 @@ export class FiscalQueueRetryWorker {
 								await runBatchPaySync(targetDb);
 							}
 						} catch (paySyncErr) {
-							FiscalQueueRetryWorker.logger?.warn(
-								{ paySyncErr, paymentIds: targetPaymentIds },
+							getActiveFiscalLogger().warn(
+								{ err: safeLogError(paySyncErr), paymentIds: targetPaymentIds, queueItemId: item.id },
 								`[FiscalQueueRetryWorker] Failed to sync payments ${targetPaymentIds.join(", ")}`,
 							);
 						}
@@ -775,7 +864,7 @@ export class FiscalQueueRetryWorker {
 			totalProcessed: pendingItems.length,
 			printedCount,
 			failedCount,
-			deviceStatus,
+			deviceStatus: currentDeviceStatus,
 		};
 	}
 

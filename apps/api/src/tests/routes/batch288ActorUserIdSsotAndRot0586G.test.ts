@@ -789,6 +789,8 @@ describe("Batch288: resolveVerifiedActorUserId SSOT & ROT-058 treatmentPlan 404 
 					action: "confirm",
 					method: "qr_touch",
 					signerName: "Пациент Батч 288",
+					signatureBase64:
+						"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
 				},
 				seedOffset: 207,
 			},

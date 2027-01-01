@@ -14,6 +14,7 @@ import {
 } from "../../core/routeFactories.js";
 import {
 	applyClinicScalePresetInDbDetailed,
+	CashBoxNotFoundError,
 	ExtraChairsConfirmRequiredError,
 	getClinicFiscalSettingsFromDb,
 	getClinicSettingsFromDb,
@@ -113,7 +114,18 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 				message: "Некорректные параметры налогообложения или кассы.",
 			};
 		}
-		return updateClinicFiscalSettingsInDb(orgId, input, tx);
+		try {
+			return await updateClinicFiscalSettingsInDb(orgId, input, tx);
+		} catch (error) {
+			if (error instanceof CashBoxNotFoundError) {
+				reply.code(404);
+				return {
+					error: error.code,
+					message: error.message,
+				};
+			}
+			throw error;
+		}
 	};
 
 	defineTenantMutation(app, {

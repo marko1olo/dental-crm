@@ -98,6 +98,32 @@ export function isExecutivePeriod(val: unknown): val is ExecutivePeriod {
 	);
 }
 
+function parseDateBoundInTimeZone(
+	raw: string,
+	timeZone: string,
+	mode: "start" | "end",
+): Date | null {
+	const trimmed = raw.trim();
+	const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (ymdMatch) {
+		const y = Number(ymdMatch[1]);
+		const m = Number(ymdMatch[2]);
+		const d = Number(ymdMatch[3]);
+		return mode === "start"
+			? zonedDayStart(timeZone, y, m, d)
+			: zonedDayEnd(timeZone, y, m, d);
+	}
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) return null;
+	if (mode === "start") return parsed;
+	const parts = extractLocalCalendarParts(parsed, timeZone);
+	return zonedDayEnd(timeZone, parts.year, parts.month, parts.day);
+}
+
+function daysInLocalMonth(year: number, month1To12: number): number {
+	return new Date(Date.UTC(year, month1To12, 0)).getUTCDate();
+}
+
 export function resolveExecutiveDateRange(
 	period?: string,
 	fromDateIso?: string,
@@ -130,20 +156,16 @@ export function resolveExecutiveDateRange(
 		startDate = zonedDayStart(resolvedTz, localNow.year, 1, 1);
 		endDate = endOfToday;
 	} else if (execPeriod === "custom" && fromDateIso) {
-		const parsedFrom = new Date(fromDateIso);
-		startDate = Number.isNaN(parsedFrom.getTime())
-			? zonedDayStart(resolvedTz, localNow.year, localNow.month, 1)
-			: parsedFrom;
+		const parsedFrom = parseDateBoundInTimeZone(fromDateIso, resolvedTz, "start");
+		startDate = parsedFrom ?? zonedDayStart(resolvedTz, localNow.year, localNow.month, 1);
 		if (toDateIso) {
-			const parsedTo = new Date(toDateIso);
-			if (Number.isNaN(parsedTo.getTime())) {
-				endDate = endOfToday;
-			} else {
-				const toParts = extractLocalCalendarParts(parsedTo, resolvedTz);
-				endDate = zonedDayEnd(resolvedTz, toParts.year, toParts.month, toParts.day);
-			}
+			const parsedTo = parseDateBoundInTimeZone(toDateIso, resolvedTz, "end");
+			endDate = parsedTo ?? endOfToday;
 		} else {
 			endDate = endOfToday;
+		}
+		if (startDate.getTime() > endDate.getTime()) {
+			throw new RangeError("Начальная дата периода не может быть позже конечной даты.");
 		}
 	} else {
 		startDate = zonedDayStart(resolvedTz, localNow.year, localNow.month, 1);
@@ -321,6 +343,8 @@ export function resolveExecutiveRevenuePlanKopecks(params: {
 	readonly totalAvailableMinutes: number;
 	readonly daysCount: number;
 	readonly execPeriod: ExecutivePeriod;
+	readonly referenceDate?: Date | undefined;
+	readonly timeZone?: string | null | undefined;
 }): number | null {
 	const rawObj =
 		params.clinicScheduleRaw && typeof params.clinicScheduleRaw === "object"
@@ -337,6 +361,15 @@ export function resolveExecutiveRevenuePlanKopecks(params: {
 				: null;
 
 	if (explicitPlanKopecks !== null) {
+		const refTz = params.timeZone?.trim() || DEFAULT_CLINIC_TIME_ZONE;
+		const refParts = extractLocalCalendarParts(params.referenceDate ?? new Date(), refTz);
+		const monthDays =
+			params.execPeriod === "yesterday"
+				? daysInLocalMonth(
+						extractLocalCalendarParts(new Date((params.referenceDate ?? new Date()).getTime() - 86_400_000), refTz).year,
+						extractLocalCalendarParts(new Date((params.referenceDate ?? new Date()).getTime() - 86_400_000), refTz).month,
+					)
+				: daysInLocalMonth(refParts.year, refParts.month);
 		switch (params.execPeriod) {
 			case "month":
 				return Math.round(explicitPlanKopecks);
@@ -345,13 +378,13 @@ export function resolveExecutiveRevenuePlanKopecks(params: {
 			case "year":
 				return Math.round(explicitPlanKopecks * 12);
 			case "week":
-				return Math.round((explicitPlanKopecks * 7) / 30);
+				return Math.round((explicitPlanKopecks * 7) / monthDays);
 			case "day":
 			case "yesterday":
-				return Math.round(explicitPlanKopecks / 30);
+				return Math.round(explicitPlanKopecks / monthDays);
 			case "custom":
 			default:
-				return Math.round((explicitPlanKopecks * Math.max(1, params.daysCount)) / 30);
+				return Math.round((explicitPlanKopecks * Math.max(1, params.daysCount)) / monthDays);
 		}
 	}
 

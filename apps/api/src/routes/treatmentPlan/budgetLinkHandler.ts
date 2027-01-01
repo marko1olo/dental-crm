@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
@@ -68,9 +69,15 @@ export async function handleCreateBudgetLink(
 			patientId: plan.patientId,
 			doctorId: plan.doctorId || undefined,
 			authMethod: "phone_last4",
+			tx: executor,
 		});
 
-		const publicUrl = `/public/budget/${gen.token}`;
+		const shareUrl = gen.shareUrl;
+		const tokenHashPrefix = createHash("sha256")
+			.update(gen.token, "utf8")
+			.digest("hex")
+			.slice(0, 12);
+		const tokenMasked = `...${gen.token.slice(-6)}`;
 
 		const actorUserId = await resolveVerifiedActorUserId(
 			executor,
@@ -85,21 +92,26 @@ export async function handleCreateBudgetLink(
 			entityType: "treatment_plan",
 			entityId: plan.id,
 			action: "BUDGET_LINK_GENERATED",
-			reason: `Выпущена публичная ссылка на смету (token: ${gen.token})`,
+			reason: `Выпущена публичная ссылка на смету (ref: ${tokenMasked}, hash: ${tokenHashPrefix}, действует до ${gen.expiresAt ?? "не указано"})`,
 		});
 
 		onTenantTxCommit(() => {
 			wsBroker.broadcastToOrganization(organizationId, {
 				type: "TREATMENT_PLAN_BUDGET_LINK_CREATED",
-				payload: { planId: plan.id, token: gen.token, shareUrl: publicUrl },
+				payload: {
+					planId: plan.id,
+					tokenHashPrefix,
+					tokenMasked,
+					expiresAt: gen.expiresAt,
+				},
 			});
 		});
 
 		return {
 			success: true,
 			token: gen.token,
-			shareUrl: publicUrl,
-			publicUrl,
+			shareUrl,
+			publicUrl: shareUrl,
 			expiresAt: gen.expiresAt,
 		};
 	};

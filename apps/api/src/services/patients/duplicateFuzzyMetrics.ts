@@ -375,12 +375,30 @@ export function snilsKey(raw: string | null | undefined): string | null {
 	return digits.length === 11 ? digits : null;
 }
 
-/** Нормализация номера телефона в формат E.164 (+7... для РФ/КЗ), null для невалидных строк. */
+/** Нормализация номера телефона в формат E.164 с сохранением кода страны (`+1...`, `+7...`, `+998...`, `+375...`). */
 export function normalizePhoneE164(raw: string | null | undefined): string | null {
-	const key = phoneKey(raw ?? null);
-	if (!key) return null;
-	if (key.length === 10) return `+7${key}`;
-	return `+${key}`;
+	const trimmed = (raw ?? "").trim();
+	if (!trimmed) return null;
+	const digits = trimmed.replace(/\D/g, "");
+	if (digits.length < 10 || digits.length > 15) return null;
+	if (trimmed.startsWith("+")) {
+		return `+${digits}`;
+	}
+	if (digits.startsWith("00") && digits.length >= 12 && digits.length <= 17) {
+		const stripped = digits.slice(2);
+		return stripped.length >= 10 && stripped.length <= 15 ? `+${stripped}` : null;
+	}
+	// РФ/Казахстан без `+`: 8XXXXXXXXXX (11 цифр) -> +7XXXXXXXXXX
+	if (digits.length === 11 && digits.startsWith("8")) {
+		return `+7${digits.slice(1)}`;
+	}
+	if (digits.length === 11 && digits.startsWith("7")) {
+		return `+${digits}`;
+	}
+	if (digits.length === 10) {
+		return `+7${digits}`;
+	}
+	return `+${digits}`;
 }
 
 /** Нормализация даты рождения (DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD) в ISO YYYY-MM-DD. */

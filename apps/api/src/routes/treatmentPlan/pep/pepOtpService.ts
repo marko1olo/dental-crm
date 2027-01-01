@@ -1,7 +1,7 @@
 import { isValidUuid } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import {
 	PEP_OTP_MAX_ATTEMPTS,
@@ -64,14 +64,14 @@ export async function handleOtpRequest(
 				targetEntityType: "treatment_plan",
 				targetEntityId: planId,
 				purpose: "pep_sign_treatment_plan",
-				enforceCooldown: false,
+				enforceCooldown: true,
 				smsBody: (otpCode) =>
 					`Код подтверждения плана лечения DENTE: ${otpCode}. Действителен 10 минут.`,
 			});
 		};
 
 		const result = executor
-			? await runOtpWrite(executor)
+			? await withSavepoint(executor, runOtpWrite)
 			: await withTenantWriteCtx(organizationId, runOtpWrite);
 
 		if (result.status === "rate_limited") {
@@ -90,10 +90,11 @@ export async function handleOtpRequest(
 
 		return reply.code(200).send({
 			success: true,
-			smsSent: true,
+			smsSent: false,
+			deliveryStatus: result.deliveryStatus,
 			timeoutSeconds: 60,
 			targetPhone: result.maskedPhone,
-			message: "Проверочный код ПЭП отправлен на номер пациента.",
+			message: "Проверочный код ПЭП поставлен в очередь отправки на номер пациента.",
 		});
 	} catch (dbErr) {
 		request.log.error(

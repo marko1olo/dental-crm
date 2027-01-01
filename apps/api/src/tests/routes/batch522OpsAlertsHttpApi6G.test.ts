@@ -240,6 +240,7 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 					severity: "warning",
 					title: "Сверка склада 522",
 					message: "Проверьте расходники",
+					// Fail-closed Audit41-RO §1.1: missing/empty targetRoles must stay hidden from non-owner roles.
 					payloadJson: {},
 					status: "active",
 					expiresAt: futureExpiry,
@@ -254,7 +255,7 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 					severity: "critical",
 					title: "Острая боль",
 					message: "Перезвоните пациенту",
-					payloadJson: {},
+					payloadJson: { targetRoles: ["doctor", "registrar", "senior_admin"] },
 					status: "active",
 					expiresAt: futureExpiry,
 					createdAt: new Date(now.getTime() - 4_000),
@@ -267,7 +268,7 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 					severity: "info",
 					title: "Воронка удержания",
 					message: "Есть незавершённые планы",
-					payloadJson: {},
+					payloadJson: { targetRoles: ["marketer", "manager", "owner"] },
 					status: "active",
 					expiresAt: futureExpiry,
 					createdAt: new Date(now.getTime() - 1_000),
@@ -454,8 +455,8 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 		const matrix = [
 			{ orgId: ORG_TEAM, userId: DOC_TEAM, role: "doctor", expectIds: [ALERT_IDS.teamDocImaging, ALERT_IDS.teamPatientReply, ALERT_IDS.teamDocEmr] },
 			{ orgId: ORG_TEAM, userId: REG_TEAM, role: "registrar", expectIds: [ALERT_IDS.teamDocImaging, ALERT_IDS.teamPatientReply, ALERT_IDS.teamAdminUnbilled] },
-			{ orgId: ORG_TEAM, userId: SR_ADMIN_TEAM, role: "senior_admin", expectIds: [ALERT_IDS.teamDocImaging, ALERT_IDS.teamDupPayment, ALERT_IDS.teamPatientReply, ALERT_IDS.teamAdminUnbilled, ALERT_IDS.teamSanpinNoRoles] },
-			{ orgId: ORG_TEAM, userId: ASST_TEAM, role: "assistant", expectIds: [ALERT_IDS.teamSanpinNoRoles] },
+			{ orgId: ORG_TEAM, userId: SR_ADMIN_TEAM, role: "senior_admin", expectIds: [ALERT_IDS.teamDocImaging, ALERT_IDS.teamDupPayment, ALERT_IDS.teamPatientReply, ALERT_IDS.teamAdminUnbilled] },
+			{ orgId: ORG_TEAM, userId: ASST_TEAM, role: "assistant", expectIds: [] },
 			{ orgId: ORG_TEAM, userId: ACC_TEAM, role: "accountant", expectIds: [ALERT_IDS.teamDupPayment] },
 			{ orgId: ORG_TEAM, userId: MKT_TEAM, role: "marketer", expectIds: [ALERT_IDS.teamWeeklyRetention] },
 			{
@@ -472,8 +473,8 @@ describe("Batch522: /api/clinical/ops-alerts HTTP API, RBAC, Solo Mode, Expiry &
 					ALERT_IDS.teamWeeklyRetention,
 				],
 			},
-			{ orgId: ORG_SOLO, userId: DOC_SOLO, role: "doctor", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloSanpinNoRoles, ALERT_IDS.soloWeeklyRetention] },
-			{ orgId: ORG_SOLO, userId: OWNER_SOLO, role: "owner", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloSanpinNoRoles, ALERT_IDS.soloWeeklyRetention] },
+			{ orgId: ORG_SOLO, userId: DOC_SOLO, role: "doctor", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloWeeklyRetention] },
+			{ orgId: ORG_SOLO, userId: OWNER_SOLO, role: "owner", expectIds: [ALERT_IDS.soloDocEmr, ALERT_IDS.soloWeeklyRetention] },
 		] as const;
 
 		for (const row of matrix) {

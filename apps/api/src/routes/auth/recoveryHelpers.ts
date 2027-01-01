@@ -6,7 +6,7 @@
  */
 
 import crypto from "node:crypto";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { organizations, users } from "../../db/schema.js";
@@ -174,8 +174,18 @@ export const ownerLocalPhysicalResetBodySchema = z
 export const NEUTRAL_RECOVERY_RESPONSE = {
 	ok: true,
 	message:
-		"Если учётная запись найдена и канал доставки настроен, мы отправили инструкцию по восстановлению доступа.",
+		"Если учётная запись найдена и настроена почта или Telegram, мы отправили инструкцию по восстановлению. Если сообщение не пришло, выберите «Запрос администратору».",
 } as const;
+
+export class PreTenantPolicyError extends Error {
+	readonly context: string;
+
+	constructor(context: string) {
+		super(`Pre-tenant RLS bypass unavailable during ${context}`);
+		this.name = "PreTenantPolicyError";
+		this.context = context;
+	}
+}
 
 const UUID_PATTERN =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -200,6 +210,9 @@ export async function lookupActiveOwnerByIdentifier(rawIdentifier: string): Prom
 			)
 			.limit(2),
 	);
+	if (!userLookup.bypassActive) {
+		throw new PreTenantPolicyError("owner-recovery:lookup-user-by-email");
+	}
 	if (userLookup.rows.length === 1 && userLookup.rows[0]) {
 		const owner = userLookup.rows[0];
 		const orgLookup = await readUnderBypass((tx) =>
@@ -209,6 +222,9 @@ export async function lookupActiveOwnerByIdentifier(rawIdentifier: string): Prom
 				.where(eq(organizations.id, owner.organizationId))
 				.limit(1),
 		);
+		if (!orgLookup.bypassActive) {
+			throw new PreTenantPolicyError("owner-recovery:lookup-org-by-owner");
+		}
 		if (orgLookup.row) {
 			return { org: orgLookup.row, owner };
 		}
@@ -228,6 +244,9 @@ export async function lookupActiveOwnerByIdentifier(rawIdentifier: string): Prom
 			)
 			.limit(1),
 	);
+	if (!orgLookup.bypassActive) {
+		throw new PreTenantPolicyError("owner-recovery:lookup-org-by-identifier");
+	}
 	if (!orgLookup.row) return null;
 	const org = orgLookup.row;
 
@@ -242,8 +261,12 @@ export async function lookupActiveOwnerByIdentifier(rawIdentifier: string): Prom
 					eq(users.isActive, true),
 				),
 			)
+			.orderBy(asc(users.createdAt), asc(users.id))
 			.limit(1),
 	);
+	if (!ownerLookup.bypassActive) {
+		throw new PreTenantPolicyError("owner-recovery:lookup-owner-by-org");
+	}
 	if (!ownerLookup.row) return null;
 	return { org, owner: ownerLookup.row };
 }

@@ -87,13 +87,27 @@ describe("Executive Analytics Backend Query Resolvers", () => {
 		});
 		assert.equal(explicitMonthlyPlan, 200_000_000);
 
-		// 4. Масштабирование на неделю
+		// 4. Масштабирование на неделю (по реальному числу дней текущего месяца в указанной TZ)
+		const refDate = new Date("2026-04-15T12:00:00Z"); // апрель = 30 дней
 		const weekPlan = resolveExecutiveRevenuePlanKopecks({
 			clinicScheduleRaw: { revenuePlanKopecks: 300_000_000 },
 			totalAvailableMinutes: 4_800,
 			daysCount: 7,
 			execPeriod: "week",
+			referenceDate: refDate,
+			timeZone: "UTC",
 		});
 		assert.equal(weekPlan, Math.round((300_000_000 * 7) / 30));
+
+		// Февраль невисокосного года = 28 дней (не хардкод 30)
+		const febDayPlan = resolveExecutiveRevenuePlanKopecks({
+			clinicScheduleRaw: { revenuePlanKopecks: 280_000_000 },
+			totalAvailableMinutes: 4_800,
+			daysCount: 1,
+			execPeriod: "day",
+			referenceDate: new Date("2026-02-10T12:00:00Z"),
+			timeZone: "UTC",
+		});
+		assert.equal(febDayPlan, 10_000_000);
 	});
 });

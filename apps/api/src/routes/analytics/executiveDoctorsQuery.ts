@@ -433,7 +433,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			const revKop = toSafeKopecksNumber(revKopBig, `topDoctor.${d.doctorUserId}.revenueKopecks`);
 			const visitsCount = Number(d.completedCount ?? d.appointmentsCount ?? 0);
 			const totalAppts = Number(d.appointmentsCount ?? 0);
-			const attendance = totalAppts > 0 ? Math.round((visitsCount / totalAppts) * 100) : 100;
+			const attendance = totalAppts > 0 ? Math.round((visitsCount / totalAppts) * 100) : null;
 			const rebookingPercent = calculateDoctorRebookingPercent(
 				Number(d.rebookedPatientsCount ?? 0),
 				Number(d.rebookPatientsCount ?? 0),

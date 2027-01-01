@@ -1,13 +1,41 @@
 import { and, eq, ilike, inArray, or } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { familyDebitBodySchema } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { familyGroups, patientBonusBalances, patientRelationships, patients } from "../../db/schema.js";
+import { normalizePhoneE164 } from "../../services/patients/duplicateFuzzyMetrics.js";
 import { executeFamilyBonusRedeem } from "./bonusRedemptionService.js";
 import { executeCreateFamilyGroup, executeAddFamilyMember } from "../family/familyGroupWriteRoutes.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
+
+class LoyaltyFamilyHttpError extends Error {
+	readonly statusCode: number;
+	readonly payload: Record<string, unknown>;
+
+	constructor(statusCode: number, payload: Record<string, unknown>) {
+		super(
+			typeof payload.message === "string"
+				? payload.message
+				: String(payload.error ?? "LoyaltyFamilyError"),
+		);
+		this.name = "LoyaltyFamilyHttpError";
+		this.statusCode = statusCode;
+		this.payload = payload;
+	}
+}
+
+async function handleLoyaltyFamilyMutationError(
+	err: unknown,
+	reply: FastifyReply,
+): Promise<boolean> {
+	if (err instanceof LoyaltyFamilyHttpError) {
+		await reply.status(err.statusCode).send(err.payload);
+		return true;
+	}
+	return false;
+}
 
 const LOYALTY_READ_AUTH = {
 	allowClinicTokenWithoutStaff: false,
@@ -156,6 +184,12 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				};
 			});
 
+			const headMember = family.headPatientId
+				? membersList.find((m) => m.id === family.headPatientId)
+				: undefined;
+			const sponsorPatientId = family.headPatientId ?? cleanPatientId;
+			const sponsorFullName = headMember?.fullName ?? (sponsorPatientId === cleanPatientId ? patient.fullName : null);
+
 			return reply.send({
 				hasFamilyGroup: true,
 				group: {
@@ -164,10 +198,10 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 					headPatientId: family.headPatientId,
 				},
 				familyGroupId: family.id,
-				familyName: family.name ?? `Семья (${patient.fullName})`,
+				familyName: family.name ?? (sponsorFullName ? `Семья (${sponsorFullName})` : "Семейная группа"),
 				totalPooledPoints: totalPoints,
-				sponsorPatientId: family.headPatientId ?? cleanPatientId,
-				sponsorFullName: patient.fullName,
+				sponsorPatientId,
+				sponsorFullName,
 				members,
 			});
 		},
@@ -179,17 +213,23 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 		permission: FINANCE_CASHBOX_WRITE_PERMISSION,
 		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
+		onHandlerError: handleLoyaltyFamilyMutationError,
 		execute: async ({ organizationId: orgId, principal, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
+				throw new LoyaltyFamilyHttpError(400, {
 					error: "ValidationError",
 					message: "Некорректный формат Idempotency-Key (ожидается UUID/UUIDv7)",
 				});
 			}
 
 			const parsed = familyDebitBodySchema.safeParse(request.body);
-			if (!parsed.success) return reply.status(400).send({ message: "Некорректные параметры списания семьи", errors: parsed.error.format() });
+			if (!parsed.success) {
+				throw new LoyaltyFamilyHttpError(400, {
+					message: "Некорректные параметры списания семьи",
+					errors: parsed.error.format(),
+				});
+			}
 
 			const { sponsorPatientId, targetPatientId, pointsToDebit, description } = parsed.data;
 
@@ -200,14 +240,18 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 					.from(patients)
 					.where(and(eq(patients.organizationId, orgId), eq(patients.id, sponsorPatientId)))
 					.limit(1);
-				if (!sponsor) return reply.status(404).send({ message: "Спонсор не найден" });
+				if (!sponsor) {
+					throw new LoyaltyFamilyHttpError(404, { message: "Спонсор не найден" });
+				}
 
 				const [target] = await tx
 					.select({ id: patients.id, familyGroupId: patients.familyGroupId })
 					.from(patients)
 					.where(and(eq(patients.organizationId, orgId), eq(patients.id, targetPatientId)))
 					.limit(1);
-				if (!target) return reply.status(404).send({ message: "Целевой пациент не найден" });
+				if (!target) {
+					throw new LoyaltyFamilyHttpError(404, { message: "Целевой пациент не найден" });
+				}
 
 				const sameFamily = Boolean(
 					sponsor.familyGroupId &&
@@ -241,7 +285,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				const explicitlyAllowed = relRows.some((r) => r.canSpendFamilyWallet === true);
 				// isPrimaryPayer ≠ canSpendFamilyWallet: оплата счёта за пациента не даёт права списывать семейные бонусы.
 				if (explicitlyDenied || (!sameFamily && !explicitlyAllowed)) {
-					return reply.status(403).send({
+					throw new LoyaltyFamilyHttpError(403, {
 						message: "Пациенты не состоят в одной семейной группе и не имеют подтвержденных прав на списание баллов",
 						code: "UNAUTHORIZED_FAMILY_SPEND",
 					});
@@ -258,9 +302,15 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				createdById: principal.userId ?? null,
 				txClient: tx,
 			});
-			if ("notFound" in res) return reply.status(404).send({ message: "Участники семейной группы не найдены" });
-			if ("invalidInvoice" in res) return reply.status(res.code ?? 400).send({ message: res.message });
-			if ("insufficientPoints" in res) return reply.status(400).send({ message: "Недостаточно бонусов в семейном кошельке" });
+			if ("notFound" in res) {
+				throw new LoyaltyFamilyHttpError(404, { message: "Участники семейной группы не найдены" });
+			}
+			if ("invalidInvoice" in res) {
+				throw new LoyaltyFamilyHttpError(res.code ?? 400, { message: res.message });
+			}
+			if ("insufficientPoints" in res) {
+				throw new LoyaltyFamilyHttpError(400, { message: "Недостаточно бонусов в семейном кошельке" });
+			}
 
 			if ("replayed" in res && res.replayed) {
 				reply.header("idempotency-replayed", "true");
@@ -279,9 +329,15 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_WRITE_AUTH,
 		idempotency: "optional_header",
+		onHandlerError: handleLoyaltyFamilyMutationError,
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsed = familyLinkSchema.safeParse(request.body);
-			if (!parsed.success) return reply.status(400).send({ message: "Некорректные параметры связывания", errors: parsed.error.format() });
+			if (!parsed.success) {
+				throw new LoyaltyFamilyHttpError(400, {
+					message: "Некорректные параметры связывания",
+					errors: parsed.error.format(),
+				});
+			}
 
 			const { primaryPatientId, relativePatientId } = parsed.data;
 
@@ -290,7 +346,9 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				.from(patients)
 				.where(and(eq(patients.organizationId, orgId), eq(patients.id, primaryPatientId)))
 				.limit(1);
-			if (!primary) return reply.status(404).send({ message: "Основной пациент не найден" });
+			if (!primary) {
+				throw new LoyaltyFamilyHttpError(404, { message: "Основной пациент не найден" });
+			}
 
 			const cleanRelativeInput = relativePatientId.trim();
 			const isUuid = isValidUuid(cleanRelativeInput);
@@ -307,29 +365,47 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 			}
 
 			if (!relative) {
-				const digits = cleanRelativeInput.replace(/\D/g, "");
+				const normalizedE164 = normalizePhoneE164(cleanRelativeInput);
 				const escapedInput = cleanRelativeInput.replace(/[\\%_]/g, "\\$&");
 				const searchConditions = [ilike(patients.fullName, `%${escapedInput}%`)];
-				if (digits.length >= 4) {
-					searchConditions.push(ilike(patients.phone, `%${digits}%`));
+				if (normalizedE164) {
+					searchConditions.push(eq(patients.phone, normalizedE164));
 				}
 				const foundList = await tx
-					.select({ id: patients.id, fullName: patients.fullName, familyGroupId: patients.familyGroupId })
+					.select({ id: patients.id, fullName: patients.fullName, familyGroupId: patients.familyGroupId, phone: patients.phone })
 					.from(patients)
 					.where(and(eq(patients.organizationId, orgId), or(...searchConditions)))
 					.limit(3);
-				const nonSelfMatches = foundList.filter((p) => p.id !== primary.id);
+				let matches = foundList;
+				if (matches.length === 0 && normalizedE164) {
+					// Fallback: match stored phone variants strictly by full normalized E.164 equality.
+					const phoneCandidates = await tx
+						.select({ id: patients.id, fullName: patients.fullName, familyGroupId: patients.familyGroupId, phone: patients.phone })
+						.from(patients)
+						.where(and(eq(patients.organizationId, orgId), ilike(patients.phone, `%${normalizedE164.slice(-7)}%`)))
+						.limit(25);
+					matches = phoneCandidates.filter((p) => normalizePhoneE164(p.phone) === normalizedE164);
+				}
+				const nonSelfMatches = matches.filter((p) => p.id !== primary.id);
 				if (nonSelfMatches.length > 1) {
-					return reply.status(409).send({
+					throw new LoyaltyFamilyHttpError(409, {
 						error: "AmbiguousRelativeMatch",
 						message: "Найдено несколько пациентов с похожими данными — укажите точный номер телефона.",
 					});
 				}
-				relative = nonSelfMatches[0] ?? foundList[0];
+				relative = nonSelfMatches[0] ?? matches[0];
 			}
 
-			if (!relative) return reply.status(404).send({ message: "Родственник с указанным идентификатором, именем или телефоном не найден в картотеке клиники" });
-			if (primary.id === relative.id) return reply.status(400).send({ message: "Нельзя привязать пациента к самому себе в качестве родственника" });
+			if (!relative) {
+				throw new LoyaltyFamilyHttpError(404, {
+					message: "Родственник с указанным идентификатором, именем или телефоном не найден в картотеке клиники",
+				});
+			}
+			if (primary.id === relative.id) {
+				throw new LoyaltyFamilyHttpError(400, {
+					message: "Нельзя привязать пациента к самому себе в качестве родственника",
+				});
+			}
 
 			let targetGroupId = primary.familyGroupId;
 			if (!targetGroupId) {
@@ -342,7 +418,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 					txClient: tx,
 				});
 				if (!createRes.success) {
-					return reply.status(createRes.status).send({ message: createRes.message });
+					throw new LoyaltyFamilyHttpError(createRes.status, { message: createRes.message });
 				}
 				targetGroupId = createRes.family.id;
 			}
@@ -356,7 +432,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 			});
 
 			if (!addRes.success) {
-				return reply.status(addRes.status).send({ message: addRes.body.message });
+				throw new LoyaltyFamilyHttpError(addRes.status, { message: addRes.body.message });
 			}
 
 			const [balance] = await tx

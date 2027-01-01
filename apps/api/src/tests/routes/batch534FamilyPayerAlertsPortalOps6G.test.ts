@@ -425,7 +425,7 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 					severity: "critical",
 					title: "Острая боль",
 					message: "Пациент сообщил об острой боли",
-					payloadJson: {},
+					payloadJson: { targetRoles: ["manager", "owner"] },
 					status: "active",
 					expiresAt: future,
 				},
@@ -437,7 +437,7 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 					severity: "warning",
 					title: "Жалоба пациента",
 					message: "Требуется ответ управляющего",
-					payloadJson: {},
+					payloadJson: { targetRoles: ["manager", "owner"] },
 					status: "active",
 					expiresAt: future,
 				},
@@ -645,7 +645,8 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 					),
 				);
 			assert.equal(removedRel?.canSpendFamilyWallet, false);
-			assert.equal(removedRel?.isPrimaryPayer, false);
+			// wallet != payer (Audit41-RO §1.6): leaving family wallet must preserve explicit isPrimaryPayer=true
+			assert.equal(removedRel?.isPrimaryPayer, true);
 
 			const [famMixed] = await tx.select().from(familyGroups).where(eq(familyGroups.id, FAM_MIXED));
 			assert.equal(famMixed?.headPatientId, PAT_ADULT_SPOUSE, "Only adult spouse may become head");
@@ -782,7 +783,8 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 			limit: 50,
 		});
 		assert.equal(docVisible.some((r) => r.id === emrRow?.id), true);
-		assert.equal(docVisible.some((r) => r.id === LEGACY_EMR_ALERT_ID), true);
+		// Fail-closed Audit41-RO §1.1: legacy row without targetRoles must NOT leak even to doctor
+		assert.equal(docVisible.some((r) => r.id === LEGACY_EMR_ALERT_ID), false);
 
 		// Manager receives all patient_reply_* domains
 		for (const dom of ["patient_reply_urgent_pain", "patient_reply_complaint", "patient_reply_opt_out", "patient_reply_opt_out_review", "patient_reply_followup"]) {

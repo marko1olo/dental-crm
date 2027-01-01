@@ -1,13 +1,16 @@
 import { parseStrictFiniteNumber } from "@dental/shared";
-import { and, eq, gte, lte, sql, type Column } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql, type Column } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
-import { appointments, organizations } from "../../db/schema.js";
+import { appointments, chairs, organizations } from "../../db/schema.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { inClinicZone } from "../../services/reports/managerReports.js";
 import { isNotSandboxAppointmentSql } from "../../services/finance/trainingSandboxIsolation.js";
 import {
 	hasExplicitClinicScheduleWorkHours,
 	resolveClinicScheduleWorkHours,
 } from "./executiveKpiDateUtils.js";
+
+const heatmapLogger = createApiLogger("noShowHeatmapCalculator");
 
 export interface HeatmapCell {
 	dayOfWeek: number;
@@ -50,6 +53,7 @@ export async function calculateNoShowHeatmap(
 	executor?: TenantDb,
 	endDate?: Date,
 	clinicScheduleRaw?: unknown,
+	branchId?: string | undefined,
 ): Promise<NoShowHeatmap> {
 	const noShowTimeBucket = inClinicZone(
 		appointments.startsAt,
@@ -59,6 +63,16 @@ export async function calculateNoShowHeatmap(
 	const hourExpr = sql`extract(hour from ${noShowTimeBucket})::int`;
 
 	const runQuery = async (tx: TenantDb) => {
+		let branchFilter = sql`true`;
+		if (branchId) {
+			const branchChairs = await tx
+				.select({ id: chairs.id })
+				.from(chairs)
+				.where(and(eq(chairs.organizationId, orgId), eq(chairs.clinicId, branchId)));
+			branchFilter = branchChairs.length > 0
+				? inArray(appointments.chairId, branchChairs.map((c) => c.id))
+				: sql`false`;
+		}
 		const rows = await tx
 			.select({
 				dayOfWeek: dowExpr,
@@ -72,6 +86,7 @@ export async function calculateNoShowHeatmap(
 					withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate, endDate),
 					isNotSandboxAppointmentSql(),
 					sql`${appointments.status} in ('cancelled', 'no_show')`,
+					branchFilter,
 				),
 			)
 			.groupBy(dowExpr, hourExpr, appointments.status);
@@ -120,8 +135,24 @@ export async function calculateNoShowHeatmap(
 	}
 
 	for (const row of noShowRaw) {
-		const dow = parseStrictFiniteNumber(row.dayOfWeek) ?? 1;
-		const hr = Math.max(0, Math.min(23, Math.floor(parseStrictFiniteNumber(row.hour) ?? 0)));
+		const parsedDow = parseStrictFiniteNumber(row.dayOfWeek);
+		if (parsedDow === null || !Number.isInteger(parsedDow) || parsedDow < 1 || parsedDow > 7) {
+			heatmapLogger.warn(
+				{ organizationId: orgId, dayOfWeek: row.dayOfWeek, hour: row.hour, status: row.status },
+				"[noShowHeatmapCalculator] Dropping row with invalid ISO weekday",
+			);
+			continue;
+		}
+		const dow = parsedDow;
+		const parsedHr = parseStrictFiniteNumber(row.hour);
+		if (parsedHr === null || parsedHr < 0 || parsedHr > 23) {
+			heatmapLogger.warn(
+				{ organizationId: orgId, dayOfWeek: row.dayOfWeek, hour: row.hour, status: row.status },
+				"[noShowHeatmapCalculator] Dropping row with invalid hour",
+			);
+			continue;
+		}
+		const hr = Math.floor(parsedHr);
 		const rawCnt = parseStrictFiniteNumber(row.count);
 		const cnt = rawCnt !== null && rawCnt > 0 ? Math.floor(rawCnt) : 0;
 		minHour = minHour === null ? hr : Math.min(minHour, hr);

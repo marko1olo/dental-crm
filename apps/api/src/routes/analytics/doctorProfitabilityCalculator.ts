@@ -8,7 +8,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { and, eq, gte, inArray, lte, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -18,6 +18,7 @@ import {
 } from "../../db/paymentRefundSql.js";
 import {
 	appointments,
+	chairs,
 	doctorCommissions,
 	doctorPayrollStatements,
 	inventoryTransactions,
@@ -29,6 +30,7 @@ import {
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { fetchDoctorPayrollDatasetBatch } from "../payrollModules/payrollDatasetBatchQuery.js";
+import { resolveDoctorPayrollSettings } from "../payrollModules/payrollTypesAndQueries.js";
 import { parseStrictBigIntKopecks } from "./executiveDoctorsQuery.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
@@ -56,7 +58,6 @@ export interface DoctorProfitabilityItem {
 	completionRate: number | null;
 	servicesCount: number;
 	catalogServicesCount?: number | undefined;
-	services804nCount?: number | undefined;
 	labOrdersCount: number;
 	labOrdersCostRub: number;
 	labOrdersCostKopecks?: number | undefined;
@@ -90,11 +91,27 @@ export async function calculateDoctorProfitability(
 	startDate?: Date,
 	executor?: TenantDb,
 	endDate?: Date,
+	branchId?: string | undefined,
 ): Promise<DoctorProfitabilityItem[]> {
 	const runQuery = async (tx: TenantDb): Promise<DoctorProfitabilityItem[]> => {
 		const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 		const startMonthKey = startDate ? formatDateKeyInTimeZone(startDate, tz).slice(0, 7) : undefined;
 		const endMonthKey = endDate ? formatDateKeyInTimeZone(endDate, tz).slice(0, 7) : undefined;
+		const branchChairIds = branchId
+			? (
+					await tx
+						.select({ id: chairs.id })
+						.from(chairs)
+						.where(and(eq(chairs.organizationId, orgId), eq(chairs.clinicId, branchId)))
+				).map((c) => c.id)
+			: null;
+		const branchApptFilter =
+			branchId && branchChairIds
+				? branchChairIds.length > 0
+					? inArray(appointments.chairId, branchChairIds)
+					: sql`false`
+				: sql`true`;
+		const branchPaymentFilter = branchId ? eq(payments.clinicId, branchId) : sql`true`;
 		const docProfRes = await tx
 			.select({
 				doctorId: appointments.doctorUserId,
@@ -124,6 +141,7 @@ export async function calculateDoctorProfitability(
 					inArray(payments.status, ["paid", "refunded"]),
 					isNotSandboxPaymentSql(),
 					isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+					branchPaymentFilter,
 				),
 			)
 			.groupBy(appointments.doctorUserId);
@@ -147,7 +165,7 @@ export async function calculateDoctorProfitability(
 				totalMinutes: sql<number>`coalesce(sum(case when ${appointments.status} not in ('cancelled', 'no_show') then extract(epoch from (${appointments.endsAt} - ${appointments.startsAt})) / 60 else 0 end), 0)::int`,
 			})
 			.from(appointments)
-			.where(and(withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate, endDate), isNotSandboxAppointmentSql()))
+			.where(and(withDateFilter(orgId, appointments.organizationId, appointments.startsAt, startDate, endDate), isNotSandboxAppointmentSql(), branchApptFilter))
 			.groupBy(appointments.doctorUserId);
 
 		const docApptMap = new Map(
@@ -155,10 +173,13 @@ export async function calculateDoctorProfitability(
 		);
 
 		const allDocs = await tx
-			.select({ id: users.id, fullName: users.fullName, specialties: users.specialties })
+			.select({ id: users.id, fullName: users.fullName, specialties: users.specialties, uiPreferences: users.uiPreferences })
 			.from(users)
 			.where(eq(users.organizationId, orgId));
 		const docMap = new Map(allDocs.map((d) => [d.id, d.fullName]));
+		const docPayrollSettingsMap = new Map(
+			allDocs.map((d) => [d.id, resolveDoctorPayrollSettings(d.uiPreferences)]),
+		);
 		const docSpecialtyMap = new Map(
 			allDocs.map((d) => {
 				const spec = Array.isArray(d.specialties) && d.specialties[0]
@@ -276,12 +297,13 @@ export async function calculateDoctorProfitability(
 					eq(doctorCommissions.organizationId, orgId),
 					eq(doctorCommissions.isActive, true),
 				),
-			);
+			)
+			.orderBy(desc(doctorCommissions.effectiveFrom), desc(doctorCommissions.createdAt), desc(doctorCommissions.id));
 
 		const commMap = new Map<string, number>();
 		for (const c of commRows) {
 			const docKey = c.userId || c.doctorId;
-			if (!docKey) continue;
+			if (!docKey || commMap.has(docKey)) continue;
 			const rawRate = c.commissionPercent?.trim() || c.commissionPct?.trim();
 			if (!rawRate) continue;
 			const rate = Number(rawRate);
@@ -397,6 +419,13 @@ export async function calculateDoctorProfitability(
 					const docName = docMap.get(docId)?.trim() || "";
 					const specialtyId = docSpecialtyMap.get(docId) ?? "";
 
+					const payrollSettings = docPayrollSettingsMap.get(docId) ?? {
+						payoutModel: "percentage" as const,
+						taxRegime: "employee" as const,
+						defaultShiftRateKop: 0,
+						minGuaranteeMonthlyKop: 0,
+					};
+					const isChairRental = payrollSettings.payoutModel === "chair_rental";
 					const payrollResult = calculateDoctorPeriodPayroll({
 						doctorId: docId,
 						doctorName: docName,
@@ -405,8 +434,8 @@ export async function calculateDoctorProfitability(
 						periodEndIso: toStr,
 						services: dataset.completedServices,
 						customBasePercentage: commissionRate,
-						payoutModel: "percentage",
-						chairRentalKop: 0,
+						payoutModel: payrollSettings.payoutModel,
+						chairRentalKop: isChairRental ? dataset.shiftsCount * payrollSettings.defaultShiftRateKop : 0,
 						advancePayoutKop: 0,
 						...(dataset.refundDeductions !== undefined ? { refundDeductions: dataset.refundDeductions } : {}),
 						...(dataset.unallocatedLabKop !== undefined ? { unallocatedLabKop: dataset.unallocatedLabKop } : {}),
@@ -476,15 +505,13 @@ export async function calculateDoctorProfitability(
 				const doctorPayrollRub = kopecksToRubles(doctorPayrollKopecks);
 				const clinicMarginKopecks = marginIndeterminate
 					? null
-					: revenueKopecks > 0
-						? requireSafeKopecksNumber(
-								BigInt(revenueKopecks) -
-									BigInt(labOrdersCostKopecks) -
-									BigInt(doctorPayrollKopecks) -
-									BigInt(materialsCostKopecks),
-								"doctorProfitability.clinicMarginKopecks",
-							)
-						: 0;
+					: requireSafeKopecksNumber(
+							BigInt(revenueKopecks) -
+								BigInt(labOrdersCostKopecks) -
+								BigInt(doctorPayrollKopecks) -
+								BigInt(materialsCostKopecks),
+							"doctorProfitability.clinicMarginKopecks",
+						);
 				const clinicMarginRub =
 					clinicMarginKopecks === null ? null : kopecksToRubles(clinicMarginKopecks);
 				const margin =
@@ -510,8 +537,6 @@ export async function calculateDoctorProfitability(
 					completionRate,
 					servicesCount,
 					catalogServicesCount: servicesCount,
-					// dente-allow-legacy-dto: apps/web analyticsDoctorPayloadParser.ts:96-97 still reads services804nCount (stop-zone)
-					services804nCount: servicesCount,
 					labOrdersCount,
 					labOrdersCostRub,
 					labOrdersCostKopecks,
@@ -526,13 +551,14 @@ export async function calculateDoctorProfitability(
 			})
 			.filter(
 				(x) =>
-					x.revenue > 0 ||
+					x.revenue !== 0 ||
 					(x.appointmentsCount ?? 0) > 0 ||
 					(x.servicesCount ?? 0) > 0 ||
 					(x.catalogServicesCount ?? 0) > 0 ||
-					(x.services804nCount ?? 0) > 0 ||
 					(x.labOrdersCount ?? 0) > 0 ||
-					(x.doctorPayrollRub ?? 0) > 0,
+					(x.labOrdersCostKopecks ?? 0) > 0 ||
+					(x.materialsCostKopecks ?? 0) > 0 ||
+					(x.doctorPayrollRub ?? 0) !== 0,
 			)
 			.sort((a, b) => b.revenue - a.revenue);
 	};

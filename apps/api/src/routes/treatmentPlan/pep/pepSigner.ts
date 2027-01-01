@@ -12,7 +12,6 @@ import {
 } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
-import { LEDGER_ID_PREFIX_LENGTH } from "../../odontogram/types.js";
 import { cancelRejectedPlanTierLedgerItems } from "../handlers/mutations/planLedgerSync.js";
 import {
 	createInvoiceForApprovedPlan,
@@ -95,7 +94,6 @@ export async function handleSignTreatmentPlanPep(
 		return handleOtpRequest(planId, targetPhone, request, reply, organizationId, initialData.plan.patientId, tx);
 	}
 
-	const ledgerPrefix = planId.slice(0, LEDGER_ID_PREFIX_LENGTH).toLowerCase();
 	const pepMethodKey = data.method === "sms" ? "pep_sms" : data.method === "qr_touch" ? "pep_qr_touch" : "paper_physical";
 
 	const runSign = async (executor: TenantDb) => {
@@ -110,6 +108,15 @@ export async function handleSignTreatmentPlanPep(
 		if (!planToLock) {
 			return { kind: "not_found" as const };
 		}
+
+		const trimmedSignatureBase64 = data.signatureBase64?.trim() ?? "";
+		let verifiedByOtp = false;
+		let verificationLevel:
+			| "verified_sms_otp"
+			| "verified_qr_otp"
+			| "unverified_touch_capture"
+			| "paper_scan_attached"
+			| "paper_unverified" = "paper_unverified";
 
 		if (data.method === "sms") {
 			const otpOutcome = await verifyOtpCodeDetailed(
@@ -127,6 +134,39 @@ export async function handleSignTreatmentPlanPep(
 							: ("invalid_code" as const),
 				};
 			}
+			verifiedByOtp = true;
+			verificationLevel = "verified_sms_otp";
+		} else if (data.method === "qr_touch") {
+			if (data.code?.trim()) {
+				const otpOutcome = await verifyOtpCodeDetailed(
+					planId,
+					data.code,
+					organizationId,
+					planToLock.patientId,
+					executor,
+				);
+				if (!otpOutcome.ok) {
+					return {
+						kind:
+							otpOutcome.reason === "attempts_exceeded"
+								? ("attempts_exceeded" as const)
+								: ("invalid_code" as const),
+					};
+				}
+				verifiedByOtp = true;
+				verificationLevel = "verified_qr_otp";
+			} else if (trimmedSignatureBase64.length >= 16) {
+				verifiedByOtp = false;
+				verificationLevel = "unverified_touch_capture";
+			} else {
+				return { kind: "proof_required" as const };
+			}
+		} else {
+			verifiedByOtp = false;
+			verificationLevel =
+				trimmedSignatureBase64.length >= 16
+					? "paper_scan_attached"
+					: "paper_unverified";
 		}
 
 		const [patientRow] = await executor
@@ -165,8 +205,8 @@ export async function handleSignTreatmentPlanPep(
 			diagnosisIcd10: planToLock.diagnosisIcd10 ?? null,
 			priceFreezePolicy: planToLock.priceFreezePolicy ?? "standard_30_days",
 			discountMode: planToLock.discountMode ?? "plan_fixed",
-			totalPriceKopecks: planToLock.totalPriceKopecks ? String(planToLock.totalPriceKopecks) : null,
-			planDiscountKopecks: planToLock.planDiscountKopecks ? String(planToLock.planDiscountKopecks) : null,
+			totalPriceKopecks: planToLock.totalPriceKopecks != null ? String(planToLock.totalPriceKopecks) : null,
+			planDiscountKopecks: planToLock.planDiscountKopecks != null ? String(planToLock.planDiscountKopecks) : null,
 			totalPriceRub: kopecksToRubles(
 				requireSafeKopecksNumber(
 					planToLock.totalPriceKopecks,
@@ -190,8 +230,8 @@ export async function handleSignTreatmentPlanPep(
 					priceId: it.priceId,
 					name: it.name,
 					quantity: it.quantity,
-					priceKopecks: it.priceKopecks ? String(it.priceKopecks) : null,
-					discountKopecks: it.discountKopecks ? String(it.discountKopecks) : null,
+					priceKopecks: it.priceKopecks != null ? String(it.priceKopecks) : null,
+					discountKopecks: it.discountKopecks != null ? String(it.discountKopecks) : null,
 				}))
 				.sort((a, b) => (a.phase - b.phase) || (a.toothNumber || 0) - (b.toothNumber || 0) || a.id.localeCompare(b.id)),
 		};
@@ -202,11 +242,12 @@ export async function handleSignTreatmentPlanPep(
 			signedAtIso: new Date().toISOString(),
 			signerPhone: targetPhone,
 			signerName: patientFullName,
-			clientIp: request.ip || "127.0.0.1",
+			clientIp: request.ip?.trim() || null,
 			userAgent: request.headers["user-agent"] || "",
 			documentHash,
-			signatureBase64: data.signatureBase64 || null,
-			verified: true,
+			signatureBase64: trimmedSignatureBase64 || null,
+			verified: verifiedByOtp,
+			verificationLevel,
 		};
 
 		const [updated] = await executor
@@ -232,7 +273,7 @@ export async function handleSignTreatmentPlanPep(
 						eq(treatmentItems.status, "proposed"),
 						or(
 							eq(treatmentItems.treatmentPlanId, planId),
-							sql`lower(left(${treatmentItems.id}::text, ${sql.raw(String(LEDGER_ID_PREFIX_LENGTH))})) = ${ledgerPrefix}`,
+							sql`${treatmentItems.treatmentPlanItemId} IN (SELECT id FROM treatment_plan_items_new WHERE plan_id = ${planId} AND organization_id = ${organizationId})`,
 						),
 					),
 				);
@@ -276,13 +317,19 @@ export async function handleSignTreatmentPlanPep(
 				request,
 			);
 
+			const auditReason = verifiedByOtp
+				? `План лечения «${planToLock.name}» утверждён и подтверждён одноразовым кодом ПЭП (${pepMethodKey})`
+				: pepMethodKey === "pep_qr_touch"
+					? `План лечения «${planToLock.name}» утверждён по снимку касания QR (без проверки одноразового кода)`
+					: `План лечения «${planToLock.name}» утверждён на бумажном носителе (${verificationLevel === "paper_scan_attached" ? "вложение прикреплено" : "без вложения"}, без криптопроверки ПЭП)`;
+
 			await executor.insert(auditEvents).values({
 				organizationId,
 				actorUserId,
 				entityType: "treatment_plan",
 				entityId: planId,
 				action: "TREATMENT_PLAN_SIGNED_PEP",
-				reason: `План лечения «${planToLock.name}» успешно утвержден и подписан через ПЭП (${pepMethodKey})`,
+				reason: auditReason,
 			});
 		}
 
@@ -335,6 +382,12 @@ export async function handleSignTreatmentPlanPep(
 		return reply.code(429).send({
 			error: "OtpAttemptsExceeded",
 			message: "Превышено допустимое число попыток ввода СМС-кода. Запросите новый код.",
+		});
+	}
+	if (txResult.kind === "proof_required") {
+		return reply.code(400).send({
+			error: "SignatureProofRequired",
+			message: "Для подтверждения через QR укажите одноразовый код или подпись пациента.",
 		});
 	}
 	if (txResult.kind === "invalid_code") {

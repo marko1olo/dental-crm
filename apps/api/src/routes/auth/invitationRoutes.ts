@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { staffRoleSchema } from "@dental/shared";
+import { isValidUuid, staffRoleSchema } from "@dental/shared";
 import { and, eq, gt, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
@@ -272,10 +272,12 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 					.select()
 					.from(userInvitations)
 					.where(
-						or(
-							eq(userInvitations.inviteToken, tokenHash),
-							eq(userInvitations.inviteToken, token),
-						),
+						isValidUuid(token)
+							? or(
+									eq(userInvitations.inviteToken, tokenHash),
+									eq(userInvitations.inviteToken, token),
+								)
+							: eq(userInvitations.inviteToken, tokenHash),
 					)
 					.limit(1),
 			);

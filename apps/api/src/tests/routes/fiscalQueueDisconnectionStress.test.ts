@@ -413,7 +413,7 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 			);
 		});
 
-		it("2.2 Increments retryCount on each retry while KKT is offline", async () => {
+		it("2.2 Preserves retryCount and advances offlineAttempts backoff while KKT is offline", async () => {
 			process.env.KKM_FORCE_OFFLINE = "1";
 
 			// Query queue for offline items
@@ -432,7 +432,30 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 			const targetItem = items[0];
 			const initialRetryCount = targetItem.retryCount;
 
-			// Trigger retry
+			const [beforeRow] = await withFixtureTenant(ORG_ID, async () =>
+				db
+					.select({ payloadJson: fiscalReceiptQueue.payloadJson })
+					.from(fiscalReceiptQueue)
+					.where(
+						and(
+							eq(fiscalReceiptQueue.id, targetItem.id),
+							eq(fiscalReceiptQueue.organizationId, ORG_ID),
+						),
+					),
+			);
+			const beforePayload =
+				beforeRow?.payloadJson && typeof beforeRow.payloadJson === "object"
+					? beforeRow.payloadJson
+					: null;
+			const prevOfflineAttempts =
+				beforePayload &&
+				"offlineAttempts" in beforePayload &&
+				typeof beforePayload.offlineAttempts === "number"
+					? beforePayload.offlineAttempts
+					: 0;
+
+			// Trigger retry while hardware is temporarily offline
+			const beforeRetryMs = Date.now();
 			const retryRes = await app.inject({
 				method: "POST",
 				url: `/api/fiscal/queue/${targetItem.id}/retry`,
@@ -447,7 +470,49 @@ describe("54-FZ Fiscal Receipt Queue & Disconnection Stress Test Suite", () => {
 			const retryJson = retryRes.json();
 			assert.equal(retryJson.success, false);
 			assert.equal(retryJson.status, "hardware_offline");
-			assert.equal(retryJson.retryCount, initialRetryCount + 1);
+			assert.equal(
+				retryJson.retryCount,
+				initialRetryCount,
+				"Temporary KKT offline must not burn retryCount toward dead_letter",
+			);
+
+			const [afterRow] = await withFixtureTenant(ORG_ID, async () =>
+				db
+					.select({
+						retryCount: fiscalReceiptQueue.retryCount,
+						payloadJson: fiscalReceiptQueue.payloadJson,
+					})
+					.from(fiscalReceiptQueue)
+					.where(
+						and(
+							eq(fiscalReceiptQueue.id, targetItem.id),
+							eq(fiscalReceiptQueue.organizationId, ORG_ID),
+						),
+					),
+			);
+			assert.equal(afterRow?.retryCount, initialRetryCount);
+			const afterPayload =
+				afterRow?.payloadJson && typeof afterRow.payloadJson === "object"
+					? afterRow.payloadJson
+					: null;
+			assert.equal(
+				afterPayload && "offlineAttempts" in afterPayload
+					? afterPayload.offlineAttempts
+					: null,
+				prevOfflineAttempts + 1,
+				"Temporary KKT offline must increment offlineAttempts for exponential backoff",
+			);
+			const nextRetryAt =
+				afterPayload &&
+				"nextRetryAt" in afterPayload &&
+				typeof afterPayload.nextRetryAt === "string"
+					? afterPayload.nextRetryAt
+					: null;
+			assert.ok(nextRetryAt, "nextRetryAt must be scheduled while offline");
+			assert.ok(
+				Date.parse(nextRetryAt) > beforeRetryMs,
+				"nextRetryAt must be in the future",
+			);
 		});
 	});
 

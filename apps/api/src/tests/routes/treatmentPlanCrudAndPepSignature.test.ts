@@ -372,7 +372,8 @@ describe("Treatment Plan CRUD & PEP (SMS/QR) Digital Signature API", () => {
 		assert.equal(reqCodeRes.statusCode, 200);
 		const reqCodeBody = JSON.parse(reqCodeRes.body);
 		assert.equal(reqCodeBody.success, true);
-		assert.equal(reqCodeBody.smsSent, true);
+		assert.equal(reqCodeBody.smsSent, false);
+		assert.equal(reqCodeBody.deliveryStatus, "queued");
 		assert.equal(reqCodeBody.timeoutSeconds, 60);
 
 		const [outboxSms] = await withTenantReadCtx(ORG_ID, async (tx) =>

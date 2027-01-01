@@ -33,6 +33,7 @@ import {
 	resolveClinicScheduleWorkHours,
 	resolveExecutiveDateRange,
 } from "./executiveKpiDateUtils.js";
+import { notStornoedExpenseCondition } from "../expenses.js";
 import {
 	type HeatmapCell,
 	type NoShowHeatmap,
@@ -171,8 +172,12 @@ export async function calculateChairUtilization(
 			colorIdx++;
 		}
 
+		const activeChairIds = new Set(activeChairs.map((c) => c.id));
 		const totalOccupiedMins = chairUtilRes.reduce(
-			(sum, r) => sum + Number(r.occupiedMinutes || 0),
+			(sum, r) =>
+				r.chairId && activeChairIds.has(r.chairId)
+					? sum + Number(r.occupiedMinutes || 0)
+					: sum,
 			0,
 		);
 		const totalAvailMins = availableMinutesPerChair * totalActiveChairsCount;
@@ -233,11 +238,11 @@ function sumExpenseCategoryKopecks(
 		const reasonCode = row.reasonCode;
 
 		if (category === "rent" || reasonCode === 100) totals.rentKopecks += kopecks;
-		if (category === "utilities" || reasonCode === 7 || reasonCode === 10) totals.utilitiesKopecks += kopecks;
-		if (category === "salaries" || category === "payroll" || reasonCode === 1) totals.payrollKopecks += kopecks;
-		if (category === "equipment_lease" || category === "depreciation") totals.depreciationKopecks += kopecks;
-		if (category === "sanpin" || category === "sterilization" || reasonCode === 4) totals.sanpinKopecks += kopecks;
-		if (category === "marketing" || reasonCode === 6) totals.marketingKopecks += kopecks;
+		else if (category === "utilities" || reasonCode === 7 || reasonCode === 10) totals.utilitiesKopecks += kopecks;
+		else if (category === "salaries" || category === "payroll" || reasonCode === 1) totals.payrollKopecks += kopecks;
+		else if (category === "equipment_lease" || category === "depreciation") totals.depreciationKopecks += kopecks;
+		else if (category === "sanpin" || category === "sterilization" || reasonCode === 4) totals.sanpinKopecks += kopecks;
+		else if (category === "marketing" || reasonCode === 6) totals.marketingKopecks += kopecks;
 	}
 
 	return {
@@ -326,13 +331,14 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 
 				const dailyHours =
 					clinicScheduleSpec.workdayEndMinutes > clinicScheduleSpec.workdayStartMinutes
-						? Math.round(
-								(clinicScheduleSpec.workdayEndMinutes - clinicScheduleSpec.workdayStartMinutes) / 60,
-							)
+						? (clinicScheduleSpec.workdayEndMinutes - clinicScheduleSpec.workdayStartMinutes) / 60
 						: 0;
-				const daysPerWeek = clinicScheduleSpec.workingDays.size;
-				const workingDaysPerMonth =
-					daysPerWeek > 0 ? Math.min(31, Math.max(1, Math.round((daysPerWeek * 52) / 12))) : 0;
+				const { workingDays: periodWorkingDays } = calculateWorkingMinutesInPeriod(
+					startDate,
+					endDate,
+					clinicScheduleSpec,
+					timeZone,
+				);
 				const activeChairsCount = chairData.chairUtilizationJson.length;
 
 				const expenseRows = await tx
@@ -349,6 +355,12 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 							gte(cashOperations.createdAt, startDate),
 							lte(cashOperations.createdAt, endDate),
 							isNotSandboxCashOperationSql(),
+							sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
+							sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
+							sql`coalesce(${cashOperations.metadata}->>'isStorno', 'false') != 'true'`,
+							sql`${cashOperations.metadata}->>'refundId' IS NULL`,
+							sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
+							notStornoedExpenseCondition(orgId),
 						),
 					);
 				const actualExpenses = sumExpenseCategoryKopecks(expenseRows);
@@ -381,10 +393,10 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				const marketingRub = marketingParsed.value;
 
 				const hourlyEconomics =
-					activeChairsCount > 0 && dailyHours > 0 && workingDaysPerMonth > 0
+					activeChairsCount > 0 && dailyHours > 0 && periodWorkingDays > 0
 						? calculateChairHourlyCost({
 								activeChairsCount,
-								workingDaysPerMonth,
+								workingDaysPerMonth: periodWorkingDays,
 								workingHoursPerDay: dailyHours,
 								chairUtilizationRate: Math.max(0, (chairData.chairOccupancyRate || 0) / 100),
 								monthlyRentRub: rentRub,

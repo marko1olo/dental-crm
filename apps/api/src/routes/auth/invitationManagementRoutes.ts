@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -267,6 +268,15 @@ export function registerInvitationManagementRoutes(app: FastifyInstance): void {
 				};
 			}
 
+			const actorRole = String(principal.role ?? "").toLowerCase();
+			if (existing.role.toLowerCase() === "owner" && actorRole !== "owner") {
+				reply.code(403);
+				return {
+					error: "Forbidden",
+					message: "Отозвать приглашение для роли владельца может только владелец клиники.",
+				};
+			}
+
 			if (existing.status === "accepted") {
 				reply.code(409);
 				return {
@@ -492,10 +502,12 @@ export function registerInvitationManagementRoutes(app: FastifyInstance): void {
 					})
 					.from(userInvitations)
 					.where(
-						or(
-							eq(userInvitations.inviteToken, tokenHash),
-							eq(userInvitations.inviteToken, rawToken),
-						),
+						isValidUuid(rawToken)
+							? or(
+									eq(userInvitations.inviteToken, tokenHash),
+									eq(userInvitations.inviteToken, rawToken),
+								)
+							: eq(userInvitations.inviteToken, tokenHash),
 					)
 					.limit(1),
 			);

@@ -467,9 +467,17 @@ export async function generateBudgetPortalToken(
 	const token = options.customToken || `pbt_${randomUUID().replace(/-/g, "")}`;
 
 	// F41 (R21 P2): ссылка без срока больше не создаётся — дефолтный TTL 14 дней.
-	const resolvedValidUntil = options.validUntil
-		? new Date(options.validUntil)
-		: new Date(Date.now() + BUDGET_LINK_DEFAULT_TTL_MS);
+	const parsedValidUntil = options.validUntil ? new Date(options.validUntil) : null;
+	if (parsedValidUntil && Number.isNaN(parsedValidUntil.getTime())) {
+		throw new RangeError("Некорректная дата окончания срока действия ссылки сметы.");
+	}
+	const resolvedValidUntil =
+		parsedValidUntil ?? new Date(Date.now() + BUDGET_LINK_DEFAULT_TTL_MS);
+
+	const runRead = <T>(fn: (executor: TenantDb) => Promise<T>): Promise<T> =>
+		options.tx ? fn(options.tx) : withTenantReadCtx(options.organizationId, fn);
+	const runWrite = <T>(fn: (executor: TenantDb) => Promise<T>): Promise<T> =>
+		options.tx ? fn(options.tx) : withTenantWriteCtx(options.organizationId, fn);
 
 	let clinicName = options.clinicName;
 	let clinicPhone = options.clinicPhone;
@@ -478,6 +486,7 @@ export async function generateBudgetPortalToken(
 	let patientFirstName = options.patientFirstName;
 	let patientPhone = options.patientPhone;
 	let patientBirthDate = options.patientBirthDate;
+	let currency = options.currency?.trim().toUpperCase() || "";
 
 	let loadedItems: PortalBudgetItem[] = [];
 	let totalKopBig = BigInt(rublesToKopecks(options.totalPriceRub ?? 0));
@@ -495,11 +504,11 @@ export async function generateBudgetPortalToken(
 	let loadedItemsTotalKopBig: bigint | null = null;
 	let loadedItemsDiscKopBig: bigint | null = null;
 
-	// 1. Если указан planId, загружаем параметры плана и пациента из БД при необходимости
+	// 1. Если указан planId или не передана валюта, загружаем данные в переданной TX (0 вложенных TX)
 	const targetPlanId = options.planId;
 	if (targetPlanId) {
 		try {
-			await withTenantReadCtx(options.organizationId, async (tx) => {
+			await runRead(async (tx) => {
 				const [planRow] = await tx
 					.select({
 						id: treatmentPlans.id,
@@ -560,12 +569,13 @@ export async function generateBudgetPortalToken(
 						}
 					}
 
-					// Загрузка реквизитов организации
+					// Загрузка реквизитов организации и валюты клиники
 					const [orgRow] = await tx
 						.select({
 							id: organizations.id,
 							name: organizations.name,
 							legalAddress: organizations.legalAddress,
+							currencyCode: organizations.currencyCode,
 						})
 						.from(organizations)
 						.where(eq(organizations.id, options.organizationId))
@@ -574,6 +584,9 @@ export async function generateBudgetPortalToken(
 					if (orgRow) {
 						if (!clinicName) clinicName = orgRow.name;
 						if (!clinicAddress) clinicAddress = orgRow.legalAddress ?? undefined;
+						if (!currency && orgRow.currencyCode?.trim()) {
+							currency = orgRow.currencyCode.trim().toUpperCase();
+						}
 					}
 
 					// Загрузка врача
@@ -722,7 +735,21 @@ export async function generateBudgetPortalToken(
 		options.authMethod || resolveAuthMethod({ phone: patientPhone, birthDate: patientBirthDate });
 	const netTotalKopBig = totalKopBig > discKopBig ? totalKopBig - discKopBig : 0n;
 
-	await withTenantWriteCtx(options.organizationId, async (tx) => {
+	if (!currency) {
+		await runRead(async (tx) => {
+			const [orgRow] = await tx
+				.select({ currencyCode: organizations.currencyCode })
+				.from(organizations)
+				.where(eq(organizations.id, options.organizationId))
+				.limit(1);
+			if (orgRow?.currencyCode?.trim()) {
+				currency = orgRow.currencyCode.trim().toUpperCase();
+			}
+		});
+	}
+	const resolvedCurrency = currency || "RUB";
+
+	await runWrite(async (tx) => {
 		await tx
 			.insert(portalBudgetTokens)
 			.values({
@@ -744,7 +771,7 @@ export async function generateBudgetPortalToken(
 				totalPriceKopecks: totalKopBig,
 				discountKopecks: discKopBig,
 				netTotalKopecks: netTotalKopBig,
-				currency: "RUB",
+				currency: resolvedCurrency,
 				failedAttempts: 0,
 				totalFailures: 0,
 				isLocked: false,
@@ -758,6 +785,7 @@ export async function generateBudgetPortalToken(
 					totalPriceKopecks: totalKopBig,
 					discountKopecks: discKopBig,
 					netTotalKopecks: netTotalKopBig,
+					currency: resolvedCurrency,
 					validUntil: resolvedValidUntil,
 					updatedAt: new Date(),
 				},
@@ -767,7 +795,7 @@ export async function generateBudgetPortalToken(
 	return {
 		token,
 		shareUrl: `/portal/budget/${token}`,
-		expiresAt: options.validUntil || null,
+		expiresAt: resolvedValidUntil.toISOString(),
 	};
 }
 

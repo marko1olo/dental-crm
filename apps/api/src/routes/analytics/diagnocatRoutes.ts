@@ -16,14 +16,33 @@ function pad2(n: number): string {
 	return String(n).padStart(2, "0");
 }
 
+const ALLOWED_AI_DIAGNOSTICS_RANGES = new Set([
+	"today",
+	"yesterday",
+	"week",
+	"month",
+	"last_month",
+	"quarter",
+	"last_3_months",
+	"year",
+	"this_year",
+	"all",
+]);
+
 export function resolveAiDiagnosticsRangeUtc(
 	range: string | undefined,
 	ianaTz: string,
 	now: Date = new Date(),
 ): { startDate?: Date | undefined; endDate?: Date | undefined } {
-	if (!range) return {};
+	if (!range || range === "all") return {};
 	const tz = resolveValidIanaTimeZone(ianaTz || DEFAULT_CLINIC_TIMEZONE);
 	const wall = getClinicWallClockParts(now, tz);
+	if (range === "yesterday") {
+		const prevUtc = new Date(Date.UTC(wall.year, wall.month - 1, wall.day - 1));
+		const ymd = `${prevUtc.getUTCFullYear()}-${pad2(prevUtc.getUTCMonth() + 1)}-${pad2(prevUtc.getUTCDate())}`;
+		const bounds = getClinicDayBoundsUtc(ymd, tz);
+		return { startDate: bounds.startUtc, endDate: bounds.endUtc };
+	}
 	if (range === "today") {
 		return { startDate: getClinicDayBoundsUtc(`${wall.year}-${pad2(wall.month)}-${pad2(wall.day)}`, tz).startUtc };
 	}
@@ -158,8 +177,15 @@ export async function registerDiagnocatAnalyticsRoutes(app: FastifyInstance) {
 
 			try {
 				const { range } = parsedQuery.data;
+				if (range !== undefined && range !== "" && !ALLOWED_AI_DIAGNOSTICS_RANGES.has(range)) {
+					return reply.code(400).send({
+						success: false,
+						error: "ValidationError",
+						message: `Неизвестный период «${range}». Допустимы: today, yesterday, week, month, last_month, quarter, last_3_months, year, this_year, all.`,
+					});
+				}
 				const tz = resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
-				const { startDate, endDate } = resolveAiDiagnosticsRangeUtc(range, tz, new Date());
+				const { startDate, endDate } = resolveAiDiagnosticsRangeUtc(range || undefined, tz, new Date());
 
 				const stats = await fetchAiDiagnosticStats(orgId, startDate, tx, endDate);
 

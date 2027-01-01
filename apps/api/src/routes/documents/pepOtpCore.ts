@@ -1,5 +1,5 @@
 import crypto, { randomInt } from "node:crypto";
-import { and, desc, eq, gte, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { hashCredential, verifyCredential } from "../../utils/cryptoHelper.js";
@@ -39,6 +39,7 @@ export interface IssuePepSmsOtpParams {
 export type IssuePepSmsOtpResult =
 	| {
 			status: "sent";
+			deliveryStatus: "queued";
 			otpCode: string;
 			codeHash: string;
 			cleanPhone: string;
@@ -151,7 +152,7 @@ export async function issuePepSmsOtpInTx(
 		phone: cleanPhone,
 		codeHash,
 		channel: "sms",
-		deliveryStatus: "sent",
+		deliveryStatus: "pending",
 		targetEntityType: resolvedTargetType,
 		targetEntityId: resolvedTargetId,
 		outboxMessageId: outboxRow?.id ?? null,
@@ -161,6 +162,7 @@ export async function issuePepSmsOtpInTx(
 
 	return {
 		status: "sent",
+		deliveryStatus: "queued",
 		otpCode,
 		codeHash,
 		cleanPhone,
@@ -230,7 +232,7 @@ export async function verifyPepOtpInTx(
 	const baseConditions = [
 		eq(schema.portalOtpCodes.organizationId, organizationId),
 		eq(schema.portalOtpCodes.patientId, patientId),
-		eq(schema.portalOtpCodes.deliveryStatus, "sent"),
+		inArray(schema.portalOtpCodes.deliveryStatus, ["sent", "pending"]),
 		isNull(schema.portalOtpCodes.consumedAt),
 		gte(schema.portalOtpCodes.expiresAt, now),
 	];

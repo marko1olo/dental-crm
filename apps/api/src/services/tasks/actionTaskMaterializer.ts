@@ -38,6 +38,11 @@ import {
 	type ProactiveClinicalAlertSeverity,
 } from "../../db/schema.js";
 import { createApiLogger } from "../../observability/logger.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxLabOrderSql,
+	isNotSandboxVisitSql,
+} from "../finance/trainingSandboxIsolation.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
 	classifyZtlLookAheadUrgency,
@@ -196,6 +201,7 @@ async function resolveMissingAlertsByPrefixInTx(
 	dedupePrefix: string,
 	activeKeys: ReadonlySet<string>,
 	now: Date,
+	windowStart?: Date | undefined,
 ): Promise<number> {
 	let lastId: string | null = null;
 	let totalResolved = 0;
@@ -207,6 +213,9 @@ async function resolveMissingAlertsByPrefixInTx(
 			inArray(proactiveClinicalAlerts.status, ["active", "acknowledged"]),
 			sql`${proactiveClinicalAlerts.dedupeKey} LIKE ${`${dedupePrefix}%`}`,
 		];
+		if (windowStart) {
+			conditions.push(gte(proactiveClinicalAlerts.createdAt, windowStart));
+		}
 		if (lastId) {
 			conditions.push(gt(proactiveClinicalAlerts.id, lastId));
 		}
@@ -495,6 +504,8 @@ export async function materializeActionTasksInTx(
 				eq(imagingStudies.organizationId, organizationId),
 				inArray(imagingStudies.bindingStatus, ["unassigned", "pending_review"]),
 				ne(imagingStudies.status, "failed"),
+				sql`(${imagingStudies.patientId} is null or not exists (select 1 from patients p_sb where p_sb.id = ${imagingStudies.patientId} and p_sb.is_training_sandbox = true))`,
+				sql`(${imagingStudies.visitId} is null or not exists (select 1 from visits v_sb where v_sb.id = ${imagingStudies.visitId} and v_sb.is_training_sandbox = true))`,
 			),
 		)
 		.orderBy(asc(imagingStudies.capturedAt), asc(imagingStudies.id))
@@ -577,6 +588,7 @@ export async function materializeActionTasksInTx(
 				gte(visits.createdAt, emrLookbackStartUtc),
 				lt(visits.createdAt, endUtc),
 				or(isNull(visits.doctorSummary), eq(visits.doctorSummary, "")),
+				isNotSandboxVisitSql(),
 			),
 		)
 		.orderBy(asc(visits.createdAt), asc(visits.id))
@@ -660,6 +672,7 @@ export async function materializeActionTasksInTx(
 			"emr_savior_",
 			activeEmrKeys,
 			now,
+			emrLookbackStartUtc,
 		);
 	} else {
 		taskMaterializerLogger.warn(
@@ -691,6 +704,7 @@ export async function materializeActionTasksInTx(
 				eq(appointments.status, "completed"),
 				gte(appointments.startsAt, unbilledLookbackStartUtc),
 				lt(appointments.startsAt, endUtc),
+				isNotSandboxAppointmentSql(),
 			),
 		)
 		.orderBy(asc(appointments.startsAt), asc(appointments.id))
@@ -725,7 +739,7 @@ export async function materializeActionTasksInTx(
 	const pricedVisitIds = new Set<string>();
 	if (apptVisitIds.length > 0) {
 		const invRows = await tx
-			.select({ visitId: patientInvoices.visitId, status: patientInvoices.status })
+			.select({ visitId: patientInvoices.visitId })
 			.from(patientInvoices)
 			.where(
 				and(
@@ -734,10 +748,10 @@ export async function materializeActionTasksInTx(
 					ne(patientInvoices.status, "voided"),
 				),
 			)
-			.orderBy(asc(patientInvoices.id))
-			.limit(apptVisitIds.length * 5);
+			.groupBy(patientInvoices.visitId)
+			.orderBy(asc(patientInvoices.visitId));
 		const payRows = await tx
-			.select({ visitId: payments.visitId, status: payments.status })
+			.select({ visitId: payments.visitId })
 			.from(payments)
 			.where(
 				and(
@@ -746,22 +760,23 @@ export async function materializeActionTasksInTx(
 					eq(payments.status, "paid"),
 				),
 			)
-			.orderBy(asc(payments.id))
-			.limit(apptVisitIds.length * 5);
+			.groupBy(payments.visitId)
+			.orderBy(asc(payments.visitId));
 		const itemRows = await tx
 			.select({
 				visitId: treatmentItems.visitId,
-				priceKopecks: treatmentItems.priceKopecks,
+				hasPricedItem: sql<boolean>`bool_or((coalesce(${treatmentItems.priceKopecks}, 0)::bigint - coalesce(${treatmentItems.discountKopecks}, 0)::bigint) > 0)`,
 			})
 			.from(treatmentItems)
 			.where(
 				and(
 					eq(treatmentItems.organizationId, organizationId),
 					inArray(treatmentItems.visitId, apptVisitIds),
+					ne(treatmentItems.status, "cancelled"),
 				),
 			)
-			.orderBy(asc(treatmentItems.id))
-			.limit(apptVisitIds.length * 20);
+			.groupBy(treatmentItems.visitId)
+			.orderBy(asc(treatmentItems.visitId));
 
 		for (const inv of invRows) {
 			if (inv.visitId) billedVisitIds.add(inv.visitId);
@@ -772,7 +787,7 @@ export async function materializeActionTasksInTx(
 		for (const item of itemRows) {
 			if (!item.visitId) continue;
 			hasAnyItemVisitIds.add(item.visitId);
-			if (BigInt(item.priceKopecks ?? 0n) > 0n) {
+			if (item.hasPricedItem) {
 				pricedVisitIds.add(item.visitId);
 			}
 		}
@@ -852,6 +867,7 @@ export async function materializeActionTasksInTx(
 			"unbilled_appt_",
 			activeUnbilledKeys,
 			now,
+			unbilledLookbackStartUtc,
 		);
 	} else {
 		taskMaterializerLogger.warn(
@@ -880,6 +896,7 @@ export async function materializeActionTasksInTx(
 				gte(appointments.startsAt, now),
 				lte(appointments.startsAt, windowEnd),
 				inArray(appointments.status, ["planned", "confirmed"]),
+				isNotSandboxAppointmentSql(),
 			),
 		)
 		.orderBy(asc(appointments.startsAt), asc(appointments.id))
@@ -922,6 +939,7 @@ export async function materializeActionTasksInTx(
 					eq(labOrders.organizationId, organizationId),
 					inArray(labOrders.patientId, upcomingPatientIds),
 					inArray(labOrders.status, [...ACTIVE_LAB_ORDER_STATUSES]),
+					isNotSandboxLabOrderSql(),
 				),
 			)
 			.orderBy(asc(labOrders.dueDate), asc(labOrders.id))
@@ -1035,6 +1053,7 @@ export async function materializeActionTasksInTx(
 				eq(labOrders.organizationId, organizationId),
 				lt(labOrders.dueDate, now),
 				inArray(labOrders.status, [...ACTIVE_LAB_ORDER_STATUSES]),
+				isNotSandboxLabOrderSql(),
 			),
 		)
 		.orderBy(asc(labOrders.dueDate), asc(labOrders.id))

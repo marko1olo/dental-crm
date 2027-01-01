@@ -491,7 +491,7 @@ describe("Batch212 — duplicate_payment_conflict alerts & Tag 1021 cashier SSOT
 							severity: "critical",
 							title: "Чужой алерт",
 							message: "Не должен записаться под RLS",
-							payloadJson: {},
+							payloadJson: { targetRoles: ["owner", "senior_admin"] },
 						});
 					});
 					return null;

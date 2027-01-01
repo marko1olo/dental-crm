@@ -307,14 +307,11 @@ export async function queryExecutiveKpiAndFunnel(
 				),
 			);
 
-		const cashKopRawBig = parseOptionalKopBig(paymentMethodsRow?.cashKopecks, "executiveKpi.cashKopecks");
-		const cardDmsKopRawBig = parseOptionalKopBig(paymentMethodsRow?.cardDmsKopecks, "executiveKpi.cardDmsKopecks");
-		const sbpKopRawBig = parseOptionalKopBig(paymentMethodsRow?.sbpKopecks, "executiveKpi.sbpKopecks");
-		const depositKopRawBig = parseOptionalKopBig(paymentMethodsRow?.depositKopecks, "executiveKpi.depositKopecks");
-		const cashKopBig = cashKopRawBig > 0n ? cashKopRawBig : 0n;
-		const cardDmsKopBig = cardDmsKopRawBig > 0n ? cardDmsKopRawBig : 0n;
-		const sbpKopBig = sbpKopRawBig > 0n ? sbpKopRawBig : 0n;
-		const depositKopBig = depositKopRawBig > 0n ? depositKopRawBig : 0n;
+		// Preserve signed net tender balances on refund-heavy periods so paymentBreakdown matches totalRevenueKopecks.
+		const cashKopBig = parseOptionalKopBig(paymentMethodsRow?.cashKopecks, "executiveKpi.cashKopecks");
+		const cardDmsKopBig = parseOptionalKopBig(paymentMethodsRow?.cardDmsKopecks, "executiveKpi.cardDmsKopecks");
+		const sbpKopBig = parseOptionalKopBig(paymentMethodsRow?.sbpKopecks, "executiveKpi.sbpKopecks");
+		const depositKopBig = parseOptionalKopBig(paymentMethodsRow?.depositKopecks, "executiveKpi.depositKopecks");
 		const cashKopecks = requireSafeKopecksNumber(cashKopBig, "executiveKpi.cashKopecks");
 		const cardDmsKopecks = requireSafeKopecksNumber(cardDmsKopBig, "executiveKpi.cardDmsKopecks");
 		const sbpKopecks = requireSafeKopecksNumber(sbpKopBig, "executiveKpi.sbpKopecks");
@@ -324,15 +321,16 @@ export async function queryExecutiveKpiAndFunnel(
 			cashKopBig + cardDmsKopBig + sbpKopBig + depositKopBig,
 			"executiveKpi.totalMethodsKopecks",
 		);
+		const totalMethodsDenom = totalMethodsKopecks > 0 ? totalMethodsKopecks : 0;
 		const paymentBreakdown = {
 			cashRub: kopecksToRubles(cashKopecks),
-			cashPercent: calculateKopecksSharePercent(cashKopecks, totalMethodsKopecks, 1),
+			cashPercent: totalMethodsDenom > 0 ? calculateKopecksSharePercent(Math.max(0, cashKopecks), totalMethodsDenom, 1) : 0,
 			cardDmsRub: kopecksToRubles(cardDmsKopecks),
-			cardDmsPercent: calculateKopecksSharePercent(cardDmsKopecks, totalMethodsKopecks, 1),
+			cardDmsPercent: totalMethodsDenom > 0 ? calculateKopecksSharePercent(Math.max(0, cardDmsKopecks), totalMethodsDenom, 1) : 0,
 			sbpRub: kopecksToRubles(sbpKopecks),
-			sbpPercent: calculateKopecksSharePercent(sbpKopecks, totalMethodsKopecks, 1),
+			sbpPercent: totalMethodsDenom > 0 ? calculateKopecksSharePercent(Math.max(0, sbpKopecks), totalMethodsDenom, 1) : 0,
 			depositRub: kopecksToRubles(depositKopecks),
-			depositPercent: calculateKopecksSharePercent(depositKopecks, totalMethodsKopecks, 1),
+			depositPercent: totalMethodsDenom > 0 ? calculateKopecksSharePercent(Math.max(0, depositKopecks), totalMethodsDenom, 1) : 0,
 			totalRub: kopecksToRubles(totalMethodsKopecks),
 			cashKopecks,
 			cardDmsKopecks,
@@ -619,6 +617,8 @@ export async function queryExecutiveKpiAndFunnel(
 			totalAvailableMinutes,
 			daysCount,
 			execPeriod,
+			referenceDate: range.endDate,
+			timeZone: tz,
 		});
 
 		const baseKpis = calculateExecutiveKpisSummary({
@@ -662,6 +662,8 @@ export async function queryExecutiveKpiAndFunnel(
 			totalRevenuePlanKopecks === null
 				? {
 						...baseKpis,
+						totalRevenueKopecks,
+						totalRevenueRub: kopecksToRubles(totalRevenueKopecks),
 						totalChairsCount: totalChairs,
 						totalRevenuePlanKopecks: null,
 						totalRevenuePlanRub: null,
@@ -670,6 +672,8 @@ export async function queryExecutiveKpiAndFunnel(
 					}
 				: {
 						...baseKpis,
+						totalRevenueKopecks,
+						totalRevenueRub: kopecksToRubles(totalRevenueKopecks),
 						totalChairsCount: totalChairs,
 					};
 

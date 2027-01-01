@@ -34,6 +34,7 @@ export type ProactiveAlertDomain =
 	| "weekly_retention"
 	| "unmatched_imaging"
 	| "duplicate_payment_conflict"
+	| "password_recovery_request"
 	| PatientReplyAlertDomain;
 
 export interface ProactiveAlertUpsertItem {
@@ -76,6 +77,11 @@ export async function upsertProactiveClinicalAlertInTx(
 	options?: { readonly now?: Date | undefined; readonly reactivateResolved?: boolean | undefined },
 ): Promise<boolean> {
 	if (!isUuid(item.organizationId)) return false;
+	if (!hasNonEmptyTargetRoles(item.payloadJson)) {
+		throw new RangeError(
+			`Proactive alert "${item.alertDomain}:${item.dedupeKey}" requires non-empty payloadJson.targetRoles (fail-closed 323-FZ / 08P).`,
+		);
+	}
 	const now = options?.now ?? new Date();
 	const defaultExpiry = new Date(now.getTime() + 48 * 60 * 60_000);
 	const title = item.title.slice(0, 300);
@@ -186,6 +192,8 @@ export function resolveDefaultAlertTargetRoles(
 			];
 		case "weekly_retention":
 			return ["manager", "marketer", "owner"];
+		case "password_recovery_request":
+			return ["owner", "senior_admin", "administrator", "admin"];
 		default:
 			return ["owner"];
 	}
@@ -427,6 +435,7 @@ export const ROLE_ALLOWED_ALERT_DOMAINS: Readonly<Record<string, readonly string
 		"patient_reply_opt_out",
 		"patient_reply_opt_out_review",
 		"duplicate_payment_conflict",
+		"password_recovery_request",
 	],
 	administrator: [
 		"unmatched_imaging",
@@ -439,6 +448,7 @@ export const ROLE_ALLOWED_ALERT_DOMAINS: Readonly<Record<string, readonly string
 		"patient_reply_opt_out",
 		"patient_reply_opt_out_review",
 		"duplicate_payment_conflict",
+		"password_recovery_request",
 	],
 	registrar: [
 		"unmatched_imaging",
@@ -530,6 +540,7 @@ export const ROLE_ALLOWED_ALERT_DOMAINS: Readonly<Record<string, readonly string
 		"patient_reply_opt_out",
 		"patient_reply_opt_out_review",
 		"duplicate_payment_conflict",
+		"password_recovery_request",
 	],
 };
 
@@ -597,7 +608,8 @@ export function buildAlertVisibilitySqlConditions(
 	);
 	const conditions: SQL[] = [
 		inArray(proactiveClinicalAlerts.alertDomain, [...visibility.allowedDomains]),
-		sql`CASE WHEN jsonb_typeof(${proactiveClinicalAlerts.payloadJson}->'targetRoles') = 'array' AND jsonb_array_length(${proactiveClinicalAlerts.payloadJson}->'targetRoles') > 0 THEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(${proactiveClinicalAlerts.payloadJson}->'targetRoles') AS target_role WHERE lower(target_role) IN (${roleSqlValues})) ELSE true END`,
+		// Fail-closed: rows missing or holding empty `targetRoles` are hidden from non-owner roles (323-ФЗ / 08P).
+		sql`CASE WHEN jsonb_typeof(${proactiveClinicalAlerts.payloadJson}->'targetRoles') = 'array' AND jsonb_array_length(${proactiveClinicalAlerts.payloadJson}->'targetRoles') > 0 THEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(${proactiveClinicalAlerts.payloadJson}->'targetRoles') AS target_role WHERE lower(target_role) IN (${roleSqlValues})) ELSE false END`,
 	];
 	if (!canPolicyReadEmrDiaryText(visibility)) {
 		// 323-ФЗ ст. 13: черновики дневника врача (renderedDiaryText) недоступны неклиническим ролям.
@@ -613,7 +625,7 @@ export function buildAlertVisibilitySqlConditions(
 
 /**
  * Exact row-level mirror of `buildAlertVisibilitySqlConditions` + expiry check.
- * Rows with missing or empty `payloadJson.targetRoles` remain visible within `allowedDomains`.
+ * Fail-closed: rows with missing or empty `payloadJson.targetRoles` are hidden from non-owner roles.
  */
 export function isAlertRowVisibleToPolicy(
 	row: Pick<ProactiveClinicalAlertRow, "alertDomain" | "payloadJson" | "expiresAt">,
@@ -642,7 +654,7 @@ export function isAlertRowVisibleToPolicy(
 	}
 	const rawTargetRoles = row.payloadJson.targetRoles;
 	if (!Array.isArray(rawTargetRoles) || rawTargetRoles.length === 0) {
-		return true;
+		return false;
 	}
 	const allowedRoleSet = new Set(
 		visibility.matchRoles.map((role) => role.trim().toLowerCase()),

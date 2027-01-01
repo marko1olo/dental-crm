@@ -577,7 +577,8 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		assert.equal(requestCodeRes.statusCode, 200);
 		const reqCodeData = JSON.parse(requestCodeRes.body);
 		assert.equal(reqCodeData.success, true);
-		assert.equal(reqCodeData.smsSent, true);
+		assert.equal(reqCodeData.smsSent, false);
+		assert.equal(reqCodeData.deliveryStatus, "queued");
 		assert.equal(reqCodeData.timeoutSeconds, 60);
 
 		const [outboxSms] = await withTenantReadCtx(ORG_ID, async (tx) =>

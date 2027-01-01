@@ -13,9 +13,11 @@ import {
 } from "../../db/paymentRefundSql.js";
 import {
 	appointments,
+	chairs,
 	patients,
 	payments,
 	treatmentPlans,
+	visits,
 } from "../../db/schema.js";
 // Ветви воронки планов лечения выводятся из перечисления базы ОДНИМ местом на
 // проект — той же функцией, что пишет колонку `bi_analytics_snapshots.plan_funnel_json`
@@ -44,6 +46,19 @@ import {
 	isNotSandboxPaymentSql,
 	isNotSandboxTreatmentPlanSql,
 } from "../../services/finance/trainingSandboxIsolation.js";
+
+const ALLOWED_DASHBOARD_RANGES = new Set([
+	"today",
+	"yesterday",
+	"week",
+	"month",
+	"last_month",
+	"quarter",
+	"last_3_months",
+	"year",
+	"this_year",
+	"all",
+]);
 
 const dashboardQuerySchema = z
 	.object({
@@ -76,6 +91,13 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 
 			try {
 				const { range, branchId } = queryParse.data;
+				if (range !== undefined && !ALLOWED_DASHBOARD_RANGES.has(range)) {
+					return reply.code(400).send({
+						success: false,
+						error: "ValidationError",
+						message: `Неизвестный период «${range}». Допустимы: today, yesterday, week, month, last_month, quarter, last_3_months, year, this_year, all.`,
+					});
+				}
 				const now = new Date();
 				let mappedPeriod: "day" | "week" | "month" | "quarter" | "year" | undefined;
 				if (range === "today") mappedPeriod = "day";
@@ -89,7 +111,11 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				let startDate: Date | undefined;
 				let effectiveEndDate: Date = now;
 
-				if (mappedPeriod) {
+				if (range === "yesterday") {
+					const yesterdayRange = resolveExecutiveDateRange("yesterday", undefined, undefined, timeZone);
+					startDate = yesterdayRange.startDate;
+					effectiveEndDate = yesterdayRange.endDate;
+				} else if (mappedPeriod) {
 					const periodRes = resolvePeriod({ period: mappedPeriod }, timeZone);
 					if (periodRes.ok) {
 						startDate = periodRes.from;
@@ -120,11 +146,40 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						: and(eq(orgCol, orgId), lte(dateCol, effectiveEndDate));
 				};
 
+				const branchChairIds =
+					branchId
+						? (
+								await tx
+									.select({ id: chairs.id })
+									.from(chairs)
+									.where(and(eq(chairs.organizationId, orgId), eq(chairs.clinicId, branchId)))
+							).map((c) => c.id)
+						: null;
+				const branchApptFilter =
+					branchId && branchChairIds
+						? branchChairIds.length > 0
+							? inArray(appointments.chairId, branchChairIds)
+							: sql`false`
+						: sql`true`;
+				const branchPaymentFilter =
+					branchId
+						? eq(payments.clinicId, branchId)
+						: sql`true`;
+				const branchPatientFilter =
+					branchId
+						? eq(patients.homeClinicId, branchId)
+						: sql`true`;
+				const branchPlanFilter =
+					branchId
+						? sql`exists (select 1 from patients bp where bp.id = ${treatmentPlans.patientId} and bp.organization_id = ${orgId} and bp.home_clinic_id = ${branchId})`
+						: sql`true`;
+
 				// 4. Cohort LTV — payments grouped by patient creation month (строгий учет таймзоны клиники)
 				const { cohortLtvJson, cohortZone } = await calculateCohortLtv(
 					orgId,
 					now,
 					tx,
+					branchId,
 				);
 
 				const planCounts = await tx
@@ -137,6 +192,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						and(
 							withDate(treatmentPlans.organizationId, treatmentPlans.createdAt),
 							isNotSandboxTreatmentPlanSql(),
+							branchPlanFilter,
 						),
 					)
 					.groupBy(treatmentPlans.status);
@@ -164,6 +220,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				startDate,
 				tx,
 				effectiveEndDate,
+				branchId,
 			);
 
 			// 3. Chair Utilization (% времени в кресле от доступного рабочего времени смены)
@@ -173,7 +230,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const [patientCountRow] = await tx
 				.select({ count: sql<number>`count(*)` })
 				.from(patients)
-				.where(and(withDate(patients.organizationId, patients.createdAt), isNotSandboxPatientSql()));
+				.where(and(withDate(patients.organizationId, patients.createdAt), isNotSandboxPatientSql(), branchPatientFilter));
 
 			// [ANL-02] Честный расчет выручки и способов оплат:
 			// 1) Исключение двойного учета 'online' одновременно в cashless и sbp
@@ -210,6 +267,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						inArray(payments.status, ["paid", "refunded"]),
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+						branchPaymentFilter,
 					),
 				);
 
@@ -227,6 +285,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						incomePaymentPred,
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+						branchPaymentFilter,
 					),
 				);
 
@@ -243,6 +302,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						incomePaymentPred,
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+						branchPaymentFilter,
 						startDate
 							? sql`(${patients.createdAt} < ${startDate} or exists (select 1 from appointments a where a.patient_id = ${payments.patientId} and a.organization_id = ${orgId} and a.starts_at < ${startDate}))`
 							: sql`false`,
@@ -252,7 +312,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const [apptCountRow] = await tx
 				.select({ count: sql<number>`count(*)` })
 				.from(appointments)
-				.where(and(withDate(appointments.organizationId, appointments.startsAt), isNotSandboxAppointmentSql()));
+				.where(and(withDate(appointments.organizationId, appointments.startsAt), isNotSandboxAppointmentSql(), branchApptFilter));
 
 			// 5. 3-Tier Treatment Plan Acceptance Rate & Primary Consultation Conversion (SQL GROUP BY без выгрузки всех строк в ОЗУ)
 			const planTierAggRows = await tx
@@ -267,6 +327,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					and(
 						withDate(treatmentPlans.organizationId, treatmentPlans.createdAt),
 						isNotSandboxTreatmentPlanSql(),
+						branchPlanFilter,
 					),
 				)
 				.groupBy(treatmentPlans.alternativeTier, treatmentPlans.status);
@@ -282,6 +343,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					and(
 						withDate(appointments.organizationId, appointments.startsAt),
 						isNotSandboxAppointmentSql(),
+						branchApptFilter,
 						sql`(${appointments.reason} ilike '%конс%' or ${appointments.reason} ilike '%первич%' or not exists (select 1 from appointments a2 where a2.patient_id = "appointments"."patient_id" and a2.organization_id = ${orgId} and a2.status = 'completed' and a2.starts_at < "appointments"."starts_at"))`,
 					),
 				);
@@ -325,8 +387,9 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				},
 			};
 
-			// [ANL-05] Реляционная классификация по alternativeTier вместо строкового поиска подстрок в имени и цен
+			// [ANL-05] Реляционная классификация по alternativeTier; неизвестный/пустой тир идёт в unclassified, не в "optimum".
 			let totalPlansCount = 0;
+			let unclassifiedAcceptedCount = 0;
 			for (const aggRow of planTierAggRows) {
 				const rowCount = Number(aggRow.count ?? 0);
 				const priceKopBig =
@@ -334,7 +397,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						? 0n
 						: parseStrictBigIntKopecks(aggRow.totalKopecks, "dashboard.tier.totalKopecks");
 				const rawTier = (aggRow.alternativeTier || "").toLowerCase().trim();
-				let tier: TierKey = "optimum";
+				let tier: TierKey | "unclassified";
 				if (rawTier === "premium" || rawTier === "vip") {
 					tier = "premium";
 				} else if (
@@ -343,16 +406,26 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					rawTier === "compromise"
 				) {
 					tier = "basic";
-				} else {
+				} else if (
+					rawTier === "optimum" ||
+					rawTier === "optimal" ||
+					rawTier === "standard"
+				) {
 					tier = "optimum";
+				} else {
+					tier = "unclassified";
 				}
 
 				totalPlansCount += rowCount;
-				tierGroups[tier].totalPlans += rowCount;
 				const isAccepted =
 					aggRow.status === "Approved" ||
 					aggRow.status === "Active" ||
 					aggRow.status === "Completed";
+				if (tier === "unclassified") {
+					if (isAccepted) unclassifiedAcceptedCount += rowCount;
+					continue;
+				}
+				tierGroups[tier].totalPlans += rowCount;
 				if (isAccepted) {
 					tierGroups[tier].acceptedPlans += rowCount;
 					tierGroups[tier].totalKopecksBig += priceKopBig;
@@ -365,36 +438,36 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				}
 			}
 
-			const acceptedPlansCount = Object.values(tierGroups).reduce(
-				(s, g) => s + g.acceptedPlans,
-				0,
-			);
+			const acceptedPlansCount =
+				Object.values(tierGroups).reduce((s, g) => s + g.acceptedPlans, 0) +
+				unclassifiedAcceptedCount;
 			const overallAcceptancePercent =
 				totalPlansCount > 0
 					? Math.round((acceptedPlansCount / totalPlansCount) * 100)
-					: 0;
+					: null;
 			const consultationToPlanConversionPercent =
 				totalConsultations > 0
 					? Math.min(
 							100,
 							Math.round((acceptedPlansCount / totalConsultations) * 100),
 						)
-					: acceptedPlansCount > 0
-						? 100
-						: 0;
+					: null;
 
 			const tierAcceptance = {
 				totalConsultations,
 				consultationToPlanConversionPercent,
 				totalPlansCount,
 				acceptedPlansCount,
+				unclassifiedPlansCount:
+					totalPlansCount -
+					Object.values(tierGroups).reduce((s, g) => s + g.totalPlans, 0),
 				overallAcceptancePercent,
 				tiers: (["basic", "optimum", "premium"] as const).map((key) => {
 					const group = tierGroups[key];
 					const acceptanceRatePercent =
 						group.totalPlans > 0
 							? Math.round((group.acceptedPlans / group.totalPlans) * 100)
-							: 0;
+							: null;
 					return {
 						tier: key,
 						label: group.label,
@@ -414,6 +487,8 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				cohortZone,
 				tx,
 				effectiveEndDate,
+				undefined,
+				branchId,
 			);
 
 			const totalPayingPatients = Number(payingPatientRow?.count ?? 0);
@@ -432,7 +507,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const insuranceKopecks = parseRevKop(revenueRow?.insuranceKopecks, "dashboard.insuranceKopecks");
 
 			const avgCheckKopecks =
-				totalPayingPatients > 0 && totalRevenueKopecks > 0
+				totalPayingPatients > 0 && totalRevenueKopecks !== 0
 					? Math.round(totalRevenueKopecks / totalPayingPatients)
 					: 0;
 			const avgChk = kopecksToRubles(avgCheckKopecks);

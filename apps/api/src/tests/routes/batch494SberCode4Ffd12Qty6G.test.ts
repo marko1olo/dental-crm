@@ -248,6 +248,7 @@ describe("Batch494 — Sberbank code===4, FFD 1.2 statutory tags & fractional in
 				message: "Тестовый конфликт B494",
 				payloadJson: {
 					taskCode: "DUPLICATE_PAYMENT_CONFLICT",
+					targetRoles: ["owner", "senior_admin"],
 					invoiceId: INV_FORCE,
 					sberTxOrderId: ORDER_FORCE,
 					amountKopecks: "300000",
@@ -263,6 +264,7 @@ describe("Batch494 — Sberbank code===4, FFD 1.2 statutory tags & fractional in
 				message: "Тестовый частичный конфликт B494",
 				payloadJson: {
 					taskCode: "DUPLICATE_PAYMENT_CONFLICT",
+					targetRoles: ["owner", "senior_admin"],
 					invoiceId: INV_PARTIAL,
 					sberTxOrderId: ORDER_PARTIAL,
 					amountKopecks: "400000",

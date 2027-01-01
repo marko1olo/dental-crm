@@ -148,6 +148,16 @@ export function normalizeOfdProvider(raw: unknown): CanonicalOfdProvider | null 
 	return null;
 }
 
+export class CashBoxNotFoundError extends Error {
+	readonly statusCode = 404;
+	readonly code = "CashBoxNotFound";
+
+	constructor(cashBoxId: string) {
+		super(`Касса «${cashBoxId}» не найдена в текущей организации.`);
+		this.name = "CashBoxNotFoundError";
+	}
+}
+
 export const MEMORY_FISCAL_SETTINGS_MAX_ENTRIES = 500;
 const memoryFiscalSettings = new BoundedTtlMap<string, ClinicFiscalSettingsDto>({
 	maxEntries: MEMORY_FISCAL_SETTINGS_MAX_ENTRIES,
@@ -311,6 +321,9 @@ export async function updateClinicFiscalSettingsInDb(
 ): Promise<ClinicFiscalSettingsDto> {
 	if (useInMemory()) {
 		const current = await getClinicFiscalSettingsFromDb(organizationId);
+		if (input.cashBoxId && !current.cashBoxes.some((b) => b.id === input.cashBoxId)) {
+			throw new CashBoxNotFoundError(input.cashBoxId);
+		}
 		const updated: ClinicFiscalSettingsDto = {
 			...current,
 			taxationSystem:
@@ -365,12 +378,27 @@ export async function updateClinicFiscalSettingsInDb(
 			.select()
 			.from(schema.organizations)
 			.where(eq(schema.organizations.id, organizationId))
+			.orderBy(asc(schema.organizations.id))
+			.for("no key update")
 			.limit(1);
 		if (!org) {
 			throw new Error("Организация не найдена в базе данных.");
 		}
 
 		await ensureOrganizationCashBoxes(tx, organizationId);
+
+		const boxes = await tx
+			.select()
+			.from(schema.cashBoxes)
+			.where(eq(schema.cashBoxes.organizationId, organizationId))
+			.orderBy(asc(schema.cashBoxes.displayOrder), asc(schema.cashBoxes.createdAt));
+
+		const targetBox = input.cashBoxId
+			? boxes.find((b) => b.id === input.cashBoxId)
+			: (boxes.find((b) => b.isMain || b.type === "main") ?? boxes[0]);
+		if (input.cashBoxId && !targetBox) {
+			throw new CashBoxNotFoundError(input.cashBoxId);
+		}
 
 		const existingFlags = toPlainRecord(org.workspaceFeatureFlags);
 		const nextFlags: Record<string, unknown> = { ...existingFlags };
@@ -427,19 +455,6 @@ export async function updateClinicFiscalSettingsInDb(
 				updatedAt: new Date(),
 			})
 			.where(eq(schema.organizations.id, organizationId));
-
-		const boxes = await tx
-			.select()
-			.from(schema.cashBoxes)
-			.where(eq(schema.cashBoxes.organizationId, organizationId))
-			.orderBy(asc(schema.cashBoxes.displayOrder), asc(schema.cashBoxes.createdAt));
-
-		const targetBox =
-			(input.cashBoxId
-				? boxes.find((b) => b.id === input.cashBoxId)
-				: undefined) ??
-			boxes.find((b) => b.isMain || b.type === "main") ??
-			boxes[0];
 
 		if (targetBox) {
 			const boxUpdate: Partial<typeof schema.cashBoxes.$inferInsert> = {

@@ -1,3 +1,5 @@
+import type { TenantDb } from "../../db/client.js";
+
 export type PortalBudgetStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected";
 export type PortalAuthMethod = "phone_last4" | "dob" | "manual_code" | "none";
 
@@ -125,6 +127,8 @@ export interface GenerateBudgetPortalTokenOptions {
 	readonly discountRub?: number | undefined;
 	readonly validUntil?: string | null | undefined;
 	readonly customToken?: string | undefined;
+	readonly currency?: string | undefined;
+	readonly tx?: TenantDb | undefined;
 }
 
 export interface VerifyBudgetAccessPayload {

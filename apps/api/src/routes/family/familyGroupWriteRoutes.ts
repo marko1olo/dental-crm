@@ -723,11 +723,11 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			const headId = family.headPatientId || family.primaryPatientId;
 			const isHead = family.headPatientId === patientId || family.primaryPatientId === patientId;
 			if (headId && !isHead) {
+				// wallet != payer: leaving the family wallet revokes wallet spend only, never primary payer status.
 				await tx
 					.update(patientRelationships)
 					.set({
 						canSpendFamilyWallet: false,
-						isPrimaryPayer: false,
 						updatedAt: new Date(),
 					})
 					.where(
@@ -748,26 +748,8 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			}
 
 			if (isHead) {
-				// При удалении главы семьи отзываем его права кошелька/основного плательщика
-				// у всех оставшихся участников группы (не только по self-link headId === patientId!).
-				await tx
-					.update(patientRelationships)
-					.set({
-						canSpendFamilyWallet: false,
-						isPrimaryPayer: false,
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(patientRelationships.organizationId, organizationId),
-							or(
-								eq(patientRelationships.patientId, patientId),
-								eq(patientRelationships.relatedPatientId, patientId),
-							),
-						),
-					);
-				// При удалении главы семьи переносим роль главы только на следующего
-				// совершеннолетнего члена группы — несовершеннолетнего не назначаем автоматически.
+				// wallet != payer: scope wallet spend revocation strictly to remaining members of this family group,
+				// never touching isPrimaryPayer or relationships outside this group.
 				const remainingMembers = await tx
 					.select({
 						id: patients.id,
@@ -784,6 +766,33 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 					.orderBy(asc(patients.createdAt), asc(patients.id))
 					.limit(200);
 
+				const remainingMemberIds = remainingMembers.map((m) => m.id);
+				if (remainingMemberIds.length > 0) {
+					await tx
+						.update(patientRelationships)
+						.set({
+							canSpendFamilyWallet: false,
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(patientRelationships.organizationId, organizationId),
+								or(
+									and(
+										eq(patientRelationships.patientId, patientId),
+										inArray(patientRelationships.relatedPatientId, remainingMemberIds),
+									),
+									and(
+										inArray(patientRelationships.patientId, remainingMemberIds),
+										eq(patientRelationships.relatedPatientId, patientId),
+									),
+								),
+							),
+						);
+				}
+
+				// При удалении главы семьи переносим роль главы только на следующего
+				// совершеннолетнего члена группы — несовершеннолетнего не назначаем автоматически.
 				let nextHeadId: string | null = null;
 				if (remainingMembers.length > 0) {
 					const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));

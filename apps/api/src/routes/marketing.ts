@@ -612,7 +612,7 @@ export async function registerMarketingRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/marketing/patient-field-requirements",
-		permission: { anyOf: ["settings.write", "clinical.write", "communications.write"] },
+		permission: "settings.write",
 		authOptions: MARKETING_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
 		handler: async ({ organizationId, request, reply }) =>
