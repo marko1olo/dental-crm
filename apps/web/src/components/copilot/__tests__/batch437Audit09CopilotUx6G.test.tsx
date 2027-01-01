@@ -111,7 +111,8 @@ describe("Batch437 Audit09: Outbox Org Isolation, LAN Mesh, Manifest, ActionSync
 	});
 
 	it("2. LanMeshReplicationService isolates peers by orgId, validates TLS/LAN URLs, persists vector clock, and resets on logout", async () => {
-		assert.equal(isAllowedLanMeshBaseUrl("https://mesh.example.com"), true);
+		assert.equal(isAllowedLanMeshBaseUrl("https://mesh.example.com"), false, "Public HTTPS host must be rejected by LAN mesh SSRF guard");
+		assert.equal(isAllowedLanMeshBaseUrl("https://192.168.1.25:4443"), true);
 		assert.equal(isAllowedLanMeshBaseUrl("http://192.168.1.25:4100"), true);
 		assert.equal(isAllowedLanMeshBaseUrl("http://127.0.0.1:4100"), true);
 		assert.equal(isAllowedLanMeshBaseUrl("http://public-attacker.example.com:4100"), false);
@@ -381,7 +382,9 @@ describe("Batch437 Audit09: Outbox Org Isolation, LAN Mesh, Manifest, ActionSync
 		);
 		assert.ok(aiSectionHtml.includes("Проверяю диктовку"), "Must NOT show optimistic green Диктовка готова before server responds");
 		assert.equal(aiSectionHtml.includes("Диктовка готова"), false);
-		assert.ok(aiSectionHtml.includes("токенов"));
+		assert.ok(aiSectionHtml.includes("Не задано"), "Day-1 monthlyQuota must start honest as null ('Не задано'), not fabricated 1_000_000");
+		assert.ok(aiSectionHtml.includes("Без лимита"));
+		assert.equal(aiSectionHtml.includes("1 000 000"), false);
 		assert.equal(aiSectionHtml.includes("единиц"), false);
 
 		const undoBarHtml = renderToStaticMarkup(
