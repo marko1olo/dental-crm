@@ -37,7 +37,7 @@ describe("Red Team Inquisition: Human Clinical Language (Part 3: Protocols, Temp
 		assert.equal(html.includes("Форма 043/у"), false);
 		assert.equal(html.includes("(Subjective)"), false);
 		assert.equal(html.includes("(Status localis)"), false);
-		assert.ok(html.includes("Обзор и печать A4"));
+		assert.ok(html.includes("Обзор и печать"));
 		assert.ok(html.includes("1. Паспортная часть"));
 		assert.ok(html.includes("4. Дневники визитов"));
 	});

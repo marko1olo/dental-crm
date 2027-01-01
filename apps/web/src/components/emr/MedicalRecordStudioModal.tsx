@@ -10,7 +10,7 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
-	ArrowLeft, Printer, Check, FileText, X, Sparkles,
+	ArrowLeft, Printer, Check, FileText, X, Sparkles, Sun, Moon,
 	User, HeartPulse, Activity, Calendar, Award, ShieldCheck, Loader2,
 } from "lucide-react";
 import { useAppStore } from "../../store/appStore";
@@ -58,7 +58,7 @@ import { RecordEpicrisisTab } from "./record/tabs/RecordEpicrisisTab";
 import "./emrStudioStyles.css";
 
 const RECORD_TABS: Array<{ id: RecordTabType; label: string; icon: React.FC<{ className?: string }> }> = [
-	{ id: "overview", label: "Обзор и печать A4", icon: FileText }, { id: "passport", label: "1. Паспортная часть", icon: User },
+	{ id: "overview", label: "Обзор и печать", icon: FileText }, { id: "passport", label: "1. Паспортная часть", icon: User },
 	{ id: "anamnesis", label: "2. Жалобы и анамнез", icon: HeartPulse }, { id: "odontogram", label: "3. Зубная формула", icon: Activity },
 	{ id: "diaries", label: "4. Дневники визитов", icon: Calendar }, { id: "epicrisis", label: "5. Итоги и наблюдение", icon: Award },
 ];
@@ -671,17 +671,24 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 								/>
 							)}
 							{activeTab === "overview" && (
-								<div className="emr-studio-preview-container flex flex-col items-center gap-2 pb-6">
+								<div className="emr-studio-preview-container flex flex-col items-center gap-2">
 									<div className="emr-studio-a4-preview-toolbar items-center justify-end w-full max-w-[820px] gap-2">
 										<DenteButton
 											type="button"
-											variant="ghost"
+											variant="secondary"
 											size="sm"
 											onClick={() => setIsPaperDimmedInDark((prev) => !prev)}
+											leftIcon={
+												isPaperDimmedInDark ? (
+													<Sun className="w-3.5 h-3.5 shrink-0" />
+												) : (
+													<Moon className="w-3.5 h-3.5 shrink-0" />
+												)
+											}
 											className="text-xs max-md:min-h-[44px]"
 											data-testid="btn-emr-toggle-paper-tone"
 										>
-											{isPaperDimmedInDark ? "Яркий лист" : "Мягкий лист для глаз"}
+											{isPaperDimmedInDark ? "Светлый бланк" : "Мягкий бланк"}
 										</DenteButton>
 									</div>
 									<div

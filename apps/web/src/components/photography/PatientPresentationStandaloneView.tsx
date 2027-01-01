@@ -167,9 +167,20 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 						>
 							<Camera size={30} />
 						</div>
+						<div
+							aria-hidden="true"
+							className="hidden sm:grid grid-cols-2 gap-3 w-full max-w-[360px]"
+						>
+							<div className="h-24 rounded-xl bg-[var(--paper-soft)] flex items-end justify-start p-3">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">До</span>
+							</div>
+							<div className="h-24 rounded-xl bg-[var(--teal-soft)]/55 flex items-end justify-start p-3">
+								<span className="text-xs font-medium text-[var(--primary-text)]">После</span>
+							</div>
+						</div>
 						<div className="space-y-1.5">
 							<h2 className="text-lg font-bold m-0 leading-snug" style={{ color: state.colors.text }}>
-								Фотографий для показа ещё нет
+								Снимков для показа пока нет
 							</h2>
 							<p className="text-sm m-0 leading-relaxed" style={{ color: state.colors.mutedText }}>
 								Добавьте снимки «до» и «после» в карту пациента, чтобы сравнить их на экране.
@@ -187,7 +198,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 							Открыть фотопротокол
 						</DenteButton>
 						<p className="text-xs m-0" style={{ color: state.colors.mutedText }}>
-							Подойдут фото из карты пациента или съёмка с телефона
+							Подойдут снимки из карты или с камеры телефона.
 						</p>
 					</div>
 				) : (

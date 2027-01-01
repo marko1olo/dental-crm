@@ -30,7 +30,7 @@ describe("Red Team Inquisition: Human Clinical Language (Part 4: EMR, Protocols,
 		}
 		assert.equal(html.includes("ЕГИСЗ СЭМД (XML)"), false);
 		assert.equal(html.includes("СЭМД 834н"), false);
-		assert.ok(html.includes("Подписать карту") || html.includes("Обзор и печать A4"));
+		assert.ok(html.includes("Подписать карту") || html.includes("Обзор и печать"));
 	});
 
 	it("17. PatientPassportAddressStep & patientFieldRequirementsConfig avoid raw ЕГИСЗ/РЭМД acronyms", () => {

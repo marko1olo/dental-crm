@@ -234,6 +234,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			subtitle="Пошаговые разборы с пояснениями на экранах и схемами"
 			hideSubtitleOnMobile
 			inlineMobileHeaderActions
+			fillBody
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
 			testId="knowledge-base-hub-modal"
@@ -302,7 +303,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 									leftIcon={<MoreHorizontal className="w-5 h-5 shrink-0" />}
 									aria-label="Ещё действия"
 									title="Ещё действия"
-									className="w-11 h-11 min-w-[44px] min-h-[44px] p-0"
+									className="w-11 h-11 min-w-[44px] min-h-[44px]"
 									data-testid="kb-mobile-more-btn"
 								/>
 							}
@@ -331,20 +332,20 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 				</div>
 			}
 			footer={
-				<div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-					<div className="hidden sm:flex items-center gap-2">
+				<div className="flex w-full items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+					<div className="hidden sm:flex items-center gap-2 shrink-0">
 						<span>База знаний клиники</span>
 						<span>·</span>
 						<span>{ILLUSTRATED_KB_ARTICLES.length} разделов с экранами и схемами</span>
 					</div>
-					<div className="flex flex-wrap items-center gap-1.5 max-sm:w-full max-sm:justify-between">
+					<div className="flex flex-nowrap items-center gap-1.5 max-sm:w-full">
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
 							leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 							onClick={handleResetHints}
-							className="max-md:min-h-[44px]"
+							className="max-md:min-h-[44px] max-sm:flex-1 max-sm:min-w-0 max-sm:[&.dente-ui-btn]:px-2 max-sm:[&.dente-ui-btn]:gap-1 max-sm:[&.dente-ui-btn]:text-xs"
 							data-testid="kb-reset-hints-btn"
 						>
 							Показать подсказки
@@ -355,7 +356,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							size="sm"
 							leftIcon={<Gamepad2 className="w-3.5 h-3.5 shrink-0" />}
 							onClick={() => handleLaunchTour(activeArticle.tourTrack)}
-							className="max-md:min-h-[44px]"
+							className="max-md:min-h-[44px] max-sm:flex-1 max-sm:min-w-0 max-sm:[&.dente-ui-btn]:px-2 max-sm:[&.dente-ui-btn]:gap-1 max-sm:[&.dente-ui-btn]:text-xs"
 						>
 							Открыть тренажёр
 						</DenteButton>
@@ -401,7 +402,8 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						/>
 					</div>
 
-					<div className="flex-1 overflow-y-auto p-2 space-y-1 min-h-0 overscroll-contain">
+					<div className="relative flex-1 min-h-0 flex flex-col">
+					<div className="flex-1 overflow-y-auto p-1.5 pb-6 space-y-0.5 min-h-0 overscroll-contain">
 						{filteredArticles.length === 0 ? (
 							<DenteEmptyState
 								icon={<HelpCircle className="w-6 h-6" />}
@@ -429,7 +431,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 											setActiveArticleId(article.id);
 											setMobileView("detail");
 										}}
-										className={`justify-start p-2.5 min-h-[52px] rounded-xl transition-colors ${
+										className={`justify-start px-2.5 py-1.5 min-h-[48px] rounded-xl transition-colors ${
 											isActive
 												? "bg-[var(--teal-soft)]/55 text-[var(--ink)]"
 												: "hover:bg-[var(--paper-soft)]"
@@ -470,15 +472,20 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							})
 						)}
 					</div>
+					<div
+						aria-hidden="true"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--paper-soft)] to-transparent"
+					/>
+					</div>
 				</aside>
 
 				{/* Правая колонка: иллюстрированная статья */}
 				<main
 					className={`${
 						mobileView === "list" ? "hidden" : "flex"
-					} sm:flex flex-1 flex-col min-w-0 overflow-hidden bg-[var(--paper)]`}
+					} sm:flex relative flex-1 flex-col min-w-0 overflow-hidden bg-[var(--paper)]`}
 				>
-					<div className="flex-1 overflow-y-auto px-3 py-3 sm:p-6 space-y-6 min-h-0 overscroll-contain">
+					<div className="flex-1 overflow-y-auto px-1 py-1 pb-6 sm:px-5 sm:py-3 sm:pb-8 space-y-4 sm:space-y-5 min-h-0 overscroll-contain">
 						{activeArticle.id === "quick_start" ? (
 							<RoleOnboardingPanel
 								role={currentRole}
@@ -526,6 +533,10 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							</div>
 						) : null}
 					</div>
+					<div
+						aria-hidden="true"
+						className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--paper)] to-transparent"
+					/>
 				</main>
 			</div>
 		</ResponsiveModalSurface>

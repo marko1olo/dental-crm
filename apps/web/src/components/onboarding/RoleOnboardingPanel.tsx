@@ -156,15 +156,15 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 					: "rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-4 space-y-3"
 			} ${className}`.trim()}
 		>
-			{/* Компактная двухстрочная шапка без дубля × рядом со «Свернуть» */}
-			<div className="space-y-2">
-				<div className="flex items-start justify-between gap-2">
-					<div className="flex items-start gap-2 min-w-0 flex-1">
+			{/* Компактная шапка без дубля × рядом со «Свернуть» */}
+			<div className="space-y-1.5">
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex items-center gap-2 min-w-0 flex-1">
 						<Sparkles
-							className="w-4 h-4 text-[var(--primary-text)] shrink-0 mt-0.5"
+							className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 							aria-hidden="true"
 						/>
-						<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug break-words">
+						<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug truncate">
 							{track.headline}
 						</h3>
 					</div>
@@ -219,7 +219,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 			</div>
 
 			{!collapsed ? (
-				<ol className="m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-2.5">
+				<ol className="m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-2">
 					{track.steps.map((step, index) => {
 						const isDone = completedSet.has(step.id);
 						const isActiveStep = !isDone && index === activeStepIndex;
@@ -229,7 +229,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 								data-testid={`role-onboarding-step-${step.id}`}
 								data-completed={isDone ? "true" : "false"}
 								className={[
-									"rounded-xl p-3 flex flex-col justify-between gap-2.5 min-w-0 transition-colors",
+									"rounded-xl p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors",
 									isDone
 										? "bg-[var(--ok-bg)]/45 border border-[var(--ok-border)]"
 										: isActiveStep
@@ -237,7 +237,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 											: "bg-[var(--paper-soft)] border border-transparent",
 								].join(" ")}
 							>
-								<div className="flex items-start gap-2.5 min-w-0">
+								<div className="flex items-start gap-2 min-w-0">
 									{isDone ? (
 										<CheckCircle2
 											className="w-4 h-4 text-[var(--success)] shrink-0 mt-0.5"
@@ -249,19 +249,19 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 											aria-hidden="true"
 										/>
 									)}
-									<div className="min-w-0 flex-1 space-y-1">
+									<div className="min-w-0 flex-1 space-y-0.5">
 										<div className="flex flex-wrap items-center gap-1.5">
 											<span className="text-sm font-semibold text-[var(--ink)] leading-snug">
 												{index + 1}. {step.title}
 											</span>
 										</div>
-										<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+										<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
 											{step.description}
 										</p>
 									</div>
 								</div>
 
-								<div className="flex flex-col gap-1.5 pt-0.5">
+								<div className="flex flex-col gap-1">
 									{isActiveStep ? (
 										<DenteButton
 											type="button"
@@ -308,7 +308,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 											className={`px-2 max-md:min-h-[44px] ${isDone ? "text-[var(--success)]" : "text-[var(--ink-muted)]"}`}
 											data-testid={`role-onboarding-known-${step.id}`}
 										>
-											{isDone ? "Изучено" : "Отметить изученным"}
+											{isDone ? "Изучено" : "Отметить пройденным"}
 										</DenteButton>
 									</div>
 								</div>

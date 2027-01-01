@@ -97,7 +97,10 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.ok(visibleText.includes("с пояснениями на экранах"));
 		assert.ok(visibleText.includes("Показать подсказки"));
 		assert.ok(visibleText.includes("Открыть тренажёр"));
-		assert.ok(visibleText.includes("Отметить изученным"));
+		assert.ok(visibleText.includes("Отметить пройденным"));
+		assert.equal(visibleText.includes("Отметить изученным"), false);
+		assert.equal(visibleText.includes("тихое списание"), false);
+		assert.equal(visibleText.includes("Освоение программы для управления клиникой"), false);
 
 		const soloHtml = renderToStaticMarkup(
 			React.createElement(RoleOnboardingPanel, {
@@ -140,7 +143,9 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.equal(emptyHtml.includes("По вертикали"), false, "Empty state must hide curtain sub-bar");
 		assert.equal(emptyHtml.includes('role="tablist"'), false, "Empty state must hide comparison mode tabs");
 		assert.ok(emptyHtml.includes("Нет снимков"));
-		assert.ok(emptyHtml.includes("Фотографий для показа ещё нет"));
+		assert.ok(emptyHtml.includes("Снимков для показа пока нет"));
+		assert.equal(emptyHtml.includes("Фотографий для показа ещё нет"), false);
+		assert.ok(emptyHtml.includes("Подойдут снимки из карты или с камеры телефона."));
 		assert.ok(
 			emptyHtml.includes(
 				"Добавьте снимки «до» и «после» в карту пациента, чтобы сравнить их на экране.",
@@ -284,7 +289,9 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 			}),
 		);
 
-		assert.ok(html.includes("Ассистент готов к задаче"));
+		assert.ok(html.includes("Готов помочь с приёмом"));
+		assert.equal(html.includes("Ассистент готов к задаче"), false);
+		assert.ok(html.includes("Задайте вопрос, продиктуйте ход приёма или выберите сценарий:"));
 		assert.equal(html.includes("Начните диалог с ассистентом"), false);
 		assert.ok(html.includes("Полная норма: все зубы здоровы"));
 		assert.ok(html.includes("Протокол: кариес дентина"));

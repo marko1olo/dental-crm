@@ -15,6 +15,10 @@
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .emr-studio-backdrop {
   background: rgba(2, 6, 23, 0.86);
 }
+html.low-spec-mode .emr-studio-backdrop,
+.low-spec-mode .emr-studio-backdrop {
+  backdrop-filter: none;
+}
 @keyframes emrStudioFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 .emr-studio-modal, .emr-studio-window {
@@ -96,7 +100,7 @@
   border-color: var(--line-strong, rgba(255, 255, 255, 0.2));
   color: var(--ink);
 }
-.emr-studio-btn-icon-only { width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0 !important; gap: 0 !important; }
+.emr-studio-btn-icon-only { width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; gap: 0; }
 
 @layer components {
 .emr-studio-nav {
@@ -126,4 +130,4 @@
 .emr-studio-preview-iframe-wrap {
   display: none;
 }
-body:has(.emr-studio-backdrop) .copilot-trigger-btn { display: none !important; }
+body:has(.emr-studio-backdrop) .copilot-trigger-btn { display: none; }

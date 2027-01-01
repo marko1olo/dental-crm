@@ -511,7 +511,7 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 		assert.ok(soloPanelHtml.includes("whitespace-nowrap shrink-0"));
 		assert.ok(soloPanelHtml.includes("Показать на экране"));
 		assert.ok(soloPanelHtml.includes("Открыть разбор"));
-		assert.ok(soloPanelHtml.includes("Отметить изученным"));
+		assert.ok(soloPanelHtml.includes("Отметить пройденным"));
 		assert.equal(hasDisabledButtonAttr(soloPanelHtml), false);
 
 		// Non-solo clinic doctor: 0px cashbox / P&L / revenue / payroll / marketing

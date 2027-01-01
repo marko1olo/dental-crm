@@ -350,7 +350,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 	owner: {
 		key: "owner",
 		roleLabel: "Руководитель и главврач",
-		headline: "Освоение программы для управления клиникой",
+		headline: "Быстрый старт в DENTE",
 		steps: [
 			{
 				id: "owner_pricelist_team",
@@ -365,7 +365,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "owner_rbac_roles",
 				title: "Права доступа по ролям",
-				description: "Настройте роли и права сотрудников: закройте финансовую сводку от сотрудников, которым она не нужна в работе.",
+				description: "Разделите права по ролям: скройте финансовую сводку от тех, кому она не нужна в работе.",
 				targetView: "settings",
 				targetSubTab: "staff",
 				targetSelector: '[data-testid="settings-workspace"], main',
@@ -375,7 +375,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "owner_revenue_load",
 				title: "Выручка, загрузка и возвраты",
-				description: "Контролируйте чистую выручку, загрузку кресел и возвраты из кассовых смен на одном экране.",
+				description: "Следите за чистой выручкой, загрузкой кресел и возвратами по кассовым сменам на одном экране.",
 				targetView: "analytics",
 				targetSelector: '[data-testid="analytics-workspace"], main',
 				beaconText: "Сводка обновляется прямо из проведённых кассовых смен и расписания кресел.",
@@ -402,7 +402,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "owner_lan_wifi",
 				title: "Сеть кабинетов по Wi-Fi",
-				description: "Подключите компьютеры кабинетов и планшеты по QR-коду или 6-значному PIN с автономной работой без интернета.",
+				description: "Подключите компьютеры в кабинетах и планшеты по QR-коду или PIN-коду — сеть работает и без интернета.",
 				targetView: "settings",
 				targetSubTab: "clinic",
 				targetSelector: '[data-testid="settings-workspace"], main',

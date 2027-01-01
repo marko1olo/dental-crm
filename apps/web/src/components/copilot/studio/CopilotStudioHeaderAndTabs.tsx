@@ -236,20 +236,18 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {!hideNavigationTabs && onInteractionModeChange && (
-            <DenteButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onInteractionModeChange(interactionMode === "agent" ? "chat" : "agent")}
-              aria-pressed={interactionMode === "agent"}
-              data-interaction-mode={interactionMode}
-              data-testid="copilot-mobile-mode-toggle"
-              className="md:hidden h-11 min-h-[44px] min-w-[44px] px-2 text-xs font-semibold shrink-0"
-              title={interactionMode === "agent" ? "Переключить режим: сейчас Агент" : "Переключить режим: сейчас Чат"}
-              aria-label={interactionMode === "agent" ? "Режим Агент — переключить на Чат" : "Режим Чат — переключить на Агент"}
-            >
-              <span>{interactionMode === "agent" ? "Агент" : "Чат"}</span>
-            </DenteButton>
+            <div data-testid="copilot-mobile-mode-toggle" className="md:hidden shrink-0">
+              <DenteSegmented
+                size="sm"
+                ariaLabel="Режим работы ассистента"
+                options={[
+                  { value: "agent", label: "Агент" },
+                  { value: "chat", label: "Чат" },
+                ]}
+                value={interactionMode}
+                onChange={onInteractionModeChange}
+              />
+            </div>
           )}
           {!hideNavigationTabs && canShowMobileCompactBtn && (
             <DenteButton
@@ -300,12 +298,23 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             size="md"
             onClick={onOpenHistory}
             data-testid="copilot-history-trigger"
-            className="max-md:min-h-[44px] max-md:min-w-[44px] max-md:w-11 max-md:px-0 shrink-0"
+            className="md:hidden min-h-[44px] min-w-[44px] w-11 h-11 shrink-0"
+            title="История диалогов"
+            aria-label="История диалогов"
+            leftIcon={<History size={16} className="shrink-0" />}
+          />
+          <DenteButton
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={onOpenHistory}
+            data-testid="copilot-history-trigger-desktop"
+            className="hidden md:inline-flex shrink-0"
             title="История диалогов"
             aria-label="История диалогов"
             leftIcon={<History size={15} className="shrink-0" />}
           >
-            <span className="hidden md:inline text-xs">История</span>
+            <span className="text-xs">История</span>
           </DenteButton>
           <DenteButton
             type="button"

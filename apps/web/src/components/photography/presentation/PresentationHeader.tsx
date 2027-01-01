@@ -25,11 +25,13 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 	const isLight = theme === 'light';
 
 	return (
-		<header style={{
-			padding: '6px 12px', display: 'flex', flexDirection: 'column', gap: '6px',
-			borderBottom: `1px solid ${colors.headerBorder}`,
-			backgroundColor: colors.headerBg, backdropFilter: 'blur(16px)', flexShrink: 0,
-		}} className="sm:px-4 sm:py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+		<header
+			style={{
+				borderBottom: `1px solid ${colors.headerBorder}`,
+				backgroundColor: colors.headerBg,
+			}}
+			className="px-3 py-1.5 flex flex-col gap-1.5 sm:px-5 sm:h-14 sm:min-h-[56px] sm:py-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 shrink-0 backdrop-blur-md"
+		>
 			<div className="flex items-center justify-between gap-2 min-w-0 sm:flex-1 sm:justify-start sm:gap-3">
 				<div className="flex items-center gap-2.5 min-w-0">
 					<div

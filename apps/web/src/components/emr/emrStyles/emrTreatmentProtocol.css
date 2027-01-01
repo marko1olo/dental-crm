@@ -26,7 +26,7 @@
 
 /* Print Preview Container (A4 Sheet Simulation & Theme Isolation) */
 .emr-studio-preview-container {
-  display: flex; justify-content: center; align-items: flex-start; padding: 10px 0;
+  display: flex; justify-content: center; align-items: flex-start; padding: 10px 0 24px 0;
 }
 
 .emr-studio-a4-sheet {

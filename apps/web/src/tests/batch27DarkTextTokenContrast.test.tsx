@@ -428,7 +428,7 @@ describe("Batch 27: Dark text token contrast, SanPiN/scanner badges & role onboa
 		assert.equal(step.description.includes("12 ролей"), false);
 		assert.equal(
 			step.description,
-			"Настройте роли и права сотрудников: закройте финансовую сводку от ролей, которым она не нужна в работе.",
+			"Разделите права по ролям: скройте финансовую сводку от тех, кому она не нужна в работе.",
 		);
 	});
 });
