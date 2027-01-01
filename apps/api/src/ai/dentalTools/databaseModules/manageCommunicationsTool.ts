@@ -59,7 +59,7 @@ const TOOL_NON_CONTACTABLE_REASONS: Readonly<Record<PatientNonContactableReason,
 	archived: "Пациент в архиве — отправка сообщений запрещена.",
 };
 
-const HARD_LOCK_ACTIONS = new Set(["queue_message", "create_campaign", "bind_unmatched_imaging", "delete_study"]);
+const HARD_LOCK_ACTIONS = new Set(["upsert_template", "queue_message", "create_campaign", "bind_unmatched_imaging", "delete_study"]);
 
 const CHANNEL_SCHEMA = z.enum(["phone", "sms", "whatsapp", "telegram", "email", "in_person", "vk", "max"]);
 

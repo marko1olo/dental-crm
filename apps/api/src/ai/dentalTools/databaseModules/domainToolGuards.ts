@@ -7,7 +7,6 @@
  */
 
 import { formatKopecksToRub, generateUuidV7 } from "@dental/shared";
-import { isSoloCashboxClinicMode } from "../../../security/cashboxAccessGuard.js";
 import {
 	fetchRoleMatrixOverrides,
 	isExecutiveRole,
@@ -30,7 +29,7 @@ export interface ToolErrorOutcome {
 }
 
 export function isSoloDoctorMode(context: DentalToolContext): boolean {
-	return isSoloCashboxClinicMode(context.clinicMode);
+	return context.clinicMode?.trim().toLowerCase() === "solo_doctor";
 }
 
 export function effectiveUserRole(context: DentalToolContext): string | undefined {

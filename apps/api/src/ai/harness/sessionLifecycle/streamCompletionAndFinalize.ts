@@ -232,10 +232,14 @@ export function finalizeWithoutToolCalls(
 		state.iteration = Math.max(0, state.iteration - 1);
 		if (content && content.trim()) {
 			state.history.push({ role: "assistant", content });
+			if (streamEmittedTokens && !/\s$/u.test(content)) {
+				const separator = /[.!?:;…]$/u.test(content) ? "\n\n" : " ";
+				state.emitHarnessEvent?.({ type: "token", text: separator });
+			}
 		}
 		state.history.push({
 			role: "user",
-			content: "Продолжи и кратко заверши ответ по сути без повторов.",
+			content: "Продолжи и кратко заверши ответ по сути без повторов уже написанного текста.",
 		});
 		return { kind: "retry" };
 	}

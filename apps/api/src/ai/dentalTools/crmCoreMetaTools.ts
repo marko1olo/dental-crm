@@ -31,6 +31,7 @@ import {
 	buildForbiddenOutcome,
 	buildNotFoundOutcome,
 	buildSoloHiddenOutcome,
+	checkCashboxStaffAllowed,
 	checkExecutivePnlPermissionWithOverrides,
 	checkToolPermissionWithOverrides,
 	effectiveUserRole,
@@ -442,6 +443,11 @@ export async function handleCrmCall(args: CrmCallInput, context: DentalToolConte
 		return buildSoloHiddenOutcome(domainMeta.titleRu);
 	}
 
+	if (spec.domain === "cashbox") {
+		const cashboxDenied = checkCashboxStaffAllowed(context, spec.summaryRu);
+		if (cashboxDenied) return cashboxDenied;
+	}
+
 	if (spec.permission === "analytics.pnl") {
 		const pnlDenied = await checkExecutivePnlPermissionWithOverrides(context);
 		if (pnlDenied) return pnlDenied;
@@ -623,6 +629,7 @@ export const crmCallTool: DentalToolEntry<typeof crmCallSchema> = {
 };
 
 export const MAX_CRM_CALL_BATCH_ITEMS = 6;
+export const MAX_CRM_CALL_BATCH_CONCURRENCY = 2;
 export const MAX_CRM_CALL_BATCH_RESPONSE_BYTES = 12_000;
 
 const crmCallBatchItemSchema = z
@@ -645,94 +652,128 @@ export const crmCallBatchSchema = z
 export type CrmCallBatchInput = z.infer<typeof crmCallBatchSchema>;
 
 /**
- * Пакетное параллельное чтение независимых read-only доменов CRM за 1 ReAct-шаг (`08S_LLM §8.4`).
- * - Строгий лимит `MAX_CRM_CALL_BATCH_ITEMS = 6`.
+ * Пакетное чтение независимых read-only доменов CRM за 1 ReAct-шаг (`08S_LLM §8.4`).
+ * - Строгий лимит `MAX_CRM_CALL_BATCH_ITEMS = 6` и ограниченная конкурентность
+ *   `MAX_CRM_CALL_BATCH_CONCURRENCY = 2` (защита `pg.Pool max: 5` на LOW_SPEC).
  * - Полный запрет мутаций (`spec.riskLevel !== "read"` → `BATCH_MUTATION_FORBIDDEN`).
  * - Полный RBAC и `solo_doctor` контроль на КАЖДЫЙ элемент независимо.
+ * - Порядок ответов строго совпадает с порядком входного массива `calls`.
  */
 export async function handleCrmCallBatch(args: CrmCallBatchInput, context: DentalToolContext) {
-	const results = await Promise.all(
-		args.calls.map(async (item, index) => {
-			const spec = DOMAIN_SPEC_BY_KEY.get(`${item.domain}.${item.action}`);
-			if (!spec) {
-				return {
-					index,
+	const runBatchItem = async (item: CrmCallBatchInput["calls"][number], index: number) => {
+		const spec = DOMAIN_SPEC_BY_KEY.get(`${item.domain}.${item.action}`);
+		if (!spec) {
+			return {
+				index,
+				domain: item.domain,
+				action: item.action,
+				ok: false,
+				code: "INVALID_DOMAIN_ACTION",
+				error: `Операция «${item.domain}.${item.action}» не найдена в каталоге CRM.`,
+			};
+		}
+		if (spec.riskLevel !== "read") {
+			return {
+				index,
+				domain: item.domain,
+				action: item.action,
+				ok: false,
+				code: "BATCH_MUTATION_FORBIDDEN",
+				statusCode: 403,
+				error: `В пакетном чтении запрещена изменяющая операция «${item.domain}.${item.action}» (${spec.riskLevel}). Вызывайте её отдельно.`,
+			};
+		}
+		const domainMeta = CRM_DOMAIN_META_BY_ID[spec.domain];
+		if (isSoloDoctorMode(context) && (!domainMeta.soloDoctorVisible || !spec.soloDoctorVisible)) {
+			const denied = buildSoloHiddenOutcome(domainMeta.titleRu);
+			return {
+				index,
+				domain: item.domain,
+				action: item.action,
+				ok: false,
+				...denied,
+			};
+		}
+		if (spec.domain === "cashbox") {
+			const cashboxDenied = checkCashboxStaffAllowed(context, spec.summaryRu);
+			if (cashboxDenied) {
+				return { index, domain: item.domain, action: item.action, ok: false, ...cashboxDenied };
+			}
+		}
+		if (spec.permission === "analytics.pnl") {
+			const pnlDenied = await checkExecutivePnlPermissionWithOverrides(context);
+			if (pnlDenied) {
+				return { index, domain: item.domain, action: item.action, ok: false, ...pnlDenied };
+			}
+		} else if (spec.permission !== null) {
+			const permDenied = await checkToolPermissionWithOverrides(context, spec.permission, {
+				allowSoloDoctorOverride: isSoloDoctorMode(context),
+			});
+			if (permDenied) {
+				return { index, domain: item.domain, action: item.action, ok: false, ...permDenied };
+			}
+		}
+		try {
+			const outcome = await handleCrmCall(
+				{
 					domain: item.domain,
 					action: item.action,
-					ok: false,
-					code: "INVALID_DOMAIN_ACTION",
-					error: `Операция «${item.domain}.${item.action}» не найдена в каталоге CRM.`,
-				};
-			}
-			if (spec.riskLevel !== "read") {
-				return {
-					index,
-					domain: item.domain,
-					action: item.action,
-					ok: false,
-					code: "BATCH_MUTATION_FORBIDDEN",
-					statusCode: 403,
-					error: `В пакетном чтении запрещена изменяющая операция «${item.domain}.${item.action}» (${spec.riskLevel}). Вызывайте её отдельно.`,
-				};
-			}
-			const domainMeta = CRM_DOMAIN_META_BY_ID[spec.domain];
-			if (isSoloDoctorMode(context) && (!domainMeta.soloDoctorVisible || !spec.soloDoctorVisible)) {
-				const denied = buildSoloHiddenOutcome(domainMeta.titleRu);
-				return {
-					index,
-					domain: item.domain,
-					action: item.action,
-					ok: false,
-					...denied,
-				};
-			}
-			if (spec.permission === "analytics.pnl") {
-				const pnlDenied = await checkExecutivePnlPermissionWithOverrides(context);
-				if (pnlDenied) {
-					return { index, domain: item.domain, action: item.action, ok: false, ...pnlDenied };
-				}
-			} else if (spec.permission !== null) {
-				const permDenied = await checkToolPermissionWithOverrides(context, spec.permission, {
-					allowSoloDoctorOverride: isSoloDoctorMode(context),
-				});
-				if (permDenied) {
-					return { index, domain: item.domain, action: item.action, ok: false, ...permDenied };
-				}
-			}
-			try {
-				const outcome = await handleCrmCall(
-					{
+					args: item.args,
+				},
+				context,
+			);
+			const rec = isPlainRecord(outcome) ? outcome : undefined;
+			const failed =
+				rec?.success === false ||
+				rec?.ok === false ||
+				rec?.status === "failed" ||
+				typeof rec?.error === "string";
+			return {
+				index,
+				domain: item.domain,
+				action: item.action,
+				ok: !failed,
+				result: outcome,
+			};
+		} catch (err) {
+			return {
+				index,
+				domain: item.domain,
+				action: item.action,
+				ok: false,
+				code: "TOOL_EXECUTION_FAILED",
+				error: err instanceof Error ? err.message : String(err),
+			};
+		}
+	};
+
+	type BatchItemResult = Awaited<ReturnType<typeof runBatchItem>>;
+	const orderedResults: Array<BatchItemResult | undefined> = new Array(args.calls.length);
+	let nextIndex = 0;
+	const workerCount = Math.min(MAX_CRM_CALL_BATCH_CONCURRENCY, args.calls.length);
+	await Promise.all(
+		Array.from({ length: workerCount }, async () => {
+			while (nextIndex < args.calls.length) {
+				const index = nextIndex;
+				nextIndex += 1;
+				const item = args.calls[index];
+				if (!item) continue;
+				if (context.signal?.aborted) {
+					orderedResults[index] = {
+						index,
 						domain: item.domain,
 						action: item.action,
-						args: item.args,
-					},
-					context,
-				);
-				const rec = isPlainRecord(outcome) ? outcome : undefined;
-				const failed =
-					rec?.success === false ||
-					rec?.ok === false ||
-					rec?.status === "failed" ||
-					typeof rec?.error === "string";
-				return {
-					index,
-					domain: item.domain,
-					action: item.action,
-					ok: !failed,
-					result: outcome,
-				};
-			} catch (err) {
-				return {
-					index,
-					domain: item.domain,
-					action: item.action,
-					ok: false,
-					code: "TOOL_EXECUTION_FAILED",
-					error: err instanceof Error ? err.message : String(err),
-				};
+						ok: false,
+						code: "ABORTED",
+						error: "Запрос пакетного чтения прерван.",
+					};
+					continue;
+				}
+				orderedResults[index] = await runBatchItem(item, index);
 			}
 		}),
 	);
+	const results = orderedResults.filter((entry): entry is BatchItemResult => entry !== undefined);
 
 	const succeededCount = results.filter((r) => r.ok).length;
 	const failedCount = results.length - succeededCount;

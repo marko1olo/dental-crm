@@ -5,7 +5,7 @@
  * and post-commit WebSocket fan-out for 08S-SYNC (Browser <-> Desktop <-> Android).
  */
 
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import {
 	CURRENT_OUTBOX_SCHEMA_VERSION,
 	compareHlcStringsForLww,
@@ -574,6 +574,7 @@ export async function persistSessionTaintedLabels(
 			and(
 				eq(copilotSessions.id, sessionId),
 				eq(copilotSessions.organizationId, organizationId),
+				isNull(copilotSessions.deletedAt),
 			),
 		)
 		.orderBy(asc(copilotSessions.id))
@@ -587,7 +588,10 @@ export async function persistSessionTaintedLabels(
 	const existing = normalizeStoredTaintedLabels(locked.taintedLabels);
 	const incoming = normalizeStoredTaintedLabels(labels);
 	const merged = mergeTaintedLabelSets(existing, incoming);
-	const changed = merged.length !== existing.length;
+	const existingSorted = [...existing].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+	const changed =
+		merged.length !== existingSorted.length ||
+		merged.some((label, idx) => label !== existingSorted[idx]);
 
 	if (!changed) {
 		return existing;
@@ -603,6 +607,7 @@ export async function persistSessionTaintedLabels(
 			and(
 				eq(copilotSessions.id, sessionId),
 				eq(copilotSessions.organizationId, organizationId),
+				isNull(copilotSessions.deletedAt),
 			),
 		);
 

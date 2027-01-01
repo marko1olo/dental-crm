@@ -42,7 +42,7 @@ import {
 } from "./domainToolGuards.js";
 
 const READ_ACTIONS = new Set(["list_plans", "get_plan", "list_bundles"]);
-const HARD_LOCK_ACTIONS = new Set(["update_plan_status", "delete_item"]);
+const HARD_LOCK_ACTIONS = new Set(["update_plan_status", "delete_item", "apply_bundle", "link_plan_invoice"]);
 
 function resolveAiBundleItemPrice(
 	item: ClinicalBundleItemTemplate,

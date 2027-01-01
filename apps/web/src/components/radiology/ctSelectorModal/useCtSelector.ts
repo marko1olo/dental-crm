@@ -87,6 +87,84 @@ function isCtRecentStudyItem(candidate: unknown): candidate is CtRecentStudyItem
 	);
 }
 
+export function resolveDownloadModality(
+	detectedModality: string | undefined,
+	fileName: string,
+): DesktopCtDownloadItem["modality"] {
+	const combined = `${detectedModality ?? ""} ${fileName}`.toLowerCase();
+	if (/оптг|panoram|(?:^|[\s._-])opg(?:$|[\s._-])/i.test(combined)) return "opg";
+	if (/визиограф|прицельн|periapical|bitewing|(?:^|[\s._-])rvg(?:$|[\s._-])/i.test(combined)) return "rvg";
+	if (/клкт|(?:^|[\s._-])cbct(?:$|[\s._-])/i.test(combined)) return "cbct";
+	const normDetected = (detectedModality ?? "").trim().toLowerCase();
+	if (normDetected === "dicom_archive") return "dicom_archive";
+	if (normDetected === "cbct") return "cbct";
+	if (normDetected === "dicom_folder") return "ct";
+	if (/(?:^|[\s._-])(?:ct|кт)(?:$|[\s._-])|tomograph|picasso|пикассо/i.test(fileName)) return "ct";
+	if (/\.(zip|7z|rar)$/i.test(fileName)) return "dicom_archive";
+	return "unknown";
+}
+
+export interface CrmWindowLaunchInput {
+	readonly study: unknown;
+	readonly imageIds?: readonly string[] | undefined;
+	readonly releaseUrls?: (() => void) | undefined;
+	readonly onSelectStudy?: ((study: unknown, mode: CtLaunchMode) => void) | undefined;
+	readonly onImagesLoaded?: ((imageIds: string[], study: unknown, releaseUrls?: () => void) => void) | undefined;
+	readonly onOpenCbctStudio?: ((study: unknown, imageIds?: string[], releaseUrls?: () => void) => void) | undefined;
+	readonly onClose: () => void;
+	readonly launchedInCrmRef: { current: boolean };
+	readonly handedOffUrlsRef: { current: boolean };
+}
+
+/**
+ * Executes a `crm_window` launch and flips ownership refs ONLY after each consumer succeeds,
+ * ensuring fallback Blob URLs are revoked in caller `finally` when launch callbacks throw.
+ */
+export function commitCrmWindowStudyLaunch(input: CrmWindowLaunchInput): {
+	readonly committed: boolean;
+	readonly handedOff: boolean;
+} {
+	const {
+		study,
+		imageIds,
+		releaseUrls,
+		onSelectStudy,
+		onImagesLoaded,
+		onOpenCbctStudio,
+		onClose,
+		launchedInCrmRef,
+		handedOffUrlsRef,
+	} = input;
+	if (onSelectStudy) {
+		onSelectStudy(study, "crm_window");
+	}
+	const mutableImageIds = imageIds ? [...imageIds] : undefined;
+	const hasConsumerForUrls = Boolean(
+		(onImagesLoaded && mutableImageIds && mutableImageIds.length > 0) || onOpenCbctStudio,
+	);
+	let handedOffInThisCall = false;
+	if (onImagesLoaded && mutableImageIds && mutableImageIds.length > 0) {
+		onImagesLoaded(mutableImageIds, study, releaseUrls);
+		if (releaseUrls && hasConsumerForUrls) {
+			handedOffInThisCall = true;
+			handedOffUrlsRef.current = true;
+		}
+	}
+	if (onOpenCbctStudio) {
+		onOpenCbctStudio(study, mutableImageIds, releaseUrls);
+		if (releaseUrls && hasConsumerForUrls) {
+			handedOffInThisCall = true;
+			handedOffUrlsRef.current = true;
+		}
+	}
+	if (releaseUrls && !hasConsumerForUrls && !handedOffInThisCall) {
+		releaseUrls();
+	}
+	launchedInCrmRef.current = true;
+	onClose();
+	return { committed: true, handedOff: handedOffInThisCall };
+}
+
 export function useCtSelector(props: CtSelectorModalProps) {
 	const {
 		isOpen,
@@ -133,7 +211,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 				fileSizeBytes: it.sizeBytes,
 				detectedAtIso: it.createdAt,
 				patientName: it.patientHint?.trim() || "—",
-				modality: "cbct",
+				modality: resolveDownloadModality(it.detectedModality, it.fileName),
 				source: "downloads",
 				isZip: it.fileName.toLowerCase().endsWith(".zip"),
 			}));
@@ -286,27 +364,17 @@ export function useCtSelector(props: CtSelectorModalProps) {
 		) => {
 			const releaseUrls = createUrlReleaseCallback(createdFallbackUrls);
 			if (launchMode === "crm_window") {
-				launchedInCrmRef.current = true;
-				if (onSelectStudy) {
-					onSelectStudy(study, "crm_window");
-				}
-				const hasConsumerForUrls = Boolean(
-					(onImagesLoaded && imageIds && imageIds.length > 0) || onOpenCbctStudio,
-				);
-				if (releaseUrls && hasConsumerForUrls) {
-					// Ownership of fallback Blob URLs moves to the opened CBCT consumer via releaseUrls().
-					handedOffUrlsRef.current = true;
-				}
-				if (onImagesLoaded && imageIds && imageIds.length > 0) {
-					onImagesLoaded(imageIds, study, releaseUrls);
-				}
-				if (onOpenCbctStudio) {
-					onOpenCbctStudio(study, imageIds, releaseUrls);
-				}
-				if (releaseUrls && !hasConsumerForUrls) {
-					releaseUrls();
-				}
-				onClose();
+				commitCrmWindowStudyLaunch({
+					study,
+					imageIds,
+					releaseUrls,
+					onSelectStudy,
+					onImagesLoaded,
+					onOpenCbctStudio,
+					onClose,
+					launchedInCrmRef,
+					handedOffUrlsRef,
+				});
 			} else if (launchMode === "standalone_window") {
 				releaseUrls?.();
 				const studyId = readStudyStringField(study, "id") ?? "quick-ct";
@@ -425,13 +493,13 @@ export function useCtSelector(props: CtSelectorModalProps) {
 
 			const hasOwnUrls = createdFallbackUrls.length > 0;
 			const hasConsumer = Boolean(onImagesLoaded || onOpenCbctStudio);
-			handedOff = launchMode === "crm_window" && hasOwnUrls && hasConsumer;
 			await launchStudy(meta, imageIds, undefined, createdFallbackUrls);
+			handedOff = launchMode === "crm_window" && hasOwnUrls && hasConsumer;
 			} catch (err) {
 				logger.error("[CtSelectorModal] Error reading files:", err);
 				showToast("Сбой при разборе файлов исследования", "error");
 			} finally {
-				if (!handedOff && createdFallbackUrls.length > 0) {
+				if (!handedOff && !handedOffUrlsRef.current && createdFallbackUrls.length > 0) {
 					revokeFallbackUrlSet(createdFallbackUrls);
 				}
 				setIsExtracting(false);
@@ -520,8 +588,8 @@ export function useCtSelector(props: CtSelectorModalProps) {
 					capturedAt: new Date().toISOString(),
 				};
 
-				committedToCrm = launchMode === "crm_window";
 				await launchStudy(studyMeta, imageIds, undefined, createdFallbackUrls);
+				committedToCrm = launchMode === "crm_window";
 			} catch (err) {
 				loadedEntries.length = 0;
 				if (abortController.signal.aborted || isAbortError(err)) {

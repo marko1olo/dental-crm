@@ -6,6 +6,10 @@
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import { webGlContextLeaseManager } from "../../imaging/webgl/WebGlContextLeaseManager";
+import {
+	purgeDicomImageLoader as purgeCbctMemoryCaches,
+	setDicomImageLoaderPurgeHook,
+} from "../../radiology/cbctMemoryPurge";
 
 export interface DicomWadoLoader {
 	wadouri: {
@@ -26,12 +30,37 @@ function isDicomWadoLoader(val: unknown): val is DicomWadoLoader {
 
 let dicomImageLoaderPromise: Promise<DicomWadoLoader> | null = null;
 let purgeHookRegistered = false;
+let isPurgingCornerstoneLoader = false;
+
+function purgeCornerstoneFileManager(): void {
+	if (isPurgingCornerstoneLoader) return;
+	isPurgingCornerstoneLoader = true;
+	try {
+		if (dicomImageLoaderPromise) {
+			void dicomImageLoaderPromise
+				.then((loader) => {
+					loader.wadouri.fileManager.purge?.();
+				})
+				.catch((err: unknown) => {
+					logger.warn("[dicomStowUploader] Failed to purge DICOM image loader:", err);
+				});
+		}
+	} catch (err: unknown) {
+		logger.warn("[dicomStowUploader] Failed to purge DICOM image loader synchronously:", err);
+	} finally {
+		isPurgingCornerstoneLoader = false;
+	}
+}
+
+export function ensureDicomPurgeHooksRegistered(): void {
+	if (purgeHookRegistered) return;
+	purgeHookRegistered = true;
+	webGlContextLeaseManager.registerPurgeHook(purgeDicomImageLoader);
+	setDicomImageLoaderPurgeHook(purgeCornerstoneFileManager);
+}
 
 export async function getDicomImageLoader(): Promise<DicomWadoLoader> {
-	if (!purgeHookRegistered) {
-		purgeHookRegistered = true;
-		webGlContextLeaseManager.registerPurgeHook(purgeDicomImageLoader);
-	}
+	ensureDicomPurgeHooksRegistered();
 	if (!dicomImageLoaderPromise) {
 		dicomImageLoaderPromise = import("@cornerstonejs/dicom-image-loader").then(
 			(mod) => {
@@ -47,19 +76,10 @@ export async function getDicomImageLoader(): Promise<DicomWadoLoader> {
 }
 
 export function purgeDicomImageLoader(): void {
-	try {
-		if (dicomImageLoaderPromise) {
-			void dicomImageLoaderPromise
-				.then((loader) => {
-					loader.wadouri.fileManager.purge?.();
-				})
-				.catch((err: unknown) => {
-					logger.warn("[dicomStowUploader] Failed to purge DICOM image loader:", err);
-				});
-		}
-	} catch (err: unknown) {
-		logger.warn("[dicomStowUploader] Failed to purge DICOM image loader synchronously:", err);
+	if (!purgeHookRegistered) {
+		purgeCornerstoneFileManager();
 	}
+	purgeCbctMemoryCaches();
 }
 
 export async function uploadDicomFileToStow(

@@ -75,6 +75,7 @@ const HARD_LOCK_ACTIONS = new Set([
 	"update_discount_rules",
 	"block_day",
 	"backup_restore",
+	"upsert_chair",
 	"deactivate_chair",
 ]);
 

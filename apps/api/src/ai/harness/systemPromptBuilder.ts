@@ -153,6 +153,18 @@ function getDomainProtocolSection(domain: ClinicalProcedureDomain | null): strin
 	}
 }
 
+export const MAX_INLINE_TOOTH_FORMULA_ENTRIES = 52;
+export const MAX_INLINE_DIAGNOSES_ENTRIES = 32;
+
+function compareFdiToothKeys(a: readonly [string, string], b: readonly [string, string]): number {
+	const numA = Number(a[0]);
+	const numB = Number(b[0]);
+	if (Number.isFinite(numA) && Number.isFinite(numB) && numA !== numB) {
+		return numA - numB;
+	}
+	return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+}
+
 export interface SplitAgentSystemPrompt {
 	staticPrefix: string;
 	dynamicContext: string;
@@ -344,18 +356,30 @@ export function buildAgentDynamicContext(
 		uiLines.push(`Выделенные зубы: ${uiCtx.selectedTeeth.join(", ")}.`);
 	}
 	if (uiCtx?.toothFormula && Object.keys(uiCtx.toothFormula).length > 0) {
-		const formulaSlice = Object.entries(uiCtx.toothFormula)
-			.slice(0, 16)
+		const formulaEntries = Object.entries(uiCtx.toothFormula).sort(compareFdiToothKeys);
+		const visibleFormula = formulaEntries
+			.slice(0, MAX_INLINE_TOOTH_FORMULA_ENTRIES)
 			.map(([tooth, st]) => `${tooth}:${st}`)
 			.join(", ");
-		uiLines.push(`Активная зубная формула (с экрана): ${formulaSlice}.`);
+		const omittedFormulaCount = Math.max(0, formulaEntries.length - MAX_INLINE_TOOTH_FORMULA_ENTRIES);
+		const formulaOverflowNote =
+			omittedFormulaCount > 0
+				? ` ...и ещё ${omittedFormulaCount} зубов (запроси get_patient_emr_and_odontogram)`
+				: "";
+		uiLines.push(`Активная зубная формула (с экрана): ${visibleFormula}${formulaOverflowNote}.`);
 	}
 	if (uiCtx?.diagnosesByTooth && Object.keys(uiCtx.diagnosesByTooth).length > 0) {
-		const diagSlice = Object.entries(uiCtx.diagnosesByTooth)
-			.slice(0, 12)
+		const diagEntries = Object.entries(uiCtx.diagnosesByTooth).sort(compareFdiToothKeys);
+		const visibleDiag = diagEntries
+			.slice(0, MAX_INLINE_DIAGNOSES_ENTRIES)
 			.map(([tooth, diag]) => `${tooth}=${diag}`)
 			.join("; ");
-		uiLines.push(`Диагнозы на экране: ${diagSlice}.`);
+		const omittedDiagCount = Math.max(0, diagEntries.length - MAX_INLINE_DIAGNOSES_ENTRIES);
+		const diagOverflowNote =
+			omittedDiagCount > 0
+				? ` ...и ещё ${omittedDiagCount} диагнозов (запроси get_patient_emr_and_odontogram)`
+				: "";
+		uiLines.push(`Диагнозы на экране: ${visibleDiag}${diagOverflowNote}.`);
 	}
 	if (uiCtx?.clinicalEmkContext) {
 		const emk = uiCtx.clinicalEmkContext;

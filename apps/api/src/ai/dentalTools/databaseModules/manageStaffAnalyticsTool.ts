@@ -70,6 +70,7 @@ const HARD_LOCK_ACTIONS = new Set([
 	"send_staff_chat_message",
 	"accrue_payroll",
 	"payout_payroll",
+	"upsert_shift_roster",
 	"create_staff_member",
 	"deactivate_staff_member",
 ]);

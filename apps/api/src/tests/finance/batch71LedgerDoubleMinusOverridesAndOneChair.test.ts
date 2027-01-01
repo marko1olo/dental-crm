@@ -442,7 +442,7 @@ describe("Batch71: Ledger -2X Fix, Fail-Closed Role Overrides & one_chair AI Mod
 		assert.deepEqual(recovered, { registrar: { "finance.write": false } });
 	});
 
-	test("3. domainToolGuards.isSoloDoctorMode aligns with isSoloCashboxClinicMode (solo_doctor & one_chair)", () => {
+	test("3. domainToolGuards.isSoloDoctorMode strictly isolates solo_doctor from one_chair (Mandate 8n / Audit44)", () => {
 		const makeCtx = (clinicMode?: DentalToolContext["clinicMode"]): DentalToolContext => ({
 			organizationId: ORG_EMPTY_OVERRIDES_ID,
 			userId: fixtureUuid(NS, 70),
@@ -451,21 +451,28 @@ describe("Batch71: Ledger -2X Fix, Fail-Closed Role Overrides & one_chair AI Mod
 		});
 
 		assert.equal(isSoloDoctorMode(makeCtx("solo_doctor")), true);
-		assert.equal(isSoloDoctorMode(makeCtx("one_chair")), true);
+		assert.equal(isSoloDoctorMode(makeCtx("one_chair")), false);
 		assert.equal(isSoloDoctorMode(makeCtx("small_clinic")), false);
 		assert.equal(isSoloDoctorMode(makeCtx("network_clinic")), false);
 		assert.equal(isSoloDoctorMode(makeCtx(undefined)), false);
 
-		// one_chair doctor keeps cashbox & PnL operational authority, small_clinic doctor stays blocked
-		assert.equal(isNonSoloDoctorRole(makeCtx("one_chair")), false);
+		// Only solo_doctor keeps cashbox/PnL/settings operational authority; hired doctor in one_chair is restricted
+		assert.equal(isNonSoloDoctorRole(makeCtx("solo_doctor")), false);
+		assert.equal(isNonSoloDoctorRole(makeCtx("one_chair")), true);
 		assert.equal(isNonSoloDoctorRole(makeCtx("small_clinic")), true);
-		assert.equal(checkCashboxStaffAllowed(makeCtx("one_chair"), "Оплата"), null);
+		assert.equal(checkCashboxStaffAllowed(makeCtx("solo_doctor"), "Оплата"), null);
+		assert.equal(checkCashboxStaffAllowed(makeCtx("one_chair"), "Оплата")?.code, "FORBIDDEN_ROLE");
 		assert.equal(checkCashboxStaffAllowed(makeCtx("small_clinic"), "Оплата")?.code, "FORBIDDEN_ROLE");
-		assert.equal(checkExecutivePnlPermission(makeCtx("one_chair")), null);
+		assert.equal(checkExecutivePnlPermission(makeCtx("solo_doctor")), null);
+		assert.equal(checkExecutivePnlPermission(makeCtx("one_chair"))?.code, "FORBIDDEN_ROLE");
 		assert.equal(checkExecutivePnlPermission(makeCtx("small_clinic"))?.code, "FORBIDDEN_ROLE");
 		assert.equal(
-			checkToolPermission(makeCtx("one_chair"), "settings.write", { allowSoloDoctorOverride: true }),
+			checkToolPermission(makeCtx("solo_doctor"), "settings.write", { allowSoloDoctorOverride: true }),
 			null,
+		);
+		assert.equal(
+			checkToolPermission(makeCtx("one_chair"), "settings.write", { allowSoloDoctorOverride: true })?.code,
+			"FORBIDDEN_ROLE",
 		);
 		assert.equal(
 			checkToolPermission(makeCtx("small_clinic"), "settings.write", { allowSoloDoctorOverride: true })?.code,

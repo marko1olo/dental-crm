@@ -364,7 +364,7 @@ export interface DesktopCtDownloadItem {
 	fileSizeBytes: number;
 	detectedAtIso: string;
 	patientName?: string | undefined;
-	modality: "cbct" | "ct" | "dicom_archive";
+	modality: "cbct" | "ct" | "dicom_archive" | "opg" | "rvg" | "unknown";
 	sliceCountEstimate?: number | undefined;
 	source: "downloads" | "hot_folder" | "drag_drop";
 	isZip: boolean;

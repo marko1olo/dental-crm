@@ -114,8 +114,8 @@ const REGISTERED_TOOL_NAMES: readonly string[] = Object.freeze(
  * explicit 2-phase confirmation even under `trustLevel: "autonomous"`.
  */
 export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
-	manage_patient: new Set(["merge_duplicates", "convert_lead", "delete_draft", "bulk_assign_leads"]),
-	manage_treatment_plans: new Set(["update_plan_status", "delete_item"]),
+	manage_patient: new Set(["merge_duplicates", "convert_lead", "delete_draft", "bulk_assign_leads", "link_family"]),
+	manage_treatment_plans: new Set(["update_plan_status", "delete_item", "apply_bundle", "link_plan_invoice"]),
 	manage_billing_and_cashbox: new Set([
 		"record_payment",
 		"refund_payment",
@@ -125,7 +125,7 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 		"issue_invoice",
 		"void_invoice",
 	]),
-	manage_documents_and_consents: new Set(["issue_document", "void_document"]),
+	manage_documents_and_consents: new Set(["issue_document", "void_document", "upsert_template"]),
 	manage_inventory_and_lab: new Set([
 		"writeoff_bom_batch",
 		"storno",
@@ -140,10 +140,12 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 		"send_staff_chat_message",
 		"accrue_payroll",
 		"payout_payroll",
+		"upsert_shift_roster",
 		"create_staff_member",
 		"deactivate_staff_member",
 	]),
 	manage_communications: new Set([
+		"upsert_template",
 		"queue_message",
 		"create_campaign",
 		"bind_unmatched_imaging",
@@ -156,6 +158,7 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 		"update_discount_rules",
 		"block_day",
 		"backup_restore",
+		"upsert_chair",
 		"deactivate_chair",
 	]),
 });

@@ -91,6 +91,7 @@ export interface DentalToolContext {
 	hookExecutionDepth?: number | undefined;
 	untrustedDataTainted?: boolean | undefined;
 	db?: TenantDb | typeof db | undefined;
+	signal?: AbortSignal | undefined;
 	allowLocalExecution?: boolean | undefined;
 	requireConfirmation?: boolean | undefined;
 	/** Active clinic tooth numbering notation for doctor input/display ("fdi" | "universal" | "palmer"). DB always stores canonical FDI. */

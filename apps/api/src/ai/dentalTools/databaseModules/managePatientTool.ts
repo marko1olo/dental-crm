@@ -45,7 +45,7 @@ const READ_ACTIONS = new Set([
 	"list_leads",
 ]);
 
-const HARD_LOCK_ACTIONS = new Set(["merge_duplicates", "delete_draft", "bulk_assign_leads"]);
+const HARD_LOCK_ACTIONS = new Set(["merge_duplicates", "delete_draft", "bulk_assign_leads", "link_family"]);
 
 export const managePatientSchema = z.discriminatedUnion("action", [
 	z.object({
