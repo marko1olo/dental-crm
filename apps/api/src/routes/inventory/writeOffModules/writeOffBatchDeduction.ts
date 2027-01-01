@@ -24,11 +24,11 @@ const shiftBatchDeductBodySchema = z.object({
 	services: z.array(
 		z.object({
 			serviceId: z.string().min(1),
-			quantity: z.number().finite().positive().optional(),
+			quantity: z.number().finite().positive().max(500).optional(),
 			serviceName: z.string().optional(),
 		}).strict(),
 	).optional(),
-	visitId: z.string().optional(),
+	visitId: z.string().uuid("Некорректный UUID визита").optional(),
 	notes: z.string().nullable().optional(),
 	clientMutationId: z.string().nullable().optional(),
 	idempotencyKey: z.string().nullable().optional(),
@@ -101,8 +101,8 @@ const hygieneBodySchema = z.object({
 
 const quickPackageBodySchema = z.object({
 	packageId: z.string().optional(),
-	quantityMultiplier: z.number().finite().positive().optional(),
-	visitId: z.string().nullable().optional(),
+	quantityMultiplier: z.number().finite().positive().max(500).optional(),
+	visitId: z.string().uuid("Некорректный UUID визита").nullable().optional(),
 	notes: z.string().nullable().optional(),
 }).strict();
 

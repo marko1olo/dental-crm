@@ -133,8 +133,12 @@ export async function receiveBatch(
 		throw new Error("Не удалось сохранить партию в базе данных.");
 	}
 
+	const expirationUnknown =
+		batchMeta.expirationUnknown || input.expirationUnknown === true;
+
 	const shouldUpdateCardDate =
 		!isDepletedByDeficit &&
+		!expirationUnknown &&
 		(!inv.expirationDate || batchMeta.expirationDate < inv.expirationDate);
 
 	await tx
@@ -164,8 +168,11 @@ export async function receiveBatch(
 		quantity: baseQuantity,
 		unitCostKopecks: resolvedUnitCostKopecksBig,
 		userId: userId ?? null,
-		notes: notes ?? null,
+		notes: expirationUnknown
+			? `${notes ? `${notes} • ` : ""}Срок годности не указан`
+			: (notes ?? null),
 		closedDeficit: deficit,
+		...(expirationUnknown ? { metadata: { expirationUnknown: true } } : {}),
 	});
 
 	await flushInventoryTransactions(tx, [receiptTx]);

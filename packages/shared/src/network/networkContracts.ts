@@ -52,7 +52,7 @@ export const networkBranchPnlBreakdownSchema = z
 		revenueShareBps: z.number().int().min(0).max(10000),
 		activeChairsCount: z.number().int().min(0),
 		occupiedMinutes: z.number().int().min(0),
-		utilizationBps: z.number().int().min(0).max(10000),
+		utilizationBps: z.number().int().min(0).max(10000).nullable(),
 	})
 	.strict();
 

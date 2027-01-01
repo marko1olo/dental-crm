@@ -23,6 +23,9 @@ export type SovereignScalePresetId = z.infer<
 export const applyClinicScalePresetSchema = z.object({
 	preset: sovereignScalePresetIdSchema,
 	confirmResetExtraChairs: z.boolean().optional(),
+	applySchedule: z.boolean().optional(),
+	hideUnlistedModules: z.boolean().optional(),
+	deactivateExtraChairs: z.boolean().optional(),
 }).strict();
 
 export type ApplyClinicScalePresetInput = z.infer<

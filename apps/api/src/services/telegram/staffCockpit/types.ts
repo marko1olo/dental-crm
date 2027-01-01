@@ -127,7 +127,7 @@ export interface ChairOccupancyReportResult {
 	text: string;
 	totalChairs: number;
 	bookedMinutes: number;
-	occupancyPercent: number;
+	occupancyPercent: number | null;
 	replyMarkup: {
 		inline_keyboard: Array<Array<{ text: string; url?: string; callback_data?: string }>>;
 	};

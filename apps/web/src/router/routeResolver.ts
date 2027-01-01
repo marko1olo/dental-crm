@@ -7,7 +7,7 @@
  */
 
 import {
-	rubToKopecks,
+	parseStrictRublesToKopecks,
 	type PrimaryWorkspaceView,
 	type ResolvedClinicRoute,
 	type TopLevelSurface,
@@ -377,7 +377,7 @@ function resolveStudioOverlay(
 			key === "cashbox-pay" ||
 			isTruthyParam(params, "checkout");
 		const amountRubStr = getOptionalParam(params, "amountRub", "amount_rub", "amount", "totalDueRub");
-		const parsedRub = amountRubStr ? Number.parseFloat(amountRubStr) : Number.NaN;
+		const parsedKopecks = amountRubStr ? parseStrictRublesToKopecks(amountRubStr) : null;
 		return {
 			preferredView: "finance",
 			studio: {
@@ -386,7 +386,7 @@ function resolveStudioOverlay(
 				patientId,
 				patientName,
 				invoiceId: getOptionalParam(params, "invoiceId", "invoice_id"),
-				amountKopecks: Number.isFinite(parsedRub) ? rubToKopecks(parsedRub) : undefined,
+				amountKopecks: parsedKopecks !== null && parsedKopecks >= 0 ? parsedKopecks : undefined,
 				doctorName: getOptionalParam(params, "doctorFullName", "doctorName", "doctor"),
 				serviceTitle: getOptionalParam(params, "serviceTitle", "service"),
 			},

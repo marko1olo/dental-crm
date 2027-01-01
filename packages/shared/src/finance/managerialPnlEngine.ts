@@ -109,11 +109,11 @@ export interface ChairEconomicsSummary {
 	activeChairsCount: number;
 	totalOperatingHours: number;
 	totalOccupiedHours: number;
-	chairOccupancyRatePct: number;
-	costPerAvailableChairHourRub: number;
+	chairOccupancyRatePct: number | null;
+	costPerAvailableChairHourRub: number | null;
 	costPerOccupiedChairHourRub: number | null;
-	revenuePerChairRub: number;
-	profitPerChairRub: number;
+	revenuePerChairRub: number | null;
+	profitPerChairRub: number | null;
 	chairs: ChairUnitEconomicsItem[];
 }
 
@@ -483,12 +483,13 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 			grossRevenueKop >= breakEvenRevenueKop,
 	};
 
-	// 7. Юнит-экономика стоматологических кресел (Chair Unit Economics)
+	// 7. Юнит-экономика стоматологических кресел (Chair Unit Economics; 0 кресел -> null без фантомного кресла)
 	const chairCfg = input.chairEconomics || {};
-	const activeChairsCount = Math.max(
-		1,
-		chairCfg.activeChairsCount ?? (chairCfg.chairs?.length || 1),
-	);
+	const explicitChairsCount = chairCfg.activeChairsCount;
+	const activeChairsCount =
+		explicitChairsCount !== undefined
+			? Math.max(0, explicitChairsCount)
+			: (chairCfg.chairs?.length ?? 0);
 	const operatingDays = Math.max(1, chairCfg.operatingDays ?? 26);
 	const operatingHoursPerDay = Math.max(1, chairCfg.operatingHoursPerDay ?? 12);
 	const totalOperatingHours = activeChairsCount * operatingDays * operatingHoursPerDay;
@@ -497,7 +498,10 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 	let chairsList: ChairUnitEconomicsItem[] = [];
 	let totalOccupiedHours = 0;
 
-	if (chairCfg.chairs && chairCfg.chairs.length > 0) {
+	if (activeChairsCount === 0) {
+		totalOccupiedHours = chairCfg.occupiedHours ?? 0;
+		chairsList = [];
+	} else if (chairCfg.chairs && chairCfg.chairs.length > 0) {
 		const chairsCount = chairCfg.chairs.length;
 		chairsList = chairCfg.chairs.map((c) => {
 			const opHours = c.operatingHours ?? operatingDays * operatingHoursPerDay;
@@ -505,7 +509,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 			totalOccupiedHours += occHours;
 			const occPct = opHours > 0 ? Number(((occHours / opHours) * 100).toFixed(1)) : 0;
 			const revRub = c.revenueRub ?? (grossRevenueRub / chairsCount);
-			const costRub = activeChairsCount > 0 ? totalExpensesRub / activeChairsCount : 0;
+			const costRub = totalExpensesRub / activeChairsCount;
 			const pRub = revRub - costRub;
 			return {
 				chairId: c.chairId,
@@ -543,15 +547,20 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 
 	const costPerAvailableChairHourRub = totalOperatingHours > 0
 		? Math.round(totalExpensesRub / totalOperatingHours)
-		: 0;
-	const costPerOccupiedChairHourRub = totalOccupiedHours > 0
-		? Math.round(totalExpensesRub / totalOccupiedHours)
 		: null;
-	const revenuePerChairRub = Math.round(grossRevenueRub / activeChairsCount);
-	const profitPerChairRub = Math.round(netProfitRub / activeChairsCount);
+	const costPerOccupiedChairHourRub =
+		activeChairsCount > 0 && totalOccupiedHours > 0
+			? Math.round(totalExpensesRub / totalOccupiedHours)
+			: null;
+	const revenuePerChairRub = activeChairsCount > 0
+		? Math.round(grossRevenueRub / activeChairsCount)
+		: null;
+	const profitPerChairRub = activeChairsCount > 0
+		? Math.round(netProfitRub / activeChairsCount)
+		: null;
 	const chairOccupancyRatePct = totalOperatingHours > 0
 		? Number(((totalOccupiedHours / totalOperatingHours) * 100).toFixed(1))
-		: 0;
+		: null;
 
 	const chairEconomics: ChairEconomicsSummary = {
 		activeChairsCount,

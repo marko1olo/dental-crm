@@ -11,11 +11,11 @@ export {
 
 export const STERILIZATION_PACKAGING_TYPES = {
 	kraft_heat_sealed: {
-		label: "Крафт-пакет (термосварка)",
+		label: "Стерильная упаковка (термосварка)",
 		shelfLifeDays: 50,
 	},
 	kraft_self_adhesive: {
-		label: "Крафт-пакет (самоклеящийся)",
+		label: "Стерильная упаковка (самоклеящаяся)",
 		shelfLifeDays: 30,
 	},
 	laminated_heat_sealed: {

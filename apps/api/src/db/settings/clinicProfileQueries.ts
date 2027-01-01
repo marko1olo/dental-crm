@@ -41,7 +41,13 @@ import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js"
 import * as schema from "../schema.js";
 import { useInMemory } from "./types.js";
 
-export { applyClinicScalePresetInDb } from "./clinicScalePresetQueries.js";
+export {
+	applyClinicScalePresetInDb,
+	applyClinicScalePresetInDbDetailed,
+	ExtraChairsConfirmRequiredError,
+	type ApplyClinicScalePresetOptions,
+	type ApplyClinicScalePresetResult,
+} from "./clinicScalePresetQueries.js";
 export {
 	getUiPreferencesFromDb,
 	saveUiPreferencesInDb,

@@ -12,6 +12,7 @@
  * (Мандат 8n: Малая клиника 1–3 кресла, честные копейки amountKopecks: bigint/number).
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -76,7 +77,7 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 
 		try {
 			const query = parsedQuery.data;
-			const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
+			const timeZone = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
 			const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
 			const scope: ReportScope = {
@@ -135,7 +136,7 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 
 		try {
 			const query = parsedQuery.data;
-			const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
+			const timeZone = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
 			const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
 			const scope: ReportScope = {
@@ -151,21 +152,23 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 
 			const report = await chairLoad(scope, options, tx);
 
-			// Расчет агрегированной загрузки по клинике в целом
+			// Расчет агрегированной загрузки по клинике в целом (0 кресел -> null, без фантомного кресла)
 			const bookedMinutes = report.rows.reduce((sum, r) => sum + r.bookedMinutes, 0);
 			const chairsWithId = report.rows.filter((r) => r.chairId !== null);
-			const totalChairsCount = Math.max(1, chairsWithId.length || 1);
+			const totalChairsCount = chairsWithId.length;
 			const totalAvailableMinutes = totalChairsCount * report.basis.totalMinutesPerChair;
 			const overallOccupancyPercent = totalAvailableMinutes > 0
 				? Math.min(100, Math.round((bookedMinutes / totalAvailableMinutes) * 100))
-				: 0;
+				: null;
 
-			const overallStatus: "low" | "optimal" | "high" =
-				overallOccupancyPercent < 65
-					? "low"
-					: overallOccupancyPercent <= 85
-						? "optimal"
-						: "high";
+			const overallStatus: "low" | "optimal" | "high" | null =
+				overallOccupancyPercent === null
+					? null
+					: overallOccupancyPercent < 65
+						? "low"
+						: overallOccupancyPercent <= 85
+							? "optimal"
+							: "high";
 
 			return {
 				success: true,
@@ -215,7 +218,7 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 
 		try {
 			const query = parsedQuery.data;
-			const timeZone = (await clinicTimeZone(orgId, tx)) ?? "Europe/Moscow";
+			const timeZone = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIMEZONE;
 			const range = resolveExecutiveDateRange(query.period, query.from, query.to, timeZone);
 
 			const { departments, activeDoctorsCount, topDoctors, topProcedures } =

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
 	formatKopecksDecimalString,
 	sumKopecksBigInt,
@@ -131,7 +132,7 @@ export function generateUpd503Xml(input: GenerateUpd503Input): GeneratedUpd503Re
 		);
 	}
 
-	const tz = resolveValidIanaTimeZone(input.clinicTimeZone ?? "Europe/Moscow");
+	const tz = resolveValidIanaTimeZone(input.clinicTimeZone ?? DEFAULT_CLINIC_TIMEZONE);
 	const todayIso = formatDateKeyInTimeZone(new Date(), tz);
 	const docDateRu = isoDateToRuDot(input.documentDateIso);
 	const infoDateRu = isoDateToRuDot(todayIso);

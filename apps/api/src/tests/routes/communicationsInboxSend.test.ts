@@ -44,10 +44,12 @@ describe("Inbox Message Sender & Channel Dispatch Realism (MSG-01..05)", () => {
 		await purgeFixtureOrganizations([TEST_ORG_ID]);
 	});
 
-	test("MSG-01: processSendMessage returns 422 if patient has no recipient address for channel", async () => {
+	test("MSG-01: processSendMessage returns 422 if patient has no recipient address for service channel", async () => {
 		const result = await processSendMessage(orgId, patientId, {
 			message: "Здравствуйте, напоминаем о приёме завтра в 10:00",
 			channel: "telegram",
+			intent: "appointment_confirmation",
+			scope: "service",
 		});
 
 		assert.equal(result.success, false);

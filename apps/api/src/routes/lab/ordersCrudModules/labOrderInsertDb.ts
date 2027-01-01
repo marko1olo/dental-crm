@@ -79,38 +79,7 @@ export async function insertLabOrderInDb(
 		}
 	}
 
-	// Если patientId не указан или не найден, ищем по ФИО в текущей клинике
-	if (!effectivePatientId && data.patientName && data.patientName.trim()) {
-		const trimmedName = data.patientName.trim();
-		const [existingPatient] = await tx
-			.select({ id: patients.id })
-			.from(patients)
-			.where(
-				and(
-					eq(patients.fullName, trimmedName),
-					eq(patients.organizationId, orgId),
-				),
-			)
-			.limit(1);
-		if (existingPatient) {
-			effectivePatientId = existingPatient.id;
-		} else {
-			// Автономия врача у кресла (Мандаты 8e, 8n): если пациент ещё не заведён в клинике,
-			// создаём запись пациента по ФИО на лету без блокировок и 404
-			const [newPatient] = await tx
-				.insert(patients)
-				.values({
-					organizationId: orgId,
-					fullName: trimmedName,
-					status: "active",
-				})
-				.returning({ id: patients.id });
-			if (newPatient) {
-				effectivePatientId = newPatient.id;
-			}
-		}
-	}
-
+	// Не создаём тихий дубль пациента по одному ФИО без телефона/ДР (08P).
 	if (!effectivePatientId) {
 		return { kind: "patient_not_found" as const };
 	}
@@ -214,9 +183,10 @@ export async function insertLabOrderInDb(
 		}
 	}
 
-	// Для соло-клиники или дефолтной подписи "Врач-ортопед" без explicit doctorId — детерминированно выбираем активного врача клиники
+	// Автоподбор врача без explicit doctorId допустим ТОЛЬКО если в клинике ровно 1 активный клиницист
+	// (иначе в multi_chair наряд и вычет себестоимости ЗТЛ молча падают на случайного первого сотрудника).
 	if (!effectiveDoctorId && !explicitDoctorIdProvided) {
-		const [defaultClinicDoctor] = await tx
+		const activeClinicians = await tx
 			.select({ id: users.id, fullName: users.fullName })
 			.from(users)
 			.where(
@@ -227,10 +197,10 @@ export async function insertLabOrderInDb(
 				),
 			)
 			.orderBy(asc(users.createdAt), asc(users.id))
-			.limit(1);
-		if (defaultClinicDoctor) {
-			effectiveDoctorId = defaultClinicDoctor.id;
-			doctorName = defaultClinicDoctor.fullName;
+			.limit(2);
+		if (activeClinicians.length === 1 && activeClinicians[0]) {
+			effectiveDoctorId = activeClinicians[0].id;
+			doctorName = activeClinicians[0].fullName;
 		}
 	}
 
@@ -304,11 +274,11 @@ export async function insertLabOrderInDb(
 				: 0;
 
 	// Нормализация гарантийных обязательств (Мандаты 8e, 8n):
-	// При гарантии пациент ВСЕГДА платит 0 ₽.
-	// При браке лаборатории (lab_defect) лаборатория переделывает бесплатно (labCostRub = 0).
-	// При гарантии клиники (clinic_warranty) клиника оплачивает ЗТЛ (labCostRub сохраняется).
+	// При браке лаборатории (lab_defect) или гарантии клиники (clinic_warranty) пациент платит 0 ₽.
+	// При переделке по вине пациента (patient_fault) цена пациента НЕ обнуляется!
 	const isWarranty = Boolean(data.isWarrantyRework || data.isWarranty || data.isWarrantyRemake);
-	const finalPriceKopecks = isWarranty ? 0 : effectivePriceKopecks;
+	const isPatientFault = data.warrantyLiabilityType === "patient_fault";
+	const finalPriceKopecks = isWarranty && !isPatientFault ? 0 : effectivePriceKopecks;
 	const finalLabCostKopecks = isWarranty && data.warrantyLiabilityType === "lab_defect" ? 0 : effectiveLabCostKopecks;
 
 	const finalPriceRub = kopecksToRubles(finalPriceKopecks);
@@ -330,7 +300,9 @@ export async function insertLabOrderInDb(
 	if (isWarranty && !structuredNotes.includes("Гарантия")) {
 		const liabilityLabel = data.warrantyLiabilityType === "lab_defect"
 			? "Брак лаборатории (0 ₽ ЗТЛ, 0 ₽ пациенту)"
-			: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
+			: isPatientFault
+				? "Повторное изготовление по вине пациента (стоимость сохранена)"
+				: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
 		structuredNotes = `* Гарантия: ${liabilityLabel}\n${structuredNotes}`;
 	}
 
@@ -394,7 +366,7 @@ export async function insertLabOrderInDb(
 		await tx.insert(labItems).values(
 			data.items.map((item) => {
 				const rawItemKopecks = item.priceKopecks != null ? Math.round(Number(item.priceKopecks)) : item.priceRub != null ? rublesToKopecks(item.priceRub) : 0;
-				const itemKopecks = isWarranty ? 0 : rawItemKopecks;
+				const itemKopecks = isWarranty && !isPatientFault ? 0 : rawItemKopecks;
 				return {
 					organizationId: orgId,
 					labOrderId: createdOrder.id,

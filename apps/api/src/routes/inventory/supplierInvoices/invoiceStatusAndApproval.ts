@@ -13,8 +13,8 @@ import {
 } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import {
-	getDefaultExpirationDate,
 	normalizeDateToIso,
+	resolveUnknownExpirationPlaceholder,
 } from "../../../services/inventory/fefoStockService.js";
 import {
 	normalizeInventoryUnit,
@@ -248,6 +248,7 @@ export const handleAcceptanceWaybillRequest = async (
 				batchId?: string | undefined;
 				batchNumber: string;
 				expirationDate: string | null;
+				expirationUnknown: boolean;
 				quantity: number;
 				remainingInBatch: number;
 				previousStock: number;
@@ -444,10 +445,11 @@ export const handleAcceptanceWaybillRequest = async (
 
 				// PG18 schema constraint: stock_batches.batch_number (text NOT NULL, no CHECK/UNIQUE)
 				// accepts "" without fabricating LOT-YYYY-xxxx; stock_batches.expiration_date (date NOT NULL)
-				// cannot store null/"" without DDL, so keep a timezone-aware fallback ONLY on stock_batches.
+				// stores a timezone-aware sentinel flagged via metadata.expirationUnknown (ZERO DDL).
 				const batchNumberForStockTable = explicitBatchNumber ?? "";
+				const expirationUnknown = explicitExpirationDate === null;
 				const expirationDateForStockTable =
-					explicitExpirationDate ?? getDefaultExpirationDate(3, clinicTz, receiptNow);
+					explicitExpirationDate ?? resolveUnknownExpirationPlaceholder(clinicTz, receiptNow);
 
 				// 3. Создаем партию FEFO в stock_batches
 				const [createdBatch] = await tx
@@ -525,6 +527,7 @@ export const handleAcceptanceWaybillRequest = async (
 
 				// 5. Фиксируем транзакцию прихода в inventory_transactions
 				const batchNoteSuffix = explicitBatchNumber ? ` • Партия ${explicitBatchNumber}` : "";
+				const unknownExpiryNoteSuffix = expirationUnknown ? " • Срок годности не указан" : "";
 				await tx.insert(inventoryTransactions).values({
 					organizationId: targetOrgId,
 					itemId: targetItemId,
@@ -536,7 +539,7 @@ export const handleAcceptanceWaybillRequest = async (
 					unitCostKopecks: BigInt(effectiveUnitPriceKopecks),
 					transactionType: "receipt",
 					isOverdraft: false,
-					notes: `Накладная №${data.waybillNumber} от ${data.supplierName}${data.supplierInn ? ` (ИНН ${data.supplierInn})` : ""}${batchNoteSuffix} [FEFO]`,
+					notes: `Накладная №${data.waybillNumber} от ${data.supplierName}${data.supplierInn ? ` (ИНН ${data.supplierInn})` : ""}${batchNoteSuffix}${unknownExpiryNoteSuffix} [FEFO]`,
 					metadata: {
 						idempotencyKey: idempotencyKey ?? null,
 						waybillNumber: data.waybillNumber,
@@ -547,6 +550,7 @@ export const handleAcceptanceWaybillRequest = async (
 						warehouseName: data.warehouseName?.trim() || "",
 						batchNumber: explicitBatchNumber,
 						expirationDate: explicitExpirationDate,
+						...(expirationUnknown ? { expirationUnknown: true } : {}),
 						itemUnit: item.unit ?? existingItem.unit ?? "шт",
 						packageMultiplier: multiplier,
 						vatRate: item.vatRate ?? 0,
@@ -563,6 +567,7 @@ export const handleAcceptanceWaybillRequest = async (
 					batchId: createdBatch?.id,
 					batchNumber: batchNumberForStockTable,
 					expirationDate: explicitExpirationDate,
+					expirationUnknown,
 					quantity: item.quantity,
 					remainingInBatch,
 					previousStock: currentStock,

@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -128,7 +129,7 @@ async function resolveClinicMonthStartUtcInTx(
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
 		.limit(1);
-	const timeZone = row?.timezone?.trim() || "Europe/Moscow";
+	const timeZone = row?.timezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	return computeMonthStartUtcForTimeZone(timeZone);
 }
 

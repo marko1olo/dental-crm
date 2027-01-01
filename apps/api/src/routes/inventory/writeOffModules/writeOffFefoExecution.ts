@@ -23,6 +23,20 @@ export interface FefoBatchDeductionParams {
 	effectiveUserId: string | null;
 }
 
+export class InventoryItemNotMatchedError extends Error {
+	readonly code = "InventoryItemNotMatched";
+	readonly statusCode = 404;
+	readonly requestedName: string;
+
+	constructor(requestedName: string) {
+		super(
+			`Материал «${requestedName}» не найден на складе. Выберите позицию из каталога или передайте createIfMissing: true.`,
+		);
+		this.name = "InventoryItemNotMatchedError";
+		this.requestedName = requestedName;
+	}
+}
+
 export async function executeFefoBatchDeduction(
 	tx: DatabaseTransaction,
 	params: FefoBatchDeductionParams,
@@ -56,6 +70,9 @@ export async function executeFefoBatchDeduction(
 			if (found) {
 				itemId = found.id;
 			} else {
+				if (item.createIfMissing !== true) {
+					throw new InventoryItemNotMatchedError(searchName);
+				}
 				const resolvedUnitCostKopecks = requireSafeKopecksNumber(
 					resolveCostKopecks(item.unitCostKopecks, item.unitCostRub),
 					"unitCostKopecks",

@@ -8,6 +8,7 @@
  * - `fiscalReceiptQueue` buffered before HTTP and finalized after HTTP in separate short TXs
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { clinics, organizations } from "../../../db/schema/auth.js";
@@ -354,7 +355,7 @@ export async function loadClinicCloudKktContextInTx(
 		clinicRows[0]?.address?.trim() ||
 		orgRows[0]?.legalAddress?.trim() ||
 		undefined;
-	const clinicTimeZone = clinicRows[0]?.timezone?.trim() || "Europe/Moscow";
+	const clinicTimeZone = clinicRows[0]?.timezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const defaultTaxSystem = normalizeTaxSystem(taxProfile.taxSystem);
 
 	if (providerCode === "cloud_kassir") {

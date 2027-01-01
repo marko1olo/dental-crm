@@ -32,6 +32,7 @@ export function buildReceiptTransaction(params: {
 	readonly userId?: string | null;
 	readonly notes?: string | null;
 	readonly closedDeficit?: number;
+	readonly metadata?: Record<string, unknown> | null | undefined;
 }): InventoryTransactionInsert {
 	const {
 		organizationId,
@@ -65,5 +66,6 @@ export function buildReceiptTransaction(params: {
 		transactionType: "receipt",
 		userId: userId ?? null,
 		notes: note,
+		...(params.metadata ? { metadata: params.metadata } : {}),
 	};
 }

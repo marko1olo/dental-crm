@@ -236,20 +236,27 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 			const targetTooth = t.toothCode?.trim();
 			let candidateOrder: TrackedDoctorLabOrder | undefined;
 			if (patientLabEntries) {
-				for (const entry of patientLabEntries) {
-					if (entry.order.remainingCostKop <= 0) continue;
-					if (targetTooth && entry.teeth.has(targetTooth)) {
-						candidateOrder = entry.order;
-						break;
-					}
-					if (entry.order.appointmentId && entry.order.appointmentId === linkedApptId && isOrthoService) {
-						candidateOrder = entry.order;
-						break;
-					}
-					if (isOrthoService) {
-						candidateOrder = entry.order;
-						break;
-					}
+				// Строгий приоритет: (1) точное совпадение зуба, (2) appointmentId при ортопедии,
+				// (3) общий ортопедический наряд без привязки к другому зубу.
+				if (targetTooth) {
+					candidateOrder = patientLabEntries.find(
+						(entry) => entry.order.remainingCostKop > 0 && entry.teeth.has(targetTooth),
+					)?.order;
+				}
+				if (!candidateOrder && linkedApptId && isOrthoService) {
+					candidateOrder = patientLabEntries.find(
+						(entry) =>
+							entry.order.remainingCostKop > 0 &&
+							entry.order.appointmentId === linkedApptId &&
+							(!targetTooth || entry.teeth.size === 0 || entry.teeth.has(targetTooth)),
+					)?.order;
+				}
+				if (!candidateOrder && isOrthoService) {
+					candidateOrder = patientLabEntries.find(
+						(entry) =>
+							entry.order.remainingCostKop > 0 &&
+							(!targetTooth || entry.teeth.size === 0 || entry.teeth.has(targetTooth)),
+					)?.order;
 				}
 			}
 

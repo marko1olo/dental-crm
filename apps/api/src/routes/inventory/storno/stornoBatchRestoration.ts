@@ -17,7 +17,7 @@ import {
 	inventoryTransactions,
 	stockBatches,
 } from "../../../db/schema.js";
-import { getDefaultExpirationDate } from "../../../services/inventory/fefoStockService.js";
+import { resolveUnknownExpirationPlaceholder } from "../../../services/inventory/fefoStockService.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	buildStornoJournalNote,
@@ -204,6 +204,7 @@ export async function restoreStockAndBatchesForMaterial(
 
 	let remainingToRestore = Number(m.quantity);
 	const restoredBatchAllocations: PreferredBatchAllocation[] = [];
+	const unknownExpBatchIds = new Set<string>();
 	const itemPreferredBatches = preferredBatchesByItem.get(targetItem.id);
 	const restoreNow = new Date();
 	let cachedClinicTz: string | null = null;
@@ -327,12 +328,14 @@ export async function restoreStockAndBatchesForMaterial(
 			restoredBatchAllocations.push({ batchId: existingBatch.id, qty: remainingToRestore });
 		} else {
 			const tz = await getClinicTz();
+			const explicitItemExp = targetItem.expirationDate?.trim() || "";
+			const expirationUnknown = explicitItemExp.length === 0;
 			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
-			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
+			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware placeholder flagged via expirationUnknown (ZERO DDL).
 			const defaultExpDate =
-				targetItem.expirationDate || getDefaultExpirationDate(3, tz, restoreNow);
+				explicitItemExp || resolveUnknownExpirationPlaceholder(tz, restoreNow);
 			const initialBatchStatus =
-				targetItem.expirationDate && isExpiredInClinicTimeZone(targetItem.expirationDate, tz, restoreNow)
+				explicitItemExp && isExpiredInClinicTimeZone(explicitItemExp, tz, restoreNow)
 					? "expired"
 					: "active";
 			const [createdBatch] = await tx
@@ -351,6 +354,9 @@ export async function restoreStockAndBatchesForMaterial(
 				.returning();
 			if (createdBatch?.id) {
 				restoredBatchAllocations.push({ batchId: createdBatch.id, qty: remainingToRestore });
+				if (expirationUnknown) {
+					unknownExpBatchIds.add(createdBatch.id);
+				}
 			}
 		}
 	}
@@ -368,21 +374,27 @@ export async function restoreStockAndBatchesForMaterial(
 		unitName: targetItem.unit ?? undefined,
 	});
 
-	const txRowsToInsert: Array<typeof inventoryTransactions.$inferInsert> = allocations.map((alloc) => ({
-		organizationId,
-		itemId: targetItem.id,
-		inventoryItemId: targetItem.id,
-		batchId: alloc.batchId || null,
-		visitId: safeVisitId ?? null,
-		quantityChanged: String(alloc.qty),
-		qty: String(alloc.qty),
-		unitCostKopecks: BigInt(itemUnitCostKopecks),
-		transactionType: "storno",
-		isOverdraft: false,
-		metadata: idempotencyKey ? { stornoIdempotencyKey: idempotencyKey } : null,
-		notes: baseNote,
-		userId: effectiveUserId,
-	}));
+	const txRowsToInsert: Array<typeof inventoryTransactions.$inferInsert> = allocations.map((alloc) => {
+		const isUnknownExp = Boolean(alloc.batchId && unknownExpBatchIds.has(alloc.batchId));
+		const meta: Record<string, unknown> = {};
+		if (idempotencyKey) meta.stornoIdempotencyKey = idempotencyKey;
+		if (isUnknownExp) meta.expirationUnknown = true;
+		return {
+			organizationId,
+			itemId: targetItem.id,
+			inventoryItemId: targetItem.id,
+			batchId: alloc.batchId || null,
+			visitId: safeVisitId ?? null,
+			quantityChanged: String(alloc.qty),
+			qty: String(alloc.qty),
+			unitCostKopecks: BigInt(itemUnitCostKopecks),
+			transactionType: "storno",
+			isOverdraft: false,
+			metadata: Object.keys(meta).length > 0 ? meta : null,
+			notes: baseNote,
+			userId: effectiveUserId,
+		};
+	});
 	for (const chunk of chunkBatchRows(txRowsToInsert)) {
 		await tx.insert(inventoryTransactions).values(chunk);
 	}

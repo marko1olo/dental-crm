@@ -9,7 +9,11 @@ import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { CommunicationChannelCode } from "../../../services/communications/channelRouter.js";
-import { resolveEffectiveOutboxScope } from "../../../services/communications/deliveryPolicy.js";
+import { loadConsentsByPatient } from "../../../services/communications/consentLoader.js";
+import {
+	decideConsent,
+	resolveEffectiveOutboxScope,
+} from "../../../services/communications/deliveryPolicy.js";
 import { enqueueMessage } from "../../../services/communications/dispatch/dispatcherCore.js";
 import type {
 	CommunicationIntentCode,
@@ -95,6 +99,7 @@ export async function processSendMessage(
 
 	let duplicateEvent: { id: string; createdAt: Date | null } | undefined;
 	let nonContactableReason: PatientNonContactableReason | undefined;
+	let consentDeniedReason: string | undefined;
 	let outboxDuplicate = false;
 	let enqueueRes: EnqueueMessageResult | undefined;
 	let insertedEvent: typeof communicationEvents.$inferSelect | undefined;
@@ -108,6 +113,21 @@ export async function processSendMessage(
 		nonContactableReason = nonContactableMap.get(patientId);
 		if (nonContactableReason) {
 			return;
+		}
+		const effectiveScope = resolveEffectiveOutboxScope(data.scope, intentCode);
+		if (intentCode !== "transactional_reply") {
+			const consentsByPatient = await loadConsentsByPatient(orgId, [patientId], tx);
+			const consent = decideConsent(
+				consentsByPatient.get(patientId) ?? [],
+				resolvedChannelCode,
+				effectiveScope,
+			);
+			if (!consent.allowed) {
+				consentDeniedReason =
+					consent.reason ??
+					"Пациент отозвал согласие или не дал согласие на отправку по этому каналу.";
+				return;
+			}
 		}
 		const lockKey = `${orgId}:${patientId}:${resolvedChannel}`;
 		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
@@ -173,8 +193,6 @@ export async function processSendMessage(
 		const dedupeKey =
 			idempotencyKey ||
 			`inbox:${orgId}:${patientId}:${resolvedChannel}:${dayBucket}:${contentHash}`;
-
-		const effectiveScope = resolveEffectiveOutboxScope(data.scope, intentCode);
 
 		enqueueRes = await enqueueMessage(
 			{
@@ -264,6 +282,17 @@ export async function processSendMessage(
 					? "ArchivedPatientForbidden"
 					: "NonContactablePatientForbidden",
 			message: `Отправка сообщений недоступна: ${reasonLabel}.`,
+			warning,
+			hasMedicalSecrecyWarning: Boolean(warning),
+		};
+	}
+
+	if (consentDeniedReason) {
+		return {
+			success: false,
+			status: 403,
+			error: "ConsentRequired",
+			message: consentDeniedReason,
 			warning,
 			hasMedicalSecrecyWarning: Boolean(warning),
 		};

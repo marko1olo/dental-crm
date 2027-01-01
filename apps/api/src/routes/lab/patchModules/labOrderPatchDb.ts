@@ -8,7 +8,7 @@ import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, asc, eq } from "drizzle-orm";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
-import { appointments, dentalLabPartners, labItems, labOrderEvents, labOrders } from "../../../db/schema.js";
+import { appointments, dentalLabPartners, labItems, labOrderEvents, labOrders, users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { isPermittedLabStatusTransition } from "../ordersCrudModules/labOrderStatusTransitions.js";
 import {
@@ -37,6 +37,33 @@ export type PatchDbResult =
 	| { kind: "invalid_transition"; currentStatus: LabOrderStatus; targetStatus: string }
 	| { kind: "ok"; updated: typeof labOrders.$inferSelect; satelliteOrder?: typeof labOrders.$inferSelect | undefined };
 
+export interface LabOrderPatchActor {
+	readonly userId?: string | null | undefined;
+	readonly fullName?: string | null | undefined;
+}
+
+async function resolveLabEventActor(
+	tx: TenantDb,
+	orgId: string,
+	actor?: LabOrderPatchActor,
+): Promise<{ actorId: string | null; actorName: string }> {
+	const actorId = actor?.userId?.trim() || null;
+	const explicitName = actor?.fullName?.trim() || "";
+	if (explicitName) {
+		return { actorId, actorName: explicitName };
+	}
+	if (actorId) {
+		const [userRow] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(and(eq(users.id, actorId), eq(users.organizationId, orgId)))
+			.limit(1);
+		const dbName = userRow?.fullName?.trim() || "";
+		if (dbName) return { actorId, actorName: dbName };
+	}
+	return { actorId, actorName: "" };
+}
+
 export async function executeLabOrderPatchTx(
 	tx: TenantDb,
 	orgId: string,
@@ -44,6 +71,7 @@ export async function executeLabOrderPatchTx(
 	body: LabOrderPatchBody,
 	targetStatus: string | undefined,
 	securityDeps?: LabPortalTokenSecurityDeps,
+	actor?: LabOrderPatchActor,
 ): Promise<PatchDbResult> {
 	const [currentOrder] = await tx
 		.select()
@@ -129,8 +157,10 @@ export async function executeLabOrderPatchTx(
 				? "Повторное изготовление по вине пациента"
 				: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
 
-		// Для пациента гарантийная переделка ВСЕГДА бесплатна (0 ₽)
-		// Для ЗТЛ: при браке лаборатории — 0 ₽, при гарантии клиники — стандартная себестоимость ЗТЛ
+		// Для lab_defect и clinic_warranty переделка бесплатна пациенту (0 ₽).
+		// Для patient_fault цена пациента и lab_items сохраняются!
+		const isPatientFault = liabilityType === "patient_fault";
+		const satellitePriceKopecks = isPatientFault ? (currentOrder.priceKopecks ?? 0n) : 0n;
 		const satelliteLabCostKopecks = liabilityType === "lab_defect" ? 0n : (currentOrder.labCostKopecks ?? 0n);
 		const satelliteOrderNumber = currentOrder.orderNumber
 			? `${currentOrder.orderNumber}-РЕМ-${remakeSeq}`
@@ -171,7 +201,7 @@ export async function executeLabOrderPatchTx(
 				clinicalNotes: satelliteClinicalNotes,
 				labComments: body.labComments ?? currentOrder.labComments,
 				attachedImageUrl: body.attachedImageUrl ?? currentOrder.attachedImageUrl,
-				priceKopecks: 0n,
+				priceKopecks: satellitePriceKopecks,
 				labCostKopecks: satelliteLabCostKopecks,
 				labPartnerId: currentOrder.labPartnerId,
 				isWarranty: true,
@@ -217,11 +247,12 @@ export async function executeLabOrderPatchTx(
 					implantSystem: item.implantSystem,
 					implantPlatformDiameterMm: item.implantPlatformDiameterMm,
 					tiBaseHeightMm: item.tiBaseHeightMm,
-					priceKopecks: 0n,
+					priceKopecks: isPatientFault ? (item.priceKopecks ?? 0n) : 0n,
 				})),
 			);
 		}
 
+		const eventActor = await resolveLabEventActor(tx, orgId, actor);
 		// Фиксируем события в истории событий для обоих нарядов
 		await tx.insert(labOrderEvents).values([
 			{
@@ -229,7 +260,8 @@ export async function executeLabOrderPatchTx(
 				labOrderId: currentOrder.id,
 				milestone: "refitting",
 				actorType: "clinic_doctor",
-				actorName: "Клиника",
+				actorId: eventActor.actorId,
+				actorName: eventActor.actorName,
 				notes: `Открыта гарантийная рекламация. Создан сателлитный наряд-переделка ${satelliteOrderNumber}. Исходная выручка клиники и база зарплаты врача сохранены.`,
 				photoUrls: [],
 			},
@@ -238,7 +270,8 @@ export async function executeLabOrderPatchTx(
 				labOrderId: satelliteOrderId,
 				milestone: "refitting",
 				actorType: "clinic_doctor",
-				actorName: "Клиника",
+				actorId: eventActor.actorId,
+				actorName: eventActor.actorName,
 				notes: `Наряд переделки по гарантии на основании наряда ${currentOrder.orderNumber || currentOrder.id}. ${liabilityLabel}.`,
 				photoUrls: [],
 			},
@@ -374,15 +407,16 @@ export async function executeLabOrderPatchTx(
 	if (body.remakeReason !== undefined) updateValues.remakeReason = body.remakeReason;
 
 	if (isWarrantyRequest) {
+		const isPatientFault = body.warrantyLiabilityType === "patient_fault";
 		updateValues.isWarranty = true;
 		updateValues.isLockedInstalled = false;
-		// Не обнуляем историческую стоимость уже оплаченного наряда без явного возврата средств
-		if (!currentOrder.paidFromCashOperationId) {
+		// Не обнуляем историческую стоимость уже оплаченного наряда или переделки по вине пациента
+		if (!currentOrder.paidFromCashOperationId && !isPatientFault) {
 			updateValues.priceKopecks = 0n;
 			if (body.warrantyLiabilityType === "lab_defect") {
 				updateValues.labCostKopecks = 0n;
 			}
-			// [ДЕФЕКТ 6]: Обнуление lab_items при рекламации неоплаченного наряда
+			// [ДЕФЕКТ 6]: Обнуление lab_items при рекламации неоплаченного наряда (кроме patient_fault)
 			await tx
 				.update(labItems)
 				.set({ priceKopecks: 0n })
@@ -390,7 +424,9 @@ export async function executeLabOrderPatchTx(
 		}
 		const liabilityLabel = body.warrantyLiabilityType === "lab_defect"
 			? "Брак лаборатории (0 ₽ ЗТЛ, 0 ₽ пациенту)"
-			: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
+			: isPatientFault
+				? "Повторное изготовление по вине пациента"
+				: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
 		const remakeNote = body.remakeReason ? ` Причина: ${body.remakeReason}` : "";
 		const warrantyNotePrefix = `[Гарантийная рекламация]: ${liabilityLabel}.${remakeNote}`;
 		if (!updatedClinicalNotes?.includes("Гарантийная рекламация")) {
@@ -433,12 +469,14 @@ export async function executeLabOrderPatchTx(
 	const eventNotes = isExpressDraftClose
 		? `Экспресс-закрытие из черновика (минуя промежуточные этапы). ${baseEventNotes}`
 		: baseEventNotes;
+	const eventActor = await resolveLabEventActor(tx, orgId, actor);
 	await tx.insert(labOrderEvents).values({
 		organizationId: orgId,
 		labOrderId: currentOrder.id,
 		milestone,
 		actorType: "clinic_doctor",
-		actorName: "Клиника",
+		actorId: eventActor.actorId,
+		actorName: eventActor.actorName,
 		notes: eventNotes,
 		photoUrls: [],
 	});
@@ -451,8 +489,9 @@ export async function executeLabOrderPatch(
 	id: string,
 	body: LabOrderPatchBody,
 	targetStatus: string | undefined,
+	actor?: LabOrderPatchActor,
 ): Promise<PatchDbResult> {
 	return await withTenantWriteCtx(orgId, async (tx) => {
-		return executeLabOrderPatchTx(tx, orgId, id, body, targetStatus);
+		return executeLabOrderPatchTx(tx, orgId, id, body, targetStatus, undefined, actor);
 	});
 }

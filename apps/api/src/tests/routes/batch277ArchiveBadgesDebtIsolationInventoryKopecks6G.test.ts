@@ -597,6 +597,7 @@ describe(
 									name: "Новый материал переполнение B277",
 									quantity: 1,
 									unitCostKopecks: Number.MAX_SAFE_INTEGER + 1,
+									createIfMissing: true,
 								},
 							],
 						}),
@@ -604,7 +605,7 @@ describe(
 				);
 			});
 
-			// writeOffFefoExecution: valid auto-created item stores exact integer kopecks
+			// writeOffFefoExecution: valid auto-created item stores exact integer kopecks when createIfMissing=true
 			await withFixtureTenant(ORG_A, async (tx) => {
 				const res = await executeFefoBatchDeduction(tx, {
 					organizationId: ORG_A,
@@ -614,6 +615,7 @@ describe(
 							name: "Новый материал норма B277",
 							quantity: 1,
 							unitCostKopecks: 45_500,
+							createIfMissing: true,
 						},
 					],
 				});

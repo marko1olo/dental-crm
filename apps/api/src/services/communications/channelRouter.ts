@@ -24,6 +24,7 @@ import {
 	resolveWabaAccessToken,
 	selectWhatsappBotConfigInTx,
 } from "../messaging/whatsappBotConfigSelector.js";
+import { resolveSingleOrganizationId } from "../../security/publicTokenResolver.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	createMessengerBridgeAdapter,
@@ -127,15 +128,19 @@ export type ChannelCredentialSet = {
 function readTelegramBotToken(
 	mode: string | null,
 	env: NodeJS.ProcessEnv,
+	allowGlobalEnvFallback: boolean,
 ): string | null {
 	const value = (name: string) => env[name]?.trim() || null;
+	if (mode === "disabled") return null;
+	// Кросс-тенантная защита: глобальные env-переменные Telegram допустимы
+	// только для подтверждённой single-org установки.
+	if (!allowGlobalEnvFallback) return null;
 	if (mode === "clinic_owned_bot") {
 		return (
 			value("DENTE_TELEGRAM_OWN_BOT_TOKEN") ??
 			value("DENTE_TELEGRAM_CLINIC_BOT_TOKEN")
 		);
 	}
-	if (mode === "disabled") return null;
 	return value("DENTE_TELEGRAM_BOT_TOKEN") ?? value("TELEGRAM_BOT_TOKEN");
 }
 
@@ -422,14 +427,43 @@ export async function resolveChannelCredentials(
 					organizationId,
 				);
 			} catch (err: unknown) {
-				logger.warn(
+				logger.error(
 					{ err: safeLogError(err), organizationId },
-					"[channelRouter] Failed to resolve TelegramTokenVault secret",
+					"[channelRouter] Failed to resolve TelegramTokenVault secret; refusing env fallback",
+				);
+				throw new ChannelSecretDecryptError(
+					"Не удалось расшифровать токен Telegram-бота клиники. Сохраните его заново в настройках.",
 				);
 			}
 		}
 		if (!telegramBotToken) {
-			telegramBotToken = vault.tgVaultToken ?? readTelegramBotToken(telegramConfig?.mode ?? null, env);
+			if (vault.tgVaultToken) {
+				telegramBotToken = vault.tgVaultToken;
+			} else {
+				const hasEnvTgToken = Boolean(
+					env.DENTE_TELEGRAM_BOT_TOKEN?.trim() ||
+						env.TELEGRAM_BOT_TOKEN?.trim() ||
+						env.DENTE_TELEGRAM_OWN_BOT_TOKEN?.trim() ||
+						env.DENTE_TELEGRAM_CLINIC_BOT_TOKEN?.trim(),
+				);
+				if (hasEnvTgToken) {
+					const singleOrg = await resolveSingleOrganizationId();
+					const isSingleMatchingOrg =
+						singleOrg.status === "found" &&
+						singleOrg.organizationId === organizationId;
+					if (!isSingleMatchingOrg) {
+						logger.warn(
+							{ organizationId, singleOrgStatus: singleOrg.status },
+							"[channelRouter] Refusing global env Telegram token fallback in multi-tenant setup",
+						);
+					}
+					telegramBotToken = readTelegramBotToken(
+						telegramConfig?.mode ?? null,
+						env,
+						isSingleMatchingOrg,
+					);
+				}
+			}
 		}
 	}
 

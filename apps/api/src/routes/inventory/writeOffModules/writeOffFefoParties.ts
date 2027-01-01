@@ -11,7 +11,10 @@ import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { inventoryDeductBatchBodySchema, inventoryDeductItemSchema } from "../types.js";
-import { executeFefoBatchDeduction } from "./writeOffFefoExecution.js";
+import {
+	executeFefoBatchDeduction,
+	InventoryItemNotMatchedError,
+} from "./writeOffFefoExecution.js";
 
 const INVENTORY_WRITE_AUTH = {
 	requireStaffToken: true,
@@ -95,6 +98,14 @@ export async function handleDeductRequest(
 			message: `Списано позиций по FEFO: ${results.length}`,
 		});
 	} catch (error: unknown) {
+		if (error instanceof InventoryItemNotMatchedError) {
+			return reply.status(404).send({
+				success: false,
+				error: error.code,
+				requestedName: error.requestedName,
+				message: error.message,
+			});
+		}
 		request.log.error({ err: safeLogError(error) }, "Fatal error during FEFO stock deduction in database");
 		return reply.status(500).send({
 			success: false,

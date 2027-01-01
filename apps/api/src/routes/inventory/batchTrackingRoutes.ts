@@ -1,16 +1,11 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { safeLogError } from "../../observability/logger.js";
 import { z } from "zod";
-import { resolveValidIanaTimeZone } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
 import { inventoryQuery } from "../../db/inventoryQuery.js";
 import { getRequestIdentity } from "../../security/identity.js";
-import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
-import {
-	fefoStockService,
-	getDefaultExpirationDate,
-} from "../../services/inventory/fefoStockService.js";
+import { fefoStockService } from "../../services/inventory/fefoStockService.js";
 import { inventoryReceiveBatchBodySchema } from "./types.js";
 
 const batchListQuerySchema = z
@@ -123,15 +118,17 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 		const effectiveUserId = identity.userId ?? null;
 
 		try {
-			const tz = resolveValidIanaTimeZone(await clinicTimeZone(targetOrgId, tx));
+			const hasExplicitExpiration = Boolean(data.expirationDate && data.expirationDate.trim());
 			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
-			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
+			// stock_batches.expiration_date (date NOT NULL) uses the centralized TZ-aware placeholder
+			// inside batchValidationAndLabeling, flagged via expirationUnknown (ZERO DDL).
 			const batch = await fefoStockService.receiveBatch(tx, {
 				organizationId: targetOrgId,
 				inventoryItemId: data.inventoryItemId,
 				warehouseId: data.warehouseId ?? null,
 				batchNumber: (data.batchNumber || data.lotNumber || "").trim(),
-				expirationDate: data.expirationDate || getDefaultExpirationDate(3, tz),
+				expirationDate: hasExplicitExpiration ? (data.expirationDate ?? "") : "",
+				expirationUnknown: !hasExplicitExpiration,
 				manufactureDate: data.manufactureDate ?? null,
 				quantity: data.quantity,
 				...(data.unit !== undefined ? { unit: data.unit } : {}),
@@ -150,7 +147,12 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 				message: batch.batchNumber
 					? `Партия ${batch.batchNumber} оприходована (${data.quantity} ед.)`
 					: `Партия оприходована (${data.quantity} ед.)`,
-				batch,
+				expirationUnknown: !hasExplicitExpiration,
+				batch: {
+					...batch,
+					expirationDate: hasExplicitExpiration ? batch.expirationDate : null,
+					expirationUnknown: !hasExplicitExpiration,
+				},
 			});
 		} catch (error) {
 			if ("log" in request && request.log && typeof request.log === "object" && "error" in request.log && typeof request.log.error === "function") {

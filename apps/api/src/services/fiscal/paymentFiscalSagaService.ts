@@ -10,6 +10,7 @@ import {
 	type MixedReceiptAllocatedLineResult,
 	type ProbeFnRequest,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { TenantDb } from "../../db/client.js";
 import { fiscalReceiptQueue } from "../../db/schema/billingModules/billingPaymentsAndFiscalSchema.js";
 import { paymentExecutionSagas } from "../../db/schema/hardware.js";
@@ -708,7 +709,7 @@ export async function issueCorrectionReceiptForSaga(params: {
 			tag1178_correctionDate:
 				params.request.prescriptionDate ??
 				todayDateKeyInTimeZone(
-					resolveValidIanaTimeZone(params.clinicTimezone ?? "Europe/Moscow"),
+					resolveValidIanaTimeZone(params.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE),
 				),
 			tag1179_prescriptionNumber:
 				params.request.prescriptionDocumentNumber ??

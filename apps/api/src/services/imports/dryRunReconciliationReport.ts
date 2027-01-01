@@ -7,6 +7,7 @@
  */
 
 import { formatKopecksRu, todayDateKeyInTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 import {
 	buildCyrillicSinglePagePdf,
@@ -120,7 +121,7 @@ export const tortureImportRequestSchema = z
 		sourceSystem: z
 			.enum(["ident", "d4w", "infodent", "1c", "excel", "auto"])
 			.default("auto"),
-		clinicTimezone: z.string().trim().min(1).max(80).default("Europe/Moscow"),
+		clinicTimezone: z.string().trim().min(1).max(80).default(DEFAULT_CLINIC_TIMEZONE),
 		referenceDateIso: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		rawText: z.string().max(1_000_000).optional(),
 		rawBase64: z.string().max(1_500_000).optional(),
@@ -217,7 +218,7 @@ export type TortureImportRequest = z.infer<typeof tortureImportRequestSchema>;
 export function buildDryRunReconciliationReport(
 	input: DryRunReconciliationInput,
 ): DryRunReconciliationReport {
-	const clinicTz = input.clinicTimezone ?? "Europe/Moscow";
+	const clinicTz = input.clinicTimezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const generatedDateIso = todayDateKeyInTimeZone(clinicTz);
 
 	const oldAdvancesKopecks = input.oldSnapshot.advancesKopecks;

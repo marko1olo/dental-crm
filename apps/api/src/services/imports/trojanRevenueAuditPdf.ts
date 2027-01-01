@@ -8,6 +8,7 @@
 
 import crypto from "node:crypto";
 import { formatKopecksRu, todayDateKeyInTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
 	buildCyrillicSinglePagePdf,
 	type PdfDrawOperation,
@@ -108,7 +109,7 @@ export function buildTrojanRevenueAuditFromSanitized(params: {
 	referenceDateIso?: string | undefined;
 	sanitized: SanitizedMisDataset;
 }): TrojanRevenueAuditResult {
-	const clinicTz = params.clinicTimezone ?? "Europe/Moscow";
+	const clinicTz = params.clinicTimezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const referenceDateIso = params.referenceDateIso ?? todayDateKeyInTimeZone(clinicTz);
 	const refDayNumber = isoDateToUtcDayNumber(referenceDateIso) ?? 0;
 

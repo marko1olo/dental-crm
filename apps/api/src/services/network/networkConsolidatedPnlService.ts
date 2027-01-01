@@ -634,7 +634,7 @@ export async function getNetworkConsolidatedPnlInTx(
 				(acc.toDate.getTime() - acc.fromDate.getTime() + 1) / 86_400_000,
 			),
 		);
-		const capacityMinutes = Math.max(1, acc.activeChairsCount * periodDays * 12 * 60);
+		const capacityMinutes = acc.activeChairsCount * periodDays * 12 * 60;
 		return {
 			clinicId: acc.clinicId,
 			clinicName: acc.clinicName,
@@ -656,9 +656,9 @@ export async function getNetworkConsolidatedPnlInTx(
 			activeChairsCount: acc.activeChairsCount,
 			occupiedMinutes: acc.occupiedMinutes,
 			utilizationBps:
-				acc.activeChairsCount > 0
+				acc.activeChairsCount > 0 && capacityMinutes > 0
 					? computeShareBps(acc.occupiedMinutes, capacityMinutes)
-					: 0,
+					: null,
 		};
 	});
 

@@ -18,9 +18,9 @@ import type { DbTransaction } from "../services/inventory/fefoStockService.js";
 import {
 	type FefoDeductionResult,
 	fefoStockService,
-	getDefaultExpirationDate,
 	normalizeDateToIso,
 	type ReceiveBatchInput,
+	resolveUnknownExpirationPlaceholder,
 } from "../services/inventory/fefoStockService.js";
 import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "../routes/payrollModules/payrollTypesAndQueries.js";
 import { toSafeKopecksNumber } from "../core/safeJson.js";
@@ -376,7 +376,33 @@ export const inventoryQuery = {
 			const safeLimit = Math.min(Math.max(1, options.limit ?? 1000), 5000);
 			query = query.limit(safeLimit);
 
-			return query;
+			const rows = await query;
+			const batchIds = rows.map((row) => row.id);
+			const unknownExpBatchIds = new Set<string>();
+			if (batchIds.length > 0) {
+				const unknownRows = await exec
+					.select({ batchId: inventoryTransactions.batchId })
+					.from(inventoryTransactions)
+					.where(
+						and(
+							eq(inventoryTransactions.organizationId, organizationId),
+							inArray(inventoryTransactions.batchId, batchIds),
+							sql`(${inventoryTransactions.metadata}->>'expirationUnknown') = 'true'`,
+						),
+					);
+				for (const r of unknownRows) {
+					if (r.batchId) unknownExpBatchIds.add(r.batchId);
+				}
+			}
+
+			return rows.map((row) => {
+				const expirationUnknown = unknownExpBatchIds.has(row.id);
+				return {
+					...row,
+					expirationDate: expirationUnknown ? null : row.expirationDate,
+					expirationUnknown,
+				};
+			});
 		};
 		return executor ? run(executor) : withTenantReadCtx(organizationId, run);
 	},
@@ -395,7 +421,7 @@ export const inventoryQuery = {
 		const run = async (exec: DbTransaction) => {
 			const timeZone = await resolveClinicTimeZone(exec, organizationId);
 			const targetIso = formatDateIsoInTimeZone(targetDate, timeZone);
-			return exec
+			const rows = await exec
 				.select({
 					id: stockBatches.id,
 					inventoryItemId: stockBatches.inventoryItemId,
@@ -422,6 +448,33 @@ export const inventoryQuery = {
 				)
 				.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.id))
 				.limit(2000);
+
+			const batchIds = rows.map((row) => row.id);
+			const unknownExpBatchIds = new Set<string>();
+			if (batchIds.length > 0) {
+				const unknownRows = await exec
+					.select({ batchId: inventoryTransactions.batchId })
+					.from(inventoryTransactions)
+					.where(
+						and(
+							eq(inventoryTransactions.organizationId, organizationId),
+							inArray(inventoryTransactions.batchId, batchIds),
+							sql`(${inventoryTransactions.metadata}->>'expirationUnknown') = 'true'`,
+						),
+					);
+				for (const r of unknownRows) {
+					if (r.batchId) unknownExpBatchIds.add(r.batchId);
+				}
+			}
+
+			return rows.map((row) => {
+				const expirationUnknown = unknownExpBatchIds.has(row.id);
+				return {
+					...row,
+					expirationDate: expirationUnknown ? null : row.expirationDate,
+					expirationUnknown,
+				};
+			});
 		};
 		return executor ? run(executor) : withTenantReadCtx(organizationId, run);
 	},
@@ -644,10 +697,12 @@ export const inventoryQuery = {
 
 			// 4. Оприходование партии в stock_batches через FefoStockService
 			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
-			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
+			// stock_batches.expiration_date (date NOT NULL) stores a TZ-aware sentinel flagged via expirationUnknown (ZERO DDL).
+			const normalizedLineExp = normalizeDateToIso(line.expirationDate);
+			const expirationUnknown = !normalizedLineExp;
 			const batchExp =
-				normalizeDateToIso(line.expirationDate) ||
-				getDefaultExpirationDate(3, clinicTz, now);
+				normalizedLineExp ||
+				resolveUnknownExpirationPlaceholder(clinicTz, now);
 			const batchMfg = normalizeDateToIso(line.manufactureDate);
 			const batchNum = (line.batchNumber && line.batchNumber.trim()) || "";
 
@@ -659,6 +714,7 @@ export const inventoryQuery = {
 				warehouseId: warehouseId ?? null,
 				batchNumber: batchNum,
 				expirationDate: batchExp,
+				...(expirationUnknown ? { expirationUnknown: true } : {}),
 				manufactureDate: batchMfg,
 				quantity: line.quantity,
 				purchasePricePerUnit: unitPrice,

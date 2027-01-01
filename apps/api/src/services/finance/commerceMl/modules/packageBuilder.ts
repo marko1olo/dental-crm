@@ -1,3 +1,4 @@
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import {
 	DEFAULT_1C_CHART_OF_ACCOUNTS,
@@ -61,7 +62,7 @@ export async function buildCommerceMlPackage(
 			.where(eq(clinics.organizationId, orgId))
 			.limit(1);
 
-		const clinicTimeZone = clinicRow?.timezone?.trim() || "Europe/Moscow";
+		const clinicTimeZone = clinicRow?.timezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 		const { fromDate: startTimestamp, toDate: endTimestamp } = resolvePeriodDateBoundsInTimeZone(
 			startDateIso,
 			endDateIso,

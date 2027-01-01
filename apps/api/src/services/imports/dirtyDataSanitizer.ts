@@ -4,6 +4,7 @@
  * and duplicate merging without money loss.
  */
 
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
 	decodeSourceBuffer,
 	hasEncodingDamage,
@@ -558,7 +559,7 @@ export async function sanitizeDirtyMisExport(
 	}
 
 	const sourceName = dataset.sourceName ?? "mis_export";
-	const clinicTimezone = dataset.clinicTimezone ?? "Europe/Moscow";
+	const clinicTimezone = dataset.clinicTimezone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const maxNotesLength = dataset.maxNotesLength ?? DEFAULT_MAX_NOTES_LENGTH;
 	const knownDoctorsSet = new Set(
 		(dataset.knownDoctors ?? []).map((d) => d.trim().toLowerCase()).filter(Boolean),

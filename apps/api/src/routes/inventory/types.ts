@@ -28,6 +28,7 @@ export const inventoryCreateBodySchema = z.object({
 	barcode: z.string().nullable().optional(),
 	lotNumber: z.string().nullable().optional(),
 	expirationDate: z.string().nullable().optional(),
+	createIfMissing: z.boolean().optional(),
 }).strict();
 
 export const inventoryUpdateBodySchema = z.object({
@@ -46,6 +47,7 @@ export const inventoryUpdateBodySchema = z.object({
 	barcode: z.string().nullable().optional(),
 	lotNumber: z.string().nullable().optional(),
 	expirationDate: z.string().nullable().optional(),
+	createIfMissing: z.boolean().optional(),
 }).strict();
 
 export const inventoryStockBodySchema = z
@@ -163,6 +165,7 @@ export const inventoryDeductItemSchema = z
 		unitCostKopecks: z.number().int().optional(),
 		allowOverdraft: z.boolean().default(true).optional(),
 		reason: z.string().optional(),
+		overrideReason: z.string().trim().max(500).optional(),
 		notes: z.string().optional(),
 		lotNumber: z.string().nullable().optional(),
 		expirationDate: z.string().nullable().optional(),
@@ -227,6 +230,7 @@ export const inventoryStornoItemSchema = z
 			.finite({ message: "Количество должно быть числом" })
 			.positive({ message: "Количество для возврата на склад должно быть больше 0" }),
 		reason: z.string().optional(),
+		overrideReason: z.string().trim().max(500).optional(),
 		notes: z.string().optional(),
 	})
 	.strict();
@@ -252,6 +256,7 @@ export const inventoryStornoBodySchema = z
 		items: z.array(inventoryStornoItemSchema).optional(),
 		materials: z.array(inventoryStornoItemSchema).optional(),
 		reason: z.string().optional(),
+		overrideReason: z.string().trim().max(500).optional(),
 		notes: z.string().optional(),
 		cancelVisit: z.boolean().optional(),
 		organizationId: z.string().optional(),

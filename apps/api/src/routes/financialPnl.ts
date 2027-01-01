@@ -630,7 +630,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			}
 
 			const chairEconomicsConfig = {
-				activeChairsCount: Math.max(1, activeChairs.length),
+				activeChairsCount: activeChairs.length,
 				occupiedHours: Math.round(totalOccupiedHours),
 				chairs: activeChairs.map((c) => ({
 					chairId: c.id,
@@ -674,6 +674,20 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			// calculateManagerialPnl already aggregates signed negative buckets into grossRevenueRub/ebitdaRub/netProfitRub
 			// and returns null margins/break-even when grossRevenueKop <= 0 (do NOT subtract negativeNetBucketKopecks twice).
 			const pnlReport = calculateManagerialPnl(pnlInput);
+			const chairEconomics =
+				activeChairs.length === 0
+					? {
+							activeChairsCount: 0,
+							totalOperatingHours: 0,
+							totalOccupiedHours: Math.round(totalOccupiedHours),
+							chairOccupancyRatePct: null,
+							costPerAvailableChairHourRub: null,
+							costPerOccupiedChairHourRub: null,
+							revenuePerChairRub: null,
+							profitPerChairRub: null,
+							chairs: [],
+						}
+					: pnlReport.chairEconomics;
 			const operatingExpensesKopecks = parseKopecks(pnlReport.totalExpensesRub);
 			const seriesRes = await buildFinancialTimeseries(tx, {
 				organizationId: orgId,
@@ -686,6 +700,7 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			return reply.send({
 				data: {
 					...pnlReport,
+					chairEconomics,
 					netRevenueKopecks: safeNetRevenueKopecks,
 					grossInflowKopecks: safeGrossInflowKopecks,
 					refundTotalKopecks: safeRefundTotalKopecks,

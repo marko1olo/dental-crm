@@ -2,7 +2,6 @@ import {
 	isValidUuid,
 	kopecksToRubles,
 	resolveCostKopecks,
-	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
@@ -13,10 +12,8 @@ import { inventoryItems } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import {
 	fefoStockService,
-	getDefaultExpirationDate,
 } from "../../services/inventory/fefoStockService.js";
 import { InsufficientStockError } from "../../services/treatmentConsumablesService.js";
-import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { requireSafeKopecksNumber } from "./procedureRuleRoutes.js";
 import { inventoryStockBodySchema } from "./types.js";
 
@@ -92,19 +89,19 @@ async function handleStockAdjustment(
 			const userContext = request.user;
 			const identity = getRequestIdentity(request);
 			const effectiveUserId = identity.userId ?? userContext?.id ?? null;
-			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
 			// PG18 schema constraint: stock_batches.batch_number (text NOT NULL) stores "" when omitted;
-			// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
+			// stock_batches.expiration_date (date NOT NULL) receives a centralized placeholder flagged via expirationUnknown.
 			const batchNumber = (
 				parsedStock.data.batchNumber ||
 				parsedStock.data.lotNumber ||
 				item.lotNumber ||
 				""
 			).trim();
-			const expirationDate =
-				parsedStock.data.expirationDate ||
-				item.expirationDate ||
-				getDefaultExpirationDate(3, tz);
+			const explicitExpiration =
+				parsedStock.data.expirationDate?.trim() ||
+				item.expirationDate?.trim() ||
+				"";
+			const expirationUnknown = explicitExpiration.length === 0;
 			const itemCostKop = resolveCostKopecks(
 				item.unitCostKopecks,
 				undefined,
@@ -122,7 +119,8 @@ async function handleStockAdjustment(
 				organizationId,
 				inventoryItemId: itemId,
 				batchNumber,
-				expirationDate,
+				expirationDate: explicitExpiration,
+				expirationUnknown,
 				manufactureDate: parsedStock.data.manufactureDate || undefined,
 				quantity: actualAdjustment,
 				purchasePricePerUnit: purchasePrice,
@@ -374,15 +372,15 @@ async function handleBatchStockAdjustment(
 					: itemCostKop > 0n
 						? kopecksToRubles(requireSafeKopecksNumber(itemCostKop, "itemCostKopecks"))
 						: undefined;
-			const tz = resolveValidIanaTimeZone(await clinicTimeZone(organizationId, tx));
+			const explicitExpiration =
+				adj.expirationDate?.trim() || item.expirationDate?.trim() || "";
+			const expirationUnknown = explicitExpiration.length === 0;
 			await fefoStockService.receiveBatch(tx, {
 				organizationId,
 				inventoryItemId: item.id,
 				batchNumber: (adj.batchNumber || item.lotNumber || "").trim(),
-				expirationDate:
-					adj.expirationDate ||
-					item.expirationDate ||
-					getDefaultExpirationDate(3, tz),
+				expirationDate: explicitExpiration,
+				expirationUnknown,
 				quantity: adj.adjustment,
 				purchasePricePerUnit: purchasePrice,
 				barcode: item.barcode || undefined,

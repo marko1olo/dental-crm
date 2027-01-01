@@ -167,6 +167,7 @@ export interface MarketingSourceItem {
 	readonly categoryRu: string;
 	readonly defaultSpendRub: number;
 	readonly isOrganic: boolean;
+	readonly optInOnly?: boolean | undefined;
 	readonly descriptionRu: string;
 }
 
@@ -181,7 +182,7 @@ export const MARKETING_SOURCES: readonly MarketingSourceItem[] = [
 	{ id: 206, channelKey: "vk", nameRu: "ВКонтакте", categoryRu: "Соцсети", defaultSpendRub: 0, isOrganic: false, descriptionRu: "Таргетированная реклама и официальное сообщество клиники ВКонтакте" },
 	{ id: 2, channelKey: "outdoor", nameRu: "Наружная реклама", categoryRu: "Наружная реклама", defaultSpendRub: 0, isOrganic: false, descriptionRu: "Фасадная световая вывеска, панель-кронштейн и указатели" },
 	{ id: 4, channelKey: "website", nameRu: "Сайт", categoryRu: "Сайт / SEO", defaultSpendRub: 0, isOrganic: false, descriptionRu: "Официальный сайт стоматологии, поисковое SEO-продвижение и веб-виджет" },
-	{ id: 209, channelKey: "instagram", nameRu: "Инстаграм", categoryRu: "Соцсети", defaultSpendRub: 0, isOrganic: false, descriptionRu: "Клинические кейсы до/после, сторис и запись через директ Инстаграм" },
+	{ id: 209, channelKey: "instagram", nameRu: "Другие соцсети (опционально)", categoryRu: "Соцсети", defaultSpendRub: 0, isOrganic: false, optInOnly: true, descriptionRu: "Опциональный канал для архивных записей и не-РФ юрисдикций" },
 	{ id: 1, channelKey: "flyers", nameRu: "Листовки", categoryRu: "Полиграфия", defaultSpendRub: 0, isOrganic: false, descriptionRu: "Печатные промо-листовки, буклеты в жилые комплексы и партнерские стойки" },
 ];
 

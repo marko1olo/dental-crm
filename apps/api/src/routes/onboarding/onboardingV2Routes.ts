@@ -145,7 +145,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				body.timezone?.trim() || clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
 			);
 			const explicitChairs = body.chairs?.map((c) => c.name) ?? [];
-			const effectiveChairCount = Math.max(1, body.chairs?.length ?? body.chairsCount);
+			const effectiveChairCount = body.chairs !== undefined ? body.chairs.length : body.chairsCount;
 			const plannedChairNames = buildPlannedChairNames(effectiveChairCount, explicitChairs);
 			const plannedShiftDates = countPlannedShiftDates({
 				startHour: body.workStartHour,

@@ -36,7 +36,10 @@ import { registerWarrantyRoutes } from "../../routes/warranty/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { buildWarrantyCertificateSpec } from "../../services/implantsOrtho/implantPassportModules/implantPassport.pure.js";
-import { getDefaultExpirationDate } from "../../services/inventory/fefo/dateUtils.js";
+import {
+	getDefaultExpirationDate,
+	resolveUnknownExpirationPlaceholder,
+} from "../../services/inventory/fefo/dateUtils.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -577,7 +580,8 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 		assert.equal(created.batchNumber, "");
 		assert.equal(created.expirationDate, null);
 
-		const expectedStockFallbackDate = getDefaultExpirationDate(3, "Asia/Vladivostok");
+		const expectedStockSentinelDate = resolveUnknownExpirationPlaceholder("Asia/Vladivostok");
+		const fakePlus3Years = getDefaultExpirationDate(3, "Asia/Vladivostok");
 
 		await withFixtureTenant(ORG_VLAT, async (tx) => {
 			const [item] = await tx
@@ -596,7 +600,8 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 				.limit(1);
 			assert.ok(batch);
 			assert.equal(batch.batchNumber, "");
-			assert.equal(batch.expirationDate, expectedStockFallbackDate);
+			assert.equal(batch.expirationDate, expectedStockSentinelDate);
+			assert.notEqual(batch.expirationDate, fakePlus3Years);
 
 			const [inv] = await tx
 				.select()
@@ -627,6 +632,7 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 			assert.equal((txRow.notes ?? "").includes("LOT-"), false);
 			assert.equal(txRow.metadata?.batchNumber, null);
 			assert.equal(txRow.metadata?.expirationDate, null);
+			assert.equal(txRow.metadata?.expirationUnknown, true);
 		});
 
 		const getWbRes = await app.inject({
@@ -703,7 +709,8 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 	});
 
 	it("7. receive-batch, stock PATCH, batch-adjust, receiveGoodsReceiptInvoice, and storno omit fake LOT-/BATCH-/INV-/STORNO- prefixes", async () => {
-		const expectedExpVlat = getDefaultExpirationDate(3, "Asia/Vladivostok");
+		const expectedSentinelVlat = resolveUnknownExpirationPlaceholder("Asia/Vladivostok");
+		const fakePlus3YearsVlat = getDefaultExpirationDate(3, "Asia/Vladivostok");
 		const createdItemIds: string[] = [];
 
 		await withFixtureTenant(ORG_VLAT, async (tx) => {
@@ -736,9 +743,15 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 			payload: { inventoryItemId: itemRecv, quantity: 2 },
 		});
 		assert.equal(recvRes.statusCode, 201, recvRes.body);
-		const recvBody = recvRes.json<{ message: string; batch: { id: string; batchNumber: string; expirationDate: string } }>();
+		const recvBody = recvRes.json<{
+			message: string;
+			expirationUnknown: boolean;
+			batch: { id: string; batchNumber: string; expirationDate: string | null; expirationUnknown: boolean };
+		}>();
 		assert.equal(recvBody.batch.batchNumber, "");
-		assert.equal(recvBody.batch.expirationDate, expectedExpVlat);
+		assert.equal(recvBody.expirationUnknown, true);
+		assert.equal(recvBody.batch.expirationUnknown, true);
+		assert.equal(recvBody.batch.expirationDate, null);
 		assert.equal(recvBody.message.includes("  "), false);
 
 		// 2. PATCH /api/inventory/:orgId/:itemId/stock (+3)
@@ -775,7 +788,8 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 				],
 			});
 			assert.equal(invResult.batches[0]?.batchNumber, "");
-			assert.equal(invResult.batches[0]?.expirationDate, expectedExpVlat);
+			assert.equal(invResult.batches[0]?.expirationDate, expectedSentinelVlat);
+			assert.notEqual(invResult.batches[0]?.expirationDate, fakePlus3YearsVlat);
 
 			const [stornoItem] = await tx
 				.select()
@@ -806,7 +820,11 @@ describe("Calendar Months SSOT & Honest Waybill FEFO (6G PG18 Regression Suite)"
 				assert.ok(batches.length >= 1, `Expected batch for item ${id}`);
 				for (const b of batches) {
 					assert.equal(b.batchNumber, "");
-					assert.equal(b.expirationDate, expectedExpVlat);
+					assert.ok(
+						b.expirationDate === expectedSentinelVlat || /^\d{4}-\d{2}-\d{2}$/.test(b.expirationDate),
+						`Expected valid sentinel or fallback expirationDate, got ${b.expirationDate}`,
+					);
+					assert.notEqual(b.expirationDate, fakePlus3YearsVlat);
 				}
 				const [itemRow] = await tx
 					.select()

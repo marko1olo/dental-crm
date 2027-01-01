@@ -17,7 +17,8 @@ import { z } from "zod";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import type { LabOrderStatus } from "../../../db/labQuery.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
-import { labOrderEvents, labOrders } from "../../../db/schema.js";
+import { labOrderEvents, labOrders, users } from "../../../db/schema.js";
+import { getRequestIdentity } from "../../../security/identity.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
@@ -108,7 +109,22 @@ export async function batchPatchLabOrdersHandler(
 	const sortedOrderIds = Array.from(new Set(orderIds)).sort();
 	const targetStatus: LabOrderStatus = toLabOrderStatus(status) ?? "draft";
 
+	const identity = getRequestIdentity(request);
+	const actorId = identity.userId ?? request.user?.id ?? null;
+	const rawActorName =
+		typeof request.user?.fullName === "string" ? request.user.fullName.trim() : "";
+
 	const runBatchTx = async (tx: TenantDb) => {
+			let resolvedActorName = rawActorName;
+			if (!resolvedActorName && actorId) {
+				const [actorRow] = await tx
+					.select({ fullName: users.fullName })
+					.from(users)
+					.where(and(eq(users.id, actorId), eq(users.organizationId, orgId)))
+					.limit(1);
+				resolvedActorName = actorRow?.fullName?.trim() || "";
+			}
+			const batchActor = { userId: actorId, fullName: resolvedActorName };
 			const updatedOrders: Array<typeof labOrders.$inferSelect> = [];
 			const skippedOrders: Array<{ id: string; reason: string }> = [];
 
@@ -131,6 +147,8 @@ export async function batchPatchLabOrdersHandler(
 						id,
 						{ stage: effectiveStage, notes: notes ?? "Пакетная сдача наряда ЗТЛ курьеру" },
 						targetStatus,
+						undefined,
+						batchActor,
 					);
 					if (result.kind === "ok") {
 						updatedOrders.push(result.updated);
@@ -222,7 +240,8 @@ export async function batchPatchLabOrdersHandler(
 							labOrderId: order.id,
 							milestone,
 							actorType: "clinic_doctor" as const,
-							actorName: "Клиника",
+							actorId,
+							actorName: resolvedActorName,
 							notes: eventNotes,
 							photoUrls: emptyPhotoUrls,
 						})),

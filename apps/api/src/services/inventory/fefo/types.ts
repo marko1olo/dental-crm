@@ -36,6 +36,8 @@ export interface ReceiveBatchInput {
 	warehouseId?: string | null | undefined;
 	batchNumber: string;
 	expirationDate: string;
+	/** When true, expirationDate stores an internal PG18 NOT NULL placeholder rather than a supplier-confirmed expiry date. */
+	expirationUnknown?: boolean | undefined;
 	manufactureDate?: string | null | undefined;
 	quantity: number;
 	unit?: string | null | undefined;

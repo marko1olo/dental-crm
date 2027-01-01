@@ -113,21 +113,30 @@ describe("Financial P&L API Routes", () => {
 		);
 		assert.equal(typeof report.breakEven.isBreakEvenReached, "boolean");
 
-		// Chair Unit Economics
+		// Chair Unit Economics (0 active chairs -> null ratios and empty chairs list)
 		assert.ok(report.chairEconomics);
 		assert.equal(typeof report.chairEconomics.activeChairsCount, "number");
-		assert.ok(report.chairEconomics.activeChairsCount >= 1);
+		assert.ok(report.chairEconomics.activeChairsCount >= 0);
 		assert.equal(typeof report.chairEconomics.totalOperatingHours, "number");
 		assert.equal(typeof report.chairEconomics.totalOccupiedHours, "number");
-		assert.equal(typeof report.chairEconomics.chairOccupancyRatePct, "number");
-		assert.equal(typeof report.chairEconomics.costPerAvailableChairHourRub, "number");
-		if (report.chairEconomics.totalOccupiedHours > 0) {
+		if (report.chairEconomics.activeChairsCount > 0) {
+			assert.equal(typeof report.chairEconomics.chairOccupancyRatePct, "number");
+			assert.equal(typeof report.chairEconomics.costPerAvailableChairHourRub, "number");
+			assert.equal(typeof report.chairEconomics.revenuePerChairRub, "number");
+			assert.equal(typeof report.chairEconomics.profitPerChairRub, "number");
+		} else {
+			assert.equal(report.chairEconomics.totalOperatingHours, 0);
+			assert.equal(report.chairEconomics.chairOccupancyRatePct, null);
+			assert.equal(report.chairEconomics.costPerAvailableChairHourRub, null);
+			assert.equal(report.chairEconomics.revenuePerChairRub, null);
+			assert.equal(report.chairEconomics.profitPerChairRub, null);
+			assert.deepEqual(report.chairEconomics.chairs, []);
+		}
+		if (report.chairEconomics.activeChairsCount > 0 && report.chairEconomics.totalOccupiedHours > 0) {
 			assert.equal(typeof report.chairEconomics.costPerOccupiedChairHourRub, "number");
 		} else {
 			assert.equal(report.chairEconomics.costPerOccupiedChairHourRub, null);
 		}
-		assert.equal(typeof report.chairEconomics.revenuePerChairRub, "number");
-		assert.equal(typeof report.chairEconomics.profitPerChairRub, "number");
 		assert.ok(Array.isArray(report.chairEconomics.chairs));
 	});
 

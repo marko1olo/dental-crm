@@ -55,6 +55,7 @@ export interface ReverseVisitConsumablesParams {
 	visitId: string;
 	userId?: string | null | undefined;
 	reason?: string | undefined;
+	overrideReason?: string | undefined;
 	notes?: string | undefined;
 	idempotencyKey?: string | undefined;
 	excludeNonReturnableOnRefund?: boolean | undefined;
@@ -92,6 +93,7 @@ async function executeStornoMaterialsTx(
 		effectiveUserId: string | null;
 		ipAddress?: string | null | undefined;
 		reason?: string | undefined;
+		overrideReason?: string | undefined;
 		notes?: string | undefined;
 		idempotencyKey?: string | undefined;
 		excludeNonReturnableOnRefund?: boolean | undefined;
@@ -105,6 +107,7 @@ async function executeStornoMaterialsTx(
 		effectiveUserId,
 		ipAddress,
 		reason,
+		overrideReason,
 		notes,
 		idempotencyKey,
 		excludeNonReturnableOnRefund = false,
@@ -187,6 +190,40 @@ async function executeStornoMaterialsTx(
 					});
 				}
 			}
+		} else {
+			// Для ручного сторно с visitId ограничиваем количество чистым списанным остатком netDeducted,
+			// если не передан явный overrideReason (который фиксируется в аудит-журнале).
+			const hasOverride = Boolean(overrideReason && overrideReason.trim().length > 0);
+			const remainingByItem = new Map<string, number>();
+			for (const [itId, net] of deductedByItem.entries()) {
+				remainingByItem.set(itId, Math.max(0, Number(net.toFixed(4))));
+			}
+			const clampedMaterials: StornoMaterialTarget[] = [];
+			for (const mat of materialsToRestore) {
+				if (hasOverride) {
+					clampedMaterials.push(mat);
+					continue;
+				}
+				const key = mat.inventoryItemId;
+				if (!key) {
+					throw new StornoDomainError(
+						409,
+						"StornoExceedsDeducted",
+						"Для сторно по визиту без привязки к позиции склада укажите причину исключения (overrideReason).",
+					);
+				}
+				const available = remainingByItem.get(key) ?? 0;
+				if (mat.quantity > available) {
+					throw new StornoDomainError(
+						409,
+						"StornoExceedsDeducted",
+						`Нельзя вернуть ${mat.quantity} ед. по визиту: доступно к сторно ${available} ед. Укажите overrideReason для ручной корректировки.`,
+					);
+				}
+				remainingByItem.set(key, Number((available - mat.quantity).toFixed(4)));
+				clampedMaterials.push(mat);
+			}
+			materialsToRestore.splice(0, materialsToRestore.length, ...clampedMaterials);
 		}
 	}
 
@@ -273,6 +310,7 @@ async function executeStornoMaterialsTx(
 			meta: {
 				visitId: safeVisitId,
 				idempotencyKey: idempotencyKey ?? null,
+				overrideReason: overrideReason?.trim() || null,
 				oldState: {
 					items: restoredItems.map((item) => ({
 						inventoryItemId: item.inventoryItemId,
@@ -309,6 +347,7 @@ export async function reverseVisitConsumablesTx(
 		visitLabel: params.visitId,
 		effectiveUserId: params.userId ?? null,
 		reason: params.reason,
+		overrideReason: params.overrideReason,
 		notes: params.notes,
 		idempotencyKey: params.idempotencyKey,
 		excludeNonReturnableOnRefund: params.excludeNonReturnableOnRefund,
@@ -374,6 +413,7 @@ export async function handleStornoRequest(
 				effectiveUserId,
 				ipAddress: request.ip ?? null,
 				reason: data.reason,
+				overrideReason: data.overrideReason,
 				notes: data.notes,
 				idempotencyKey,
 				initialMaterials,

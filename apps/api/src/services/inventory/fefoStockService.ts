@@ -13,6 +13,7 @@ export type {
 export {
 	getDefaultExpirationDate,
 	normalizeDateToIso,
+	resolveUnknownExpirationPlaceholder,
 } from "./fefo/dateUtils.js";
 export {
 	findNextActiveBatchInfo,

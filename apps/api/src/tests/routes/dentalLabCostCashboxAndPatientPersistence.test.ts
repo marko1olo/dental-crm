@@ -27,6 +27,7 @@ const NAMESPACE = "dentalLabCostCashbox";
 const TEST_ORG_ID = fixtureUuid(NAMESPACE, 1);
 const DOCTOR_ORTOPEDOV_ID = fixtureUuid(NAMESPACE, 2);
 const DOCTOR_SMIRNOVA_ID = fixtureUuid(NAMESPACE, 3);
+const TEST_PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 
 describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistence", () => {
 	before(async () => {
@@ -58,6 +59,16 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 						role: "doctor",
 					},
 				])
+				.onConflictDoNothing();
+
+			await tx
+				.insert(patients)
+				.values({
+					id: TEST_PATIENT_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Тестовый Пациент ЗТЛ",
+					status: "active",
+				})
 				.onConflictDoNothing();
 		});
 	});
@@ -95,6 +106,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 		it("executeLabOrderPayment возвращает amount_exceeds_cost при попытке списать больше себестоимости", async () => {
 			const orderRes = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				insertLabOrderInDb(tx, TEST_ORG_ID, {
+					patientId: TEST_PATIENT_ID,
 					patientName: "Тестовый Пациент Защиты Кассы",
 					doctorId: DOCTOR_ORTOPEDOV_ID,
 					doctorName: "Д-р Ортопедов А. А.",
@@ -126,6 +138,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 		it("executeLabOrderPayment успешно списывает честную себестоимость и привязывает ордер кассы", async () => {
 			const orderRes = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				insertLabOrderInDb(tx, TEST_ORG_ID, {
+					patientId: TEST_PATIENT_ID,
 					patientName: "Тестовый Пациент Честной Выплаты",
 					doctorId: DOCTOR_ORTOPEDOV_ID,
 					doctorName: "Д-р Ортопедов А. А.",
@@ -169,8 +182,8 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 		});
 	});
 
-	describe("2. Автономия врача у кресла: создание наряда без patientId (ноль 404)", () => {
-		it("insertLabOrderInDb автоматически находит или создает пациента по ФИО без сбоя 404", async () => {
+	describe("2. Защита от тихих дублей пациентов (08P): запрет автосоздания по одному ФИО без patientId", () => {
+		it("insertLabOrderInDb возвращает patient_not_found без patientId и не плодит дубль по ФИО", async () => {
 			const uniqueName = `Пациент Без Профиля ${Date.now()}`;
 
 			const res = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
@@ -186,12 +199,14 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 				}),
 			);
 
-			assert.strictEqual(res.kind, "ok", "Наряд должен быть создан успешно даже без предварительно выбранного patientId");
-			assert.ok(res.order.patientId, "Пациент должен быть автоматически создан/связан");
-
-			await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
-				tx.delete(labOrders).where(eq(labOrders.id, res.order.id)),
+			assert.strictEqual(res.kind, "patient_not_found");
+			const [createdDup] = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
+				tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(and(eq(patients.organizationId, TEST_ORG_ID), eq(patients.fullName, uniqueName))),
 			);
+			assert.strictEqual(createdDup, undefined, "Запрещено тихо создавать дубль пациента по ФИО");
 		});
 	});
 
@@ -207,6 +222,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 		it("PostgreSQL успешно сохраняет заказ со статусом ready_in_clinic без нарушения CHECK constraint", async () => {
 			const res = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				insertLabOrderInDb(tx, TEST_ORG_ID, {
+					patientId: TEST_PATIENT_ID,
 					patientName: "Тест Статуса 0231",
 					doctorId: DOCTOR_ORTOPEDOV_ID,
 					status: "ready_in_clinic",
@@ -246,6 +262,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 
 			const noDefaultsRes = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				insertLabOrderInDb(tx, TEST_ORG_ID, {
+					patientId: TEST_PATIENT_ID,
 					patientName: "Тест Без Тихих Дефолтов W7",
 					doctorId: DOCTOR_ORTOPEDOV_ID,
 					toothFdi: "12",

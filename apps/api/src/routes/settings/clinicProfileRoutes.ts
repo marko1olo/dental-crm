@@ -1,7 +1,7 @@
 import {
-	applyClinicScalePresetSchema,
 	clinicSettingsSchema,
 	ffd12AgentSignSchema,
+	sovereignScalePresetIdSchema,
 	updateClinicModeSchema,
 	updateClinicProfileSchema,
 } from "@dental/shared";
@@ -13,7 +13,8 @@ import {
 	type TenantMutationContext,
 } from "../../core/routeFactories.js";
 import {
-	applyClinicScalePresetInDb,
+	applyClinicScalePresetInDbDetailed,
+	ExtraChairsConfirmRequiredError,
 	getClinicFiscalSettingsFromDb,
 	getClinicSettingsFromDb,
 	updateClinicFiscalSettingsInDb,
@@ -29,6 +30,16 @@ import {
 	clinicProfileValidationMessage,
 	clinicScalePresetValidationMessage,
 } from "./types.js";
+
+// Local strict schema mirrors @dental/shared applyClinicScalePresetSchema so non-destructive
+// preset options work immediately even before L1 rebuilds packages/shared/dist.
+const scalePresetRequestSchema = z.object({
+	preset: sovereignScalePresetIdSchema,
+	confirmResetExtraChairs: z.boolean().optional(),
+	applySchedule: z.boolean().optional(),
+	hideUnlistedModules: z.boolean().optional(),
+	deactivateExtraChairs: z.boolean().optional(),
+}).strict();
 
 const updateClinicFiscalSettingsSchema = z.object({
 	taxationSystem: z
@@ -142,7 +153,7 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 		reply,
 	}: TenantMutationContext<undefined, undefined, undefined>) => {
 		const input = parseSettingsPayload(
-			applyClinicScalePresetSchema,
+			scalePresetRequestSchema,
 			request.body,
 		);
 		if (!input) {
@@ -152,13 +163,39 @@ export function registerClinicProfileRoutes(app: FastifyInstance): void {
 				message: clinicScalePresetValidationMessage,
 			};
 		}
-		const settings = await applyClinicScalePresetInDb(
-			orgId,
-			input.preset,
-			input.confirmResetExtraChairs,
-			tx,
-		);
-		return clinicSettingsSchema.parse(settings);
+		try {
+			const result = await applyClinicScalePresetInDbDetailed(
+				orgId,
+				input.preset,
+				{
+					confirmResetExtraChairs: input.confirmResetExtraChairs,
+					applySchedule: input.applySchedule,
+					hideUnlistedModules: input.hideUnlistedModules,
+					deactivateExtraChairs: input.deactivateExtraChairs,
+				},
+				tx,
+			);
+			const validated = clinicSettingsSchema.parse(result.settings);
+			return {
+				...validated,
+				presetWarnings: result.warnings,
+				preservedExtraChairs: result.preservedExtraChairs,
+				preservedSchedule: result.preservedSchedule,
+				preservedModules: result.preservedModules,
+			};
+		} catch (error) {
+			if (error instanceof ExtraChairsConfirmRequiredError) {
+				reply.code(409);
+				return {
+					error: error.code,
+					message: error.message,
+					activeChairsCount: error.activeChairsCount,
+					targetChairLimit: error.targetChairLimit,
+					extraChairs: error.extraChairs,
+				};
+			}
+			throw error;
+		}
 	};
 
 	defineTenantMutation(app, {

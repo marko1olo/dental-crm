@@ -698,6 +698,11 @@ export async function processRow(
 						if (nextChannel === "sms" && context.smsQuotaRemaining !== undefined) {
 							context.smsQuotaRemaining = Math.max(0, context.smsQuotaRemaining - 1);
 						}
+						const cascadeEntry = `${channel}: ${outcome.errorClass ?? "error"} (${outcome.errorMessage ?? "ошибка"}) -> ${nextChannel}`;
+						const prevDetail = row.receiptDetail?.trim() || "";
+						const nextReceiptDetail = (
+							prevDetail ? `${prevDetail} | ${cascadeEntry}` : `Каскад: ${cascadeEntry}`
+						).slice(0, 1000);
 						await withTenantWriteCtx(row.organizationId, (tx) =>
 							tx
 								.update(communicationOutbox)
@@ -712,6 +717,7 @@ export async function processRow(
 									nextAttemptAt: now,
 									lastErrorClass: outcome.errorClass,
 									lastErrorMessage: `Каскад доставки: сбой канала ${channel} (${outcome.errorMessage ?? "ошибка"}), эскалация на ${nextChannel}`,
+									receiptDetail: nextReceiptDetail,
 									updatedAt: now,
 								})
 								.where(

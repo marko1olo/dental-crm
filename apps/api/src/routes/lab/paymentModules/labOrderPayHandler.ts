@@ -104,6 +104,12 @@ export async function labOrderPayHandler(
 			message: "Кассовые счета организации не найдены.",
 		});
 	}
+	if (result.kind === "cash_shift_required") {
+		return reply.code(409).send({
+			error: "CashShiftRequired",
+			message: "Для наличного расхода из основной кассы откройте кассовую смену или выберите безналичный расчётный счёт.",
+		});
+	}
 	if (result.kind === "idempotency_conflict") {
 		return reply.code(409).send({
 			error: "IdempotencyKeyConflict",

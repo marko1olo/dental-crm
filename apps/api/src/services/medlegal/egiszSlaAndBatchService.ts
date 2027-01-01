@@ -2,6 +2,7 @@ import {
 	type EgiszBatchSignMoBody,
 	type EgiszSlaMonitorQuery,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { executeSignDetachedGost } from "../../crypto/cryptoProCliEngine.js";
 import {
@@ -63,7 +64,7 @@ export function isRussianBusinessDay(
 		extraWorkingDays?: ReadonlySet<string> | undefined;
 	},
 ): boolean {
-	const timeZone = options?.timeZone || "Europe/Moscow";
+	const timeZone = options?.timeZone?.trim() || DEFAULT_CLINIC_TIMEZONE;
 	const { yyyyMmDd, mmDd, weekdayShort } = formatLocalDateParts(date, timeZone);
 
 	if (options?.extraWorkingDays?.has(yyyyMmDd)) {

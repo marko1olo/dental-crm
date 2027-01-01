@@ -5,11 +5,12 @@
 
 import { resolveValidIanaTimeZone } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
-import { getDefaultExpirationDate, normalizeDateToIso } from "../fefo/dateUtils.js";
+import { resolveUnknownExpirationPlaceholder, normalizeDateToIso } from "../fefo/dateUtils.js";
 
 export interface BatchIdentification {
 	readonly batchNumber: string;
 	readonly expirationDate: string;
+	readonly expirationUnknown: boolean;
 	readonly manufactureDate: string | null;
 	readonly barcode: string | null;
 	readonly isMarkedItem: boolean;
@@ -50,14 +51,17 @@ export function validateAndNormalizeBatch(input: {
 	// stock_batches.expiration_date (date NOT NULL) uses a TZ-aware fallback without DDL changes.
 	const batchNumber = inferredBatch || "";
 
+	const normalizedExplicitExpiry = normalizeDateToIso(input.rawExpirationDate);
+	const expirationUnknown = !normalizedExplicitExpiry;
 	const expirationDate =
-		normalizeDateToIso(input.rawExpirationDate) ||
-		getDefaultExpirationDate(3, resolvedTz, now);
+		normalizedExplicitExpiry ||
+		resolveUnknownExpirationPlaceholder(resolvedTz, now);
 	const manufactureDate = normalizeDateToIso(input.rawManufactureDate);
 
 	return {
 		batchNumber,
 		expirationDate,
+		expirationUnknown,
 		manufactureDate,
 		barcode: trimmedBarcode,
 		isMarkedItem: isDataMatrix,

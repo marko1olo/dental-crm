@@ -3,6 +3,7 @@ import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
+import { getRequestIdentity } from "../../../security/identity.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { publicApiErrorMessage } from "../../../serverModules/lifecycleHooks.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
@@ -83,11 +84,19 @@ export async function patchLabOrderHandler(
 			}
 		: undefined;
 
+	const identity = getRequestIdentity(request);
+	const actorNameRaw =
+		typeof request.user?.fullName === "string" ? request.user.fullName : null;
+	const patchActor = {
+		userId: identity.userId ?? request.user?.id ?? null,
+		fullName: actorNameRaw,
+	};
+
 	try {
 		const result = ctx?.tx
-			? await executeLabOrderPatchTx(ctx.tx, orgId, id, body, targetStatus, securityDeps)
+			? await executeLabOrderPatchTx(ctx.tx, orgId, id, body, targetStatus, securityDeps, patchActor)
 			: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
-					executeLabOrderPatchTx(tx, orgId, id, body, targetStatus, securityDeps),
+					executeLabOrderPatchTx(tx, orgId, id, body, targetStatus, securityDeps, patchActor),
 				);
 
 		if (result.kind === "not_found") {

@@ -11,7 +11,7 @@
 
 import crypto from "node:crypto";
 import { resolveValidIanaTimeZone } from "@dental/shared";
-import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	buildCloudKktTenantCircuitKey,
@@ -186,7 +186,7 @@ export class ModulKassaAdapter implements ICloudKktProviderAdapter {
 
 	async createReceipt(input: CloudKktReceiptInput): Promise<CloudKktDispatchResult> {
 		const allocated = allocateCloudKktReceiptWithHamilton(this.providerCode, input);
-		const tz = resolveValidIanaTimeZone(input.clinicTimeZone ?? "Europe/Moscow");
+		const tz = resolveValidIanaTimeZone(input.clinicTimeZone ?? DEFAULT_CLINIC_TIMEZONE);
 		const checkoutDateTime = formatInClinicTz(new Date(), tz, "ISO_LOCAL");
 		const nowIso = new Date().toISOString();
 		const isEmail = input.customerContact.includes("@");

@@ -98,7 +98,7 @@ export function calculateExecutiveKpisSummary(
 		chairOccupancyRatePercent: unit.chairOccupancyRatePercent,
 		totalOccupiedMinutes: unit.occupiedMin,
 		totalAvailableMinutes: unit.availableMin,
-		totalChairsCount: Math.max(1, params.totalChairsCount),
+		totalChairsCount: Math.max(0, params.totalChairsCount),
 		leadToSanitationConversionPercent: unit.leadToSanitationConversionPercent,
 		aiDiagnosticRatePercent: unit.aiDiagnosticRatePercent,
 		cancelledVisitsCount: unit.cancelledVisits,

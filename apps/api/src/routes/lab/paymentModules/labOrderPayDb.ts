@@ -19,6 +19,7 @@ export type LabOrderPayResult =
 	| { readonly kind: "invalid_amount" }
 	| { readonly kind: "amount_exceeds_cost"; readonly maxAllowedKopecks: number }
 	| { readonly kind: "no_cash_box" }
+	| { readonly kind: "cash_shift_required" }
 	| { readonly kind: "idempotency_conflict" }
 	| {
 			readonly kind: "insufficient_funds";
@@ -51,6 +52,9 @@ export async function executeLabOrderPayment(
 		if (!order) return { kind: "order_not_found" as const };
 
 		if (input.idempotencyKey) {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${orgId}:lab_pay_idem:${input.idempotencyKey}`}, 0))`,
+			);
 			const [existingOp] = await tx
 				.select()
 				.from(cashOperations)
@@ -127,6 +131,12 @@ export async function executeLabOrderPayment(
 			.orderBy(asc(cashBoxShifts.id))
 			.for("update")
 			.limit(1);
+
+		// Наличный расход из ящика "main" без открытой кассовой смены запрещён (расхождение Z-отчёта, 8bm).
+		// Безнал и прочие сейфы/счета ("account", "cashless", "extra", "expenses") допустимы без смены.
+		if (targetBox.type === "main" && !targetBox.isCashless && !activeShift) {
+			return { kind: "cash_shift_required" as const };
+		}
 
 		await tx
 			.update(cashBoxes)

@@ -129,11 +129,11 @@ export function formatChairOccupancyReportResult(input: {
 	readonly perChairStats: readonly ChairOccupancyStat[];
 	readonly dbUnavailable: boolean;
 }): ChairOccupancyReportResult {
-	const availableMinutes = Math.max(1, input.totalChairs) * 600;
+	const availableMinutes = input.totalChairs > 0 ? input.totalChairs * 600 : 0;
 	const occupancyPercent =
-		input.totalChairs > 0
+		availableMinutes > 0
 			? Math.min(100, Math.round((input.totalBookedMinutes / availableMinutes) * 100))
-			: 0;
+			: null;
 	const formattedDate = formatDateKeyRu(input.targetDate);
 
 	const lines: string[] = [

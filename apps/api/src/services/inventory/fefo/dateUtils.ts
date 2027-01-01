@@ -65,3 +65,15 @@ export function getDefaultExpirationDate(
 	}
 	return `${String(targetYear).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+
+/**
+ * PG18 NOT NULL sentinel date for `stock_batches.expiration_date` when supplier expiry is unknown.
+ * Callers MUST accompany this sentinel with `metadata.expirationUnknown = true` (ZERO DDL).
+ * Distinct from any `+3 years` fake expiry so UI and Shelf-Life audits never treat it as confirmed freshness.
+ */
+export function resolveUnknownExpirationPlaceholder(
+	timeZone?: string | null,
+	now: Date = new Date(),
+): string {
+	return todayDateKeyInTimeZone(resolveValidIanaTimeZone(timeZone), now);
+}
