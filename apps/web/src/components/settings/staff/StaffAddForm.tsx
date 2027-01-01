@@ -71,7 +71,7 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 						onChange={(e) => setPhone(e.target.value)}
 					/>
 					<DenteInput
-						label="Email для входа"
+						label="Почта для входа"
 						type="email"
 						placeholder="doctor@clinic.com"
 						value={email}

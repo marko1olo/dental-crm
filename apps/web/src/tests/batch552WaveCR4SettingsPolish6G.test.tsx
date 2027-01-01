@@ -138,8 +138,9 @@ describe("Batch552 — waveC_r5 UI Polish for 015/016/017/018 (6G)", () => {
 
 		assert.ok(html.includes("empty-catalog-state w-full max-w-full sm:max-w-lg min-w-0 box-border"));
 		assert.ok(html.includes("Загрузить 34 базовые услуги"));
-		assert.ok(html.includes("загрузите таблицу"));
-		assert.ok(html.includes("Загрузить из файла"));
+		assert.ok(html.includes("перенесите из таблицы"));
+		assert.ok(html.includes("Импорт из файла"));
+		assert.ok(html.includes("Распознать из текста или фото"));
 		assert.equal(html.includes("Загрузить базовый прайс"), false);
 		assert.equal(html.includes("Импортировать файл"), false);
 		assert.equal(html.includes("Заполнить базовый прейскурант"), false);
@@ -266,14 +267,14 @@ describe("Batch552 — waveC_r5 UI Polish for 015/016/017/018 (6G)", () => {
 	});
 
 	it("2. 018 SettingsAccessTab & ClinicSecurityPolicyCard drop duplicate hero, enforce border-0 override & high-contrast dark pills, and apply Round 2 copy", () => {
-		assert.equal(resolveSettingsMobileHeaderTitle("team", "access", "Команда"), "Роли и входы");
+		assert.equal(resolveSettingsMobileHeaderTitle("team", "access", "Команда"), "Роли и права");
 
 		const tabHtml = renderToStaticMarkup(React.createElement(SettingsAccessTab, { props: {} }));
 		assert.equal(tabHtml.includes("Матрица прав доступа"), false);
 		assert.equal(tabHtml.includes("Гибкая ролевая модель"), false);
 		assert.ok(tabHtml.includes("Права по ролям"));
 		assert.ok(tabHtml.includes("dente-pill-active"));
-		assert.ok(tabHtml.includes("Полный доступ") || tabHtml.includes("Клиническая автономия"));
+		assert.ok(tabHtml.includes("Полный доступ") || tabHtml.includes("Автономия врача"));
 		assert.equal(tabHtml.includes("Суверенитет клиники"), false);
 		assert.ok(tabHtml.includes("Врач ведёт карты и планы, администратор — запись и кассу, владелец — настройки."));
 		assert.equal(tabHtml.includes("Сбалансированное разделение"), false);
@@ -415,7 +416,7 @@ describe("Batch552 — waveC_r5 UI Polish for 015/016/017/018 (6G)", () => {
 
 		const formHtmlRu = renderToStaticMarkup(React.createElement(StaffAddForm, {}));
 		assert.ok(formHtmlRu.includes("grid grid-cols-1 md:grid-cols-2 gap-2.5"), "StaffAddForm must use 2-col desktop grid so Primary CTA stays above 900px fold");
-		assert.ok(formHtmlRu.includes("Email для входа"));
+		assert.ok(formHtmlRu.includes("Почта для входа"));
 		assert.ok(formHtmlRu.includes("Найти дубликаты"));
 		assert.equal(formHtmlRu.includes("Email (логин)"), false);
 		assert.equal(formHtmlRu.includes("Проверить на совпадения"), false);

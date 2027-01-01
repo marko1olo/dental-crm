@@ -209,12 +209,12 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 
 	return (
 		<section
-			className="staff-management-studio bg-[var(--paper-card)] animate-fade-in w-full min-w-0"
-			aria-label="Управление персоналом"
+			className="staff-management-studio bg-[var(--paper-card)] w-full min-w-0"
+			aria-label="Сотрудники клиники"
 			data-testid="settings-staff-tab"
 		>
 			<div className="flex flex-col gap-1 mb-4">
-				<h3 className="text-lg font-bold text-[var(--ink)] m-0">Управление персоналом</h3>
+				<h3 className="text-lg font-bold text-[var(--ink)] m-0">Сотрудники клиники</h3>
 				<p className="text-xs text-[var(--muted)] m-0">
 					Добавляйте врачей, ассистентов и администраторов. Задайте{" "}
 					<span className="whitespace-nowrap">PIN-коды</span> для быстрого входа с общего планшета.

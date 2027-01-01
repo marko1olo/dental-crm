@@ -86,7 +86,7 @@ export function PricesCatalogTable({
 								Прейскурант пока пуст
 							</h4>
 							<p className="text-xs text-[var(--muted)] leading-relaxed w-full max-w-sm mx-auto m-0 break-words">
-								{`Загрузите готовый список из ${BASELINE_SERVICE_COUNT_GENITIVE_LABEL} с ценами, добавьте услуги вручную или загрузите таблицу.`}
+								{`Соберите прейскурант из ${BASELINE_SERVICE_COUNT_GENITIVE_LABEL} с ценами, добавьте позиции вручную или перенесите из таблицы.`}
 							</p>
 						</div>
 						<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-2 w-full min-w-0 justify-center">
@@ -135,7 +135,7 @@ export function PricesCatalogTable({
 								className="w-full sm:w-auto max-w-full min-w-0 max-md:min-h-[44px] [&>span:last-child]:text-center"
 								leftIcon={<UploadCloud size={14} className="text-[var(--primary-text)] shrink-0" />}
 							>
-								Загрузить из файла
+								Импорт из файла
 							</DenteButton>
 						</div>
 						{onOpenAiImportTab && (
@@ -148,7 +148,7 @@ export function PricesCatalogTable({
 								data-testid="btn-empty-pricelist-ai-import"
 								className="w-full sm:w-auto max-w-full min-w-0 max-md:min-h-[44px] !text-[var(--primary-text)] hover:!text-[var(--primary-text)] [&>span:last-child]:text-center"
 							>
-								Загрузить из текста или фото
+								Распознать из текста или фото
 							</DenteButton>
 						)}
 					</div>

@@ -52,7 +52,7 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 				type="button"
 				variant="secondary"
 				size="sm"
-				className="flex-1"
+				className="flex-1 min-w-0"
 				onClick={() => onOpenProfile(member)}
 				leftIcon={<User size={14} />}
 			>
@@ -62,11 +62,13 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 				type="button"
 				variant="secondary"
 				size="sm"
-				className="flex-1"
+				className="flex-1 min-w-0"
+				title={member.phone ? "Изменить телефон" : "Указать телефон"}
+				aria-label={member.phone ? "Изменить телефон" : "Указать телефон"}
 				onClick={() => onStartEdit("phone", member.phone || "")}
 				leftIcon={<Phone size={14} />}
 			>
-				<span>{member.phone ? "Телефон" : "Указать телефон"}</span>
+				<span>Телефон</span>
 			</DenteButton>
 			<DenteDropdownMenu
 				title="Доступы сотрудника"

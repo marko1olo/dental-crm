@@ -57,7 +57,7 @@ export const StaffActiveList: React.FC<StaffActiveListProps> = ({
 				</p>
 			)}
 
-			<div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] w-full min-w-0">
+			<div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] w-full min-w-0">
 				{staff.map((member) => (
 					<StaffMemberCard
 						key={member.id}

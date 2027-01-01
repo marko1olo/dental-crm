@@ -83,7 +83,7 @@ export function resolveSettingsMobileHeaderTitle(
 	}
 	if (sectionId === "team") {
 		if (activeSubTab === "staff") return "Сотрудники";
-		if (activeSubTab === "access") return "Роли и входы";
+		if (activeSubTab === "access") return "Роли и права";
 	}
 	return SETTINGS_MOBILE_TITLE_BY_ID[sectionId] ?? fallbackTitle;
 }

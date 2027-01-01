@@ -116,7 +116,7 @@ export const StaffProfileRequisitesSection: React.FC<StaffProfileRequisitesSecti
 					/>
 					<DenteInput
 						id="staff-email"
-						label="Email для входа"
+						label="Почта для входа"
 						type="email"
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}

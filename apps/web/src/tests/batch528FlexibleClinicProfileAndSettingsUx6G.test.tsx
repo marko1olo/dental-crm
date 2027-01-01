@@ -265,7 +265,7 @@ describe("Batch528 — Flexible Clinic Profile Presets & Settings UX (6G)", () =
 		assert.equal(canRoleOpenExplicitSettingsDeepLink("team", assistantCtx), false);
 
 		assert.equal(resolveSettingsMobileHeaderTitle("team", "staff", "Команда"), "Сотрудники");
-		assert.equal(resolveSettingsMobileHeaderTitle("team", "access", "Команда"), "Роли и входы");
+		assert.equal(resolveSettingsMobileHeaderTitle("team", "access", "Команда"), "Роли и права");
 		assert.equal(resolveSettingsMobileHeaderTitle("clinical", "prices", "Медкарта"), "Прейскурант");
 
 		const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -314,7 +314,7 @@ describe("Batch528 — Flexible Clinic Profile Presets & Settings UX (6G)", () =
 		);
 		assert.ok(accessHtml.includes('data-testid="settings-domain-team-access"'));
 		assert.equal(accessHtml.includes('data-testid="settings-domain-profile"'), false);
-		assert.ok(accessHtml.includes("Роли и входы"));
+		assert.ok(accessHtml.includes("Роли и права"));
 		assert.equal(accessHtml.includes("lucide-terminal"), false, "Terminal >_ icon must be removed from settings toggle");
 
 		// Verify Profile tab removes duplicate heading, fake input boxes, and "по email"

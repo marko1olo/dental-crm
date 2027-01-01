@@ -71,7 +71,7 @@ export const CANONICAL_ROLE_PROFILES: readonly CanonicalRoleProfile[] = [
 	{
 		id: "doctor",
 		title: "Врач-стоматолог",
-		badge: "Клиническая автономия",
+		badge: "Автономия врача",
 		summary:
 			"Приём пациентов, медкарта, зубная формула, скидки до 100%. Прибыль клиники и зарплаты коллег закрыты.",
 		icon: Stethoscope,
@@ -87,7 +87,7 @@ export const CANONICAL_ROLE_PROFILES: readonly CanonicalRoleProfile[] = [
 	{
 		id: "assistant",
 		title: "Ассистент врача",
-		badge: "Стерилизация и расход",
+		badge: "Стерилизация и материалы",
 		summary:
 			"Списание расходников на приёме, журналы автоклавирования. Подпись медкарты закрыта.",
 		icon: HeartPulse,
@@ -116,7 +116,7 @@ export const RBAC_PRESET_DEFINITIONS: readonly RbacPresetDefinition[] = [
 	{
 		id: "strict_privacy",
 		title: "Строгая защита данных",
-		summary: "Маскировка телефонов и паспортов на ресепшене, запрет выгрузки базы и лишних возвратов.",
+		summary: "Маскировка телефонов и паспортов на ресепшене, запрет выгрузки базы и возвратов без прав.",
 	},
 ];
 

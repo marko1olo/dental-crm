@@ -1,13 +1,16 @@
 .workspace > * {
-	animation: fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+	opacity: 1;
+	transform: none;
 }
 
 .panel {
-	animation: fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+	opacity: 1;
+	transform: none;
 }
 
 .shift-hero > * {
-	animation: fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+	opacity: 1;
+	transform: none;
 }
 
 /* ───────────────────────────────────────────────

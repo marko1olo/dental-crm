@@ -1,6 +1,6 @@
 import { SlidersHorizontal } from "lucide-react";
 import type React from "react";
-import { DenteButton } from "../../ui";
+import { DenteButton, DenteSegmented } from "../../ui";
 import {
 	ADMINISTRATIVE_ROLES,
 	ALL_TWELVE_ROLES,
@@ -113,39 +113,18 @@ export const RoleSelectorSegmentedBar: React.FC<RoleSelectorSegmentedBarProps> =
 					className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] space-y-2.5"
 					data-testid="all-12-roles-panel"
 				>
-					<div
-						className="inline-flex flex-wrap items-center p-1 rounded-xl bg-[var(--surface-l2)] border-0 gap-1 w-full sm:w-auto"
-						role="tablist"
-						aria-label="Категории ролей"
-					>
-						{(
-							[
-								{ id: "all", label: `Все роли (${ALL_TWELVE_ROLES.length})` },
-								{ id: "clinical", label: `Клиника (${CLINICAL_ROLES.length})` },
-								{ id: "administrative", label: `Администрация и ИТ (${ADMINISTRATIVE_ROLES.length})` },
-							] as const
-						).map((cat) => {
-							const active = activeCategory === cat.id;
-							return (
-								<DenteButton
-									key={cat.id}
-									type="button"
-									variant="ghost"
-									size="sm"
-									role="tab"
-									aria-selected={active}
-									onClick={() => onChangeCategory(cat.id)}
-									className={`h-11 min-h-[44px] md:h-auto md:min-h-[34px] text-xs font-semibold flex-1 sm:flex-initial border-0 ${
-										active
-											? "dente-segmented-tab--active-surface text-[var(--ink)]"
-											: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-									}`}
-								>
-									{cat.label}
-								</DenteButton>
-							);
-						})}
-					</div>
+					<DenteSegmented<RoleCategory>
+						ariaLabel="Категории ролей"
+						size="sm"
+						className="bg-[var(--surface-l2)] border-0 w-full sm:w-auto"
+						value={activeCategory}
+						onChange={onChangeCategory}
+						options={[
+							{ value: "all", label: `Все роли (${ALL_TWELVE_ROLES.length})` },
+							{ value: "clinical", label: `Клиника (${CLINICAL_ROLES.length})` },
+							{ value: "administrative", label: `Администрация и ИТ (${ADMINISTRATIVE_ROLES.length})` },
+						]}
+					/>
 
 					<div className="flex flex-wrap items-center gap-2 min-w-0" role="tablist">
 						{visibleRoles.map((roleKey) => {

@@ -212,7 +212,7 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 		assert.ok(html.includes("Прейскурант пока пуст"));
 		assert.ok(html.includes("pricelist-seed-standard-catalog-btn"));
 		assert.ok(html.includes(`Загрузить ${BASELINE_PRICELIST_SERVICES.length} базовые услуги`));
-		assert.ok(html.includes("Загрузите готовый список из 34 услуг"));
+		assert.ok(html.includes("Соберите прейскурант из 34 услуг с ценами"));
 	});
 
 	it("renders grouped services with tabular prices and action buttons", () => {

@@ -78,7 +78,7 @@ describe("Red Team: Staff Profile & Doctor Shift Autonomy", () => {
 		assert.equal(html.includes("Медкнижка № 2026-12-31"), false, "Must never confuse date with medical book number");
 		assert.ok(html.includes("Аккредитация Минздрава РФ действует до 30.06.2033 · осталось"), "Accreditation badge must use clean copy without double punctuation");
 		assert.equal(html.includes(".)."), false, "Must not render double punctuation .).");
-		assert.ok(html.includes("Email для входа"), "Email field must use clean Russian label");
+		assert.ok(html.includes("Почта для входа"), "Email field must use clean Russian label");
 		assert.ok(html.includes("Медкнижка"), "Medbook label must be clean without № / (ЛМК)");
 		assert.equal(html.includes("№ Медкнижки (ЛМК)"), false);
 		assert.equal(html.includes("Email (Логин)"), false);
