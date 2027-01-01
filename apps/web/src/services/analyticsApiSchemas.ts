@@ -250,10 +250,10 @@ export const analyticsDashboardReportSchema = z
 		tierAcceptance: z
 			.object({
 				totalConsultations: z.number(),
-				consultationToPlanConversionPercent: z.number(),
+				consultationToPlanConversionPercent: z.number().nullable(),
 				totalPlansCount: z.number(),
 				acceptedPlansCount: z.number(),
-				overallAcceptancePercent: z.number(),
+				overallAcceptancePercent: z.number().nullable(),
 				tiers: z.array(
 					z
 						.object({
@@ -261,7 +261,7 @@ export const analyticsDashboardReportSchema = z
 							label: z.string(),
 							totalPlans: z.number(),
 							acceptedPlans: z.number(),
-							acceptanceRatePercent: z.number(),
+							acceptanceRatePercent: z.number().nullable(),
 							totalKopecks: kopecksNumberSchema,
 						})
 						.passthrough(),

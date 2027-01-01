@@ -129,11 +129,21 @@ describe("Marketing ROMI Channels Persistence in PostgreSQL 18", () => {
 		assert.equal(verifyBody.channels[0].spentKopecks, 3500000, "Must be persisted in PostgreSQL 18");
 	});
 
-	test("3. POST /api/marketing/romi-channels/reset clears real clinic channels to [] without seeding Instagram", async () => {
+	test("3. POST /api/marketing/romi-channels/reset rejects missing confirmReset with 409 and clears with confirmReset: true", async () => {
+		const unconfirmedRes = await app.inject({
+			method: "POST",
+			url: "/api/marketing/romi-channels/reset",
+			headers: ORG_HEADERS,
+			payload: {},
+		});
+		assert.equal(unconfirmedRes.statusCode, 409);
+		assert.equal(unconfirmedRes.json().error, "ResetConfirmationRequired");
+
 		const resetRes = await app.inject({
 			method: "POST",
 			url: "/api/marketing/romi-channels/reset",
 			headers: ORG_HEADERS,
+			payload: { confirmReset: true },
 		});
 
 		assert.equal(resetRes.statusCode, 200);

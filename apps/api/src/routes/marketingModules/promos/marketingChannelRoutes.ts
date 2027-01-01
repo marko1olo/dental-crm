@@ -278,7 +278,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 
 	/**
 	 * POST /api/marketing/romi-channels/reset
-	 * Сбрасывает рекламные каналы клиники к эталонным каноническим каналам DENTE в PostgreSQL 18.
+	 * Сбрасывает рекламные каналы клиники при явном подтверждении `confirmReset: true` (иначе 409).
 	 */
 	defineTenantMutation(app, {
 		method: "POST",
@@ -289,6 +289,25 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 		onHandlerError: handleMarketingChannelMutationError,
 		execute: async ({ tx, organizationId: orgId, idempotencyKey, request, reply }) => {
 			assertValidIdempotencyHeader(request, reply, idempotencyKey);
+
+			const resetBodySchema = z
+				.object({
+					confirmReset: z.boolean().optional(),
+				})
+				.strict();
+			const parsedReset = resetBodySchema.safeParse(request.body ?? {});
+			if (!parsedReset.success) {
+				throw new MarketingChannelHttpError(400, {
+					error: "ValidationError",
+					message: "Некорректные параметры сброса рекламных каналов.",
+				});
+			}
+			if (parsedReset.data.confirmReset !== true) {
+				throw new MarketingChannelHttpError(409, {
+					error: "ResetConfirmationRequired",
+					message: "Подтвердите сброс рекламных каналов (confirmReset: true).",
+				});
+			}
 
 			const resetChannels = buildSafeDefaultRomiChannels(orgId);
 				const [org] = await tx

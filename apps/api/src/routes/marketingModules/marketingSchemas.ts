@@ -58,16 +58,16 @@ export const channelStatsSchema = z.object({
 	nameRu: z.string(),
 	categoryRu: z.string(),
 	isOnlineSelfBooking: z.boolean().default(true),
-	viewsCount: z.number().int().nonnegative(),
-	slotSelectedCount: z.number().int().nonnegative(),
+	viewsCount: z.number().int().nonnegative().nullable(),
+	slotSelectedCount: z.number().int().nonnegative().nullable(),
 	bookingsCount: z.number().int().nonnegative(),
 	attendedCount: z.number().int().nonnegative(),
 	noShowCount: z.number().int().nonnegative(),
 	paidPatientsCount: z.number().int().nonnegative(),
-	revenueKopecks: z.number().int().nonnegative(),
-	spentKopecks: z.number().int().nonnegative(),
-	romiPercent: z.number(),
-	cacKopecks: z.number().int().nonnegative(),
+	revenueKopecks: z.number().int(),
+	spentKopecks: z.number().int(),
+	romiPercent: z.number().nullable(),
+	cacKopecks: z.number().int().nonnegative().nullable(),
 }).strict();
 
 export type ChannelStats = z.infer<typeof channelStatsSchema>;
@@ -80,11 +80,11 @@ export const telephonyAdminFunnelSchema = z.object({
 	attendedCount: z.number().int().nonnegative(),
 	noShowCount: z.number().int().nonnegative(),
 	paidPatientsCount: z.number().int().nonnegative(),
-	revenueKopecks: z.number().int().nonnegative(),
-	spentKopecks: z.number().int().nonnegative(),
-	avgCallDurationSeconds: z.number().int().nonnegative(),
-	attendanceRatePercent: z.number(),
-	conversionCallToBookingPercent: z.number(),
+	revenueKopecks: z.number().int(),
+	spentKopecks: z.number().int(),
+	avgCallDurationSeconds: z.number().int().nonnegative().nullable(),
+	attendanceRatePercent: z.number().nullable(),
+	conversionCallToBookingPercent: z.number().nullable(),
 }).strict();
 
 export type TelephonyAdminFunnel = z.infer<typeof telephonyAdminFunnelSchema>;
@@ -100,10 +100,10 @@ export const patientAttributionItemSchema = z.object({
 	channelNameRu: z.string(),
 	categoryRu: z.string(),
 	utm: marketingUtmSchema.optional(),
-	externalIds: z.record(z.string(), z.unknown()).default({}),
+	externalIds: z.record(z.string(), z.string()).default({}),
 	currentStage: z.enum(["call", "booked", "attended", "paid_plan"]),
-	totalPaidKopecks: z.number().int().nonnegative(),
-	treatmentPlanTitle: z.string(),
+	totalPaidKopecks: z.number().int(),
+	treatmentPlanTitle: z.string().nullable(),
 	notes: z.string().optional(),
 }).strict();
 
@@ -113,11 +113,13 @@ export type PatientAttributionItem = z.infer<typeof patientAttributionItemSchema
 export const marketingAttributionSummarySchema = z.object({
 	totalOnlineBookings: z.number().int().nonnegative(),
 	totalOnlineAttended: z.number().int().nonnegative(),
-	totalOnlineRevenueKopecks: z.number().int().nonnegative(),
-	totalOnlineSpentKopecks: z.number().int().nonnegative(),
-	onlineSharePercent: z.number(),
-	adminSharePercent: z.number(),
-	savedAdminHours: z.number(),
+	totalOnlineRevenueKopecks: z.number().int(),
+	totalOnlineSpentKopecks: z.number().int(),
+	onlineSharePercent: z.number().nullable(),
+	adminSharePercent: z.number().nullable(),
+	savedAdminHours: z.number().nullable(),
+	totalCount: z.number().int().nonnegative().optional(),
+	truncated: z.boolean().optional(),
 }).strict();
 
 export type MarketingAttributionSummary = z.infer<typeof marketingAttributionSummarySchema>;
@@ -137,8 +139,8 @@ export type MarketingAttributionResponse = z.infer<typeof marketingAttributionRe
 export const funnelStepSchema = z.object({
 	stage: z.string(),
 	title: z.string(),
-	count: z.number().int().nonnegative(),
-	dropoffPercent: z.number(),
+	count: z.number().int().nonnegative().nullable(),
+	dropoffPercent: z.number().nullable(),
 }).strict();
 
 export type FunnelStep = z.infer<typeof funnelStepSchema>;
@@ -146,20 +148,39 @@ export type FunnelStep = z.infer<typeof funnelStepSchema>;
 /** Ответ пошаговой воронки онлайн-самозаписи */
 export const onlineBookingFunnelResponseSchema = z.object({
 	steps: z.array(funnelStepSchema),
-	overallConversionPercent: z.number(),
-	attendanceRatePercent: z.number(),
-	totalRevenueKopecks: z.number().int().nonnegative(),
+	overallConversionPercent: z.number().nullable(),
+	attendanceRatePercent: z.number().nullable(),
+	totalRevenueKopecks: z.number().int(),
 }).strict();
 
 export type OnlineBookingFunnelResponse = z.infer<typeof onlineBookingFunnelResponseSchema>;
 
+const marketingReportDateSchema = z
+	.string()
+	.trim()
+	.regex(/^\d{4}-\d{2}-\d{2}$/, "Ожидается дата в формате YYYY-MM-DD")
+	.refine((val) => {
+		const [yStr, mStr, dStr] = val.split("-");
+		const y = Number(yStr);
+		const m = Number(mStr);
+		const d = Number(dStr);
+		if (m < 1 || m > 12 || d < 1) return false;
+		return d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+	}, "Некорректная календарная дата");
+
 /** Параметры запроса сводных маркетинговых отчетов */
-export const marketingReportsQuerySchema = z.object({
-	format: z.enum(["json", "csv"]).optional().default("json"),
-	period: z.string().trim().min(1).max(32).optional(),
-	from: z.string().trim().min(1).max(32).optional(),
-	to: z.string().trim().min(1).max(32).optional(),
-}).strict();
+export const marketingReportsQuerySchema = z
+	.object({
+		format: z.enum(["json", "csv"]).optional().default("json"),
+		period: z.string().trim().min(1).max(32).optional(),
+		from: marketingReportDateSchema.optional(),
+		to: marketingReportDateSchema.optional(),
+	})
+	.strict()
+	.refine(
+		(q) => !q.from || !q.to || q.from <= q.to,
+		{ message: "Дата начала периода не может быть позже даты окончания", path: ["from"] },
+	);
 
 export type MarketingReportsQuery = z.infer<typeof marketingReportsQuerySchema>;
 
@@ -171,11 +192,11 @@ export const marketingCohortSchema = z.object({
 	firstMonthAttended: z.number().int().nonnegative(),
 	activePatientsM3: z.number().int().nonnegative(),
 	activePatientsM6: z.number().int().nonnegative(),
-	retentionRatePercent: z.number(),
-	totalRevenueKopecks: z.number().int().nonnegative(),
-	ltvKopecks: z.number().int().nonnegative(),
-	cacKopecks: z.number().int().nonnegative(),
-	romiPercent: z.number(),
+	retentionRatePercent: z.number().nullable(),
+	totalRevenueKopecks: z.number().int(),
+	ltvKopecks: z.number().int(),
+	cacKopecks: z.number().int().nonnegative().nullable(),
+	romiPercent: z.number().nullable(),
 }).strict();
 
 export type MarketingCohort = z.infer<typeof marketingCohortSchema>;

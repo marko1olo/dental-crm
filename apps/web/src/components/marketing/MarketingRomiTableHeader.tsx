@@ -6,6 +6,7 @@
 import React from "react";
 import { BarChart3, Sparkles, TrendingUp, RotateCcw, Plus } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
+import { DenteInlineConfirm } from "../ui/DenteInlineConfirm";
 
 export interface MarketingRomiTableHeaderProps {
 	readonly onSyncWithCrm: () => void;
@@ -57,16 +58,19 @@ export function MarketingRomiTableHeader({
 						Аудит
 					</DenteButton>
 				) : null}
-				<DenteButton
+				<DenteInlineConfirm
+					triggerLabel="Сброс"
+					confirmLabel="Сбросить каналы"
+					cancelLabel="Отмена"
+					question="Сбросить сохранённые рекламные каналы и расходы?"
+					mode="popover"
 					variant="secondary"
 					size="sm"
+					icon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
+					testId="romi-reset-channels-btn"
 					className="romi-action-btn secondary"
-					onClick={onResetDefaults}
-					title="Восстановить типовые каналы"
-					leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
-				>
-					Сброс
-				</DenteButton>
+					onConfirm={onResetDefaults}
+				/>
 				<DenteButton
 					variant="primary"
 					size="sm"

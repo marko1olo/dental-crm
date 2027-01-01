@@ -2,6 +2,7 @@
  * marketingFunnelCalculator.ts — Расчет пошаговой воронки онлайн-самозаписи и сводных отчетов.
  */
 
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type {
 	FunnelStep,
 	OnlineBookingFunnelResponse,
@@ -36,12 +37,9 @@ export function calculateOnlineBookingFunnel(params: {
 	const booked = onlineLeads.filter(
 		(l) => l.status === "consult_booked" || l.status === "showed_up" || l.status === "converted",
 	).length;
-	const slotSelected = Math.max(
-		booked,
-		onlineLeads.filter((l) => l.status !== "trash" && l.status !== "no_answer").length,
-	);
-	// Отдельных событий просмотров виджета нет — не синтезируем views из количества лидов
-	const views = 0;
+	// Отдельных событий просмотров виджета и выбора слота нет — не синтезируем их из числа лидов.
+	const views: number | null = null;
+	const slotSelected: number | null = null;
 
 	// Извлекаем идентификаторы пациентов когорты онлайн-записи
 	const onlinePatientIds = new Set<string>();
@@ -69,16 +67,14 @@ export function calculateOnlineBookingFunnel(params: {
 		}
 	}
 
-	// Отбираем приёмы СТРОГО когорты онлайн-пациентов
+	// Отбираем приёмы СТРОГО когорты онлайн-пациентов без Math.min-срезания реальной явки
 	const onlineAppts = allAppts.filter(
 		(a) =>
 			a.patientId &&
 			onlinePatientIds.has(a.patientId) &&
 			(a.status === "completed" || a.status === "arrived" || a.status === "in_treatment"),
 	);
-	const uniqueAttendedPatients = new Set(onlineAppts.map((a) => a.patientId)).size;
-	const rawAttended = Math.max(0, uniqueAttendedPatients);
-	const attended = Math.min(booked, rawAttended);
+	const attended = Math.max(0, new Set(onlineAppts.map((a) => a.patientId)).size);
 
 	// Отбираем оплаты СТРОГО когорты онлайн-пациентов (paid и refunded для нетто-выручки)
 	const onlinePayments = allPayments.filter(
@@ -87,24 +83,36 @@ export function calculateOnlineBookingFunnel(params: {
 			onlinePatientIds.has(p.patientId) &&
 			(p.status === "paid" || p.status === "refunded" || !p.status),
 	);
-	const uniquePaidPatients = new Set(
-		onlinePayments
-			.filter((p) => p.status === "paid" || !p.status)
-			.map((p) => p.patientId),
-	).size;
-	const rawPaid = Math.max(0, uniquePaidPatients);
-	const paid = Math.min(attended, rawPaid);
+	const paid = Math.max(
+		0,
+		new Set(
+			onlinePayments
+				.filter((p) => p.status === "paid" || !p.status)
+				.map((p) => p.patientId),
+		).size,
+	);
 
 	const onlineNetKopecks = sumMarketingNetPaymentKopecksBigInt(onlinePayments);
-	const totalRevenueKopecks = Number(onlineNetKopecks > 0n ? onlineNetKopecks : 0n);
+	const totalRevenueKopecks = requireSafeKopecksNumber(
+		onlineNetKopecks,
+		"marketing.funnel.totalRevenueKopecks",
+	);
 
-	const stepSlotDropoff = views > 0 ? safePercent((1 - slotSelected / views) * 100) : 0;
-	const stepBookedDropoff = slotSelected > 0 ? safePercent((1 - booked / slotSelected) * 100) : 0;
-	const stepAttendedDropoff = booked > 0 ? safePercent((1 - attended / booked) * 100) : 0;
-	const stepPaidDropoff = attended > 0 ? safePercent((1 - paid / attended) * 100) : 0;
+	const stepSlotDropoff =
+		views !== null && views > 0 && slotSelected !== null
+			? safePercent((1 - slotSelected / views) * 100)
+			: null;
+	const stepBookedDropoff =
+		slotSelected !== null && slotSelected > 0
+			? safePercent((1 - booked / slotSelected) * 100)
+			: null;
+	const stepAttendedDropoff =
+		booked > 0 ? safePercent((1 - attended / booked) * 100) : null;
+	const stepPaidDropoff =
+		attended > 0 ? safePercent((1 - paid / attended) * 100) : null;
 
 	const steps: FunnelStep[] = [
-		{ stage: "views", title: "Просмотры виджета", count: views, dropoffPercent: 0 },
+		{ stage: "views", title: "Просмотры виджета", count: views, dropoffPercent: null },
 		{
 			stage: "slot_selected",
 			title: "Выбор слота времени",
@@ -121,40 +129,91 @@ export function calculateOnlineBookingFunnel(params: {
 		{ stage: "paid", title: "Оплата услуг", count: paid, dropoffPercent: stepPaidDropoff },
 	];
 
-	const rawOverall = views > 0 ? (paid / views) * 100 : 0;
-	const rawAttendance = booked > 0 ? (attended / booked) * 100 : 0;
+	const overallConversionPercent =
+		views !== null && views > 0 ? safePercent((paid / views) * 100) : null;
+	const attendanceRatePercent =
+		booked > 0 ? safePercent((attended / booked) * 100) : null;
 
 	return {
 		steps,
-		overallConversionPercent: safePercent(rawOverall),
-		attendanceRatePercent: safePercent(rawAttendance),
+		overallConversionPercent,
+		attendanceRatePercent,
 		totalRevenueKopecks,
 	};
 }
 
 /**
  * Генерация сводных данных по рекламным каналам для отчетов (JSON / CSV).
+ * Начисляет чистую выручку (вкл. отрицательные возвраты) в соответствующий канал каждого пациента.
  */
 export function generateMarketingReportsSummary(params: {
 	allLeads: RawLeadData[];
 	allPayments: RawPaymentData[];
+	allPatients?: RawPatientData[];
 }) {
-	const { allLeads, allPayments } = params;
+	const { allLeads, allPayments, allPatients = [] } = params;
 
-	const filteredPayments = allPayments.filter(
-		(p) => !p.status || p.status === "paid" || p.status === "refunded",
-	);
-	const summaryNetKopecks = sumMarketingNetPaymentKopecksBigInt(filteredPayments);
-	const totalRevenueKopecks = Number(summaryNetKopecks > 0n ? summaryNetKopecks : 0n);
-
+	const patientToChannel = new Map<string, string>();
+	const phoneToChannel = new Map<string, string>();
 	const channelCounts: Record<string, { leads: number; revenueKopecks: number }> = {};
-	for (const lead of allLeads) {
+
+	const sortedLeads = [...allLeads].sort((a, b) => a.id.localeCompare(b.id));
+	for (const lead of sortedLeads) {
 		const ch = detectChannelFromSource(lead.source);
 		if (!channelCounts[ch]) {
 			channelCounts[ch] = { leads: 0, revenueKopecks: 0 };
 		}
 		channelCounts[ch].leads += 1;
+		if (lead.patientId && !patientToChannel.has(lead.patientId)) {
+			patientToChannel.set(lead.patientId, ch);
+		}
+		const cp = cleanPhoneDigits(lead.phone);
+		if (cp && !phoneToChannel.has(cp)) {
+			phoneToChannel.set(cp, ch);
+		}
 	}
+
+	for (const pt of allPatients) {
+		if (patientToChannel.has(pt.id)) continue;
+		const cp = cleanPhoneDigits(pt.phone);
+		if (cp) {
+			const matched = phoneToChannel.get(cp);
+			if (matched) {
+				patientToChannel.set(pt.id, matched);
+			}
+		}
+	}
+
+	const filteredPayments = allPayments.filter(
+		(p) => !p.status || p.status === "paid" || p.status === "refunded",
+	);
+	const paymentsByChannel = new Map<string, RawPaymentData[]>();
+	for (const pay of filteredPayments) {
+		const ch = patientToChannel.get(pay.patientId) ?? "unattributed";
+		const list = paymentsByChannel.get(ch) ?? [];
+		list.push(pay);
+		paymentsByChannel.set(ch, list);
+	}
+
+	let totalNetBig = 0n;
+	for (const [ch, rows] of paymentsByChannel.entries()) {
+		const chNetBig = sumMarketingNetPaymentKopecksBigInt(rows);
+		totalNetBig += chNetBig;
+		const chRevKop = requireSafeKopecksNumber(
+			chNetBig,
+			`marketing.summary.${ch}.revenueKopecks`,
+		);
+		if (!channelCounts[ch]) {
+			channelCounts[ch] = { leads: 0, revenueKopecks: chRevKop };
+		} else {
+			channelCounts[ch].revenueKopecks = chRevKop;
+		}
+	}
+
+	const totalRevenueKopecks = requireSafeKopecksNumber(
+		totalNetBig,
+		"marketing.summary.totalRevenueKopecks",
+	);
 
 	return {
 		totalRevenueKopecks,

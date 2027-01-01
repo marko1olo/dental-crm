@@ -536,11 +536,21 @@ describe("Batch 5 — 11 remaining route files defineTenantMutation onHandlerErr
 		assert.equal(patchOk.statusCode, 200, patchOk.body);
 
 		const resetKey = crypto.randomUUID();
-		const resetOk = await app.inject({
+		const resetUnconfirmed = await app.inject({
 			method: "POST",
 			url: "/api/marketing/romi-channels/reset",
 			headers: headers(ownerToken, resetKey),
 			payload: {},
+		});
+		assert.equal(resetUnconfirmed.statusCode, 409, resetUnconfirmed.body);
+		assert.equal(readErrorField(resetUnconfirmed.body, "error"), "ResetConfirmationRequired");
+		assert.equal(await countIdempotencyKeyRows(ORG_ID, resetKey), 0);
+
+		const resetOk = await app.inject({
+			method: "POST",
+			url: "/api/marketing/romi-channels/reset",
+			headers: headers(ownerToken, resetKey),
+			payload: { confirmReset: true },
 		});
 		assert.equal(resetOk.statusCode, 200, resetOk.body);
 	});

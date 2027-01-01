@@ -393,13 +393,13 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		});
 		assert.equal(badPromo.statusCode, 400);
 
-		// Authorized marketer: valid promo creation & ROMI reset succeed
+		// Authorized marketer: valid promo creation & ROMI reset succeed (fresh id prevents stale DB collision)
 		const okPromo = await app.inject({
 			method: "POST",
 			url: "/api/marketing/promos",
 			headers: { ...marketerHeaders(), "Idempotency-Key": randomUUID() },
 			payload: {
-				id: "p-mkt-ok",
+				id: `p-mkt-ok-${randomUUID().slice(0, 8)}`,
 				title: "Профгигиена весной",
 				discountText: "15%",
 				promoCode: "SPRING15",
@@ -412,6 +412,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 			method: "POST",
 			url: "/api/marketing/romi-channels/reset",
 			headers: { ...marketerHeaders(), "Idempotency-Key": randomUUID() },
+			payload: { confirmReset: true },
 		});
 		assert.equal(okReset.statusCode, 200, okReset.body);
 	});

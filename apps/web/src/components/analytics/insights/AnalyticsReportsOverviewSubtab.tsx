@@ -564,7 +564,9 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 						<div className="mt-2 text-2xl font-bold dente-money font-sans tabular-nums text-left text-[var(--ink)]">
 							{loading || failedKeys.has("dashboard")
 								? "—"
-								: `${state.dashboard?.tierAcceptance?.overallAcceptancePercent ?? 0}%`}
+								: state.dashboard?.tierAcceptance?.overallAcceptancePercent != null
+									? `${state.dashboard.tierAcceptance.overallAcceptancePercent}%`
+									: "—"}
 						</div>
 						<div className="mt-1.5 text-xs text-[var(--ink-muted)] space-y-0.5">
 							{failedKeys.has("dashboard") ? (
@@ -577,7 +579,9 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 									</div>
 									<div>
 										Конверсия консультаций:{" "}
-										{state.dashboard?.tierAcceptance?.consultationToPlanConversionPercent ?? 0}%
+										{state.dashboard?.tierAcceptance?.consultationToPlanConversionPercent != null
+											? `${state.dashboard.tierAcceptance.consultationToPlanConversionPercent}%`
+											: "—"}
 									</div>
 								</>
 							)}

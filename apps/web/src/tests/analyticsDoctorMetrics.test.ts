@@ -458,4 +458,46 @@ test("parseDashboardPayload: парсинг расширенных потоко�
 	assert.equal(doc.clinicMarginRub, 123_750);
 });
 
+test("parseDashboardPayload: preserves null tierAcceptance rates and falls back missing tier to unclassified", () => {
+	const body = JSON.stringify({
+		success: true,
+		data: {
+			kpis: {
+				totalPatients: 0,
+				totalRevenue: 0,
+				totalAppointments: 0,
+				avgRevenuePerPatient: 0,
+			},
+			cohortLtvJson: [],
+			planFunnelJson: [],
+			chairUtilizationJson: [],
+			doctorProfitabilityJson: [],
+			tierAcceptance: {
+				totalConsultations: 0,
+				consultationToPlanConversionPercent: null,
+				totalPlansCount: 0,
+				acceptedPlansCount: 0,
+				overallAcceptancePercent: null,
+				tiers: [
+					{
+						label: "Без категории",
+						totalPlans: 1,
+						acceptedPlans: 0,
+						acceptanceRatePercent: null,
+						totalRub: 0,
+					},
+				],
+			},
+			isEmpty: true,
+		},
+	});
+	const result = parseDashboardPayload(200, body);
+	assert.equal(result.ok, true);
+	if (!result.ok) return;
+	assert.equal(result.data.tierAcceptance?.overallAcceptancePercent, null);
+	assert.equal(result.data.tierAcceptance?.consultationToPlanConversionPercent, null);
+	assert.equal(result.data.tierAcceptance?.tiers[0]?.tier, "unclassified");
+	assert.equal(result.data.tierAcceptance?.tiers[0]?.acceptanceRatePercent, null);
+});
+
 

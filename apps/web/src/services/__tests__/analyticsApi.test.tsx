@@ -583,6 +583,53 @@ describe("analyticsApi canonical client (Batch 10A)", () => {
 		assert.equal(calls.length, callsBeforeInvalid, "Invalid resolve inputs must fail fast without network call");
 	});
 
+	test("tierAcceptance nullable ratios pass analyticsApiSchemas validation without crashing", async () => {
+		installFetchMock((call) => {
+			if (call.url.startsWith("/api/analytics/dashboard")) {
+				return jsonResponse({
+					success: true,
+					data: {
+						kpis: {
+							totalPatients: 0,
+							totalRevenue: 0,
+							totalRevenueKopecks: 0,
+							totalAppointments: 0,
+							averageCheck: 0,
+							averageCheckKopecks: 0,
+							primaryPatientsCount: 0,
+							repeatPatientsCount: 0,
+							chairOccupancyRatePercent: 0,
+						},
+						planFunnelJson: [],
+						tierAcceptance: {
+							totalConsultations: 0,
+							consultationToPlanConversionPercent: null,
+							totalPlansCount: 0,
+							acceptedPlansCount: 0,
+							overallAcceptancePercent: null,
+							tiers: [
+								{
+									tier: "basic",
+									label: "Базовый",
+									totalPlans: 0,
+									acceptedPlans: 0,
+									acceptanceRatePercent: null,
+									totalKopecks: 0,
+								},
+							],
+						},
+						isEmpty: true,
+					},
+				});
+			}
+			return jsonResponse({ message: "Unexpected" }, 404);
+		});
+		const dash = await fetchAnalyticsDashboardApi({ range: "month" });
+		assert.equal(dash.tierAcceptance?.overallAcceptancePercent, null);
+		assert.equal(dash.tierAcceptance?.consultationToPlanConversionPercent, null);
+		assert.equal(dash.tierAcceptance?.tiers[0]?.acceptanceRatePercent, null);
+	});
+
 	test("AnalyticsInsightsPanel enforces RBAC (0px PnL/fraud for non-financial roles) and solo_doctor isolation", () => {
 		const nonFinancialHtml = renderToStaticMarkup(
 			React.createElement(AnalyticsInsightsPanel, {

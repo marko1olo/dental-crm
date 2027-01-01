@@ -90,16 +90,16 @@ describe("Marketing CSV export (SSOT escapeCsvCell & formula neutralization)", (
 			'Канал, "Тест"; кириллица': { leads: 9 },
 		});
 
-		assert.ok(csv.startsWith("\uFEFFchannel,leadsCount,category\n"));
-		assert.ok(csv.includes("\n'=CMD|' /C calc'!A0,1,marketing_funnel"));
-		assert.ok(csv.includes("\n' =CMD('calc'),2,marketing_funnel"));
-		assert.ok(csv.includes("\n'+1+1,3,marketing_funnel"));
-		assert.ok(csv.includes("\n'@SUM(1+1),4,marketing_funnel"));
-		assert.ok(csv.includes("\n'\t=1+1,5,marketing_funnel"));
-		assert.ok(csv.includes('\n"\'\r=1+1",6,marketing_funnel'));
-		assert.ok(csv.includes("\n'-cmd|'foo',7,marketing_funnel"));
-		assert.ok(csv.includes("\n-150.00,8,marketing_funnel"));
-		assert.ok(csv.includes('\n"Канал, ""Тест""; кириллица",9,marketing_funnel'));
+		assert.ok(csv.startsWith("\uFEFFchannel,leadsCount,revenueKopecks,category\n"));
+		assert.ok(csv.includes("\n'=CMD|' /C calc'!A0,1,0,marketing_funnel"));
+		assert.ok(csv.includes("\n' =CMD('calc'),2,0,marketing_funnel"));
+		assert.ok(csv.includes("\n'+1+1,3,0,marketing_funnel"));
+		assert.ok(csv.includes("\n'@SUM(1+1),4,0,marketing_funnel"));
+		assert.ok(csv.includes("\n'\t=1+1,5,0,marketing_funnel"));
+		assert.ok(csv.includes('\n"\'\r=1+1",6,0,marketing_funnel'));
+		assert.ok(csv.includes("\n'-cmd|'foo',7,0,marketing_funnel"));
+		assert.ok(csv.includes("\n-150.00,8,0,marketing_funnel"));
+		assert.ok(csv.includes('\n"Канал, ""Тест""; кириллица",9,0,marketing_funnel'));
 	});
 
 	it("serves GET /api/marketing/reports?format=csv with UTF-8 BOM, headers, and aggregated rows from PG18", async () => {
@@ -119,10 +119,10 @@ describe("Marketing CSV export (SSOT escapeCsvCell & formula neutralization)", (
 				`marketing-report-${ORG_ID}.csv`,
 			),
 		);
-		assert.ok(res.body.startsWith("\uFEFFchannel,leadsCount,category\n"));
-		assert.ok(res.body.includes("yandex_maps,1,marketing_funnel"));
-		assert.ok(res.body.includes("gis2,1,marketing_funnel"));
+		assert.ok(res.body.startsWith("\uFEFFchannel,leadsCount,revenueKopecks,category\n"));
+		assert.ok(res.body.includes("yandex_maps,1,0,marketing_funnel"));
+		assert.ok(res.body.includes("gis2,1,0,marketing_funnel"));
 		assert.ok(!res.body.includes("=CMD|"));
-		assert.ok(res.body.includes("telephony,1,marketing_funnel"));
+		assert.ok(res.body.includes("telephony,1,0,marketing_funnel"));
 	});
 });

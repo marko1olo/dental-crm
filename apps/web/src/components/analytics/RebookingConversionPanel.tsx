@@ -271,6 +271,13 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				header: "Конверсия врача",
 				align: "right",
 				render: (staff) => {
+					if (staff.conversionRate === null) {
+						return (
+							<span className="font-mono tabular-nums font-bold text-sm text-[var(--ink-muted)]">
+								—
+							</span>
+						);
+					}
 					const isTargetMet = staff.conversionRate >= CLINICAL_TARGET_PERCENT;
 					return (
 						<span
@@ -288,6 +295,9 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 				header: "Статус норматива",
 				align: "center",
 				render: (staff) => {
+					if (staff.conversionRate === null) {
+						return <DenteBadge tone="neutral">Нет визитов</DenteBadge>;
+					}
 					const isTargetMet = staff.conversionRate >= CLINICAL_TARGET_PERCENT;
 					return (
 						<DenteBadge
@@ -303,7 +313,9 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 		[],
 	);
 
-	const meetsClinicTarget = (summary?.chairsideRetentionRate ?? 0) >= CLINICAL_TARGET_PERCENT;
+	const chairsideRetentionRate = summary?.chairsideRetentionRate ?? null;
+	const meetsClinicTarget =
+		chairsideRetentionRate !== null && chairsideRetentionRate >= CLINICAL_TARGET_PERCENT;
 
 	return (
 		<div
@@ -397,7 +409,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 					</div>
 					<div className="mt-2 flex items-baseline justify-between">
 						<span className="text-2xl font-bold font-mono tabular-nums tracking-tight text-[var(--ink)]">
-							{summary?.rebookingRate.toFixed(1) ?? "0.0"}%
+							{summary?.rebookingRate != null ? `${summary.rebookingRate.toFixed(1)}%` : "—"}
 						</span>
 						<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
 							{summary?.totalRebookings ?? 0} из {summary?.totalCompletedVisits ?? 0}
@@ -415,7 +427,7 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 					</div>
 					<div className="mt-2 flex items-baseline justify-between">
 						<span className="text-2xl font-bold font-mono tabular-nums tracking-tight text-[var(--success)]">
-							{summary?.chairsideRetentionRate.toFixed(1) ?? "0.0"}%
+							{chairsideRetentionRate != null ? `${chairsideRetentionRate.toFixed(1)}%` : "—"}
 						</span>
 						<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
 							{summary?.doctorRebookingsCount ?? 0} записей
@@ -423,10 +435,20 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 					</div>
 					<div className="mt-2 flex items-center gap-1.5">
 						<DenteBadge
-							tone={meetsClinicTarget ? "success" : "warning"}
-							icon={meetsClinicTarget ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
+							tone={chairsideRetentionRate === null ? "neutral" : meetsClinicTarget ? "success" : "warning"}
+							icon={
+								chairsideRetentionRate === null ? undefined : meetsClinicTarget ? (
+									<CheckCircle2 className="w-3 h-3" />
+								) : (
+									<AlertCircle className="w-3 h-3" />
+								)
+							}
 						>
-							{meetsClinicTarget ? "Норматив ≥70% соблюдён" : "Ниже норматива (70%)"}
+							{chairsideRetentionRate === null
+								? "Нет визитов"
+								: meetsClinicTarget
+									? "Норматив ≥70% соблюдён"
+									: "Ниже норматива (70%)"}
 						</DenteBadge>
 					</div>
 				</DenteCard>
@@ -510,7 +532,8 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 						/>
 					}
 					renderMobileCard={(staff) => {
-						const isTargetMet = staff.conversionRate >= CLINICAL_TARGET_PERCENT;
+						const hasRate = staff.conversionRate !== null;
+						const isTargetMet = hasRate && staff.conversionRate >= CLINICAL_TARGET_PERCENT;
 						return (
 							<div
 								data-testid={`mobile-staff-card-${staff.stableKey}`}
@@ -527,8 +550,8 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 											</div>
 										)}
 									</div>
-									<DenteBadge tone={isTargetMet ? "success" : "warning"}>
-										{isTargetMet ? "Норма ≥70%" : "Недобор"}
+									<DenteBadge tone={!hasRate ? "neutral" : isTargetMet ? "success" : "warning"}>
+										{!hasRate ? "Нет визитов" : isTargetMet ? "Норма ≥70%" : "Недобор"}
 									</DenteBadge>
 								</div>
 
@@ -549,10 +572,14 @@ export const RebookingConversionPanel: React.FC<RebookingConversionPanelProps> =
 										<div className="text-xs text-[var(--ink-muted)]">Конверсия</div>
 										<div
 											className={`font-mono tabular-nums font-bold text-xs ${
-												isTargetMet ? "text-[var(--success)]" : "text-[var(--warning)]"
+												!hasRate
+													? "text-[var(--ink-muted)]"
+													: isTargetMet
+														? "text-[var(--success)]"
+														: "text-[var(--warning)]"
 											}`}
 										>
-											{staff.conversionRate.toFixed(1)}%
+											{staff.conversionRate !== null ? `${staff.conversionRate.toFixed(1)}%` : "—"}
 										</div>
 									</div>
 								</div>

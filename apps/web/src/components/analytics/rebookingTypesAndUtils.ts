@@ -3,10 +3,10 @@ import { z } from "zod";
 export interface RebookingSummary {
 	readonly totalCompletedVisits: number;
 	readonly totalRebookings: number;
-	readonly rebookingRate: number;
+	readonly rebookingRate: number | null;
 	readonly doctorRebookingsCount: number;
 	readonly adminRebookingsCount: number;
-	readonly chairsideRetentionRate: number;
+	readonly chairsideRetentionRate: number | null;
 }
 
 export interface RebookingStaffStats {
@@ -20,9 +20,9 @@ export interface RebookingStaffStats {
 	readonly doctorRebookingsCount?: number | undefined;
 	readonly adminCount?: number | undefined;
 	readonly adminRebookingsCount?: number | undefined;
-	readonly conversionRate: number;
+	readonly conversionRate: number | null;
 	readonly meetsTarget?: boolean | undefined;
-	readonly retentionKpiStatus?: "target_met" | "needs_improvement" | undefined;
+	readonly retentionKpiStatus?: "target_met" | "needs_improvement" | null | undefined;
 	readonly specialty?: string | undefined;
 }
 
@@ -58,9 +58,9 @@ export const rebookingStaffSchema = z.object({
 	doctorRebookingsCount: z.number().optional(),
 	adminCount: z.number().optional(),
 	adminRebookingsCount: z.number().optional(),
-	conversionRate: z.number(),
+	conversionRate: z.number().nullable(),
 	meetsTarget: z.boolean().optional(),
-	retentionKpiStatus: z.enum(["target_met", "needs_improvement"]).optional(),
+	retentionKpiStatus: z.enum(["target_met", "needs_improvement"]).nullable().optional(),
 	specialty: z.string().optional(),
 });
 
@@ -69,10 +69,10 @@ export const rebookingApiPayloadSchema = z.object({
 		.object({
 			totalCompletedVisits: z.number(),
 			totalRebookings: z.number(),
-			rebookingRate: z.number(),
+			rebookingRate: z.number().nullable(),
 			doctorRebookingsCount: z.number(),
 			adminRebookingsCount: z.number(),
-			chairsideRetentionRate: z.number(),
+			chairsideRetentionRate: z.number().nullable(),
 		})
 		.optional(),
 	byStaff: z.array(rebookingStaffSchema).optional(),
@@ -109,7 +109,8 @@ export function normalizeStaffItem(
 		meetsTarget:
 			typeof raw.meetsTarget === "boolean"
 				? raw.meetsTarget
-				: raw.retentionKpiStatus === "target_met" || raw.conversionRate >= CLINICAL_TARGET_PERCENT,
+				: raw.retentionKpiStatus === "target_met" ||
+					(raw.conversionRate !== null && raw.conversionRate >= CLINICAL_TARGET_PERCENT),
 		chairsideResolved,
 		adminResolved,
 	};

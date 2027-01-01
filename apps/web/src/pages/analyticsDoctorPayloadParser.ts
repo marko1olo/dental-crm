@@ -131,24 +131,23 @@ function toTierAcceptance(value: unknown): TierAcceptanceData | undefined {
 		if (!row) return [];
 		return [
 			{
-				tier: typeof row.tier === "string" ? row.tier : "optimum",
+				tier: typeof row.tier === "string" && row.tier.trim().length > 0 ? row.tier : "unclassified",
 				label: typeof row.label === "string" ? row.label : "",
 				totalPlans: numberOr(row.totalPlans, 0),
 				acceptedPlans: numberOr(row.acceptedPlans, 0),
-				acceptanceRatePercent: numberOr(row.acceptanceRatePercent, 0),
+				acceptanceRatePercent: nullableNumber(row.acceptanceRatePercent),
 				totalRub: numberOr(row.totalRub, 0),
 			},
 		];
 	});
 	return {
 		totalConsultations: numberOr(record.totalConsultations, 0),
-		consultationToPlanConversionPercent: numberOr(
+		consultationToPlanConversionPercent: nullableNumber(
 			record.consultationToPlanConversionPercent,
-			0,
 		),
 		totalPlansCount: numberOr(record.totalPlansCount, 0),
 		acceptedPlansCount: numberOr(record.acceptedPlansCount, 0),
-		overallAcceptancePercent: numberOr(record.overallAcceptancePercent, 0),
+		overallAcceptancePercent: nullableNumber(record.overallAcceptancePercent),
 		tiers,
 	};
 }

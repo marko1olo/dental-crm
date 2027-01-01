@@ -761,12 +761,21 @@ describe("Batch535 Audit37-RO: Honest Analytics, Marketing RBAC/Empty Day-1, Doc
 			assert.equal(resPromo.statusCode, 403, `${label} must get 403 on POST /promos`);
 		}
 
-		// Reset clears real clinic back to [] without Instagram
-		const resetRes = await app.inject({
+		// Reset requires explicit confirmReset: true (409 otherwise), then clears real clinic back to [] without Instagram
+		const resetUnconfirmed = await app.inject({
 			method: "POST",
 			url: "/api/marketing/romi-channels/reset",
 			headers: { ...authHeaders(tokens.mktClinic, tokens.mktOwner), "idempotency-key": randomUUID() },
 			payload: {},
+		});
+		assert.equal(resetUnconfirmed.statusCode, 409, resetUnconfirmed.body);
+		assert.equal(resetUnconfirmed.json().error, "ResetConfirmationRequired");
+
+		const resetRes = await app.inject({
+			method: "POST",
+			url: "/api/marketing/romi-channels/reset",
+			headers: { ...authHeaders(tokens.mktClinic, tokens.mktOwner), "idempotency-key": randomUUID() },
+			payload: { confirmReset: true },
 		});
 		assert.equal(resetRes.statusCode, 200, resetRes.body);
 		assert.deepEqual(resetRes.json().channels, []);

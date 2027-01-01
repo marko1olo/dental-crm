@@ -6,6 +6,7 @@ import React from "react";
 import { Plus, RotateCcw, Sparkles } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteEmptyState } from "../ui/DenteEmptyState";
+import { DenteInlineConfirm } from "../ui/DenteInlineConfirm";
 
 export interface MarketingRomiEmptyStateProps {
 	readonly onAddChannel: () => void;
@@ -37,15 +38,18 @@ export function MarketingRomiEmptyState({
 				>
 					Загрузить из CRM
 				</DenteButton>
-				<DenteButton
+				<DenteInlineConfirm
+					triggerLabel="Загрузить типовой шаблон"
+					confirmLabel="Загрузить шаблон"
+					cancelLabel="Отмена"
+					question="Заменить список каналов типовым шаблоном?"
+					mode="popover"
 					variant="secondary"
 					size="md"
-					onClick={onResetDefaults}
-					title="Загрузить стандартный справочник каналов с нулевым балансом"
-					leftIcon={<RotateCcw className="w-4 h-4" />}
-				>
-					Загрузить типовой шаблон
-				</DenteButton>
+					icon={<RotateCcw className="w-4 h-4" />}
+					testId="romi-empty-reset-btn"
+					onConfirm={onResetDefaults}
+				/>
 			</div>
 		</DenteEmptyState>
 	);

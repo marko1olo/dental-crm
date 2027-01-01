@@ -51,9 +51,45 @@ const rebookingQuerySchema = z
 		doctorId: z.string().trim().min(1).max(64).optional(),
 		doctor_id: z.string().trim().min(1).max(64).optional(),
 		specialty: z.string().trim().max(120).optional(),
+		// Kept solely for backward compatibility with older clients; server NEVER honors client override.
 		isSoloDoctor: z.union([z.boolean(), z.enum(["true", "false", "1", "0"])]).optional(),
 	})
 	.strict();
+
+function isValidCalendarDateKey(value: string): boolean {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+	if (!match) return false;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	if (month < 1 || month > 12 || day < 1) return false;
+	const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+	return day <= maxDay;
+}
+
+function parseStrictDateBoundary(
+	raw: string,
+	edge: "from" | "to",
+	timeZone: string,
+): Date | null {
+	const trimmed = raw.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		if (!isValidCalendarDateKey(trimmed)) {
+			return null;
+		}
+		const resolved = resolvePeriodBoundary(trimmed, edge, timeZone);
+		return resolved && !Number.isNaN(resolved.getTime()) ? resolved : null;
+	}
+	if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed) && !isValidCalendarDateKey(trimmed.slice(0, 10))) {
+		return null;
+	}
+	const resolved = resolvePeriodBoundary(trimmed, edge, timeZone);
+	if (resolved && !Number.isNaN(resolved.getTime())) {
+		return resolved;
+	}
+	const fallback = new Date(trimmed);
+	return Number.isNaN(fallback.getTime()) ? null : fallback;
+}
 
 const REBOOKING_MAX_RULES = 5000;
 const REBOOKING_PATIENT_BATCH_SIZE = 500;
@@ -164,20 +200,10 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					doctorId: qDoctorId,
 					doctor_id: qDoctorIdSnake,
 					specialty: qSpecialty,
-					isSoloDoctor: qIsSoloDoctor,
 				} = queryParse.data;
 
 				const targetDoctorId = qDoctorId || qDoctorIdSnake || undefined;
 				const targetSpecialty = qSpecialty?.trim() || undefined;
-
-				// Определение соло-режима (Мандат 8n: Solo Doctor vs one_chair):
-				// 1) Явный флаг из query (?isSoloDoctor=true)
-				// 2) solo_doctor -> true; small_clinic/network_clinic -> false
-				// 3) one_chair -> реальный штат (ровно 1 активный врач и 0 админов/регистраторов/кураторов)
-				let isSoloDoctor =
-					qIsSoloDoctor === true ||
-					qIsSoloDoctor === "true" ||
-					qIsSoloDoctor === "1";
 
 				let startDate: Date | undefined;
 				let endDate: Date | undefined;
@@ -188,14 +214,34 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 
 				const rawStart = qStartDate || qPeriodStart;
 				if (rawStart) {
-					startDate =
-						resolvePeriodBoundary(rawStart, "from", timeZone) ??
-						new Date(rawStart);
+					const parsedStart = parseStrictDateBoundary(rawStart, "from", timeZone);
+					if (!parsedStart) {
+						return reply.code(400).send({
+							success: false,
+							error: "ValidationError",
+							message: "Некорректная дата начала периода.",
+						});
+					}
+					startDate = parsedStart;
 				}
 				const rawEnd = qEndDate || qPeriodEnd;
 				if (rawEnd) {
-					endDate =
-						resolvePeriodBoundary(rawEnd, "to", timeZone) ?? new Date(rawEnd);
+					const parsedEnd = parseStrictDateBoundary(rawEnd, "to", timeZone);
+					if (!parsedEnd) {
+						return reply.code(400).send({
+							success: false,
+							error: "ValidationError",
+							message: "Некорректная дата окончания периода.",
+						});
+					}
+					endDate = parsedEnd;
+				}
+				if (startDate && endDate && startDate.getTime() > endDate.getTime()) {
+					return reply.code(400).send({
+						success: false,
+						error: "ValidationError",
+						message: "Дата начала периода не может быть позже даты окончания.",
+					});
 				}
 
 				if (!startDate) {
@@ -237,11 +283,12 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 				startDate = boundedPeriod.startDate;
 				endDate = boundedPeriod.endDate;
 
-				isSoloDoctor = isSoloDoctor
-					? true
-					: await resolveRebookingSoloDoctorMode(tx, orgId);
+				// Режим клиники всегда определяется из БД (запрещено переопределять через query ?isSoloDoctor=true).
+				const isSoloDoctor = await resolveRebookingSoloDoctorMode(tx, orgId);
+				const startDateKey = formatDateKeyInTimeZone(startDate, resolvedTimeZone);
+				const endDateKey = formatDateKeyInTimeZone(endDate, resolvedTimeZone);
 
-				// 1. Загружаем уже зафиксированные правила из таблицы rebooking_conversion_rules (минимальная проекция).
+				// 1. Загружаем уже зафиксированные правила из таблицы rebooking_conversion_rules (фильтр по appointmentDate).
 				const storedRules = await tx
 					.select({
 						id: rebookingConversionRules.id,
@@ -256,8 +303,8 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					.where(
 						and(
 							eq(rebookingConversionRules.organizationId, orgId),
-							gte(rebookingConversionRules.createdAt, startDate),
-							lte(rebookingConversionRules.createdAt, endDate),
+							gte(rebookingConversionRules.appointmentDate, startDateKey),
+							lte(rebookingConversionRules.appointmentDate, endDateKey),
 						),
 					)
 					.orderBy(desc(rebookingConversionRules.createdAt))
@@ -537,7 +584,9 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 							appointmentDate: formatDateKeyInTimeZone(candidateAppt.startsAt, resolvedTimeZone),
 							createdAt: apptCreatedAt,
 							attributionReason,
-							doctorId: candidateAppt.attributedUserId ?? visit.doctorUserId ?? candidateAppt.doctorUserId ?? null,
+							// Выравниваем атрибуцию визита и повторной записи по врачу завершённого визита,
+							// чтобы избежать призрачных строк врача с completedVisitsCount === 0.
+							doctorId: visit.doctorUserId ?? candidateAppt.attributedUserId ?? candidateAppt.doctorUserId ?? null,
 							doctorName,
 							specialty: formatDoctorSpecialty(visit.doctorSpecialties ?? candidateAppt.doctorSpecialties),
 						};
@@ -641,17 +690,17 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 			const doctorConversionRate =
 				totalCompletedVisits > 0
 					? Math.round((doctorRebookingsCount / totalCompletedVisits) * 1000) / 10
-					: 0;
+					: null;
 
 			const adminConversionRate =
 				totalCompletedVisits > 0
 					? Math.round((adminRebookingsCount / totalCompletedVisits) * 1000) / 10
-					: 0;
+					: null;
 
 			const overallConversionRate =
 				totalCompletedVisits > 0
 					? Math.round((totalRebookings / totalCompletedVisits) * 1000) / 10
-					: 0;
+					: null;
 
 			// Формируем список по сотрудникам
 			const byStaff: Array<{
@@ -663,9 +712,9 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 				doctorRebookingsCount: number;
 				adminRebookingsCount: number;
 				rebookingCount: number;
-				conversionRate: number;
-				chairsideRetentionRate: number;
-				retentionKpiStatus: "target_met" | "needs_improvement";
+				conversionRate: number | null;
+				chairsideRetentionRate: number | null;
+				retentionKpiStatus: "target_met" | "needs_improvement" | null;
 				targetKpiPercent: number;
 			}> = Array.from(doctorsMap.values())
 				.filter((d) => !targetSpecialty || d.specialty.toLowerCase().includes(targetSpecialty.toLowerCase()))
@@ -673,7 +722,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					const convRate =
 						d.completedVisitsCount > 0
 							? Math.round((d.doctorRebookingsCount / d.completedVisitsCount) * 1000) / 10
-							: 0;
+							: null;
 					return {
 						staffId: d.staffId,
 						staffName: d.staffName,
@@ -685,29 +734,36 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						rebookingCount: d.doctorRebookingsCount + d.adminRebookingsCount,
 						conversionRate: convRate,
 						chairsideRetentionRate: convRate,
-						retentionKpiStatus: convRate >= 70 ? ("target_met" as const) : ("needs_improvement" as const),
+						retentionKpiStatus:
+							convRate === null
+								? null
+								: convRate >= 70
+									? ("target_met" as const)
+									: ("needs_improvement" as const),
 						targetKpiPercent: 70,
 					};
 				});
 
 			// Добавляем администраторов отдельной строкой (только когда строка несёт реальную информацию,
-			// и без фантомного "target_met" при 0 записей / 0 завершённых визитов).
+			// без жёсткого RU-лейбла и без фантомного "target_met" при 0 завершённых визитов).
 			if (adminRebookingsCount > 0 || !isSoloDoctor) {
 				byStaff.push({
 					staffId: null,
-					staffName: "Администратор и ресепшен",
+					staffName: "",
 					role: "administrator" as const,
-					specialty: "Регистратура / Колл-центр",
+					specialty: "",
 					completedVisitsCount: 0,
 					doctorRebookingsCount: 0,
 					adminRebookingsCount: adminRebookingsCount,
 					rebookingCount: adminRebookingsCount,
 					conversionRate: adminConversionRate,
-					chairsideRetentionRate: 0,
+					chairsideRetentionRate: null,
 					retentionKpiStatus:
-						totalCompletedVisits > 0 && adminConversionRate >= 70
-							? ("target_met" as const)
-							: ("needs_improvement" as const),
+						adminConversionRate === null
+							? null
+							: adminConversionRate >= 70
+								? ("target_met" as const)
+								: ("needs_improvement" as const),
 					targetKpiPercent: 70,
 				});
 			}
@@ -811,34 +867,68 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 			const body = parseRes.data;
 
 				const patientName = body.patientName?.trim() || "";
+				if (!patientName) {
+					throw new RebookingRouteHttpError(400, {
+						success: false,
+						error: "ValidationError",
+						message: "Укажите имя пациента для фиксации повторной записи.",
+					});
+				}
 				const rebookedBy = body.rebookedBy?.trim() || "";
-				const clinicTz = body.appointmentDate?.trim()
+				const rawAppointmentDate = body.appointmentDate?.trim();
+				if (rawAppointmentDate && !isValidCalendarDateKey(rawAppointmentDate)) {
+					throw new RebookingRouteHttpError(400, {
+						success: false,
+						error: "ValidationError",
+						message: "Некорректный формат даты appointmentDate (ожидается YYYY-MM-DD).",
+					});
+				}
+				const clinicTz = rawAppointmentDate
 					? null
 					: resolveValidIanaTimeZone(await clinicTimeZone(orgId, tx));
 				const appointmentDate =
-					body.appointmentDate?.trim() ||
+					rawAppointmentDate ||
 					todayDateKeyInTimeZone(clinicTz ?? DEFAULT_CLINIC_TIME_ZONE);
 
-				let isSoloDoctor = body.isSoloDoctor;
-				if (isSoloDoctor === undefined) {
-					isSoloDoctor = await resolveRebookingSoloDoctorMode(tx, orgId);
-				}
+				// Режим клиники всегда определяется из БД (запрещено переопределять через body.isSoloDoctor).
+				const isSoloDoctor = await resolveRebookingSoloDoctorMode(tx, orgId);
 
 				let timeDeltaMinutes = body.timeDeltaMinutes;
 				let creditedRole = body.creditedRole;
 
-				if (typeof timeDeltaMinutes !== "number") {
-					if (body.createdAt && body.completedAt) {
-						const deltaCalc = calculateRebookingDeltaMinutes(
-							body.createdAt,
-							body.completedAt,
-							isSoloDoctor,
-						);
-						timeDeltaMinutes = deltaCalc.deltaMinutes;
-						if (!creditedRole) creditedRole = deltaCalc.creditedRole;
-					} else {
-						timeDeltaMinutes = 0;
+				if (timeDeltaMinutes !== undefined) {
+					if (!Number.isFinite(timeDeltaMinutes) || timeDeltaMinutes < 0) {
+						throw new RebookingRouteHttpError(400, {
+							success: false,
+							error: "ValidationError",
+							message: "Поле timeDeltaMinutes должно быть неотрицательным конечным числом.",
+						});
 					}
+					timeDeltaMinutes = Math.floor(timeDeltaMinutes);
+				} else {
+					if (!body.createdAt || !body.completedAt) {
+						throw new RebookingRouteHttpError(400, {
+							success: false,
+							error: "ValidationError",
+							message: "Укажите timeDeltaMinutes или пару дат createdAt и completedAt.",
+						});
+					}
+					const createdDate = new Date(body.createdAt);
+					const completedDate = new Date(body.completedAt);
+					if (Number.isNaN(createdDate.getTime()) || Number.isNaN(completedDate.getTime())) {
+						throw new RebookingRouteHttpError(400, {
+							success: false,
+							error: "ValidationError",
+							message: "Некорректный формат дат createdAt или completedAt.",
+						});
+					}
+					const deltaCalc = calculateRebookingDeltaMinutes(
+						createdDate,
+						completedDate,
+						isSoloDoctor,
+					);
+					timeDeltaMinutes = deltaCalc.deltaMinutes;
+					if (!creditedRole) creditedRole = deltaCalc.creditedRole;
 				}
 
 				if (!creditedRole) {

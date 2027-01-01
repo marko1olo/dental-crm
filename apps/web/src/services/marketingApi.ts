@@ -677,7 +677,7 @@ export async function saveMarketingRomiChannelsPersistedApi(
 }
 
 export async function resetMarketingRomiChannelsPersistedApi(
-	options?: MarketingRequestOptions,
+	options?: MarketingRequestOptions & { readonly confirmReset?: boolean },
 ): Promise<AdvertisingChannelInput[]> {
 	const res = await fetch(apiPath("/api/marketing/romi-channels/reset"), {
 		method: "POST",
@@ -687,7 +687,7 @@ export async function resetMarketingRomiChannelsPersistedApi(
 			...stripForbiddenAdminSecret(options?.extraHeaders),
 			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
 		}),
-		body: JSON.stringify({}),
+		body: JSON.stringify({ confirmReset: options?.confirmReset ?? true }),
 		...(options?.signal ? { signal: options.signal } : {}),
 	});
 	if (!res.ok) {

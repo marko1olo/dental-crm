@@ -205,12 +205,26 @@ export async function registerCuratorRoutes(app: FastifyInstance) {
 			}
 			const body = parseResult.data;
 
-			const result = await persistCuratorStageInDb(orgId, body, tx);
+			const actorUserId = getRequestIdentity(request).userId ?? null;
+			const result = await persistCuratorStageInDb(orgId, body, tx, actorUserId);
 			if (!result.success) {
+				if (result.error === "CuratorInactive") {
+					throw new CuratorRouteHttpError(409, {
+						success: false,
+						error: "CuratorInactive",
+						message: "Нельзя назначить неактивного сотрудника куратором.",
+					});
+				}
+				const message =
+					result.error === "CuratorNotFound"
+						? "Указанный куратор не найден в организации"
+						: result.error === "TreatmentPlanNotFound"
+							? "План лечения не найден у пациента"
+							: "Пациент не найден в организации";
 				throw new CuratorRouteHttpError(404, {
 					success: false,
 					error: result.error || "NotFound",
-					message: "Пациент не найден в организации",
+					message,
 				});
 			}
 			return { success: true, message: "Этап воронки куратора обновлен" };

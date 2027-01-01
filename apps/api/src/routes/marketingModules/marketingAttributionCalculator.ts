@@ -2,7 +2,9 @@
  * marketingAttributionCalculator.ts — Расчет сквозной атрибуции пациентов, ROMI и CAC по каналам.
  */
 
-import { formatInitialsOnly, formatShortEntityCode, maskRussianPhone, rublesToKopecks } from "@dental/shared";
+import { formatInitialsOnly, formatShortEntityCode, rublesToKopecks } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
+import { parseStrictBigIntKopecks } from "../analytics/executiveDoctorsQuery.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import type {
 	ChannelStats,
@@ -19,6 +21,19 @@ import {
 	ONLINE_CHANNEL_DEFS,
 	sumMarketingNetPaymentKopecksBigInt,
 } from "./marketingAnalyticsUtils.js";
+
+function maskPhoneLocaleNeutral(phone?: string | null): string {
+	if (!phone) return "—";
+	const trimmed = phone.trim();
+	const digits = trimmed.replace(/\D/g, "");
+	if (digits.length < 4) return "—";
+	const hasPlus = trimmed.startsWith("+");
+	const tail = digits.slice(-4);
+	const headLen = digits.length >= 11 ? digits.length - 10 : Math.min(2, digits.length - 4);
+	const head = headLen > 0 ? digits.slice(0, headLen) : "";
+	const prefix = head ? `${hasPlus ? "+" : ""}${head} ` : "";
+	return `${prefix}***-${tail.slice(0, 2)}-${tail.slice(2)}`;
+}
 
 export interface RawLeadData {
 	id: string;
@@ -147,37 +162,31 @@ export function calculateMarketingAttributionReport(params: {
 	const patientRevenueKop = new Map<string, number>();
 	for (const [patientId, rows] of paymentsByPatient.entries()) {
 		const netBig = sumMarketingNetPaymentKopecksBigInt(rows);
-		patientRevenueKop.set(patientId, Number(netBig));
+		patientRevenueKop.set(
+			patientId,
+			requireSafeKopecksNumber(netBig, `marketing.attribution.patient.${patientId}`),
+		);
 	}
 
-	// Channel spend map
-	const channelSpendMap: Record<string, number> = {
-		word_of_mouth: 0,
-		referral: 0,
-		partner: 0,
-		maps: 0,
-		website: 0,
-		website_widget: 0,
-		yandex_maps: 0,
-		gis2: 0,
-		gis_2: 0,
-		prodoctorov: 0,
-		tg_bot: 0,
-		wa_bot: 0,
-		telephony: 0,
-	};
+	// Channel spend map (preserves signed BigInt expense refunds/adjustments)
+	const channelSpendBigMap = new Map<string, bigint>();
 	for (const row of allMarketingExpenses) {
 		const meta = isPlainRecord(row.metadata) ? row.metadata : null;
-		const spendKop =
-			row.amountKopecks != null && Number(row.amountKopecks) > 0
-				? Number(row.amountKopecks)
-				: row.amountRub != null
-					? rublesToKopecks(Number(row.amountRub))
-					: 0;
+		let spendKopBig = 0n;
+		if (row.amountKopecks !== null && row.amountKopecks !== undefined) {
+			spendKopBig = parseStrictBigIntKopecks(row.amountKopecks, "marketing.expense.amountKopecks");
+		} else if (row.amountRub !== null && row.amountRub !== undefined) {
+			const parsedRub = Number(row.amountRub);
+			if (Number.isFinite(parsedRub)) {
+				spendKopBig = BigInt(rublesToKopecks(parsedRub));
+			}
+		}
 		const chKey = typeof meta?.channelKey === "string" ? meta.channelKey : undefined;
 		const targetKey = normalizeChannelKey(chKey);
-		channelSpendMap[targetKey] = (channelSpendMap[targetKey] ?? 0) + spendKop;
+		channelSpendBigMap.set(targetKey, (channelSpendBigMap.get(targetKey) ?? 0n) + spendKopBig);
 	}
+	const readChannelSpendKop = (key: string): number =>
+		requireSafeKopecksNumber(channelSpendBigMap.get(key) ?? 0n, `marketing.spend.${key}`);
 
 	// Online channels analysis
 	const selfBookingChannels: ChannelStats[] = ONLINE_CHANNEL_DEFS.map((def) => {
@@ -201,24 +210,34 @@ export function calculateMarketingAttributionReport(params: {
 			channelLeads.filter((l) => l.status === "consult_booked").length,
 		);
 
-		let revenueKopecks = 0;
+		let revenueKopecksBig = 0n;
 		let paidPatientsCount = 0;
 		for (const pid of channelPatientIds) {
-			const rev = patientRevenueKop.get(pid) || 0;
+			const rev = patientRevenueKop.get(pid) ?? 0;
+			if (rev !== 0) {
+				revenueKopecksBig += BigInt(rev);
+			}
 			if (rev > 0) {
 				paidPatientsCount += 1;
-				revenueKopecks += rev;
 			}
 		}
+		const revenueKopecks = requireSafeKopecksNumber(
+			revenueKopecksBig,
+			`marketing.channel.${def.key}.revenueKopecks`,
+		);
 
-		// Отдельных событий просмотров виджета и кликов выбора слота нет — не выдумываем счётчики из лидов
-		const viewsCount = 0;
-		const slotSelectedCount = 0;
-		const spentKopecks = channelSpendMap[def.key] || 0;
-		const rawRomi = spentKopecks > 0 ? ((revenueKopecks - spentKopecks) / spentKopecks) * 100 : 0;
-		const romiPercent = Number.isFinite(rawRomi) && !Number.isNaN(rawRomi) ? Math.round(rawRomi) : 0;
-		const rawCac = paidPatientsCount > 0 ? Math.round(spentKopecks / paidPatientsCount) : 0;
-		const cacKopecks = Number.isFinite(rawCac) && !Number.isNaN(rawCac) ? rawCac : 0;
+		// Отдельных событий просмотров виджета и кликов выбора слота нет — возвращаем null, не 0.
+		const viewsCount: number | null = null;
+		const slotSelectedCount: number | null = null;
+		const spentKopecks = readChannelSpendKop(def.key);
+		const romiPercent =
+			spentKopecks > 0
+				? Math.round(((revenueKopecks - spentKopecks) / spentKopecks) * 100)
+				: null;
+		const cacKopecks =
+			paidPatientsCount > 0 && spentKopecks >= 0
+				? Math.round(spentKopecks / paidPatientsCount)
+				: null;
 
 		return {
 			key: def.key,
@@ -257,15 +276,17 @@ export function calculateMarketingAttributionReport(params: {
 	const telephonyNoShow = telephonyAppts.filter((a) => a.status === "no_show").length;
 	const bookedAppointmentsCount = Math.max(telephonyAppts.length, telephonyLeads.length);
 
-	let telephonyRevenueKopecks = 0;
+	let telephonyRevenueBig = 0n;
 	let telephonyPaidPatients = 0;
 	for (const pid of nonOnlinePatientIds) {
-		const rev = patientRevenueKop.get(pid) || 0;
-		if (rev > 0) {
-			telephonyPaidPatients += 1;
-			telephonyRevenueKopecks += rev;
-		}
+		const rev = patientRevenueKop.get(pid) ?? 0;
+		if (rev !== 0) telephonyRevenueBig += BigInt(rev);
+		if (rev > 0) telephonyPaidPatients += 1;
 	}
+	const telephonyRevenueKopecks = requireSafeKopecksNumber(
+		telephonyRevenueBig,
+		"marketing.telephony.revenueKopecks",
+	);
 
 	const realCalls = allCallEvents.filter((c) => c.channel === "phone");
 	const realIncomingCalls = realCalls.filter((c) => c.direction === "inbound" || !c.direction);
@@ -280,8 +301,8 @@ export function calculateMarketingAttributionReport(params: {
 	const incomingCallsCount = realIncomingCalls.length;
 	const answeredCallsCount = realAnsweredCalls.length;
 	const avgCallDurationSeconds =
-		realAnsweredCalls.length > 0 ? Math.round(realTotalDuration / realAnsweredCalls.length) : 0;
-	const telephonySpentKopecks = channelSpendMap.telephony || 0;
+		realAnsweredCalls.length > 0 ? Math.round(realTotalDuration / realAnsweredCalls.length) : null;
+	const telephonySpentKopecks = readChannelSpendKop("telephony");
 
 	const telephonyAdminFunnel: TelephonyAdminFunnel = {
 		incomingCallsCount,
@@ -296,11 +317,11 @@ export function calculateMarketingAttributionReport(params: {
 		attendanceRatePercent:
 			bookedAppointmentsCount > 0
 				? Number(((telephonyAttended / bookedAppointmentsCount) * 100).toFixed(1))
-				: 0,
+				: null,
 		conversionCallToBookingPercent:
 			incomingCallsCount > 0
 				? Number(((bookedAppointmentsCount / incomingCallsCount) * 100).toFixed(1))
-				: 0,
+				: null,
 	};
 
 	const totalOnlineBookings = selfBookingChannels.reduce((acc, c) => acc + c.bookingsCount, 0);
@@ -310,15 +331,18 @@ export function calculateMarketingAttributionReport(params: {
 
 	const grandTotalBookings = totalOnlineBookings + telephonyAdminFunnel.bookedAppointmentsCount;
 	const onlineSharePercent =
-		grandTotalBookings > 0 ? Math.round((totalOnlineBookings / grandTotalBookings) * 100) : 0;
+		grandTotalBookings > 0 ? Math.round((totalOnlineBookings / grandTotalBookings) * 100) : null;
+	const adminSharePercent = onlineSharePercent !== null ? 100 - onlineSharePercent : null;
 
 	// Build real patient attributions list respecting 152-ФЗ and ст. 13 323-ФЗ
 	const attributions: PatientAttributionItem[] = [];
+	const ATTRIBUTION_PAGE_LIMIT = 50;
 	for (const p of allPatients) {
+		if (attributions.length >= ATTRIBUTION_PAGE_LIMIT) break;
 		const chKey = patientToChannel.get(p.id) || "telephony";
 		const chName = CHANNEL_NAMES_RU_MAP[chKey] || "Телефония / Звонок";
 		const categoryRu = chKey === "telephony" ? "Коллтрекинг" : "Самозапись";
-		const rev = patientRevenueKop.get(p.id) || 0;
+		const rev = patientRevenueKop.get(p.id) ?? 0;
 		const pAppts = allAppts.filter((a) => a.patientId === p.id);
 		const hasAttended = pAppts.some(
 			(a) => a.status === "completed" || a.status === "arrived" || a.status === "in_treatment",
@@ -338,7 +362,7 @@ export function calculateMarketingAttributionReport(params: {
 			id: `attr-${p.id}`,
 			patientId: p.id,
 			patientFullName: formatInitialsOnly(p.fullName) || `Пациент #${formatShortEntityCode(p.id, 6)}`,
-			phone: maskRussianPhone(p.phone),
+			phone: maskPhoneLocaleNeutral(p.phone),
 			createdAtIso: p.createdAt ? new Date(p.createdAt).toISOString() : new Date().toISOString(),
 			channelKey: chKey,
 			channelNameRu: chName,
@@ -353,11 +377,9 @@ export function calculateMarketingAttributionReport(params: {
 			externalIds: {},
 			currentStage,
 			totalPaidKopecks: rev,
-			treatmentPlanTitle: rev > 0 ? "Комплексный план лечения" : "Амбулаторный прием",
+			treatmentPlanTitle: null,
 			notes: "Сквозная атрибуция (ПДн защищены по 152-ФЗ / 323-ФЗ)",
 		});
-
-		if (attributions.length >= 50) break;
 	}
 
 	const summary: MarketingAttributionSummary = {
@@ -366,8 +388,10 @@ export function calculateMarketingAttributionReport(params: {
 		totalOnlineRevenueKopecks: totalOnlineRevenue,
 		totalOnlineSpentKopecks: totalOnlineSpent,
 		onlineSharePercent,
-		adminSharePercent: 100 - onlineSharePercent,
-		savedAdminHours: Math.round((totalOnlineBookings * 4) / 6) / 10,
+		adminSharePercent,
+		savedAdminHours: null,
+		totalCount: allPatients.length,
+		truncated: allPatients.length > ATTRIBUTION_PAGE_LIMIT,
 	};
 
 	return {

@@ -365,11 +365,11 @@ export function useMarketingRomiChannels(options?: UseMarketingRomiChannelsOptio
 		if (isDemoShowcaseMode()) {
 			persistChannels([...DEFAULT_DENTE_CHANNELS]);
 		} else {
-			resetMarketingRomiChannelsPersistedApi()
+			resetMarketingRomiChannelsPersistedApi({ confirmReset: true })
 				.then((resetChannels) => {
 					setChannels(resetChannels);
 					setLoadError(null);
-					showToast("Рекламные каналы сброшены к базовым", "info");
+					showToast("Рекламные каналы сброшены", "info");
 				})
 				.catch((err) => {
 					logger.error("[useMarketingRomiChannels] Reset defaults error:", err);

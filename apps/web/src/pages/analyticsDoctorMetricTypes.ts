@@ -210,16 +210,16 @@ export interface TierAcceptanceItem {
 	readonly label: string;
 	readonly totalPlans: number;
 	readonly acceptedPlans: number;
-	readonly acceptanceRatePercent: number;
+	readonly acceptanceRatePercent: number | null;
 	readonly totalRub: number;
 }
 
 export interface TierAcceptanceData {
 	readonly totalConsultations: number;
-	readonly consultationToPlanConversionPercent: number;
+	readonly consultationToPlanConversionPercent: number | null;
 	readonly totalPlansCount: number;
 	readonly acceptedPlansCount: number;
-	readonly overallAcceptancePercent: number;
+	readonly overallAcceptancePercent: number | null;
 	readonly tiers: readonly TierAcceptanceItem[];
 }
 

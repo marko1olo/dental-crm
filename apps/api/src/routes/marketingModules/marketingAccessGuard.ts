@@ -17,7 +17,6 @@ export const MARKETING_ALLOWED_ROLES = new Set([
 	"head_doctor",
 	"marketer",
 	"analyst",
-	"curator",
 ]);
 
 export const MARKETING_WRITE_ALLOWED_ROLES = new Set([
@@ -33,8 +32,26 @@ export const MARKETING_WRITE_ALLOWED_ROLES = new Set([
 const MARKETING_WRITE_DENIED_ROLES = new Set([
 	"admin",
 	"administrator",
+	"senior_admin",
 	"registrar",
 	"curator",
+	"system_admin",
+]);
+
+const MARKETING_READ_DENIED_ROLES = new Set([
+	"admin",
+	"administrator",
+	"senior_admin",
+	"registrar",
+	"curator",
+	"assistant",
+	"senior_nurse",
+	"nurse",
+	"dental_technician",
+	"lab_technician",
+	"call_center_operator",
+	"call_center",
+	"network_callcenter",
 	"system_admin",
 ]);
 
@@ -52,8 +69,8 @@ export async function checkMarketingWritePrincipalAccess(
 		}
 		return false;
 	}
-	const role = principal.role.toLowerCase();
-	if (MARKETING_WRITE_ALLOWED_ROLES.has(role)) {
+	const role = principal.role.toLowerCase().trim();
+	if (role === "owner") {
 		return true;
 	}
 	if (MARKETING_WRITE_DENIED_ROLES.has(role)) {
@@ -66,21 +83,34 @@ export async function checkMarketingWritePrincipalAccess(
 		return false;
 	}
 
-	const { clinicMode } = await withTenantReadCtx(
+	const { overrides, clinicMode } = await withTenantReadCtx(
 		principal.organizationId,
 		async (tx) => {
-			if (role !== "doctor") {
-				return { clinicMode: null as string | null };
+			const loadedOverrides = await fetchRoleMatrixOverrides(
+				principal.organizationId,
+				tx,
+			);
+			let mode: string | null = null;
+			if (role === "doctor") {
+				const [orgRow] = await tx
+					.select({ clinicMode: organizations.clinicMode })
+					.from(organizations)
+					.where(eq(organizations.id, principal.organizationId))
+					.limit(1);
+				mode = orgRow?.clinicMode ?? null;
 			}
-			const [orgRow] = await tx
-				.select({ clinicMode: organizations.clinicMode })
-				.from(organizations)
-				.where(eq(organizations.id, principal.organizationId))
-				.limit(1);
-			return { clinicMode: orgRow?.clinicMode ?? null };
+			return { overrides: loadedOverrides, clinicMode: mode };
 		},
 	);
 
+	// Require BOTH communications.write and analytics.read so revoking either permission denies writes (403).
+	if (
+		MARKETING_WRITE_ALLOWED_ROLES.has(role) &&
+		roleHasPermissionWithOverrides(role, "communications.write", overrides) &&
+		roleHasPermissionWithOverrides(role, "analytics.read", overrides)
+	) {
+		return true;
+	}
 	if (role === "doctor" && clinicMode === "solo_doctor") {
 		return true;
 	}
@@ -111,9 +141,16 @@ export async function checkMarketingPrincipalAccess(
 		return false;
 	}
 
-	const role = principal.role.toLowerCase();
-	if (MARKETING_ALLOWED_ROLES.has(role)) {
+	const role = principal.role.toLowerCase().trim();
+	if (role === "owner") {
 		return true;
+	}
+	if (MARKETING_READ_DENIED_ROLES.has(role)) {
+		reply.code(403).send({
+			error: "PermissionDenied",
+			message: "Недостаточно прав для просмотра маркетинговой аналитики и бюджетов.",
+		});
+		return false;
 	}
 
 	const orgId = principal.organizationId;
@@ -131,7 +168,10 @@ export async function checkMarketingPrincipalAccess(
 		return { overrides: loadedOverrides, clinicMode: mode };
 	});
 
-	if (roleHasPermissionWithOverrides(role, "analytics.read", overrides)) {
+	if (
+		MARKETING_ALLOWED_ROLES.has(role) &&
+		roleHasPermissionWithOverrides(role, "analytics.read", overrides)
+	) {
 		return true;
 	}
 	if (role === "doctor" && clinicMode === "solo_doctor") {

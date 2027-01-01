@@ -5,8 +5,9 @@
 
 import { escapeCsvCell } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import {
 	isIncomePaymentRowSql,
 	isNotVoidedOrCancelledInvoicePaymentSql,
@@ -27,6 +28,8 @@ import {
 	withTenantWriteCtx,
 	type TenantDb,
 } from "../../db/rls.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import { resolveExecutiveDateRange } from "../analytics/executiveKpiDateUtils.js";
 import { requireOrganizationId } from "../../security/identity.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import { requireMarketingReadAccess } from "./marketingAccessGuard.js";
@@ -49,13 +52,13 @@ import {
 export type DatabaseTransaction = TenantDb;
 
 export function formatMarketingReportsCsv(
-	channelCounts: Readonly<Record<string, { readonly leads: number }>>,
+	channelCounts: Readonly<Record<string, { readonly leads: number; readonly revenueKopecks?: number }>>,
 ): string {
-	const headers = "channel,leadsCount,category\n";
+	const headers = "channel,leadsCount,revenueKopecks,category\n";
 	const rows = Object.entries(channelCounts)
 		.map(
 			([channel, stats]) =>
-				`${escapeCsvCell(channel, { delimiter: "," })},${escapeCsvCell(stats.leads, { delimiter: "," })},marketing_funnel`,
+				`${escapeCsvCell(channel, { delimiter: "," })},${escapeCsvCell(stats.leads, { delimiter: "," })},${escapeCsvCell(stats.revenueKopecks ?? 0, { delimiter: "," })},marketing_funnel`,
 		)
 		.join("\n");
 	return `\uFEFF${headers}${rows}`;
@@ -214,8 +217,28 @@ export async function handleGetMarketingReports(
 	}
 
 	try {
-		const { allLeads, attributedPatients, allPayments } = await withTenantReadCtx(orgId, async (tx) => {
-			const leadsRows = await tx
+		const { from, to, period } = parsedQuery.data;
+		const { allLeads, attributedPatients, allPayments, truncated } = await withTenantReadCtx(orgId, async (tx) => {
+			let startDate: Date | null = null;
+			let endDate: Date | null = null;
+			if (from || to || (period && period !== "all")) {
+				const tz = await clinicTimeZone(orgId, tx);
+				if (from || to) {
+					const range = resolveExecutiveDateRange("custom", from, to, tz);
+					startDate = from ? range.startDate : null;
+					endDate = to ? range.endDate : null;
+				} else if (period === "day" || period === "week" || period === "month" || period === "quarter" || period === "year") {
+					const range = resolveExecutiveDateRange(period, undefined, undefined, tz);
+					startDate = range.startDate;
+					endDate = range.endDate;
+				}
+			}
+
+			const LEADS_LIMIT = 10_000;
+			const PATIENTS_LIMIT = 10_000;
+			const PAYMENTS_LIMIT = 25_000;
+
+			const rawLeadsRows = await tx
 				.select({
 					id: crmLeads.id,
 					patientId: crmLeads.patientId,
@@ -223,9 +246,17 @@ export async function handleGetMarketingReports(
 					source: crmLeads.source,
 				})
 				.from(crmLeads)
-				.where(eq(crmLeads.organizationId, orgId));
+				.where(
+					and(
+						eq(crmLeads.organizationId, orgId),
+						startDate ? gte(crmLeads.createdAt, startDate) : sql`true`,
+						endDate ? lte(crmLeads.createdAt, endDate) : sql`true`,
+					),
+				)
+				.orderBy(asc(crmLeads.createdAt), asc(crmLeads.id))
+				.limit(LEADS_LIMIT + 1);
 
-			const patientsRows = await tx
+			const rawPatientsRows = await tx
 				.select({
 					id: patients.id,
 					phone: patients.phone,
@@ -233,9 +264,10 @@ export async function handleGetMarketingReports(
 				})
 				.from(patients)
 				.where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql()))
-				.limit(10_000);
+				.orderBy(asc(patients.createdAt), asc(patients.id))
+				.limit(PATIENTS_LIMIT + 1);
 
-			const paymentsRows = await tx
+			const rawPaymentsRows = await tx
 				.select({
 					id: payments.id,
 					patientId: payments.patientId,
@@ -254,14 +286,23 @@ export async function handleGetMarketingReports(
 						inArray(payments.status, ["paid", "refunded"]),
 						isNotSandboxPaymentSql(),
 						isNotVoidedOrCancelledInvoicePaymentSql(orgId),
+						startDate ? gte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, startDate) : sql`true`,
+						endDate ? lte(sql`coalesce(${payments.paidAt}, ${payments.createdAt})`, endDate) : sql`true`,
 					),
 				)
-				.limit(25_000);
+				.orderBy(asc(payments.createdAt), asc(payments.id))
+				.limit(PAYMENTS_LIMIT + 1);
+
+			const isTruncated =
+				rawLeadsRows.length > LEADS_LIMIT ||
+				rawPatientsRows.length > PATIENTS_LIMIT ||
+				rawPaymentsRows.length > PAYMENTS_LIMIT;
 
 			return {
-				allLeads: leadsRows,
-				attributedPatients: patientsRows,
-				allPayments: paymentsRows,
+				allLeads: rawLeadsRows.slice(0, LEADS_LIMIT),
+				attributedPatients: rawPatientsRows.slice(0, PATIENTS_LIMIT),
+				allPayments: rawPaymentsRows.slice(0, PAYMENTS_LIMIT),
+				truncated: isTruncated,
 			};
 		});
 
@@ -275,11 +316,11 @@ export async function handleGetMarketingReports(
 		const patientToChannel = new Map<string, string>();
 		for (const lead of allLeads) {
 			const ch = detectChannelFromSource(lead.source);
-			if (lead.patientId) {
+			if (lead.patientId && !patientToChannel.has(lead.patientId)) {
 				patientToChannel.set(lead.patientId, ch);
 			}
 			const cp = cleanPhoneDigits(lead.phone);
-			if (cp) {
+			if (cp && !phoneToChannel.has(cp)) {
 				phoneToChannel.set(cp, ch);
 			}
 		}
@@ -326,7 +367,10 @@ export async function handleGetMarketingReports(
 		}
 		for (const [ch, rows] of attributedPaymentsByChannel.entries()) {
 			const chNetBig = sumMarketingNetPaymentKopecksBigInt(rows);
-			const chRevKop = chNetBig > 0n ? Number(chNetBig) : 0;
+			const chRevKop = requireSafeKopecksNumber(
+				chNetBig,
+				`marketing.reports.${ch}.revenueKopecks`,
+			);
 			if (!channelCounts[ch]) {
 				channelCounts[ch] = { leads: 0, revenueKopecks: chRevKop };
 			} else {
@@ -334,7 +378,10 @@ export async function handleGetMarketingReports(
 			}
 		}
 		const netRevenueBig = sumMarketingNetPaymentKopecksBigInt(attributedPayments);
-		const totalRevenueKopecks = netRevenueBig > 0n ? Number(netRevenueBig) : 0;
+		const totalRevenueKopecks = requireSafeKopecksNumber(
+			netRevenueBig,
+			"marketing.reports.totalRevenueKopecks",
+		);
 
 		if (parsedQuery.data.format === "csv") {
 			reply.header("Content-Type", "text/csv; charset=utf-8");
@@ -351,6 +398,7 @@ export async function handleGetMarketingReports(
 			totalLeads: allLeads.length,
 			totalPaidTransactions,
 			totalRevenueKopecks,
+			truncated,
 			channels: Object.entries(channelCounts).map(([key, data]) => ({
 				channel: key,
 				leadsCount: data.leads,

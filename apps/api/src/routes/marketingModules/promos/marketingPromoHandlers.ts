@@ -173,10 +173,13 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.for("no key update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
 				const existingPromos = parseStoredPromos(flags.marketingPromos, orgId);
-				const nextPromos = [
-					parsed.data,
-					...existingPromos.filter((p) => p.id !== parsed.data.id),
-				];
+				if (existingPromos.some((p) => p.id === parsed.data.id)) {
+					throw new MarketingPromoHttpError(409, {
+						error: "PromoAlreadyExists",
+						message: "Акция с таким идентификатором уже существует.",
+					});
+				}
+				const nextPromos = [parsed.data, ...existingPromos];
 				const updatedFlags = {
 					...flags,
 					marketingPromos: nextPromos,
