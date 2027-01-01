@@ -11,8 +11,12 @@ import type {
 	ViewportTransform,
 } from "./cbctMprMath";
 import {
+	worldMmToSlicePx,
 	worldMmToVoxel,
 	slicePxToScreenPx,
+	resolvePanoProjectionContext,
+	projectWorldMmToPanoSlicePx,
+	crossSectionWorldMmToSlicePx,
 } from "./cbctCoordinateMath";
 import {
 	type ObliqueRotationAngles,
@@ -227,41 +231,110 @@ export function computeSynchronizedCrosshairProjections(
 	volume: CbctVoxelVolume,
 	obliqueAngles: ObliqueRotationAngles = DEFAULT_OBLIQUE_ROTATION,
 	transforms?: Partial<Record<CbctViewportType, ViewportTransform>> | undefined,
-	panoramicDimensions?: { readonly widthPx: number; readonly heightPx: number; readonly totalArcLengthMm?: number } | null | undefined,
-	activeCrossSection?: { readonly centerPointMm: Point3D; readonly widthMm?: number; readonly pixelSpacingMm?: number } | null | undefined,
+	panoramicDimensions?: {
+		readonly widthPx: number;
+		readonly heightPx: number;
+		readonly totalArcLengthMm?: number | undefined;
+		readonly heightMm?: number | undefined;
+		readonly centerZMm?: number | undefined;
+		readonly opgArcLengthMm?: number | undefined;
+		readonly opgStartExtendMm?: number | undefined;
+		readonly opgSplinePointsMm?: readonly { readonly x: number; readonly y: number }[] | undefined;
+	} | null | undefined,
+	activeCrossSection?: {
+		readonly centerPointMm: Point3D;
+		readonly distanceAlongArchMm?: number | undefined;
+		readonly widthMm?: number | undefined;
+		readonly heightMm?: number | undefined;
+		readonly pixelSpacingMm?: number | undefined;
+	} | null | undefined,
+	archCurve?: Parameters<typeof resolvePanoProjectionContext>[0],
 ): SynchronizedCrosshairProjection {
 	const vox = worldMmToVoxel(worldMm, volume);
 	const depthMax = Math.max(1, volume.dimensions.depth - 1);
-	const zPx = depthMax - vox.z;
 
 	const axialTrans = transforms?.axial ?? DEFAULT_VIEWPORT_TRANSFORM;
 	const coronalTrans = transforms?.coronal ?? DEFAULT_VIEWPORT_TRANSFORM;
 	const sagittalTrans = transforms?.sagittal ?? DEFAULT_VIEWPORT_TRANSFORM;
 
-	const axialSlice = { x: vox.x, y: vox.y };
+	const axialSlice = worldMmToSlicePx(worldMm, "axial", volume);
 	const axialScreen = slicePxToScreenPx(axialSlice, axialTrans);
 
-	const coronalSlice = { x: vox.x, y: zPx };
+	const coronalSlice = worldMmToSlicePx(worldMm, "coronal", volume);
 	const coronalScreen = slicePxToScreenPx(coronalSlice, coronalTrans);
 
-	const sagittalSlice = { x: vox.y, y: zPx };
+	const sagittalSlice = worldMmToSlicePx(worldMm, "sagittal", volume);
 	const sagittalScreen = slicePxToScreenPx(sagittalSlice, sagittalTrans);
 
 	let panoAxialY = 0;
 	let panoCrossX: number | null = null;
 
 	if (panoramicDimensions && panoramicDimensions.heightPx > 0) {
-		const zNorm = 1.0 - (vox.z / depthMax);
-		panoAxialY = Math.round(zNorm * panoramicDimensions.heightPx);
-		if (activeCrossSection && panoramicDimensions.totalArcLengthMm && panoramicDimensions.totalArcLengthMm > 0) {
-			const relDist = Math.hypot(activeCrossSection.centerPointMm.x, activeCrossSection.centerPointMm.y);
-			const ratio = Math.max(0, Math.min(1, relDist / panoramicDimensions.totalArcLengthMm));
-			panoCrossX = Math.round(ratio * (panoramicDimensions.widthPx - 1));
+		const projCtx = resolvePanoProjectionContext(
+			archCurve,
+			panoramicDimensions,
+			panoramicDimensions.totalArcLengthMm,
+		);
+		const hasArch = Boolean(projCtx.archGeometry);
+		if (hasArch) {
+			const panoPt = projectWorldMmToPanoSlicePx(worldMm, panoramicDimensions, projCtx);
+			panoAxialY = Math.round(panoPt.y);
+		} else {
+			const zNorm = 1.0 - (vox.z / depthMax);
+			panoAxialY = Math.round(zNorm * panoramicDimensions.heightPx);
+		}
+
+		if (activeCrossSection && panoramicDimensions.widthPx > 0) {
+			if (hasArch) {
+				const crossPt = projectWorldMmToPanoSlicePx(
+					activeCrossSection.centerPointMm,
+					panoramicDimensions,
+					projCtx,
+				);
+				const maxX = Math.max(0, panoramicDimensions.widthPx - 1);
+				panoCrossX = Math.max(0, Math.min(maxX, Math.round(crossPt.x)));
+			} else if (
+				typeof activeCrossSection.distanceAlongArchMm === "number" &&
+				Number.isFinite(activeCrossSection.distanceAlongArchMm) &&
+				projCtx.totalArcLengthMm > 0
+			) {
+				const ratio = Math.max(
+					0,
+					Math.min(1, (activeCrossSection.distanceAlongArchMm + projCtx.startExtendMm) / projCtx.totalArcLengthMm),
+				);
+				panoCrossX = Math.round(ratio * Math.max(0, panoramicDimensions.widthPx - 1));
+			}
 		}
 	}
 
-	const csPixelSpacing = activeCrossSection?.pixelSpacingMm ?? 0.25;
-	const csAxialY = Math.round(15.0 / (csPixelSpacing > 0 ? csPixelSpacing : 0.25));
+	const csPixelSpacing =
+		activeCrossSection?.pixelSpacingMm !== undefined &&
+		Number.isFinite(activeCrossSection.pixelSpacingMm) &&
+		activeCrossSection.pixelSpacingMm > 0
+			? activeCrossSection.pixelSpacingMm
+			: 0.25;
+	const csHeightMm =
+		activeCrossSection?.heightMm !== undefined &&
+		Number.isFinite(activeCrossSection.heightMm) &&
+		activeCrossSection.heightMm > 0
+			? activeCrossSection.heightMm
+			: 32.0;
+	const csWidthMm =
+		activeCrossSection?.widthMm !== undefined &&
+		Number.isFinite(activeCrossSection.widthMm) &&
+		activeCrossSection.widthMm > 0
+			? activeCrossSection.widthMm
+			: 24.0;
+	const csCenterZMm = activeCrossSection?.centerPointMm.z ?? worldMm.z;
+	const csSlice = crossSectionWorldMmToSlicePx(
+		{ x: 0, y: 0, z: (csHeightMm / 2.0) - (worldMm.z - csCenterZMm) },
+		{
+			widthPx: Math.max(1, Math.round(csWidthMm / csPixelSpacing)),
+			heightPx: Math.max(1, Math.round(csHeightMm / csPixelSpacing)),
+			pixelSpacingMm: csPixelSpacing,
+		},
+	);
+	const csAxialY = Math.round(csSlice.y);
 
 	return {
 		axial: {

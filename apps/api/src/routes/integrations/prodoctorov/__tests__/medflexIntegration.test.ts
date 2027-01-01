@@ -26,6 +26,12 @@ import {
 	users,
 } from "../../../../db/schema.js";
 import { authTokenSecret } from "../../../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../../../security/identity.js";
+import { issueStaffSession } from "../../../../security/staffSessionService.js";
 import { signToken } from "../../../../utils/cryptoHelper.js";
 import { registerProdoctorovRouteEndpoints } from "../index.js";
 import {
@@ -45,6 +51,11 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 	let app: FastifyInstance;
 	const testOrgId = fixtureUuid("medflexIntegration", 1);
 	const testDoctorId = fixtureUuid("medflexIntegration", 2);
+	const testOwnerId = fixtureUuid("medflexIntegration", 3);
+	const testAccountantId = fixtureUuid("medflexIntegration", 4);
+	const testMarketerId = fixtureUuid("medflexIntegration", 5);
+	let ownerStaffToken = "";
+	let doctorStaffToken = "";
 	let testClinicExternalId: string;
 	const testWebhookSecret = "test-secret-medflex-inquisition-2026";
 
@@ -63,13 +74,38 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 				loginId: `test-org-${Date.now()}`,
 			});
 
-			await tx.insert(users).values({
-				id: testDoctorId,
-				organizationId: testOrgId,
-				fullName: "Доктор Медфлексов И.И.",
-				role: "doctor",
-				isActive: true,
-			});
+			await tx.insert(users).values([
+				{
+					id: testDoctorId,
+					organizationId: testOrgId,
+					fullName: "Доктор Медфлексов И.И.",
+					role: "doctor",
+					isMedicalWorker: true,
+					isActive: true,
+				},
+				{
+					id: testOwnerId,
+					organizationId: testOrgId,
+					fullName: "Владелец Медфлексов П.П.",
+					role: "owner",
+					isMedicalWorker: false,
+					isActive: true,
+				},
+				{
+					id: testAccountantId,
+					organizationId: testOrgId,
+					fullName: "Бухгалтер Финансова О.О.",
+					role: "accountant",
+					isActive: true,
+				},
+				{
+					id: testMarketerId,
+					organizationId: testOrgId,
+					fullName: "Маркетолог Рекламова А.А.",
+					role: "marketer",
+					isActive: true,
+				},
+			]);
 
 			await tx.insert(medflexIntegrations).values({
 				organizationId: testOrgId,
@@ -80,9 +116,32 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 				autoConfirmBookings: true,
 			});
 		});
+
+		ownerStaffToken = (
+			await issueStaffSession({
+				organizationId: testOrgId,
+				user: {
+					id: testOwnerId,
+					fullName: "Владелец Медфлексов П.П.",
+					role: "owner",
+				},
+			})
+		).staffToken;
+		doctorStaffToken = (
+			await issueStaffSession({
+				organizationId: testOrgId,
+				user: {
+					id: testDoctorId,
+					fullName: "Доктор Медфлексов И.И.",
+					role: "doctor",
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(testOwnerId, testOrgId);
+		invalidateStaffSessionCache(testDoctorId, testOrgId);
 		await app.close();
 		await purgeFixtureOrganizations([testOrgId]);
 	});
@@ -306,6 +365,37 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 		assert.ok(res.body.includes("<yml_catalog"));
 		assert.ok(res.body.includes("<shop>"));
 		assert.ok(res.body.includes("<categories>"));
+
+		const queryRes = await app.inject({
+			method: "GET",
+			url: `/api/integrations/medflex/pricelist.xml?clinicExternalId=${testClinicExternalId}`,
+		});
+		assert.equal(queryRes.statusCode, 200, queryRes.body);
+		assert.ok(queryRes.body.includes("<yml_catalog"));
+
+		const clinicTokenForFeed = signToken(
+			{ organizationId: testOrgId, role: "clinic" },
+			authTokenSecret(),
+			3600,
+		);
+		const bareFeedRes = await app.inject({
+			method: "GET",
+			url: "/api/integrations/medflex/pricelist.xml",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicTokenForFeed },
+		});
+		assert.equal(bareFeedRes.statusCode, 401, bareFeedRes.body);
+		assert.equal(JSON.parse(bareFeedRes.body).error, "StaffAuthRequired");
+
+		const ownerFeedRes = await app.inject({
+			method: "GET",
+			url: "/api/integrations/medflex/pricelist.xml",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenForFeed,
+				[STAFF_TOKEN_HEADER]: ownerStaffToken,
+			},
+		});
+		assert.equal(ownerFeedRes.statusCode, 200, ownerFeedRes.body);
+		assert.ok(ownerFeedRes.body.includes("<yml_catalog"));
 	});
 
 	it("6. Сервисный слой: CRUD настроек и маппингов врачей МедФлекс", async () => {
@@ -317,6 +407,16 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 				autoConfirmBookings: false,
 			});
 			assert.equal(updated.autoConfirmBookings, false);
+
+			// Неотмапленные врачи по умолчанию отключены (isSyncEnabled: false),
+			// а неклинические роли (бухгалтер, маркетолог) исключены из списка маппинга
+			const initialMappings = await getMedflexDoctorMappings(tx, testOrgId);
+			const initialDoc = initialMappings.find((m) => m.staffId === testDoctorId);
+			assert.ok(initialDoc);
+			assert.equal(initialDoc.isSyncEnabled, false);
+			assert.equal(initialMappings.some((m) => m.staffId === testOwnerId), true);
+			assert.equal(initialMappings.some((m) => m.staffId === testAccountantId), false);
+			assert.equal(initialMappings.some((m) => m.staffId === testMarketerId), false);
 
 			// Маппинг врачей
 			const saveRes = await saveMedflexDoctorMappings(tx, testOrgId, [
@@ -332,20 +432,59 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 			const found = mappings.find((m) => m.staffId === testDoctorId);
 			assert.ok(found);
 			assert.equal(found.externalDoctorId, "doc-pd-777");
+			assert.equal(found.isSyncEnabled, true);
 		});
 
-		// GET /api/integrations/medflex/settings masks apiKey and webhookSecret (zero plaintext leak)
+		// Bare clinicToken without staffToken is strictly rejected (401 StaffAuthRequired)
 		const clinicToken = signToken(
 			{ organizationId: testOrgId, role: "clinic" },
 			authTokenSecret(),
 			3600,
 		);
+		for (const bareHeaders of [
+			{ authorization: `Bearer ${clinicToken}` },
+			{ [CLINIC_TOKEN_HEADER]: clinicToken },
+		]) {
+			const bareGet = await app.inject({
+				method: "GET",
+				url: "/api/integrations/medflex/settings",
+				headers: bareHeaders,
+			});
+			assert.equal(bareGet.statusCode, 401, bareGet.body);
+			assert.equal(JSON.parse(bareGet.body).error, "StaffAuthRequired");
+
+			const barePut = await app.inject({
+				method: "PUT",
+				url: "/api/integrations/medflex/settings",
+				headers: bareHeaders,
+				payload: { autoConfirmBookings: true },
+			});
+			assert.equal(barePut.statusCode, 401, barePut.body);
+			assert.equal(JSON.parse(barePut.body).error, "StaffAuthRequired");
+		}
+
+		// Non-owner doctor without settings.read/settings.write is rejected (403)
+		const doctorGetRes = await app.inject({
+			method: "GET",
+			url: "/api/integrations/medflex/settings",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: doctorStaffToken,
+			},
+		});
+		assert.equal(doctorGetRes.statusCode, 403, doctorGetRes.body);
+
+		// GET /api/integrations/medflex/settings with owner staffToken masks apiKey and webhookSecret (zero plaintext leak)
+		const ownerAuthHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: ownerStaffToken,
+		};
 		const getSettingsRes = await app.inject({
 			method: "GET",
 			url: "/api/integrations/medflex/settings",
-			headers: { authorization: `Bearer ${clinicToken}` },
+			headers: ownerAuthHeaders,
 		});
-		assert.equal(getSettingsRes.statusCode, 200);
+		assert.equal(getSettingsRes.statusCode, 200, getSettingsRes.body);
 		const getSettingsBody = JSON.parse(getSettingsRes.body);
 		assert.equal(getSettingsBody.settings.apiKey, "");
 		assert.equal(getSettingsBody.settings.webhookSecret, "");
@@ -358,10 +497,10 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 		const putPreservedRes = await app.inject({
 			method: "PUT",
 			url: "/api/integrations/medflex/settings",
-			headers: { authorization: `Bearer ${clinicToken}` },
+			headers: ownerAuthHeaders,
 			payload: { apiKey: "", webhookSecret: "••••2026", autoConfirmBookings: true },
 		});
-		assert.equal(putPreservedRes.statusCode, 200);
+		assert.equal(putPreservedRes.statusCode, 200, putPreservedRes.body);
 		const putPreservedBody = JSON.parse(putPreservedRes.body);
 		assert.equal(putPreservedBody.settings.hasApiKey, true);
 		assert.equal(putPreservedBody.settings.apiKeyMasked, "••••2345");

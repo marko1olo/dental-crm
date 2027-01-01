@@ -415,10 +415,12 @@ describe("CBCT Oblique MPR Rotation, Sub-Voxel Trilinear & Interactive Navigatio
 	});
 
 	describe("9. Transformed Canvas Pointer Mapping", () => {
-		it("maps pointer correctly with zoom and pan applied", () => {
+		it("maps pointer correctly with zoom and pan applied (symmetric buffer & scaled canvas)", () => {
 			const transform: ViewportTransform = { zoom: 2.0, panX: 20, panY: 20 };
-			// At (260, 180) with pan=(20,20), zoom=2.0 -> untransformed=(120,80), offset=(+20,-20)px -> (+10,-10,0)mm
-			const interiorMm = mapCanvasPointerToWorldMmWithTransform(
+			// testVolume is 80x80x60 @ 0.5mm -> 40x40mm physical span.
+			// On a 200x200 scaled canvas (scaleX = scaleY = 2.5 -> 0.2 mm/px), pivot = (100, 100):
+			// (260, 180) -> untransformed (120, 80), offset (+20, -20) canvas px -> (+4, -4, 0) mm
+			const scaledInteriorMm = mapCanvasPointerToWorldMmWithTransform(
 				{ x: 260, y: 180 },
 				{ width: 200, height: 200 },
 				"axial",
@@ -427,14 +429,43 @@ describe("CBCT Oblique MPR Rotation, Sub-Voxel Trilinear & Interactive Navigatio
 				transform,
 				testVolume,
 			);
-			assert.equal(interiorMm.x, 10);
-			assert.equal(interiorMm.y, -10);
-			assert.equal(interiorMm.z, 0);
+			assert.equal(scaledInteriorMm.x, 4);
+			assert.equal(scaledInteriorMm.y, -4);
+			assert.equal(scaledInteriorMm.z, 0);
 
-			// At (100, 100) with pan=(20,20), zoom=2.0 -> untransformed=(40,40), offset=(-60,-60)px -> -30mm clamped to -20mm volume bound
-			const clampedMm = mapCanvasPointerToWorldMmWithTransform(
+			// (100, 100) -> untransformed (40, 40), offset (-60, -60) canvas px -> (-12, -12, 0) mm
+			const scaledOffsetMm = mapCanvasPointerToWorldMmWithTransform(
 				{ x: 100, y: 100 },
 				{ width: 200, height: 200 },
+				"axial",
+				{ x: 0, y: 0, z: 0 },
+				DEFAULT_OBLIQUE_ROTATION,
+				transform,
+				testVolume,
+			);
+			assert.equal(scaledOffsetMm.x, -12);
+			assert.equal(scaledOffsetMm.y, -12);
+			assert.equal(scaledOffsetMm.z, 0);
+
+			// On native 80x80 slice buffer (scaleX = scaleY = 1.0 -> 0.5 mm/px), pivot = (40, 40):
+			// (140, 60) -> untransformed (60, 20), offset (+20, -20) px -> (+10, -10, 0) mm
+			const nativeInteriorMm = mapCanvasPointerToWorldMmWithTransform(
+				{ x: 140, y: 60 },
+				{ width: 80, height: 80 },
+				"axial",
+				{ x: 0, y: 0, z: 0 },
+				DEFAULT_OBLIQUE_ROTATION,
+				transform,
+				testVolume,
+			);
+			assert.equal(nativeInteriorMm.x, 10);
+			assert.equal(nativeInteriorMm.y, -10);
+			assert.equal(nativeInteriorMm.z, 0);
+
+			// (0, 0) -> untransformed (-10, -10), offset (-50, -50) px -> -25mm clamped to -20mm volume bound
+			const clampedMm = mapCanvasPointerToWorldMmWithTransform(
+				{ x: 0, y: 0 },
+				{ width: 80, height: 80 },
 				"axial",
 				{ x: 0, y: 0, z: 0 },
 				DEFAULT_OBLIQUE_ROTATION,
@@ -451,8 +482,7 @@ describe("CBCT Oblique MPR Rotation, Sub-Voxel Trilinear & Interactive Navigatio
 			const center = { x: 0, y: 0, z: 0 };
 			// 90 degree axial rotation: screen X maps to physical Y
 			const angles: ObliqueRotationAngles = { axialAngleDeg: 90, coronalTiltDeg: 0, sagittalTiltDeg: 0 };
-			// Canvas is 200x200, center is (100, 100). Click at (120, 100) -> offsetCol = +20px
-			// pixelSpacingX = 0.5 mm/px -> offsetMm = +10mm along basis.u = (0, 1, 0)
+			// Scaled 200x200 canvas over 40x40mm volume (0.2 mm/px). Center is (100, 100), click (120, 100) -> +20 canvas px = +4mm along basis.u = (0, 1, 0)
 			const mapped = mapCanvasPointerToWorldMmWithTransform(
 				{ x: 120, y: 100 },
 				{ width: 200, height: 200 },
@@ -464,7 +494,7 @@ describe("CBCT Oblique MPR Rotation, Sub-Voxel Trilinear & Interactive Navigatio
 			);
 
 			assert.equal(mapped.x, 0);
-			assert.equal(mapped.y, 10);
+			assert.equal(mapped.y, 4);
 			assert.equal(mapped.z, 0);
 		});
 	});

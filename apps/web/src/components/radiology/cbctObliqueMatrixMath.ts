@@ -16,6 +16,7 @@ import type {
 } from "./cbctMprMath";
 import {
 	clampCoordinateToVolume,
+	getOrthogonalSliceGeometry,
 	worldMmToSlicePx,
 } from "./cbctCoordinateMath";
 
@@ -197,38 +198,15 @@ export function mapCanvasPointerToWorldMmWithTransform(
 	const untransformedPxX = (pointerPx.x - panX) / zoom;
 	const untransformedPxY = (pointerPx.y - panY) / zoom;
 
-	// Physical millimeter spacing per canvas pixel for each MPR plane
-	const sp = volume.spacingMm;
-	let pixelSpacingX = sp.x;
-	let pixelSpacingY = sp.y;
-
-	switch (plane) {
-		case "axial":
-			pixelSpacingX = sp.x;
-			pixelSpacingY = sp.y;
-			break;
-		case "coronal":
-			pixelSpacingX = sp.x;
-			pixelSpacingY = cHeight > 0 && Math.abs(cHeight - volume.dimensions.depth) < 2
-				? sp.z
-				: (volume.dimensions.depth * sp.z) / (cHeight > 0 ? cHeight : 1);
-			break;
-		case "sagittal":
-			pixelSpacingX = sp.y;
-			pixelSpacingY = cHeight > 0 && Math.abs(cHeight - volume.dimensions.depth) < 2
-				? sp.z
-				: (volume.dimensions.depth * sp.z) / (cHeight > 0 ? cHeight : 1);
-			break;
-	}
+	// Compute symmetric scale from canonical slice geometry to canvas pixels (SSOT)
+	const geom = getOrthogonalSliceGeometry(volume, plane);
+	const scaleX = geom.widthPx > 0 ? cWidth / geom.widthPx : 1.0;
+	const scaleY = geom.heightPx > 0 ? cHeight / geom.heightPx : 1.0;
+	const pixelSpacingX = scaleX > 0 ? geom.pixelSpacingX / scaleX : geom.pixelSpacingX;
+	const pixelSpacingY = scaleY > 0 ? geom.pixelSpacingY / scaleY : geom.pixelSpacingY;
 
 	// Compute pivot coordinate in canvas pixels corresponding to crosshairMm
 	const slicePx = worldMmToSlicePx(crosshairMm, plane, volume);
-	const expectedW = plane === "sagittal" ? volume.dimensions.height : volume.dimensions.width;
-	const expectedH = plane === "axial"
-		? volume.dimensions.height
-		: Math.max(1, Math.round((volume.dimensions.depth * sp.z) / (plane === "coronal" ? sp.x : sp.y)));
-	const scaleX = expectedW > 0 ? cWidth / expectedW : 1.0;
-	const scaleY = expectedH > 0 ? cHeight / expectedH : 1.0;
 	const pivotPx = {
 		x: slicePx.x * scaleX,
 		y: slicePx.y * scaleY,

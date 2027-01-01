@@ -71,6 +71,177 @@ function isSameImplantProjection(
 	);
 }
 
+export interface ImplantFdiBadgeInput {
+	readonly pEntry: { readonly x: number; readonly y: number };
+	readonly statusColor: string;
+	readonly targetToothFdi: number;
+}
+
+export interface ImplantFdiBadgeLayoutItem {
+	readonly targetToothFdi: number;
+	readonly statusColor: string;
+	readonly pEntryScreen: { readonly x: number; readonly y: number };
+	readonly x: number;
+	readonly y: number;
+	readonly anchorX: number;
+	readonly anchorY: number;
+	readonly isDisplaced: boolean;
+}
+
+export const IMPLANT_BADGE_WIDTH = 26;
+export const IMPLANT_BADGE_HEIGHT = 12;
+export const IMPLANT_BADGE_TIP_HEIGHT = 3;
+export const IMPLANT_BADGE_GAP_X = 2;
+export const IMPLANT_BADGE_GAP_Y = 2;
+export const IMPLANT_BADGE_MARGIN = 2;
+
+export function resolveImplantNerveSafety(
+	curImplant: Implant3DWorldProjection,
+	primaryImplant: Implant3DWorldProjection | null,
+	interpolatedNerve3D: readonly { readonly x: number; readonly y: number; readonly z: number }[],
+	nerveAuditResult: Pick<MprOverlayParams["nerveAuditResult"], "isDangerous" | "isWarning">,
+): { readonly isDangerous: boolean; readonly isWarning: boolean } {
+	if (interpolatedNerve3D.length >= 2) {
+		return auditMandibularNerveSafety3D(curImplant, interpolatedNerve3D);
+	}
+	if (isSameImplantProjection(curImplant, primaryImplant)) {
+		return nerveAuditResult;
+	}
+	return { isDangerous: false, isWarning: false };
+}
+
+function overlapsPlacedBadge(
+	x: number,
+	y: number,
+	placed: readonly { readonly x: number; readonly y: number }[],
+): boolean {
+	for (const other of placed) {
+		if (
+			Math.abs(x - other.x) < IMPLANT_BADGE_WIDTH + IMPLANT_BADGE_GAP_X &&
+			Math.abs(y - other.y) < IMPLANT_BADGE_HEIGHT + IMPLANT_BADGE_GAP_Y
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function countBadgeOverlaps(
+	x: number,
+	y: number,
+	placed: readonly { readonly x: number; readonly y: number }[],
+): number {
+	let count = 0;
+	for (const other of placed) {
+		if (
+			Math.abs(x - other.x) < IMPLANT_BADGE_WIDTH + IMPLANT_BADGE_GAP_X &&
+			Math.abs(y - other.y) < IMPLANT_BADGE_HEIGHT + IMPLANT_BADGE_GAP_Y
+		) {
+			count++;
+		}
+	}
+	return count;
+}
+
+/**
+ * Deterministically resolves horizontal canvas bounds and vertical stacking for
+ * `#FDI` implant badges (e.g. All-on-4 `#31/#32/#41/#42`) with zero overlap whenever
+ * canvas height permits. Single non-overlapping badges preserve exact anchor coordinates.
+ */
+export function layoutImplantFdiBadges(
+	badges: readonly ImplantFdiBadgeInput[],
+	transform: MprOverlayParams["transform"],
+	canvasWidth: number,
+	canvasHeight: number,
+): ImplantFdiBadgeLayoutItem[] {
+	if (badges.length === 0) return [];
+
+	const hasWidth = Number.isFinite(canvasWidth) && canvasWidth > 0;
+	const hasHeight = Number.isFinite(canvasHeight) && canvasHeight > 0;
+	const halfW = IMPLANT_BADGE_WIDTH / 2;
+	const totalH = IMPLANT_BADGE_HEIGHT + IMPLANT_BADGE_TIP_HEIGHT;
+	const stepY = IMPLANT_BADGE_HEIGHT + IMPLANT_BADGE_GAP_Y;
+
+	const minX = hasWidth ? Math.min(canvasWidth / 2, IMPLANT_BADGE_MARGIN + halfW) : Number.NEGATIVE_INFINITY;
+	const maxX = hasWidth ? Math.max(minX, canvasWidth - IMPLANT_BADGE_MARGIN - halfW) : Number.POSITIVE_INFINITY;
+	const minY = hasHeight ? Math.min(Math.max(0, canvasHeight - totalH), IMPLANT_BADGE_MARGIN) : IMPLANT_BADGE_MARGIN;
+	const maxY = hasHeight ? Math.max(minY, canvasHeight - IMPLANT_BADGE_MARGIN - totalH) : Number.POSITIVE_INFINITY;
+
+	const prepared = badges.map((badge, index) => {
+		const pEntryScreen = slicePxToScreenPx(badge.pEntry, transform);
+		const rawX = pEntryScreen.x;
+		const rawY = Math.max(IMPLANT_BADGE_MARGIN, pEntryScreen.y - 18);
+		const anchorX = hasWidth ? Math.max(minX, Math.min(maxX, rawX)) : rawX;
+		const anchorY = hasHeight ? Math.max(minY, Math.min(maxY, rawY)) : rawY;
+		return { badge, index, pEntryScreen, anchorX, anchorY };
+	});
+
+	prepared.sort((a, b) => {
+		if (a.anchorY !== b.anchorY) return a.anchorY - b.anchorY;
+		if (a.anchorX !== b.anchorX) return a.anchorX - b.anchorX;
+		if (a.badge.targetToothFdi !== b.badge.targetToothFdi) {
+			return a.badge.targetToothFdi - b.badge.targetToothFdi;
+		}
+		return a.index - b.index;
+	});
+
+	const placed: ImplantFdiBadgeLayoutItem[] = [];
+	for (const item of prepared) {
+		let chosenY = item.anchorY;
+		if (overlapsPlacedBadge(item.anchorX, chosenY, placed)) {
+			let resolved = false;
+			let candidateUp = item.anchorY - stepY;
+			while (candidateUp >= minY) {
+				if (!overlapsPlacedBadge(item.anchorX, candidateUp, placed)) {
+					chosenY = candidateUp;
+					resolved = true;
+					break;
+				}
+				candidateUp -= stepY;
+			}
+			if (!resolved) {
+				let candidateDown = item.anchorY + stepY;
+				while (candidateDown <= maxY) {
+					if (!overlapsPlacedBadge(item.anchorX, candidateDown, placed)) {
+						chosenY = candidateDown;
+						resolved = true;
+						break;
+					}
+					candidateDown += stepY;
+				}
+			}
+			if (!resolved && hasHeight) {
+				let bestY = item.anchorY;
+				let bestOverlaps = countBadgeOverlaps(item.anchorX, item.anchorY, placed);
+				for (let y = minY; y <= maxY; y += stepY) {
+					const overlaps = countBadgeOverlaps(item.anchorX, y, placed);
+					if (overlaps < bestOverlaps) {
+						bestOverlaps = overlaps;
+						bestY = y;
+					}
+				}
+				chosenY = bestY;
+			}
+		}
+
+		const isDisplaced =
+			Math.abs(chosenY - (item.pEntryScreen.y - 18)) >= 0.5 && chosenY !== Math.max(IMPLANT_BADGE_MARGIN, item.pEntryScreen.y - 18) ||
+			Math.abs(item.anchorX - item.pEntryScreen.x) >= 0.5;
+		placed.push({
+			targetToothFdi: item.badge.targetToothFdi,
+			statusColor: item.badge.statusColor,
+			pEntryScreen: item.pEntryScreen,
+			x: item.anchorX,
+			y: chosenY,
+			anchorX: item.anchorX,
+			anchorY: item.anchorY,
+			isDisplaced,
+		});
+	}
+
+	return placed;
+}
+
 export function drawOrthogonalMprOverlay(
 	ctx: CanvasRenderingContext2D,
 	params: MprOverlayParams,
@@ -156,12 +327,12 @@ export function drawOrthogonalMprOverlay(
 			const nx = -dy / len;
 			const ny = dx / len;
 
-			const safety =
-				interpolatedNerve3D.length >= 2
-					? auditMandibularNerveSafety3D(curImplant, interpolatedNerve3D)
-					: isSameImplantProjection(curImplant, implant3DWorld)
-						? nerveAuditResult
-						: { isDangerous: false, isWarning: false };
+			const safety = resolveImplantNerveSafety(
+				curImplant,
+				implant3DWorld,
+				interpolatedNerve3D,
+				nerveAuditResult,
+			);
 
 			const statusColor = safety.isDangerous
 				? "#ef4444"
@@ -345,33 +516,68 @@ export function drawOrthogonalMprOverlay(
 		transform,
 	});
 
-	for (const badge of renderedImplantBadges) {
-		const pEntryScreen = slicePxToScreenPx(badge.pEntry, transform);
-		const badgeY = Math.max(2, pEntryScreen.y - 18);
+	const laidOutBadges = layoutImplantFdiBadges(
+		renderedImplantBadges,
+		transform,
+		ctx.canvas?.width ?? 0,
+		ctx.canvas?.height ?? 0,
+	);
+	for (const badge of laidOutBadges) {
 		ctx.save();
+		if (badge.isDisplaced) {
+			const edgeY = badge.y >= badge.pEntryScreen.y - 18 ? badge.y : badge.y + IMPLANT_BADGE_HEIGHT;
+			const targetY = Math.max(
+				IMPLANT_BADGE_MARGIN,
+				Math.min(
+					(ctx.canvas?.height ?? 0) > 0 ? ctx.canvas.height - IMPLANT_BADGE_MARGIN : Number.POSITIVE_INFINITY,
+					badge.pEntryScreen.y - IMPLANT_BADGE_TIP_HEIGHT,
+				),
+			);
+			ctx.strokeStyle = badge.statusColor;
+			ctx.lineWidth = 1;
+			ctx.globalAlpha = 0.85;
+			ctx.beginPath();
+			ctx.moveTo(badge.x, edgeY);
+			ctx.lineTo(badge.pEntryScreen.x, targetY);
+			ctx.stroke();
+			ctx.globalAlpha = 1;
+		}
 		ctx.fillStyle = "rgba(9, 9, 11, 0.9)";
 		ctx.strokeStyle = badge.statusColor;
 		ctx.lineWidth = 1;
 		ctx.beginPath();
 		if (typeof ctx.roundRect === "function") {
-			ctx.roundRect(pEntryScreen.x - 13, badgeY, 26, 12, 3);
+			ctx.roundRect(
+				badge.x - IMPLANT_BADGE_WIDTH / 2,
+				badge.y,
+				IMPLANT_BADGE_WIDTH,
+				IMPLANT_BADGE_HEIGHT,
+				3,
+			);
 		} else {
-			ctx.rect(pEntryScreen.x - 13, badgeY, 26, 12);
+			ctx.rect(
+				badge.x - IMPLANT_BADGE_WIDTH / 2,
+				badge.y,
+				IMPLANT_BADGE_WIDTH,
+				IMPLANT_BADGE_HEIGHT,
+			);
 		}
 		ctx.fill();
 		ctx.stroke();
-		ctx.beginPath();
-		ctx.moveTo(pEntryScreen.x - 3, badgeY + 12);
-		ctx.lineTo(pEntryScreen.x, badgeY + 15);
-		ctx.lineTo(pEntryScreen.x + 3, badgeY + 12);
-		ctx.closePath();
-		ctx.fillStyle = badge.statusColor;
-		ctx.fill();
+		if (!badge.isDisplaced) {
+			ctx.beginPath();
+			ctx.moveTo(badge.x - 3, badge.y + IMPLANT_BADGE_HEIGHT);
+			ctx.lineTo(badge.x, badge.y + IMPLANT_BADGE_HEIGHT + IMPLANT_BADGE_TIP_HEIGHT);
+			ctx.lineTo(badge.x + 3, badge.y + IMPLANT_BADGE_HEIGHT);
+			ctx.closePath();
+			ctx.fillStyle = badge.statusColor;
+			ctx.fill();
+		}
 		ctx.fillStyle = "#ffffff";
 		ctx.font = "bold 8.5px monospace";
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.fillText(`#${badge.targetToothFdi}`, pEntryScreen.x, badgeY + 6);
+		ctx.fillText(`#${badge.targetToothFdi}`, badge.x, badge.y + IMPLANT_BADGE_HEIGHT / 2);
 		ctx.restore();
 	}
 

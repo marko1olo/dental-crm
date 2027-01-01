@@ -550,10 +550,35 @@ describe("Batch264 P1: zero phantom clinic name across last 7 prod files", { con
 		assert.equal(scopedEmpty.body.includes(PHANTOM_CLINIC), false);
 		assert.equal(scopedEmpty.body.includes(PHANTOM_COMPANY), false);
 
-		const authedEmpty = await app.inject({
+		const queryEmpty = await app.inject({
+			method: "GET",
+			url: `/api/integrations/medflex/pricelist.xml?clinicExternalId=${MF_EXT_EMPTY}`,
+		});
+		assert.equal(queryEmpty.statusCode, 409, queryEmpty.body);
+		assert.equal(queryEmpty.json().error, "ClinicNameRequired");
+		assert.equal(queryEmpty.body.includes(PHANTOM_CLINIC), false);
+		assert.equal(queryEmpty.body.includes(PHANTOM_COMPANY), false);
+
+		const bareBearerEmpty = await app.inject({
 			method: "GET",
 			url: "/api/integrations/medflex/pricelist.xml",
 			headers: { authorization: `Bearer ${clinicTokenEmpty}` },
+		});
+		assert.equal(bareBearerEmpty.statusCode, 401, bareBearerEmpty.body);
+		assert.equal(bareBearerEmpty.json().error, "StaffAuthRequired");
+
+		const bareHeaderEmpty = await app.inject({
+			method: "GET",
+			url: "/api/integrations/medflex/pricelist.xml",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicTokenEmpty },
+		});
+		assert.equal(bareHeaderEmpty.statusCode, 401, bareHeaderEmpty.body);
+		assert.equal(bareHeaderEmpty.json().error, "StaffAuthRequired");
+
+		const authedEmpty = await app.inject({
+			method: "GET",
+			url: "/api/integrations/medflex/pricelist.xml",
+			headers: authHeaders(clinicTokenEmpty, staffTokenEmpty),
 		});
 		assert.equal(authedEmpty.statusCode, 409, authedEmpty.body);
 		assert.equal(authedEmpty.json().error, "ClinicNameRequired");

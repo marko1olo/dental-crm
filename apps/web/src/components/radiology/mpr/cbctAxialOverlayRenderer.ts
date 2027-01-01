@@ -15,6 +15,7 @@ import { drawDentalArchControlPointManipulators } from "../dentalCurveEngine";
 import { calculateAxialImplantIntersection } from "../implantSafetyEngine";
 import { calculateNerveDistanceGating } from "../cbctCaliperNerveMath";
 import type { MprOverlayParams } from "./cbctOverlayTypes";
+import { resolveImplantNerveSafety } from "./cbctOrthogonalOverlayRenderer";
 import { drawOrthoAreaAndArrowOverlays } from "./measurements/cbctAreaArrowTools";
 
 export function drawAxialMprOverlay(
@@ -147,14 +148,20 @@ export function drawAxialMprOverlay(
 				crosshairMm.z,
 				2.0,
 			);
-			const statusColor = nerveAuditResult.isDangerous
+			const safety = resolveImplantNerveSafety(
+				curImplant,
+				implant3DWorld,
+				interpolatedNerve3D,
+				nerveAuditResult,
+			);
+			const statusColor = safety.isDangerous
 				? "#ef4444"
-				: nerveAuditResult.isWarning
+				: safety.isWarning
 					? "#f59e0b"
 					: "#10b981";
-			const statusFill = nerveAuditResult.isDangerous
+			const statusFill = safety.isDangerous
 				? "rgba(239, 68, 68, 0.45)"
-				: nerveAuditResult.isWarning
+				: safety.isWarning
 					? "rgba(245, 158, 11, 0.4)"
 					: "rgba(16, 185, 129, 0.35)";
 

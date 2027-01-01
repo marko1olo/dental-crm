@@ -10,6 +10,7 @@ import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { resolveMedflexClinicOrganizationId } from "../../../security/publicTokenResolver.js";
+import { BOOKABLE_CLINICAL_ROLES } from "../../publicBooking/slotAvailabilityEngine.js";
 import { maskIntegrationSecret } from "../integrationAuthHealth.js";
 import {
 	medflexDoctorMappings,
@@ -272,7 +273,7 @@ export async function getMedflexDoctorMappings(
 	tx: TenantDb,
 	organizationId: string,
 ): Promise<DoctorMappingItemDto[]> {
-	// Загружаем всех врачей и специалистов клиники
+	// Загружаем только врачей (SSOT BOOKABLE_CLINICAL_ROLES; без OR isMedicalWorker из-за DEFAULT true в PG18)
 	const staffList = await tx
 		.select({
 			id: users.id,
@@ -285,6 +286,7 @@ export async function getMedflexDoctorMappings(
 			and(
 				eq(users.organizationId, organizationId),
 				eq(users.isActive, true),
+				inArray(users.role, [...BOOKABLE_CLINICAL_ROLES]),
 			),
 		);
 
@@ -308,7 +310,7 @@ export async function getMedflexDoctorMappings(
 				? staff.specialties.filter((s): s is string => typeof s === "string")
 				: [],
 			externalDoctorId: mapping?.externalDoctorId ?? "",
-			isSyncEnabled: mapping?.isSyncEnabled ?? true,
+			isSyncEnabled: mapping?.isSyncEnabled ?? false,
 		};
 	});
 }
