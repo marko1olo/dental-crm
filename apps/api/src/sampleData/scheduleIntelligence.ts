@@ -140,10 +140,7 @@ function isWorkingDoctorMember(
 	if (member.role === "doctor") return true;
 	if (member.role !== "owner") return false;
 	if (hasClinicalDoctorEvidence(member, appointments)) return true;
-	return (
-		(clinicMode === "solo_doctor" || clinicMode === "one_chair") &&
-		!hasActiveDoctorRoleMember
-	);
+	return clinicMode === "solo_doctor" && !hasActiveDoctorRoleMember;
 }
 
 export function buildDoctorLoads(

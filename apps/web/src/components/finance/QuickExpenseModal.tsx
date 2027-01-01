@@ -15,6 +15,7 @@ import {
 	todayDateKeyInTimeZone,
 	type WorldCurrencyCode,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
@@ -56,9 +57,9 @@ const COMMON_PRESETS: ReadonlyArray<{
 	{ label: "Расходники и перчатки", category: "supplies", vendor: "МедСнаб", description: "Перчатки, салфетки, маски" },
 	{ label: "Аренда клиники", category: "rent", vendor: "Арендодатель", description: "Аренда помещения за текущий месяц" },
 	{ label: "Оплата ЗТЛ (Коронки)", category: "lab_costs", vendor: "ЗТЛ Дент", description: "Оплата зуботехнических работ" },
-	{ label: "Коммуналка и свет", category: "utilities", vendor: "Мосэнергосбыт", description: "Электроэнергия и водоснабжение" },
+	{ label: "Коммуналка и свет", category: "utilities", vendor: "Коммунальная служба", description: "Электроэнергия и водоснабжение" },
 	{ label: "Интернет и телефония", category: "utilities", vendor: "Провайдер связи", description: "Связь и интернет в клинике" },
-	{ label: "Реклама и таргет", category: "marketing", vendor: "Яндекс Директ", description: "Контекстная реклама и лидогенерация" },
+	{ label: "Реклама и таргет", category: "marketing", vendor: "Рекламная площадка", description: "Реклама и привлечение пациентов" },
 ];
 
 const EXPENSE_PAYMENT_METHODS: readonly ExpensePaymentMethod[] = [
@@ -86,7 +87,7 @@ const QUICK_EXPENSE_CATEGORY_LABELS_RU: Readonly<Partial<Record<ExpenseCategory,
 const AMOUNT_PRESETS = [1000, 3000, 5000, 10000, 25000, 50000, 100000];
 
 function resolveExpenseTodayIso(clinicTimezone?: string | null): string {
-	return todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
+	return todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimezone, DEFAULT_CLINIC_TIMEZONE));
 }
 
 export type QuickExpenseValidationResult =
@@ -99,7 +100,7 @@ export function validateQuickExpenseDraft(
 ): QuickExpenseValidationResult {
 	const amountNum = parseStrictFiniteNumber(amountRubStr);
 	if (amountNum === null || amountNum <= 0) {
-		return { ok: false, message: "Укажите корректную сумму расхода в рублях." };
+		return { ok: false, message: "Укажите корректную сумму расхода." };
 	}
 	const normalizedDate = normalizeDateOnlyString(expenseDate);
 	if (!normalizedDate) {
@@ -255,7 +256,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 					<DenteButton
 						type="button"
 						variant="secondary"
-						onClick={onClose}
+						onClick={handleSafeClose}
 						aria-busy={isSubmitting}
 					>
 						Отмена
@@ -348,7 +349,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 								{currencySymbol}
 							</span>
 						}
-						className="font-mono font-semibold"
+						className="dente-money font-sans tabular-nums font-semibold"
 					/>
 					<div className="flex flex-wrap gap-1.5">
 						{AMOUNT_PRESETS.map((val) => (
@@ -417,7 +418,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 						id="quick-expense-vendor"
 						label="Поставщик / Контрагент"
 						type="text"
-						placeholder="Например: ООО Дентал Маркет"
+						placeholder="Например: поставщик материалов"
 						value={vendorName}
 						onChange={(e) => setVendorName(e.target.value)}
 					/>

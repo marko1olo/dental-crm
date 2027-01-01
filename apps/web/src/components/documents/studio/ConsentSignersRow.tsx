@@ -9,7 +9,7 @@ import React from "react";
 import { Building2, PenTool, User } from "lucide-react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { scrollElementIntoLocalContainer } from "../../../utils/localScroll";
-import { DenteButton } from "../../ui/index.js";
+import { DenteButton, DenteStatusBanner } from "../../ui/index.js";
 
 export interface ConsentSignersRowProps {
 	readonly isSignPadOpen: boolean;
@@ -28,6 +28,8 @@ export interface ConsentSignersRowProps {
 	readonly doctorFullName: string;
 	readonly toastNotice?: string | null | undefined;
 	readonly toastType?: "success" | "error" | "info" | undefined;
+	readonly taxXmlNotice?: { readonly status: "ready" | "unavailable"; readonly warning: string | null } | null | undefined;
+	readonly onRetryTaxXml?: (() => void) | undefined;
 }
 
 export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
@@ -47,6 +49,8 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 	doctorFullName,
 	toastNotice,
 	toastType = "info",
+	taxXmlNotice,
+	onRetryTaxXml,
 }) => {
 	const currentStatusLabel = signedStatusText || (hasSigned ? "Подписано" : "Ждёт подписи");
 	const padBoxRef = React.useRef<HTMLDivElement | null>(null);
@@ -164,6 +168,34 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 								className="h-auto px-1.5 py-0.5 text-[11px] font-semibold text-[var(--primary-text)] hover:underline"
 							>
 								Заполнить реквизиты клиники
+							</DenteButton>
+						)}
+					</div>
+				)}
+				{taxXmlNotice && taxXmlNotice.status !== "ready" && (
+					<div
+						role="alert"
+						data-testid="tax-xml-warning-banner"
+						className="mt-1.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-2.5 py-2 space-y-1.5"
+					>
+						<DenteStatusBanner
+							tone="warning"
+							message="Справка выдана, но XML для ФНС не сформировался"
+							detail={
+								taxXmlNotice.warning ||
+								"Проверьте реквизиты клиники и плательщика, затем повторите выгрузку XML."
+							}
+							className="border-0 bg-transparent p-0"
+						/>
+						{onRetryTaxXml && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onRetryTaxXml}
+								data-testid="btn-retry-tax-xml"
+							>
+								Повторить XML
 							</DenteButton>
 						)}
 					</div>

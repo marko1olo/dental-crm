@@ -96,11 +96,21 @@ function parseRelationships(raw: unknown): RelationshipRecord[] {
 				id: item.id,
 				patientId: item.patientId,
 				relatedPatientId: item.relatedPatientId,
-				canSpendFamilyWallet: item.canSpendFamilyWallet !== false,
+				canSpendFamilyWallet: item.canSpendFamilyWallet === true,
 			});
 		}
 	}
 	return result;
+}
+
+function buildInitialSpendingPermissions(
+	details: FamilyGroupDetails | null | undefined,
+): Record<string, boolean> {
+	const next: Record<string, boolean> = {};
+	for (const member of details?.members ?? []) {
+		next[member.id] = member.canSpendFromPool === true;
+	}
+	return next;
 }
 
 function parseFamilyMember(entry: unknown): FamilyGroupDetails["members"] extends readonly (infer M)[] | undefined ? M | null : never {
@@ -147,24 +157,40 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	const [loading, setLoading] = useState(false);
 	const [savingPermissions, setSavingPermissions] = useState(false);
 	const [permissionsLoadFailed, setPermissionsLoadFailed] = useState(false);
+	const [detailsLoadError, setDetailsLoadError] = useState<string | null>(null);
+	const [historyLoadError, setHistoryLoadError] = useState<string | null>(null);
 	const [familyData, setFamilyData] = useState<FamilyGroupDetails | null>(
 		initialFamilyData ?? null,
 	);
 	const [spendingPermissions, setSpendingPermissions] = useState<
 		Record<string, boolean>
-	>({});
+	>(() => buildInitialSpendingPermissions(initialFamilyData));
 	const [relationships, setRelationships] = useState<RelationshipRecord[]>([]);
 	const [transactions, setTransactions] = useState<FamilyTransactionItem[]>([]);
 	const loadSeqRef = useRef(0);
+	const historySeqRef = useRef(0);
 	const searchGroupsSeqRef = useRef(0);
+	const dirtyPermissionsRef = useRef<Set<string>>(new Set());
+	const prevPatientIdRef = useRef<string>(patientId);
+	const latestPermissionsRef = useRef<Record<string, boolean>>(spendingPermissions);
+	latestPermissionsRef.current = spendingPermissions;
 
 	const loadFamilyHistory = useCallback(async (familyGroupId: string) => {
+		const reqSeq = ++historySeqRef.current;
+		setHistoryLoadError(null);
 		try {
 			const raw = await fetchFamilyWalletHistoryRawApi(familyGroupId);
+			if (reqSeq !== historySeqRef.current) return;
 			const unwrapped = unwrapApiEnvelope(raw);
-			if (Array.isArray(unwrapped)) setTransactions(parseFamilyTransactions(raw));
+			if (!Array.isArray(unwrapped)) {
+				setHistoryLoadError("Не удалось прочитать историю операций. Нажмите «Повторить».");
+				return;
+			}
+			setTransactions(parseFamilyTransactions(raw));
 		} catch (err) {
+			if (reqSeq !== historySeqRef.current) return;
 			logger.warn("Failed to load family wallet history", err);
+			setHistoryLoadError("Не удалось загрузить историю операций — проверьте связь и нажмите «Повторить».");
 		}
 	}, []);
 
@@ -172,6 +198,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 		if (!patientId) return;
 		const reqSeq = ++loadSeqRef.current;
 		setLoading(true);
+		setDetailsLoadError(null);
 		try {
 			const [famOutcome, relData] = await Promise.all([
 				fetchPatientFamilyGroupRawApi(patientId),
@@ -198,54 +225,97 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			if (!famOutcome.notFound) {
 				const data = parseFamilyGroupDetails(famOutcome.payload);
 				if (!data) {
-					setFamilyData(null);
-					setSpendingPermissions({});
+					setDetailsLoadError("Не удалось прочитать данные семейного счёта. Нажмите «Повторить».");
+					if (!initialFamilyData) {
+						setFamilyData(null);
+						setSpendingPermissions({});
+					}
 					return;
 				}
 				setFamilyData(data);
-				if (data.id) loadFamilyHistory(data.id);
+				if (data.id) void loadFamilyHistory(data.id);
 				setSpendingPermissions((prev) => {
-					const next = { ...prev };
+					const next: Record<string, boolean> = { ...prev };
 					for (const m of data.members || []) {
-						if (next[m.id] === undefined) {
+						if (dirtyPermissionsRef.current.has(m.id)) {
+							continue;
+						}
+						if (relLoadOk) {
 							const rel = activeRels.find(
 								(r) =>
 									(r.patientId === m.id || r.relatedPatientId === m.id) &&
 									(r.patientId === patientId || r.relatedPatientId === patientId),
 							);
-							next[m.id] = rel ? rel.canSpendFamilyWallet : (relLoadOk ? m.canSpendFromPool === true : false);
+							next[m.id] = rel ? rel.canSpendFamilyWallet === true : m.canSpendFromPool === true;
+						} else if (next[m.id] === undefined) {
+							next[m.id] = false;
 						}
 					}
 					return next;
 				});
 			} else {
 				setFamilyData(null);
+				setSpendingPermissions({});
 			}
 		} catch (err) {
 			logger.error("Failed to load family wallet details", err);
+			if (reqSeq === loadSeqRef.current) {
+				setPermissionsLoadFailed(true);
+				setDetailsLoadError("Не удалось загрузить данные семейного счёта — проверьте связь и нажмите «Повторить».");
+			}
 		} finally {
 			if (reqSeq === loadSeqRef.current) {
 				setLoading(false);
 			}
 		}
-	}, [patientId, loadFamilyHistory]);
+	}, [patientId, loadFamilyHistory, initialFamilyData]);
 
 	useEffect(() => {
+		const patientChanged = prevPatientIdRef.current !== patientId;
+		if (patientChanged) {
+			prevPatientIdRef.current = patientId;
+			loadSeqRef.current += 1;
+			historySeqRef.current += 1;
+			searchGroupsSeqRef.current += 1;
+			dirtyPermissionsRef.current.clear();
+			setDetailsLoadError(null);
+			setHistoryLoadError(null);
+			setPermissionsLoadFailed(false);
+			setTransactions([]);
+			setRelationships([]);
+			setSpendingPermissions(buildInitialSpendingPermissions(initialFamilyData));
+		}
 		if (isOpen) {
 			if (initialFamilyData) {
 				setFamilyData(initialFamilyData);
-				if (initialFamilyData.id) loadFamilyHistory(initialFamilyData.id);
-			} else {
-				loadFamilyDetails();
+				setSpendingPermissions((prev) => {
+					const hydrated = buildInitialSpendingPermissions(initialFamilyData);
+					if (!patientChanged) {
+						for (const id of dirtyPermissionsRef.current) {
+							if (id in prev) hydrated[id] = prev[id] === true;
+						}
+					}
+					return hydrated;
+				});
+				if (initialFamilyData.id) void loadFamilyHistory(initialFamilyData.id);
+			} else if (patientChanged) {
+				setFamilyData(null);
 			}
+			// Always fetch live relationships/details so revoked spending rights cannot stay stale or default to true.
+			void loadFamilyDetails();
 		} else {
 			loadSeqRef.current += 1;
+			historySeqRef.current += 1;
 			searchGroupsSeqRef.current += 1;
+			dirtyPermissionsRef.current.clear();
+			setDetailsLoadError(null);
+			setHistoryLoadError(null);
+			setPermissionsLoadFailed(false);
 			setFamilyData(initialFamilyData ?? null);
 			setTransactions([]);
-			setSpendingPermissions({});
+			setSpendingPermissions(buildInitialSpendingPermissions(initialFamilyData));
 		}
-	}, [isOpen, initialFamilyData, loadFamilyDetails, loadFamilyHistory]);
+	}, [isOpen, patientId, initialFamilyData, loadFamilyDetails, loadFamilyHistory]);
 
 	const familyBalanceNumeric = useMemo(() => {
 		if (familyData?.balance === undefined || familyData?.balance === null || familyData?.balance === "") {
@@ -264,9 +334,10 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	const membersList = useMemo(() => familyData?.members ?? [], [familyData]);
 
 	const handleTogglePermission = useCallback((memberId: string) => {
+		dirtyPermissionsRef.current.add(memberId);
 		setSpendingPermissions((prev) => ({
 			...prev,
-			[memberId]: !prev[memberId],
+			[memberId]: prev[memberId] !== true,
 		}));
 	}, []);
 
@@ -277,7 +348,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			// Канонический вызов PATCH /api/finance/family/permissions
 			const permissionsPayload = membersList.map((m) => ({
 				memberId: m.id,
-				canSpendFamilyWallet: spendingPermissions[m.id] ?? true,
+				canSpendFamilyWallet: spendingPermissions[m.id] === true,
 			}));
 
 			const batchOk = await updateFamilyPermissionsBatchApi({
@@ -289,7 +360,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			if (!batchOk) {
 				// Fallback к поштучному сохранению связей при необходимости
 				const promises = membersList.map(async (member) => {
-					const canSpend = spendingPermissions[member.id] ?? true;
+					const canSpend = spendingPermissions[member.id] === true;
 					const matchingRel = relationships.find(
 						(r) =>
 							(r.patientId === member.id || r.relatedPatientId === member.id) &&
@@ -321,6 +392,11 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 			}
 
 			showToast("Права распоряжения семейным авансом сохранены", "success");
+			for (const entry of permissionsPayload) {
+				if ((latestPermissionsRef.current[entry.memberId] === true) === entry.canSpendFamilyWallet) {
+					dirtyPermissionsRef.current.delete(entry.memberId);
+				}
+			}
 			await loadFamilyDetails();
 			props.onFamilyDataChanged?.();
 		} catch (err: unknown) {
@@ -379,7 +455,7 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	);
 
 	const handleAddMember = useCallback(
-		async (memberPatientId: string, canSpend = true) => {
+		async (memberPatientId: string, canSpend = false) => {
 			if (!familyData?.id) {
 				showToast("Сначала создайте семейную группу", "warning");
 				return;
@@ -532,13 +608,13 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 	);
 
 	const handleJoinExistingFamilyGroup = useCallback(
-		async (targetFamilyGroupId: string) => {
+		async (targetFamilyGroupId: string, canSpend = false) => {
 			if (!patientId || !targetFamilyGroupId) return;
 			setLoading(true);
 			try {
 				await addFamilyMemberApi(targetFamilyGroupId, {
 					patientId,
-					canSpendFamilyWallet: true,
+					canSpendFamilyWallet: canSpend === true,
 				});
 				showToast("Пациент добавлен в семейную группу", "success");
 				await loadFamilyDetails();
@@ -563,6 +639,8 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 		loading,
 		savingPermissions,
 		permissionsLoadFailed,
+		detailsLoadError,
+		historyLoadError,
 		familyData,
 		setFamilyData,
 		spendingPermissions,

@@ -201,7 +201,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				});
 			}
 
-			const isSolo = mode === "solo_doctor" || mode === "one_chair";
+			const isSolo = mode === "solo_doctor";
 			const existingFlags = toJsonFlagsRecord(currentOrg?.workspaceFeatureFlags);
 
 			const updatedFlags = {

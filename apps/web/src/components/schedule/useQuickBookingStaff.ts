@@ -24,7 +24,7 @@ export function useQuickBookingStaff(dashboard?: Dashboard | null) {
   );
   const assistants = useMemo(() => staff.filter((m) => m.active && m.role === "assistant"), [staff]);
   const chairs = useMemo(() => (dashboard?.clinicSettings?.chairs ?? []).filter((c) => c.active), [dashboard?.clinicSettings?.chairs]);
-  const isSoloClinic = dashboard?.clinicSettings?.profile?.mode === "solo_doctor" || dashboard?.clinicSettings?.profile?.mode === "one_chair" || (doctors.length <= 1 && chairs.length <= 1);
+  const isSoloClinic = dashboard?.clinicSettings?.profile?.mode === "solo_doctor";
 
   return { staff, doctors, assistants, chairs, isSoloClinic };
 }

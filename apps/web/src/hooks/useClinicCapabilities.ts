@@ -61,13 +61,16 @@ export function useClinicCapabilities(
 	const resolvedMode = resolveClinicMode(clinicMode);
 
 	const scalePreset: SovereignScalePresetId =
-		resolvedMode === "solo_doctor" || resolvedMode === "one_chair"
+		resolvedMode === "solo_doctor"
 			? "solo_doctor"
 			: resolvedMode === "network_clinic"
 				? "network_center"
 				: "standard_clinic";
 
-	const presetLabel = getClinicProfileLabelByScaleId(scalePreset);
+	const presetLabel =
+		resolvedMode === "one_chair"
+			? "1 кресло с командой"
+			: getClinicProfileLabelByScaleId(scalePreset);
 
 	const capabilities = useMemo(
 		() => clinicCapabilities(resolvedMode),

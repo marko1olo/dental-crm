@@ -546,7 +546,8 @@ describe("Batch138 Part 2: effectiveClinicTimezone across documents, patients, f
 				capabilities,
 			}),
 		);
-		assert.ok(settingsLiveHtml.includes("Europe/Samara"));
+		assert.ok(settingsLiveHtml.includes('data-timezone="Europe/Samara"'));
+		assert.match(settingsLiveHtml, /Самарское стандартное время.*UTC\+4/);
 		assert.equal(settingsLiveHtml.includes("Asia/Vladivostok"), false);
 
 		const settingsInvalidHtml = renderToStaticMarkup(
@@ -556,7 +557,8 @@ describe("Batch138 Part 2: effectiveClinicTimezone across documents, patients, f
 				capabilities,
 			}),
 		);
-		assert.ok(settingsInvalidHtml.includes("Москва (МСК, UTC+3)"));
+		assert.ok(settingsInvalidHtml.includes('data-timezone="Europe/Moscow"'));
+		assert.match(settingsInvalidHtml, /Москва.*UTC\+3/);
 
 		const mobileHeaderHtml = renderToStaticMarkup(
 			React.createElement(MobilePatientHeaderCard, {

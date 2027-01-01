@@ -506,11 +506,13 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 
 			const flags = toFlagsRecord(org?.workspaceFeatureFlags);
 			const clinicMode =
-				org?.clinicMode === "solo_doctor" || org?.clinicMode === "one_chair"
+				org?.clinicMode === "solo_doctor"
 					? "solo_doctor"
-					: org?.clinicMode === "network_clinic"
-						? "clinic"
-						: "small_clinic";
+					: org?.clinicMode === "one_chair"
+						? "one_chair"
+						: org?.clinicMode === "network_clinic"
+							? "clinic"
+							: "small_clinic";
 			const isSolo = clinicMode === "solo_doctor";
 
 			const items = [

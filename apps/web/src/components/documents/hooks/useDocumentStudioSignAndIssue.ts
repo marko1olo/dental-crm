@@ -189,6 +189,7 @@ export interface UseDocumentStudioSignAndIssueOptions {
 	readonly recordConsentLocally: (key: string, grantedAtIso: string) => void;
 	readonly setHasSigned: (val: boolean) => void;
 	readonly showToast: (msg: string, type?: "success" | "error" | "info") => void;
+	readonly onTaxXmlStatus?: ((notice: { readonly status: "ready" | "unavailable"; readonly warning: string | null } | null) => void) | undefined;
 	readonly patientLocale?: SupportedUiLocale | undefined;
 	readonly patientDirection?: "ltr" | "rtl" | undefined;
 	readonly translatePatient?: ((key: I18nKey, params?: IcuParams) => string) | undefined;
@@ -201,6 +202,8 @@ export interface IssueAndSignResult {
 	readonly nowIso: string;
 	readonly isDigital: boolean;
 	readonly queuedOffline: boolean;
+	readonly taxXmlStatus?: "ready" | "unavailable" | undefined;
+	readonly taxXmlWarning?: string | undefined;
 }
 
 export async function executePaperConsentConfirm(
@@ -286,6 +289,8 @@ export async function executeDocumentIssueAndSign(
 	const nowIso = now.toISOString();
 	const isDigital = options.isSignPadOpen;
 	const signatureType = isDigital ? "digital_canvas" : "paper_scanned";
+	let issuedTaxXmlStatus: "ready" | "unavailable" | undefined;
+	let issuedTaxXmlWarning: string | undefined;
 
 	if (options.effectivePatientId && (options.activePackage === "pdn_consent" || options.activePackage === "egisz_refusal")) {
 		const statutoryEndpoint =
@@ -562,6 +567,14 @@ export async function executeDocumentIssueAndSign(
 				options.showToast(errMsg, "error");
 				throw new Error(errMsg);
 			}
+			const rawXmlStatus = issueRes.data?.taxXmlStatus;
+			if (rawXmlStatus === "ready" || rawXmlStatus === "unavailable") {
+				issuedTaxXmlStatus = rawXmlStatus;
+			}
+			const rawXmlWarning = issueRes.data?.taxXmlWarning;
+			if (typeof rawXmlWarning === "string" && rawXmlWarning.trim()) {
+				issuedTaxXmlWarning = rawXmlWarning.trim();
+			}
 		}
 
 		const consentPayload = {
@@ -648,7 +661,17 @@ export async function executeDocumentIssueAndSign(
 				code02Kopecks: options.taxCode02Kopecks,
 			}),
 		);
-		options.showToast("Справка для налогового вычета сформирована и отправлена на печать", "success");
+		if (options.activePackage === "tax_certificate" && issuedTaxXmlStatus && issuedTaxXmlStatus !== "ready") {
+			const detail = issuedTaxXmlWarning
+				? ` ${issuedTaxXmlWarning}`
+				: " Проверьте реквизиты клиники и плательщика, затем повторите выгрузку XML.";
+			options.showToast(
+				`Справка выдана для печати, но XML для ФНС не сформировался.${detail}`,
+				"info",
+			);
+		} else {
+			options.showToast("Справка для налогового вычета сформирована и отправлена на печать", "success");
+		}
 	} else if (options.activePackage === "intake") {
 		printPrimaryIntakePackage({
 			patient: {
@@ -680,7 +703,14 @@ export async function executeDocumentIssueAndSign(
 		options.showToast("Комплект документов утвержден и отправлен на печать", "success");
 	}
 
-	return { nowStr, nowIso, isDigital, queuedOffline: false };
+	return {
+		nowStr,
+		nowIso,
+		isDigital,
+		queuedOffline: false,
+		...(issuedTaxXmlStatus !== undefined ? { taxXmlStatus: issuedTaxXmlStatus } : {}),
+		...(issuedTaxXmlWarning !== undefined ? { taxXmlWarning: issuedTaxXmlWarning } : {}),
+	};
 }
 
 export function applyDocumentIssueSuccess(
@@ -688,6 +718,14 @@ export function applyDocumentIssueSuccess(
 	result: IssueAndSignResult,
 ): boolean {
 	if (result.queuedOffline) return false;
+	if (options.activePackage === "tax_certificate" && result.taxXmlStatus && result.taxXmlStatus !== "ready") {
+		options.onTaxXmlStatus?.({
+			status: result.taxXmlStatus,
+			warning: result.taxXmlWarning ?? null,
+		});
+	} else if (options.activePackage === "tax_certificate" && result.taxXmlStatus === "ready") {
+		options.onTaxXmlStatus?.(null);
+	}
 	options.setHasSigned(true);
 	options.onSigned?.({
 		packageKey: options.activePackage,

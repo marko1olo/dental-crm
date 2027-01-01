@@ -11,7 +11,9 @@ import {
 	getClinicProfileLabelByScaleId,
 	isLegacyDefaultClinicName,
 } from "../../../lib/clinicProfileCatalog";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import { resolveEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
+import { formatFriendlyTimeZoneLabel } from "../../../utils/dateTimeUtils";
 import { SovereignScalePresetsCard } from "../../onboarding/SovereignScalePresetsCard";
 import type { ClinicCapabilities } from "../../../hooks/useClinicCapabilities";
 
@@ -41,7 +43,12 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 	changeClinicMode,
 	hideScalePresets = true,
 }) => {
-	const presetDefaultClinicName = getClinicProfileLabelByScaleId(capabilities.scalePreset);
+	const clinicLocale = useClinicLocale();
+	// 08U: one_chair (1 кабинет с командой) != solo_doctor (личный приём без команды).
+	const isOneChairCustomMode = capabilities.isOneChair && !capabilities.isSoloDoctor;
+	const presetDefaultClinicName = isOneChairCustomMode
+		? "1 кресло с командой"
+		: getClinicProfileLabelByScaleId(capabilities.scalePreset);
 
 	const clinicDraftName = typeof clinicProfileDraft?.clinicName === "string" ? clinicProfileDraft.clinicName : "";
 	const clinicDraftLegal = typeof clinicProfileDraft?.legalName === "string" ? clinicProfileDraft.legalName : "";
@@ -70,10 +77,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 		draftProfileTimezone: clinicDraftTimezone,
 	});
 
-	const displayedTimezone =
-		rawTimezone === "Europe/Moscow"
-			? "Москва (МСК, UTC+3)"
-			: rawTimezone;
+	const displayedTimezone = formatFriendlyTimeZoneLabel(rawTimezone, clinicLocale.staffUiLocale);
 
 	return (
 		<div className="space-y-4">
@@ -104,12 +108,16 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 						{synchronizedClinicName}
 					</h2>
 					<p className="text-xs sm:text-sm text-[var(--muted)] leading-normal break-words mt-1 m-0">
-						{[displayedLegalName, displayedAddress, displayedTimezone].filter(Boolean).join(" · ")}
+						{displayedLegalName ? `${displayedLegalName} · ` : ""}
+						{displayedAddress} ·{" "}
+						<span data-timezone={rawTimezone} title={rawTimezone}>
+							{displayedTimezone}
+						</span>
 					</p>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
 					<span className="bg-[var(--teal-surface)] text-[var(--primary-text)] text-xs font-semibold px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
-						{getClinicProfileLabelByScaleId(capabilities.scalePreset)}
+						{presetDefaultClinicName}
 					</span>
 				</div>
 			</div>

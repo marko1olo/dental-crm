@@ -6,15 +6,46 @@
 
 import { History } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteStatusBanner } from "../../../ui";
 import { FamilyWalletHistoryRow } from "./FamilyWalletHistoryRow";
 import type { FamilyTransactionItem } from "./types";
 
 export interface FamilyWalletHistoryTableProps {
 	readonly transactions: readonly FamilyTransactionItem[];
+	readonly loadError?: string | null | undefined;
+	readonly onRetry?: (() => void) | undefined;
 }
 
 export const FamilyWalletHistoryTable: React.FC<FamilyWalletHistoryTableProps> =
-	React.memo(function FamilyWalletHistoryTable({ transactions }) {
+	React.memo(function FamilyWalletHistoryTable({ transactions, loadError, onRetry }) {
+		if (loadError) {
+			return (
+				<div
+					role="alert"
+					data-testid="family-wallet-history-error"
+					className="flex flex-col items-start gap-3 p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
+				>
+					<DenteStatusBanner
+						tone="warning"
+						message="История операций не загрузилась"
+						detail={loadError}
+						className="border-0 bg-transparent p-0 w-full"
+					/>
+					{onRetry && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onRetry}
+							data-testid="btn-retry-family-history"
+						>
+							Повторить
+						</DenteButton>
+					)}
+				</div>
+			);
+		}
+
 		if (transactions.length === 0) {
 			return (
 				<div className="flex flex-col items-center justify-center p-8 text-center bg-[var(--paper)] rounded-xl border border-[var(--line)] shadow-2xs">

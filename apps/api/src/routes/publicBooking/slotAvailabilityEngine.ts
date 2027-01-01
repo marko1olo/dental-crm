@@ -300,7 +300,7 @@ export function isBookableClinician(
 		return true;
 	}
 	if (role === "owner") {
-		if (clinicMode === "solo_doctor" || clinicMode === "one_chair") {
+		if (clinicMode === "solo_doctor") {
 			return true;
 		}
 		return Array.isArray(specialties) && specialties.length > 0;

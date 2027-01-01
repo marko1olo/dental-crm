@@ -400,3 +400,60 @@ export function isDateTimeLocalInputValue(value: string): boolean {
 	const minutes = Number(match[5]);
 	return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
 }
+
+export const SAMPLE_TIME_INSTANT = new Date("2026-06-15T11:30:00.000Z");
+
+/**
+ * Formats any valid IANA timezone as a human-readable localized name with an
+ * LTR-isolated UTC offset (safe for RTL locales such as `ar-AE`).
+ */
+export function formatFriendlyTimeZoneLabel(timeZone: string, locale: string): string {
+	try {
+		const offsetParts = new Intl.DateTimeFormat([locale], {
+			timeZone,
+			timeZoneName: "shortOffset",
+		}).formatToParts(SAMPLE_TIME_INSTANT);
+		const rawOffset = offsetParts.find((part) => part.type === "timeZoneName")?.value ?? "";
+		const utcOffset = rawOffset.replace(/^GMT/, "UTC");
+		let zoneName = "";
+		try {
+			const nameParts = new Intl.DateTimeFormat([locale], {
+				timeZone,
+				timeZoneName: "longGeneric",
+			}).formatToParts(SAMPLE_TIME_INSTANT);
+			zoneName = nameParts.find((part) => part.type === "timeZoneName")?.value ?? "";
+		} catch (nameErr) {
+			clientLogger.warn("[dateTimeUtils] longGeneric timezone unavailable", nameErr, {
+				module: "settings",
+				timeZone,
+				locale,
+			});
+		}
+		let isolatedOffset = "";
+		if (utcOffset) {
+			const offsetMatch = utcOffset.match(/^(.*?)([+\-\u2212]\d+(?::\d+)?)$/);
+			if (offsetMatch) {
+				const prefix = (offsetMatch[1] ?? "").trim();
+				const signed = offsetMatch[2] ?? "";
+				if (/^(?:UTC|GMT)$/i.test(prefix)) {
+					isolatedOffset = `\u2066${prefix}${signed}\u2069`;
+				} else if (prefix) {
+					isolatedOffset = `${prefix} \u2066${signed}\u2069`;
+				} else {
+					isolatedOffset = `\u2066${signed}\u2069`;
+				}
+			} else {
+				isolatedOffset = `\u2066${utcOffset}\u2069`;
+			}
+		}
+		if (zoneName && isolatedOffset) return `${zoneName} (${isolatedOffset})`;
+		return zoneName || isolatedOffset || timeZone;
+	} catch (err) {
+		clientLogger.warn("[dateTimeUtils] Failed to format timezone label", err, {
+			module: "settings",
+			timeZone,
+			locale,
+		});
+		return timeZone;
+	}
+}

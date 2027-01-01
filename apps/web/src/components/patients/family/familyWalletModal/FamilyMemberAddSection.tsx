@@ -24,7 +24,7 @@ export interface FamilyMemberAddSectionProps {
 	readonly existingMemberIds: readonly string[];
 	readonly onCreateFamilyGroup?: ((name: string) => Promise<void>) | undefined;
 	readonly onSearchFamilyGroups?: ((search?: string) => Promise<FamilyGroupListItem[]>) | undefined;
-	readonly onJoinFamilyGroup?: ((familyGroupId: string) => Promise<void>) | undefined;
+	readonly onJoinFamilyGroup?: ((familyGroupId: string, canSpend?: boolean) => Promise<void>) | undefined;
 	readonly onAddMember?: ((targetPatientId: string, canSpend: boolean) => Promise<void>) | undefined;
 }
 
@@ -47,7 +47,8 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 		const [searchQuery, setSearchQuery] = useState("");
 		const [searchResults, setSearchResults] = useState<PatientSearchResult[]>([]);
 		const [selectedPatient, setSelectedPatient] = useState<PatientSearchResult | null>(null);
-		const [canSpend, setCanSpend] = useState(true);
+		const [canSpend, setCanSpend] = useState(false);
+		const [joinCanSpend, setJoinCanSpend] = useState(false);
 		const [isSubmitting, setIsSubmitting] = useState(false);
 		const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -191,30 +192,38 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 								</DenteButton>
 							</div>
 							{existingGroups.length > 0 && (
-								<div className="max-h-36 overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--paper)] divide-y divide-[var(--line)]">
-									{existingGroups.map((group) => (
-										<div
-											key={group.id}
-											className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs"
-										>
-											<span className="font-semibold text-[var(--ink)] truncate">
-												{group.name}
-											</span>
-											<DenteButton
-												type="button"
-												variant="secondary"
-												size="sm"
-												disabled={isSubmitting}
-												onClick={() => {
-													setIsSubmitting(true);
-													void onJoinFamilyGroup(group.id).finally(() => setIsSubmitting(false));
-												}}
-												data-testid={`btn-join-family-group-${group.id}`}
+								<div className="space-y-2">
+									<DenteCheckbox
+										checked={joinCanSpend}
+										onCheckedChange={setJoinCanSpend}
+										label="Разрешить списание с общего семейного счёта"
+										data-testid="checkbox-join-family-can-spend"
+									/>
+									<div className="max-h-36 overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--paper)] divide-y divide-[var(--line)]">
+										{existingGroups.map((group) => (
+											<div
+												key={group.id}
+												className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs"
 											>
-												Присоединить
-											</DenteButton>
-										</div>
-									))}
+												<span className="font-semibold text-[var(--ink)] truncate">
+													{group.name}
+												</span>
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													disabled={isSubmitting}
+													onClick={() => {
+														setIsSubmitting(true);
+														void onJoinFamilyGroup(group.id, joinCanSpend).finally(() => setIsSubmitting(false));
+													}}
+													data-testid={`btn-join-family-group-${group.id}`}
+												>
+													Присоединить
+												</DenteButton>
+											</div>
+										))}
+									</div>
 								</div>
 							)}
 						</div>
@@ -319,7 +328,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 									type="text"
 									value={searchQuery}
 									onChange={(e) => setSearchQuery(e.target.value)}
-									placeholder="Поиск по ФИО или телефону пациента..."
+									placeholder="ФИО или телефон пациента"
 									leftIcon={<Search className="w-3.5 h-3.5" />}
 									data-testid="input-search-family-member"
 									autoFocus

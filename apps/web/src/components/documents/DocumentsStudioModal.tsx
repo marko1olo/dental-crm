@@ -179,6 +179,10 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	const [mobileTab, setMobileTab] = useState<"controls" | "preview">("controls");
 	const [toastNotice, setToastNotice] = useState<string | null>(null);
 	const [toastType, setToastType] = useState<"success" | "error" | "info">("info");
+	const [taxXmlNotice, setTaxXmlNotice] = useState<{
+		readonly status: "ready" | "unavailable";
+		readonly warning: string | null;
+	} | null>(null);
 
 	const resolvedSavedDocumentId = useMemo(() => {
 		const candidate = initialDocId?.trim();
@@ -188,7 +192,8 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 
 	useEffect(() => {
 		setServerRenderedOverride(null);
-	}, [activePackage, activeConsentSubKind]);
+		setTaxXmlNotice(null);
+	}, [activePackage, activeConsentSubKind, taxYear]);
 
 	useEffect(() => {
 		if (!isOpen || !resolvedSavedDocumentId) return;
@@ -413,6 +418,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		recordConsentLocally,
 		setHasSigned,
 		showToast,
+		onTaxXmlStatus: setTaxXmlNotice,
 		patientLocale: patientPreferredLocale,
 		patientDirection,
 		translatePatient: tPatient,
@@ -540,6 +546,8 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							doctorFullName={effectiveDoctorName}
 							toastNotice={toastNotice}
 							toastType={toastType}
+							taxXmlNotice={activePackage === "tax_certificate" ? taxXmlNotice : null}
+							onRetryTaxXml={handleDownloadXml}
 						/>
 
 						{/* Подписание документа по SMS-коду */}

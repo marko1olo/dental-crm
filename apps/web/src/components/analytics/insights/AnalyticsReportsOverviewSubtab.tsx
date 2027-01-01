@@ -17,7 +17,9 @@ import {
 	TrendingUp,
 	Users,
 } from "lucide-react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import {
 	fetchAiDiagnosticsAnalyticsApi,
@@ -89,15 +91,71 @@ const EMPTY_OVERVIEW: ReportsOverviewState = {
 	utilization: null,
 };
 
-const WEEKDAY_NAMES_RU: Readonly<Record<number, string>> = {
-	1: "Понедельник",
-	2: "Вторник",
-	3: "Среда",
-	4: "Четверг",
-	5: "Пятница",
-	6: "Суббота",
-	7: "Воскресенье",
+type ReportSourceKey =
+	| "appointments"
+	| "patientFlow"
+	| "scheduleLoad"
+	| "reminderEffect"
+	| "chairs"
+	| "aiDiagnostics"
+	| "doctors"
+	| "financialSummary"
+	| "revenueTimeline"
+	| "dashboard"
+	| "utilization";
+
+const REPORT_SOURCE_LABELS_RU: Readonly<Record<ReportSourceKey, string>> = {
+	appointments: "воронка записей",
+	patientFlow: "поток пациентов",
+	scheduleLoad: "пик расписания",
+	reminderEffect: "эффект напоминаний",
+	chairs: "загрузка кресел",
+	aiDiagnostics: "анализ снимков",
+	doctors: "выработка врачей",
+	financialSummary: "выручка",
+	revenueTimeline: "динамика выручки",
+	dashboard: "принятие планов",
+	utilization: "себестоимость кресла",
 };
+
+export function formatWeekdayLabel(isoWeekday: number, locale: string): string {
+	const safeDay = Number.isInteger(isoWeekday) && isoWeekday >= 1 && isoWeekday <= 7 ? isoWeekday : null;
+	if (safeDay === null) return "День";
+	try {
+		// 2024-01-01 is Monday (ISO weekday 1)
+		const refDate = new Date(Date.UTC(2024, 0, safeDay, 12, 0, 0));
+		const raw = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(refDate);
+		return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "День";
+	} catch (err: unknown) {
+		clientLogger.warn("Некорректная локаль при форматировании дня недели", err, {
+			module: "AnalyticsReportsOverviewSubtab",
+			locale,
+		});
+		return "День";
+	}
+}
+
+export function buildPartialReportsErrorSummary(
+	failedLabels: readonly string[],
+	totalRequested: number,
+): string {
+	const shown = failedLabels.slice(0, 4).join(", ");
+	const suffix = failedLabels.length > 4 ? ` и ещё ${failedLabels.length - 4}` : "";
+	return `Загружена часть отчётов (не ответили ${failedLabels.length} из ${totalRequested}): ${shown}${suffix}. Нажмите «Повторить».`;
+}
+
+function formatLocalizedInteger(value: number, locale: string): string {
+	const safe = Number.isFinite(value) ? value : 0;
+	try {
+		return new Intl.NumberFormat(locale).format(safe);
+	} catch (err: unknown) {
+		clientLogger.warn("Некорректная локаль при форматировании числа отчёта", err, {
+			module: "AnalyticsReportsOverviewSubtab",
+			locale,
+		});
+		return String(safe);
+	}
+}
 
 function mapPeriodToAnalyticsRange(period: string): string {
 	if (period === "day") return "today";
@@ -149,14 +207,23 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 	isSoloDoctor,
 	clinicTimezone,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const moneyOptions = {
+		currencyCode: clinicLocale.currencyCode,
+		locale: clinicLocale.staffUiLocale,
+	};
 	const [loading, setLoading] = useState<boolean>(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
+	const [partialError, setPartialError] = useState<string | null>(null);
+	const [failedKeys, setFailedKeys] = useState<ReadonlySet<ReportSourceKey>>(() => new Set());
 	const [state, setState] = useState<ReportsOverviewState>(EMPTY_OVERVIEW);
 
 	const loadReports = useCallback(
 		async (signal?: AbortSignal) => {
 			setLoading(true);
 			setLoadError(null);
+			setPartialError(null);
+			setFailedKeys(new Set());
 			const reportParams = { period, clinicTimezone };
 			const rangeParams = { range: mapPeriodToAnalyticsRange(period) };
 			const reqOpts = signal ? { signal } : undefined;
@@ -199,28 +266,45 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 
 			if (signal?.aborted) return;
 
-			const rejected = [
-				apptRes,
-				flowRes,
-				schedRes,
-				remRes,
-				chairsRes,
-				aiRes,
-				doctorsRes,
-				finRes,
-				revRes,
-				dashRes,
-				utilRes,
-			].filter((r): r is PromiseRejectedResult => r.status === "rejected");
+			const requestedEntries: ReadonlyArray<readonly [ReportSourceKey, PromiseSettledResult<unknown>]> = [
+				["appointments", apptRes],
+				["patientFlow", flowRes],
+				["scheduleLoad", schedRes],
+				["reminderEffect", remRes],
+				["chairs", chairsRes],
+				["aiDiagnostics", aiRes],
+				...(!isSoloDoctor ? ([["doctors", doctorsRes]] as const) : []),
+				...(showFinancialTab
+					? ([
+							["financialSummary", finRes],
+							["revenueTimeline", revRes],
+							["dashboard", dashRes],
+							["utilization", utilRes],
+						] as const)
+					: []),
+			];
 
-			if (rejected.length > 0) {
+			const nextFailedKeys = new Set<ReportSourceKey>();
+			const failedLabels: string[] = [];
+			const rejectionReasons: unknown[] = [];
+
+			for (const [key, settled] of requestedEntries) {
+				if (settled.status === "rejected") {
+					nextFailedKeys.add(key);
+					failedLabels.push(REPORT_SOURCE_LABELS_RU[key]);
+					rejectionReasons.push(settled.reason);
+				}
+			}
+
+			if (rejectionReasons.length > 0) {
 				clientLogger.warn("Часть аналитических отчётов не загрузилась", {
 					module: "AnalyticsReportsOverviewSubtab",
-					failedCount: rejected.length,
+					failedCount: rejectionReasons.length,
+					failedKeys: Array.from(nextFailedKeys),
 					firstReason:
-						rejected[0]?.reason instanceof Error
-							? rejected[0].reason.message
-							: String(rejected[0]?.reason ?? ""),
+						rejectionReasons[0] instanceof Error
+							? rejectionReasons[0].message
+							: String(rejectionReasons[0] ?? ""),
 				});
 			}
 
@@ -239,15 +323,12 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 			};
 
 			setState(nextState);
+			setFailedKeys(nextFailedKeys);
 
-			const hasAnyLoaded =
-				nextState.appointments !== null ||
-				nextState.patientFlow !== null ||
-				nextState.chairs !== null ||
-				nextState.financialSummary !== null;
-
-			if (!hasAnyLoaded && rejected.length > 0) {
-				setLoadError(classifyReportsLoadError(rejected.map((r) => r.reason)));
+			if (rejectionReasons.length === requestedEntries.length && rejectionReasons.length > 0) {
+				setLoadError(classifyReportsLoadError(rejectionReasons));
+			} else if (rejectionReasons.length > 0) {
+				setPartialError(buildPartialReportsErrorSummary(failedLabels, requestedEntries.length));
 			}
 			setLoading(false);
 		},
@@ -265,7 +346,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 		state.scheduleLoad?.busiestWeekday !== undefined &&
 		state.scheduleLoad?.busiestHour !== null &&
 		state.scheduleLoad?.busiestHour !== undefined
-			? `${WEEKDAY_NAMES_RU[state.scheduleLoad.busiestWeekday] ?? "День"}, ${String(state.scheduleLoad.busiestHour).padStart(2, "0")}:00`
+			? `${formatWeekdayLabel(state.scheduleLoad.busiestWeekday, clinicLocale.staffUiLocale)}, ${String(state.scheduleLoad.busiestHour).padStart(2, "0")}:00`
 			: "Пока не определился";
 
 	return (
@@ -293,20 +374,26 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 				</DenteButton>
 			</div>
 
-			{loadError && !loading && (
+			{(loadError || partialError) && !loading && (
 				<div
-					className="p-3.5 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)] flex flex-wrap items-center justify-between gap-3 text-sm"
+					className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-sm ${
+						loadError
+							? "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]"
+							: "border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-fg)]"
+					}`}
 					role="alert"
+					data-testid={loadError ? "analytics-reports-error" : "analytics-reports-partial-error"}
 				>
 					<div className="flex items-center gap-2 min-w-0">
 						<AlertCircle className="w-4 h-4 shrink-0" />
-						<span>{loadError}</span>
+						<span>{loadError ?? partialError}</span>
 					</div>
 					<DenteButton
 						variant="secondary"
 						size="sm"
 						clinicalAutonomy
 						onClick={() => void loadReports()}
+						data-testid="analytics-reports-retry-btn"
 					>
 						Повторить
 					</DenteButton>
@@ -319,12 +406,20 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 						<span>Воронка записей</span>
 						<CalendarCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
-					<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
-						{loading ? "—" : (state.appointments?.total ?? 0).toLocaleString("ru-RU")}
+					<div className="mt-2 text-2xl font-bold dente-money font-sans tabular-nums text-left text-[var(--ink)]">
+						{loading || failedKeys.has("appointments")
+							? "—"
+							: formatLocalizedInteger(state.appointments?.total ?? 0, clinicLocale.staffUiLocale)}
 					</div>
 					<div className="mt-1.5 text-xs text-[var(--ink-muted)] flex flex-wrap gap-x-3 gap-y-0.5">
-						<span>Завершено: {formatRatioPct(state.appointments?.completionRate)}</span>
-						<span>Потерь: {state.appointments?.lostAppointments ?? 0}</span>
+						{failedKeys.has("appointments") ? (
+							<span>Ошибка загрузки</span>
+						) : (
+							<>
+								<span>Завершено: {formatRatioPct(state.appointments?.completionRate)}</span>
+								<span>Потерь: {state.appointments?.lostAppointments ?? 0}</span>
+							</>
+						)}
 					</div>
 				</DenteCard>
 
@@ -333,17 +428,24 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 						<span>Поток пациентов</span>
 						<Users className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
-					<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
-						{loading
+					<div className="mt-2 text-2xl font-bold dente-money font-sans tabular-nums text-left text-[var(--ink)]">
+						{loading || failedKeys.has("patientFlow")
 							? "—"
-							: (
+							: formatLocalizedInteger(
 									(state.patientFlow?.newTotal ?? 0) +
-									(state.patientFlow?.returningTotal ?? 0)
-								).toLocaleString("ru-RU")}
+										(state.patientFlow?.returningTotal ?? 0),
+									clinicLocale.staffUiLocale,
+								)}
 					</div>
 					<div className="mt-1.5 text-xs text-[var(--ink-muted)] flex flex-wrap gap-x-3 gap-y-0.5">
-						<span>Новых: {state.patientFlow?.newTotal ?? 0}</span>
-						<span>Повторных: {state.patientFlow?.returningTotal ?? 0}</span>
+						{failedKeys.has("patientFlow") ? (
+							<span>Ошибка загрузки</span>
+						) : (
+							<>
+								<span>Новых: {state.patientFlow?.newTotal ?? 0}</span>
+								<span>Повторных: {state.patientFlow?.returningTotal ?? 0}</span>
+							</>
+						)}
 					</div>
 				</DenteCard>
 
@@ -353,10 +455,12 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 						<Clock className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
 					<div className="mt-2 text-base font-semibold text-[var(--ink)]">
-						{loading ? "—" : busiestLabel}
+						{loading || failedKeys.has("scheduleLoad") ? "—" : busiestLabel}
 					</div>
 					<div className="mt-1.5 text-xs text-[var(--ink-muted)]">
-						Активных слотов в сетке: {state.scheduleLoad?.cells.length ?? 0}
+						{failedKeys.has("scheduleLoad")
+							? "Ошибка загрузки"
+							: `Активных слотов в сетке: ${state.scheduleLoad?.cells.length ?? 0}`}
 					</div>
 				</DenteCard>
 
@@ -365,12 +469,20 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 						<span>Анализ снимков</span>
 						<ScanLine className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 					</div>
-					<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
-						{loading ? "—" : (state.aiDiagnostics?.aiExaminedCount ?? 0).toLocaleString("ru-RU")}
+					<div className="mt-2 text-2xl font-bold dente-money font-sans tabular-nums text-left text-[var(--ink)]">
+						{loading || failedKeys.has("aiDiagnostics")
+							? "—"
+							: formatLocalizedInteger(state.aiDiagnostics?.aiExaminedCount ?? 0, clinicLocale.staffUiLocale)}
 					</div>
 					<div className="mt-1.5 text-xs text-[var(--ink-muted)] flex flex-wrap gap-x-3 gap-y-0.5">
-						<span>Отчётов: {state.aiDiagnostics?.reportsCount ?? 0}</span>
-						<span>Находок: {state.aiDiagnostics?.findingsCount ?? 0}</span>
+						{failedKeys.has("aiDiagnostics") ? (
+							<span>Ошибка загрузки</span>
+						) : (
+							<>
+								<span>Отчётов: {state.aiDiagnostics?.reportsCount ?? 0}</span>
+								<span>Находок: {state.aiDiagnostics?.findingsCount ?? 0}</span>
+							</>
+						)}
 					</div>
 				</DenteCard>
 			</div>
@@ -383,8 +495,8 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							<TrendingUp className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						</div>
 						<div className="mt-2">
-							{loading ? (
-								<span className="text-xl font-mono text-[var(--ink-muted)]">—</span>
+							{loading || failedKeys.has("financialSummary") ? (
+								<span className="text-xl dente-money font-sans tabular-nums text-left text-[var(--ink-muted)]">—</span>
 							) : (
 								<DenteMoney
 									kopecks={state.financialSummary?.totalRevenueKopecks ?? 0}
@@ -395,14 +507,20 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							)}
 						</div>
 						<div className="mt-1.5 text-xs text-[var(--ink-muted)] space-y-0.5">
+							{failedKeys.has("financialSummary") ? (
+								<div>Ошибка загрузки</div>
+							) : (
+								<div>
+									Денежный приток:{" "}
+									<span className="dente-money font-sans tabular-nums text-[var(--ink)]">
+										{formatMinorDisplayMoney(state.financialSummary?.cashInflowKopecks ?? 0, moneyOptions)}
+									</span>
+								</div>
+							)}
 							<div>
-								Денежный приток:{" "}
-								<span className="dente-money font-sans tabular-nums text-[var(--ink)]">
-									{formatKopecksToRub(state.financialSummary?.cashInflowKopecks ?? 0)}
-								</span>
-							</div>
-							<div>
-								Динамика по точкам: {formatIntervalCountRu(state.revenueTimeline?.points.length ?? 0)}
+								{failedKeys.has("revenueTimeline")
+									? "Динамика по точкам: ошибка загрузки"
+									: `Динамика по точкам: ${formatIntervalCountRu(state.revenueTimeline?.points.length ?? 0)}`}
 							</div>
 						</div>
 					</DenteCard>
@@ -413,8 +531,8 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							<Armchair className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						</div>
 						<div className="mt-2">
-							{loading ? (
-								<span className="text-xl font-mono text-[var(--ink-muted)]">—</span>
+							{loading || failedKeys.has("utilization") ? (
+								<span className="text-xl dente-money font-sans tabular-nums text-left text-[var(--ink-muted)]">—</span>
 							) : (
 								<DenteMoney
 									kopecks={state.utilization?.chairHourlyCostKopecks ?? 0}
@@ -426,10 +544,14 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 						</div>
 						<div className="mt-1.5 text-xs text-[var(--ink-muted)] space-y-0.5">
 							<div>
-								Загрузка кресел: {state.utilization?.chairOccupancyRatePercent ?? 0}%
+								{failedKeys.has("utilization")
+									? "Загрузка кресел: ошибка загрузки"
+									: `Загрузка кресел: ${state.utilization?.chairOccupancyRatePercent ?? 0}%`}
 							</div>
 							<div>
-								Активных кресел в отчёте: {state.chairs?.rows.length ?? 0}
+								{failedKeys.has("chairs")
+									? "Активных кресел в отчёте: ошибка загрузки"
+									: `Активных кресел в отчёте: ${state.chairs?.rows.length ?? 0}`}
 							</div>
 						</div>
 					</DenteCard>
@@ -439,20 +561,26 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							<span>Принятие планов лечения</span>
 							<Activity className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
 						</div>
-						<div className="mt-2 text-2xl font-bold font-mono tabular-nums text-[var(--ink)]">
-							{loading
+						<div className="mt-2 text-2xl font-bold dente-money font-sans tabular-nums text-left text-[var(--ink)]">
+							{loading || failedKeys.has("dashboard")
 								? "—"
 								: `${state.dashboard?.tierAcceptance?.overallAcceptancePercent ?? 0}%`}
 						</div>
 						<div className="mt-1.5 text-xs text-[var(--ink-muted)] space-y-0.5">
-							<div>
-								Согласовано: {state.dashboard?.tierAcceptance?.acceptedPlansCount ?? 0} из{" "}
-								{state.dashboard?.tierAcceptance?.totalPlansCount ?? 0}
-							</div>
-							<div>
-								Конверсия консультаций:{" "}
-								{state.dashboard?.tierAcceptance?.consultationToPlanConversionPercent ?? 0}%
-							</div>
+							{failedKeys.has("dashboard") ? (
+								<div>Ошибка загрузки</div>
+							) : (
+								<>
+									<div>
+										Согласовано: {state.dashboard?.tierAcceptance?.acceptedPlansCount ?? 0} из{" "}
+										{state.dashboard?.tierAcceptance?.totalPlansCount ?? 0}
+									</div>
+									<div>
+										Конверсия консультаций:{" "}
+										{state.dashboard?.tierAcceptance?.consultationToPlanConversionPercent ?? 0}%
+									</div>
+								</>
+							)}
 						</div>
 					</DenteCard>
 				</div>
@@ -473,14 +601,23 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 					)}
 				</div>
 
-				{state.reminderEffect && !state.reminderEffect.isEmpty ? (
+				{failedKeys.has("reminderEffect") ? (
+					<DenteEmptyState
+						compact
+						variant="plain"
+						title="Не удалось загрузить эффект напоминаний"
+						description="Нажмите «Повторить», чтобы заново запросить сравнение записей."
+						actionLabel="Повторить"
+						onAction={() => void loadReports()}
+					/>
+				) : state.reminderEffect && !state.reminderEffect.isEmpty ? (
 					<div className="space-y-2.5">
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
 							<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 								<div className="font-medium text-[var(--ink)]">С напоминанием</div>
 								<div className="mt-1 text-[var(--ink-muted)]">
-									Приёмов: <strong className="font-mono text-[var(--ink)]">{state.reminderEffect.reminded.appointments}</strong> · Потери (отмены и неявки):{" "}
-									<strong className="font-mono text-[var(--ink)]">
+									Приёмов: <strong className="dente-money font-sans tabular-nums text-[var(--ink)]">{state.reminderEffect.reminded.appointments}</strong> · Потери (отмены и неявки):{" "}
+									<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
 										{formatRatioPct(state.reminderEffect.reminded.lostRate)}
 									</strong>
 								</div>
@@ -488,8 +625,8 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 							<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 								<div className="font-medium text-[var(--ink)]">Без напоминания</div>
 								<div className="mt-1 text-[var(--ink-muted)]">
-									Приёмов: <strong className="font-mono text-[var(--ink)]">{state.reminderEffect.notReminded.appointments}</strong> · Потери (отмены и неявки):{" "}
-									<strong className="font-mono text-[var(--ink)]">
+									Приёмов: <strong className="dente-money font-sans tabular-nums text-[var(--ink)]">{state.reminderEffect.notReminded.appointments}</strong> · Потери (отмены и неявки):{" "}
+									<strong className="dente-money font-sans tabular-nums text-[var(--ink)]">
 										{formatRatioPct(state.reminderEffect.notReminded.lostRate)}
 									</strong>
 								</div>
@@ -513,18 +650,29 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 				)}
 			</DenteCard>
 
-			{!isSoloDoctor && state.doctors && (
+			{!isSoloDoctor && (state.doctors || failedKeys.has("doctors")) && (
 				<DenteCard padding="md" data-testid="analytics-doctors-performance-card">
 					<div className="flex flex-wrap items-center justify-between gap-2 mb-3">
 						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
 							Выработка врачей за период
 						</h4>
-						<span className="text-xs text-[var(--ink-muted)]">
-							Врачей в отчёте: {state.doctors.rows.length}
-						</span>
+						{state.doctors && (
+							<span className="text-xs text-[var(--ink-muted)]">
+								Врачей в отчёте: {state.doctors.rows.length}
+							</span>
+						)}
 					</div>
 
-					{state.doctors.rows.length === 0 ? (
+					{failedKeys.has("doctors") || !state.doctors ? (
+						<DenteEmptyState
+							compact
+							variant="plain"
+							title="Не удалось загрузить выработку врачей"
+							description="Нажмите «Повторить», чтобы заново запросить отчёт по врачам."
+							actionLabel="Повторить"
+							onAction={() => void loadReports()}
+						/>
+					) : state.doctors.rows.length === 0 ? (
 						<DenteEmptyState
 							compact
 							variant="plain"
@@ -554,7 +702,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 										header: "Приёмы",
 										align: "right",
 										render: (doc) => (
-											<span className="font-mono tabular-nums text-[var(--ink)]">
+											<span className="dente-money font-sans tabular-nums text-[var(--ink)]">
 												{doc.appointmentsCompleted} / {doc.appointmentsTotal}
 											</span>
 										),
@@ -564,7 +712,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 										header: "Явка",
 										align: "right",
 										render: (doc) => (
-											<span className="font-mono tabular-nums text-[var(--ink-muted)]">
+											<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">
 												{formatRatioPct(doc.completionRate)}
 											</span>
 										),
@@ -586,7 +734,7 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 														return ticketKop !== null ? (
 															<DenteMoney kopecks={ticketKop} size="xs" emphasize="muted" />
 														) : (
-															<span className="font-mono text-[var(--ink-muted)]">—</span>
+															<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">—</span>
 														);
 													},
 												},
@@ -628,10 +776,10 @@ export const AnalyticsReportsOverviewSubtab: React.FC<AnalyticsReportsOverviewSu
 											{showFinancialTab ? <DenteMoney kopecks={revKop} size="sm" /> : null}
 										</div>
 										<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-											<span className="font-mono tabular-nums">
+											<span className="dente-money font-sans tabular-nums text-left">
 												Приёмы: {doc.appointmentsCompleted} / {doc.appointmentsTotal}
 											</span>
-											<span className="font-mono tabular-nums">
+											<span className="dente-money font-sans tabular-nums">
 												Явка: {formatRatioPct(doc.completionRate)}
 											</span>
 										</div>

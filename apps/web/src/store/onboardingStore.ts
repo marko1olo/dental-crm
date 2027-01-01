@@ -236,15 +236,19 @@ export const useOnboardingStore = create<OnboardingState>()(
 					let newChairs = [...state.chairs];
 					const newSchedule = { ...state.schedule };
 					// Adapt default chairs if user hasn't heavily modified them
-					if (mode === "solo_doctor" || mode === "one_chair") {
+					if (mode === "solo_doctor") {
 						if (newChairs.length > 1 && newChairs[0]) {
-							newChairs = [{ ...newChairs[0], name: mode === "solo_doctor" ? "Кресло 1 (Терапия)" : "Кабинет 1", isDefault: true }];
+							newChairs = [{ ...newChairs[0], name: "Кресло 1 (Терапия)", isDefault: true }];
 						} else if (newChairs.length === 0) {
-							newChairs = [{ id: "chair-1", name: mode === "solo_doctor" ? "Кресло 1 (Терапия)" : "Кабинет 1", specialty: "therapist", isDefault: true }];
+							newChairs = [{ id: "chair-1", name: "Кресло 1 (Терапия)", specialty: "therapist", isDefault: true }];
 						}
-						if (mode === "solo_doctor") {
-							newSchedule.workdayStart = "09:00";
-							newSchedule.workdayEnd = "18:00";
+						newSchedule.workdayStart = "09:00";
+						newSchedule.workdayEnd = "18:00";
+					} else if (mode === "one_chair") {
+						if (newChairs.length > 1 && newChairs[0]) {
+							newChairs = [{ ...newChairs[0], name: "Кабинет 1", isDefault: true }];
+						} else if (newChairs.length === 0) {
+							newChairs = [{ id: "chair-1", name: "Кабинет 1", specialty: "therapist", isDefault: true }];
 						}
 					} else if (mode === "small_clinic") {
 						if (newChairs.length < 2) {

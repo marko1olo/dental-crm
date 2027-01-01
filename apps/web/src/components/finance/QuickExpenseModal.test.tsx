@@ -64,19 +64,19 @@ describe("QuickExpenseModal — SSR, Validation & Reason API Contracts", () => {
 	it("validateQuickExpenseDraft rejects bad amounts, empty/impossible dates, and normalizes ISO & DD.MM.YYYY", () => {
 		assert.deepEqual(validateQuickExpenseDraft("", "2026-12-27"), {
 			ok: false,
-			message: "Укажите корректную сумму расхода в рублях.",
+			message: "Укажите корректную сумму расхода.",
 		});
 		assert.deepEqual(validateQuickExpenseDraft("abc", "2026-12-27"), {
 			ok: false,
-			message: "Укажите корректную сумму расхода в рублях.",
+			message: "Укажите корректную сумму расхода.",
 		});
 		assert.deepEqual(validateQuickExpenseDraft("0", "2026-12-27"), {
 			ok: false,
-			message: "Укажите корректную сумму расхода в рублях.",
+			message: "Укажите корректную сумму расхода.",
 		});
 		assert.deepEqual(validateQuickExpenseDraft("-100", "2026-12-27"), {
 			ok: false,
-			message: "Укажите корректную сумму расхода в рублях.",
+			message: "Укажите корректную сумму расхода.",
 		});
 		assert.deepEqual(validateQuickExpenseDraft("1 500,50", ""), {
 			ok: false,

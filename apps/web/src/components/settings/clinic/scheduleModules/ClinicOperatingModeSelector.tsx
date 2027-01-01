@@ -17,15 +17,23 @@ export function ClinicOperatingModeSelector({
 	mode,
 	onSelectMode,
 }: ClinicOperatingModeSelectorProps) {
-	const normalizedMode = mode === "one_chair" ? "solo_doctor" : mode;
+	const isOneChairCustomMode = mode === "one_chair";
 	return (
 		<div>
 			<span className="text-xs font-semibold text-[var(--ink-muted)] block mb-2">
 				Стартовый режим приёма:
 			</span>
+			{isOneChairCustomMode && (
+				<p
+					data-testid="clinic-operating-mode-one-chair-note"
+					className="text-xs text-[var(--ink-muted)] mb-2 m-0"
+				>
+					Текущий режим: 1 кресло с командой (не совпадает со стартовыми шаблонами ниже).
+				</p>
+			)}
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label="Стартовый режим приёма">
 				{MODES.map((opt) => {
-					const isSelected = normalizedMode === opt.value;
+					const isSelected = mode === opt.value;
 					return (
 						<DenteButton
 							key={opt.value}

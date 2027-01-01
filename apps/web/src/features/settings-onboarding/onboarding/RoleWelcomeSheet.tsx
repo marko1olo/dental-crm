@@ -122,7 +122,7 @@ export function resolveRoleWelcomeProfile(
 	const normalized = role?.trim().toLowerCase() || "doctor";
 	const isSolo =
 		normalized === "solo_doctor" ||
-		((clinicMode === "solo_doctor" || clinicMode === "one_chair") &&
+		(clinicMode === "solo_doctor" &&
 			(normalized === "doctor" || normalized === "owner"));
 	const roleId = isSolo ? "solo_doctor" : normalized;
 	const track = getRoleOnboardingTrack(roleId, clinicMode);

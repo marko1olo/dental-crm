@@ -37,6 +37,12 @@ import {
 } from "../../../../i18n";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { selectActiveBranchId, useClinicShellStore } from "../../../../store/useClinicShellStore";
+import {
+	formatFriendlyTimeZoneLabel,
+	SAMPLE_TIME_INSTANT,
+} from "../../../../utils/dateTimeUtils";
+
+export { formatFriendlyTimeZoneLabel };
 
 interface ClinicLocalizationDraft {
 	readonly countryCode: CountryCode;
@@ -52,7 +58,6 @@ interface ClinicLocalizationDraft {
 
 const SAMPLE_AMOUNT_MINOR = 1_250_000n;
 const SAMPLE_TEETH_FDI = [16, 21, 36] as const;
-const SAMPLE_TIME_INSTANT = new Date("2026-06-15T11:30:00.000Z");
 
 function getSamplePersonPartsForLocale(locale: SupportedUiLocale): { firstName: string; lastName: string } {
 	if (locale === "ar-AE") return { firstName: "أحمد", lastName: "المنصور" };
@@ -60,57 +65,6 @@ function getSamplePersonPartsForLocale(locale: SupportedUiLocale): { firstName: 
 		return { firstName: "Anna", lastName: "Weber" };
 	}
 	return { firstName: "Анна", lastName: "Белова" };
-}
-
-export function formatFriendlyTimeZoneLabel(timeZone: string, locale: SupportedUiLocale): string {
-	try {
-		const offsetParts = new Intl.DateTimeFormat([locale], {
-			timeZone,
-			timeZoneName: "shortOffset",
-		}).formatToParts(SAMPLE_TIME_INSTANT);
-		const rawOffset = offsetParts.find((part) => part.type === "timeZoneName")?.value ?? "";
-		const utcOffset = rawOffset.replace(/^GMT/, "UTC");
-		let zoneName = "";
-		try {
-			const nameParts = new Intl.DateTimeFormat([locale], {
-				timeZone,
-				timeZoneName: "longGeneric",
-			}).formatToParts(SAMPLE_TIME_INSTANT);
-			zoneName = nameParts.find((part) => part.type === "timeZoneName")?.value ?? "";
-		} catch (nameErr) {
-			clientLogger.warn("[ClinicLocalizationSettingsCard] longGeneric timezone unavailable", nameErr, {
-				module: "settings",
-				timeZone,
-				locale,
-			});
-		}
-		let isolatedOffset = "";
-		if (utcOffset) {
-			const offsetMatch = utcOffset.match(/^(.*?)([+\-\u2212]\d+(?::\d+)?)$/);
-			if (offsetMatch) {
-				const prefix = (offsetMatch[1] ?? "").trim();
-				const signed = offsetMatch[2] ?? "";
-				if (/^(?:UTC|GMT)$/i.test(prefix)) {
-					isolatedOffset = `\u2066${prefix}${signed}\u2069`;
-				} else if (prefix) {
-					isolatedOffset = `${prefix} \u2066${signed}\u2069`;
-				} else {
-					isolatedOffset = `\u2066${signed}\u2069`;
-				}
-			} else {
-				isolatedOffset = `\u2066${utcOffset}\u2069`;
-			}
-		}
-		if (zoneName && isolatedOffset) return `${zoneName} (${isolatedOffset})`;
-		return zoneName || isolatedOffset || timeZone;
-	} catch (err) {
-		clientLogger.warn("[ClinicLocalizationSettingsCard] Failed to format timezone label", err, {
-			module: "settings",
-			timeZone,
-			locale,
-		});
-		return timeZone;
-	}
 }
 
 export interface ClinicLocalizationSettingsCardProps {

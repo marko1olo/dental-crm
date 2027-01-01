@@ -25,7 +25,7 @@ export interface FamilyMembersBalanceListProps {
 	readonly onUpdateFamilyGroup?: ((name: string) => Promise<void>) | undefined;
 	readonly onDeleteFamilyGroup?: (() => Promise<void>) | undefined;
 	readonly onSearchFamilyGroups?: ((search?: string) => Promise<FamilyGroupListItem[]>) | undefined;
-	readonly onJoinFamilyGroup?: ((familyGroupId: string) => Promise<void>) | undefined;
+	readonly onJoinFamilyGroup?: ((familyGroupId: string, canSpend?: boolean) => Promise<void>) | undefined;
 	readonly onAddMember?: ((targetPatientId: string, canSpend: boolean) => Promise<void>) | undefined;
 	readonly onRemoveMember?: ((memberId: string) => void) | undefined;
 }
@@ -226,7 +226,7 @@ export const FamilyMembersBalanceList: React.FC<FamilyMembersBalanceListProps> =
 											member={member}
 											isCurrent={member.id === patientId}
 											isHead={member.id === familyData?.headPatientId}
-											canSpend={spendingPermissions[member.id] !== false}
+											canSpend={spendingPermissions[member.id] === true}
 											onTogglePermission={onTogglePermission}
 											onRemoveMember={onRemoveMember}
 										/>
