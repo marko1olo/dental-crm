@@ -18,6 +18,7 @@ import type {
 } from "@dental/shared";
 import { combineAbortSignals } from "../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { resolveClinicAiPrivacyPolicy, type AiPrivacyMode } from "./privacy/aiPrivacyFirewall.js";
 import { validateSsrfSafeAiBaseUrl } from "./router/modelAdapters.js";
 import {
@@ -130,10 +131,7 @@ function isManifestSignatureRequiredByEnv(
 	if (explicitRequire === true) return true;
 	if (process.env.DENTE_REQUIRE_SIGNED_MANIFEST === "true") return true;
 	if (process.env.DENTE_APP_ENV?.trim().toLowerCase() === "production") return true;
-	if (
-		process.env.NODE_ENV?.trim().toLowerCase() === "production" &&
-		explicitRequire !== false
-	) {
+	if (!namedDevelopmentModeActive() && explicitRequire !== false) {
 		return true;
 	}
 	return false;

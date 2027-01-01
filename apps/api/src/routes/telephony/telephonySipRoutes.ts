@@ -3,6 +3,7 @@ import {
 	defineStreamRoute,
 	defineTenantMutation,
 } from "../../core/routeFactories.js";
+import { verifyClinicBridgeAccess } from "../../security/scopedBridgeAuth.js";
 import { handleAsteriskAmiEvent } from "./sip/handleAsteriskAmiEvent.js";
 import { handleSipCallTransfer } from "./sip/handleSipCallTransfer.js";
 import { handleSipFailover, handleSipStatus } from "./sip/handleSipStatusAndFailover.js";
@@ -45,8 +46,27 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 		permission: { anyOf: ["communications.write", "schedule.write", "settings.write"] },
 		authOptions: SIP_PBX_BRIDGE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) =>
-			handleAsteriskAmiEvent(request, reply, organizationId, tx),
+		handler: async ({ tx, organizationId, principal, request, reply }) => {
+			const bridgeAuth = verifyClinicBridgeAccess(request, principal, {
+				secretEnvVar: "DENTE_PBX_BRIDGE_SECRET",
+				secretHeaderName: "x-dente-pbx-bridge-secret",
+				allowedScopes: ["pbx_bridge"],
+				allowNodeIdClaim: true,
+				secretErrorCode: "PbxBridgeSecretRequired",
+				secretErrorMessage:
+					"Для приёма событий локальной АТС требуется корректный ключ шлюза.",
+				claimErrorCode: "PbxBridgeAuthRequired",
+				claimErrorMessage:
+					"Для приёма событий локальной АТС нужен вход сотрудника или токен сопряжённого шлюза.",
+			});
+			if (!bridgeAuth.ok) {
+				return reply.status(bridgeAuth.statusCode).send({
+					error: bridgeAuth.error,
+					message: bridgeAuth.message,
+				});
+			}
+			return handleAsteriskAmiEvent(request, reply, organizationId, tx);
+		},
 	});
 
 	// SIP Transfer (external PBX AMI / Cloud HTTP outside PG TX)

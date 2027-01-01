@@ -19,6 +19,11 @@ import {
 	CbctV33dStlSubpanel,
 	type StlRegistrationSummary,
 } from "./CbctV33dStlSubpanel";
+import {
+	radiology3dApiClient,
+	type DigitalPlanSummaryResponse,
+} from "./radiology3dApiClient";
+import { clientLogger } from "../../../../../services/logging/clientLogger";
 
 export type V33dPanelTab = "stl" | "allon4" | "sinus" | "endo" | "guide";
 
@@ -94,10 +99,91 @@ export const CbctV33dDigitalLabPanel: React.FC<
 	const [customImplants, setCustomImplants] = useState<
 		MultiImplantFixtureInput[] | null
 	>(null);
+	const [hydratedPlan, setHydratedPlan] =
+		useState<DigitalPlanSummaryResponse | null>(null);
+	const [planLoadError, setPlanLoadError] = useState<string | null>(null);
+	const [planReloadNonce, setPlanReloadNonce] = useState(0);
+	const planReqSeqRef = useRef(0);
 	const primaryTriggerRef = useRef<() => void>(() => {});
 	const handleRegisterPrimary = useCallback((fn: () => void) => {
 		primaryTriggerRef.current = fn;
 	}, []);
+
+	useEffect(() => {
+		const seq = ++planReqSeqRef.current;
+		setStlSummary(null);
+		setLastOverlay(null);
+		setMultiPlanId(undefined);
+		setCustomImplants(null);
+		setHydratedPlan(null);
+		setPlanLoadError(null);
+		if (!studyId) return;
+		let cancelled = false;
+		radiology3dApiClient
+			.getDigitalPlan(studyId)
+			.then((plan) => {
+				if (cancelled || seq !== planReqSeqRef.current) return;
+				setHydratedPlan(plan);
+			})
+			.catch((err: unknown) => {
+				if (cancelled || seq !== planReqSeqRef.current) return;
+				clientLogger.warn(
+					"[CbctV33dDigitalLabPanel] Failed to hydrate saved digital plan",
+					err,
+					{ studyId },
+				);
+				setPlanLoadError(
+					"Не удалось загрузить сохранённый 3D-план. Повторите попытку.",
+				);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [studyId, planReloadNonce]);
+
+	const effectiveStlRegistrationId =
+		stlSummary?.id ?? hydratedPlan?.stlRegistrations[0]?.id;
+	const effectiveStlMatrix4x4 =
+		stlSummary?.rigidMatrix4x4 ??
+		(hydratedPlan?.stlRegistrations[0]?.rigidMatrix4x4.length === 16
+			? hydratedPlan.stlRegistrations[0].rigidMatrix4x4
+			: undefined);
+	const effectiveMultiPlanId =
+		multiPlanId ?? hydratedPlan?.multiImplantPlan?.id;
+	const savedPlanSummaryParts = useMemo(() => {
+		if (!hydratedPlan) return [];
+		const parts: string[] = [];
+		const firstStl = hydratedPlan.stlRegistrations[0];
+		if (firstStl) {
+			const rms = Number.parseFloat(firstStl.rmsErrorMm);
+			parts.push(
+				Number.isFinite(rms)
+					? `скан (${rms.toFixed(2)} мм)`
+					: "скан",
+			);
+		}
+		if (hydratedPlan.multiImplantPlan) {
+			const ap = Number.parseFloat(hydratedPlan.multiImplantPlan.apSpreadMm);
+			parts.push(
+				Number.isFinite(ap)
+					? `опоры (${ap.toFixed(1)} мм)`
+					: "опоры",
+			);
+		}
+		const firstSinus = hydratedPlan.sinusGbrAssessments[0];
+		if (firstSinus) {
+			const vol = Number.parseFloat(firstSinus.estimatedGraftVolumeCm3);
+			parts.push(
+				Number.isFinite(vol)
+					? `пазуха (${vol.toFixed(2)} см³)`
+					: "пазуха",
+			);
+		}
+		if (hydratedPlan.surgicalGuideExports.length > 0) {
+			parts.push(`шаблонов: ${hydratedPlan.surgicalGuideExports.length}`);
+		}
+		return parts;
+	}, [hydratedPlan]);
 
 	useEffect(() => {
 		if (isMobileSheet && onMobilePrimaryAction) {
@@ -206,6 +292,34 @@ export const CbctV33dDigitalLabPanel: React.FC<
 						/>
 					</div>
 
+					{planLoadError && (
+						<div
+							className="flex items-center justify-between gap-2 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-2.5 py-1.5 text-xs text-[var(--danger)]"
+							data-testid="cbct-v33d-plan-load-error"
+						>
+							<span className="min-w-0">{planLoadError}</span>
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setPlanReloadNonce((n) => n + 1)}
+								className="shrink-0 max-md:min-h-[44px]"
+							>
+								<span>Повторить</span>
+							</DenteButton>
+						</div>
+					)}
+
+					{savedPlanSummaryParts.length > 0 && (
+						<div
+							className="rounded-lg bg-[var(--paper-soft)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]"
+							data-testid="cbct-v33d-saved-plan-summary"
+						>
+							<span className="font-medium text-[var(--ink)]">Сохранённый план:</span>{" "}
+							{savedPlanSummaryParts.join(" · ")}
+						</div>
+					)}
+
 					{activeTab === "stl" && (
 						<CbctV33dStlSubpanel
 							volume={volume}
@@ -235,7 +349,7 @@ export const CbctV33dDigitalLabPanel: React.FC<
 							patientId={patientId}
 							jaw={jawType}
 							archCurve={archCurve}
-							stlRegistrationId={stlSummary?.id}
+							stlRegistrationId={effectiveStlRegistrationId}
 							implants={effectiveImplants}
 							onUpdateImplants={(next) => {
 								setCustomImplants(next);
@@ -280,9 +394,9 @@ export const CbctV33dDigitalLabPanel: React.FC<
 							studyTitle={volume?.id ?? "КЛКТ-исследование"}
 							patientId={patientId}
 							boneClass={boneClass}
-							multiImplantPlanId={multiPlanId}
-							stlRegistrationId={stlSummary?.id}
-							registrationMatrix4x4={stlSummary?.rigidMatrix4x4}
+							multiImplantPlanId={effectiveMultiPlanId}
+							stlRegistrationId={effectiveStlRegistrationId}
+							registrationMatrix4x4={effectiveStlMatrix4x4}
 							implants={effectiveImplants}
 							biomechanics={biomechanics}
 							hidePrimaryButton={isMobileSheet}

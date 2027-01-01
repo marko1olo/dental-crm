@@ -1,4 +1,8 @@
 import {
+	explicitProductionModeActive,
+	namedDevelopmentModeActive,
+} from "../../../security/bypass.js";
+import {
 	DEFAULT_DB_PING_TIMEOUT_MS,
 	type GetSystemMetricsOptions,
 	type QueueMetrics,
@@ -63,12 +67,19 @@ export async function getSystemMetricsSnapshot(
 		disk,
 	});
 
+	const rawEnvironment = process.env.NODE_ENV?.trim();
+	const environment = explicitProductionModeActive()
+		? "production"
+		: namedDevelopmentModeActive() && rawEnvironment
+			? rawEnvironment.toLowerCase()
+			: rawEnvironment || "unspecified";
+
 	return {
 		timestamp: new Date().toISOString(),
 		uptimeSeconds: Math.floor(process.uptime()),
 		status,
 		statusReason,
-		environment: process.env.NODE_ENV ?? "development",
+		environment,
 		nodeVersion: process.version,
 		pid: process.pid,
 		memory,

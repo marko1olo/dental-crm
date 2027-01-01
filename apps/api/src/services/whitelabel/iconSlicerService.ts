@@ -12,6 +12,7 @@ import {
 } from "@dental/shared";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger } from "../../observability/index.js";
+import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { WhiteLabelDomainError } from "./errors.js";
 
 const logger = createApiLogger("iconSlicerService");
@@ -49,9 +50,9 @@ export function getWhitelabelStorageDir(): string {
 	if (configured && configured.length > 0) {
 		return path.resolve(configured);
 	}
-	if (process.env.NODE_ENV === "production") {
+	if (!namedDevelopmentModeActive()) {
 		logger.warn(
-			"[iconSlicerService] DENTE_WHITELABEL_STORAGE_DIR is not configured in production; refusing ephemeral os.tmpdir() fallback",
+			"[iconSlicerService] DENTE_WHITELABEL_STORAGE_DIR is not configured outside development/test; refusing ephemeral os.tmpdir() fallback",
 		);
 		throw new WhiteLabelDomainError(
 			500,

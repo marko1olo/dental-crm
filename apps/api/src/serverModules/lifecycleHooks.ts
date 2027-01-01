@@ -21,6 +21,7 @@ import { stopPinRateLimiterCleanup } from "../routes/auth/loginModules/loginRate
 import { hydrateRevokedPortalTokensFromDb } from "../routes/portal/portalAuthStore.js";
 import { startDenteTelegramOutboxDueWorker } from "../routes/telegram.js";
 import { getRequestIdentity } from "../security/identity.js";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { stopBackupDaemon } from "../services/backupWorker.js";
 import { stopBiAnalyticsWorker } from "../services/biAnalyticsWorker.js";
 import { stopCloudRelayClient } from "../services/cloudRelayClient.js";
@@ -76,7 +77,7 @@ export function normalizeAllowedFrameAncestorOrigins(
 	origins: readonly string[] | undefined,
 ): string[] {
 	if (!origins || origins.length === 0) return [];
-	const allowLocalHttp = process.env.NODE_ENV !== "production";
+	const allowLocalHttp = namedDevelopmentModeActive();
 	const normalized = new Set<string>();
 	for (const rawItem of origins) {
 		const candidate = rawItem.trim();

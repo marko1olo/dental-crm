@@ -101,8 +101,8 @@ export async function quickWriteoffSterilizationKit(
 		userId: params.userId,
 		notes: params.notes,
 		idempotencyKey: params.idempotencyKey,
-		reasonPrefix: `Списание комплекта стерилизации ЦСО (лотков: ${kitMultiplier} шт.)`,
+		reasonPrefix: `Списание комплекта стерилизационной (лотков: ${kitMultiplier} шт.)`,
 		successMessageTemplate: () =>
-			`Комплект стерилизации ЦСО списан (обработано лотков/наборов: ${kitMultiplier} шт.).`,
+			`Комплект стерилизационной списан (обработано лотков/наборов: ${kitMultiplier} шт.).`,
 	});
 }

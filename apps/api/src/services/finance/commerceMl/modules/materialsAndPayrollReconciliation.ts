@@ -143,7 +143,7 @@ export async function fetchAndBuildWriteoffDocument(
 			totalCostKopecks: totalCostKop,
 			debitAccount: chartOfAccounts.accountProductionCost,
 			creditAccount: chartOfAccounts.accountMaterials,
-			costItemTitleRu: "Списание материалов ЦСО и склада",
+			costItemTitleRu: "Списание материалов стерилизационной и склада",
 		});
 	}
 
@@ -154,11 +154,11 @@ export async function fetchAndBuildWriteoffDocument(
 		documentTime: "20:30:00",
 		periodLabelRu: `Списание материалов за ${startDateIso}`,
 		senderWarehouseName: clinic.defaultWarehouseName || "Основной склад клиники",
-		recipientDepartmentName: "Лечебное отделение (ЦСО)",
+		recipientDepartmentName: "Лечебное отделение (стерилизационная)",
 		items: writeoffItems,
 		totalCostKopecks: writeoffItems.reduce((s, it) => s + it.totalCostKopecks, 0),
 		responsiblePersonName: clinic.chiefAccountantName || null,
-		reasonRu: "Автоматическое списание по нормам BOM и актам стерилизации ЦСО",
+		reasonRu: "Автоматическое списание по нормам BOM и актам стерилизации",
 	};
 	doc.sha256Hash = computeCommerceMlSha256(doc);
 	return doc;

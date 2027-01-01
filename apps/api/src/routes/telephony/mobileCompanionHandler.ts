@@ -24,6 +24,7 @@ import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import { communicationEvents } from "../../db/schema.js";
 import { MissedCallService } from "../../services/telephony/missedCallService.js";
+import { verifyClinicBridgeAccess } from "../../security/scopedBridgeAuth.js";
 import { findActivePatientByPhoneInTx } from "../../services/telephony/telephonyPatientLookup.js";
 import { normalizePhoneNumber } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -221,7 +222,25 @@ export const mobileCompanionRoutes: FastifyPluginAsync = async (server) => {
 		authOptions: MOBILE_COMPANION_DEVICE_AUTH,
 		idempotency: "optional_header",
 		bodySchema: mobileCompanionEventBodySchema,
-		handler: async ({ organizationId, tx, body, request, reply }) => {
+		handler: async ({ organizationId, principal, tx, body, request, reply }) => {
+			const bridgeAuth = verifyClinicBridgeAccess(request, principal, {
+				secretEnvVar: "DENTE_MOBILE_COMPANION_SECRET",
+				secretHeaderName: "x-dente-companion-secret",
+				allowedScopes: ["mobile_companion"],
+				secretErrorCode: "MobileCompanionSecretRequired",
+				secretErrorMessage:
+					"Для приёма событий со смартфона клиники требуется корректный ключ интеграции.",
+				claimErrorCode: "PairedDeviceRequired",
+				claimErrorMessage:
+					"Для отправки событий звонка нужен вход сотрудника или токен сопряжённого устройства.",
+			});
+			if (!bridgeAuth.ok) {
+				return reply.status(bridgeAuth.statusCode).send({
+					error: bridgeAuth.error,
+					message: bridgeAuth.message,
+				});
+			}
+
 			const callerPhone = normalizePhoneNumber(body.phone);
 			if (!callerPhone.isValid) {
 				return reply.status(400).send({

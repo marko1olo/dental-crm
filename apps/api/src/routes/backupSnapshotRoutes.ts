@@ -27,6 +27,7 @@ import {
 	STANDBY_ORG_ID_ENV,
 	STANDBY_PULL_TOKEN_ENV,
 } from "../security/standbyHmacAuth.js";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
 import { createApiLogger, safeLogError } from "../observability/index.js";
 import type { RateLimitRule } from "../security/rateLimit.js";
 
@@ -302,12 +303,12 @@ export function registerBackupSnapshotRoutes(
 			}
 			if (
 				signingKeyResult.status === "unconfigured" &&
-				process.env.NODE_ENV === "production"
+				!namedDevelopmentModeActive()
 			) {
 				return reply.code(503).send({
 					ok: false,
 					error: "SNAPSHOT_SIGNING_KEY_MISSING",
-					message: "Ключ подписи снапшотов не настроен в production-режиме — выдача остановлена (fail closed).",
+					message: "Ключ подписи снапшотов не настроен вне режима разработки — выдача остановлена (fail closed).",
 				});
 			}
 

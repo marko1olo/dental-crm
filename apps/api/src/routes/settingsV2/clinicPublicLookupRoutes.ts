@@ -5,11 +5,13 @@
  * used by ClinicLaunchWizard onboarding and Clinic legal profile settings.
  */
 
+import { eq } from "drizzle-orm";
 import { safeLogError } from "../../observability/logger.js";
 import { clinicPublicLookupRequestSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
 import { buildClinicPublicLookup } from "../../services/clinicPublicLookupService.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 
@@ -20,11 +22,33 @@ const DADATA_VAULT_KEYS = [
 	"dadata_api_key",
 ] as const;
 
-async function resolveDadataVaultToken(
+async function readClinicLookupContext(
 	organizationId: string | undefined,
-): Promise<string | null> {
-	if (!organizationId) return null;
+	includeVaultToken: boolean,
+): Promise<{ readonly onboardingCompleted: boolean; readonly vaultToken: string | null }> {
+	if (!organizationId) {
+		return { onboardingCompleted: true, vaultToken: null };
+	}
 	return await withTenantReadCtx(organizationId, async (tx) => {
+		const [orgRow] = await tx
+			.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		if (!orgRow) {
+			return { onboardingCompleted: true, vaultToken: null };
+		}
+		const flags =
+			orgRow.workspaceFeatureFlags &&
+			typeof orgRow.workspaceFeatureFlags === "object" &&
+			!Array.isArray(orgRow.workspaceFeatureFlags)
+				? orgRow.workspaceFeatureFlags
+				: null;
+		const onboardingCompleted =
+			flags !== null && Reflect.get(flags, "onboardingCompleted") === true;
+		if (!includeVaultToken) {
+			return { onboardingCompleted, vaultToken: null };
+		}
 		for (const secretKey of DADATA_VAULT_KEYS) {
 			const resolved = await resolveOperationalVaultSecret(
 				organizationId,
@@ -32,10 +56,10 @@ async function resolveDadataVaultToken(
 				{ tx },
 			);
 			if (resolved?.plaintext?.trim()) {
-				return resolved.plaintext.trim();
+				return { onboardingCompleted, vaultToken: resolved.plaintext.trim() };
 			}
 		}
-		return null;
+		return { onboardingCompleted, vaultToken: null };
 	});
 }
 
@@ -62,10 +86,21 @@ export function registerClinicPublicLookupRoutes(app: FastifyInstance): void {
 		validationErrorCode: "ClinicPublicLookupValidationError",
 		validationErrorMessage:
 			"Поиск реквизитов не выполнен: передайте ИНН, ОГРН, КПП, название, адрес или лицензию клиники.",
-		handler: async ({ body, organizationId, request, reply }) => {
+		handler: async ({ body, organizationId, principal, request, reply }) => {
 			try {
-				const vaultToken = await resolveDadataVaultToken(organizationId);
-				return await buildClinicPublicLookup(body, vaultToken);
+				const isClinicOnlyToken = principal.authMode === "clinic_token";
+				const lookupCtx = await readClinicLookupContext(
+					organizationId,
+					!isClinicOnlyToken,
+				);
+				if (isClinicOnlyToken && lookupCtx.onboardingCompleted) {
+					return reply.code(401).send({
+						error: "StaffAuthRequired",
+						message:
+							"Для поиска реквизитов клиники после завершения настройки требуется вход сотрудника.",
+					});
+				}
+				return await buildClinicPublicLookup(body, lookupCtx.vaultToken);
 			} catch (error) {
 				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.code(500).send({
