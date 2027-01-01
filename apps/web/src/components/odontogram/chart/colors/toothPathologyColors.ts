@@ -1,8 +1,5 @@
 import type { ToothVisualProps } from "../ToothColors";
-
-function scopeGrad(idPrefix: string | undefined, id: string): string {
-	return idPrefix ? `url(#${idPrefix}-${id})` : `url(#${id})`;
-}
+import { scopeToothGradientUrl } from "./toothMaterialColors";
 
 function visual(
 	fill: string, crownFill: string, rootFill: string, stroke: string,
@@ -12,15 +9,15 @@ function visual(
 	return { fill, crownFill, rootFill, stroke, opacity, isPulsing, badgeColor, badgeBg, badgeText, collarFill };
 }
 
-export function getPathologyToothColors(state: string, idPrefix?: string): ToothVisualProps | null {
-	const enamelHealthy = scopeGrad(idPrefix, "dente-enamel-healthy");
-	const rootDentin = scopeGrad(idPrefix, "dente-root-dentin");
-	const cariesGrad = scopeGrad(idPrefix, "dente-caries-grad");
-	const pulpitisGrad = scopeGrad(idPrefix, "dente-pulpitis-grad");
-	const perioGrad = scopeGrad(idPrefix, "dente-periodontitis-grad");
-	const zirconiaGrad = scopeGrad(idPrefix, "zirconia-crown-gradient");
-	const cervicalCollar = scopeGrad(idPrefix, "dente-cervical-collar");
-	const titaniumGrad = scopeGrad(idPrefix, "titanium-implant-gradient");
+export function getPathologyToothColors(state: string, idPrefix: string): ToothVisualProps | null {
+	const enamelHealthy = scopeToothGradientUrl(idPrefix, "dente-enamel-healthy");
+	const rootDentin = scopeToothGradientUrl(idPrefix, "dente-root-dentin");
+	const cariesGrad = scopeToothGradientUrl(idPrefix, "dente-caries-grad");
+	const pulpitisGrad = scopeToothGradientUrl(idPrefix, "dente-pulpitis-grad");
+	const perioGrad = scopeToothGradientUrl(idPrefix, "dente-periodontitis-grad");
+	const zirconiaGrad = scopeToothGradientUrl(idPrefix, "zirconia-crown-gradient");
+	const cervicalCollar = scopeToothGradientUrl(idPrefix, "dente-cervical-collar");
+	const titaniumGrad = scopeToothGradientUrl(idPrefix, "titanium-implant-gradient");
 
 	switch (state) {
 		case "Healthy":

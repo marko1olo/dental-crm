@@ -168,17 +168,17 @@ describe("Odontogram End-to-End Lifecycle & History Ledger", () => {
 	});
 
 	it("4. ToothColors provides visually correct styling for clinical states and UI aliases", () => {
-		const filledColors = getToothColors("Filled");
-		const doneColors = Reflect.apply(getToothColors, undefined, ["done"]);
+		const filledColors = getToothColors("Filled", undefined, "arch-ledger");
+		const doneColors = Reflect.apply(getToothColors, undefined, ["done", undefined, "arch-ledger"]);
 		assert.equal(filledColors.stroke, doneColors.stroke);
 		assert.equal(filledColors.fill, doneColors.fill);
 
-		const crownColors = getToothColors("Crown");
-		const lowerCrownColors = Reflect.apply(getToothColors, undefined, ["crown"]);
+		const crownColors = getToothColors("Crown", undefined, "arch-ledger");
+		const lowerCrownColors = Reflect.apply(getToothColors, undefined, ["crown", undefined, "arch-ledger"]);
 		assert.equal(crownColors.stroke, lowerCrownColors.stroke);
 
-		const missingColors = getToothColors("Missing");
-		const lowerMissingColors = Reflect.apply(getToothColors, undefined, ["missing"]);
+		const missingColors = getToothColors("Missing", undefined, "arch-ledger");
+		const lowerMissingColors = Reflect.apply(getToothColors, undefined, ["missing", undefined, "arch-ledger"]);
 		assert.equal(missingColors.isMissing, true);
 		assert.equal(lowerMissingColors.isMissing, true);
 	});

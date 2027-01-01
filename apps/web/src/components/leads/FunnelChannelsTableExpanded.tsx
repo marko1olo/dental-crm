@@ -10,9 +10,29 @@ import type { ChannelFunnelMetric } from "./leadsFunnelTypes";
 import { DenteMoney } from "../ui/DenteMoney";
 import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
 
+export function formatChannelRomiLabel(
+	spendRub: number | null | undefined,
+	romiPercent: number,
+): string {
+	if (spendRub === null || spendRub === undefined || !Number.isFinite(spendRub)) {
+		return "Расход не указан";
+	}
+	if (spendRub <= 0) {
+		return "Без затрат";
+	}
+	return `${romiPercent}%`;
+}
+
 export const FunnelChannelsTableExpanded: React.FC<{
 	channels: readonly ChannelFunnelMetric[];
 }> = ({ channels }) => {
+	const renderSpendMoney = (spendRub: number | null) =>
+		spendRub !== null && Number.isFinite(spendRub) ? (
+			<DenteMoney kopecks={rublesToKopecks(spendRub)} size="xs" />
+		) : (
+			<span className="text-[var(--ink-muted)]">—</span>
+		);
+
 	const columns: readonly DenteVirtualColumn<ChannelFunnelMetric>[] = [
 		{
 			key: "channel",
@@ -29,9 +49,9 @@ export const FunnelChannelsTableExpanded: React.FC<{
 		},
 		{
 			key: "spend",
-			header: "Расход (₽)",
+			header: "Расход",
 			align: "right",
-			render: (ch) => <DenteMoney kopecks={rublesToKopecks(ch.spendRub)} size="xs" />,
+			render: (ch) => renderSpendMoney(ch.spendRub),
 		},
 		{
 			key: "leads",
@@ -41,7 +61,7 @@ export const FunnelChannelsTableExpanded: React.FC<{
 		},
 		{
 			key: "cpl",
-			header: "CPL (₽)",
+			header: "CPL",
 			align: "right",
 			render: (ch) => (
 				<DenteMoney
@@ -81,13 +101,13 @@ export const FunnelChannelsTableExpanded: React.FC<{
 		},
 		{
 			key: "revenue",
-			header: "Выручка (₽)",
+			header: "Выручка",
 			align: "right",
 			render: (ch) => <DenteMoney kopecks={rublesToKopecks(ch.revenueRub)} size="xs" className="font-bold" />,
 		},
 		{
 			key: "cac",
-			header: "CAC (₽)",
+			header: "CAC",
 			align: "right",
 			render: (ch) => (
 				<DenteMoney
@@ -102,15 +122,17 @@ export const FunnelChannelsTableExpanded: React.FC<{
 			header: "ROMI (%)",
 			align: "right",
 			render: (ch) => {
-				const romiColor =
-					ch.romiPercent >= 100
+				const hasPositiveSpend = ch.spendRub !== null && Number.isFinite(ch.spendRub) && ch.spendRub > 0;
+				const romiColor = !hasPositiveSpend
+					? "text-[var(--ink-muted)]"
+					: ch.romiPercent >= 100
 						? "text-[var(--ok-fg)]"
 						: ch.romiPercent >= 0
 							? "text-[var(--warn-fg)]"
 							: "text-[var(--bad-fg)]";
 				return (
 					<span className={`font-bold text-xs ${romiColor}`}>
-						{ch.spendRub > 0 ? `${ch.romiPercent}%` : "Органика"}
+						{formatChannelRomiLabel(ch.spendRub, ch.romiPercent)}
 					</span>
 				);
 			},
@@ -154,7 +176,7 @@ export const FunnelChannelsTableExpanded: React.FC<{
 							<div>Оплаты: <strong className="text-[var(--ok-fg)]">{ch.paidCount}</strong></div>
 						</div>
 						<div className="flex items-center justify-between pt-1.5 border-t border-[var(--line-subtle)] text-[11px]">
-							<span>Расход: <DenteMoney kopecks={rublesToKopecks(ch.spendRub)} size="xs" /></span>
+							<span>Расход: {renderSpendMoney(ch.spendRub)}</span>
 							<span>Выручка: <DenteMoney kopecks={rublesToKopecks(ch.revenueRub)} size="xs" className="font-bold" /></span>
 						</div>
 					</div>

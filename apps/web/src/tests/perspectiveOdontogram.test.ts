@@ -143,7 +143,7 @@ test("Анатомическая верность — пульпа зуба ст
 	const t46 = getToothPath(46);
 	assert.ok(t46.core, "Tooth 46 must have pulp chamber core path");
 
-	const pulpitisColors = getPathologyToothColors("Pulpitis");
+	const pulpitisColors = getPathologyToothColors("Pulpitis", "arch-persp");
 	assert.ok(pulpitisColors, "Pulpitis tooth visual colors must be defined");
 	assert.equal(pulpitisColors.stroke, "#ef4444", "Pulpitis stroke color must be anatomical red #ef4444");
 	assert.equal(pulpitisColors.badgeColor, "#ef4444", "Pulpitis badge color must be anatomical red #ef4444");

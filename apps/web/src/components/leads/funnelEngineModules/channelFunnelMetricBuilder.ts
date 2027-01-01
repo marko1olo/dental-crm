@@ -14,10 +14,17 @@ import type {
  * Оценка эффективности рекламного канала
  */
 export function evaluateChannelEfficiency(
-	spendRub: number,
+	spendRub: number | null,
 	paidCount: number,
 	romiPercent: number,
 ): { rating: ChannelEfficiencyRating; recommendation: string } {
+	if (spendRub === null || !Number.isFinite(spendRub)) {
+		return {
+			rating: "organic",
+			recommendation:
+				"Расход не указан. Внесите бюджет канала, чтобы посчитать окупаемость.",
+		};
+	}
 	if (spendRub <= 0) {
 		return {
 			rating: "organic",
@@ -67,7 +74,7 @@ export function buildChannelFunnelMetric(params: {
 	channelKey: CanonicalMarketingChannelKey;
 	channelLabel: string;
 	color: string;
-	spendRub: number;
+	spendRub: number | null;
 	leadsCount: number;
 	bookedCount: number;
 	showUpCount: number;
@@ -75,17 +82,19 @@ export function buildChannelFunnelMetric(params: {
 	paidCount: number;
 	revenueRub: number;
 }): ChannelFunnelMetric {
+	const hasSpend = params.spendRub !== null && Number.isFinite(params.spendRub);
+	const spendNumeric = hasSpend ? params.spendRub : 0;
 	const conversionRatePercent = safePercent(
 		params.paidCount,
 		params.leadsCount,
 	);
 	const showUpRatePercent = safePercent(params.showUpCount, params.bookedCount);
 	const avgBillRub = safeDivide(params.revenueRub, params.paidCount);
-	const cplRub = safeDivide(params.spendRub, params.leadsCount);
-	const cacRub = safeDivide(params.spendRub, params.paidCount);
-	const netProfit = params.revenueRub - params.spendRub;
+	const cplRub = hasSpend ? safeDivide(spendNumeric, params.leadsCount) : 0;
+	const cacRub = hasSpend ? safeDivide(spendNumeric, params.paidCount) : 0;
+	const netProfit = params.revenueRub - spendNumeric;
 	const romiPercent =
-		params.spendRub > 0 ? safePercent(netProfit, params.spendRub) : 0;
+		hasSpend && spendNumeric > 0 ? safePercent(netProfit, spendNumeric) : 0;
 
 	const { rating, recommendation } = evaluateChannelEfficiency(
 		params.spendRub,

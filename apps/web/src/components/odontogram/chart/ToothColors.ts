@@ -1,6 +1,6 @@
 import type { RestorativeMaterialKey } from "../anatomicalGeometriesTypes";
 import type { ToothState } from "./toothChartTypes";
-import { getFilledToothColors, getCrownToothColors } from "./colors/toothMaterialColors";
+import { getFilledToothColors, getCrownToothColors, scopeToothGradientUrl } from "./colors/toothMaterialColors";
 import { getPathologyToothColors } from "./colors/toothPathologyColors";
 
 export interface ToothVisualProps {
@@ -21,8 +21,8 @@ export interface ToothVisualProps {
 
 export const getToothColors = (
 	state: ToothState,
-	material?: RestorativeMaterialKey,
-	idPrefix?: string,
+	material: RestorativeMaterialKey | undefined,
+	idPrefix: string,
 ): ToothVisualProps => {
 	const stateStr: string = state;
 
@@ -39,8 +39,8 @@ export const getToothColors = (
 		return pathologyColors;
 	}
 
-	const enamelHealthy = idPrefix ? `url(#${idPrefix}-dente-enamel-healthy)` : "url(#dente-enamel-healthy)";
-	const rootDentin = idPrefix ? `url(#${idPrefix}-dente-root-dentin)` : "url(#dente-root-dentin)";
+	const enamelHealthy = scopeToothGradientUrl(idPrefix, "dente-enamel-healthy");
+	const rootDentin = scopeToothGradientUrl(idPrefix, "dente-root-dentin");
 
 	return {
 		fill: enamelHealthy,

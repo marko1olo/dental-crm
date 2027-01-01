@@ -19,8 +19,8 @@ export interface CtSelectorLaunchModesProps {
 	readonly launchMode: CtLaunchMode;
 	readonly setLaunchMode: (mode: CtLaunchMode) => void;
 	readonly isDesktop: boolean;
-	readonly selectedViewerId: string;
-	readonly setSelectedViewerId: (id: string) => void;
+	readonly selectedViewerId: string | null;
+	readonly setSelectedViewerId: (id: string | null) => void;
 }
 
 export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
@@ -169,8 +169,9 @@ export const CtSelectorLaunchModes: React.FC<CtSelectorLaunchModesProps> = ({
 					</div>
 					<div className="flex items-center gap-2 min-w-[220px]">
 						<DenteSelect
-							value={selectedViewerId}
-							onChange={setSelectedViewerId}
+							value={selectedViewerId ?? ""}
+							onChange={(nextId) => setSelectedViewerId(nextId || null)}
+							placeholder="Выберите программу"
 							options={EXTERNAL_VIEWER_OPTIONS}
 							testId="select-external-ct-viewer"
 							ariaLabel="Программа для запуска исследования"

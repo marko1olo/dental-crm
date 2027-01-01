@@ -31,6 +31,6 @@ export interface CtSelectorModalProps {
 	readonly cardNumber?: string | null | undefined;
 	readonly studies?: readonly CtRecentStudyItem[] | undefined;
 	readonly onSelectStudy?: ((study: unknown, launchMode: CtLaunchMode) => void) | undefined;
-	readonly onOpenCbctStudio?: ((study?: unknown, imageIds?: string[]) => void) | undefined;
-	readonly onImagesLoaded?: ((imageIds: string[], studyMeta?: unknown) => void) | undefined;
+	readonly onOpenCbctStudio?: ((study?: unknown, imageIds?: string[], releaseUrls?: () => void) => void) | undefined;
+	readonly onImagesLoaded?: ((imageIds: string[], studyMeta?: unknown, releaseUrls?: () => void) => void) | undefined;
 }

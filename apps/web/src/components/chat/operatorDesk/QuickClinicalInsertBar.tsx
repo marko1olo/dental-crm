@@ -4,10 +4,12 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { formatKopecksToRub, generateUuidV7, kopecksToRubles } from "@dental/shared";
+import { generateUuidV7, kopecksToRubles } from "@dental/shared";
 import { getClinicDayBoundsUtc, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { CalendarClock, FileText, MapPin, QrCode, RefreshCw } from "lucide-react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney, getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { parseJsonResponse } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
@@ -106,6 +108,8 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 	onInsertText,
 }) => {
 	const appLogic = useOptionalAppLogicContext();
+	const clinicLocale = useClinicLocale();
+	const currencyMeta = getCurrencyInputMeta(clinicLocale.currencyCode);
 	const clinicProfile = appLogic?.dashboard?.clinicSettings?.profile;
 	const resolvedClinicTz = useEffectiveClinicTimezone();
 
@@ -248,7 +252,7 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 				setSbpError(qrRes.errorRu || "Оплата по СБП не подключена в настройках кассы");
 				return;
 			}
-			onInsertText(`Ссылка для быстрой оплаты по СБП (${formatKopecksToRub(amountKopecks)}): ${qrRes.qr.nspkUrl}`);
+			onInsertText(`Ссылка для быстрой оплаты по СБП (${formatMinorDisplayMoney(amountKopecks, { currencyCode: clinicLocale.currencyCode, trimWholeFraction: true })}): ${qrRes.qr.nspkUrl}`);
 			setSbpAmountRubInput("");
 			close();
 		} catch (err) {
@@ -391,10 +395,10 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 							{parsedSbpKopecks !== null && <DenteMoney kopecks={parsedSbpKopecks} size="xs" />}
 						</div>
 						<DenteInput
-							label="Сумма к оплате, ₽"
+							label={`Сумма к оплате, ${currencyMeta.symbol}`}
 							type="text"
-							inputMode="decimal"
-							placeholder="Например, 2 500"
+							inputMode={currencyMeta.inputMode}
+							placeholder={`Например, ${currencyMeta.example}`}
 							value={sbpAmountRubInput}
 							onChange={(e) => setSbpAmountRubInput(e.target.value)}
 						/>

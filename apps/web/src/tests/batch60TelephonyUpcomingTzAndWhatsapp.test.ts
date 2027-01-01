@@ -661,7 +661,7 @@ describe("Batch 60: Telephony Upcoming TZ, WhatsApp Templates & BroadcastChannel
 		assert.equal(noDebtSbpText.includes("dente-sbp-pay"), false);
 		assert.ok(noDebtSbpText.includes("запросите ссылку"));
 
-		// With explicit SBP link, sbp_payment includes it honestly
+		// With explicit SBP link and mapsUrlBase, sbp_payment and address_parking include them honestly
 		const withSbp = buildQuickTemplates({
 			clinicName: "Северный Берег",
 			clinicAddress: "ул. Мира, 5",
@@ -669,10 +669,12 @@ describe("Batch 60: Telephony Upcoming TZ, WhatsApp Templates & BroadcastChannel
 			upcomingAppointment: null,
 			financialSummary: { formattedDebt: "3 500 ₽" },
 			sbpPaymentLink: "https://qr.nspk.ru/real-order-42",
+			mapsUrlBase: "https://maps.example.org/?q=",
 		});
 		const sbpText = withSbp.find((t) => t.id === "sbp_payment")?.buildText() ?? "";
 		assert.ok(sbpText.includes("https://qr.nspk.ru/real-order-42"));
 		const addrText = withSbp.find((t) => t.id === "address_parking")?.buildText() ?? "";
-		assert.ok(addrText.includes("yandex.ru/maps"));
+		assert.ok(addrText.includes("https://maps.example.org/?q="));
+		assert.equal(addrText.includes("yandex.ru/maps"), false, "Must not force Yandex Maps");
 	});
 });

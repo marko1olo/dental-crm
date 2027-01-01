@@ -1,7 +1,8 @@
 import type React from "react";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
+import { pluralizeRu } from "../../lib/russianPlural";
 import { showToast } from "../GlobalToast";
-import type { ToothState } from "./ToothChart";
+import { getToothStateLabelRu, type ToothState } from "./ToothChart";
 
 export function invertSelectionAction(
 	getAllTeeth: () => number[],
@@ -44,7 +45,7 @@ export function batchSelectGroupAction(
 		onQuickStateChange(teeth, activeStampTool, []);
 		SoundFeedbackService.getInstance().playActionSuccess();
 		showToast(
-			`Штамп «${activeStampTool}» применён к ${teeth.length} зубам`,
+			`Штамп «${getToothStateLabelRu(activeStampTool)}» применён к ${teeth.length} ${pluralizeRu(teeth.length, "зубу", "зубам", "зубам")}`,
 			"success",
 		);
 		return;
@@ -71,7 +72,7 @@ export function triggerQuickStateAction(
 		onQuickStateChange(selectedTeeth, state, []);
 		SoundFeedbackService.getInstance().playActionSuccess();
 		showToast(
-			`Статус «${state}» применён к ${selectedTeeth.length} зубам`,
+			`Статус «${getToothStateLabelRu(state)}» применён к ${selectedTeeth.length} ${pluralizeRu(selectedTeeth.length, "зубу", "зубам", "зубам")}`,
 			"success",
 		);
 	} else {

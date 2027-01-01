@@ -149,7 +149,7 @@ export function useMarketingDashboardData(initialChannelKey?: string | null) {
 
 	const topChannel = useMemo(() => {
 		const profitable = channels
-			.filter((c) => c.spendRub > 0 && c.revenueRub > 0)
+			.filter((c) => c.spendRub !== null && c.spendRub > 0 && c.revenueRub > 0)
 			.sort((a, b) => b.romiPercent - a.romiPercent);
 		return profitable[0] ?? channels[0];
 	}, [channels]);

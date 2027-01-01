@@ -1,14 +1,24 @@
 import type { RestorativeMaterialKey } from "../../anatomicalGeometriesTypes";
 import type { ToothVisualProps } from "../ToothColors";
 
-function scopeGrad(idPrefix: string | undefined, id: string): string {
-	return idPrefix ? `url(#${idPrefix}-${id})` : `url(#${id})`;
+/**
+ * Resolves a scoped SVG gradient URL (`url(#<idPrefix>-<id>)`).
+ * Never emits an unisolated bare `url(#dente-...)` reference (Mandate 8ar).
+ */
+export function scopeToothGradientUrl(idPrefix: string, id: string): string {
+	const normalized = typeof idPrefix === "string" ? idPrefix.trim() : "";
+	if (!normalized) {
+		throw new Error(
+			`SVG gradient "#${id}" requires a non-empty idPrefix (Mandate 8ar: isolate every SVG #id / url(#...))`,
+		);
+	}
+	return `url(#${normalized}-${id})`;
 }
 
-export function getFilledToothColors(material?: RestorativeMaterialKey, idPrefix?: string): ToothVisualProps {
-	const rootDentin = scopeGrad(idPrefix, "dente-root-dentin");
+export function getFilledToothColors(material: RestorativeMaterialKey | undefined, idPrefix: string): ToothVisualProps {
+	const rootDentin = scopeToothGradientUrl(idPrefix, "dente-root-dentin");
 	if (material === "amalgam") {
-		const fillUrl = scopeGrad(idPrefix, "amalgam-metal-gradient");
+		const fillUrl = scopeToothGradientUrl(idPrefix, "amalgam-metal-gradient");
 		return {
 			fill: fillUrl,
 			crownFill: fillUrl,
@@ -21,7 +31,7 @@ export function getFilledToothColors(material?: RestorativeMaterialKey, idPrefix
 		};
 	}
 	if (material === "ceramic_emax") {
-		const fillUrl = scopeGrad(idPrefix, "ceramic-emax-gradient");
+		const fillUrl = scopeToothGradientUrl(idPrefix, "ceramic-emax-gradient");
 		return {
 			fill: fillUrl,
 			crownFill: fillUrl,
@@ -34,7 +44,7 @@ export function getFilledToothColors(material?: RestorativeMaterialKey, idPrefix
 		};
 	}
 	if (material === "gold") {
-		const fillUrl = scopeGrad(idPrefix, "gold-crown-gradient");
+		const fillUrl = scopeToothGradientUrl(idPrefix, "gold-crown-gradient");
 		return {
 			fill: fillUrl,
 			crownFill: fillUrl,
@@ -46,7 +56,7 @@ export function getFilledToothColors(material?: RestorativeMaterialKey, idPrefix
 			badgeText: "#b45309",
 		};
 	}
-	const fillUrl = scopeGrad(idPrefix, "composite-fill-gradient");
+	const fillUrl = scopeToothGradientUrl(idPrefix, "composite-fill-gradient");
 	return {
 		fill: fillUrl,
 		crownFill: fillUrl,
@@ -59,16 +69,16 @@ export function getFilledToothColors(material?: RestorativeMaterialKey, idPrefix
 	};
 }
 
-export function getCrownToothColors(material?: RestorativeMaterialKey, idPrefix?: string): ToothVisualProps {
-	const rootDentin = scopeGrad(idPrefix, "dente-root-dentin");
+export function getCrownToothColors(material: RestorativeMaterialKey | undefined, idPrefix: string): ToothVisualProps {
+	const rootDentin = scopeToothGradientUrl(idPrefix, "dente-root-dentin");
 	if (material === "gold") {
-		const fillUrl = scopeGrad(idPrefix, "gold-crown-gradient");
+		const fillUrl = scopeToothGradientUrl(idPrefix, "gold-crown-gradient");
 		return {
 			fill: fillUrl,
 			crownFill: fillUrl,
 			rootFill: rootDentin,
 			stroke: "#d97706",
-			collarFill: scopeGrad(idPrefix, "gold-ridge-burnish"),
+			collarFill: scopeToothGradientUrl(idPrefix, "gold-ridge-burnish"),
 			opacity: "1",
 			badgeColor: "#f59e0b",
 			badgeBg: "rgba(245, 158, 11, 0.15)",
@@ -76,13 +86,13 @@ export function getCrownToothColors(material?: RestorativeMaterialKey, idPrefix?
 		};
 	}
 	if (material === "pfm_crown") {
-		const fillUrl = scopeGrad(idPrefix, "pfm-crown-gradient");
+		const fillUrl = scopeToothGradientUrl(idPrefix, "pfm-crown-gradient");
 		return {
 			fill: fillUrl,
 			crownFill: fillUrl,
 			rootFill: rootDentin,
 			stroke: "#3b82f6",
-			collarFill: scopeGrad(idPrefix, "pfm-metal-collar"),
+			collarFill: scopeToothGradientUrl(idPrefix, "pfm-metal-collar"),
 			opacity: "1",
 			badgeColor: "#2563eb",
 			badgeBg: "rgba(37, 99, 235, 0.15)",
@@ -90,7 +100,7 @@ export function getCrownToothColors(material?: RestorativeMaterialKey, idPrefix?
 		};
 	}
 	if (material === "ceramic_emax") {
-		const fillUrl = scopeGrad(idPrefix, "ceramic-emax-gradient");
+		const fillUrl = scopeToothGradientUrl(idPrefix, "ceramic-emax-gradient");
 		return {
 			fill: fillUrl,
 			crownFill: fillUrl,
@@ -104,26 +114,26 @@ export function getCrownToothColors(material?: RestorativeMaterialKey, idPrefix?
 		};
 	}
 	if (material === "zirconia") {
-		const fillUrl = scopeGrad(idPrefix, "zirconia-crown-gradient");
+		const fillUrl = scopeToothGradientUrl(idPrefix, "zirconia-crown-gradient");
 		return {
 			fill: fillUrl,
 			crownFill: fillUrl,
 			rootFill: rootDentin,
 			stroke: "#10b981",
-			collarFill: scopeGrad(idPrefix, "dente-cervical-collar"),
+			collarFill: scopeToothGradientUrl(idPrefix, "dente-cervical-collar"),
 			opacity: "1",
 			badgeColor: "#10b981",
 			badgeBg: "rgba(16, 185, 129, 0.15)",
 			badgeText: "#059669",
 		};
 	}
-	const fillUrl = scopeGrad(idPrefix, "gold-crown-gradient");
+	const fillUrl = scopeToothGradientUrl(idPrefix, "gold-crown-gradient");
 	return {
 		fill: fillUrl,
 		crownFill: fillUrl,
 		rootFill: rootDentin,
 		stroke: "#d97706",
-		collarFill: scopeGrad(idPrefix, "gold-ridge-burnish"),
+		collarFill: scopeToothGradientUrl(idPrefix, "gold-ridge-burnish"),
 		opacity: "1",
 		badgeColor: "#f59e0b",
 		badgeBg: "rgba(245, 158, 11, 0.15)",

@@ -62,7 +62,7 @@ export interface FunnelCohortSlice {
  */
 export interface FunnelCampaignRoiMetrics {
 	readonly channelKey: CanonicalMarketingChannelKey;
-	readonly spendRub: number;
+	readonly spendRub: number | null;
 	readonly revenueRub: number;
 	readonly netProfitRub: number;
 	readonly romiPercent: number;

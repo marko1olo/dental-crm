@@ -51,7 +51,7 @@ describe("Chairside Lab Order & Orthopedic Odontogram Lifecycle Inquisitor", () 
 	});
 	describe("2. Визуализация одонтограммы для коронки в изготовлении (Planned_Crown)", () => {
 		test("getToothColors возвращает пульсирующий синий контур для Planned_Crown", () => {
-			const colors = getToothColors("Planned_Crown");
+			const colors = getToothColors("Planned_Crown", undefined, "arch-test");
 			assert.equal(colors.isPulsing, true, "Коронка в изготовлении ЗТЛ обязана пульсировать (isPulsing)");
 			assert.equal(colors.stroke, "#3b82f6", "Цвет контура должен быть сигнальным синим (#3b82f6)");
 			assert.equal(colors.badgeColor, "#3b82f6");
@@ -83,7 +83,7 @@ describe("Chairside Lab Order & Orthopedic Odontogram Lifecycle Inquisitor", () 
 			// Шаг 2: Наряд отправлен -> одонтограмма переводит зуб в Planned_Crown
 			toothState = normalizeToothState("Planned_Crown") as ToothState;
 			assert.equal(toothState, "Planned_Crown");
-			const inProgressVisual = getToothColors(toothState);
+			const inProgressVisual = getToothColors(toothState, undefined, "arch-lab");
 			assert.equal(inProgressVisual.isPulsing, true, "Зуб визуально индицирует процесс изготовления в лаборатории");
 			// Шаг 3: Конструкция прибыла из лаборатории и сдана пациенту (POST /api/lab-orders/:id/mark-installed)
 			const markInstalledEvent = {
@@ -94,7 +94,7 @@ describe("Chairside Lab Order & Orthopedic Odontogram Lifecycle Inquisitor", () 
 			// Шаг 4: Зуб окончательно зафиксирован -> переход в постоянную Crown
 			toothState = normalizeToothState("Crown") as ToothState;
 			assert.equal(toothState, "Crown");
-			const installedVisual = getToothColors(toothState, "zirconia");
+			const installedVisual = getToothColors(toothState, "zirconia", "arch-lab");
 			assert.equal(installedVisual.isPulsing, undefined, "Зафиксированная постоянная коронка не пульсирует");
 			assert.equal(installedVisual.stroke, "#10b981", "Зафиксированная циркониевая коронка имеет статус нормы/установки");
 		});

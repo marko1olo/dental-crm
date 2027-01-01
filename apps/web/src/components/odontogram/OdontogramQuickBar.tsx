@@ -7,9 +7,10 @@
  * - Island 2 (Right): Single Primary CTA «✓ Санирован» (var(--primary), 1-click Mandate 8e) + QuickActions & MoreMenu Dropdowns
  */
 
+import { rublesToKopecks } from "@dental/shared";
 import { Calculator, ShieldCheck } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../ui";
+import { DenteButton, DenteMoney } from "../ui";
 import { OdontogramToolbarMoreMenu } from "./OdontogramToolbarMoreMenu";
 import type { OdontogramToolbarProps } from "./odontogramToolbarTypes";
 import { ODONTOGRAM_VIEW_MODES } from "./OdontogramViewTypes";
@@ -138,9 +139,11 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 					>
 						<span className="font-bold">Смета</span>
 						{props.liveGrossTotalRub !== undefined && props.liveGrossTotalRub > 0 && (
-							<span className="hidden sm:inline-flex dente-money font-sans tabular-nums text-xs px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)]">
-								{props.liveGrossTotalRub.toLocaleString("ru-RU")} ₽
-							</span>
+							<DenteMoney
+								kopecks={rublesToKopecks(props.liveGrossTotalRub)}
+								size="xs"
+								className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)]"
+							/>
 						)}
 					</DenteButton>
 

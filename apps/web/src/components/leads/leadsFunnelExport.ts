@@ -136,7 +136,7 @@ export function exportFunnelReportCsv(
 		lines.push(
 			joinCsvRow([
 				ch.channelLabel,
-				ch.spendRub,
+				ch.spendRub === null ? "" : ch.spendRub,
 				ch.leadsCount,
 				ch.bookedCount,
 				ch.showUpCount,

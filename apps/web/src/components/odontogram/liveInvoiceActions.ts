@@ -1,5 +1,6 @@
 import { showToast } from "../GlobalToast";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatMajorDisplayMoney, formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { createLiveInvoiceApi } from "./liveInvoiceApi";
 import type {
@@ -52,7 +53,7 @@ export function exportLiveInvoiceToPlan({
 	}
 	onGenerateTreatmentPlan?.([...baseItems]);
 	showToast(
-		`Смета экспортирована в план: ${baseItems.length} поз. на ${netTotalPrice.toLocaleString("ru-RU")} ₽`,
+		`Смета экспортирована в план: ${baseItems.length} поз. на ${formatMajorDisplayMoney(netTotalPrice, { trimWholeFraction: true })}`,
 		"success",
 		4000,
 	);
@@ -94,7 +95,7 @@ export async function exportLiveInvoiceToCashier({
 				return;
 			}
 			showToast(
-				`Счёт на ${netTotalPrice.toLocaleString("ru-RU")} ₽ выставлен кассиру`,
+				`Счёт на ${formatMajorDisplayMoney(netTotalPrice, { trimWholeFraction: true })} выставлен кассиру`,
 				"success",
 				5000,
 			);
@@ -181,7 +182,7 @@ export async function exportLiveInvoiceToCashier({
 			await createLiveInvoiceApi(invoicePayload, mutationId);
 
 			showToast(
-				`Счёт на ${kopecksToRubles(computedNetKop).toLocaleString("ru-RU")} ₽ выставлен в кассу и сохранён в базе`,
+				`Счёт на ${formatMinorDisplayMoney(computedNetKop, { trimWholeFraction: true })} выставлен в кассу и сохранён в базе`,
 				"success",
 				5000,
 			);
@@ -197,7 +198,7 @@ export async function exportLiveInvoiceToCashier({
 	}
 
 	showToast(
-		`Счет на ${netTotalPrice.toLocaleString("ru-RU")} ₽ сформирован (пациент не выбран)`,
+		`Счёт на ${formatMajorDisplayMoney(netTotalPrice, { trimWholeFraction: true })} сформирован (пациент не выбран)`,
 		"info",
 		4000,
 	);

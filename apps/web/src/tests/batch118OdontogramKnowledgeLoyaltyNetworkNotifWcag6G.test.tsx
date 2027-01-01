@@ -712,8 +712,8 @@ describe("Batch118 — Odontogram, Knowledge, Loyalty, Network, Notifications & 
 		assert.notEqual(archDefsIds[0], archDefsIds[1], "Sibling WheelerToothArch SVG #id prefixes MUST stay unique");
 
 		// Confirm anatomical tooth material strokes were NOT corrupted
-		assert.equal(getFilledToothColors("amalgam").stroke, "#334155", "Amalgam SVG outline must stay #334155");
-		assert.equal(getFilledToothColors("composite").stroke, "#0d9488", "Composite SVG outline must stay #0d9488");
+		assert.equal(getFilledToothColors("amalgam", "arch-b118").stroke, "#334155", "Amalgam SVG outline must stay #334155");
+		assert.equal(getFilledToothColors("composite", "arch-b118").stroke, "#0d9488", "Composite SVG outline must stay #0d9488");
 	});
 
 	it("6. Data registries (STAMP_ITEMS, CLINICAL_TOOTH_STATES, CLINICAL_STATUSES_SSOT) expose semantic WCAG-safe tokens", () => {

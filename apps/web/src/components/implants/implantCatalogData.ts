@@ -20,6 +20,7 @@ import {
 	formatKopecksToRubles,
 	formatKopecksRu,
 } from "@dental/shared";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { resolveSharedBrandId, resolveWebBrandId } from "./implantBrandTypes";
 
 export type { CanonicalImplantSystemId, ImplantSystemSpec };
@@ -54,9 +55,34 @@ export interface CanonicalImplantSystem {
 	readonly defaultTorqueNcm: number;
 	readonly maxSafeTorqueNcm: number;
 	readonly recommendedIsqRange: readonly [min: number, max: number];
+	readonly implantCostKopecks: bigint | null;
+	readonly patientPriceKopecks: bigint | null;
+	readonly defaultArticlePrefix: string;
+}
+
+interface ImplantDemoReferencePrice {
 	readonly implantCostKopecks: bigint;
 	readonly patientPriceKopecks: bigint;
-	readonly defaultArticlePrefix: string;
+}
+
+const DEMO_IMPLANT_REFERENCE_PRICES: Record<CanonicalImplantSystemId, ImplantDemoReferencePrice> = {
+	osstem: { implantCostKopecks: 1250000n, patientPriceKopecks: 3500000n },
+	straumann: { implantCostKopecks: 3200000n, patientPriceKopecks: 6500000n },
+	dentium: { implantCostKopecks: 1450000n, patientPriceKopecks: 3800000n },
+	nobel_biocare: { implantCostKopecks: 3500000n, patientPriceKopecks: 7200000n },
+	astra_tech: { implantCostKopecks: 3100000n, patientPriceKopecks: 6800000n },
+	anyridge: { implantCostKopecks: 1650000n, patientPriceKopecks: 4200000n },
+	ankylos: { implantCostKopecks: 3300000n, patientPriceKopecks: 6900000n },
+	mis: { implantCostKopecks: 1950000n, patientPriceKopecks: 4500000n },
+};
+
+export function getImplantDemoReferencePrice(
+	systemId: CanonicalImplantSystemId,
+): ImplantDemoReferencePrice | null {
+	if (!isDemoShowcaseMode()) return null;
+	return Object.hasOwn(DEMO_IMPLANT_REFERENCE_PRICES, systemId)
+		? DEMO_IMPLANT_REFERENCE_PRICES[systemId]
+		: null;
 }
 
 /**
@@ -64,8 +90,10 @@ export interface CanonicalImplantSystem {
  * хирург фиксирует фактически установленное медизделие (тип соединения, отвёртку, лимит торка),
  * а `brandName` уходит в гарантийный паспорт пациента и QR-пейлоад — поэтому коммерческие имена
  * здесь сохраняются намеренно (в отличие от нейтральных меток КЛКТ в `CLINICAL_IMPLANT_BRANDS`).
- * ВАЖНО: `implantCostKopecks` и `patientPriceKopecks` — справочно-демо ориентиры, НЕ боевой прайс.
- * В продакшене (`!isDemoShowcaseMode()`) используйте живой прайс клиники (`service_catalog_items`) или `0n`.
+ * ВАЖНО (Mandate 8bi): прод-экспорт не содержит зашитых цен (`implantCostKopecks: null`,
+ * `patientPriceKopecks: null`). В бою цена берётся только из `service_catalog_items`;
+ * справочно-демо ориентиры доступны исключительно через `getImplantDemoReferencePrice()`
+ * при активном `isDemoShowcaseMode()`.
  */
 export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, CanonicalImplantSystem> = {
 	osstem: {
@@ -86,8 +114,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 45,
 		recommendedIsqRange: [65, 80],
-		implantCostKopecks: 1250000n,
-		patientPriceKopecks: 3500000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	straumann: {
@@ -108,8 +136,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 50,
 		recommendedIsqRange: [70, 85],
-		implantCostKopecks: 3200000n,
-		patientPriceKopecks: 6500000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	dentium: {
@@ -130,8 +158,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 45,
 		recommendedIsqRange: [68, 82],
-		implantCostKopecks: 1450000n,
-		patientPriceKopecks: 3800000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	nobel_biocare: {
@@ -152,8 +180,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 45,
 		recommendedIsqRange: [70, 85],
-		implantCostKopecks: 3500000n,
-		patientPriceKopecks: 7200000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	astra_tech: {
@@ -174,8 +202,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 40,
 		recommendedIsqRange: [68, 82],
-		implantCostKopecks: 3100000n,
-		patientPriceKopecks: 6800000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	anyridge: {
@@ -196,8 +224,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 45,
 		recommendedIsqRange: [68, 84],
-		implantCostKopecks: 1650000n,
-		patientPriceKopecks: 4200000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	ankylos: {
@@ -218,8 +246,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 45,
 		recommendedIsqRange: [65, 80],
-		implantCostKopecks: 3300000n,
-		patientPriceKopecks: 6900000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	mis: {
@@ -240,8 +268,8 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		defaultTorqueNcm: 35,
 		maxSafeTorqueNcm: 45,
 		recommendedIsqRange: [68, 82],
-		implantCostKopecks: 1950000n,
-		patientPriceKopecks: 4500000n,
+		implantCostKopecks: null,
+		patientPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 };
@@ -325,7 +353,7 @@ export interface NormalizedImplantSystem {
 	readonly supportedCaps: readonly ImplantCapType[];
 	readonly healingCapDiametersMm: readonly number[];
 	readonly healingCapHeightsMm: readonly number[];
-	readonly defaultKitPriceKopecks: number;
+	readonly defaultKitPriceKopecks: number | null;
 	readonly defaultArticlePrefix: string;
 }
 
@@ -353,7 +381,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.5, 5.0, 6.0],
 		healingCapHeightsMm: [2.0, 3.0, 4.0, 5.0, 7.0],
-		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.osstem.implantCostKopecks),
+		defaultKitPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	straumann: {
@@ -379,7 +407,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [3.5, 4.5, 5.5],
 		healingCapHeightsMm: [2.0, 3.5, 5.0],
-		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.straumann.implantCostKopecks),
+		defaultKitPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	nobel_biocare: {
@@ -405,7 +433,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [3.6, 5.0],
 		healingCapHeightsMm: [3.0, 5.0],
-		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.nobel_biocare.implantCostKopecks),
+		defaultKitPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	dentium: {
@@ -431,7 +459,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.5, 5.5],
 		healingCapHeightsMm: [2.0, 3.5, 5.0],
-		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.dentium.implantCostKopecks),
+		defaultKitPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	astra_tech: {
@@ -457,7 +485,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.8],
 		healingCapHeightsMm: [2.5, 4.0, 6.0],
-		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.astra_tech.implantCostKopecks),
+		defaultKitPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	anyridge: {
@@ -483,7 +511,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [4.0, 4.5, 5.5],
 		healingCapHeightsMm: [3.0, 4.0, 5.5],
-		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.anyridge.implantCostKopecks),
+		defaultKitPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 	ankylos: {
@@ -509,7 +537,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		supportedCaps: ["fdm", "plug"],
 		healingCapDiametersMm: [3.5, 4.5],
 		healingCapHeightsMm: [1.5, 3.0, 4.5],
-		defaultKitPriceKopecks: Number(CANONICAL_IMPLANT_SYSTEMS.ankylos.implantCostKopecks),
+		defaultKitPriceKopecks: null,
 		defaultArticlePrefix: "",
 	},
 };

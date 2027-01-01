@@ -8,6 +8,7 @@ import type { WorldCurrencyCode } from "@dental/shared";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { ChannelEfficiencyBadge } from "./ChannelEfficiencyBadge";
+import { formatChannelRomiLabel } from "./FunnelChannelsTableExpanded";
 import type { ChannelFunnelMetric } from "./leadsFunnelTypes";
 
 export interface FunnelChannelsTableRowProps {
@@ -34,12 +35,16 @@ export const FunnelChannelsTableRow: React.FC<FunnelChannelsTableRowProps> = ({
 		...(effectiveCurrency === "RUB" ? { trimWholeFraction: true } : {}),
 	};
 	const fmt = (amount: number) => formatMajorDisplayMoney(amount, moneyOpts);
+	const spendRub = ch.spendRub;
+	const hasSpend = spendRub !== null && Number.isFinite(spendRub);
 	const romiColor =
-		ch.romiPercent >= 100
-			? "var(--ok-fg)"
-			: ch.romiPercent >= 0
-				? "var(--warn-fg)"
-				: "var(--rust)";
+		!hasSpend || spendRub <= 0
+			? "var(--muted)"
+			: ch.romiPercent >= 100
+				? "var(--ok-fg)"
+				: ch.romiPercent >= 0
+					? "var(--warn-fg)"
+					: "var(--rust)";
 	return (
 		<tr
 			style={{
@@ -62,7 +67,7 @@ export const FunnelChannelsTableRow: React.FC<FunnelChannelsTableRowProps> = ({
 				</div>
 			</td>
 			<td style={{ padding: "10px 8px", fontWeight: 500 }}>
-				{fmt(ch.spendRub)}
+				{hasSpend ? fmt(spendRub) : "—"}
 			</td>
 			<td style={{ padding: "10px 8px", fontWeight: 600 }}>{ch.leadsCount}</td>
 			<td
@@ -92,7 +97,7 @@ export const FunnelChannelsTableRow: React.FC<FunnelChannelsTableRowProps> = ({
 			</td>
 			<td style={{ padding: "10px 8px" }}>
 				<span style={{ fontWeight: 700, color: romiColor }}>
-					{ch.spendRub > 0 ? `${ch.romiPercent}%` : "Органика"}
+					{formatChannelRomiLabel(spendRub, ch.romiPercent)}
 				</span>
 			</td>
 			<td style={{ padding: "10px 8px", fontSize: 11 }}>

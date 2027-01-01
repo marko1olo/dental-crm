@@ -22,7 +22,7 @@ import {
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import type { ImplantStageType } from "./implantBrandTypes";
-import { CANONICAL_IMPLANT_SYSTEMS } from "./implantCatalogData";
+import { CANONICAL_IMPLANT_SYSTEMS, getImplantDemoReferencePrice } from "./implantCatalogData";
 import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 
@@ -844,15 +844,15 @@ export function generateWarrantyPassportRecord(params: {
 		verificationUrl,
 	});
 
-	const isDemo = isDemoShowcaseMode();
+	const demoRefPrice = getImplantDemoReferencePrice(sys.id);
 	const implantCostKopecks = resolveOptionalKopecks(
 		params.implantCostKopecks,
-		isDemo ? sys.implantCostKopecks : 0n,
+		demoRefPrice ? demoRefPrice.implantCostKopecks : 0n,
 		"implantCostKopecks",
 	);
 	const patientPriceKopecks = resolveOptionalKopecks(
 		params.patientPriceKopecks,
-		isDemo ? sys.patientPriceKopecks : 0n,
+		demoRefPrice ? demoRefPrice.patientPriceKopecks : 0n,
 		"patientPriceKopecks",
 	);
 

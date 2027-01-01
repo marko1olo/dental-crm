@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import {
 	CANONICAL_IMPLANT_SYSTEMS,
 	NORMALIZED_IMPLANT_SYSTEMS,
+	getImplantDemoReferencePrice,
 	SURGICAL_QUICK_TEMPLATES,
 	FDI_SURGICAL_PRESETS,
 	WEB_TO_SHARED_BRAND_MAP,
@@ -65,10 +66,19 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 			assert.ok(sys.maxSafeTorqueNcm >= 40 && sys.maxSafeTorqueNcm <= 50, "Max safe torque must be 40..50 N·cm");
 			assert.ok(sys.recommendedIsqRange[0] >= 65 && sys.recommendedIsqRange[1] <= 85, "ISQ range must be within 65..85");
 
-			// Финансы: себестоимость и цена в копейках
-			assert.ok(typeof sys.implantCostKopecks === "bigint", "Cost must be BigInt");
-			assert.ok(typeof sys.patientPriceKopecks === "bigint", "Price must be BigInt");
-			assert.ok(sys.patientPriceKopecks > sys.implantCostKopecks, "Patient price must exceed cost");
+			// Финансы: прод-экспорт не содержит зашитых цен (null), демо-ориентиры только за isDemoShowcaseMode()
+			assert.equal(sys.implantCostKopecks, null, "Prod canonical implantCostKopecks must be null");
+			assert.equal(sys.patientPriceKopecks, null, "Prod canonical patientPriceKopecks must be null");
+			setRuntimeDemoMode(true);
+			try {
+				const demoRef = getImplantDemoReferencePrice(sysId);
+				assert.ok(demoRef, `Demo ref price must exist for ${sysId}`);
+				assert.ok(typeof demoRef.implantCostKopecks === "bigint", "Cost must be BigInt");
+				assert.ok(typeof demoRef.patientPriceKopecks === "bigint", "Price must be BigInt");
+				assert.ok(demoRef.patientPriceKopecks > demoRef.implantCostKopecks, "Patient price must exceed cost");
+			} finally {
+				setRuntimeDemoMode(null);
+			}
 		}
 	});
 
@@ -274,7 +284,7 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 
 		for (const sys of Object.values(NORMALIZED_IMPLANT_SYSTEMS)) {
 			assert.equal("defaultKitPriceRub" in sys, false, `${sys.id} must not expose float defaultKitPriceRub`);
-			assert.equal(sys.defaultKitPriceKopecks, Number(CANONICAL_IMPLANT_SYSTEMS[sys.id].implantCostKopecks));
+			assert.equal(sys.defaultKitPriceKopecks, null, `${sys.id} prod defaultKitPriceKopecks must be null`);
 		}
 	});
 
@@ -505,8 +515,10 @@ describe("🏛️ Canonical Implantology & Surgical SSOT Suite (DENTE CRM)", () 
 		setRuntimeDemoMode(true);
 		try {
 			const demoDefault = generateWarrantyPassportRecord({ toothFdi: 46, systemId: "straumann" });
-			assert.equal(demoDefault.implantCostKopecks, CANONICAL_IMPLANT_SYSTEMS.straumann.implantCostKopecks);
-			assert.equal(demoDefault.patientPriceKopecks, CANONICAL_IMPLANT_SYSTEMS.straumann.patientPriceKopecks);
+			const straumannRef = getImplantDemoReferencePrice("straumann");
+			assert.ok(straumannRef);
+			assert.equal(demoDefault.implantCostKopecks, straumannRef.implantCostKopecks);
+			assert.equal(demoDefault.patientPriceKopecks, straumannRef.patientPriceKopecks);
 
 			const demoExplicitZero = generateWarrantyPassportRecord({
 				toothFdi: 46,

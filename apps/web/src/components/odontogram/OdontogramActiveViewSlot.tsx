@@ -1,8 +1,10 @@
-import type { OdontogramViewMode } from "@dental/shared";
+import { type OdontogramViewMode, rublesToKopecks } from "@dental/shared";
+import { X } from "lucide-react";
 import React, { useState, useEffect, useCallback } from "react";
 import { showToast } from "../../components/GlobalToast";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
-import { DenteButton } from "../ui";
+import { pluralizeRu } from "../../lib/russianPlural";
+import { DenteButton, DenteMoney } from "../ui";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { useAppStore } from "../../store/appStore";
 import { readOptionalStringProp } from "../../utils/typeGuards";
@@ -12,7 +14,7 @@ import { OdontogramBatchBar } from "./OdontogramBatchBar";
 import { OdontogramLiveInvoice } from "./OdontogramLiveInvoice";
 import { OdontogramQuickTextInput } from "./OdontogramQuickTextInput";
 import { type CatalogDefectOption, OdontogramStampPalette } from "./OdontogramStampPalette";
-import { ToothChart, type ToothData, type ToothState } from "./ToothChart";
+import { getToothStateLabelRu, ToothChart, type ToothData, type ToothState } from "./ToothChart";
 import {
 	resolveClinicProcedureForState,
 	type LiveInvoiceCashierExport,
@@ -100,6 +102,21 @@ export function dispatchOdontogramQuickBatch({
 		const numericTargets = batchOrTargets.filter((item): item is number => typeof item === "number");
 		applyStateChange(numericTargets, maybeState, maybeSurfaces);
 	}
+}
+
+export function formatEstimateToastLabel(
+	toothNumbers: readonly number[],
+	state: ToothState,
+): string {
+	const toothNoun = toothNumbers.length === 1 ? "Зуб" : "Зубы";
+	return `${toothNoun} ${toothNumbers.join(", ")} (${getToothStateLabelRu(state)})`;
+}
+
+export function formatToothStateAppliedToast(
+	state: ToothState,
+	toothCount: number,
+): string {
+	return `Статус «${getToothStateLabelRu(state)}» применён к ${toothCount} ${pluralizeRu(toothCount, "зубу", "зубам", "зубам")}`;
 }
 
 export const OdontogramActiveViewSlot: React.FC<
@@ -228,11 +245,13 @@ export const OdontogramActiveViewSlot: React.FC<
 							<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0 animate-pulse" />
 							<span className="text-[var(--ink-muted)]">Добавлено в расчёт:</span>
 							<span className="font-semibold text-[var(--ink)] truncate">
-								Зуб {liveEstimateToast.toothNumbers.join(", ")} ({liveEstimateToast.state})
+								{formatEstimateToastLabel(liveEstimateToast.toothNumbers, liveEstimateToast.state)}
 							</span>
-							<span className="dente-money font-sans tabular-nums font-medium text-[var(--primary-text)] shrink-0">
-								{liveEstimateToast.priceRub.toLocaleString("ru-RU")} ₽
-							</span>
+							<DenteMoney
+								kopecks={rublesToKopecks(liveEstimateToast.priceRub)}
+								size="xs"
+								className="font-medium text-[var(--primary-text)] shrink-0"
+							/>
 						</div>
 						<div className="flex items-center gap-2 shrink-0">
 							<DenteButton
@@ -258,9 +277,8 @@ export const OdontogramActiveViewSlot: React.FC<
 									setIsToastHovered(false);
 								}}
 								className="px-1.5"
-							>
-								✕
-							</DenteButton>
+								leftIcon={<X className="w-3.5 h-3.5" aria-hidden="true" />}
+							/>
 						</div>
 					</div>
 				)}
@@ -313,7 +331,7 @@ export const OdontogramActiveViewSlot: React.FC<
 										handleInterceptedQuickStateChange(selectedTeeth, state, []);
 										SoundFeedbackService.getInstance().playActionSuccess();
 										showToast(
-											`Статус «${state}» применён к ${selectedTeeth.length} зубам`,
+											formatToothStateAppliedToast(state, selectedTeeth.length),
 											"success",
 										);
 										return;

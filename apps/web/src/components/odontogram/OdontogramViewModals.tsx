@@ -17,7 +17,8 @@ import {
 	DenteSkeleton,
 	ResponsiveModalSurface,
 } from "../ui";
-import type { ToothData, ToothState } from "./ToothChart";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
+import { getToothStateLabelRu, type ToothData, type ToothState } from "./ToothChart";
 import { EndodonticStudioModal } from "../endo/EndodonticStudioModal";
 import { SmartOpgDraftModal } from "./SmartOpgDraftModal";
 import { ToothRadialMenu } from "./ToothRadialMenu";
@@ -228,7 +229,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 						patientId={patientId}
 						onApprovePlan={(selectedTier) => {
 							showToast(
-								`План лечения «${selectedTier.title}» утвержден (${selectedTier.totalRub} ₽)`,
+								`План лечения «${selectedTier.title}» утверждён (${formatMajorDisplayMoney(selectedTier.totalRub, { trimWholeFraction: true })})`,
 								"success",
 							);
 						}}
@@ -248,7 +249,7 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 							if (updates.state) {
 								onUpdateToothContext?.(num, updates.state, updates.surfaces);
 								showToast(
-									`Зуб ${num}: состояние «${updates.state}» сохранено`,
+									`Зуб ${num}: состояние «${getToothStateLabelRu(updates.state)}» сохранено`,
 									"success",
 								);
 							}
@@ -272,9 +273,10 @@ export const OdontogramViewModals: React.FC<OdontogramViewModalsProps> = React.m
 					isOpen={endoDrawerTooth !== null}
 					onClose={onCloseEndoDrawer}
 					toothNumber={endoDrawerTooth}
-					toothState={
-						teethData?.find((t) => t.toothNumber === endoDrawerTooth)?.state
-					}
+					toothState={(() => {
+						const rawState = teethData?.find((t) => t.toothNumber === endoDrawerTooth)?.state;
+						return rawState ? getToothStateLabelRu(rawState) : undefined;
+					})()}
 					patientId={patientId}
 				/>
 			)}

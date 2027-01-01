@@ -12,6 +12,8 @@ import {
 	Sparkles,
 	Stethoscope,
 } from "lucide-react";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { formatMajorDisplayMoney, formatMinorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { generateAppointmentWhatsAppMessage } from "../schedule/generateAppointmentWhatsAppMessage";
 
 export interface QuickTemplateItem {
@@ -28,6 +30,7 @@ export interface BuildQuickTemplatesParams {
 	clinicAddress: string;
 	clinicPhone?: string | undefined;
 	clinicTimezone?: string | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
 	effectiveName: string;
 	upcomingAppointment: {
 		formattedDate: string;
@@ -38,13 +41,87 @@ export interface BuildQuickTemplatesParams {
 	} | null;
 	financialSummary: {
 		formattedDebt: string;
+		debtKopecks?: bigint | number | null | undefined;
+		debtRub?: number | null | undefined;
 	};
 	activeTreatmentPlan?: {
 		title: string;
 		totalRub?: number | string | undefined;
+		totalKopecks?: bigint | number | null | undefined;
 		stagesCount?: number | undefined;
 	} | null | undefined;
 	sbpPaymentLink?: string | null | undefined;
+	birthdayBonusKopecks?: bigint | number | null | undefined;
+	birthdayBonusValidDays?: number | null | undefined;
+	mapsUrlBase?: string | null | undefined;
+}
+
+function resolveHasPositiveDebt(financialSummary: BuildQuickTemplatesParams["financialSummary"]): boolean {
+	if (financialSummary.debtKopecks !== undefined && financialSummary.debtKopecks !== null) {
+		return typeof financialSummary.debtKopecks === "bigint"
+			? financialSummary.debtKopecks > 0n
+			: Number.isFinite(financialSummary.debtKopecks) && financialSummary.debtKopecks > 0;
+	}
+	if (financialSummary.debtRub !== undefined && financialSummary.debtRub !== null) {
+		return Number.isFinite(financialSummary.debtRub) && financialSummary.debtRub > 0;
+	}
+	const debt = financialSummary.formattedDebt?.trim() ?? "";
+	if (!debt) return false;
+	const normalizedDigits = debt.replace(/[^\d.,-]/g, "").replace(",", ".");
+	const parsed = Number(normalizedDigits);
+	return Number.isFinite(parsed) && parsed > 0;
+}
+
+function formatTemplatePlanTotal(
+	plan: NonNullable<BuildQuickTemplatesParams["activeTreatmentPlan"]>,
+	currencyCode?: WorldCurrencyCode,
+): string {
+	if (plan.totalKopecks !== undefined && plan.totalKopecks !== null) {
+		return formatMinorDisplayMoney(plan.totalKopecks, {
+			...(currencyCode ? { currencyCode } : {}),
+			trimWholeFraction: true,
+		});
+	}
+	if (typeof plan.totalRub === "number" && Number.isFinite(plan.totalRub) && plan.totalRub > 0) {
+		return formatMajorDisplayMoney(plan.totalRub, {
+			...(currencyCode ? { currencyCode } : {}),
+			trimWholeFraction: true,
+		});
+	}
+	if (typeof plan.totalRub === "string") {
+		const trimmed = plan.totalRub.trim();
+		const parsed = Number(trimmed.replace(/\s+/g, "").replace(",", "."));
+		if (trimmed && Number.isFinite(parsed) && parsed > 0) {
+			return formatMajorDisplayMoney(parsed, {
+				...(currencyCode ? { currencyCode } : {}),
+				trimWholeFraction: true,
+			});
+		}
+	}
+	return "уточняется";
+}
+
+function formatBirthdayBonusSentence(
+	cleanClinic: string,
+	bonusKopecks: bigint | number | null | undefined,
+	validDays: number | null | undefined,
+	currencyCode?: WorldCurrencyCode,
+): string {
+	if (bonusKopecks === undefined || bonusKopecks === null) return "";
+	const isPositive = typeof bonusKopecks === "bigint"
+		? bonusKopecks > 0n
+		: Number.isFinite(bonusKopecks) && bonusKopecks > 0;
+	if (!isPositive) return "";
+	const formattedBonus = formatMinorDisplayMoney(bonusKopecks, {
+		...(currencyCode ? { currencyCode } : {}),
+		trimWholeFraction: true,
+	});
+	const clinicLead = cleanClinic ? `Клиника ${cleanClinic}` : "Наша клиника";
+	const daysSuffix =
+		typeof validDays === "number" && Number.isInteger(validDays) && validDays > 0
+			? ` в течение ${validDays} дн.`
+			: "";
+	return ` ${clinicLead} дарит бонус ${formattedBonus} на процедуры или профгигиену${daysSuffix}.`;
 }
 
 /**
@@ -57,11 +134,15 @@ export function buildQuickTemplates({
 	clinicAddress,
 	clinicPhone,
 	clinicTimezone,
+	currencyCode,
 	effectiveName,
 	upcomingAppointment,
 	financialSummary,
 	activeTreatmentPlan,
 	sbpPaymentLink,
+	birthdayBonusKopecks,
+	birthdayBonusValidDays,
+	mapsUrlBase,
 }: BuildQuickTemplatesParams): QuickTemplateItem[] {
 	const greeting = effectiveName.trim() ? `Здравствуйте, ${effectiveName.trim()}!` : "Здравствуйте!";
 	const cleanClinic = clinicName.trim();
@@ -91,7 +172,7 @@ export function buildQuickTemplates({
 			intent: "treatment_plan",
 			buildText: () =>
 				activeTreatmentPlan
-					? `${greeting} Ваш план лечения «${activeTreatmentPlan.title}»${inClinic} подготовлен доктором. Предварительная стоимость: ${activeTreatmentPlan.totalRub || "уточняется"} ₽. Если есть вопросы по этапам или срокам — напишите, ответим.`
+					? `${greeting} Ваш план лечения «${activeTreatmentPlan.title}»${inClinic} подготовлен доктором. Предварительная стоимость: ${formatTemplatePlanTotal(activeTreatmentPlan, currencyCode)}. Если есть вопросы по этапам или срокам — напишите, ответим.`
 					: `${greeting} Доктор${inClinic} подготовил ваш индивидуальный план лечения. Готовы подробно обсудить этапы и согласовать удобный график визитов.`,
 		},
 		{
@@ -102,8 +183,8 @@ export function buildQuickTemplates({
 			intent: "payment_reminder",
 			buildText: () => {
 				const debt = financialSummary?.formattedDebt?.trim();
-				const hasDebt = Boolean(debt && debt !== "0 ₽");
-				if (hasDebt) {
+				const hasDebt = resolveHasPositiveDebt(financialSummary);
+				if (hasDebt && debt) {
 					return cleanSbpLink
 						? `${greeting} Счёт на оплату услуг${inClinic} на сумму ${debt}. Оплата через СБП без комиссии: ${cleanSbpLink}. Электронный чек придёт сразу после оплаты.`
 						: `${greeting} Счёт на оплату услуг${inClinic} на сумму ${debt}. Оплатить можно на ресепшене; ссылку СБП пришлём отдельным сообщением по запросу.`;
@@ -198,7 +279,7 @@ export function buildQuickTemplates({
 			label: "Поздравление с днём рождения",
 			category: "marketing",
 			buildText: () =>
-				`${greeting} Поздравляем вас с днём рождения! Желаем здоровья и отличного настроения.${cleanClinic ? ` Стоматология ${cleanClinic} дарит бонус 1 000 ₽ на процедуры или профгигиену в течение 30 дней.` : ""}`,
+				`${greeting} Поздравляем вас с днём рождения! Желаем здоровья и отличного настроения.${formatBirthdayBonusSentence(cleanClinic, birthdayBonusKopecks, birthdayBonusValidDays, currencyCode)}`,
 		},
 		{
 			id: "hygiene_recall_6m",
@@ -234,7 +315,11 @@ export function buildQuickTemplates({
 					return `${greeting} Адрес и схему проезда${cleanClinic ? ` до клиники ${cleanClinic}` : " до нашей клиники"} уточните, пожалуйста, в ответном сообщении — администратор сразу подскажет, как добраться.`;
 				}
 				const mapsQuery = cleanClinic ? `${cleanClinic} ${cleanAddress}` : cleanAddress;
-				return `${greeting} Как добраться${cleanClinic ? ` до клиники ${cleanClinic}` : " до нашей клиники"}:\nАдрес: ${cleanAddress}.${cleanPhone ? `\nТелефон ресепшена: ${cleanPhone}.` : ""}\nНавигатор: https://yandex.ru/maps/?text=${encodeURIComponent(mapsQuery)}`;
+				const cleanMapsBase = mapsUrlBase?.trim() || "";
+				const navigatorLine = cleanMapsBase
+					? `\nНавигатор: ${cleanMapsBase}${encodeURIComponent(mapsQuery)}`
+					: "";
+				return `${greeting} Как добраться${cleanClinic ? ` до клиники ${cleanClinic}` : " до нашей клиники"}:\nАдрес: ${cleanAddress}.${cleanPhone ? `\nТелефон ресепшена: ${cleanPhone}.` : ""}${navigatorLine}`;
 			},
 		},
 	];

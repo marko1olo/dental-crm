@@ -1,6 +1,7 @@
 import React from "react";
 import { calculateAge, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { formatMajorDisplayMoney } from "../../i18n/formatDisplayMoney";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { countLabel } from "../../lib/russianPlural";
 import { showToast } from "../GlobalToast";
@@ -645,7 +646,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 						patientPhone={activePatient?.phone || undefined}
 						onPaymentComplete={() => {
 							showToast(
-								`Чек на сумму ${liveGrossTotalRub.toLocaleString("ru-RU")} ₽ успешно пробит`,
+								`Чек на сумму ${formatMajorDisplayMoney(liveGrossTotalRub, { trimWholeFraction: true })} пробит`,
 								"success",
 							);
 							setIsFastCheckoutOpen(false);

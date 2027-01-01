@@ -125,7 +125,7 @@ describe("Clinical SOAP Revisions, Audit & Print Protocols (clinicalSoapRevision
 			assert.equal(soap.diagnosisTooth, "16, 36, 46");
 
 			for (const state of ["Caries", "Pulpitis", "Periodontitis"]) {
-				const visual = getPathologyToothColors(state);
+				const visual = getPathologyToothColors(state, "arch-print");
 				assert.ok(visual);
 				assert.equal(visual.stroke.startsWith("#"), true);
 			}

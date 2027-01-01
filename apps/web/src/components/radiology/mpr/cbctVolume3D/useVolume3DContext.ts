@@ -77,6 +77,22 @@ export function createVolumeVisibilityChangeHandler({
 	};
 }
 
+export function createConservativeCbctRenderProfile(): CbctAdaptiveRenderProfile {
+	return deriveAdaptiveRenderProfile(
+		{
+			isDiscreteGpu: false,
+			max3DTextureSize: 512,
+			hardwareConcurrency:
+				typeof navigator !== "undefined" && Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0
+					? Math.min(4, navigator.hardwareConcurrency)
+					: 4,
+			deviceMemoryGb: 4,
+		},
+		"nominal",
+		"low",
+	);
+}
+
 export function useVolume3DContext({
 	volume,
 	forceHibernated = false,
@@ -112,17 +128,7 @@ export function useVolume3DContext({
 	});
 
 	const [activeProfile, setActiveProfile] = useState<CbctAdaptiveRenderProfile>(() =>
-		deriveAdaptiveRenderProfile(
-			{
-				isDiscreteGpu: true,
-				max3DTextureSize: 2048,
-				hardwareConcurrency:
-					typeof navigator !== "undefined" ? navigator.hardwareConcurrency : 8,
-				deviceMemoryGb: 8,
-			},
-			"nominal",
-			"balanced",
-		),
+		createConservativeCbctRenderProfile(),
 	);
 	const activeProfileRef = useRef(activeProfile);
 	activeProfileRef.current = activeProfile;

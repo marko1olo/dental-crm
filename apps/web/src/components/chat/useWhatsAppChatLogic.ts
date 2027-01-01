@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import { openWhatsAppChat } from "../../store/telephonyStore";
 import { initiateOutboundCall } from "../telephony/initiateOutboundCall";
 import { HttpResponseError } from "../../lib/apiResponseHandler";
@@ -26,6 +27,7 @@ function normalizeMessageStatus(rawStatus: unknown): "sent" | "delivered" | "rea
 }
 
 export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
+	const clinicLocale = useClinicLocale();
 	const {
 		dashboard,
 		effectivePatientId,
@@ -113,12 +115,13 @@ export function useWhatsAppChatLogic(props: WhatsAppChatPanelProps) {
 			clinicAddress: profile?.address?.trim() || "",
 			clinicPhone: profile?.phone ?? undefined,
 			clinicTimezone: profile?.timezone?.trim() || undefined,
+			currencyCode: clinicLocale.currencyCode,
 			effectiveName,
 			upcomingAppointment,
 			financialSummary,
 			activeTreatmentPlan,
 		});
-	}, [dashboard?.clinicSettings, dashboard?.clinicName, upcomingAppointment, effectiveName, financialSummary, activeTreatmentPlan]);
+	}, [dashboard?.clinicSettings, dashboard?.clinicName, clinicLocale.currencyCode, upcomingAppointment, effectiveName, financialSummary, activeTreatmentPlan]);
 
 	const handleApplyTemplate = (tmpl?: QuickTemplateItem) => {
 		if (!tmpl) return;

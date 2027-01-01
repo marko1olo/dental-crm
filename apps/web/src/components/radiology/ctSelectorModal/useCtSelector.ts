@@ -52,6 +52,26 @@ function shouldIncludeZipEntryPath(fileName: string): boolean {
 	return !isDicomdirEntry(fileName);
 }
 
+/**
+ * Creates a single-shot idempotent release handle for fallback Blob URLs handed off
+ * from CtSelectorModal to an opened CBCT studio window.
+ */
+export function createCtFallbackUrlLease(
+	urls: readonly string[],
+	onRevoke: (url: string) => void,
+): (() => void) | undefined {
+	if (urls.length === 0) return undefined;
+	const ownedUrls = [...urls];
+	let released = false;
+	return () => {
+		if (released) return;
+		released = true;
+		for (const url of ownedUrls) {
+			onRevoke(url);
+		}
+	};
+}
+
 function readStudyStringField(study: unknown, key: "id" | "storagePath"): string | undefined {
 	if (!study || typeof study !== "object") return undefined;
 	const value = Reflect.get(study, key);
@@ -87,7 +107,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 	const [downloads, setDownloads] = useState<DesktopCtDownloadItem[]>([]);
 	const [isScanningDownloads, setIsScanningDownloads] = useState<boolean>(false);
 	const [externalViewers, setExternalViewers] = useState<DesktopExternalViewerInfo[]>([]);
-	const [selectedViewerId, setSelectedViewerId] = useState<string>("picasso");
+	const [selectedViewerId, setSelectedViewerId] = useState<string | null>(null);
 
 	// Drag & Drop / Extraction state
 	const [isDragOver, setIsDragOver] = useState<boolean>(false);
@@ -128,19 +148,36 @@ export function useCtSelector(props: CtSelectorModalProps) {
 
 	// Initial load + AbortController + DICOM memory cleanup on cancel/unmount
 	const launchedInCrmRef = useRef(false);
+	const handedOffUrlsRef = useRef(false);
 	const fallbackBlobUrlsRef = useRef<Set<string>>(new Set());
 	const zipAbortControllerRef = useRef<AbortController | null>(null);
 	const isMountedRef = useRef(true);
 
-	const revokeFallbackBlobUrls = useCallback(() => {
-		for (const url of fallbackBlobUrlsRef.current) {
+	const revokeFallbackUrlSet = useCallback((urls: Iterable<string>) => {
+		for (const url of urls) {
 			if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
 				URL.revokeObjectURL(url);
 			}
 			untrackCbctObjectUrl(url);
+			fallbackBlobUrlsRef.current.delete(url);
 		}
-		fallbackBlobUrlsRef.current.clear();
 	}, []);
+
+	const revokeFallbackBlobUrls = useCallback(() => {
+		revokeFallbackUrlSet(Array.from(fallbackBlobUrlsRef.current));
+	}, [revokeFallbackUrlSet]);
+
+	const createUrlReleaseCallback = useCallback(
+		(urls: readonly string[]): (() => void) | undefined =>
+			createCtFallbackUrlLease(urls, (url) => {
+				if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+					URL.revokeObjectURL(url);
+				}
+				untrackCbctObjectUrl(url);
+				fallbackBlobUrlsRef.current.delete(url);
+			}),
+		[],
+	);
 
 	const abortActiveZipExtraction = useCallback(() => {
 		if (zipAbortControllerRef.current && !zipAbortControllerRef.current.signal.aborted) {
@@ -154,12 +191,15 @@ export function useCtSelector(props: CtSelectorModalProps) {
 			abortActiveZipExtraction();
 			if (!launchedInCrmRef.current) {
 				purgeDicomImageLoader();
+			}
+			if (!handedOffUrlsRef.current) {
 				revokeFallbackBlobUrls();
 			}
 			return;
 		}
 
 		launchedInCrmRef.current = false;
+		handedOffUrlsRef.current = false;
 		const abortController = new AbortController();
 
 		void refreshDownloads();
@@ -169,11 +209,9 @@ export function useCtSelector(props: CtSelectorModalProps) {
 			setExternalViewers(viewers);
 			if (viewers.length > 0) {
 				const available = viewers.find((v) => v.isAvailable);
-				if (available) {
-					setSelectedViewerId(available.id);
-				} else if (viewers[0]) {
-					setSelectedViewerId(viewers[0].id);
-				}
+				setSelectedViewerId(available ? available.id : (viewers[0]?.id ?? null));
+			} else {
+				setSelectedViewerId(null);
 			}
 		});
 
@@ -218,6 +256,8 @@ export function useCtSelector(props: CtSelectorModalProps) {
 			abortActiveZipExtraction();
 			if (!launchedInCrmRef.current) {
 				purgeDicomImageLoader();
+			}
+			if (!handedOffUrlsRef.current) {
 				revokeFallbackBlobUrls();
 			}
 		};
@@ -238,20 +278,37 @@ export function useCtSelector(props: CtSelectorModalProps) {
 
 	// Execute study opening according to chosen mode
 	const launchStudy = useCallback(
-		async (study: unknown, imageIds?: string[], filePath?: string) => {
+		async (
+			study: unknown,
+			imageIds?: string[],
+			filePath?: string,
+			createdFallbackUrls: readonly string[] = [],
+		) => {
+			const releaseUrls = createUrlReleaseCallback(createdFallbackUrls);
 			if (launchMode === "crm_window") {
 				launchedInCrmRef.current = true;
 				if (onSelectStudy) {
 					onSelectStudy(study, "crm_window");
 				}
+				const hasConsumerForUrls = Boolean(
+					(onImagesLoaded && imageIds && imageIds.length > 0) || onOpenCbctStudio,
+				);
+				if (releaseUrls && hasConsumerForUrls) {
+					// Ownership of fallback Blob URLs moves to the opened CBCT consumer via releaseUrls().
+					handedOffUrlsRef.current = true;
+				}
 				if (onImagesLoaded && imageIds && imageIds.length > 0) {
-					onImagesLoaded(imageIds, study);
+					onImagesLoaded(imageIds, study, releaseUrls);
 				}
 				if (onOpenCbctStudio) {
-					onOpenCbctStudio(study, imageIds);
+					onOpenCbctStudio(study, imageIds, releaseUrls);
+				}
+				if (releaseUrls && !hasConsumerForUrls) {
+					releaseUrls();
 				}
 				onClose();
 			} else if (launchMode === "standalone_window") {
+				releaseUrls?.();
 				const studyId = readStudyStringField(study, "id") ?? "quick-ct";
 				const res = await openCbctPopoutWindow({
 					studyId,
@@ -266,6 +323,11 @@ export function useCtSelector(props: CtSelectorModalProps) {
 					onClose();
 				}
 			} else if (launchMode === "external_app") {
+				releaseUrls?.();
+				if (!selectedViewerId) {
+					showToast("Внешний просмотрщик не обнаружен. Выберите программу вручную.", "warning");
+					return;
+				}
 				const resolvedPath = filePath || readStudyStringField(study, "storagePath");
 				const res = await openInExternalViewer({
 					viewerId: selectedViewerId,
@@ -280,6 +342,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 			}
 		},
 		[
+			createUrlReleaseCallback,
 			launchMode,
 			onSelectStudy,
 			onImagesLoaded,
@@ -315,6 +378,8 @@ export function useCtSelector(props: CtSelectorModalProps) {
 			setExtractionStatus(`Обработка файлов DICOM (${files.length} шт.)...`);
 			setExtractionPercent(0);
 
+			const createdFallbackUrls: string[] = [];
+			let handedOff = false;
 			try {
 				const imageIds: string[] = [];
 				let processed = 0;
@@ -333,6 +398,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 							if (!id) {
 								id = trackCbctObjectUrl(URL.createObjectURL(file));
 								fallbackBlobUrlsRef.current.add(id);
+								createdFallbackUrls.push(id);
 							}
 							imageIds.push(id);
 						} catch (err) {
@@ -357,17 +423,23 @@ export function useCtSelector(props: CtSelectorModalProps) {
 					capturedAt: new Date().toISOString(),
 				};
 
-				await launchStudy(meta, imageIds);
+			const hasOwnUrls = createdFallbackUrls.length > 0;
+			const hasConsumer = Boolean(onImagesLoaded || onOpenCbctStudio);
+			handedOff = launchMode === "crm_window" && hasOwnUrls && hasConsumer;
+			await launchStudy(meta, imageIds, undefined, createdFallbackUrls);
 			} catch (err) {
 				logger.error("[CtSelectorModal] Error reading files:", err);
 				showToast("Сбой при разборе файлов исследования", "error");
 			} finally {
+				if (!handedOff && createdFallbackUrls.length > 0) {
+					revokeFallbackUrlSet(createdFallbackUrls);
+				}
 				setIsExtracting(false);
 				setExtractionStatus("");
 				setExtractionPercent(null);
 			}
 		},
-		[launchStudy],
+			[launchMode, launchStudy, onImagesLoaded, onOpenCbctStudio, revokeFallbackUrlSet],
 	);
 
 	// Process ZIP archive via streaming fflate.Unzip (never loads full compressed ZIP into RAM)
@@ -449,7 +521,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 				};
 
 				committedToCrm = launchMode === "crm_window";
-				await launchStudy(studyMeta, imageIds);
+				await launchStudy(studyMeta, imageIds, undefined, createdFallbackUrls);
 			} catch (err) {
 				loadedEntries.length = 0;
 				if (abortController.signal.aborted || isAbortError(err)) {
@@ -460,14 +532,8 @@ export function useCtSelector(props: CtSelectorModalProps) {
 					showToast("Повреждённый ZIP-архив КТ. Проверьте целостность файла.", "error");
 				}
 			} finally {
-				if (!committedToCrm && !launchedInCrmRef.current && createdFallbackUrls.length > 0) {
-					for (const url of createdFallbackUrls) {
-						if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
-							URL.revokeObjectURL(url);
-						}
-						fallbackBlobUrlsRef.current.delete(url);
-						untrackCbctObjectUrl(url);
-					}
+				if (!committedToCrm && !handedOffUrlsRef.current && createdFallbackUrls.length > 0) {
+					revokeFallbackUrlSet(createdFallbackUrls);
 				}
 				if (zipAbortControllerRef.current === abortController) {
 					zipAbortControllerRef.current = null;
@@ -479,7 +545,7 @@ export function useCtSelector(props: CtSelectorModalProps) {
 				}
 			}
 		},
-		[abortActiveZipExtraction, launchMode, launchStudy],
+		[abortActiveZipExtraction, launchMode, launchStudy, revokeFallbackUrlSet],
 	);
 
 	// Drag & Drop handlers

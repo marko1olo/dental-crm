@@ -54,7 +54,7 @@ export interface ChannelFunnelMetric {
 	readonly channelKey: CanonicalMarketingChannelKey;
 	readonly channelLabel: string;
 	readonly color: string;
-	readonly spendRub: number;
+	readonly spendRub: number | null;
 	readonly leadsCount: number;
 	readonly bookedCount: number;
 	readonly showUpCount: number;
