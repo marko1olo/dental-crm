@@ -603,13 +603,39 @@ partners.dentecrm.ru {
 	import dente_website_security_headers
 
 	@partner_admin_only {
-		path_regexp ^/api/control-plane/partner/[^/]+/payout/?$
+		path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?|fleet(?:/.*)?|updates(?:/.*)?)/?$
 	}
 	handle @partner_admin_only {
 		respond "Forbidden" 403
 	}
 
+	# Redirect /tariffs to canonical dentecrm.ru origin (browser preserves #checkout fragment & query)
+	@partner_tariffs path /tariffs /tariffs/
+	handle @partner_tariffs {
+		redir https://dentecrm.ru{uri} 302
+	}
+
 	handle /api/marketing/event {
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@partner_cp_checkout_public path /api/control-plane/plans /api/control-plane/checkout
+	handle @partner_cp_checkout_public {
+		encode zstd gzip
+		header Cache-Control "no-store"
+		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	@partner_cp_checkout_item path_regexp ^/api/control-plane/checkout/[^/]+$
+	handle @partner_cp_checkout_item {
+		encode zstd gzip
 		header Cache-Control "no-store"
 		reverse_proxy {$RELAY_UPSTREAM:cloud-relay:4050} {
 			header_up X-Real-IP {remote_host}
@@ -624,6 +650,10 @@ partners.dentecrm.ru {
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto https
 		}
+	}
+
+	handle /api/control-plane/* {
+		respond "Not Found" 404
 	}
 
 	handle /assets/* {

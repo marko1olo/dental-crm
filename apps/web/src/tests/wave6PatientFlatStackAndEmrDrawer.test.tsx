@@ -64,6 +64,7 @@ const noopCreationForm: UsePatientCreationFormResult = {
 	handleCreateAsNewDuplicate: async () => {},
 	handleQuickCreateKeyDown: () => {},
 	handleToggleAnonymous: () => {},
+	reset: () => {},
 	newPatientName: "",
 	setNewPatientName: () => {},
 	newPatientPhone: "",

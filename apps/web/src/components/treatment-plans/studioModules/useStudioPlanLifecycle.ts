@@ -4,7 +4,7 @@
  * Мандат 8e: 0 disabled блокировок, 100% свобода клинических решений врача.
  */
 
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import {
 	formatInClinicTz,
 	formatKopecksToRub,
@@ -503,11 +503,54 @@ export function buildStagesFromRemotePlan(plan: RemotePlanLike): TreatmentPlanSt
 	return built;
 }
 
+/**
+ * Pure helper creating an empty custom stage (zero phantom services or fabricated 2 500 RUB prices).
+ */
+export function buildEmptyCustomTreatmentPlanStage(params: {
+	readonly nextStageNumber: number;
+	readonly nowMs?: number | undefined;
+}): TreatmentPlanStage {
+	const stageId = `stage-custom-${params.nowMs ?? Date.now()}`;
+	return {
+		id: stageId,
+		stageNumber: params.nextStageNumber,
+		stageKind: "stage_custom",
+		title: `Этап ${params.nextStageNumber}: Новый этап`,
+		subtitle: "Добавьте услуги из прейскуранта",
+		clinicalGoal: "",
+		items: [],
+		totalRub: 0,
+		totalKopecks: 0,
+		estimatedVisits: 1,
+		estimatedWeeks: 1,
+		status: "draft",
+	};
+}
+
+/**
+ * Resolves a single DSD apply event once so StrictMode updater replays never duplicate stages
+ * and `stageNumber` / `id` stay consistent across state update and toast notification.
+ */
+export function applyDsdEventToStagesOnce(params: {
+	readonly prevStages: readonly TreatmentPlanStage[];
+	readonly dsdResult: ApplyDsdToPlanResult;
+}): readonly TreatmentPlanStage[] {
+	if (!params.dsdResult.accepted || !params.dsdResult.stage) {
+		return params.prevStages;
+	}
+	const createdStage = params.dsdResult.stage;
+	if (params.prevStages.some((stg) => stg.id === createdStage.id)) {
+		return params.prevStages;
+	}
+	return [...params.prevStages, { ...createdStage, stageNumber: params.prevStages.length + 1 }];
+}
+
 export interface UseStudioPlanLifecycleProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly patientName: string;
 	readonly patientId?: string | null | undefined;
+	readonly organizationId?: string | null | undefined;
 	readonly doctorFullName: string;
 	readonly initialSelectedTierId?: TreatmentPlanTierId | undefined;
 	readonly initialDepthMode?: StudioDepthMode | undefined;
@@ -529,6 +572,7 @@ export function useStudioPlanLifecycle({
 	onClose,
 	patientName,
 	patientId,
+	organizationId: propOrganizationId,
 	doctorFullName,
 	initialSelectedTierId = "optimum",
 	initialDepthMode = "express",
@@ -639,6 +683,10 @@ export function useStudioPlanLifecycle({
 		return hydratedPatientTeeth;
 	}, [teeth, hydratedPatientTeeth]);
 
+	const resolvedOrganizationId = resolveActiveOfflineOrgScope(propOrganizationId);
+	const stagesCountRef = useRef<number>(stages.length);
+	stagesCountRef.current = stages.length;
+
 	// Мандат 8bn / 8zq: Zero-Leak Draft Reset при размонтировании/закрытии модалки и сбросе
 	const resetDraft = useCallback(() => {
 		setStages([]);
@@ -668,14 +716,14 @@ export function useStudioPlanLifecycle({
 		if (typeof window !== "undefined") {
 			try {
 				if (patientId) {
-					localStorage.removeItem(buildPlanDraftStorageKey(patientId));
+					localStorage.removeItem(buildPlanDraftStorageKey(patientId, resolvedOrganizationId));
 				}
-				localStorage.removeItem(buildPlanDraftStorageKey(null));
+				localStorage.removeItem(buildPlanDraftStorageKey(null, resolvedOrganizationId));
 			} catch (storageErr) {
 				clientLogger.warn("[useStudioPlanLifecycle] Storage cleanup non-blocking error", storageErr, { module: "TreatmentPlans" });
 			}
 		}
-	}, [patientId]);
+	}, [patientId, resolvedOrganizationId]);
 
 	useEffect(() => {
 		if (!isOpen) {
@@ -800,7 +848,7 @@ export function useStudioPlanLifecycle({
 				}
 
 				if (typeof window !== "undefined") {
-					const draftStorageKey = buildPlanDraftStorageKey(patientId);
+					const draftStorageKey = buildPlanDraftStorageKey(patientId, resolvedOrganizationId);
 					let localDraft: string | null = null;
 					try {
 						localDraft = localStorage.getItem(draftStorageKey);
@@ -845,29 +893,21 @@ export function useStudioPlanLifecycle({
 		const unsubClinicEv_0 = onClinicEvent("treatment-plan:status-changed", () => { handlePlanChanged(); });
 		const unsubClinicEv_1 = onClinicEvent("treatment-plan:updated", () => { handlePlanChanged(); });
 		const unsubApplyDsd = onClinicEvent("treatment-plan:apply-dsd", (payload) => {
-			setStages((prevStages) => {
-				const res = buildDsdTreatmentPlanStage({
-					payload,
-					activeOrgId: resolveActiveOfflineOrgScope(),
-					activePatientId: patientId,
-					nextStageNumber: prevStages.length + 1,
-				});
-				if (!res.accepted || !res.stage) {
-					return prevStages;
-				}
-				return [...prevStages, res.stage];
-			});
-			const check = buildDsdTreatmentPlanStage({
+			const res = buildDsdTreatmentPlanStage({
 				payload,
-				activeOrgId: resolveActiveOfflineOrgScope(),
+				activeOrgId: resolvedOrganizationId,
 				activePatientId: patientId,
-				nextStageNumber: 1,
+				nextStageNumber: stagesCountRef.current + 1,
 			});
-			if (check.accepted) {
-				setActiveTab("tiers");
-				setDraftSavedNotice("Замеры улыбки добавлены черновиком этапа в план лечения.");
-				showToast("Замеры улыбки добавлены черновиком этапа в план лечения.", "info", 3500);
+			if (!res.accepted || !res.stage) {
+				return;
 			}
+			setStages((prevStages) =>
+				applyDsdEventToStagesOnce({ prevStages, dsdResult: res }),
+			);
+			setActiveTab("tiers");
+			setDraftSavedNotice("Замеры улыбки добавлены черновиком этапа в план лечения.");
+			showToast("Замеры улыбки добавлены черновиком этапа в план лечения.", "info", 3500);
 		});
 
 		return () => {
@@ -876,7 +916,7 @@ export function useStudioPlanLifecycle({
 			unsubClinicEv_1();
 			unsubApplyDsd();
 		};
-	}, [isOpen, patientId, isDemo, propPlanId]);
+	}, [isOpen, patientId, isDemo, propPlanId, resolvedOrganizationId]);
 
 	// 0.1. Загрузка списка сохранённых планов лечения для быстрого переключения (listTreatmentPlansApi)
 	useEffect(() => {
@@ -1294,40 +1334,18 @@ export function useStudioPlanLifecycle({
 		resetScrollTop();
 	}, [teeth, resetScrollTop]);
 
-	// 3.2. Добавление кастомного клинического этапа
+	// 3.2. Добавление пустого клинического этапа (0 фантомных услуг и выдуманных цен)
 	const handleAddCustomStage = useCallback(() => {
 		setHydratedAlternativeTiers(null);
-		const newStageNumber = stages.length + 1;
-		const newStageId = `stage-custom-${Date.now()}`;
-		const defaultItem: TreatmentPlanItem = {
-			id: `item-custom-${Date.now()}-1`,
-			name: "Первичный клинический осмотр и диагностика",
-			category: "Диагностика",
-			serviceCode: "SRV-DIAG-EXAM-01",
-			priceRub: 2500,
-			unitPriceRub: 2500,
-			discountRub: 0,
-			quantity: 1,
-			stageKind: "stage_custom",
-			isCompleted: false,
-		};
-		const newStage: TreatmentPlanStage = {
-			id: newStageId,
-			stageNumber: newStageNumber,
-			stageKind: "stage_custom",
-			title: `Этап ${newStageNumber}: Клинический этап`,
-			subtitle: "Диагностика и план реабилитации",
-			clinicalGoal: "Санация полости рта",
-			items: [defaultItem],
-			totalRub: 2500,
-			totalKopecks: 250000,
-			estimatedVisits: 1,
-			estimatedWeeks: 1,
-			status: "draft",
-		};
-		setStages((prev) => [...prev, newStage]);
-		setExpandedStageId(newStageId);
-	}, [stages.length]);
+		const newStage = buildEmptyCustomTreatmentPlanStage({
+			nextStageNumber: stagesCountRef.current + 1,
+		});
+		setStages((prev) => [
+			...prev,
+			{ ...newStage, stageNumber: prev.length + 1, title: `Этап ${prev.length + 1}: Новый этап` },
+		]);
+		setExpandedStageId(newStage.id);
+	}, []);
 
 	// 4. Добавление клинического пакета в этапы плана (через POST /api/clinical-bundles/apply)
 	const handleAddBundleToStages = useCallback(
@@ -1728,16 +1746,16 @@ export function useStudioPlanLifecycle({
 
 			try {
 				if (patientId) {
-					localStorage.removeItem(buildPlanDraftStorageKey(patientId));
+					localStorage.removeItem(buildPlanDraftStorageKey(patientId, resolvedOrganizationId));
 				}
-				localStorage.removeItem(buildPlanDraftStorageKey(null));
+				localStorage.removeItem(buildPlanDraftStorageKey(null, resolvedOrganizationId));
 			} catch (storageErr) {
 				clientLogger.warn("[useStudioPlanLifecycle] Storage cleanup non-blocking error", storageErr, { module: "TreatmentPlans" });
 			}
 		}
 
 		onClose();
-	}, [activeTier, currentPlanId, savePlanToApi, onApprovePlan, onConfirmSelection, onApproveAndSign, onClose, patientId, patientName, doctorFullName]);
+	}, [activeTier, currentPlanId, savePlanToApi, onApprovePlan, onConfirmSelection, onApproveAndSign, onClose, patientId, patientName, doctorFullName, resolvedOrganizationId]);
 
 	// 6. Сохранение черновика (Мандат 8e: реальный сетевой вызов POST /api/patients/:id/treatment-plans)
 	const handleSaveDraft = useCallback(async () => {
@@ -1757,7 +1775,7 @@ export function useStudioPlanLifecycle({
 
 		if (typeof window !== "undefined") {
 			try {
-				const draftStorageKey = buildPlanDraftStorageKey(patientId);
+				const draftStorageKey = buildPlanDraftStorageKey(patientId, resolvedOrganizationId);
 				localStorage.setItem(
 					draftStorageKey,
 					JSON.stringify({ stages, selectedTierId, doctorDiscountPercent, planId: savedId, updatedAt: new Date().toISOString() })
@@ -1779,7 +1797,7 @@ export function useStudioPlanLifecycle({
 		}
 		setDraftSavedNotice("Черновик плана лечения сохранён на сервере и в карте.");
 		showToast("Черновик плана лечения сохранён на сервере и в карте.", "success", 3000);
-	}, [onSaveDraft, stages, activeTier, patientId, selectedTierId, doctorDiscountPercent, savePlanToApi, currentPlanId]);
+	}, [onSaveDraft, stages, activeTier, patientId, selectedTierId, doctorDiscountPercent, savePlanToApi, currentPlanId, resolvedOrganizationId]);
 
 	const handlePrint = useCallback(() => {
 		if (typeof window !== "undefined") window.print();

@@ -1,12 +1,13 @@
 import React, { useRef } from "react";
-import { CheckCircle2, HardDrive } from "lucide-react";
+import { CheckCircle2, HelpCircle } from "lucide-react";
 import type { CtSelectorModalProps } from "./types";
 import { useCtSelector } from "./useCtSelector";
 import { CtSelectorLaunchModes } from "./sections/CtSelectorLaunchModes";
 import { CtSelectorDownloadsSection } from "./sections/CtSelectorDownloadsSection";
 import { CtSelectorDropzoneSection } from "./sections/CtSelectorDropzoneSection";
 import { CtSelectorRecentStudiesSection } from "./sections/CtSelectorRecentStudiesSection";
-import { ResponsiveModalSurface } from "../../ui";
+import { ResponsiveModalSurface, DenteButton } from "../../ui";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function CtSelectorModalUI(props: CtSelectorModalProps) {
 	const zipInputRef = useRef<HTMLInputElement | null>(null);
@@ -64,17 +65,18 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 							<span>DENTE Desktop (.exe)</span>
 						</span>
 					) : (
-						<a
-							href="https://dentecrm.ru/download"
-							target="_blank"
-							rel="noopener noreferrer"
-							className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--teal-soft)] hover:bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-border)] flex items-center gap-1 transition-colors no-underline cursor-pointer"
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => emitClinicEvent("ui:open-help", { tab: "install_windows" })}
+							className="h-7 min-h-[28px] px-2 rounded text-[11px] font-semibold bg-[var(--teal-soft)] hover:bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)] gap-1 max-md:min-h-[44px]"
 							data-testid="link-download-desktop-app"
-							title="Открыть страницу загрузки DENTE для Windows"
+							title="Открыть инструкцию по установке приложения для Windows (публикуется перед открытым релизом)"
+							leftIcon={<HelpCircle size={11} className="text-current shrink-0" />}
 						>
-							<HardDrive size={11} className="text-current shrink-0" />
-							<span>Версия для Windows</span>
-						</a>
+							<span>Установка на Windows</span>
+						</DenteButton>
 					)}
 				</div>
 			}

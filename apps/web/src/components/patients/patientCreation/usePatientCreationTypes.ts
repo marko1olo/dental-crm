@@ -59,6 +59,7 @@ export interface UsePatientCreationFormResult {
 		event: React.KeyboardEvent<HTMLInputElement>,
 	) => void;
 	readonly handleToggleAnonymous: () => void;
+	readonly reset: () => void;
 	readonly newPatientName: string;
 	readonly setNewPatientName: (name: string) => void;
 	readonly newPatientPhone: string;

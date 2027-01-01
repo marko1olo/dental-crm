@@ -391,6 +391,45 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 		assert.match(caddyfile, /^dentecrm\.ru\s*\{/m);
 		assert.match(caddyfile, /^partners\.dentecrm\.ru\s*\{/m);
 		assert.match(caddyfile, /^demo\.dentecrm\.ru\s*\{/m);
+		const partnerLines = caddyfile.split(/\r?\n/);
+		const partnerStartIdx = partnerLines.findIndex((line) => line.trim() === "partners.dentecrm.ru {");
+		assert.ok(partnerStartIdx >= 0, "Missing partners.dentecrm.ru block");
+		let partnerDepth = 0;
+		const partnerBlockLines: string[] = [];
+		for (let i = partnerStartIdx; i < partnerLines.length; i += 1) {
+			const line = partnerLines[i] ?? "";
+			for (const ch of line) {
+				if (ch === "{") partnerDepth += 1;
+				if (ch === "}") partnerDepth -= 1;
+			}
+			partnerBlockLines.push(line);
+			if (partnerDepth === 0 && i > partnerStartIdx) break;
+		}
+		const partnerBlock = partnerBlockLines.join("\n");
+		const partnerAdminMatch = /@partner_admin_only\s*\{\s*path_regexp\s+(\S+)\s*\}/.exec(partnerBlock);
+		assert.ok(partnerAdminMatch?.[1], "Missing @partner_admin_only path_regexp");
+		const partnerAdminRe = new RegExp(partnerAdminMatch[1]);
+		for (const forbiddenPath of [
+			"/api/control-plane/checkout/ord-123/confirm",
+			"/api/control-plane/checkout/ord-123/confirm/",
+			"/api/control-plane/partner/P1/payout",
+			"/api/control-plane/tenants/reserve-slug",
+			"/api/control-plane/releases",
+			"/api/control-plane/releases/rel-1/kill-switch",
+			"/api/control-plane/fleet/heartbeat",
+			"/api/control-plane/updates/check",
+		]) {
+			assert.equal(partnerAdminRe.test(forbiddenPath), true, `Must block admin/internal path: ${forbiddenPath}`);
+		}
+		assert.match(partnerBlock, /@partner_cp_checkout_public\s+path\s+\/api\/control-plane\/plans\s+\/api\/control-plane\/checkout\b/);
+		const partnerCheckoutItemMatch = /@partner_cp_checkout_item\s+path_regexp\s+(\S+)/.exec(partnerBlock);
+		assert.ok(partnerCheckoutItemMatch?.[1], "Missing @partner_cp_checkout_item matcher");
+		const partnerCheckoutItemRe = new RegExp(partnerCheckoutItemMatch[1]);
+		assert.equal(partnerCheckoutItemRe.test("/api/control-plane/checkout/ord-123"), true);
+		assert.equal(partnerCheckoutItemRe.test("/api/control-plane/checkout/ord-123/confirm"), false);
+		assert.match(partnerBlock, /@partner_tariffs\s+path\s+\/tariffs\s+\/tariffs\//);
+		assert.match(partnerBlock, /redir\s+https:\/\/dentecrm\.ru\{uri\}\s+302/);
+		assert.match(partnerBlock, /handle\s+\/api\/control-plane\/\*\s*\{\s*respond\s+"Not Found"\s+404\s*\}/);
 		assert.match(caddyfile, /rewrite \* \/ab\/\{ab_variant\}\/index\.html/);
 		assert.match(caddyfile, /Cache-Control "private, no-store"/);
 		assert.match(caddyfile, /Cache-Control "public, max-age=31536000, immutable"/);

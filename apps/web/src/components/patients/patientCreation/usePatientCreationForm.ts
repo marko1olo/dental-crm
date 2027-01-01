@@ -2,6 +2,8 @@
  * usePatientCreationForm.ts — Хук управления состоянием формы создания пациента.
  */
 
+import { useCallback } from "react";
+import { usePatientStore } from "../../../store/patientStore";
 import type {
 	UsePatientCreationFormOptions,
 	UsePatientCreationFormResult,
@@ -54,6 +56,14 @@ export function usePatientCreationForm(options: UsePatientCreationFormOptions): 
 		setPatientAdministrativeProfileDraft: state.setPatientAdministrativeProfileDraft,
 	});
 
+	const { resetLocalState } = state;
+	const { setDuplicateConflict } = validation;
+	const reset = useCallback(() => {
+		usePatientStore.getState().resetDraft();
+		resetLocalState();
+		setDuplicateConflict(null);
+	}, [resetLocalState, setDuplicateConflict]);
+
 	return {
 		fieldRequirements: state.fieldRequirements,
 		advertisingSource: state.advertisingSource,
@@ -90,6 +100,7 @@ export function usePatientCreationForm(options: UsePatientCreationFormOptions): 
 		handleCreateAndOpenVisit: actions.handleCreateAndOpenVisit,
 		handleQuickCreateKeyDown: actions.handleQuickCreateKeyDown,
 		handleToggleAnonymous: actions.handleToggleAnonymous,
+		reset,
 		newPatientName: state.newPatientName,
 		setNewPatientName: state.setNewPatientName,
 		newPatientPhone: state.newPatientPhone,

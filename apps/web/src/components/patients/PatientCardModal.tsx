@@ -138,6 +138,27 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 	const navigatingFlatRef = useRef(false);
 	const modalRootRef = useRef<HTMLDivElement | null>(null);
 
+	// Состояние для режима создания пациента (стабильные зависимости, без inline props объекта)
+	const creationOptions = useMemo(
+		() =>
+			createPatientCreationOptions(
+				{
+					isOpen,
+					onClose,
+					createPatient,
+					updatePatientCoreDraft,
+					customRequirements,
+					initialBirthDate,
+					initialIsChild,
+				},
+				isOpen,
+				onClose,
+			),
+		[isOpen, onClose, createPatient, updatePatientCoreDraft, customRequirements, initialBirthDate, initialIsChild],
+	);
+	const creationForm = usePatientCreationForm(creationOptions);
+	const resetCreationForm = creationForm.reset;
+
 	const clearPersistedDraft = React.useCallback(() => {
 		const targetPatientId = patientData?.id || propPatientId || initialPatientId;
 		if (targetPatientId) {
@@ -158,8 +179,9 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 				module: "PatientCard",
 			});
 		}
+		resetCreationForm();
 		resetLocalDraft();
-	}, [patientData?.id, propPatientId, initialPatientId, resetLocalDraft]);
+	}, [patientData?.id, propPatientId, initialPatientId, resetCreationForm, resetLocalDraft]);
 
 	// Каноническое закрытие с очисткой черновика (Мандат 8d/8zq, 8bn — Zero-Leak Draft Invariant)
 	const handleClose = React.useCallback(() => {
@@ -213,25 +235,6 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		[patientData?.id, propPatientId, initialPatientId, activeMode, activeTab, isOverlayHosted, onClose],
 	);
 
-	// Состояние для режима создания пациента (стабильные зависимости, без inline props объекта)
-	const creationOptions = useMemo(
-		() =>
-			createPatientCreationOptions(
-				{
-					isOpen,
-					onClose,
-					createPatient,
-					updatePatientCoreDraft,
-					customRequirements,
-					initialBirthDate,
-					initialIsChild,
-				},
-				isOpen,
-				onClose,
-			),
-		[isOpen, onClose, createPatient, updatePatientCoreDraft, customRequirements, initialBirthDate, initialIsChild],
-	);
-	const creationForm = usePatientCreationForm(creationOptions);
 	const canonicalPatient = useMemo(() => toCanonicalPatient(patientData), [patientData]);
 
 	// Измеряем реальную ширину полосы вкладок ДО раннего return null (React 19 Rules of Hooks):

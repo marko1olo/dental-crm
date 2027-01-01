@@ -6,12 +6,13 @@ import {
 	Sliders,
 	Sparkles,
 } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	getSettingDefinition,
 	type DoctorClinicalStyleProfileDto,
 } from "@dental/shared";
 import { CopilotSettingsMemoryTab } from "../../../../components/copilot/settings/CopilotSettingsMemoryTab";
+import { CopilotSettingsModelRouting } from "../../../../components/copilot/settings/CopilotSettingsModelRouting";
 import { useIsMobile } from "../../../../hooks/useIsMobile";
 import {
 	fetchSanitizedModelManifest,
@@ -226,8 +227,42 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 
 	const trustLevel = useCopilotStore((s) => s.settings.trustLevel);
 	const setTrustLevel = useCopilotStore((s) => s.setTrustLevel);
+	const modelRoutingMode = useCopilotStore((s) => s.settings.modelRoutingMode);
+	const byokProvider = useCopilotStore((s) => s.settings.byokProvider);
+	const byokModel = useCopilotStore((s) => s.settings.byokModel);
+	const updateCopilotSettings = useCopilotStore((s) => s.updateSettings);
 	const expandToStudio = useCopilotStore((s) => s.expandToStudio);
 	const memoryFactsCount = useCopilotStore((s) => s.memoryFacts.length);
+	const [byokApiKeyDraft, setByokApiKeyDraft] = useState<string>("");
+	const [byokModelDraft, setByokModelDraft] = useState<string>(byokModel);
+	const byokModelSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	useEffect(() => {
+		setByokModelDraft(byokModel);
+	}, [byokModel]);
+
+	useEffect(() => {
+		return () => {
+			if (byokModelSaveTimerRef.current !== null) {
+				clearTimeout(byokModelSaveTimerRef.current);
+				byokModelSaveTimerRef.current = null;
+			}
+		};
+	}, []);
+
+	const handleByokModelChange = useCallback(
+		(nextModel: string) => {
+			setByokModelDraft(nextModel);
+			if (byokModelSaveTimerRef.current !== null) {
+				clearTimeout(byokModelSaveTimerRef.current);
+			}
+			byokModelSaveTimerRef.current = setTimeout(() => {
+				byokModelSaveTimerRef.current = null;
+				void updateCopilotSettings({ byokModel: nextModel });
+			}, 400);
+		},
+		[updateCopilotSettings],
+	);
 
 	const privacyMode = parsePrivacyMode(
 		getEffectiveSettingValue?.("ai.privacy.compliance_mode") ??
@@ -465,6 +500,22 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 					</DenteCard>
 
 					<ConnectionTesterCard target="ai_voice" compact />
+
+					<CopilotSettingsModelRouting
+						modelRoutingMode={modelRoutingMode}
+						setModelRoutingMode={(mode) => {
+							void updateCopilotSettings({ modelRoutingMode: mode });
+						}}
+						byokProvider={byokProvider}
+						setByokProvider={(provider) => {
+							void updateCopilotSettings({ byokProvider: provider });
+						}}
+						byokApiKey={byokApiKeyDraft}
+						setByokApiKey={setByokApiKeyDraft}
+						byokModel={byokModelDraft}
+						setByokModel={handleByokModelChange}
+						skipRemoteFetch={skipManifestFetch}
+					/>
 
 					<DenteCard padding="md" className="space-y-4" data-testid="ai-voice-dictation-card">
 						<div className="flex flex-wrap items-center justify-between gap-2">

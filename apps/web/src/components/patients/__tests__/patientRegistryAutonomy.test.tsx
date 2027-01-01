@@ -50,6 +50,7 @@ const mockCreationForm: UsePatientCreationFormResult = {
 	handleCreateAsNewDuplicate: async () => {},
 	handleQuickCreateKeyDown: () => {},
 	handleToggleAnonymous: () => {},
+	reset: () => {},
 	newPatientName: "",
 	setNewPatientName: () => {},
 	newPatientPhone: "",

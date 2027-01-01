@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { fetchPatientFieldRequirementsApi } from "../../../services/patientsApi";
@@ -114,6 +114,17 @@ export function usePatientCreationState({
 
 	const nameInputRef = useRef<HTMLInputElement>(null);
 
+	const resetLocalState = useCallback(() => {
+		setAdvertisingSource(DEFAULT_ADVERTISING_SOURCE);
+		setShowDocFields(false);
+		setIsEmergencyOrPrimary(true);
+		setIsSomaticNorm(true);
+		setIsChildManual(initialIsChild);
+		setParentRole("Мама");
+		setParentName("");
+		setParentPhone("");
+	}, [initialIsChild]);
+
 	useEffect(() => {
 		if (isOpen) {
 			const timeout = setTimeout(() => nameInputRef.current?.focus(), 50);
@@ -142,6 +153,6 @@ export function usePatientCreationState({
 		showDocFields, setShowDocFields, isEmergencyOrPrimary, setIsEmergencyOrPrimary,
 		isSomaticNorm, setIsSomaticNorm, isChildManual, setIsChildManual,
 		parentRole, setParentRole, parentName, setParentName, parentPhone, setParentPhone,
-		nameInputRef, initialBirthDate,
+		nameInputRef, initialBirthDate, resetLocalState,
 	};
 }
