@@ -2,6 +2,7 @@ export const enUsClinical = {
 	title: "Treatment record",
 	odontogramTitle: "Dental chart",
 	toothLabel: "Tooth {toothLabel}",
+	tooth3dAriaLabel: "3D anatomical tooth {toothLabel}",
 	notationFdi: "FDI (11–85)",
 	notationUniversal: "Universal (#1–32)",
 	notationPalmer: "Palmer (UR1–LL8)",

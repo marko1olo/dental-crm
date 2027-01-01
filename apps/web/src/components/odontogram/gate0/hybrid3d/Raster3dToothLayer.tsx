@@ -13,6 +13,8 @@
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { isMaxillaryTooth } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { ruRuClinical } from "../../../../i18n/dictionaries/ru-RU/clinical";
 import type { ToothData } from "../../chart/types/toothRendererTypes";
 import { isLowSpecFilterDisabled } from "../../chart/types/toothRendererTypes";
 import { AnatomicalTooth } from "../AnatomicalTooth";
@@ -155,6 +157,7 @@ export interface Raster3dToothLayerProps {
 	readonly hasRightBridgeNeighbor?: boolean | undefined;
 	readonly isCompactViewport?: boolean | undefined;
 	readonly isFlipped?: boolean | undefined;
+	readonly ariaLabel?: string | undefined;
 }
 
 export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(({
@@ -172,7 +175,9 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 	hasRightBridgeNeighbor,
 	isCompactViewport,
 	isFlipped,
+	ariaLabel,
 }) => {
+	const { t, formatTooth } = useClinicLocale();
 	const svgRef = useRef<SVGSVGElement | null>(null);
 	const g = getTooth3dAnchor(toothNumber);
 	const existingPrefix = useOdontogramIdPrefix();
@@ -376,7 +381,7 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 									d={ponticFullPath}
 									fill={`url(#${sid("gloss")})`}
 									opacity={isDark ? 0.42 : 0.65}
-									style={{ mixBlendMode: "screen" }}
+									style={lowSpec ? undefined : { mixBlendMode: "screen" }}
 								/>
 								{model.ghost === "none" && <Raster3dPathologyOverlay {...sharedProps} />}
 							</g>
@@ -467,6 +472,14 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 		</>
 	);
 
+	const displayToothLabel = formatTooth(toothNumber);
+	const translatedAriaLabel = t("clinical.tooth3dAriaLabel", { toothLabel: displayToothLabel });
+	const resolvedAriaLabel =
+		ariaLabel ??
+		(translatedAriaLabel !== "clinical.tooth3dAriaLabel"
+			? translatedAriaLabel
+			: ruRuClinical.tooth3dAriaLabel.replace("{toothLabel}", displayToothLabel));
+
 	const svgNode = (
 		<ToothNumberContext.Provider value={toothNumber}>
 			<svg
@@ -476,7 +489,7 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 				height={Number(svgHeightPx.toFixed(2))}
 				className="block overflow-visible"
 				style={{ display: "block", overflow: "visible" }}
-				aria-label={`3D анатомический зуб ${toothNumber}`}
+				aria-label={resolvedAriaLabel}
 				role="img"
 				data-testid={`raster3d-tooth-svg-${toothNumber}`}
 				data-render-mode="raster3d"

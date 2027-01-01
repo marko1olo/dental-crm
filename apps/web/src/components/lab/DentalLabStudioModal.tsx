@@ -118,6 +118,26 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 	const state = useDentalLabStudioState({ ...props, initialToothFdi });
 	const [cadStreamPreviewUrl, setCadStreamPreviewUrl] = React.useState<string | null>(null);
 	const [cadStreamPreviewTitle, setCadStreamPreviewTitle] = React.useState<string | null>(null);
+	const cadStreamPreviewUrlRef = React.useRef<string | null>(null);
+	cadStreamPreviewUrlRef.current = cadStreamPreviewUrl;
+
+	const replaceCadStreamPreviewUrl = React.useCallback((nextUrl: string | null) => {
+		const prevUrl = cadStreamPreviewUrlRef.current;
+		if (prevUrl && prevUrl !== nextUrl && prevUrl.startsWith("blob:")) {
+			URL.revokeObjectURL(prevUrl);
+		}
+		cadStreamPreviewUrlRef.current = nextUrl;
+		setCadStreamPreviewUrl(nextUrl);
+	}, []);
+
+	React.useEffect(() => {
+		return () => {
+			if (cadStreamPreviewUrlRef.current && cadStreamPreviewUrlRef.current.startsWith("blob:")) {
+				URL.revokeObjectURL(cadStreamPreviewUrlRef.current);
+				cadStreamPreviewUrlRef.current = null;
+			}
+		};
+	}, []);
 
 	const activeRevisionOrder = React.useMemo(() => {
 		if (state.targetOrder?.id && UUID_PATTERN.test(state.targetOrder.id)) {
@@ -139,7 +159,7 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 			<IntraoralScan3DViewerModal
 				isOpen={true}
 				onClose={() => {
-					setCadStreamPreviewUrl(null);
+					replaceCadStreamPreviewUrl(null);
 					setCadStreamPreviewTitle(null);
 				}}
 				modelUrl={cadStreamPreviewUrl}
@@ -243,8 +263,9 @@ export const DentalLabStudioModal: React.FC<DentalLabStudioModalProps> = (props)
 										? String(activeRevisionOrder.orderNumber)
 										: undefined
 								}
+								revokePreviewUrlOnUnmount={false}
 								onPreviewCadObjectUrl={(url, fileName) => {
-									setCadStreamPreviewUrl(url);
+									replaceCadStreamPreviewUrl(url);
 									setCadStreamPreviewTitle(
 										fileName ? `3D-модель: ${fileName}` : "3D-модель наряда ЗТЛ",
 									);

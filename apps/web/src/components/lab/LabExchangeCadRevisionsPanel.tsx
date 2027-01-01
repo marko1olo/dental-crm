@@ -46,6 +46,54 @@ export interface LabExchangeCadRevisionsPanelProps {
 	readonly currentPartnerId?: string | null | undefined;
 	readonly onPreviewCadObjectUrl: (objectUrl: string, fileName?: string) => void;
 	readonly initialReworkOpen?: boolean | undefined;
+	readonly revokePreviewUrlOnUnmount?: boolean | undefined;
+}
+
+export interface CadPreviewLifecycleRefs {
+	mountedRef: { current: boolean };
+	activePreviewUrlRef: { current: string | null };
+	pendingAbortRef: { current: AbortController | null };
+}
+
+export async function loadCadPreviewWithLifecycle(params: {
+	readonly orderId: string;
+	readonly assetId?: string | undefined;
+	readonly fileName?: string | null | undefined;
+	readonly refs: CadPreviewLifecycleRefs;
+	readonly fetchPreview: (input: {
+		readonly orderId: string;
+		readonly assetId?: string | undefined;
+		readonly signal?: AbortSignal | undefined;
+	}) => Promise<{ readonly objectUrl: string; readonly sha256: string | null }>;
+	readonly onPreviewCadObjectUrl: (objectUrl: string, fileName?: string) => void;
+	readonly revokeObjectUrl?: ((url: string) => void) | undefined;
+}): Promise<"loaded" | "aborted" | "unmounted"> {
+	const revoke = params.revokeObjectUrl ?? ((url: string) => URL.revokeObjectURL(url));
+	params.refs.pendingAbortRef.current?.abort();
+	const controller = new AbortController();
+	params.refs.pendingAbortRef.current = controller;
+
+	try {
+		const { objectUrl } = await params.fetchPreview({
+			orderId: params.orderId,
+			assetId: params.assetId,
+			signal: controller.signal,
+		});
+		if (!params.refs.mountedRef.current || controller.signal.aborted) {
+			revoke(objectUrl);
+			return !params.refs.mountedRef.current ? "unmounted" : "aborted";
+		}
+		if (params.refs.activePreviewUrlRef.current && params.refs.activePreviewUrlRef.current !== objectUrl) {
+			revoke(params.refs.activePreviewUrlRef.current);
+		}
+		params.refs.activePreviewUrlRef.current = objectUrl;
+		params.onPreviewCadObjectUrl(objectUrl, params.fileName ?? undefined);
+		return "loaded";
+	} finally {
+		if (params.refs.pendingAbortRef.current === controller) {
+			params.refs.pendingAbortRef.current = null;
+		}
+	}
 }
 
 export async function assignLabPartnerSelection({
@@ -66,8 +114,17 @@ export async function assignLabPartnerSelection({
 
 export const LabExchangeCadRevisionsPanel: React.FC<
 	LabExchangeCadRevisionsPanelProps
-> = ({ orderId, orderNumber, currentPartnerId, onPreviewCadObjectUrl, initialReworkOpen = false }) => {
-	const createdUrlsRef = useRef<string[]>([]);
+> = ({
+	orderId,
+	orderNumber,
+	currentPartnerId,
+	onPreviewCadObjectUrl,
+	initialReworkOpen = false,
+	revokePreviewUrlOnUnmount = true,
+}) => {
+	const mountedRef = useRef(true);
+	const activePreviewUrlRef = useRef<string | null>(null);
+	const pendingAbortRef = useRef<AbortController | null>(null);
 
 	const partnersQuery = useLabPartnersQuery("active", true);
 	const revisionsQuery = useLabOrderRevisionsQuery(orderId, Boolean(orderId));
@@ -84,13 +141,17 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
 	useEffect(() => {
-		const urls = createdUrlsRef.current;
+		mountedRef.current = true;
 		return () => {
-			for (const url of urls) {
-				URL.revokeObjectURL(url);
+			mountedRef.current = false;
+			pendingAbortRef.current?.abort();
+			pendingAbortRef.current = null;
+			if (revokePreviewUrlOnUnmount && activePreviewUrlRef.current) {
+				URL.revokeObjectURL(activePreviewUrlRef.current);
+				activePreviewUrlRef.current = null;
 			}
 		};
-	}, []);
+	}, [revokePreviewUrlOnUnmount]);
 
 	const partners = partnersQuery.data?.partners ?? [];
 	const partnerOptions: DenteSelectOption[] = useMemo(
@@ -153,13 +214,26 @@ export const LabExchangeCadRevisionsPanel: React.FC<
 		setErrorMessage(null);
 		setIsLoadingPreview(true);
 		try {
-			const { objectUrl } = await fetchCadStreamObjectUrl({ orderId, assetId });
-			createdUrlsRef.current.push(objectUrl);
-			onPreviewCadObjectUrl(objectUrl, fileName ?? undefined);
+			await loadCadPreviewWithLifecycle({
+				orderId,
+				assetId,
+				fileName,
+				refs: { mountedRef, activePreviewUrlRef, pendingAbortRef },
+				fetchPreview: fetchCadStreamObjectUrl,
+				onPreviewCadObjectUrl,
+			});
 		} catch (err: unknown) {
+			if (
+				!mountedRef.current ||
+				(err instanceof DOMException && err.name === "AbortError")
+			) {
+				return;
+			}
 			setErrorMessage(err instanceof Error ? err.message : "Не удалось открыть 3D-модель");
 		} finally {
-			setIsLoadingPreview(false);
+			if (mountedRef.current) {
+				setIsLoadingPreview(false);
+			}
 		}
 	};
 

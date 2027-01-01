@@ -136,12 +136,17 @@ function buildRetryFailurePatch(
 }
 
 export class FiscalQueueRetryWorker {
+	public static readonly DEFAULT_MAX_IDLE_TICKS = 20;
 	private static orgTimers = new BoundedTtlMap<string, NodeJS.Timeout>({
 		maxEntries: 1000,
 		touchOnGet: false,
 		onEvict: (_orgId, timer) => {
 			clearInterval(timer);
 		},
+	});
+	private static orgIdleTicks = new BoundedTtlMap<string, number>({
+		maxEntries: 1000,
+		touchOnGet: false,
 	});
 	private static inFlightOrgs = new BoundedTtlMap<string, true>({
 		maxEntries: 1000,
@@ -782,17 +787,46 @@ export class FiscalQueueRetryWorker {
 			error: (obj: unknown, msg?: string) => void;
 			info?: (obj: unknown, msg?: string) => void;
 		},
+		options?: {
+			readonly kktConfig?: Partial<KktLanConfig> | undefined;
+			readonly maxIdleTicks?: number | undefined;
+			readonly flushFn?:
+				| ((
+						organizationId: string,
+						config?: Partial<KktLanConfig>,
+				  ) => Promise<{ totalProcessed: number; deviceStatus: KktDeviceStatus }>)
+				| undefined;
+		},
 	): void {
 		if (logger) {
 			this.logger = logger;
 		}
 		if (this.orgTimers.has(organizationId)) return;
+		const maxIdleTicks =
+			options?.maxIdleTicks !== undefined && Number.isFinite(options.maxIdleTicks) && options.maxIdleTicks > 0
+				? Math.floor(options.maxIdleTicks)
+				: this.DEFAULT_MAX_IDLE_TICKS;
+		const flushFn = options?.flushFn;
+		const kktConfig = options?.kktConfig;
+		this.orgIdleTicks.set(organizationId, 0);
 		const timer = setInterval(() => {
 			if (this.inFlightOrgs.has(organizationId)) return;
 			this.inFlightOrgs.set(organizationId, true);
 			void (async () => {
 				try {
-					await this.flushOrganizationQueue(organizationId);
+					const result = flushFn
+						? await flushFn(organizationId, kktConfig)
+						: await this.flushOrganizationQueue(organizationId, kktConfig);
+					if (result.deviceStatus.online && result.deviceStatus.paperOk && result.totalProcessed === 0) {
+						const nextIdleTicks = (this.orgIdleTicks.get(organizationId) ?? 0) + 1;
+						if (nextIdleTicks >= maxIdleTicks) {
+							this.stopAutoRetryLoop(organizationId);
+						} else {
+							this.orgIdleTicks.set(organizationId, nextIdleTicks);
+						}
+					} else {
+						this.orgIdleTicks.set(organizationId, 0);
+					}
 				} catch (err) {
 					(FiscalQueueRetryWorker.logger ?? fallbackFiscalQueueLogger).error(
 						{ err: safeLogError(err), organizationId },
@@ -814,6 +848,7 @@ export class FiscalQueueRetryWorker {
 				clearInterval(timer);
 				this.orgTimers.delete(organizationId);
 			}
+			this.orgIdleTicks.delete(organizationId);
 			this.inFlightOrgs.delete(organizationId);
 			return;
 		}
@@ -821,6 +856,7 @@ export class FiscalQueueRetryWorker {
 			clearInterval(timer);
 		}
 		this.orgTimers.clear();
+		this.orgIdleTicks.clear();
 		this.inFlightOrgs.clear();
 	}
 

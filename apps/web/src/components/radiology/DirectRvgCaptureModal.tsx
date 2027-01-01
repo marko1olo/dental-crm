@@ -17,6 +17,7 @@ import {
 import { RvgFiltersToolbar, DEFAULT_RVG_FILTERS } from "./RvgFiltersToolbar";
 import { UniversalSensorCatalogModal } from "./UniversalSensorGateway";
 import { DenteButton, DenteSelect } from "../ui";
+import { isLowSpecFilterDisabled } from "../odontogram/chart/types/toothNumberConstants";
 import "./rvgCapture.css";
 
 // 100% Transparent AST Public Exports Parity
@@ -64,15 +65,19 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 
 	if (!props.isOpen) return null;
 
+	const enableSharpnessKernel = !isLowSpecFilterDisabled() && logic.filters.sharpness > 0;
+
 	const modalContent = (
 		<div className="rvg-capture-overlay" role="dialog" aria-modal="true" aria-labelledby={`${logic.modalId}-title`} data-fullscreen-backdrop="true" data-radiology-darkroom="true" data-theme="dark" style={{ colorScheme: "dark" }} data-testid="direct-rvg-capture-modal-overlay">
-			<svg width="0" height="0" className="absolute pointer-events-none opacity-0" aria-hidden="true">
-				<defs>
-					<filter id={`rvg-sharpness-kernel-${logic.modalId}`}>
-						<feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix={`0 -${(logic.filters.sharpness / 100).toFixed(2)} 0 -${(logic.filters.sharpness / 100).toFixed(2)} ${(1 + 4 * (logic.filters.sharpness / 100)).toFixed(2)} -${(logic.filters.sharpness / 100).toFixed(2)} 0 -${(logic.filters.sharpness / 100).toFixed(2)} 0`} />
-					</filter>
-				</defs>
-			</svg>
+			{enableSharpnessKernel && (
+				<svg width="0" height="0" className="absolute pointer-events-none opacity-0" aria-hidden="true">
+					<defs>
+						<filter id={`rvg-sharpness-kernel-${logic.modalId}`}>
+							<feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix={`0 -${(logic.filters.sharpness / 100).toFixed(2)} 0 -${(logic.filters.sharpness / 100).toFixed(2)} ${(1 + 4 * (logic.filters.sharpness / 100)).toFixed(2)} -${(logic.filters.sharpness / 100).toFixed(2)} 0 -${(logic.filters.sharpness / 100).toFixed(2)} 0`} />
+						</filter>
+					</defs>
+				</svg>
+			)}
 			<div className="rvg-capture-modal" data-theme="dark" style={{ colorScheme: "dark" }} data-testid="direct-rvg-capture-modal">
 				<DirectRvgDeviceSelector
 					modalId={logic.modalId} patientName={props.patientName?.trim() || ""} patientCardNumber={props.patientCardNumber || ""} doctorName={props.doctorName?.trim() || ""} onClose={props.onClose}

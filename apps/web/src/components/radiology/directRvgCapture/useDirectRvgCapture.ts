@@ -18,6 +18,7 @@ import { useVisitStore } from "../../../store/visitStore";
 import { generateUuidV7 } from "@dental/shared";
 import { z } from "zod";
 import { analyzeImagingAiPayloadApi } from "../../../services/imagingApi";
+import { isLowSpecFilterDisabled } from "../../odontogram/chart/types/toothNumberConstants";
 
 const aiAnalysisResponseSchema = z.object({
 	ok: z.boolean().optional(),
@@ -34,6 +35,24 @@ const aiAnalysisResponseSchema = z.object({
 		)
 		.optional(),
 });
+
+export function buildRvgCssFilterStyle(
+	filters: Pick<RvgFilterValues, "brightness" | "contrast" | "clahe" | "invert" | "sharpness">,
+	modalId: string,
+	lowSpecDisabled: boolean,
+): string {
+	const enableSharpnessKernel = !lowSpecDisabled && filters.sharpness > 0;
+	return [
+		`brightness(${filters.brightness}%)`,
+		`contrast(${filters.contrast + (filters.clahe > 0 ? filters.clahe * 0.4 : 0)}%)`,
+		filters.invert ? "invert(100%)" : "",
+		enableSharpnessKernel
+			? `url(#rvg-sharpness-kernel-${modalId}) contrast(${100 + Math.round(filters.sharpness * 0.35)}%)`
+			: filters.sharpness > 0
+				? `contrast(${100 + Math.round(filters.sharpness * 0.35)}%)`
+				: "",
+	].filter(Boolean).join(" ");
+}
 
 export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 	const {
@@ -284,13 +303,8 @@ export function useDirectRvgCapture(props: DirectRvgCaptureModalProps) {
 		}
 	};
 
-	// Compute CSS filter string with authentic SVG convolution kernel for clinical sharpness
-	const cssFilterStyle = [
-		`brightness(${filters.brightness}%)`,
-		`contrast(${filters.contrast + (filters.clahe > 0 ? filters.clahe * 0.4 : 0)}%)`,
-		filters.invert ? "invert(100%)" : "",
-		filters.sharpness > 0 ? `url(#rvg-sharpness-kernel-${modalId}) contrast(${100 + Math.round(filters.sharpness * 0.35)}%)` : "",
-	].filter(Boolean).join(" ");
+	// Compute CSS filter string with authentic SVG convolution kernel for clinical sharpness (gated off under low-spec mode)
+	const cssFilterStyle = buildRvgCssFilterStyle(filters, modalId, isLowSpecFilterDisabled());
 
 	return {
 		modalId,

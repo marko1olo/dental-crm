@@ -21,6 +21,7 @@ import {
 	type RvgGlRendererInstance,
 } from "./rvgGlShaderRenderer";
 import { DenteButton, DenteSelect, DenteSlider } from "../ui";
+import { isLowSpecFilterDisabled } from "../odontogram/chart/types/toothNumberConstants";
 
 export interface HotFolderImageCanvasProps {
 	activeItem: HotFolderItem | null;
@@ -176,6 +177,8 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 		};
 	}, []);
 
+	const enableSharpnessKernel = !isLowSpecFilterDisabled() && sharpness > 0;
+
 	return (
 		<main className="hfi-center-panel" data-testid="hfi-center-canvas">
 			{/* Top HUD overlay shown only when a study is active */}
@@ -191,18 +194,20 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 				</div>
 			)}
 
-			{/* Authentic SVG 3x3 Convolution Kernel for Clinical Unsharp Masking */}
-			<svg width="0" height="0" className="absolute pointer-events-none opacity-0" aria-hidden="true">
-				<defs>
-					<filter id="hfi-sharpness-kernel">
-						<feConvolveMatrix
-							order="3"
-							preserveAlpha="true"
-							kernelMatrix={`0 -${(sharpness / 100).toFixed(2)} 0 -${(sharpness / 100).toFixed(2)} ${(1 + 4 * (sharpness / 100)).toFixed(2)} -${(sharpness / 100).toFixed(2)} 0 -${(sharpness / 100).toFixed(2)} 0`}
-						/>
-					</filter>
-				</defs>
-			</svg>
+			{/* Authentic SVG 3x3 Convolution Kernel for Clinical Unsharp Masking (gated off under low-spec mode) */}
+			{enableSharpnessKernel && (
+				<svg width="0" height="0" className="absolute pointer-events-none opacity-0" aria-hidden="true">
+					<defs>
+						<filter id="hfi-sharpness-kernel">
+							<feConvolveMatrix
+								order="3"
+								preserveAlpha="true"
+								kernelMatrix={`0 -${(sharpness / 100).toFixed(2)} 0 -${(sharpness / 100).toFixed(2)} ${(1 + 4 * (sharpness / 100)).toFixed(2)} -${(sharpness / 100).toFixed(2)} 0 -${(sharpness / 100).toFixed(2)} 0`}
+							/>
+						</filter>
+					</defs>
+				</svg>
+			)}
 
 			{/* Dark Viewport Canvas Stage with Drag-and-Drop Support */}
 			<div
@@ -232,7 +237,7 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 						filter:
 							isGlReady && glRendererRef.current?.isWebGL
 								? "none"
-								: `brightness(${brightness}%) contrast(${contrast}%) ${invert ? "invert(100%)" : ""} ${sharpness > 0 ? "url(#hfi-sharpness-kernel)" : ""}`,
+								: `brightness(${brightness}%) contrast(${contrast}%) ${invert ? "invert(100%)" : ""} ${enableSharpnessKernel ? "url(#hfi-sharpness-kernel)" : ""}`.trim(),
 					}}
 				>
 					{activeItem ? (

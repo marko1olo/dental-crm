@@ -351,6 +351,7 @@ export async function uploadScrubbedCadStream(params: {
 export async function fetchCadStreamObjectUrl(params: {
 	readonly orderId: string;
 	readonly assetId?: string | undefined;
+	readonly signal?: AbortSignal | undefined;
 }): Promise<{ readonly objectUrl: string; readonly sha256: string | null }> {
 	const qs = buildQs([["assetId", params.assetId]]);
 	const res = await fetch(
@@ -360,6 +361,7 @@ export async function fetchCadStreamObjectUrl(params: {
 		{
 			method: "GET",
 			headers: denteClinicalReadHeaders(),
+			...(params.signal ? { signal: params.signal } : {}),
 		},
 	);
 

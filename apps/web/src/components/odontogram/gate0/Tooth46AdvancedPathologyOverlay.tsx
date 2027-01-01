@@ -2,6 +2,7 @@ import React from "react";
 import { TOOTH46_ADVANCED_PATHOLOGY_GEOMETRY } from "./Tooth46AdvancedPathologyGeometry";
 import { TOOTH46_GEOMETRY } from "./tooth46GeometryConstants";
 import { scopeOdontogramId, useOdontogramIdPrefix, useToothNumber } from "./OdontogramSharedDefsContext";
+import { isLowSpecFilterDisabled } from "../chart/types/toothNumberConstants";
 
 export interface Tooth46AdvancedPathologyOverlayProps {
 	resorcinolFormalin?: boolean | undefined;
@@ -26,6 +27,7 @@ export const Tooth46AdvancedPathologyOverlay: React.FC<Tooth46AdvancedPathologyO
 	const prefix = useOdontogramIdPrefix();
 	const sid = (id: string) => scopeOdontogramId(prefix, id);
 	const g = TOOTH46_ADVANCED_PATHOLOGY_GEOMETRY;
+	const lowSpec = isLowSpecFilterDisabled();
 
 	return (
 		<g id={sid(`tooth${tNum}-advanced-pathologies`)}>
@@ -36,13 +38,13 @@ export const Tooth46AdvancedPathologyOverlay: React.FC<Tooth46AdvancedPathologyO
 						d={TOOTH46_GEOMETRY.crownMonolithPath}
 						fill={`url(#${sid("dente-resorcinol-stain")})`}
 						opacity="0.48"
-						style={{ mixBlendMode: "multiply" }}
+						style={lowSpec ? undefined : { mixBlendMode: "multiply" }}
 					/>
 					<path
 						d={TOOTH46_GEOMETRY.rootMonolithPath}
 						fill={`url(#${sid("dente-resorcinol-stain")})`}
 						opacity="0.45"
-						style={{ mixBlendMode: "multiply" }}
+						style={lowSpec ? undefined : { mixBlendMode: "multiply" }}
 					/>
 					<path d={g.resorcinol.mesialCanalTrace} fill="none" stroke="#881337" strokeWidth="0.75" />
 					<path d={g.resorcinol.distalCanalTrace} fill="none" stroke="#881337" strokeWidth="0.75" />

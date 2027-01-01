@@ -2,6 +2,7 @@ export const kkKzClinical = {
 	title: "Қабылдау медкартасы",
 	odontogramTitle: "Тіс формуласы",
 	toothLabel: "Тіс {toothLabel}",
+	tooth3dAriaLabel: "3D анатомиялық тіс {toothLabel}",
 	notationFdi: "FDI (11–85)",
 	notationUniversal: "Universal (#1–32)",
 	notationPalmer: "Palmer (UR1–LL8)",

@@ -2,12 +2,18 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "driz
 import { db } from "./client.js";
 import { withTenantWriteCtx, type TenantDb } from "./rls.js";
 import { patientArchiveReasonsAndBlacklists, patients } from "./schema.js";
+import { BoundedStringSet } from "../lib/boundedTtlMap.js";
 import {
 	nameFuzzySimilarity,
 	nameKey,
 } from "../services/patients/duplicateDetection.js";
 
-export const inMemoryBlacklist = new Set<string>();
+export const IN_MEMORY_BLACKLIST_MAX_ENTRIES = 4096;
+export const IN_MEMORY_BLACKLIST_TTL_MS = 60_000;
+export const inMemoryBlacklist = new BoundedStringSet(
+	IN_MEMORY_BLACKLIST_MAX_ENTRIES,
+	IN_MEMORY_BLACKLIST_TTL_MS,
+);
 
 export async function getPatientArchiveReasonsAndBlacklistsFromDb(
 	orgId: string,
@@ -46,8 +52,9 @@ export async function getPatientArchiveReasonsAndBlacklistsFromDb(
  * так: прежний «мягкий» ответ не давал работать дальше, он лишь подменял причину
  * отказа на неверную. Падение здесь ничего не отнимает и убирает ложный ответ.
  *
- * Набор в памяти оставлен, но ТОЛЬКО как быстрый ответ «да, запрещено» — проверка
- * первой строкой. В эту сторону он безопасен: разрешить лишнего он не может.
+ * Набор в памяти ограничен (4096 ключей, TTL 60 с) и служит ТОЛЬКО как быстрый
+ * ответ «да, запрещено» — проверка первой строкой. В эту сторону он безопасен
+ * и не удерживает устаревшие блокировки навечно после разархивации на другой ноде.
  */
 export async function isPatientBookingBlocked(
 	orgId: string,

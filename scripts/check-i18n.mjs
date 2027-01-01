@@ -212,6 +212,26 @@ export const REQUIRED_NAMESPACES = [
 
 export const ICU_TEST_COUNTS = [0, 1, 2, 5, 11, 21];
 
+const RTL_PARENTHESIZED_RANGE_RE = /\(\s*(?:#?\d+[–-]\d+|[A-Z]{2}\d[–-][A-Z]{2}\d)\s*\)/g;
+
+export function findUnisolatedRtlRanges(text) {
+	const violations = [];
+	if (typeof text !== "string" || text.length === 0) return violations;
+	for (const match of text.matchAll(RTL_PARENTHESIZED_RANGE_RE)) {
+		const idx = match.index ?? 0;
+		const rangeText = match[0];
+		const before = text.slice(0, idx);
+		const after = text.slice(idx + rangeText.length);
+		const openLri = (before.match(/\u2066/g) ?? []).length;
+		const closePdi = (before.match(/\u2069/g) ?? []).length;
+		const hasClosingPdiAfter = after.includes("\u2069");
+		if (openLri <= closePdi || !hasClosingPdiAfter) {
+			violations.push(rangeText);
+		}
+	}
+	return violations;
+}
+
 export const FORBIDDEN_CLINICAL_UI_PATTERNS = [
 	{
 		id: "reg_code_043u",
@@ -512,6 +532,19 @@ export async function auditI18nDictionaries(
 							locale,
 							key: fullKey,
 							message: `[${banned.id}] ${locale}:${fullKey} -> "${value}": ${banned.reason}`,
+						});
+					}
+				}
+
+				// 2b. RTL Bidi isolation check for parenthesized Latin/digit ranges in ar-*/he-*
+				if (locale.startsWith("ar-") || locale.startsWith("he-")) {
+					const unisolatedRanges = findUnisolatedRtlRanges(value);
+					if (unisolatedRanges.length > 0) {
+						errors.push({
+							code: "MISSING_RTL_BIDI_ISOLATE",
+							locale,
+							key: fullKey,
+							message: `RTL-диапазон ${unisolatedRanges.join(", ")} в ${locale}:${fullKey} не обёрнут в LRI/PDI (\\u2066...\\u2069).`,
 						});
 					}
 				}

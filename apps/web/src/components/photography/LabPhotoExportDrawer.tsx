@@ -31,7 +31,7 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 	const initialDetectedShade =
 		Object.values(slotsData).find((rec) => Boolean(rec?.detectedVitaShade?.trim()))?.detectedVitaShade?.trim() ?? '';
 	const [selectedShade, setSelectedShade] = useState(initialDetectedShade);
-	const [labComment, setLabComment] = useState('Фронтальная реставрация. Воспроизвести микрорельеф и прозрачный режущий край.');
+	const [labComment, setLabComment] = useState('');
 
 	const handleTransferToLab = () => {
 		const payload = { shade: selectedShade, comment: labComment, date: new Date().toISOString() };
@@ -85,8 +85,8 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 	};
 
 	return (
-		<div className="lab-export-drawer" style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', maxWidth: '960px', margin: '0 auto' }}>
-			<div style={{ background: 'var(--surface, #f8fafc)', border: '1px solid var(--line, #e2e8f0)', borderRadius: '12px', padding: '12px' }}>
+		<div className="lab-export-drawer flex flex-col gap-3 w-full max-w-[960px] mx-auto">
+			<div className="bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl p-3">
 				<VitaShadeSelector
 					afterShadeCode={selectedShade}
 					onAfterShadeChange={(c) => setSelectedShade(c)}
@@ -100,11 +100,11 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 					rows={2}
 					value={labComment}
 					onChange={(e) => setLabComment(e.target.value)}
-					placeholder="Укажите особенности прозрачности, мамелонов, анатомии..."
+					placeholder="Например: фронтальная реставрация, воспроизвести микрорельеф и прозрачный режущий край"
 				/>
 			</div>
 
-			<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px', maxHeight: '180px', overflowY: 'auto' }}>
+			<div className="grid gap-2 max-h-[180px] overflow-y-auto [grid-template-columns:repeat(auto-fit,minmax(110px,1fr))]">
 				{preset.slots.map((slot) => {
 					const rec = slotsData[slot.id];
 					return (
@@ -112,13 +112,13 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 							<div className="h-[70px] bg-[var(--paper-soft)] flex items-center justify-center">
 								{(rec?.previewUrl || rec?.imageUrl) ? <img src={rec.previewUrl || rec.imageUrl} alt={slot.shortLabelRu} className="w-full h-full object-cover" /> : <span className="text-[11px] text-[var(--muted)]">Нет фото</span>}
 							</div>
-							<div style={{ padding: '3px', fontSize: '11px', fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{slot.shortLabelRu}</div>
+							<div className="px-1.5 py-1 text-[11px] font-semibold text-center text-[var(--ink)] leading-tight break-words">{slot.shortLabelRu}</div>
 						</div>
 					);
 				})}
 			</div>
 
-			<div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap', paddingTop: '8px', borderTop: '1px solid var(--line, #e2e8f0)' }}>
+			<div className="flex gap-2 justify-end flex-wrap pt-2 border-t border-[var(--line)]">
 				<DenteButton type="button" variant="secondary" size="lg" className="photo-touch-btn text-xs font-bold" data-testid="btn-transfer-vita-to-lab" onClick={handleTransferToLab} leftIcon={<Send size={15} />}>
 					Передать в заказ ЗТЛ
 				</DenteButton>

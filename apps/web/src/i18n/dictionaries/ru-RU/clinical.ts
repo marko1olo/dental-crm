@@ -2,6 +2,7 @@ export const ruRuClinical = {
 	title: "Медкарта приёма",
 	odontogramTitle: "Зубная формула",
 	toothLabel: "Зуб {toothLabel}",
+	tooth3dAriaLabel: "3D анатомический зуб {toothLabel}",
 	notationFdi: "FDI (11–85)",
 	notationUniversal: "Universal (#1–32)",
 	notationPalmer: "Palmer (UR1–LL8)",

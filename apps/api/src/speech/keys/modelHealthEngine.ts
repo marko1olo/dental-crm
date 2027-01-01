@@ -13,14 +13,30 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("speechModelHealthEngine");
 
-const modelHealthByName = new Map<string, ModelHealthRecord>();
+export const MODEL_HEALTH_MAX_ENTRIES = 500;
+const modelHealthByName = new BoundedTtlMap<string, ModelHealthRecord>({
+	maxEntries: MODEL_HEALTH_MAX_ENTRIES,
+	touchOnGet: true,
+});
 const DISTINCT_KEY_CONFIRMATION_WINDOW_MS = 15 * 60 * 1000;
 const SINGLE_KEY_404_SHORT_COOLDOWN_SEC = 300;
 const SINGLE_KEY_404_REPEAT_COOLDOWN_SEC = 900;
 const distinctErrorKeysByModel = new BoundedTtlMap<string, Map<string, number>>({
-	maxEntries: 500,
+	maxEntries: MODEL_HEALTH_MAX_ENTRIES,
 	ttlMs: DISTINCT_KEY_CONFIRMATION_WINDOW_MS,
 });
+
+function sweepExpiredModelHealth(now = Date.now()): void {
+	modelHealthByName.pruneExpired(now);
+	for (const [name, health] of modelHealthByName.entries()) {
+		const isBanExpired = health.bannedUntil <= now;
+		const isFailureWindowExpired =
+			!health.lastFailureAt || now - health.lastFailureAt > DISTINCT_KEY_CONFIRMATION_WINDOW_MS;
+		if (isBanExpired && isFailureWindowExpired) {
+			modelHealthByName.delete(name);
+		}
+	}
+}
 let modelHealthLoadedFromDisk = false;
 let modelHealthPersistChain: Promise<void> = Promise.resolve();
 let modelHealthPersistDirty = false;
@@ -40,17 +56,21 @@ function loadModelHealthFromDisk(): void {
 				if (isPlainRecord(data)) {
 					const bannedUntil = Number(data.bannedUntil ?? 0);
 					if (bannedUntil > now) {
-						modelHealthByName.set(model, {
-							bannedUntil,
-							failures: Number(data.failures ?? 1),
-							lastFailureAt:
-								typeof data.lastFailureAt === "number" ? data.lastFailureAt : null,
-							lastSuccessAt:
-								typeof data.lastSuccessAt === "number" ? data.lastSuccessAt : null,
-							lastError: data.lastError
-								? sanitizeProviderErrorMessage(String(data.lastError))
-								: null,
-						});
+						modelHealthByName.set(
+							model,
+							{
+								bannedUntil,
+								failures: Number(data.failures ?? 1),
+								lastFailureAt:
+									typeof data.lastFailureAt === "number" ? data.lastFailureAt : null,
+								lastSuccessAt:
+									typeof data.lastSuccessAt === "number" ? data.lastSuccessAt : null,
+								lastError: data.lastError
+									? sanitizeProviderErrorMessage(String(data.lastError))
+									: null,
+							},
+							Math.max(bannedUntil - now, DISTINCT_KEY_CONFIRMATION_WINDOW_MS),
+						);
 					}
 				}
 			}
@@ -67,10 +87,18 @@ async function flushModelHealthToDiskAsync(): Promise<void> {
 	const filePath = modelHealthFilePath();
 	if (!filePath) return;
 	try {
+		const now = Date.now();
+		sweepExpiredModelHealth(now);
+		const activeModels: Record<string, ModelHealthRecord> = {};
+		for (const [name, health] of modelHealthByName.entries()) {
+			if (health.bannedUntil > now) {
+				activeModels[name] = health;
+			}
+		}
 		const payload = {
 			version: 1,
-			savedAt: new Date().toISOString(),
-			models: Object.fromEntries(modelHealthByName.entries()),
+			savedAt: new Date(now).toISOString(),
+			models: activeModels,
 		};
 		const serialized = `${JSON.stringify(payload, null, 2)}\n`;
 		await mkdir(dirname(filePath), { recursive: true });
@@ -114,6 +142,7 @@ export function isModelBanned(modelName: string): boolean {
 export function getBannedModels(): Record<string, { bannedUntil: number; reason?: string | undefined }> {
 	loadModelHealthFromDisk();
 	const now = Date.now();
+	sweepExpiredModelHealth(now);
 	const out: Record<string, { bannedUntil: number; reason?: string | undefined }> = {};
 	for (const [name, h] of modelHealthByName.entries()) {
 		if (h.bannedUntil > now) {
@@ -121,6 +150,11 @@ export function getBannedModels(): Record<string, { bannedUntil: number; reason?
 		}
 	}
 	return out;
+}
+
+export function getModelHealthCacheSizeForTests(): number {
+	sweepExpiredModelHealth(Date.now());
+	return modelHealthByName.size;
 }
 
 export function banModel(
@@ -140,7 +174,11 @@ export function banModel(
 	health.failures += 1;
 	health.lastFailureAt = Date.now();
 	if (reason) health.lastError = sanitizeProviderErrorMessage(reason);
-	modelHealthByName.set(modelName, health);
+	modelHealthByName.set(
+		modelName,
+		health,
+		Math.max(durationSeconds * 1000, DISTINCT_KEY_CONFIRMATION_WINDOW_MS),
+	);
 	saveModelHealthToDisk();
 	logger.warn(
 		{ modelName, durationSeconds, reason: reason ?? "unknown" },
@@ -276,7 +314,11 @@ export function recordModelFailure(
 	health.bannedUntil = now + banSec * 1000;
 	health.lastFailureAt = now;
 	health.lastError = sanitizeProviderErrorMessage(errLower);
-	modelHealthByName.set(modelName, health);
+	modelHealthByName.set(
+		modelName,
+		health,
+		Math.max(banSec * 1000, DISTINCT_KEY_CONFIRMATION_WINDOW_MS),
+	);
 	saveModelHealthToDisk();
 
 	logger.warn(

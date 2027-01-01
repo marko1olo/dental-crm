@@ -10,9 +10,10 @@
  * Compliant with THE HAMMER Master Prompt, Mandate 8b, and Zero Mocks.
  */
 
-import { FiscalHealthChecker } from "./fiscalHealthChecker.js";
+import { FiscalHealthChecker, type FiscalBackgroundWorkerOptions } from "./fiscalHealthChecker.js";
 import { FiscalQueueManager } from "./fiscalQueueManager.js";
 import { FiscalRetryPolicy } from "./fiscalRetryPolicy.js";
+import type { FiscalRetryExecutor } from "./types.js";
 
 // Register default retry executor for the background poller
 FiscalHealthChecker.setRetryExecutor(FiscalRetryPolicy.retryFiscalizeTransaction);
@@ -25,11 +26,14 @@ export class FiscalResilienceService {
 	public static startBackgroundWorker(
 		organizationId: string,
 		intervalMs = 15000,
+		customRetryExecutor?: FiscalRetryExecutor,
+		options?: FiscalBackgroundWorkerOptions,
 	): void {
 		FiscalHealthChecker.startBackgroundWorker(
 			organizationId,
 			intervalMs,
-			FiscalRetryPolicy.retryFiscalizeTransaction,
+			customRetryExecutor,
+			options,
 		);
 	}
 

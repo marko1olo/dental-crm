@@ -4,9 +4,10 @@
  * and KKT Hardware Register binding (`organizations` + `cash_boxes`).
  */
 
-import { kopecksToRubles } from "@dental/shared";
+import { ffd12AgentSignSchema, kopecksToRubles, type Ffd12AgentSign } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../core/safeJson.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
@@ -40,6 +41,7 @@ export interface CashBoxHardwareSummary {
 	kkmSerialNumber: string | null;
 	kkmActive: boolean;
 	branchId: string | null;
+	balanceKopecks: number;
 	balanceRub: number;
 }
 
@@ -56,6 +58,7 @@ export interface ClinicFiscalSettingsDto {
 	kkmSerialNumber: string | null;
 	branchId: string | null;
 	kkmActive: boolean;
+	agentSign: Ffd12AgentSign | "none";
 	cashBoxes: CashBoxHardwareSummary[];
 	updatedAt: string;
 }
@@ -72,6 +75,17 @@ export interface UpdateClinicFiscalSettingsInput {
 	kkmSerialNumber?: string | null | undefined;
 	branchId?: string | null | undefined;
 	kkmActive?: boolean | undefined;
+	agentSign?: Ffd12AgentSign | "none" | null | undefined;
+}
+
+export function normalizeFiscalAgentSign(
+	raw: unknown,
+): Ffd12AgentSign | "none" {
+	if (raw === null || raw === undefined || raw === "" || raw === "none") {
+		return "none";
+	}
+	const parsed = ffd12AgentSignSchema.safeParse(raw);
+	return parsed.success ? parsed.data : "none";
 }
 
 export function normalizeTaxationSystem(
@@ -134,7 +148,10 @@ export function normalizeOfdProvider(raw: unknown): CanonicalOfdProvider | null 
 	return null;
 }
 
-const memoryFiscalSettings = new Map<string, ClinicFiscalSettingsDto>();
+export const MEMORY_FISCAL_SETTINGS_MAX_ENTRIES = 500;
+const memoryFiscalSettings = new BoundedTtlMap<string, ClinicFiscalSettingsDto>({
+	maxEntries: MEMORY_FISCAL_SETTINGS_MAX_ENTRIES,
+});
 
 function buildClinicFiscalSettingsDto(
 	org: typeof schema.organizations.$inferSelect,
@@ -173,6 +190,7 @@ function buildClinicFiscalSettingsDto(
 			: null);
 	const kkmActive =
 		mainBox?.kkmActive !== undefined ? Boolean(mainBox.kkmActive) : true;
+	const agentSign = normalizeFiscalAgentSign(flags.agentSign);
 
 	return {
 		organizationId: org.id,
@@ -187,6 +205,7 @@ function buildClinicFiscalSettingsDto(
 		kkmSerialNumber,
 		branchId,
 		kkmActive,
+		agentSign,
 		cashBoxes: boxes.map((b) => {
 			const balanceKopecks = toSafeKopecksNumber(b.balanceKopecks);
 			return {
@@ -250,6 +269,7 @@ export async function getClinicFiscalSettingsFromDb(
 			kkmSerialNumber: null,
 			branchId: null,
 			kkmActive: true,
+			agentSign: "none",
 			cashBoxes: [],
 			updatedAt: new Date().toISOString(),
 		};
@@ -330,6 +350,10 @@ export async function updateClinicFiscalSettingsInDb(
 					: current.branchId,
 			kkmActive:
 				input.kkmActive !== undefined ? Boolean(input.kkmActive) : current.kkmActive,
+			agentSign:
+				input.agentSign !== undefined
+					? normalizeFiscalAgentSign(input.agentSign)
+					: current.agentSign,
 			updatedAt: new Date().toISOString(),
 		};
 		memoryFiscalSettings.set(organizationId, updated);
@@ -366,14 +390,34 @@ export async function updateClinicFiscalSettingsInDb(
 		if (input.allowAutonomousBuffer !== undefined) {
 			nextFlags.allowAutonomousBuffer = Boolean(input.allowAutonomousBuffer);
 		}
-		if (input.kkmModel !== undefined && input.kkmModel !== null) {
-			nextFlags.kkmModel = input.kkmModel.trim();
+		if (input.kkmModel !== undefined) {
+			if (input.kkmModel === null || input.kkmModel.trim().length === 0) {
+				delete nextFlags.kkmModel;
+			} else {
+				nextFlags.kkmModel = input.kkmModel.trim();
+			}
 		}
-		if (input.kkmSerialNumber !== undefined && input.kkmSerialNumber !== null) {
-			nextFlags.kkmSerialNumber = input.kkmSerialNumber.trim();
+		if (input.kkmSerialNumber !== undefined) {
+			if (input.kkmSerialNumber === null || input.kkmSerialNumber.trim().length === 0) {
+				delete nextFlags.kkmSerialNumber;
+			} else {
+				nextFlags.kkmSerialNumber = input.kkmSerialNumber.trim();
+			}
 		}
-		if (input.branchId !== undefined && input.branchId !== null) {
-			nextFlags.branchId = input.branchId.trim();
+		if (input.branchId !== undefined) {
+			if (input.branchId === null || input.branchId.trim().length === 0) {
+				delete nextFlags.branchId;
+			} else {
+				nextFlags.branchId = input.branchId.trim();
+			}
+		}
+		if (input.agentSign !== undefined) {
+			const normalizedAgent = normalizeFiscalAgentSign(input.agentSign);
+			if (normalizedAgent === "none") {
+				delete nextFlags.agentSign;
+			} else {
+				nextFlags.agentSign = normalizedAgent;
+			}
 		}
 
 		await tx

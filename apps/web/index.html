@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="description" content="Dental CRM — современная система управления стоматологической клиникой. Автоматизация расписания, электронной медкарты, счетов и аналитики." />
+    <meta name="description" content="Dental CRM — система для стоматологической клиники: расписание, медкарта, снимки, касса и аналитика." />
     <meta name="keywords" content="Dental CRM, стоматология, управление клиникой, расписание врачей, ЭМК, CRM" />
     <meta name="theme-color" content="#0f766e" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -87,6 +87,27 @@
           window.__DENTE_LOW_SPEC__ = isLowSpec;
           window.__DENTE_PLATFORM__ = platform;
 
+          // Locale & RTL bootstrap from persisted clinic snapshot
+          var allowedBootLocales = ["ru-RU", "en-US", "kk-KZ", "uz-Latn-UZ", "de-DE", "es-ES", "ar-AE"];
+          var rawLocaleSnap = localStorage.getItem("dente_clinic_locale_snapshot_v1");
+          var bootLocale = "ru-RU";
+          if (rawLocaleSnap) {
+            try {
+              var parsedLocaleSnap = JSON.parse(rawLocaleSnap);
+              var candidateLoc = parsedLocaleSnap && (parsedLocaleSnap.staffUiLocale || parsedLocaleSnap.clinicDefaultLocale);
+              if (typeof candidateLoc === "string" && allowedBootLocales.indexOf(candidateLoc) !== -1) {
+                bootLocale = candidateLoc;
+              }
+            } catch (localeErr) {
+              if (typeof console !== "undefined" && console.warn) {
+                console.warn("[boot] Invalid persisted locale snapshot; falling back to ru-RU", localeErr);
+              }
+            }
+          }
+          document.documentElement.setAttribute("lang", bootLocale);
+          document.documentElement.setAttribute("dir", bootLocale.indexOf("ar-") === 0 || bootLocale.indexOf("he-") === 0 ? "rtl" : "ltr");
+          window.__DENTE_BOOT_LOCALE__ = bootLocale;
+
           // Network online/offline status
           var isOnline = typeof navigator !== "undefined" && typeof navigator.onLine === "boolean" ? navigator.onLine : true;
           document.documentElement.setAttribute("data-online", isOnline ? "true" : "false");
@@ -105,7 +126,8 @@
     </script>
     <style>
       html[data-low-spec="true"] *,
-      html[data-perf="low"] * {
+      html[data-perf="low"] *,
+      html.low-spec-mode * {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.001ms !important;
@@ -255,9 +277,27 @@
           </svg>
         </div>
         <h1 class="boot-title">Dental CRM</h1>
-        <p class="boot-subtitle">Подготовка рабочего места</p>
+        <p id="boot-subtitle" class="boot-subtitle">Подготовка рабочего места</p>
       </main>
     </div>
+    <script>
+      (function() {
+        var labels = {
+          "ru-RU": "Подготовка рабочего места",
+          "en-US": "Preparing your workspace",
+          "kk-KZ": "Жұмыс орны дайындалуда",
+          "uz-Latn-UZ": "Ish joyi tayyorlanmoqda",
+          "de-DE": "Arbeitsbereich wird vorbereitet",
+          "es-ES": "Preparando su espacio de trabajo",
+          "ar-AE": "جارٍ تجهيز مساحة العمل"
+        };
+        var sub = document.getElementById("boot-subtitle");
+        var loc = window.__DENTE_BOOT_LOCALE__;
+        if (sub && loc && labels[loc]) {
+          sub.textContent = labels[loc];
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

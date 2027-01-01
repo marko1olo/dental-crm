@@ -2,6 +2,7 @@ export const esEsClinical = {
 	title: "Historia clínica",
 	odontogramTitle: "Odontograma",
 	toothLabel: "Diente {toothLabel}",
+	tooth3dAriaLabel: "Diente anatómico 3D {toothLabel}",
 	notationFdi: "FDI (11–85)",
 	notationUniversal: "Universal (#1–32)",
 	notationPalmer: "Palmer (UR1–LL8)",
