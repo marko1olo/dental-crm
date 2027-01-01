@@ -14,6 +14,7 @@ import {
 	defineTenantQuery,
 	defineWebhookRoute,
 } from "../../../core/routeFactories.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { getRequestIdentity } from "../../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
@@ -40,13 +41,17 @@ import {
 	calculateAvailableSlots,
 	generatePricelistXml,
 	ProdoctorovClinicNameRequiredError,
+	syncProdoctorovExportStatus,
 } from "./prodoctorovSlotsSync.js";
 import {
 	medflexDoctorMappingsBodySchema,
 	medflexSettingsUpdateSchema,
+	type ProdoctorovSyncStatusUpdate,
 	slotsQuerySchema,
 	webhookPayloadSchema,
 } from "./types.js";
+
+const routeLogger = createApiLogger("prodoctorovRouteHandlers");
 
 const MAX_PRODOCTOROV_WEBHOOK_BYTES = 1024 * 1024;
 
@@ -66,11 +71,31 @@ function readStringProp(obj: unknown, key: string): string | undefined {
 	return typeof val === "string" ? val : undefined;
 }
 
+type TenantTxRunnerByOrg = <T>(
+	organizationId: string,
+	fn: (tx: Parameters<typeof generatePricelistXml>[0]) => Promise<T>,
+) => Promise<T>;
+
+async function recordProdoctorovSyncBestEffort(
+	runTenantWriteTx: TenantTxRunnerByOrg,
+	organizationId: string,
+	update: ProdoctorovSyncStatusUpdate,
+): Promise<void> {
+	try {
+		await runTenantWriteTx(organizationId, (tx) =>
+			syncProdoctorovExportStatus(tx, organizationId, update),
+		);
+	} catch (err: unknown) {
+		routeLogger.warn(
+			{ err: safeLogError(err), organizationId },
+			"[ProdoctorovRouteHandlers] Failed to persist export sync status outside READ ONLY tx",
+		);
+	}
+}
+
 async function sendPricelistXml(
-	runTenantReadTx: <T>(
-		organizationId: string,
-		fn: (tx: Parameters<typeof generatePricelistXml>[0]) => Promise<T>,
-	) => Promise<T>,
+	runTenantReadTx: TenantTxRunnerByOrg,
+	runTenantWriteTx: TenantTxRunnerByOrg,
 	organizationId: string,
 	reply: FastifyReply,
 ): Promise<void> {
@@ -89,6 +114,9 @@ async function sendPricelistXml(
 		}
 		throw err;
 	}
+	await recordProdoctorovSyncBestEffort(runTenantWriteTx, organizationId, {
+		priceListSyncStatus: "synced",
+	});
 	reply
 		.header("Content-Type", "application/xml; charset=utf-8")
 		.header("X-ProDoctorov-Feed", "dental-804n")
@@ -110,7 +138,7 @@ export async function registerProdoctorovRouteEndpoints(
 		defineWebhookRoute(app, {
 			method: "GET",
 			path,
-			handler: async ({ runTenantReadTx, request, reply }) => {
+			handler: async ({ runTenantReadTx, runTenantWriteTx, request, reply }) => {
 				const clinicExternalId = readStringProp(request.query, "clinicExternalId");
 				if (clinicExternalId) {
 					const integration = await findIntegrationByClinicExternalId(undefined, clinicExternalId);
@@ -121,7 +149,12 @@ export async function registerProdoctorovRouteEndpoints(
 						});
 						return;
 					}
-					await sendPricelistXml(runTenantReadTx, integration.organizationId, reply);
+					await sendPricelistXml(
+						runTenantReadTx,
+						runTenantWriteTx,
+						integration.organizationId,
+						reply,
+					);
 					return;
 				}
 
@@ -134,7 +167,7 @@ export async function registerProdoctorovRouteEndpoints(
 				if (!principal) return;
 				const { organizationId } = principal;
 
-				await sendPricelistXml(runTenantReadTx, organizationId, reply);
+				await sendPricelistXml(runTenantReadTx, runTenantWriteTx, organizationId, reply);
 			},
 		});
 	}
@@ -147,7 +180,7 @@ export async function registerProdoctorovRouteEndpoints(
 			method: "GET",
 			path,
 			paramsSchema: clinicExternalIdParamsSchema,
-			handler: async ({ params, runTenantReadTx, reply }) => {
+			handler: async ({ params, runTenantReadTx, runTenantWriteTx, reply }) => {
 				const { clinicExternalId } = params;
 				if (!clinicExternalId) {
 					reply.status(400).send({
@@ -166,7 +199,12 @@ export async function registerProdoctorovRouteEndpoints(
 					return;
 				}
 
-				await sendPricelistXml(runTenantReadTx, integration.organizationId, reply);
+				await sendPricelistXml(
+					runTenantReadTx,
+					runTenantWriteTx,
+					integration.organizationId,
+					reply,
+				);
 			},
 		});
 	}
@@ -179,7 +217,7 @@ export async function registerProdoctorovRouteEndpoints(
 		defineWebhookRoute(app, {
 			method: "GET",
 			path,
-			handler: async ({ runTenantReadTx, request, reply }) => {
+			handler: async ({ runTenantReadTx, runTenantWriteTx, request, reply }) => {
 				const queryParsed = slotsQuerySchema.safeParse(request.query);
 				if (!queryParsed.success) {
 					reply.status(400).send({
@@ -200,9 +238,15 @@ export async function registerProdoctorovRouteEndpoints(
 						});
 						return;
 					}
-					return runTenantReadTx(integration.organizationId, (tx) =>
+					const slots = await runTenantReadTx(integration.organizationId, (tx) =>
 						calculateAvailableSlots(tx, integration.organizationId, queryParsed.data),
 					);
+					await recordProdoctorovSyncBestEffort(
+						runTenantWriteTx,
+						integration.organizationId,
+						{ availableSlotsCount: slots.totalAvailableSlots },
+					);
+					return slots;
 				}
 
 				const principal = await requireVerifiedPrincipal(
@@ -214,9 +258,13 @@ export async function registerProdoctorovRouteEndpoints(
 				if (!principal) return;
 				const { organizationId } = principal;
 
-				return runTenantReadTx(organizationId, (tx) =>
+				const slots = await runTenantReadTx(organizationId, (tx) =>
 					calculateAvailableSlots(tx, organizationId, queryParsed.data),
 				);
+				await recordProdoctorovSyncBestEffort(runTenantWriteTx, organizationId, {
+					availableSlotsCount: slots.totalAvailableSlots,
+				});
+				return slots;
 			},
 		});
 	}
@@ -229,7 +277,7 @@ export async function registerProdoctorovRouteEndpoints(
 			method: "GET",
 			path,
 			paramsSchema: clinicExternalIdParamsSchema,
-			handler: async ({ params, runTenantReadTx, request, reply }) => {
+			handler: async ({ params, runTenantReadTx, runTenantWriteTx, request, reply }) => {
 				const { clinicExternalId } = params;
 				if (!clinicExternalId) {
 					reply.status(400).send({
@@ -258,9 +306,15 @@ export async function registerProdoctorovRouteEndpoints(
 					return;
 				}
 
-				return runTenantReadTx(integration.organizationId, (tx) =>
+				const slots = await runTenantReadTx(integration.organizationId, (tx) =>
 					calculateAvailableSlots(tx, integration.organizationId, queryParsed.data),
 				);
+				await recordProdoctorovSyncBestEffort(
+					runTenantWriteTx,
+					integration.organizationId,
+					{ availableSlotsCount: slots.totalAvailableSlots },
+				);
+				return slots;
 			},
 		});
 	}

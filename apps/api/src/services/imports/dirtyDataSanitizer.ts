@@ -6,7 +6,6 @@
 
 import {
 	decodeSourceBuffer,
-	detectEncoding,
 	hasEncodingDamage,
 	normalizeDecodedText,
 } from "../../migration/encoding.js";
@@ -402,8 +401,37 @@ function convertTextToRawDataset(text: string, sourceName: string): DirtyMisRawD
 		};
 	}
 
-	const table = parseCsv(text, { skipEmptyLines: true, trimValues: true });
 	const infodent = InfodentCsvParser.parse(text);
+	if (infodent.detectedEntity === "visit" && infodent.visits.length > 0) {
+		return {
+			sourceName,
+			sourceSystem: "infodent",
+			visits: infodent.visits.map((v) => ({
+				externalId: v.externalId,
+				patientRef: v.patientRef,
+				doctorRef: v.doctorRef,
+				doctorName: v.doctorName,
+				date: v.date,
+				status: v.status,
+				notes: v.notes,
+			})),
+		};
+	}
+	if (infodent.detectedEntity === "pricelist" && infodent.priceList.length > 0) {
+		return {
+			sourceName,
+			sourceSystem: "infodent",
+			priceList: infodent.priceList.map((pr) => ({
+				code: pr.code,
+				title: pr.name,
+				category: pr.category,
+				priceKopecks: pr.priceKopecks,
+			})),
+		};
+	}
+	// Patient/unknown CSVs additionally need parseCsv rows for advance/debt/fiscal columns
+	// not extracted by InfodentCsvParser; payment CSVs are handled by the full streaming importer.
+	const table = parseCsv(text, { skipEmptyLines: true, trimValues: true });
 	const rawPatients: DirtyMisRawPatient[] = table.rows.map((row, idx) => {
 		const infP = infodent.patients[idx];
 		return {
@@ -442,10 +470,14 @@ async function decodeStreamingInput(stream: AsyncIterable<Buffer | string>) {
 	if (chunks.length === 0) {
 		return { text: "", encoding: "utf-8", confidence: 1, warnings: [], replacementCharCount: 0 };
 	}
-	const combined = Buffer.concat(chunks);
-	const detection = detectEncoding(combined);
-	const decoded = decodeSourceBuffer(combined);
-	return { ...decoded, encoding: detection.encoding };
+	const firstChunk = chunks[0];
+	const combined =
+		chunks.length === 1 && firstChunk !== undefined
+			? firstChunk
+			: Buffer.concat(chunks, totalBytes);
+	// Release chunk array references before decoding to reduce peak RAM on up to 32 MB files.
+	chunks.length = 0;
+	return decodeSourceBuffer(combined);
 }
 
 function readRawKopecksOrParse(

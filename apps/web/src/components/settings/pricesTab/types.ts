@@ -3,6 +3,7 @@ import type {
 	PricelistCollisionStrategy,
 	ServiceCatalogItem,
 	ServiceCategory,
+	WorldCurrencyCode,
 } from "@dental/shared";
 import type {
 	ExistingCatalogReference,
@@ -72,6 +73,7 @@ export interface PriceItemEditModalProps {
 	isSaving: boolean;
 	serviceCategoryLabels?: Record<string, string> | undefined;
 	specialtyLabels?: Record<string, string> | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
 	onClose: () => void;
 	onSave: (e: React.FormEvent) => void;
 }
@@ -162,6 +164,7 @@ export interface UseSettingsPricesLogicProps {
 	dashboard?: ClinicDashboardResponse | undefined;
 	serviceCategoryLabels?: Record<string, string> | undefined;
 	specialtyLabels?: Record<string, string> | undefined;
+	currencyCode?: WorldCurrencyCode | undefined;
 	createServiceCatalogItem?: ((payload: CreateServicePayload) => Promise<unknown>) | undefined;
 	updateServiceCatalogItem?: ((id: string, payload: Partial<CreateServicePayload>) => Promise<unknown>) | undefined;
 	deleteServiceCatalogItem?: ((id: string) => Promise<unknown>) | undefined;

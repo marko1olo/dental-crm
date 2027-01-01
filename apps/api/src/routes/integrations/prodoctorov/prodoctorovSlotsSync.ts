@@ -345,10 +345,6 @@ ${offersXml}
   </shop>
 </yml_catalog>`;
 
-	await syncProdoctorovExportStatus(tx, organizationId, {
-		priceListSyncStatus: "synced",
-	});
-
 	return xml;
 }
 
@@ -686,10 +682,6 @@ export async function calculateAvailableSlots(
 			slots: doctorSlots,
 		});
 	}
-
-	await syncProdoctorovExportStatus(tx, organizationId, {
-		availableSlotsCount: totalAvailableSlots,
-	});
 
 	return {
 		success: true,

@@ -8,8 +8,12 @@ import {
 import type { ChangeEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
-import { normalizeRubAmountInput } from "../../../rubAmountInput";
-import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
+import { activeStaffUiLocaleState } from "../../../i18n/activeLocaleState";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney";
 import { useSettingsDerivations } from "../../../useSettingsDerivations";
 import type { ServicePricelistItem } from "../../catalog/pricelist/servicePricelistPresets";
 import {
@@ -205,19 +209,45 @@ export function useSettingsPricesLogic(propsOverrides?: UseSettingsPricesLogicPr
 
 	const handleSaveService = async (e: React.FormEvent) => {
 		e.preventDefault();
-		const basePriceRub = normalizeRubAmountInput(priceRubInput);
-		if (basePriceRub === null) {
-			setPriceProblem(priceRubInput.trim() ? "Цена непонятна. Впишите сумму цифрами, копейки после запятой: 1500 или 1500,50." : "Укажите цену услуги: например 1500 или 1500,50.");
+		const effectiveCurrency =
+			propsOverrides?.currencyCode ?? activeStaffUiLocaleState.currencyCode ?? "RUB";
+		const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+		const parsedPrice = parseNonNegativeMajorDraft(priceRubInput, effectiveCurrency);
+		if (parsedPrice.kind !== "valid") {
+			const emptyHint =
+				inputMeta.displayFractionDigits === 0
+					? "Укажите цену услуги: например 1500."
+					: inputMeta.displayFractionDigits === 3
+						? "Укажите цену услуги: например 12.345."
+						: "Укажите цену услуги: например 1500 или 1500,50.";
+			const invalidHint =
+				inputMeta.displayFractionDigits === 0
+					? "Цена непонятна. Впишите сумму целым числом: например 1500."
+					: inputMeta.displayFractionDigits === 3
+						? "Цена непонятна. Впишите сумму цифрами, до 3 знаков после запятой: например 12.345."
+						: "Цена непонятна. Впишите сумму цифрами, копейки после запятой: 1500 или 1500,50.";
+			setPriceProblem(parsedPrice.kind === "empty" ? emptyHint : invalidHint);
+			return;
+		}
+		const basePriceRub = parsedPrice.majorAmount;
+		const zeroLabel = formatMajorDisplayMoney(0, {
+			currencyCode: effectiveCurrency,
+			trimWholeFraction: true,
+		});
+		const parsedMaterialsDraft =
+			editServiceForm.materialsCostRub === undefined || editServiceForm.materialsCostRub === null
+				? null
+				: parseNonNegativeMajorDraft(String(editServiceForm.materialsCostRub), effectiveCurrency);
+		if (parsedMaterialsDraft !== null && parsedMaterialsDraft.kind === "invalid") {
+			setPriceProblem(
+				`Проверьте себестоимость расходников: введите сумму цифрами от ${zeroLabel}.`,
+			);
 			return;
 		}
 		const parsedMaterialsCost =
-			editServiceForm.materialsCostRub === undefined || editServiceForm.materialsCostRub === null
-				? 0
-				: parseStrictRublesInput(editServiceForm.materialsCostRub);
-		if (parsedMaterialsCost === null || parsedMaterialsCost < 0) {
-			setPriceProblem("Проверьте себестоимость расходников: введите сумму цифрами от 0 ₽.");
-			return;
-		}
+			parsedMaterialsDraft !== null && parsedMaterialsDraft.kind === "valid"
+				? parsedMaterialsDraft.majorAmount
+				: 0;
 		setPriceProblem(null);
 		if (!editServiceId) return;
 		setIsSaving(true);

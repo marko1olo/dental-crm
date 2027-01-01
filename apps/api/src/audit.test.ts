@@ -1,14 +1,14 @@
 import assert from "node:assert";
 import { after, before, describe, test } from "node:test";
 import { recordAuditEvent } from "./audit.js";
-import { db } from "./db/client.js";
+import { CrossTenantContextError, withTenantWriteCtx } from "./db/rls.js";
 import { auditEvents, organizations, users } from "./db/schema.js";
 import {
 	fixtureUuid,
 	withFixtureTenant,
 	purgeFixtureOrganizations,
 } from "./tests/support/fixtureOrganizations.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 const ORG_ID = fixtureUuid("auditTest", 1);
 const FALLBACK_ORG_ID = fixtureUuid("auditTest", 2);
@@ -44,7 +44,8 @@ describe("recordAuditEvent", () => {
 				.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.entityId, entityId)));
 			
 			assert.strictEqual(events.length, 1);
-			const event = events[0]!;
+			const event = events[0];
+			assert.ok(event);
 			assert.strictEqual(event.organizationId, ORG_ID);
 			assert.strictEqual(event.entityType, "User");
 			assert.strictEqual(event.entityId, entityId);
@@ -78,7 +79,9 @@ describe("recordAuditEvent", () => {
 				.where(and(eq(auditEvents.organizationId, ORG_ID), eq(auditEvents.entityId, entityId), eq(auditEvents.action, "document_voided")));
 
 			assert.strictEqual(events.length, 1);
-			assert.strictEqual(events[0]!.actorUserId, USER_ID);
+			const event = events[0];
+			assert.ok(event);
+			assert.strictEqual(event.actorUserId, USER_ID);
 		});
 	});
 
@@ -101,7 +104,8 @@ describe("recordAuditEvent", () => {
 				.where(eq(auditEvents.entityId, entityId));
 
 			assert.strictEqual(events.length, 1);
-			const event = events[0]!;
+			const event = events[0];
+			assert.ok(event);
 			assert.strictEqual(event.organizationId, FALLBACK_ORG_ID);
 			assert.strictEqual(event.action, "CREATE");
 		});
@@ -120,23 +124,62 @@ describe("recordAuditEvent", () => {
 		);
 	});
 
-	test("отказ базы пробрасывается вызывающему, а не проглатывается", async () => {
+	test("при несовпадении клиники с ALS без tx бросает CrossTenantContextError", async () => {
+		const NON_EXISTENT_ORG_ID = fixtureUuid("auditTest", 999);
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({ id: ORG_ID, name: "Test Org" }).onConflictDoNothing();
-			const NON_EXISTENT_ORG_ID = fixtureUuid("auditTest", 999);
 
 			await assert.rejects(
 				() =>
-					recordAuditEvent(
-						{
-							organizationId: NON_EXISTENT_ORG_ID, // Mismatched and non-existent tenant
-							entityType: "document",
-							entityId: "doc-1",
-							action: "document_issued",
-						}
-					),
-				(err: any) => err.message.includes("Failed query: insert into \"audit_events\"") || err.cause?.message.includes("foreign key constraint")
+					recordAuditEvent({
+						organizationId: NON_EXISTENT_ORG_ID,
+						entityType: "document",
+						entityId: "doc-cross-tenant",
+						action: "document_issued",
+					}),
+				(err: unknown) => err instanceof CrossTenantContextError,
 			);
 		});
+	});
+
+	test("отказ базы по FK пробрасывается вызывающему и без ALS, и при явном tx", async () => {
+		const NON_EXISTENT_ORG_ID = fixtureUuid("auditTest", 999);
+		const isPgFkFailure = (err: unknown): boolean => {
+			if (!(err instanceof Error)) return false;
+			const cause = err.cause as { code?: unknown; message?: unknown } | undefined;
+			return (
+				cause?.code === "23503" ||
+				(typeof cause?.message === "string" &&
+					cause.message.includes("foreign key constraint")) ||
+				err.message.includes('Failed query: insert into "audit_events"')
+			);
+		};
+
+		// Без активного ALS recordAuditEvent открывает свой withTenantWriteCtx(NON_EXISTENT_ORG_ID) и ловит реальный FK-отказ PG18
+		await assert.rejects(
+			() =>
+				recordAuditEvent({
+					organizationId: NON_EXISTENT_ORG_ID,
+					entityType: "document",
+					entityId: "doc-fk-standalone",
+					action: "document_issued",
+				}),
+			isPgFkFailure,
+		);
+
+		// Внутри собственного withTenantWriteCtx(NON_EXISTENT_ORG_ID) с явным tx ошибка FK тоже пробрасывается
+		await assert.rejects(
+			() =>
+				withTenantWriteCtx(NON_EXISTENT_ORG_ID, (tx) =>
+					recordAuditEvent({
+						organizationId: NON_EXISTENT_ORG_ID,
+						entityType: "document",
+						entityId: "doc-fk-explicit-tx",
+						action: "document_issued",
+						tx,
+					}),
+				),
+			isPgFkFailure,
+		);
 	});
 });

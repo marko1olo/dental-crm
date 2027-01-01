@@ -7,10 +7,12 @@
  */
 
 import React, { useRef, useState } from "react";
+import type { WorldCurrencyCode } from "@dental/shared";
 import {
-	parseNonNegativeRublesDraft,
-	parseStrictFiniteNumber,
-} from "../../utils/strictNumberParsing";
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { DenteInput } from "../ui";
 
 export type StrictPercentDraftResult =
@@ -32,6 +34,7 @@ export interface StrictNumericDraftInputProps {
 	readonly label?: string | undefined;
 	readonly value: number;
 	readonly mode: "rubles" | "percent";
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly onValidChange: (nextValue: number) => void;
 	readonly onValidationChange?: ((hasError: boolean) => void) | undefined;
 	readonly placeholder?: string | undefined;
@@ -42,7 +45,6 @@ export interface StrictNumericDraftInputProps {
 	readonly className?: string | undefined;
 }
 
-const RUBLES_ERROR_TEXT = "Введите сумму цифрами, например 15 000 или 1 250,50.";
 const PERCENT_ERROR_TEXT = "Укажите процент от 0 до 100, например 25 или 12,5.";
 
 export const StrictNumericDraftInput: React.FC<StrictNumericDraftInputProps> = ({
@@ -50,6 +52,7 @@ export const StrictNumericDraftInput: React.FC<StrictNumericDraftInputProps> = (
 	label,
 	value,
 	mode,
+	currencyCode,
 	onValidChange,
 	onValidationChange,
 	placeholder,
@@ -59,6 +62,8 @@ export const StrictNumericDraftInput: React.FC<StrictNumericDraftInputProps> = (
 	containerClassName,
 	className,
 }) => {
+	const inputMeta = getCurrencyInputMeta(currencyCode);
+	const amountErrorText = `Введите сумму цифрами, например ${inputMeta.example}.`;
 	const initialStr = Number.isFinite(value) ? String(value) : "";
 	const [rawInput, setRawInput] = useState<string>(initialStr);
 	const [lastSyncedProp, setLastSyncedProp] = useState<number>(value);
@@ -80,7 +85,7 @@ export const StrictNumericDraftInput: React.FC<StrictNumericDraftInputProps> = (
 		setRawInput(nextRaw);
 
 		if (mode === "rubles") {
-			const parsed = parseNonNegativeRublesDraft(nextRaw);
+			const parsed = parseNonNegativeMajorDraft(nextRaw, currencyCode);
 			if (parsed.kind === "empty") {
 				setValidationError(null);
 				onValidationChange?.(false);
@@ -91,11 +96,11 @@ export const StrictNumericDraftInput: React.FC<StrictNumericDraftInputProps> = (
 			if (parsed.kind === "valid") {
 				setValidationError(null);
 				onValidationChange?.(false);
-				lastCommittedRef.current = parsed.rubles;
-				onValidChange(parsed.rubles);
+				lastCommittedRef.current = parsed.majorAmount;
+				onValidChange(parsed.majorAmount);
 				return;
 			}
-			setValidationError(RUBLES_ERROR_TEXT);
+			setValidationError(amountErrorText);
 			onValidationChange?.(true);
 			return;
 		}
@@ -124,7 +129,7 @@ export const StrictNumericDraftInput: React.FC<StrictNumericDraftInputProps> = (
 			id={id}
 			label={label}
 			type="text"
-			inputMode="decimal"
+			inputMode={mode === "percent" ? "decimal" : inputMeta.inputMode}
 			value={rawInput}
 			onChange={handleChange}
 			error={validationError ?? undefined}

@@ -9,6 +9,8 @@
 import { Check } from "lucide-react";
 import type React from "react";
 import { useId } from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { getCurrencyInputMeta } from "../../../i18n/formatDisplayMoney";
 import { ServiceFormMetaFields } from "../ServiceFormMetaFields";
 import { StrictNumericDraftInput } from "../StrictNumericDraftInput";
 import { ServiceBomEditorSection } from "./ServiceBomEditorSection";
@@ -61,6 +63,7 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 		isSaving,
 		serviceCategoryLabels,
 		specialtyLabels,
+		currencyCode: propCurrencyCode,
 		onClose,
 		onSave,
 		// Drawer mode props
@@ -87,6 +90,16 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 	const costId = useId();
 	const durationId = useId();
 	const categoryId = useId();
+
+	const { currencyCode: clinicCurrencyCode } = useClinicLocale();
+	const effectiveCurrency = propCurrencyCode ?? clinicCurrencyCode;
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const pricePlaceholder =
+		inputMeta.displayFractionDigits === 0
+			? "Например: 1500"
+			: inputMeta.displayFractionDigits === 3
+				? "Например: 12.345"
+				: "Например: 1500 или 1500,50";
 
 	const isDrawerMode = !editServiceForm && formTitle !== undefined;
 	const isCreation = isDrawerMode ? !editingItem : Boolean(propIsNew);
@@ -177,7 +190,7 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 					autoFocus
 				/>
 
-				{/* Код и Цена в рублях с копейками */}
+				{/* Код и Цена услуги */}
 				<div className="staff-form-grid">
 					<DenteInput
 						id="service-code-input"
@@ -202,9 +215,9 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 					/>
 					<DenteInput
 						id="service-price-input"
-						label="Цена (₽)"
+						label={`Цена (${inputMeta.symbol})`}
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
 						value={currentPrice}
 						error={priceProblem ?? undefined}
 						onChange={(e) => {
@@ -216,7 +229,7 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 								if (setPriceProblem) setPriceProblem(null);
 							}
 						}}
-						placeholder="например 1500 или 1500,50"
+						placeholder={pricePlaceholder}
 						required
 					/>
 				</div>
@@ -226,20 +239,21 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 					{isDrawerMode ? (
 						<DenteInput
 							id="service-materials-cost-input"
-							label="Себестоимость расходных материалов (₽)"
+							label={`Себестоимость расходных материалов (${inputMeta.symbol})`}
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
 							value={currentCost}
 							onChange={(e) => {
 								if (onCostChange) onCostChange(e.target.value);
 							}}
-							placeholder="0"
+							placeholder={inputMeta.placeholder}
 						/>
 					) : (
 						<StrictNumericDraftInput
 							id="service-materials-cost-input"
-							label="Себестоимость расходных материалов (₽)"
+							label={`Себестоимость расходных материалов (${inputMeta.symbol})`}
 							mode="rubles"
+							currencyCode={effectiveCurrency}
 							value={editServiceForm?.materialsCostRub ?? 0}
 							onValidChange={(nextCost) => {
 								if (setEditServiceForm && editServiceForm) {
@@ -249,7 +263,7 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 									});
 								}
 							}}
-							placeholder="0"
+							placeholder={inputMeta.placeholder}
 						/>
 					)}
 					<DenteSelect

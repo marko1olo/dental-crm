@@ -556,4 +556,53 @@ describe("Batch473 Audit28-RO Backup & Migration P0 (6G, real PG18)", { concurre
 		assert.equal(patOut.created, 1, "Rollback of patient batch SAVEPOINT must NOT double-count created");
 		assert.equal(patOut.failed, 1);
 	});
+
+	test("7. dirtyDataSanitizer: single-chunk stream + Infodent pricelist & visit CSVs map without phantom patients", async () => {
+		const singleCsv = Buffer.from(
+			"ФИО;Телефон;Аванс\nСоколов Пётр;+79161112233;500,50\n",
+			"utf8",
+		);
+		async function* oneChunk(): AsyncIterable<Buffer> {
+			yield singleCsv;
+		}
+		const oneRes = await sanitizeDirtyMisExport({
+			kind: "stream",
+			stream: oneChunk(),
+			sourceName: "single_chunk.csv",
+		});
+		assert.equal(oneRes.report.detectedEncoding, "utf-8");
+		assert.equal(oneRes.patients.length, 1);
+		assert.equal(oneRes.patients[0]?.advanceKopecks, 50050n);
+
+		const priceCsv = [
+			"Код;Наименование;Категория;Цена",
+			"A16.07.002;Лечение кариеса;Терапия;4500,50",
+			"A16.07.051;Профессиональная гигиена;Гигиена;5000",
+		].join("\n");
+		const priceRes = await sanitizeDirtyMisExport({
+			kind: "text",
+			text: priceCsv,
+			sourceName: "infodent_prices.csv",
+		});
+		assert.equal(priceRes.patients.length, 0);
+		assert.equal(priceRes.priceList.length, 2);
+		assert.equal(priceRes.priceList[0]?.title, "Лечение кариеса");
+		assert.equal(priceRes.priceList[0]?.priceKopecks, 450050n);
+		assert.equal(priceRes.priceList[1]?.priceKopecks, 500000n);
+
+		const visitCsv = [
+			"ID;Пациент;Врач;Дата;Статус;Диагноз",
+			"V-10;P-1;Орлова Анна;12.05.2026;Завершен;Кариес",
+		].join("\n");
+		const visitRes = await sanitizeDirtyMisExport({
+			kind: "text",
+			text: visitCsv,
+			sourceName: "infodent_visits.csv",
+		});
+		assert.equal(visitRes.patients.length, 0);
+		assert.equal(visitRes.visits.length, 1);
+		assert.equal(visitRes.visits[0]?.patientRef, "P-1");
+		assert.equal(visitRes.visits[0]?.doctorName, "Орлова Анна");
+		assert.equal(visitRes.visits[0]?.date, "2026-05-12");
+	});
 });

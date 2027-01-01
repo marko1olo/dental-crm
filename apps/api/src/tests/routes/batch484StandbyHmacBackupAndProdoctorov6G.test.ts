@@ -18,6 +18,8 @@ import {
 	medflexDoctorMappings,
 	medflexIntegrations,
 	organizations,
+	prodoctorovSyncExports,
+	serviceCatalogItems,
 	users,
 } from "../../db/schema/index.js";
 import {
@@ -903,5 +905,99 @@ describe("Batch484 — Audit31-RO Standby HMAC, Backup Cleanup & ProDoctorov/Med
 				.delete(appointments)
 				.where(sql`${appointments.organizationId} = ${ORG_SOLO}`);
 		});
+	});
+
+	it("7. ProDoctorov GET /slots and GET /pricelist.xml persist prodoctorov_sync_exports outside READ ONLY tx", async () => {
+		const tomorrow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+		const dateYmd = formatDateKeyInTimeZone(tomorrow, "UTC");
+
+		await withFixtureTenant(ORG_SOLO, async (tx) => {
+			await tx
+				.delete(prodoctorovSyncExports)
+				.where(eq(prodoctorovSyncExports.organizationId, ORG_SOLO));
+			await tx
+				.delete(serviceCatalogItems)
+				.where(eq(serviceCatalogItems.organizationId, ORG_SOLO));
+			await tx.insert(serviceCatalogItems).values({
+				organizationId: ORG_SOLO,
+				code: "B493-CONS",
+				order804nCode: "A16.07.002",
+				title: "Консультация терапевта B493",
+				category: "consultation",
+				specialty: "therapist",
+				priceKopecks: 150000n,
+				basePriceKopecks: 150000n,
+				durationMinutes: 30,
+				isActive: true,
+			});
+		});
+
+		try {
+			// Direct calculateAvailableSlots inside READ ONLY tx MUST be pure (0 INSERT/UPDATE side-effect)
+			const directSlots = await withTenantReadCtx(ORG_SOLO, (tx) =>
+				calculateAvailableSlots(tx, ORG_SOLO, {
+					startDate: dateYmd,
+					endDate: dateYmd,
+					durationMinutes: 30,
+					sanpinDisinfectionMinutes: 10,
+				}),
+			);
+			assert.ok(directSlots.totalAvailableSlots > 0);
+			const rowsAfterDirectRead = await withTenantReadCtx(ORG_SOLO, (tx) =>
+				tx
+					.select()
+					.from(prodoctorovSyncExports)
+					.where(eq(prodoctorovSyncExports.organizationId, ORG_SOLO)),
+			);
+			assert.equal(rowsAfterDirectRead.length, 0);
+
+			// HTTP GET /slots MUST persist availableSlotsCount via separate write TX (never SQL 25006)
+			const slotsRes = await app.inject({
+				method: "GET",
+				url: `/api/integrations/prodoctorov/${SOLO_EXT_ID}/slots?startDate=${dateYmd}&endDate=${dateYmd}&durationMinutes=30`,
+			});
+			assert.equal(slotsRes.statusCode, 200, slotsRes.body);
+			const slotsJson = slotsRes.json() as { totalAvailableSlots: number };
+			assert.equal(slotsJson.totalAvailableSlots, directSlots.totalAvailableSlots);
+
+			const rowsAfterSlots = await withTenantReadCtx(ORG_SOLO, (tx) =>
+				tx
+					.select()
+					.from(prodoctorovSyncExports)
+					.where(eq(prodoctorovSyncExports.organizationId, ORG_SOLO)),
+			);
+			assert.equal(rowsAfterSlots.length, 1);
+			assert.equal(rowsAfterSlots[0]?.availableSlotsCount, slotsJson.totalAvailableSlots);
+
+			// HTTP GET /pricelist.xml MUST also update sync status outside READ ONLY tx
+			const prevSyncedAt = rowsAfterSlots[0]?.lastSyncedAt?.getTime() ?? 0;
+			await new Promise((r) => setTimeout(r, 10));
+			const xmlRes = await app.inject({
+				method: "GET",
+				url: `/api/integrations/prodoctorov/${SOLO_EXT_ID}/pricelist.xml`,
+			});
+			assert.equal(xmlRes.statusCode, 200, xmlRes.body);
+			assert.ok(xmlRes.body.includes("Консультация терапевта B493"));
+
+			const rowsAfterXml = await withTenantReadCtx(ORG_SOLO, (tx) =>
+				tx
+					.select()
+					.from(prodoctorovSyncExports)
+					.where(eq(prodoctorovSyncExports.organizationId, ORG_SOLO)),
+			);
+			assert.equal(rowsAfterXml.length, 1);
+			assert.equal(rowsAfterXml[0]?.priceListSyncStatus, "synced");
+			assert.equal(rowsAfterXml[0]?.availableSlotsCount, slotsJson.totalAvailableSlots);
+			assert.ok((rowsAfterXml[0]?.lastSyncedAt?.getTime() ?? 0) > prevSyncedAt);
+		} finally {
+			await withFixtureTenant(ORG_SOLO, async (tx) => {
+				await tx
+					.delete(prodoctorovSyncExports)
+					.where(eq(prodoctorovSyncExports.organizationId, ORG_SOLO));
+				await tx
+					.delete(serviceCatalogItems)
+					.where(eq(serviceCatalogItems.organizationId, ORG_SOLO));
+			});
+		}
 	});
 });
