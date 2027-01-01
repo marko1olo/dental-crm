@@ -1,16 +1,17 @@
 /**
- * geminiTtsAdapter.ts — Stage 0 Google Gemini TTS cascade for DENTE CRM.
+ * geminiTtsAdapter.ts — Stage 0 cloud TTS cascade adapter for DENTE CRM.
  *
- * Key engineering invariants (08S §5.2 & 05_DVACHBOT_CYBERCHAD_TTS.md):
- *   - 4-model cascade (`gemini-3.8-flash-tts` -> `gemini-3.8-flash-lite-tts` ->
- *     `gemini-3.1-flash-tts-preview` -> `gemini-2.5-flash-preview-tts`).
- *   - 100% isolated `TtsKeyCooldownPool` (`BoundedTtlMap`) — never touches main LLM/STT key pools.
+ * Key engineering invariants (08S §5.2):
+ *   - Dynamic model cascade resolved at runtime via active manifest (`resolveActiveGeminiTtsModels()`).
+ *   - 100% isolated `TtsKeyCooldownPool` (`BoundedTtlMap`) with per-tenant/per-model 429 cooldowns.
+ *   - Bounded response streaming & base64 size caps + Zod `.passthrough()` parsing before Buffer allocation.
  *   - Skips `thought === true` parts; supports both `inlineData`/`mimeType` and `inline_data`/`mime_type`.
  *   - Encodes `audio/L16` / PCM via `encodeL16PcmToWav` (odd-byte guard, 15ms fade-out, 60ms silence pad).
  *   - Strictly sanitizes all provider error text via `sanitizeProviderErrorMessage` BEFORE truncation.
  *   - Sends API key via `x-goog-api-key` header (never in query string) + `combineAbortSignals(12_000)`.
  */
 
+import { z } from "zod";
 import {
 	AiPrivacyBlockedError,
 	type AiPrivacyMode,
@@ -36,12 +37,51 @@ import {
 import {
 	defaultTtsKeyCooldownPool,
 	resolveGoogleTtsApiKeys,
+	TTS_RATE_LIMIT_KEY_COOLDOWN_MS,
 	type TtsKeyCandidate,
 	type TtsKeyCooldownPool,
 } from "./ttsKeyCooldownPool.js";
 
 export { resolveActiveGeminiTtsModels };
 export const GEMINI_TTS_MODELS: readonly string[] = SEED_GEMINI_TTS_MODELS;
+export const MAX_GEMINI_TTS_RESPONSE_BYTES = 10 * 1024 * 1024;
+export const MAX_GEMINI_TTS_BASE64_CHARS = 8 * 1024 * 1024;
+const MAX_GEMINI_TTS_ERROR_BYTES = 16 * 1024;
+
+const geminiTtsInlineAudioSchema = z
+	.object({
+		data: z.string().optional(),
+		mimeType: z.string().optional(),
+		mime_type: z.string().optional(),
+	})
+	.passthrough();
+
+const geminiTtsPartSchema = z
+	.object({
+		thought: z.boolean().optional(),
+		inlineData: geminiTtsInlineAudioSchema.optional(),
+		inline_data: geminiTtsInlineAudioSchema.optional(),
+	})
+	.passthrough();
+
+const geminiTtsResponseSchema = z
+	.object({
+		candidates: z
+			.array(
+				z
+					.object({
+						content: z
+							.object({
+								parts: z.array(geminiTtsPartSchema).optional(),
+							})
+							.passthrough()
+							.optional(),
+					})
+					.passthrough(),
+			)
+			.optional(),
+	})
+	.passthrough();
 
 export const CLINICAL_TTS_VOICE_MAP = {
 	calm_female: "Kore",
@@ -68,6 +108,7 @@ export interface TtsDiagnosticLogger {
 
 export interface GeminiTtsSynthesizeInput {
 	readonly spokenText: string;
+	readonly organizationId?: string | undefined;
 	readonly voice?: ClinicalTtsVoiceId | string | undefined;
 	readonly timeoutMs?: number | undefined;
 	readonly signal?: AbortSignal | undefined;
@@ -192,6 +233,70 @@ function parseTtsErrorCode(
 	return typeof errObj?.code === "string" ? errObj.code : null;
 }
 
+async function readResponseTextWithCap(
+	res: Response,
+	maxBytes: number,
+	logger?: TtsDiagnosticLogger | undefined,
+): Promise<
+	| { readonly ok: true; readonly text: string }
+	| { readonly ok: false; readonly errorDetail: string }
+> {
+	const rawContentLength = res.headers.get("content-length");
+	if (rawContentLength) {
+		const parsedLength = Number(rawContentLength);
+		if (Number.isFinite(parsedLength) && parsedLength > maxBytes) {
+			return {
+				ok: false,
+				errorDetail: `TTS response exceeded size cap (${parsedLength} > ${maxBytes} bytes)`,
+			};
+		}
+	}
+	if (!res.body) {
+		const text = await res.text();
+		const bytes = Buffer.byteLength(text, "utf8");
+		if (bytes > maxBytes) {
+			return {
+				ok: false,
+				errorDetail: `TTS response exceeded size cap (${bytes} > ${maxBytes} bytes)`,
+			};
+		}
+		return { ok: true, text };
+	}
+	const reader = res.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let totalBytes = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			totalBytes += value.byteLength;
+			if (totalBytes > maxBytes) {
+				try {
+					await reader.cancel();
+				} catch (cancelErr: unknown) {
+					logger?.debug?.(
+						{
+							detail: sanitizeProviderErrorMessage(
+								cancelErr instanceof Error ? cancelErr.message : String(cancelErr),
+							),
+						},
+						"[clinicalTts] Failed to cancel oversized TTS stream",
+					);
+				}
+				return {
+					ok: false,
+					errorDetail: `TTS response exceeded size cap (>${maxBytes} bytes)`,
+				};
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	return { ok: true, text: Buffer.concat(chunks, totalBytes).toString("utf8") };
+}
+
 async function decodeGeminiTtsSuccessPayload(params: {
 	readonly res: Response;
 	readonly model: string;
@@ -201,8 +306,40 @@ async function decodeGeminiTtsSuccessPayload(params: {
 	| { readonly ok: true; readonly wavBuffer: Buffer }
 	| { readonly ok: false; readonly errorDetail: string }
 > {
-	const jsonPayload: unknown = await params.res.json();
-	const audioPart = extractGeminiTtsAudioPart(jsonPayload);
+	const capped = await readResponseTextWithCap(
+		params.res,
+		MAX_GEMINI_TTS_RESPONSE_BYTES,
+		params.logger,
+	);
+	if (!capped.ok) {
+		params.logger?.warn(
+			{ model: params.model, keyFingerprint: params.keyFingerprint, detail: capped.errorDetail },
+			"[clinicalTts] Gemini TTS response rejected due to size cap",
+		);
+		return { ok: false, errorDetail: capped.errorDetail };
+	}
+	const parsedJson = parseJsonStringSafe(capped.text, {
+		provider: "gemini_tts",
+		operation: "decodeGeminiTtsSuccessPayload",
+	});
+	if (!parsedJson.ok) {
+		return {
+			ok: false,
+			errorDetail: `Gemini TTS ${params.model} returned invalid JSON`,
+		};
+	}
+	const validated = geminiTtsResponseSchema.safeParse(parsedJson.data);
+	if (!validated.success) {
+		params.logger?.warn(
+			{ model: params.model, keyFingerprint: params.keyFingerprint, issues: validated.error.issues.slice(0, 3) },
+			"[clinicalTts] Gemini TTS response failed schema validation",
+		);
+		return {
+			ok: false,
+			errorDetail: `Gemini TTS ${params.model} returned invalid response schema`,
+		};
+	}
+	const audioPart = extractGeminiTtsAudioPart(validated.data);
 	if (!audioPart) {
 		params.logger?.warn(
 			{ model: params.model, keyFingerprint: params.keyFingerprint },
@@ -212,6 +349,14 @@ async function decodeGeminiTtsSuccessPayload(params: {
 			ok: false,
 			errorDetail: `Gemini TTS ${params.model} returned no audio part`,
 		};
+	}
+	if (audioPart.dataBase64.length > MAX_GEMINI_TTS_BASE64_CHARS) {
+		const detail = `Gemini TTS ${params.model} base64 audio exceeded size cap (${audioPart.dataBase64.length} > ${MAX_GEMINI_TTS_BASE64_CHARS} chars)`;
+		params.logger?.warn(
+			{ model: params.model, keyFingerprint: params.keyFingerprint, base64Length: audioPart.dataBase64.length },
+			"[clinicalTts] Gemini TTS base64 payload rejected before decode",
+		);
+		return { ok: false, errorDetail: detail };
 	}
 	const rawAudio = Buffer.from(audioPart.dataBase64, "base64");
 	let wavBuffer: Buffer | null = null;
@@ -291,6 +436,7 @@ export async function synthesizeWithGeminiTts(
 	}
 
 	const cooldownPool = input.cooldownPool ?? defaultTtsKeyCooldownPool;
+	const tenantCooldownScope = input.organizationId?.trim() || "default_relay";
 	if (cooldownPool.isGlobalCooling()) {
 		return {
 			ok: false,
@@ -319,6 +465,7 @@ export async function synthesizeWithGeminiTts(
 	const serializedPayload = JSON.stringify(payload);
 
 	let hadUncooledCandidate = false;
+	let sawRateLimit = false;
 	let lastSanitizedError: string | null = null;
 
 	// Default production path: Sealed VPS AI Gateway (NO local GEMINI_API_KEY required, ZERO client key forwarded).
@@ -331,7 +478,7 @@ export async function synthesizeWithGeminiTts(
 					errorDetail: "Запрос синтеза речи отменён",
 				};
 			}
-			if (cooldownPool.isModelCooling(model)) {
+			if (cooldownPool.isModelCooling(model) || cooldownPool.isScopedModelCooling(tenantCooldownScope, model)) {
 				continue;
 			}
 			hadUncooledCandidate = true;
@@ -396,7 +543,8 @@ export async function synthesizeWithGeminiTts(
 
 				let rawErrBody = "";
 				try {
-					rawErrBody = await res.text();
+					const cappedErr = await readResponseTextWithCap(res, MAX_GEMINI_TTS_ERROR_BYTES, input.logger);
+					rawErrBody = cappedErr.ok ? cappedErr.text : cappedErr.errorDetail;
 				} catch (readErr: unknown) {
 					input.logger?.debug?.(
 						{
@@ -435,15 +583,17 @@ export async function synthesizeWithGeminiTts(
 					cooldownPool.recordHttpStatusFailure(model, "sealed-relay", 404);
 					continue;
 				}
-				if (res.status === 401 || res.status === 402 || res.status === 403 || res.status === 429) {
-					if (res.status === 429) {
-						cooldownPool.tripGlobalCooldown();
-						return {
-							ok: false,
-							reason: "provider_cooldown",
-							errorDetail: safeErr,
-						};
-					}
+				if (res.status === 429) {
+					// Scope 429 cooldown strictly to (tenant, model) so 1 clinic/model never silences all clinics.
+					sawRateLimit = true;
+					cooldownPool.coolScopedModel(
+						tenantCooldownScope,
+						model,
+						TTS_RATE_LIMIT_KEY_COOLDOWN_MS,
+					);
+					continue;
+				}
+				if (res.status === 401 || res.status === 402 || res.status === 403) {
 					return {
 						ok: false,
 						reason: "provider_unavailable",
@@ -474,8 +624,7 @@ export async function synthesizeWithGeminiTts(
 			}
 		}
 
-		if (!hadUncooledCandidate) {
-			cooldownPool.tripGlobalCooldown();
+		if (!hadUncooledCandidate || sawRateLimit) {
 			return {
 				ok: false,
 				reason: "provider_cooldown",
@@ -579,7 +728,8 @@ export async function synthesizeWithGeminiTts(
 
 				let rawErrBody = "";
 				try {
-					rawErrBody = await res.text();
+					const cappedErr = await readResponseTextWithCap(res, MAX_GEMINI_TTS_ERROR_BYTES, input.logger);
+					rawErrBody = cappedErr.ok ? cappedErr.text : cappedErr.errorDetail;
 				} catch (readErr: unknown) {
 					input.logger?.debug?.(
 						{
@@ -638,7 +788,6 @@ export async function synthesizeWithGeminiTts(
 	}
 
 	if (!hadUncooledCandidate) {
-		cooldownPool.tripGlobalCooldown();
 		return {
 			ok: false,
 			reason: "provider_cooldown",

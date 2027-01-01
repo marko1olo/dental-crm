@@ -28,8 +28,13 @@ export interface ConsentSignersRowProps {
 	readonly doctorFullName: string;
 	readonly toastNotice?: string | null | undefined;
 	readonly toastType?: "success" | "error" | "info" | undefined;
-	readonly taxXmlNotice?: { readonly status: "ready" | "unavailable"; readonly warning: string | null } | null | undefined;
+	readonly taxXmlNotice?: {
+		readonly status: "ready" | "unavailable";
+		readonly warning: string | null;
+		readonly requiresUtf8Option?: boolean | undefined;
+	} | null | undefined;
 	readonly onRetryTaxXml?: (() => void) | undefined;
+	readonly onDownloadTaxXmlUtf8?: (() => void) | undefined;
 }
 
 export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
@@ -51,6 +56,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 	toastType = "info",
 	taxXmlNotice,
 	onRetryTaxXml,
+	onDownloadTaxXmlUtf8,
 }) => {
 	const currentStatusLabel = signedStatusText || (hasSigned ? "Подписано" : "Ждёт подписи");
 	const padBoxRef = React.useRef<HTMLDivElement | null>(null);
@@ -187,16 +193,31 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 							}
 							className="border-0 bg-transparent p-0"
 						/>
-						{onRetryTaxXml && (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={onRetryTaxXml}
-								data-testid="btn-retry-tax-xml"
-							>
-								Повторить XML
-							</DenteButton>
+						{(onRetryTaxXml || (taxXmlNotice.requiresUtf8Option && onDownloadTaxXmlUtf8)) && (
+							<div className="flex flex-wrap items-center gap-2">
+								{onRetryTaxXml && (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={onRetryTaxXml}
+										data-testid="btn-retry-tax-xml"
+									>
+										Повторить XML
+									</DenteButton>
+								)}
+								{taxXmlNotice.requiresUtf8Option && onDownloadTaxXmlUtf8 && (
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={onDownloadTaxXmlUtf8}
+										data-testid="btn-download-tax-xml-utf8"
+									>
+										Скачать в UTF-8
+									</DenteButton>
+								)}
+							</div>
 						)}
 					</div>
 				)}

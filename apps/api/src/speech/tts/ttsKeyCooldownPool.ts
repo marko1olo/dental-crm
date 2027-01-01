@@ -66,6 +66,7 @@ export function resolveGoogleTtsApiKeys(
 export class TtsKeyCooldownPool {
 	private readonly nowFn: () => number;
 	private readonly perModelKeyCooldowns: BoundedTtlMap<string, number>;
+	private readonly scopedModelCooldowns: BoundedTtlMap<string, number>;
 	private readonly modelCooldowns: BoundedTtlMap<string, number>;
 	private globalCooldownUntilMs = 0;
 	private roundRobinCursor = 0;
@@ -77,6 +78,11 @@ export class TtsKeyCooldownPool {
 			ttlMs: TTS_AUTH_KEY_COOLDOWN_MS,
 			touchOnGet: false,
 		});
+		this.scopedModelCooldowns = new BoundedTtlMap<string, number>({
+			maxEntries: options.maxKeyModelEntries ?? 512,
+			ttlMs: TTS_RATE_LIMIT_KEY_COOLDOWN_MS,
+			touchOnGet: false,
+		});
 		this.modelCooldowns = new BoundedTtlMap<string, number>({
 			maxEntries: options.maxModelEntries ?? 32,
 			ttlMs: TTS_MODEL_NOT_FOUND_COOLDOWN_MS,
@@ -86,6 +92,10 @@ export class TtsKeyCooldownPool {
 
 	private static pairKey(model: string, fingerprint: string): string {
 		return `${model}::${fingerprint}`;
+	}
+
+	private static scopeModelKey(scopeKey: string, model: string): string {
+		return `${scopeKey}::${model}`;
 	}
 
 	isGlobalCooling(): boolean {
@@ -103,6 +113,26 @@ export class TtsKeyCooldownPool {
 	isModelCooling(model: string): boolean {
 		const until = this.modelCooldowns.get(model);
 		return typeof until === "number" && this.nowFn() < until;
+	}
+
+	isScopedModelCooling(scopeKey: string, model: string): boolean {
+		const until = this.scopedModelCooldowns.get(
+			TtsKeyCooldownPool.scopeModelKey(scopeKey, model),
+		);
+		return typeof until === "number" && this.nowFn() < until;
+	}
+
+	coolScopedModel(
+		scopeKey: string,
+		model: string,
+		durationMs = TTS_RATE_LIMIT_KEY_COOLDOWN_MS,
+	): void {
+		const safeMs = Math.max(1000, durationMs);
+		this.scopedModelCooldowns.set(
+			TtsKeyCooldownPool.scopeModelKey(scopeKey, model),
+			this.nowFn() + safeMs,
+			safeMs,
+		);
 	}
 
 	coolModel(model: string, durationMs: number): void {
@@ -184,16 +214,19 @@ export class TtsKeyCooldownPool {
 		readonly globalCooling: boolean;
 		readonly cooledModelCount: number;
 		readonly cooledPairCount: number;
+		readonly cooledScopedModelCount: number;
 	} {
 		return {
 			globalCooling: this.isGlobalCooling(),
 			cooledModelCount: this.modelCooldowns.size,
 			cooledPairCount: this.perModelKeyCooldowns.size,
+			cooledScopedModelCount: this.scopedModelCooldowns.size,
 		};
 	}
 
 	reset(): void {
 		this.perModelKeyCooldowns.clear();
+		this.scopedModelCooldowns.clear();
 		this.modelCooldowns.clear();
 		this.globalCooldownUntilMs = 0;
 		this.roundRobinCursor = 0;

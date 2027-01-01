@@ -19,6 +19,7 @@ import {
 	patientReferralCodes,
 	patientReferrals,
 	patients,
+	portalOtpCodes,
 	users,
 	visits,
 } from "../db/schema.js";
@@ -35,7 +36,7 @@ import {
 	STAFF_TOKEN_HEADER,
 } from "../security/identity.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
-import { signToken } from "../utils/cryptoHelper.js";
+import { hashCredential, signToken } from "../utils/cryptoHelper.js";
 import { bookingVerificationEngine } from "../routes/publicBooking/smsVerificationAndSpamGate.js";
 import { TelegramReferralLoyaltyService } from "../services/telegram/TelegramReferralLoyaltyService.js";
 import {
@@ -1280,8 +1281,28 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 	// ========================================================================
 	describe("7. Fastify REST Endpoints Integration", () => {
 		it("POST /api/telegram/webapp/session returns session data", async () => {
-			await bookingVerificationEngine.requestPhoneVerification("+79001234567", "sms", "127.0.0.1", TEST_ORG_ID);
-			const verificationCode = bookingVerificationEngine.getActiveCodeForTesting("+79001234567", TEST_ORG_ID);
+			const verificationCode = "654321";
+			const otpId = fixtureUuid("tg-referral-loyalty-test", 189);
+			const otpHash = await hashCredential(verificationCode);
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				await tx
+					.delete(portalOtpCodes)
+					.where(eq(portalOtpCodes.id, otpId));
+				await tx.insert(portalOtpCodes).values({
+					id: otpId,
+					organizationId: TEST_ORG_ID,
+					patientId: REFERRER_PATIENT_ID,
+					phone: "79001234567",
+					codeHash: otpHash,
+					channel: "sms",
+					deliveryStatus: "sent",
+					purpose: "portal_login",
+					targetEntityType: null,
+					targetEntityId: null,
+					attemptCount: 0,
+					expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+				});
+			});
 			const authDate = Math.floor(Date.now() / 1000).toString();
 			const initData = makeInitDataString(
 				{
@@ -1298,7 +1319,7 @@ describe("Telegram WebApp Mini-App & Referral Retention Suite", () => {
 					organizationId: TEST_ORG_ID,
 					patientId: REFERRER_PATIENT_ID,
 					initData,
-					...(verificationCode ? { verificationCode } : {}),
+					verificationCode,
 				},
 			});
 

@@ -1,67 +1,81 @@
-import {
-	requestFailureMessage,
-	responseErrorMessage,
-} from "../../../AppHelpers";
+import { requestFailureMessage } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
 import type { useAuthLogic } from "../../../hooks/domains/useAuthLogic";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { fetchWithHandling } from "../../../utils/networkUtils";
+import {
+	downloadIssuedDocumentTaxXmlApi,
+	readHttpErrorStatus,
+	triggerBrowserBlobDownload,
+} from "../../../services/documentsApi";
 
 export interface UseTaxDeductionCertificateProps {
 	auth: ReturnType<typeof useAuthLogic>;
 	setError: (err: string | null) => void;
 }
 
+export interface DownloadTaxDocumentXmlOptions {
+	readonly encoding?: "windows-1251" | "utf-8" | undefined;
+	readonly signal?: AbortSignal | undefined;
+}
+
 export function useTaxDeductionCertificate({
 	auth,
 	setError,
 }: UseTaxDeductionCertificateProps) {
-	async function downloadTaxDocumentXml(documentId: string) {
+	async function downloadTaxDocumentXml(
+		documentId: string,
+		options?: DownloadTaxDocumentXmlOptions,
+	): Promise<{
+		readonly ok: boolean;
+		readonly isWindows1251Conflict?: boolean | undefined;
+		readonly message?: string | undefined;
+	}> {
 		try {
-			const response = await fetchWithHandling(
-				`/api/documents/${documentId}/tax-xml`,
-				{
-					cache: "no-store",
-					headers: auth.denteClinicalReadHeaders(),
-				},
-			);
-			if (!response.ok) {
-				setError(
-					await responseErrorMessage(
-						response,
-						"Файл справки для налоговой не выгружен",
-					),
-				);
-				return;
+			const result = await downloadIssuedDocumentTaxXmlApi(documentId, {
+				headers: auth.denteClinicalReadHeaders(),
+				...(options?.encoding ? { encoding: options.encoding } : {}),
+				...(options?.signal ? { signal: options.signal } : {}),
+			});
+			if (!result.ok) {
+				setError(result.message);
+				if (result.isWindows1251Conflict) {
+					showToast(
+						"В данных справки есть символы вне кодировки Windows-1251 — выгрузите файл в UTF-8.",
+						"info",
+					);
+				} else {
+					showToast(
+						actionFailureToast(
+							"Файл справки для налоговой не выгружен",
+							result.status,
+						),
+						"error",
+					);
+				}
+				return {
+					ok: false,
+					isWindows1251Conflict: result.isWindows1251Conflict,
+					message: result.message,
+				};
 			}
 
-			const blob = await response.blob();
-			const disposition = response.headers.get("Content-Disposition") ?? "";
-			const quotedFileName = /filename="([^"]+)"/.exec(disposition)?.[1];
-			const fileName = quotedFileName?.trim() || `dente-tax-${documentId}.xml`;
-			const url = URL.createObjectURL(blob);
-			const link = document.createElement("a");
-			try {
-				link.href = url;
-				link.download = fileName;
-				document.body.append(link);
-				link.click();
-			} finally {
-				link.remove();
-				URL.revokeObjectURL(url);
-			}
+			triggerBrowserBlobDownload(result.blob, result.fileName);
 			setError(null);
-		} catch (error) {
+			return { ok: true };
+		} catch (error: unknown) {
 			showToast(
 				actionFailureToast(
 					"Файл справки для налоговой не выгружен",
-					(error as { status?: number })?.status ?? null,
+					readHttpErrorStatus(error),
 				),
 				"error",
 			);
-			setError(
-				requestFailureMessage("Файл справки для налоговой не выгружен", error),
+			const message = requestFailureMessage(
+				"Файл справки для налоговой не выгружен",
+				error,
 			);
+			setError(message);
+			return { ok: false, message };
 		}
 	}
 

@@ -14,10 +14,14 @@ import { useQuery } from "@tanstack/react-query";
 import type { Patient } from "@dental/shared";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
-import { fetchDocumentByIdApi } from "../../services/documentsApi";
+import {
+	fetchDocumentAuditFactsApi,
+	fetchDocumentByIdApi,
+} from "../../services/documentsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchPatientRecordById } from "./services/documentsApiClient";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
+import { useAppSessionBridgeStore } from "../../store/appSessionBridgeStore";
 import { useAppStore } from "../../store/appStore";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { getCurrentClinicTaxYear } from "./ndflXml/fnsNdflXmlPresets";
@@ -131,6 +135,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	clinicTaxOfficeCode: directClinicTaxOfficeCode,
 	clinicAddress: directClinicAddress,
 	clinicLicenseNumber: directClinicLicenseNumber,
+	clinicLicenseDate: directClinicLicenseDate,
 	services,
 	diagnosisRu,
 	anamnesisRu,
@@ -172,6 +177,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		}
 	}, [selectedYear, initialYear, defaultClinicTaxYear]);
 	const [allowPdnMessengerNotifications, setAllowPdnMessengerNotifications] = useState<boolean>(false);
+	const [allowClinicalPhotoBiometrics, setAllowClinicalPhotoBiometrics] = useState<boolean>(false);
 	const [isSignPadOpen, setIsSignPadOpen] = useState<boolean>(false);
 	const [hasSigned, setHasSigned] = useState<boolean>(false);
 	const [serverRenderedOverride, setServerRenderedOverride] = useState<string | null>(null);
@@ -179,21 +185,80 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	const [mobileTab, setMobileTab] = useState<"controls" | "preview">("controls");
 	const [toastNotice, setToastNotice] = useState<string | null>(null);
 	const [toastType, setToastType] = useState<"success" | "error" | "info">("info");
+	const [issuedDocumentId, setIssuedDocumentId] = useState<string | undefined>(undefined);
 	const [taxXmlNotice, setTaxXmlNotice] = useState<{
 		readonly status: "ready" | "unavailable";
 		readonly warning: string | null;
+		readonly requiresUtf8Option?: boolean | undefined;
 	} | null>(null);
+	const skipAuditHydrateDocIdRef = useRef<string | null>(null);
+	const bridgedStaffRole = useAppSessionBridgeStore(
+		(s) => s.session?.sessionAuth?.activeStaffUser?.role,
+	);
 
 	const resolvedSavedDocumentId = useMemo(() => {
 		const candidate = initialDocId?.trim();
 		if (!candidate || CONSENT_SUB_KIND_SET.has(candidate)) return undefined;
 		return candidate;
 	}, [initialDocId]);
+	const effectiveSavedDocumentId = resolvedSavedDocumentId ?? issuedDocumentId;
 
 	useEffect(() => {
 		setServerRenderedOverride(null);
 		setTaxXmlNotice(null);
+		setIssuedDocumentId(undefined);
 	}, [activePackage, activeConsentSubKind, taxYear]);
+
+	useEffect(() => {
+		if (!isOpen || !effectiveSavedDocumentId || activePackage !== "tax_certificate") return;
+		if (skipAuditHydrateDocIdRef.current === effectiveSavedDocumentId) {
+			skipAuditHydrateDocIdRef.current = null;
+			return;
+		}
+		const controller = new AbortController();
+		void fetchDocumentAuditFactsApi(effectiveSavedDocumentId, { signal: controller.signal })
+			.then((facts) => {
+				if (controller.signal.aborted) return;
+				if (facts.kind !== "tax_deduction_certificate" || facts.status !== "issued") return;
+				if (facts.taxXmlStatus === "ready") {
+					setTaxXmlNotice(null);
+					return;
+				}
+				if (facts.taxXmlStatus === "unavailable") {
+					setTaxXmlNotice({
+						status: "unavailable",
+						warning:
+							facts.taxXmlWarning?.trim() ||
+							facts.blockers?.[0] ||
+							facts.warnings?.[0] ||
+							null,
+					});
+					return;
+				}
+				const hasSnapshot = Boolean(
+					facts.taxXmlSnapshotSha256 || facts.taxXmlSourceSnapshotSha256,
+				);
+				if (facts.canExportFnsXml === false || !hasSnapshot) {
+					setTaxXmlNotice({
+						status: "unavailable",
+						warning:
+							facts.blockers?.[0] ||
+							"Не найден архивный снимок XML ФНС — проверьте реквизиты клиники и плательщика и повторите выгрузку.",
+					});
+					return;
+				}
+				setTaxXmlNotice(null);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.warn("[DocumentsStudioModal] Failed to hydrate tax XML audit facts", err, {
+					module: "DocumentsStudioModal",
+					documentId: effectiveSavedDocumentId,
+				});
+			});
+		return () => controller.abort();
+	}, [isOpen, effectiveSavedDocumentId, activePackage]);
 
 	useEffect(() => {
 		if (!isOpen || !resolvedSavedDocumentId) return;
@@ -303,8 +368,12 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 
 	const signedAtTimeStr = useMemo(() => {
 		if (!existingConsent?.grantedAt) return null;
-		return new Date(existingConsent.grantedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-	}, [existingConsent]);
+		return new Date(existingConsent.grantedAt).toLocaleTimeString("ru-RU", {
+			timeZone: clinicTimezone,
+			hour: "2-digit",
+			minute: "2-digit",
+		});
+	}, [existingConsent, clinicTimezone]);
 
 	const effectiveHasSigned = hasSigned || Boolean(existingConsent);
 	const signedStatusLabel = signedAtTimeStr ? `Подписано пациентом в ${signedAtTimeStr}` : hasSigned ? "Подписано" : undefined;
@@ -351,6 +420,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		activeConsentSubKind,
 		taxYear,
 		allowPdnMessengerNotifications,
+		allowClinicalPhotoBiometrics,
 		backendTaxReceipts,
 		isDemo,
 		effectivePatientId,
@@ -385,6 +455,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		handleSendMessenger,
 		handlePrintBlank,
 		handleDownloadXml,
+		handleDownloadXmlUtf8,
 		handleDownloadNoMedopl,
 		handlePaperConfirm,
 	} = useDocumentStudioSignAndIssue({
@@ -394,8 +465,17 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		isSignPadOpen,
 		effectivePatientId,
 		effectiveDoctorName,
+		effectiveStaffRole: bridgedStaffRole,
+		savedDocumentId: effectiveSavedDocumentId,
+		onIssuedDocumentId: (docId) => {
+			skipAuditHydrateDocIdRef.current = docId;
+			setIssuedDocumentId(docId);
+		},
 		patient,
-		clinicRequisites,
+		clinicRequisites: {
+			...clinicRequisites,
+			...(directClinicLicenseDate ? { licenseDate: directClinicLicenseDate } : {}),
+		},
 		currentDate,
 		taxYear,
 		totalAmountKopecks,
@@ -424,6 +504,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		translatePatient: tPatient,
 		formattedTotalAmount: formattedPrimaryPrintTotal,
 		allowPdnMessengerNotifications,
+		allowClinicalPhotoBiometrics,
 	});
 
 	const handleOpenClinicSettings = useCallback(() => {
@@ -526,6 +607,8 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							taxCode02Kopecks={taxCode02Kopecks}
 							allowPdnMessengerNotifications={allowPdnMessengerNotifications}
 							onTogglePdnMessengerNotifications={setAllowPdnMessengerNotifications}
+							allowClinicalPhotoBiometrics={allowClinicalPhotoBiometrics}
+							onToggleClinicalPhotoBiometrics={setAllowClinicalPhotoBiometrics}
 						/>
 
 						{/* Интерактивная подпись пальцем/стилусом и реквизиты клиники */}
@@ -548,6 +631,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 							toastType={toastType}
 							taxXmlNotice={activePackage === "tax_certificate" ? taxXmlNotice : null}
 							onRetryTaxXml={handleDownloadXml}
+							onDownloadTaxXmlUtf8={effectiveSavedDocumentId ? handleDownloadXmlUtf8 : undefined}
 						/>
 
 						{/* Подписание документа по SMS-коду */}

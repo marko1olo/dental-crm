@@ -1,6 +1,8 @@
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { existsSync, unlinkSync } from "node:fs";
+import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { z } from "zod";
 import type { ModelHealthRecord } from "./types.js";
 import {
 	fingerprintSecret,
@@ -14,6 +16,23 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 const logger = createApiLogger("speechModelHealthEngine");
 
 export const MODEL_HEALTH_MAX_ENTRIES = 500;
+const MAX_MODEL_HEALTH_FILE_BYTES = 1024 * 1024;
+const persistedModelHealthEntrySchema = z
+	.object({
+		bannedUntil: z.number().finite().nonnegative(),
+		failures: z.number().finite().nonnegative().optional(),
+		lastFailureAt: z.number().finite().nonnegative().nullable().optional(),
+		lastSuccessAt: z.number().finite().nonnegative().nullable().optional(),
+		lastError: z.string().nullable().optional(),
+	})
+	.passthrough();
+const persistedModelHealthFileSchema = z
+	.object({
+		version: z.literal(1),
+		savedAt: z.string().optional(),
+		models: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
 const modelHealthByName = new BoundedTtlMap<string, ModelHealthRecord>({
 	maxEntries: MODEL_HEALTH_MAX_ENTRIES,
 	touchOnGet: true,
@@ -38,46 +57,81 @@ function sweepExpiredModelHealth(now = Date.now()): void {
 	}
 }
 let modelHealthLoadedFromDisk = false;
+let modelHealthLoadPromise: Promise<void> | null = null;
 let modelHealthPersistChain: Promise<void> = Promise.resolve();
 let modelHealthPersistDirty = false;
 let modelHealthPersistTimer: ReturnType<typeof setTimeout> | null = null;
 const MODEL_HEALTH_PERSIST_DEBOUNCE_MS = 250;
 
-function loadModelHealthFromDisk(): void {
-	if (modelHealthLoadedFromDisk) return;
-	modelHealthLoadedFromDisk = true;
+export function ensureModelHealthLoaded(): Promise<void> {
+	if (modelHealthLoadedFromDisk) return Promise.resolve();
+	if (modelHealthLoadPromise) return modelHealthLoadPromise;
 	const filePath = modelHealthFilePath();
-	if (!filePath || !existsSync(filePath)) return;
-	try {
-		const parsed: unknown = JSON.parse(readFileSync(filePath, "utf8"));
-		if (isPlainRecord(parsed) && isPlainRecord(parsed.models)) {
-			const now = Date.now();
-			for (const [model, data] of Object.entries(parsed.models)) {
-				if (isPlainRecord(data)) {
-					const bannedUntil = Number(data.bannedUntil ?? 0);
-					if (bannedUntil > now) {
-						modelHealthByName.set(
-							model,
-							{
-								bannedUntil,
-								failures: Number(data.failures ?? 1),
-								lastFailureAt:
-									typeof data.lastFailureAt === "number" ? data.lastFailureAt : null,
-								lastSuccessAt:
-									typeof data.lastSuccessAt === "number" ? data.lastSuccessAt : null,
-								lastError: data.lastError
-									? sanitizeProviderErrorMessage(String(data.lastError))
-									: null,
-							},
-							Math.max(bannedUntil - now, DISTINCT_KEY_CONFIRMATION_WINDOW_MS),
-						);
-					}
-				}
+	if (!filePath) {
+		modelHealthLoadedFromDisk = true;
+		return Promise.resolve();
+	}
+	const loadTask = (async () => {
+		try {
+			const fileStat = await stat(filePath);
+			if (fileStat.size > MAX_MODEL_HEALTH_FILE_BYTES) {
+				logger.warn(
+					{ filePath, sizeBytes: fileStat.size, maxBytes: MAX_MODEL_HEALTH_FILE_BYTES },
+					"Model health cache exceeds 1 MB limit; skipping disk load without clearing in-memory cache",
+				);
+				return;
 			}
+			const raw = await readFile(filePath, "utf8");
+			const parsedJson: unknown = JSON.parse(raw);
+			const validatedFile = persistedModelHealthFileSchema.safeParse(parsedJson);
+			if (!validatedFile.success) {
+				logger.warn(
+					{ filePath, issues: validatedFile.error.issues.slice(0, 5) },
+					"Model health cache failed schema validation; preserving in-memory cache",
+				);
+				return;
+			}
+			const now = Date.now();
+			for (const [model, data] of Object.entries(validatedFile.data.models)) {
+				const parsedEntry = persistedModelHealthEntrySchema.safeParse(data);
+				if (!parsedEntry.success) continue;
+				const { bannedUntil, failures, lastFailureAt, lastSuccessAt, lastError } = parsedEntry.data;
+				if (!Number.isFinite(bannedUntil) || bannedUntil <= now) continue;
+				if (modelHealthByName.has(model)) continue;
+				modelHealthByName.set(
+					model,
+					{
+						bannedUntil,
+						failures: Math.max(1, Math.floor(failures ?? 1)),
+						lastFailureAt: lastFailureAt ?? null,
+						lastSuccessAt: lastSuccessAt ?? null,
+						lastError: lastError
+							? sanitizeProviderErrorMessage(lastError)
+							: null,
+					},
+					Math.max(bannedUntil - now, DISTINCT_KEY_CONFIRMATION_WINDOW_MS),
+				);
+			}
+		} catch (err) {
+			const errCode = isPlainRecord(err) && typeof err.code === "string" ? err.code : null;
+			if (errCode !== "ENOENT") {
+				logger.warn(
+					{ err: safeLogError(err), filePath },
+					"Failed to load model health cache; preserving in-memory cache",
+				);
+			}
+		} finally {
+			modelHealthLoadedFromDisk = true;
+			modelHealthLoadPromise = null;
 		}
-	} catch (err) {
-		logger.debug({ err: safeLogError(err), filePath }, "Failed to load model health cache; resetting");
-		modelHealthByName.clear();
+	})();
+	modelHealthLoadPromise = loadTask;
+	return loadTask;
+}
+
+function triggerModelHealthLoad(): void {
+	if (!modelHealthLoadedFromDisk && !modelHealthLoadPromise) {
+		void ensureModelHealthLoaded();
 	}
 }
 
@@ -86,12 +140,13 @@ async function flushModelHealthToDiskAsync(): Promise<void> {
 	modelHealthPersistDirty = false;
 	const filePath = modelHealthFilePath();
 	if (!filePath) return;
+	const tmpPath = `${filePath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
 	try {
 		const now = Date.now();
 		sweepExpiredModelHealth(now);
 		const activeModels: Record<string, ModelHealthRecord> = {};
 		for (const [name, health] of modelHealthByName.entries()) {
-			if (health.bannedUntil > now) {
+			if (Number.isFinite(health.bannedUntil) && health.bannedUntil > now) {
 				activeModels[name] = health;
 			}
 		}
@@ -102,15 +157,30 @@ async function flushModelHealthToDiskAsync(): Promise<void> {
 		};
 		const serialized = `${JSON.stringify(payload, null, 2)}\n`;
 		await mkdir(dirname(filePath), { recursive: true });
-		await writeFile(filePath, serialized, "utf8");
+		await writeFile(tmpPath, serialized, "utf8");
+		await rename(tmpPath, filePath);
 	} catch (err) {
+		try {
+			await unlink(tmpPath);
+		} catch (cleanupErr) {
+			const cleanupCode =
+				isPlainRecord(cleanupErr) && typeof cleanupErr.code === "string"
+					? cleanupErr.code
+					: null;
+			if (cleanupCode !== "ENOENT") {
+				logger.debug(
+					{ err: safeLogError(cleanupErr), tmpPath },
+					"Failed to remove temporary model health file",
+				);
+			}
+		}
 		// Non-fatal safety cache
 		logger.debug({ err: safeLogError(err), filePath }, "Failed to persist model health cache (non-fatal)");
 	}
 }
 
 function saveModelHealthToDisk(): void {
-	loadModelHealthFromDisk();
+	triggerModelHealthLoad();
 	const filePath = modelHealthFilePath();
 	if (!filePath) return;
 	modelHealthPersistDirty = true;
@@ -128,11 +198,11 @@ function saveModelHealthToDisk(): void {
 }
 
 export function isModelBanned(modelName: string): boolean {
-	loadModelHealthFromDisk();
+	triggerModelHealthLoad();
 	const health = modelHealthByName.get(modelName);
 	if (!health) return false;
 	const now = Date.now();
-	if (health.bannedUntil <= now) {
+	if (!Number.isFinite(health.bannedUntil) || health.bannedUntil <= now) {
 		modelHealthByName.delete(modelName);
 		return false;
 	}
@@ -140,12 +210,12 @@ export function isModelBanned(modelName: string): boolean {
 }
 
 export function getBannedModels(): Record<string, { bannedUntil: number; reason?: string | undefined }> {
-	loadModelHealthFromDisk();
+	triggerModelHealthLoad();
 	const now = Date.now();
 	sweepExpiredModelHealth(now);
 	const out: Record<string, { bannedUntil: number; reason?: string | undefined }> = {};
 	for (const [name, h] of modelHealthByName.entries()) {
-		if (h.bannedUntil > now) {
+		if (Number.isFinite(h.bannedUntil) && h.bannedUntil > now) {
 			out[name] = { bannedUntil: h.bannedUntil, reason: h.lastError ?? undefined };
 		}
 	}
@@ -162,7 +232,11 @@ export function banModel(
 	durationSeconds: number,
 	reason?: string,
 ): void {
-	loadModelHealthFromDisk();
+	if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+		logger.warn({ modelName, durationSeconds }, "Ignored non-finite or non-positive model ban duration");
+		return;
+	}
+	triggerModelHealthLoad();
 	const health = modelHealthByName.get(modelName) ?? {
 		bannedUntil: 0,
 		failures: 0,
@@ -219,7 +293,7 @@ export function recordModelFailure(
 	error: unknown,
 	options?: RecordModelFailureOptions,
 ): number {
-	loadModelHealthFromDisk();
+	triggerModelHealthLoad();
 	const errLower = sanitizeProviderErrorMessage(
 		error instanceof Error ? error.message : String(error ?? ""),
 	).toLowerCase();
@@ -227,12 +301,11 @@ export function recordModelFailure(
 	const now = Date.now();
 	const rawKeyRef = options?.keyFingerprint?.trim();
 	const keyHash = rawKeyRef ? fingerprintSecret(rawKeyRef) : null;
+	// Never assume poolSize=2 when omitted: single-key clinics must still cool/ban failing models.
 	const inferredPoolSize =
 		options?.poolSize !== undefined && Number.isFinite(options.poolSize)
 			? Math.max(1, Math.floor(options.poolSize))
-			: keyHash
-				? 2
-				: 1;
+			: 1;
 
 	const isNotFound = /\b404\b|not_?found|does not exist/i.test(errLower);
 	if (isNotFound) {
@@ -329,7 +402,7 @@ export function recordModelFailure(
 }
 
 export function recordModelSuccess(modelName: string): void {
-	loadModelHealthFromDisk();
+	triggerModelHealthLoad();
 	clearDistinctErrorKeysForModel(modelName);
 	if (modelHealthByName.has(modelName)) {
 		modelHealthByName.delete(modelName);
@@ -339,7 +412,7 @@ export function recordModelSuccess(modelName: string): void {
 }
 
 export function filterActiveModelCascade(cascade: readonly string[]): string[] {
-	loadModelHealthFromDisk();
+	triggerModelHealthLoad();
 	const active: string[] = [];
 	const seen = new Set<string>();
 
@@ -363,6 +436,7 @@ export function clearModelHealthMemoryForTests(): void {
 	modelHealthByName.clear();
 	distinctErrorKeysByModel.clear();
 	modelHealthLoadedFromDisk = true;
+	modelHealthLoadPromise = null;
 	modelHealthPersistDirty = false;
 	if (modelHealthPersistTimer) {
 		clearTimeout(modelHealthPersistTimer);

@@ -92,6 +92,7 @@ export interface UseDocumentsStudioModelOptions {
 	readonly activeConsentSubKind: ConsentSubKind;
 	readonly taxYear: number;
 	readonly allowPdnMessengerNotifications?: boolean | undefined;
+	readonly allowClinicalPhotoBiometrics?: boolean | undefined;
 	readonly backendTaxReceipts?: readonly TaxDeductionPaymentItem[] | undefined;
 	readonly isDemo: boolean;
 	readonly effectivePatientId?: string | undefined;
@@ -153,6 +154,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		activeConsentSubKind,
 		taxYear,
 		allowPdnMessengerNotifications = false,
+		allowClinicalPhotoBiometrics = false,
 		backendTaxReceipts = [],
 		isDemo,
 		effectivePatientId,
@@ -464,7 +466,10 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 
 		switch (activePackage) {
 			case "pdn_consent":
-				return `${blankNotice}${generateStandalonePdnConsentTemplate(legalContext, { allowMessengerNotifications: allowPdnMessengerNotifications })}`;
+				return `${blankNotice}${generateStandalonePdnConsentTemplate(legalContext, {
+					allowMessengerNotifications: allowPdnMessengerNotifications,
+					allowClinicalPhotoBiometrics,
+				})}`;
 			case "egisz_refusal":
 				return `${blankNotice}${generateEgiszRefusalTemplate(legalContext)}`;
 			case "informed_consent":
@@ -495,7 +500,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 			default:
 				return `${blankNotice}${generateIntakePackageTemplate(legalContext)}`;
 		}
-	}, [isDemo, patient.fullName, patient.birthDate, patient.passport, hasNoConfirmedPayments, activePackage, legalContext, activeConsentSubKind, allowPdnMessengerNotifications, taxpayer?.passport, directPayerPassport, taxReceiptItems, taxYear, taxTotalAmountKopecks, taxCode01Kopecks, taxCode02Kopecks]);
+	}, [isDemo, patient.fullName, patient.birthDate, patient.passport, hasNoConfirmedPayments, activePackage, legalContext, activeConsentSubKind, allowPdnMessengerNotifications, allowClinicalPhotoBiometrics, taxpayer?.passport, directPayerPassport, taxReceiptItems, taxYear, taxTotalAmountKopecks, taxCode01Kopecks, taxCode02Kopecks]);
 
 	return {
 		patient,

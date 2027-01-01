@@ -522,3 +522,190 @@ export async function upsertCisFiscalCodeApi(
 	);
 	return parsed.item;
 }
+
+export const documentAuditFactsSummarySchema = z
+	.object({
+		documentId: z.string().optional(),
+		kind: z.string().optional(),
+		status: z.string().optional(),
+		canExportFnsXml: z.boolean().optional(),
+		taxXmlDownloadUrl: z.string().nullable().optional(),
+		taxXmlSourceSnapshotSha256: z.string().nullable().optional(),
+		taxXmlSnapshotSha256: z.string().nullable().optional(),
+		taxXmlStatus: z.enum(["ready", "unavailable"]).optional(),
+		taxXmlWarning: z.string().nullable().optional(),
+		blockers: z.array(z.string()).optional(),
+		warnings: z.array(z.string()).optional(),
+	})
+	.passthrough();
+
+export type DocumentAuditFactsSummary = z.infer<
+	typeof documentAuditFactsSummarySchema
+>;
+
+export async function fetchDocumentAuditFactsApi(
+	documentId: string,
+	options?: ReadApiRequestOptions,
+): Promise<DocumentAuditFactsSummary> {
+	const trimmedId = documentId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите идентификатор документа.", 400);
+	}
+	const res = await fetch(
+		`/api/documents/${encodeURIComponent(trimmedId)}/audit-facts`,
+		{
+			method: "GET",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	return readAndValidateJsonResponse(
+		res,
+		documentAuditFactsSummarySchema,
+		"documentsApi",
+		"сведений о документе",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сведений о документе",
+				"Сведения о документе не найдены.",
+			),
+	);
+}
+
+export function sanitizeDownloadFileName(raw: string, fallback: string): string {
+	const cleaned = raw
+		.replace(/[\r\n\0]/g, "")
+		.split(/[/\\]/)
+		.pop()
+		?.trim();
+	return cleaned && cleaned.length > 0 ? cleaned : fallback;
+}
+
+export function parseContentDispositionFileName(
+	disposition: string | null | undefined,
+	fallback: string,
+): string {
+	if (!disposition) return fallback;
+	const extMatch = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(disposition);
+	if (extMatch?.[1]) {
+		const rawEncoded = extMatch[1].trim().replace(/^["']|["']$/g, "");
+		try {
+			return sanitizeDownloadFileName(decodeURIComponent(rawEncoded), fallback);
+		} catch (err: unknown) {
+			clientLogger.warn("[documentsApi] Invalid RFC 5987 filename encoding", err, {
+				module: "documentsApi",
+			});
+		}
+	}
+	const quotedMatch = /filename\s*=\s*"([^"]+)"/.exec(disposition);
+	if (quotedMatch?.[1]) {
+		return sanitizeDownloadFileName(quotedMatch[1], fallback);
+	}
+	const plainMatch = /filename\s*=\s*([^;\s]+)/.exec(disposition);
+	if (plainMatch?.[1]) {
+		return sanitizeDownloadFileName(plainMatch[1], fallback);
+	}
+	return fallback;
+}
+
+export function isWindows1251EncodingError(
+	status: number,
+	message: string | null | undefined,
+): boolean {
+	if (status !== 409 || !message) return false;
+	return /windows[-_ ]?1251|cp1251|не представим|не поддержива/i.test(message);
+}
+
+export function readHttpErrorStatus(error: unknown): number | null {
+	if (error instanceof HttpResponseError) {
+		return error.status;
+	}
+	if (
+		typeof error === "object" &&
+		error !== null &&
+		"status" in error &&
+		typeof error.status === "number" &&
+		Number.isFinite(error.status)
+	) {
+		return error.status;
+	}
+	return null;
+}
+
+export function triggerBrowserBlobDownload(blob: Blob, fileName: string): void {
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	try {
+		link.href = url;
+		link.download = fileName;
+		document.body.appendChild(link);
+		link.click();
+	} finally {
+		link.remove();
+		URL.revokeObjectURL(url);
+	}
+}
+
+export type TaxXmlDownloadResult =
+	| {
+			readonly ok: true;
+			readonly blob: Blob;
+			readonly fileName: string;
+	  }
+	| {
+			readonly ok: false;
+			readonly status: number;
+			readonly message: string;
+			readonly isWindows1251Conflict: boolean;
+	  };
+
+export async function downloadIssuedDocumentTaxXmlApi(
+	documentId: string,
+	options?: ReadApiRequestOptions & {
+		readonly encoding?: "windows-1251" | "utf-8" | undefined;
+	},
+): Promise<TaxXmlDownloadResult> {
+	const trimmedId = documentId.trim();
+	if (!trimmedId) {
+		return {
+			ok: false,
+			status: 400,
+			message: "Не указан идентификатор справки.",
+			isWindows1251Conflict: false,
+		};
+	}
+	const encoding = options?.encoding ?? "windows-1251";
+	const res = await fetch(
+		`/api/documents/${encodeURIComponent(trimmedId)}/tax-xml?encoding=${encodeURIComponent(encoding)}`,
+		{
+			method: "GET",
+			cache: "no-store",
+			headers: buildCleanReadHeaders(options?.headers),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const fallbackMsg =
+			res.status === 409
+				? "XML-файл справки пока нельзя выгрузить. Проверьте статус выдачи и реквизиты."
+				: "Не удалось выгрузить XML-файл справки.";
+		const rawMsg = await readApiErrorMessage(res, fallbackMsg);
+		const isWin1251 = encoding === "windows-1251" && isWindows1251EncodingError(res.status, rawMsg);
+		const message = isWin1251
+			? `${rawMsg} Выгрузите файл в кодировке UTF-8.`
+			: rawMsg;
+		return {
+			ok: false,
+			status: res.status,
+			message,
+			isWindows1251Conflict: isWin1251,
+		};
+	}
+	const blob = await res.blob();
+	const fileName = parseContentDispositionFileName(
+		res.headers.get("Content-Disposition"),
+		`dente-tax-${trimmedId}.xml`,
+	);
+	return { ok: true, blob, fileName };
+}

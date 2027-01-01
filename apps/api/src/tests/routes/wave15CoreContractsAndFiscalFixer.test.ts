@@ -659,7 +659,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						.limit(1);
 					assert.equal(targetZeroBox?.balanceKopecks, 0n);
 
-					// 2. Idempotency: duplicate call with same sourceTag returns same op without extra row
+					// 2. Idempotency: duplicate call with same sourceTag as sbpWebhookRefund returns same op without extra row
 					const dupLedger = await applyCashlessAcquiringBoxOnlyInTx(tx, {
 						organizationId: zeroOrgId,
 						direction: "refund",
@@ -668,9 +668,14 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						patientId: zeroPatientId,
 						paymentId: zeroPayId,
 						reasonText: "Повтор возврата СБП",
-						sourceTag: `sbp:zero-${zeroPayId}`,
+						sourceTag: `sbp:zero-${zeroPayId}:refund:wh:150000`,
 					});
 					assert.equal(dupLedger?.cashOperationId, afterZeroOp.id);
+					const zeroOpsAfterDup = await tx
+						.select({ id: cashOperations.id })
+						.from(cashOperations)
+						.where(eq(cashOperations.organizationId, zeroOrgId));
+					assert.equal(zeroOpsAfterDup.length, 1, "Idempotent acquiring refund replay must not insert duplicate cash operation");
 
 					// 3. Partial balance = 50_000n (seeded via an honest income cash operation so ledger matches),
 					//    refund = 120_000n -> box stays at 50_000n (non-negative)

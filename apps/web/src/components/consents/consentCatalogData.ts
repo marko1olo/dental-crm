@@ -749,7 +749,10 @@ ${signLeft}          Подпись врача: _________________ / ${doctorName
 
 export function generateStandalonePdnConsentTemplate(
 	ctx: DocumentLegalContext,
-	options: { readonly allowMessengerNotifications?: boolean | undefined } = {},
+	options: {
+		readonly allowMessengerNotifications?: boolean | undefined;
+		readonly allowClinicalPhotoBiometrics?: boolean | undefined;
+	} = {},
 ): string {
 	const patientName = ctx.patient.fullName.trim() || "________________________________________________";
 	const birthDate = ctx.patient.birthDate.trim() || "«___» _________ _____ г.";
@@ -757,6 +760,7 @@ export function generateStandalonePdnConsentTemplate(
 	const address = ctx.patient.address.trim() || "________________________________________________";
 	const phone = ctx.patient.phone.trim() || "+7 (___) ___-__-__";
 	const messengerMark = options.allowMessengerNotifications ? "[✓]" : "[ ]";
+	const photoMark = options.allowClinicalPhotoBiometrics ? "[✓]" : "[ ]";
 
 	return `Согласие на обработку персональных данных (отдельный документ)
 Оформляется отдельно от договора на оказание платных медицинских услуг (152-ФЗ в ред. 420-ФЗ)
@@ -767,9 +771,10 @@ export function generateStandalonePdnConsentTemplate(
 Адрес: ${address} · Телефон: ${phone}
 
 1. Я свободно, своей волей и в своём интересе даю отдельное согласие Оператору на обработку моих общих персональных данных и специальных категорий сведений о состоянии здоровья исключительно в целях диагностики, стоматологического лечения и ведения медицинской карты.
-2. Отдельное согласие на сервисные уведомления (напоминания о приёме и готовности работ в SMS/мессенджерах без раскрытия врачебной тайны):
+2. Отдельные дополнительные согласия субъекта:
 ${messengerMark} Согласен(-на) на получение сервисных напоминаний в мессенджерах.
-3. Отказ от дополнительных уведомлений не ограничивает оказание медицинской помощи. Согласие может быть отозвано письменным заявлением; срок хранения медкарты — 25 лет (ч. 2 ст. 10 152-ФЗ, 323-ФЗ).
+${photoMark} Согласен(-на) на клиническую фотосъёмку и хранение снимков для медицинской карты.
+3. Отказ от дополнительных опций не ограничивает оказание медицинской помощи. Согласие может быть отозвано письменным заявлением; срок хранения медкарты — 25 лет (ч. 2 ст. 10 152-ФЗ, 323-ФЗ).
 
 Дата: ${ctx.documentDate}
 Субъект персональных данных: _________________ / ${patientName} /`;

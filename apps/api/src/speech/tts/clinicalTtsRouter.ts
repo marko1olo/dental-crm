@@ -125,6 +125,7 @@ export type LocalOfflineTtsSynthesizer = (input: {
 
 export interface ClinicalTtsRequestInput {
 	readonly text: string;
+	readonly organizationId?: string | undefined;
 	readonly voice?: ClinicalTtsVoiceId | string | undefined;
 	readonly lang?: string | undefined;
 	readonly clinicLocale?: string | undefined;
@@ -344,6 +345,7 @@ export async function synthesizeClinicalSpeech(
 	// Stage 0 (Cloud Primary): Google Gemini TTS with isolated cooldown pool
 	const geminiRes = await synthesizeWithGeminiTts({
 		spokenText,
+		...(input.organizationId !== undefined ? { organizationId: input.organizationId } : {}),
 		voice,
 		signal: input.signal,
 		keys: deps.keys,

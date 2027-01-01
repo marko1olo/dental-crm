@@ -1,7 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
-import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { existsSync, unlinkSync } from "node:fs";
+import { mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { z } from "zod";
 import type {
 	KeyHealth,
 	KeyPoolProviderId,
@@ -36,12 +37,21 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 const logger = createApiLogger("speechKeyRotationEngine");
 
 const KEY_HEALTH_MAX_ENTRIES = 500;
+const MAX_KEY_HEALTH_FILE_BYTES = 1024 * 1024;
 const ROUND_ROBIN_PROVIDER_MAX_ENTRIES = 200;
 const keyHealthByFingerprint = new BoundedTtlMap<string, KeyHealth>({
 	maxEntries: KEY_HEALTH_MAX_ENTRIES,
 	touchOnGet: true,
 });
+const persistedKeyHealthFileSchema = z
+	.object({
+		version: z.literal(1),
+		savedAt: z.string().optional(),
+		health: z.record(z.string(), z.unknown()),
+	})
+	.passthrough();
 let keyHealthLoadedFromDisk = false;
+let keyHealthLoadPromise: Promise<void> | null = null;
 let keyHealthPersistChain: Promise<void> = Promise.resolve();
 let keyHealthPersistDirty = false;
 let keyHealthPersistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -51,6 +61,7 @@ export function clearSpeechKeyHealthMemoryForTests(): void {
 	keyHealthByFingerprint.clear();
 	roundRobinIndexByProvider.clear();
 	keyHealthLoadedFromDisk = true;
+	keyHealthLoadPromise = null;
 	keyHealthPersistDirty = false;
 	if (keyHealthPersistTimer) {
 		clearTimeout(keyHealthPersistTimer);
@@ -183,27 +194,63 @@ function pruneKeyHealth(now = Date.now()): void {
 	}
 }
 
-function loadKeyHealthFromDisk(): void {
-	if (keyHealthLoadedFromDisk) return;
-	keyHealthLoadedFromDisk = true;
+export function ensureKeyHealthLoaded(): Promise<void> {
+	if (keyHealthLoadedFromDisk) return Promise.resolve();
+	if (keyHealthLoadPromise) return keyHealthLoadPromise;
 	const filePath = keyHealthFilePath();
-	if (!filePath || !existsSync(filePath)) return;
-	try {
-		const parsed: unknown = JSON.parse(readFileSync(filePath, "utf8"));
-		const health =
-			isPlainRecord(parsed) && isPlainRecord(parsed.health) ? parsed.health : {};
-		for (const [key, value] of Object.entries(health)) {
-			if (!isPersistedHealthKey(key)) continue;
-			const normalized = normalizePersistedHealth(value);
-			if (normalized) keyHealthByFingerprint.set(key, normalized);
+	if (!filePath) {
+		keyHealthLoadedFromDisk = true;
+		return Promise.resolve();
+	}
+	const loadTask = (async () => {
+		try {
+			const fileStat = await stat(filePath);
+			if (fileStat.size > MAX_KEY_HEALTH_FILE_BYTES) {
+				logger.warn(
+					{ filePath, sizeBytes: fileStat.size, maxBytes: MAX_KEY_HEALTH_FILE_BYTES },
+					"Persisted speech key health cache exceeds 1 MB limit; skipping disk load without clearing in-memory cooldowns",
+				);
+				return;
+			}
+			const raw = await readFile(filePath, "utf8");
+			const parsedJson: unknown = JSON.parse(raw);
+			const validated = persistedKeyHealthFileSchema.safeParse(parsedJson);
+			if (!validated.success) {
+				logger.warn(
+					{ filePath, issues: validated.error.issues.slice(0, 5) },
+					"Persisted speech key health cache failed schema validation; preserving in-memory cooldowns",
+				);
+				return;
+			}
+			for (const [key, value] of Object.entries(validated.data.health)) {
+				if (!isPersistedHealthKey(key)) continue;
+				const normalized = normalizePersistedHealth(value);
+				if (!normalized) continue;
+				if (!keyHealthByFingerprint.has(key)) {
+					keyHealthByFingerprint.set(key, normalized);
+				}
+			}
+			pruneKeyHealth();
+		} catch (err) {
+			const errCode = isPlainRecord(err) && typeof err.code === "string" ? err.code : null;
+			if (errCode !== "ENOENT") {
+				logger.warn(
+					{ err: safeLogError(err), filePath },
+					"Failed to load persisted speech key health cache; preserving in-memory cooldowns",
+				);
+			}
+		} finally {
+			keyHealthLoadedFromDisk = true;
+			keyHealthLoadPromise = null;
 		}
-		pruneKeyHealth();
-	} catch (err) {
-		logger.warn(
-			{ err: safeLogError(err), filePath },
-			"Failed to load persisted speech key health cache; resetting in-memory cache",
-		);
-		keyHealthByFingerprint.clear();
+	})();
+	keyHealthLoadPromise = loadTask;
+	return loadTask;
+}
+
+function triggerKeyHealthLoad(): void {
+	if (!keyHealthLoadedFromDisk && !keyHealthLoadPromise) {
+		void ensureKeyHealthLoaded();
 	}
 }
 
@@ -230,14 +277,18 @@ async function flushKeyHealthToDiskAsync(): Promise<void> {
 		await rename(tmpPath, filePath);
 	} catch (err) {
 		try {
-			if (existsSync(tmpPath)) {
-				await unlink(tmpPath);
-			}
+			await unlink(tmpPath);
 		} catch (cleanupErr) {
-			logger.debug(
-				{ err: safeLogError(cleanupErr), tmpPath },
-				"Failed to remove temporary speech key health file",
-			);
+			const cleanupCode =
+				isPlainRecord(cleanupErr) && typeof cleanupErr.code === "string"
+					? cleanupErr.code
+					: null;
+			if (cleanupCode !== "ENOENT") {
+				logger.debug(
+					{ err: safeLogError(cleanupErr), tmpPath },
+					"Failed to remove temporary speech key health file",
+				);
+			}
 		}
 		// Key cooldown persistence is a safety cache; request handling must keep working if disk is read-only.
 		logger.debug(
@@ -248,7 +299,7 @@ async function flushKeyHealthToDiskAsync(): Promise<void> {
 }
 
 function saveKeyHealthToDisk(): void {
-	loadKeyHealthFromDisk();
+	triggerKeyHealthLoad();
 	const filePath = keyHealthFilePath();
 	if (!filePath) return;
 	keyHealthPersistDirty = true;
@@ -287,7 +338,7 @@ function healthFor(
 	providerId: KeyPoolProviderId,
 	candidate: Pick<SpeechProviderKeyCandidate, "fingerprint">,
 ): KeyHealth {
-	loadKeyHealthFromDisk();
+	triggerKeyHealthLoad();
 	return (
 		keyHealthByFingerprint.get(healthKey(providerId, candidate)) ?? {
 			cooldownUntil: 0,
@@ -563,10 +614,19 @@ export function recordProviderKeyFailure(
 		statusCode === 429 ||
 		/\b429\b|rate[ _-]?limit|quota|resource[_ ]exhausted/i.test(errLower);
 
+	const hasExplicitRevokedPattern =
+		/\bapi_key_invalid\b|\bconsumer_invalid\b|api key has been revoked|key has been revoked|\bkey_revoked\b|\binvalid api key\b/i.test(errLower);
+	const isExplicitKeyAuthStatus =
+		statusCode === 400 || statusCode === 401 || statusCode === 403;
+	const looksLikeProxyError =
+		/\b(proxy|gateway|upstream|tunnel|cloudflare|cloudfront|nginx)\b/i.test(errLower);
+
 	const isAuthFailure =
 		statusCode === 401 ||
 		statusCode === 403 ||
-		/\b(401|403)\b|unauthorized|forbidden|permission|key invalid|policy violation/i.test(errLower);
+		(statusCode === 400 && hasExplicitRevokedPattern) ||
+		(statusCode === null &&
+			/\b(401|403)\b|unauthorized|forbidden|permission|key invalid|policy violation/i.test(errLower));
 
 	const isServerError =
 		requestError?.retryable === true ||
@@ -580,8 +640,9 @@ export function recordProviderKeyFailure(
 	if (isRateLimit) {
 		baseCooldownMs = rateLimitCooldownMs();
 	} else if (isAuthFailure) {
+		// Permanent 365-day ban ONLY for explicit per-key 400/401/403 responses without proxy hints.
 		const isPermanentRevoked =
-			/\bapi_key_invalid\b|\bconsumer_invalid\b|api key has been revoked|key has been revoked|\bkey_revoked\b|\binvalid api key\b/i.test(errLower);
+			isExplicitKeyAuthStatus && hasExplicitRevokedPattern && !looksLikeProxyError;
 		baseCooldownMs = isPermanentRevoked
 			? 365 * 24 * 60 * 60 * 1000
 			: authCooldownMs();

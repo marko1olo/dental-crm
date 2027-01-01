@@ -743,6 +743,7 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 				const ttsResult = await synthesizeClinicalSpeech(
 					{
 						text: body.text,
+						...(organizationId ? { organizationId } : {}),
 						...(body.voice !== undefined ? { voice: body.voice } : {}),
 						...(body.lang !== undefined ? { lang: body.lang } : {}),
 						...(body.speed !== undefined ? { speed: body.speed } : {}),

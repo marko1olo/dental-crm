@@ -45,7 +45,12 @@ import {
 	createPatientConsentMutationApi,
 	postDocumentMutation,
 } from "../services/documentsApiClient";
-import { createClinicDocumentResult, DOCUMENTS_ENDPOINT } from "../../../services/documentsApi";
+import {
+	createClinicDocumentResult,
+	DOCUMENTS_ENDPOINT,
+	downloadIssuedDocumentTaxXmlApi,
+	triggerBrowserBlobDownload,
+} from "../../../services/documentsApi";
 
 function toPlainRecord(value: unknown): Record<string, unknown> | null {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -59,6 +64,7 @@ export interface ClinicRequisitesDto {
 	readonly ogrn?: string | undefined;
 	readonly taxOfficeCode?: string | undefined;
 	readonly license: string;
+	readonly licenseDate?: string | undefined;
 	readonly address: string;
 	readonly phone: string;
 }
@@ -159,6 +165,9 @@ export interface UseDocumentStudioSignAndIssueOptions {
 	readonly isSignPadOpen: boolean;
 	readonly effectivePatientId?: string | undefined;
 	readonly effectiveDoctorName: string;
+	readonly effectiveStaffRole?: string | undefined;
+	readonly savedDocumentId?: string | undefined;
+	readonly onIssuedDocumentId?: ((documentId: string) => void) | undefined;
 	readonly patient: PatientRequisites;
 	readonly clinicRequisites: ClinicRequisitesDto;
 	readonly currentDate: string;
@@ -175,12 +184,14 @@ export interface UseDocumentStudioSignAndIssueOptions {
 		readonly inn?: string | undefined;
 		readonly birthDate?: string | undefined;
 		readonly passport?: string | undefined;
+		readonly docTypeCode?: string | undefined;
 		readonly relationship?: TaxDeductionRelationship | undefined;
 	} | undefined;
 	readonly directPayerFullName?: string | undefined;
 	readonly directPayerInn?: string | undefined;
 	readonly directPayerBirthDate?: string | undefined;
 	readonly directPayerPassport?: string | undefined;
+	readonly directPayerDocTypeCode?: string | undefined;
 	readonly directPayerRelationship?: TaxDeductionRelationship | undefined;
 	readonly onSigned?: ((payload: { packageKey: DocumentPackageKey; signedAt: string; isDigital: boolean }) => void) | undefined;
 	readonly onDocumentSigned?: ((payload: unknown) => void) | undefined;
@@ -189,12 +200,17 @@ export interface UseDocumentStudioSignAndIssueOptions {
 	readonly recordConsentLocally: (key: string, grantedAtIso: string) => void;
 	readonly setHasSigned: (val: boolean) => void;
 	readonly showToast: (msg: string, type?: "success" | "error" | "info") => void;
-	readonly onTaxXmlStatus?: ((notice: { readonly status: "ready" | "unavailable"; readonly warning: string | null } | null) => void) | undefined;
+	readonly onTaxXmlStatus?: ((notice: {
+		readonly status: "ready" | "unavailable";
+		readonly warning: string | null;
+		readonly requiresUtf8Option?: boolean | undefined;
+	} | null) => void) | undefined;
 	readonly patientLocale?: SupportedUiLocale | undefined;
 	readonly patientDirection?: "ltr" | "rtl" | undefined;
 	readonly translatePatient?: ((key: I18nKey, params?: IcuParams) => string) | undefined;
 	readonly formattedTotalAmount?: string | undefined;
 	readonly allowPdnMessengerNotifications?: boolean | undefined;
+	readonly allowClinicalPhotoBiometrics?: boolean | undefined;
 }
 
 export interface IssueAndSignResult {
@@ -202,6 +218,7 @@ export interface IssueAndSignResult {
 	readonly nowIso: string;
 	readonly isDigital: boolean;
 	readonly queuedOffline: boolean;
+	readonly issuedDocumentId?: string | undefined;
 	readonly taxXmlStatus?: "ready" | "unavailable" | undefined;
 	readonly taxXmlWarning?: string | undefined;
 }
@@ -289,6 +306,7 @@ export async function executeDocumentIssueAndSign(
 	const nowIso = now.toISOString();
 	const isDigital = options.isSignPadOpen;
 	const signatureType = isDigital ? "digital_canvas" : "paper_scanned";
+	let issuedDocumentId: string | undefined;
 	let issuedTaxXmlStatus: "ready" | "unavailable" | undefined;
 	let issuedTaxXmlWarning: string | undefined;
 
@@ -301,7 +319,7 @@ export async function executeDocumentIssueAndSign(
 			options.activePackage === "pdn_consent"
 				? {
 						allowMessengerNotifications: Boolean(options.allowPdnMessengerNotifications),
-						allowClinicalPhotoBiometrics: true,
+						allowClinicalPhotoBiometrics: Boolean(options.allowClinicalPhotoBiometrics),
 						issueDateRu: options.currentDate,
 					}
 				: {
@@ -520,6 +538,7 @@ export async function executeDocumentIssueAndSign(
 
 		if (docId) {
 			createdDocId = docId;
+			issuedDocumentId = docId;
 			const issueMutationId = generateUuidV7();
 			const issueBody = {
 				signatureAttestation: {
@@ -528,7 +547,7 @@ export async function executeDocumentIssueAndSign(
 					recipientFullName: effectivePayerName,
 					recipientRole: "пациент/законный представитель",
 					staffFullName: effectiveDoctor,
-					staffRole: "врач",
+					staffRole: options.effectiveStaffRole?.trim() || "сотрудник",
 					identityChecked: true,
 					documentOpenedAndChecked: true,
 					recipientSigned: true,
@@ -708,6 +727,7 @@ export async function executeDocumentIssueAndSign(
 		nowIso,
 		isDigital,
 		queuedOffline: false,
+		...(issuedDocumentId !== undefined ? { issuedDocumentId } : {}),
 		...(issuedTaxXmlStatus !== undefined ? { taxXmlStatus: issuedTaxXmlStatus } : {}),
 		...(issuedTaxXmlWarning !== undefined ? { taxXmlWarning: issuedTaxXmlWarning } : {}),
 	};
@@ -718,6 +738,9 @@ export function applyDocumentIssueSuccess(
 	result: IssueAndSignResult,
 ): boolean {
 	if (result.queuedOffline) return false;
+	if (result.issuedDocumentId) {
+		options.onIssuedDocumentId?.(result.issuedDocumentId);
+	}
 	if (options.activePackage === "tax_certificate" && result.taxXmlStatus && result.taxXmlStatus !== "ready") {
 		options.onTaxXmlStatus?.({
 			status: result.taxXmlStatus,
@@ -924,10 +947,16 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 			const payerPassport = options.taxpayer?.passport || options.directPayerPassport || options.patient.passport;
 			const clinicInn = certParams.clinic.inn.replace(/\D/g, "");
 			const clinicOgrn = (certParams.clinic.ogrn || "").replace(/\D/g, "");
+			const resolvedClinicTz =
+				certParams.clinicTimezone || getEffectiveClinicTimezoneFromStore();
+			const issueDateYmd = getClinicTodayYmd(
+				resolvedClinicTz,
+				new Date(certParams.issueDateIso),
+			);
 			const normalizedCertPayments = normalizePaymentsForTaxCertificate(
 				certParams.payments,
 				certParams.taxYear,
-				certParams.clinicTimezone,
+				resolvedClinicTz,
 			);
 			const receipts = normalizedCertPayments
 				.filter((item) => {
@@ -941,7 +970,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 						id: item.id || `receipt-${idx + 1}`,
 						receiptNumber: item.receiptNumber || `ЧК-${idx + 1}`,
 						fiscalDocumentNumber: item.fiscalDocumentNumber || null,
-						receiptDate: item.dateIso || certParams.issueDateIso.slice(0, 10),
+						receiptDate: item.dateIso || issueDateYmd,
 						serviceName: item.serviceName || "Стоматологическая услуга",
 						deductionCode,
 						amountRub: kopecksToRubles(kop),
@@ -959,6 +988,11 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				return;
 			}
 
+			const explicitDocTypeCode = (
+				options.taxpayer?.docTypeCode ||
+				options.directPayerDocTypeCode ||
+				""
+			).trim();
 			const payload = {
 				documentNumber: certParams.certificateNumber,
 				documentDate: certParams.issueDateIso,
@@ -973,7 +1007,10 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 					ogrn: clinicOgrn,
 					name: certParams.clinic.legalName,
 					license: certParams.clinic.licenseNumber
-						? { number: certParams.clinic.licenseNumber, date: certParams.issueDateIso.slice(0, 10) }
+						? {
+								number: certParams.clinic.licenseNumber,
+								date: options.clinicRequisites.licenseDate?.trim() || issueDateYmd,
+							}
 						: null,
 					directorName: certParams.clinic.chiefDoctorName || null,
 					phone: options.clinicRequisites.phone || null,
@@ -987,7 +1024,12 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 					inn: certParams.payer.inn || null,
 					birthDate,
 					...(payerPassport?.trim()
-						? { identityDocument: { docTypeCode: "21", seriesAndNumber: payerPassport.trim() } }
+						? {
+								identityDocument: {
+									...(explicitDocTypeCode ? { docTypeCode: explicitDocTypeCode } : {}),
+									seriesAndNumber: payerPassport.trim(),
+								},
+							}
 						: {}),
 				},
 				patient: {
@@ -1032,22 +1074,12 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				}
 
 				const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement("a");
-				try {
-					a.href = url;
-					a.download = fileName;
-					document.body.appendChild(a);
-					a.click();
-				} finally {
-					a.remove();
-					URL.revokeObjectURL(url);
-				}
+				triggerBrowserBlobDownload(blob, fileName);
 
 				options.showToast(
 					filePrefix === "NO_MEDOPL"
-						? "Электронный реестр XML для ФНС успешно выгружен"
-						: "XML-файл справки для ФНС успешно выгружен",
+						? "Электронный реестр XML для ФНС выгружен"
+						: "XML-файл справки для ФНС выгружен",
 					"success",
 				);
 			} catch (err) {
@@ -1058,9 +1090,56 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 		[buildCertParams, options],
 	);
 
+	const downloadFrozenTaxXml = useCallback(
+		async (documentId: string, encoding: "windows-1251" | "utf-8" = "windows-1251") => {
+			try {
+				const result = await downloadIssuedDocumentTaxXmlApi(documentId, {
+					encoding,
+				});
+				if (!result.ok) {
+					options.onTaxXmlStatus?.({
+						status: "unavailable",
+						warning: result.message,
+						...(result.isWindows1251Conflict ? { requiresUtf8Option: true } : {}),
+					});
+					options.showToast(
+						result.isWindows1251Conflict
+							? "В данных справки есть символы вне кодировки Windows-1251 — выберите «Скачать в UTF-8»."
+							: result.message,
+						result.isWindows1251Conflict ? "info" : "error",
+					);
+					return;
+				}
+				triggerBrowserBlobDownload(result.blob, result.fileName);
+				options.onTaxXmlStatus?.(null);
+				options.showToast(
+					encoding === "utf-8"
+						? "XML-файл справки выгружен в кодировке UTF-8"
+						: "XML-файл справки выгружен",
+					"success",
+				);
+			} catch (err: unknown) {
+				clientLogger.error("[useDocumentStudioSignAndIssue] Сбой выгрузки архивного XML справки:", err);
+				options.showToast("Ошибка обращения к серверу при выгрузке XML справки", "error");
+			}
+		},
+		[options],
+	);
+
 	const downloadXmlMutation = useCallback(() => {
+		const savedId = options.savedDocumentId?.trim();
+		if (savedId) {
+			void downloadFrozenTaxXml(savedId, "windows-1251");
+			return;
+		}
 		void requestServerTaxXml("UT_SVOPLMEDUSL");
-	}, [requestServerTaxXml]);
+	}, [options.savedDocumentId, downloadFrozenTaxXml, requestServerTaxXml]);
+
+	const downloadXmlUtf8Mutation = useCallback(() => {
+		const savedId = options.savedDocumentId?.trim();
+		if (!savedId) return;
+		void downloadFrozenTaxXml(savedId, "utf-8");
+	}, [options.savedDocumentId, downloadFrozenTaxXml]);
 
 	const downloadNoMedoplMutation = useCallback(() => {
 		void requestServerTaxXml("NO_MEDOPL");
@@ -1096,6 +1175,7 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 		handleSendMessenger: sendMessengerMutation,
 		handlePrintBlank: printBlankMutation,
 		handleDownloadXml: downloadXmlMutation,
+		handleDownloadXmlUtf8: downloadXmlUtf8Mutation,
 		handleDownloadNoMedopl: downloadNoMedoplMutation,
 		handlePaperConfirm: paperConfirmMutation,
 		isSubmitting: issueAndSignMutation.isPending,

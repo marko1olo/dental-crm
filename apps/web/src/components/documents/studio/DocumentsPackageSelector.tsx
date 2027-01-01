@@ -33,6 +33,8 @@ export interface DocumentsPackageSelectorProps {
 	readonly taxCode02Kopecks?: number | undefined;
 	readonly allowPdnMessengerNotifications?: boolean | undefined;
 	readonly onTogglePdnMessengerNotifications?: ((allowed: boolean) => void) | undefined;
+	readonly allowClinicalPhotoBiometrics?: boolean | undefined;
+	readonly onToggleClinicalPhotoBiometrics?: ((allowed: boolean) => void) | undefined;
 	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly locale?: string | undefined;
 }
@@ -58,6 +60,8 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 	taxCode02Kopecks = 0,
 	allowPdnMessengerNotifications = false,
 	onTogglePdnMessengerNotifications,
+	allowClinicalPhotoBiometrics = false,
+	onToggleClinicalPhotoBiometrics,
 	currencyCode,
 	locale,
 }) => {
@@ -147,10 +151,10 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 								</div>
 							)}
 
-							{/* Отдельный чекбокс уведомлений в мессенджерах (отдельное согласие ПДн) */}
+							{/* Отдельные чекбоксы согласий ПДн (уведомления и клиническая фотосъёмка) */}
 							{pkg.id === "pdn_consent" && isActive && (
 								<div
-									className="mt-2 pt-2 border-t border-[var(--line)] w-full"
+									className="mt-2 pt-2 border-t border-[var(--line)] w-full space-y-2"
 									onClick={(e) => e.stopPropagation()}
 								>
 									<DenteCheckbox
@@ -160,6 +164,14 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 										}
 										label="Разрешить напоминания в мессенджерах"
 										data-testid="checkbox-pdn-messenger-optin"
+									/>
+									<DenteCheckbox
+										checked={allowClinicalPhotoBiometrics}
+										onCheckedChange={(checked) =>
+											onToggleClinicalPhotoBiometrics?.(checked)
+										}
+										label="Разрешить клиническую фотосъёмку для карты лечения"
+										data-testid="checkbox-pdn-photo-biometrics-optin"
 									/>
 								</div>
 							)}

@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import {
 	communicationOutbox,
 	crmLeads,
+	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
 	organizations,
 	patients,
@@ -24,6 +25,7 @@ import {
 } from "../security/identity.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
 import { TelegramTreatmentPlanCloserService } from "../services/telegram/TelegramTreatmentPlanCloserService.js";
+import { TelegramTokenVault } from "../services/telegram/TelegramTokenVault.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { encryptTelegramChatId } from "../utils/telegramChatRef.js";
 import {
@@ -120,6 +122,20 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 
 		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({ id: TEST_ORG_ID, name: "Клиника DENTE Дожим Планов" }).onConflictDoNothing();
+			await tx
+				.delete(denteTelegramBotConfigs)
+				.where(eq(denteTelegramBotConfigs.organizationId, TEST_ORG_ID));
+			await tx
+				.insert(denteTelegramBotConfigs)
+				.values({
+					organizationId: TEST_ORG_ID,
+					botConfigId: "default",
+					mode: "clinic_owned_bot",
+					botUsername: "dente_closer_bot",
+					ownBotUsername: "dente_closer_bot",
+					tokenSecretRef: TelegramTokenVault.encryptToken(BOT_TOKEN, TEST_ORG_ID),
+					isActive: true,
+				});
 			await tx
 				.insert(users)
 				.values({
@@ -706,6 +722,12 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			const prevDenteTg = process.env.DENTE_TELEGRAM_BOT_TOKEN;
 			Reflect.deleteProperty(process.env, "TELEGRAM_BOT_TOKEN");
 			Reflect.deleteProperty(process.env, "DENTE_TELEGRAM_BOT_TOKEN");
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				await tx
+					.update(denteTelegramBotConfigs)
+					.set({ isActive: false, tokenSecretRef: null })
+					.where(eq(denteTelegramBotConfigs.organizationId, TEST_ORG_ID));
+			});
 			try {
 				const res = await app.inject({
 					method: "POST",
@@ -722,6 +744,15 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				assert.strictEqual(res.statusCode, 503);
 				assert.strictEqual(JSON.parse(res.body).error, "TelegramBotTokenMissing");
 			} finally {
+				await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+					await tx
+						.update(denteTelegramBotConfigs)
+						.set({
+							isActive: true,
+							tokenSecretRef: TelegramTokenVault.encryptToken(BOT_TOKEN, TEST_ORG_ID),
+						})
+						.where(eq(denteTelegramBotConfigs.organizationId, TEST_ORG_ID));
+				});
 				if (prevTg !== undefined) process.env.TELEGRAM_BOT_TOKEN = prevTg;
 				if (prevDenteTg !== undefined) process.env.DENTE_TELEGRAM_BOT_TOKEN = prevDenteTg;
 			}
