@@ -12,7 +12,12 @@ import type {
 	MprSliceExtractionResult,
 	Point3D,
 } from "./cbctMprMath";
-import { sampleVoxelHU, clampCoordinateToVolume, worldMmToVoxel } from "./cbctCoordinateMath";
+import {
+	sampleVoxelHU,
+	clampCoordinateToVolume,
+	getOrthogonalSliceGeometry,
+	worldMmToVoxel,
+} from "./cbctCoordinateMath";
 import { get16BitLut, huToLutIndex } from "./cbctLutMath";
 
 
@@ -50,22 +55,20 @@ export function extractMprSlice(
 	const dim = volume.dimensions;
 	const sp = volume.spacingMm;
 
-	let widthPx = 0;
-	let heightPx = 0;
-	let pixelSpacingX = 0;
-	let pixelSpacingY = 0;
 	let maxSliceIndex = 0;
 	let physicalPosMm = 0;
 	let slabVoxelCount = 1;
 
-	// Determine plane geometry
+	// Determine plane geometry using SSOT anisotropic scaling
+	const geom = getOrthogonalSliceGeometry(volume, plane);
+	const spZ = sp.z > 0 ? sp.z : 0.2;
+	const widthPx = geom.widthPx;
+	const heightPx = geom.heightPx;
+	const pixelSpacingX = geom.pixelSpacingX;
+	const pixelSpacingY = geom.pixelSpacingY;
+	const isIsotropicZ = geom.isIsotropicZ;
 	switch (plane) {
 		case "axial": {
-			// Horizontal slice: X (width) vs Y (height) at constant Z
-			widthPx = dim.width;
-			heightPx = dim.height;
-			pixelSpacingX = sp.x;
-			pixelSpacingY = sp.y;
 			maxSliceIndex = dim.depth - 1;
 			const clampedZ = Math.max(0, Math.min(maxSliceIndex, sliceIndex));
 			physicalPosMm = volume.originMm.z + clampedZ * sp.z;
@@ -73,11 +76,6 @@ export function extractMprSlice(
 			break;
 		}
 		case "coronal": {
-			// Frontal slice: X (width) vs Z (height) at constant Y
-			widthPx = dim.width;
-			heightPx = dim.depth;
-			pixelSpacingX = sp.x;
-			pixelSpacingY = sp.z;
 			maxSliceIndex = dim.height - 1;
 			const clampedY = Math.max(0, Math.min(maxSliceIndex, sliceIndex));
 			physicalPosMm = volume.originMm.y + clampedY * sp.y;
@@ -85,11 +83,6 @@ export function extractMprSlice(
 			break;
 		}
 		case "sagittal": {
-			// Profile slice: Y (width) vs Z (height) at constant X
-			widthPx = dim.height;
-			heightPx = dim.depth;
-			pixelSpacingX = sp.y;
-			pixelSpacingY = sp.z;
 			maxSliceIndex = dim.width - 1;
 			const clampedX = Math.max(0, Math.min(maxSliceIndex, sliceIndex));
 			physicalPosMm = volume.originMm.x + clampedX * sp.x;
@@ -124,12 +117,16 @@ export function extractMprSlice(
 				} else if (plane === "coronal") {
 					vx = col;
 					vy = clampedSlice;
-					vz = heightPx - 1 - row; // Flip Z for anatomical display (top = superior)
+					vz = isIsotropicZ
+						? heightPx - 1 - row
+						: Math.max(0, Math.min(dim.depth - 1, Math.round(((heightPx - 1 - row) * pixelSpacingY) / spZ))); // Flip Z for anatomical display (top = superior)
 				} else {
 					// sagittal
 					vx = clampedSlice;
 					vy = col;
-					vz = heightPx - 1 - row;
+					vz = isIsotropicZ
+						? heightPx - 1 - row
+						: Math.max(0, Math.min(dim.depth - 1, Math.round(((heightPx - 1 - row) * pixelSpacingY) / spZ)));
 				}
 
 				const hu = sampleVoxelHU(vx, vy, vz, volume);
@@ -164,12 +161,16 @@ export function extractMprSlice(
 					} else if (plane === "coronal") {
 						vx = col;
 						vy = s;
-						vz = heightPx - 1 - row;
+						vz = isIsotropicZ
+							? heightPx - 1 - row
+							: Math.max(0, Math.min(dim.depth - 1, Math.round(((heightPx - 1 - row) * pixelSpacingY) / spZ)));
 					} else {
 						// sagittal
 						vx = s;
 						vy = col;
-						vz = heightPx - 1 - row;
+						vz = isIsotropicZ
+							? heightPx - 1 - row
+							: Math.max(0, Math.min(dim.depth - 1, Math.round(((heightPx - 1 - row) * pixelSpacingY) / spZ)));
 					}
 
 					const hu = sampleVoxelHU(vx, vy, vz, volume);
@@ -259,17 +260,17 @@ export function mapCanvasPointerToWorldMm(
 
 	switch (plane) {
 		case "axial":
-			// Horizontal: NormX = Left -> Right (-halfX -> +halfX), NormY = Anterior -> Posterior (-halfY -> +halfY)
+			// DICOM LPS: NormX = R -> L (-halfX -> +halfX), NormY = A -> P (-halfY -> +halfY)
 			newX = (canvasNormX - 0.5) * 2 * halfX;
 			newY = (canvasNormY - 0.5) * 2 * halfY;
 			break;
 		case "coronal":
-			// Frontal: NormX = Left -> Right, NormY = Superior -> Inferior (+halfZ -> -halfZ)
+			// DICOM LPS: NormX = R -> L (-halfX -> +halfX), NormY = S -> I (+halfZ -> -halfZ)
 			newX = (canvasNormX - 0.5) * 2 * halfX;
 			newZ = (0.5 - canvasNormY) * 2 * halfZ;
 			break;
 		case "sagittal":
-			// Profile: NormX = Posterior -> Anterior, NormY = Superior -> Inferior
+			// DICOM LPS: NormX = A -> P (-halfY -> +halfY), NormY = S -> I (+halfZ -> -halfZ)
 			newY = (canvasNormX - 0.5) * 2 * halfY;
 			newZ = (0.5 - canvasNormY) * 2 * halfZ;
 			break;

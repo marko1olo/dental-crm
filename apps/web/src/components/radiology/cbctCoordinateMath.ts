@@ -61,6 +61,68 @@ export function worldMmToSlicePx(
 	};
 }
 
+export interface OrthogonalSliceGeometry {
+	readonly widthPx: number;
+	readonly heightPx: number;
+	readonly pixelSpacingX: number;
+	readonly pixelSpacingY: number;
+	readonly isIsotropicZ: boolean;
+}
+
+/**
+ * Single SSOT for orthogonal MPR slice dimensions and effective in-plane pixel spacing.
+ * Preserves exact raw voxel depth on isotropic volumes (`|spZ - inPlane| < 1e-4`), and
+ * stretches coronal/sagittal height on anisotropic volumes so physical proportions match
+ * WebGL textures, oblique reslicing, rulers, slab corridors, and vector overlays 1:1.
+ */
+export function getOrthogonalSliceGeometry(
+	volume: CbctVoxelVolume,
+	plane: MprPlane,
+): OrthogonalSliceGeometry {
+	const sp = volume.spacingMm;
+	const spX = (sp?.x && sp.x > 0) ? sp.x : 0.2;
+	const spY = (sp?.y && sp.y > 0) ? sp.y : 0.2;
+	const spZ = (sp?.z && sp.z > 0) ? sp.z : 0.2;
+	const dim = volume.dimensions;
+
+	switch (plane) {
+		case "axial":
+			return {
+				widthPx: dim.width,
+				heightPx: dim.height,
+				pixelSpacingX: spX,
+				pixelSpacingY: spY,
+				isIsotropicZ: true,
+			};
+		case "coronal": {
+			const isIsotropicZ = Math.abs(spZ - spX) < 1e-4;
+			const heightPx = isIsotropicZ
+				? dim.depth
+				: Math.max(1, Math.round((dim.depth * spZ) / spX));
+			return {
+				widthPx: dim.width,
+				heightPx,
+				pixelSpacingX: spX,
+				pixelSpacingY: isIsotropicZ ? spZ : (dim.depth * spZ) / heightPx,
+				isIsotropicZ,
+			};
+		}
+		case "sagittal": {
+			const isIsotropicZ = Math.abs(spZ - spY) < 1e-4;
+			const heightPx = isIsotropicZ
+				? dim.depth
+				: Math.max(1, Math.round((dim.depth * spZ) / spY));
+			return {
+				widthPx: dim.height,
+				heightPx,
+				pixelSpacingX: spY,
+				pixelSpacingY: isIsotropicZ ? spZ : (dim.depth * spZ) / heightPx,
+				isIsotropicZ,
+			};
+		}
+	}
+}
+
 /**
  * Continuous sub-pixel accurate conversion from 3D physical world point (mm) to slice pixel coordinates.
  * Eliminates discontinuous 1-pixel shudder / jitter during continuous mouse dragging.
@@ -71,33 +133,29 @@ export function worldMmToSlicePxContinuous(
 	volume: CbctVoxelVolume,
 ): { x: number; y: number } {
 	const sp = volume.spacingMm;
-	const spX = (sp?.x && sp.x > 0) ? sp.x : 0.2;
-	const spY = (sp?.y && sp.y > 0) ? sp.y : 0.2;
 	const spZ = (sp?.z && sp.z > 0) ? sp.z : 0.2;
 	const vox = worldMmToVoxelContinuous(pointMm, volume);
 	const depthMax = volume.dimensions.depth - 1;
-	const isIsotropicZCoronal = Math.abs(spZ - spX) < 1e-4;
-	const isIsotropicZSagittal = Math.abs(spZ - spY) < 1e-4;
 
 	switch (plane) {
 		case "axial":
 			return { x: vox.x, y: vox.y };
 		case "coronal": {
-			if (isIsotropicZCoronal) {
+			const geom = getOrthogonalSliceGeometry(volume, "coronal");
+			if (geom.isIsotropicZ) {
 				return { x: vox.x, y: depthMax - vox.z };
 			}
-			const heightPx = Math.max(1, Math.round((volume.dimensions.depth * spZ) / spX));
-			const maxSliceY = heightPx - 1;
-			const y = maxSliceY - (vox.z * spZ) / spX;
+			const maxSliceY = geom.heightPx - 1;
+			const y = maxSliceY - (vox.z * spZ) / geom.pixelSpacingY;
 			return { x: vox.x, y: Math.max(0, Math.min(maxSliceY, y)) };
 		}
 		case "sagittal": {
-			if (isIsotropicZSagittal) {
+			const geom = getOrthogonalSliceGeometry(volume, "sagittal");
+			if (geom.isIsotropicZ) {
 				return { x: vox.y, y: depthMax - vox.z };
 			}
-			const heightPx = Math.max(1, Math.round((volume.dimensions.depth * spZ) / spY));
-			const maxSliceY = heightPx - 1;
-			const y = maxSliceY - (vox.z * spZ) / spY;
+			const maxSliceY = geom.heightPx - 1;
+			const y = maxSliceY - (vox.z * spZ) / geom.pixelSpacingY;
 			return { x: vox.y, y: Math.max(0, Math.min(maxSliceY, y)) };
 		}
 		default:
@@ -474,34 +532,30 @@ export function slicePxToWorldMm(
 	const curVox = worldMmToVoxel(currentCrosshairMm, volume);
 	const depthMax = volume.dimensions.depth - 1;
 	const sp = volume.spacingMm;
-	const spX = (sp?.x && sp.x > 0) ? sp.x : 0.2;
-	const spY = (sp?.y && sp.y > 0) ? sp.y : 0.2;
 	const spZ = (sp?.z && sp.z > 0) ? sp.z : 0.2;
 
 	switch (plane) {
 		case "axial":
 			return voxelToWorldMm({ x: Math.round(pixel.x), y: Math.round(pixel.y), z: curVox.z }, volume);
 		case "coronal": {
-			const isIsotropicZ = Math.abs(spZ - spX) < 1e-4;
+			const geom = getOrthogonalSliceGeometry(volume, "coronal");
 			let voxZ: number;
-			if (isIsotropicZ) {
+			if (geom.isIsotropicZ) {
 				voxZ = depthMax - Math.round(pixel.y);
 			} else {
-				const heightPx = Math.max(1, Math.round((volume.dimensions.depth * spZ) / spX));
-				const maxSliceY = heightPx - 1;
-				voxZ = Math.round(((maxSliceY - pixel.y) * spX) / spZ);
+				const maxSliceY = geom.heightPx - 1;
+				voxZ = Math.round(((maxSliceY - pixel.y) * geom.pixelSpacingY) / spZ);
 			}
 			return voxelToWorldMm({ x: Math.round(pixel.x), y: curVox.y, z: Math.max(0, Math.min(depthMax, voxZ)) }, volume);
 		}
 		case "sagittal": {
-			const isIsotropicZ = Math.abs(spZ - spY) < 1e-4;
+			const geom = getOrthogonalSliceGeometry(volume, "sagittal");
 			let voxZ: number;
-			if (isIsotropicZ) {
+			if (geom.isIsotropicZ) {
 				voxZ = depthMax - Math.round(pixel.y);
 			} else {
-				const heightPx = Math.max(1, Math.round((volume.dimensions.depth * spZ) / spY));
-				const maxSliceY = heightPx - 1;
-				voxZ = Math.round(((maxSliceY - pixel.y) * spY) / spZ);
+				const maxSliceY = geom.heightPx - 1;
+				voxZ = Math.round(((maxSliceY - pixel.y) * geom.pixelSpacingY) / spZ);
 			}
 			return voxelToWorldMm({ x: curVox.x, y: Math.round(pixel.x), z: Math.max(0, Math.min(depthMax, voxZ)) }, volume);
 		}

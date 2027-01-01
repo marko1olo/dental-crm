@@ -18,7 +18,7 @@ import type {
 	MprPlane,
 	CbctViewportType,
 } from "../cbctMprMath";
-import { DEFAULT_VIEWPORT_TRANSFORM } from "../cbctMprMath";
+import { DEFAULT_VIEWPORT_TRANSFORM, getOrthogonalSliceGeometry } from "../cbctMprMath";
 import type {
 	DentalArchCurve,
 	PanoramicReconstructionResult,
@@ -144,6 +144,7 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 		activeTool,
 		studioMode,
 		implant3DWorld,
+		implants3DWorld,
 		currentImplantPose,
 		currentImplantSpec,
 		nerveAuditResult,
@@ -197,6 +198,7 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 		activeTool,
 		studioMode,
 		implant3DWorld,
+		implants3DWorld,
 		nerveAuditResult,
 		interpolatedNerve3D,
 		nervePoints,
@@ -244,15 +246,12 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 		const canvas = coronalOverlayCanvasRef.current;
 		const ctx = canvas.getContext("2d");
 		if (ctx) {
-			const spX = volume.spacingMm.x || 0.2;
-			const spZ = volume.spacingMm.z || 0.2;
-			const w = volume.dimensions.width;
-			const h = Math.max(1, Math.round((volume.dimensions.depth * spZ) / spX));
-			if (canvas.width !== w || canvas.height !== h) {
-				canvas.width = w;
-				canvas.height = h;
+			const geom = getOrthogonalSliceGeometry(volume, "coronal");
+			if (canvas.width !== geom.widthPx || canvas.height !== geom.heightPx) {
+				canvas.width = geom.widthPx;
+				canvas.height = geom.heightPx;
 			}
-			ctx.clearRect(0, 0, w, h);
+			ctx.clearRect(0, 0, geom.widthPx, geom.heightPx);
 			drawCoronalMprOverlay(ctx, {
 				...baseOverlayParams,
 				isHovered: hoveredViewport === "coronal",
@@ -266,15 +265,12 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 		const canvas = sagittalOverlayCanvasRef.current;
 		const ctx = canvas.getContext("2d");
 		if (ctx) {
-			const spY = volume.spacingMm.y || 0.2;
-			const spZ = volume.spacingMm.z || 0.2;
-			const w = volume.dimensions.height;
-			const h = Math.max(1, Math.round((volume.dimensions.depth * spZ) / spY));
-			if (canvas.width !== w || canvas.height !== h) {
-				canvas.width = w;
-				canvas.height = h;
+			const geom = getOrthogonalSliceGeometry(volume, "sagittal");
+			if (canvas.width !== geom.widthPx || canvas.height !== geom.heightPx) {
+				canvas.width = geom.widthPx;
+				canvas.height = geom.heightPx;
 			}
-			ctx.clearRect(0, 0, w, h);
+			ctx.clearRect(0, 0, geom.widthPx, geom.heightPx);
 			drawSagittalMprOverlay(ctx, {
 				...baseOverlayParams,
 				isHovered: hoveredViewport === "sagittal",
@@ -308,6 +304,7 @@ export function renderAllSliceOverlays(params: RenderAllSliceOverlaysParams): vo
 				studioMode,
 				activeCrossSection,
 				implant3DWorld,
+				implants3DWorld,
 				nerveAuditResult,
 				crossSections,
 				hoveredToothMarkerFdi: null,

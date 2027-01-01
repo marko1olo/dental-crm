@@ -6,11 +6,16 @@ import {
 	drawCbctMeasurementRuler,
 	drawCbctAngleMeasurement,
 	drawCbctProbeMarker,
+	calculateAngleBetween3Points3D,
+	getOrthogonalSliceGeometry,
 	worldMmToSlicePx,
 	slicePxToScreenPx,
-	worldMmToVoxel,
 } from "../cbctMprMath";
-import { checkImplantSliceIntersection } from "../implantSafetyEngine";
+import {
+	auditMandibularNerveSafety3D,
+	checkImplantSliceIntersection,
+	type Implant3DWorldProjection,
+} from "../implantSafetyEngine";
 import { calculateNerveDistanceGating } from "../cbctCaliperNerveMath";
 import type { MprOverlayParams } from "./cbctOverlayTypes";
 import { drawOrthoAreaAndArrowOverlays } from "./measurements/cbctAreaArrowTools";
@@ -49,6 +54,23 @@ export const ORTHOGONAL_MPR_AXIS_SPECS: Readonly<Record<OrthogonalMprPlane, Orth
 	sagittal: SAGITTAL_MPR_AXIS_SPEC,
 };
 
+function isSameImplantProjection(
+	a: Implant3DWorldProjection,
+	b: Implant3DWorldProjection | null,
+): boolean {
+	if (!b) return false;
+	if (a === b) return true;
+	return (
+		a.targetToothFdi === b.targetToothFdi &&
+		a.entry3D.x === b.entry3D.x &&
+		a.entry3D.y === b.entry3D.y &&
+		a.entry3D.z === b.entry3D.z &&
+		a.apex3D.x === b.apex3D.x &&
+		a.apex3D.y === b.apex3D.y &&
+		a.apex3D.z === b.apex3D.z
+	);
+}
+
 export function drawOrthogonalMprOverlay(
 	ctx: CanvasRenderingContext2D,
 	params: MprOverlayParams,
@@ -64,6 +86,7 @@ export function drawOrthogonalMprOverlay(
 		rulers,
 		activeRuler,
 		angles,
+		activeAngle,
 		probeMarkers,
 		activeProbe,
 		selectedMeasurement,
@@ -72,6 +95,7 @@ export function drawOrthogonalMprOverlay(
 		activeTool,
 		studioMode,
 		implant3DWorld,
+		implants3DWorld,
 		nerveAuditResult,
 		interpolatedNerve3D,
 		nervePoints,
@@ -85,43 +109,44 @@ export function drawOrthogonalMprOverlay(
 
 	const { plane } = axisSpec;
 	const sliceCoordMm = axisSpec.getSliceCoordMm(crosshairMm);
-	const metadata = {
-		widthPx: axisSpec.getWidthPx(volume),
-		heightPx: volume.dimensions.depth,
-		pixelSpacingX: axisSpec.getPixelSpacingX(volume),
-		pixelSpacingY: volume.spacingMm.z,
-	};
-	const vox = worldMmToVoxel(crosshairMm, volume);
-	const zPx = metadata.heightPx - 1 - vox.z;
+	const metadata = getOrthogonalSliceGeometry(volume, plane);
+	const crosshairSlicePx = worldMmToSlicePx(crosshairMm, plane, volume);
+	const zPx = crosshairSlicePx.y;
 
 	ctx.save();
 	ctx.translate(transform.panX, transform.panY);
 	ctx.scale(transform.zoom, transform.zoom);
 
-	let implantPEntry: { x: number; y: number } | null = null;
-	let implantStatusColor = "#10b981";
+	const renderedImplantBadges: Array<{
+		pEntry: { x: number; y: number };
+		statusColor: string;
+		targetToothFdi: number;
+	}> = [];
+	const orthoImplants =
+		implants3DWorld && implants3DWorld.length > 0
+			? implants3DWorld
+			: implant3DWorld
+				? [implant3DWorld]
+				: [];
 
-	if (studioMode === "implant" && implant3DWorld) {
-		const gate = checkImplantSliceIntersection(
-			implant3DWorld,
-			plane,
-			sliceCoordMm,
-			2.5,
-		);
-		if (gate.isIntersecting) {
+	if (studioMode === "implant" && orthoImplants.length > 0) {
+		for (const curImplant of orthoImplants) {
+			const gate = checkImplantSliceIntersection(
+				curImplant,
+				plane,
+				sliceCoordMm,
+				2.5,
+			);
+			if (!gate.isIntersecting) continue;
+
 			ctx.save();
 			ctx.globalAlpha = gate.alpha;
-			const vEntry = worldMmToVoxel(implant3DWorld.entry3D, volume);
-			const vApex = worldMmToVoxel(implant3DWorld.apex3D, volume);
-			const depthMax = volume.dimensions.depth - 1;
-
-			const pEntry = { x: axisSpec.getInPlaneVoxelX(vEntry), y: depthMax - vEntry.z };
-			const pApex = { x: axisSpec.getInPlaneVoxelX(vApex), y: depthMax - vApex.z };
-			implantPEntry = pEntry;
+			const pEntry = worldMmToSlicePx(curImplant.entry3D, plane, volume);
+			const pApex = worldMmToSlicePx(curImplant.apex3D, plane, volume);
 
 			const inPlaneSpacing = metadata.pixelSpacingX || 0.4;
-			const rPlatPx = (implant3DWorld.platformDiameterMm / 2.0) / inPlaneSpacing;
-			const rApexPx = (implant3DWorld.apexDiameterMm / 2.0) / inPlaneSpacing;
+			const rPlatPx = (curImplant.platformDiameterMm / 2.0) / inPlaneSpacing;
+			const rApexPx = (curImplant.apexDiameterMm / 2.0) / inPlaneSpacing;
 			const rHaloPlatPx = rPlatPx + 2.0 / inPlaneSpacing;
 			const rHaloApexPx = rApexPx + 2.0 / inPlaneSpacing;
 
@@ -131,17 +156,29 @@ export function drawOrthogonalMprOverlay(
 			const nx = -dy / len;
 			const ny = dx / len;
 
-			const statusColor = nerveAuditResult.isDangerous
+			const safety =
+				interpolatedNerve3D.length >= 2
+					? auditMandibularNerveSafety3D(curImplant, interpolatedNerve3D)
+					: isSameImplantProjection(curImplant, implant3DWorld)
+						? nerveAuditResult
+						: { isDangerous: false, isWarning: false };
+
+			const statusColor = safety.isDangerous
 				? "#ef4444"
-				: nerveAuditResult.isWarning
+				: safety.isWarning
 					? "#f59e0b"
 					: "#10b981";
-			implantStatusColor = statusColor;
-			const statusFill = nerveAuditResult.isDangerous
+			const statusFill = safety.isDangerous
 				? "rgba(239, 68, 68, 0.45)"
-				: nerveAuditResult.isWarning
+				: safety.isWarning
 					? "rgba(245, 158, 11, 0.4)"
 					: "rgba(16, 185, 129, 0.35)";
+
+			renderedImplantBadges.push({
+				pEntry,
+				statusColor,
+				targetToothFdi: curImplant.targetToothFdi,
+			});
 
 			ctx.strokeStyle = statusColor;
 			ctx.lineWidth = 1.5;
@@ -287,9 +324,13 @@ export function drawOrthogonalMprOverlay(
 	ctx.restore();
 
 	// PASS 2: SCREEN-SPACE
+	const rawSpX = axisSpec.getPixelSpacingX(volume);
+	const rawSpZ = volume.spacingMm.z;
 	const hasValidScale =
 		!volume.isDisposed &&
 		Boolean(volume.data) &&
+		Number.isFinite(rawSpX) && rawSpX > 0 &&
+		Number.isFinite(rawSpZ) && rawSpZ > 0 &&
 		Number.isFinite(metadata.pixelSpacingX) && metadata.pixelSpacingX > 0 &&
 		Number.isFinite(metadata.pixelSpacingY) && metadata.pixelSpacingY > 0;
 	drawCalibratedMillimeterRulers(ctx, {
@@ -304,12 +345,12 @@ export function drawOrthogonalMprOverlay(
 		transform,
 	});
 
-	if (implantPEntry && implant3DWorld) {
-		const pEntryScreen = slicePxToScreenPx(implantPEntry, transform);
+	for (const badge of renderedImplantBadges) {
+		const pEntryScreen = slicePxToScreenPx(badge.pEntry, transform);
 		const badgeY = Math.max(2, pEntryScreen.y - 18);
 		ctx.save();
 		ctx.fillStyle = "rgba(9, 9, 11, 0.9)";
-		ctx.strokeStyle = implantStatusColor;
+		ctx.strokeStyle = badge.statusColor;
 		ctx.lineWidth = 1;
 		ctx.beginPath();
 		if (typeof ctx.roundRect === "function") {
@@ -324,13 +365,13 @@ export function drawOrthogonalMprOverlay(
 		ctx.lineTo(pEntryScreen.x, badgeY + 15);
 		ctx.lineTo(pEntryScreen.x + 3, badgeY + 12);
 		ctx.closePath();
-		ctx.fillStyle = implantStatusColor;
+		ctx.fillStyle = badge.statusColor;
 		ctx.fill();
 		ctx.fillStyle = "#ffffff";
 		ctx.font = "bold 8.5px monospace";
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.fillText(`#${implant3DWorld.targetToothFdi}`, pEntryScreen.x, badgeY + 6);
+		ctx.fillText(`#${badge.targetToothFdi}`, pEntryScreen.x, badgeY + 6);
 		ctx.restore();
 	}
 
@@ -403,6 +444,33 @@ export function drawOrthogonalMprOverlay(
 			drawCbctAngleMeasurement(ctx, p1, pv, p2, a.angleDeg, isSelected, activeH);
 		}
 	}
+	if (activeAngle && activeAngle.plane === plane) {
+		const p1 = slicePxToScreenPx(
+			worldMmToSlicePx(activeAngle.startMm, plane, volume),
+			transform,
+		);
+		const pv = activeAngle.vertexMm
+			? slicePxToScreenPx(
+					worldMmToSlicePx(activeAngle.vertexMm, plane, volume),
+					transform,
+				)
+			: slicePxToScreenPx(
+					worldMmToSlicePx(activeAngle.currentMm, plane, volume),
+					transform,
+				);
+		const p2 = slicePxToScreenPx(
+			worldMmToSlicePx(activeAngle.currentMm, plane, volume),
+			transform,
+		);
+		const angleDeg = activeAngle.vertexMm
+			? calculateAngleBetween3Points3D(
+					activeAngle.startMm,
+					activeAngle.vertexMm,
+					activeAngle.currentMm,
+				)
+			: 0;
+		drawCbctAngleMeasurement(ctx, p1, pv, p2, angleDeg, true, null);
+	}
 
 	for (const pm of probeMarkers) {
 		if (pm.plane === plane && pm.isVisible !== false) {
@@ -434,10 +502,7 @@ export function drawOrthogonalMprOverlay(
 		selectedId: selectedMeasurement?.id ?? null,
 	});
 
-	const centerScreen = slicePxToScreenPx(
-		{ x: axisSpec.getInPlaneVoxelX(vox), y: zPx },
-		transform,
-	);
+	const centerScreen = slicePxToScreenPx(crosshairSlicePx, transform);
 	drawObliqueCrosshairWithRotationHandles(ctx, {
 		widthPx: metadata.widthPx,
 		heightPx: metadata.heightPx,
