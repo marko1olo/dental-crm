@@ -82,7 +82,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 					<span className="text-xs text-[var(--ink-muted)]">
 						{selectedProtocol
 							? "Услуга и материалы добавятся при сохранении"
-							: "Необязательно — чтобы добавить в оплату и списать материалы"}
+							: "Необязательно: выберите, чтобы добавить в счёт и списать материалы"}
 					</span>
 				</div>
 
@@ -106,7 +106,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 								}`}
 							>
 								<div className="w-full">
-									<div className="flex items-baseline justify-between gap-2">
+									<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
 										<span className="text-sm font-bold text-[var(--ink)]">
 											{proto.title}
 										</span>
@@ -119,7 +119,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 											</span>
 										) : (
 											<span className="text-[11px] font-medium text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
-												{hasCatalog ? "Не в прайсе" : "Из шаблона"}
+												{hasCatalog ? "Не в прайсе" : "Цена из прайса при выборе"}
 											</span>
 										)}
 									</div>

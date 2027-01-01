@@ -322,13 +322,13 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				<DenteSegmented
 					options={[
 						{ value: "protocol", label: "Процедуры у кресла" },
-						{ value: "homecare", label: "Памятка ухода" },
+						{ value: "homecare", label: "Памятка для пациента" },
 					]}
 					value={activeSection}
 					onChange={setActiveSection}
 					size="sm"
-					fullWidth
 					mobileLayout="grid2"
+					className="md:w-fit md:max-w-md"
 					ariaLabel="Разделы студии гигиены"
 				/>
 
@@ -349,6 +349,8 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 					<HygieneStudioHomeCareSection
 						selectedCarePlan={selectedCarePlan}
 						setSelectedCarePlan={setSelectedCarePlan}
+						onPrint={handlePrint}
+						onCopyMemo={handleCopyMemo}
 					/>
 				)}
 			</div>

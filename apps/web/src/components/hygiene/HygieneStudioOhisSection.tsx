@@ -19,15 +19,17 @@ export interface HygieneStudioOhisSectionProps {
 	readonly ohisTeeth: Record<number, { debris?: number | undefined; calculus?: number | undefined }>;
 	readonly setOhisTeeth: React.Dispatch<React.SetStateAction<Record<number, { debris?: number | undefined; calculus?: number | undefined }>>>;
 	readonly selectedOhiS: HygieneOhiSDisplayState;
+	readonly defaultDetailedOpen?: boolean | undefined;
 }
 
 export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> = ({
 	ohisTeeth,
 	setOhisTeeth,
 	selectedOhiS,
+	defaultDetailedOpen = false,
 }) => {
 	const [mobileActiveTooth, setMobileActiveTooth] = useState<number>(CANONICAL_OHI_S_TEETH[0]?.toothNumber ?? 16);
-	const [isDetailedOpen, setIsDetailedOpen] = useState<boolean>(false);
+	const [isDetailedOpen, setIsDetailedOpen] = useState<boolean>(defaultDetailedOpen);
 	const isUnmeasured = selectedOhiS.score === null;
 	const isIdealMeasured = selectedOhiS.score === 0;
 	const formattedRatingText = selectedOhiS.ratingText.replace(/\./g, ",");
@@ -99,7 +101,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 					const isPresetActive = selectedOhiS.score !== null && selectedOhiS.id === preset.id;
 					const presetLabel =
 						preset.id === "fair"
-							? "Лёгкий налёт"
+							? "Лёгкий"
 							: preset.id === "poor"
 								? "Средний"
 								: "Выраженный";
@@ -128,7 +130,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 									setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
 								}
 							}}
-							className={`w-full sm:w-auto h-11 min-h-[44px] md:h-8 md:min-h-[32px] px-2.5 rounded-lg font-medium text-xs shrink-0 whitespace-nowrap justify-center ${
+							className={`w-full sm:w-auto min-w-0 h-11 min-h-[44px] md:h-8 md:min-h-[32px] max-md:[&.dente-ui-btn]:px-1.5 max-md:[&.dente-ui-btn]:text-xs max-md:[&.dente-ui-btn]:min-w-0 px-2.5 rounded-lg font-medium text-xs shrink-0 whitespace-nowrap justify-center ${
 								isPresetActive
 									? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] font-semibold"
 									: "bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)]"

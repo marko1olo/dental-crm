@@ -83,7 +83,7 @@ export const TELEPHONY_CALL_TYPES: Record<TelephonyCallType, TelephonyCallTypeCo
  * Compares two phone strings using national 10-digit suffix matching (SSOT delegation).
  */
 export function fuzzyMatchPhoneRu(a: string, b: string): boolean {
-	return fuzzyMatchPhone(a, b);
+	return fuzzyMatchPhone(a, b, "RU");
 }
 
 /**

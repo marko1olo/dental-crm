@@ -36,8 +36,8 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 		assert.equal(html.includes("SIP АТС подключена"), false);
 		assert.ok(html.includes('data-testid="telephony-studio-close-btn"'));
 		assert.ok(html.includes('data-testid="telephony-search-input"'));
-		assert.ok(html.includes('data-testid="telephony-dialpad-connect-ats-btn"') || html.includes('data-testid="telephony-dialpad-call-btn"'));
-		assert.ok(html.includes('data-testid="telephony-secondary-book-btn"'));
+		assert.ok(html.includes('data-testid="telephony-empty-connect-ats-btn"') || html.includes('data-testid="telephony-dialpad-call-btn"'));
+		assert.equal(html.includes('data-testid="telephony-secondary-book-btn"'), false, "Empty disconnected journal must NOT show non-contextual Book button");
 	});
 
 	it("returns empty string when isOpen is false", () => {
@@ -55,9 +55,11 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 	it("MANDATE 8am (Single CTA Law): Exactly ONE primary CTA button without hanging note CTA on empty journal", () => {
 		const emptyHtml = renderToString(<TelephonyStudioModal isOpen={true} onClose={() => {}} />);
 		assert.equal(emptyHtml.includes("Сохранить заметку звонка"), false, "Empty journal must NOT show hanging note save CTA");
-		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-connect-ats-btn"'), "Disconnected empty studio must offer Connect ATS action");
-		assert.ok(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'));
-		assert.ok(emptyHtml.includes("Записать на приём"));
+		assert.ok(emptyHtml.includes('data-testid="telephony-empty-connect-ats-btn"'), "Disconnected empty studio must offer single Connect ATS CTA in empty state");
+		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-ats-notice"'), "Disconnected empty studio must show calm notice instead of active fake keypad");
+		assert.equal(emptyHtml.includes('data-testid="dialpad-key-1"'), false, "Empty disconnected studio must collapse fake dialpad keys");
+		assert.equal(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'), false, "Must NOT duplicate Connect ATS button in mobile footer");
+		assert.equal(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'), false, "Empty disconnected studio must hide non-contextual Book button");
 
 		setRuntimeDemoMode(true);
 		try {
@@ -65,6 +67,8 @@ describe("TelephonyStudioModal & SSOT Architecture", () => {
 			assert.ok(populatedHtml.includes('data-testid="telephony-primary-cta-btn"'));
 			assert.ok(populatedHtml.includes("Сохранить заметку звонка"));
 			assert.ok(populatedHtml.includes("dnt-telephony-primary-cta"));
+			assert.ok(populatedHtml.includes('data-testid="telephony-secondary-book-btn"'));
+			assert.ok(populatedHtml.includes("Записать на приём"));
 		} finally {
 			setRuntimeDemoMode(null);
 		}

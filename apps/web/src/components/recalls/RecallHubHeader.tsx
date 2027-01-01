@@ -17,8 +17,8 @@ export const RecallHubTabSwitcher: React.FC<RecallHubTabSwitcherProps> = ({
 	<DenteSegmented
 		ariaLabel="Разделы профосмотров"
 		size="sm"
-		fullWidth
 		mobileLayout="grid2"
+		className="md:w-fit shrink-0"
 		value={activeTab}
 		onChange={onTabChange}
 		options={[

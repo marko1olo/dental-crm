@@ -630,7 +630,7 @@ describe("Flash Visual 5-Zone Fixer 6G Verification (Negative & Mutation)", () =
 				onStatusUpdate: () => {},
 			}),
 		);
-		assert.ok(recallsEmptyHtml.includes("Очередь профосмотров пока пуста"));
+		assert.ok(recallsEmptyHtml.includes("Очередь профосмотров пуста"));
 		assert.equal(recallsEmptyHtml.includes("status-filter-all"), false, "Empty recalls queue should not stack empty filter rows");
 
 		// ClinicalTasksNotice: no stuck skeleton when loading=false

@@ -124,7 +124,7 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 					<div className="recall-empty-icon">
 						<CheckCircle2 size={36} className="recall-empty-check-icon" />
 					</div>
-					<h3>{searchQuery.trim() ? "Нет пациентов по выбранному фильтру" : "Очередь профосмотров пока пуста"}</h3>
+					<h3>{searchQuery.trim() ? "Нет пациентов по выбранному фильтру" : "Очередь профосмотров пуста"}</h3>
 					<p>
 						{searchQuery.trim()
 							? "Все пациенты обработаны, либо срок вызова ещё не наступил."

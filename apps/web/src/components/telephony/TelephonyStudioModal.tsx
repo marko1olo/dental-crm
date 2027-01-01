@@ -8,7 +8,7 @@
 
 import React, { useState, useMemo, useCallback, useEffect, useId, useRef } from "react";
 import {
-	Phone, PhoneCall, X, Delete, User, MessageCircle, AlertTriangle, Calendar, Check, Settings,
+	Phone, PhoneCall, PhoneOff, X, Delete, User, MessageCircle, AlertTriangle, Calendar, Check, Settings,
 } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
@@ -268,6 +268,7 @@ export interface TelephonySoftphoneDialpadProps {
 	isPrimaryAction?: boolean | undefined;
 	hideMobileCallButton?: boolean | undefined;
 	isAtsConnected?: boolean | undefined;
+	hasCalls?: boolean | undefined;
 	onOpenAtsSettings?: (() => void) | undefined;
 }
 
@@ -279,6 +280,7 @@ export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps>
 	isPrimaryAction = false,
 	hideMobileCallButton = false,
 	isAtsConnected = true,
+	hasCalls = true,
 	onOpenAtsSettings,
 }) => {
 	const dialInputId = useId();
@@ -288,6 +290,34 @@ export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps>
 		playSafeWebAudioTone(600, 100);
 		onDigitClick(digit);
 	}, [onDigitClick]);
+
+	if (!isAtsConnected && !dialedNumber.trim() && !hasCalls) {
+		return (
+			<div
+				data-testid="telephony-dialpad-ats-notice"
+				className="bg-[var(--paper-soft)] rounded-xl p-6 sm:p-8 flex flex-col items-center justify-center text-center gap-2 min-h-[240px]"
+			>
+				<PhoneOff className="w-7 h-7 text-[var(--ink-muted)]/70" aria-hidden="true" />
+				<div className="text-sm font-semibold text-[var(--ink)]">Набор номера недоступен</div>
+				<p className="text-xs text-[var(--ink-muted)] max-w-[260px]">
+					Подключите АТС в настройках, чтобы звонить из журнала и карты пациента.
+				</p>
+				{onOpenAtsSettings && (
+					<DenteButton
+						variant="primary"
+						size="md"
+						type="button"
+						onClick={onOpenAtsSettings}
+						data-testid="telephony-dialpad-connect-ats-btn"
+						leftIcon={<Settings className="w-4 h-4 shrink-0" />}
+						className="sm:hidden mt-1 min-h-[44px] px-4 rounded-xl text-sm font-semibold"
+					>
+						Подключить АТС
+					</DenteButton>
+				)}
+			</div>
+		);
+	}
 
 	return (
 		<div className="bg-[var(--paper-strong)] rounded-xl p-3 sm:p-4">
@@ -514,11 +544,10 @@ export const TelephonyStudioFooter: React.FC<TelephonyStudioFooterProps> = ({
 	onPrimaryAction,
 }) => {
 	const showPrimaryAction = hasDialed || hasSelectedCall;
-	const showMobileConnectAtsCta =
-		!showPrimaryAction && activeMobileTab === "journal" && !isAtsConnected && Boolean(onOpenAtsSettings);
+	const showBookAction = hasDialed || hasSelectedCall;
+	const showMobileConnectAtsCta = false;
 	const showMobileFallbackCallCta =
 		!showPrimaryAction &&
-		!showMobileConnectAtsCta &&
 		Boolean(onOpenDialer || onDialCall) &&
 		(isAtsConnected || hasDialed);
 	const primaryCtaLabel = hasDialed
@@ -539,17 +568,19 @@ export const TelephonyStudioFooter: React.FC<TelephonyStudioFooterProps> = ({
 
 	const buttons = (
 		<>
-			<DenteButton
-				variant="secondary"
-				size="md"
-				type="button"
-				onClick={onBookAction}
-				data-testid="telephony-secondary-book-btn"
-				leftIcon={<Calendar className="w-3.5 h-3.5" />}
-				className="dnt-telephony-secondary-btn w-full sm:w-auto"
-			>
-				Записать на приём
-			</DenteButton>
+			{showBookAction && (
+				<DenteButton
+					variant="secondary"
+					size="md"
+					type="button"
+					onClick={onBookAction}
+					data-testid="telephony-secondary-book-btn"
+					leftIcon={<Calendar className="w-3.5 h-3.5" />}
+					className="dnt-telephony-secondary-btn w-full sm:w-auto"
+				>
+					Записать на приём
+				</DenteButton>
+			)}
 			{showPrimaryAction && (
 				<DenteButton
 					variant="primary"
@@ -846,7 +877,9 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 	if (!isOpen) return null;
 
 	const hasDialed = dialedNumber.trim().length > 0;
+	const hasCalls = baseCalls.length > 0;
 	const isAtsConnected = Boolean(sipStatus?.localPbxOnline || sipStatus?.cloudWebhookActive === true);
+	const showFooter = hasDialed || Boolean(selectedCall) || isAtsConnected;
 	const statusSubtitle = sipStatus?.localPbxOnline
 		? `Линия ${activeLineId || "1"}: АТС подключена`
 		: sipStatus?.cloudWebhookActive === true
@@ -883,20 +916,22 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 			testId="telephony-studio"
 			headerActions={mobileTabs}
 			footer={
-				<TelephonyStudioFooter
-					hasDialed={hasDialed}
-					dialedNumber={dialedNumber}
-					isNoteSaved={isNoteSaved}
-					hasSelectedCall={Boolean(selectedCall)}
-					inModalFooter
-					activeMobileTab={activeMobileTab}
-					isAtsConnected={isAtsConnected}
-					onOpenDialer={() => setActiveMobileTab("dialer")}
-					onOpenAtsSettings={handleOpenAtsSettings}
-					onDialCall={handleDialNumber}
-					onBookAction={handleBookAction}
-					onPrimaryAction={handlePrimaryAction}
-				/>
+				showFooter ? (
+					<TelephonyStudioFooter
+						hasDialed={hasDialed}
+						dialedNumber={dialedNumber}
+						isNoteSaved={isNoteSaved}
+						hasSelectedCall={Boolean(selectedCall)}
+						inModalFooter
+						activeMobileTab={activeMobileTab}
+						isAtsConnected={isAtsConnected}
+						onOpenDialer={() => setActiveMobileTab("dialer")}
+						onOpenAtsSettings={handleOpenAtsSettings}
+						onDialCall={handleDialNumber}
+						onBookAction={handleBookAction}
+						onPrimaryAction={handlePrimaryAction}
+					/>
+				) : undefined
 			}
 		>
 			<div data-testid="telephony-studio-modal-root" className="dnt-telephony-split flex-1 min-h-0">
@@ -919,6 +954,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 							isPrimaryAction={!selectedCall && !hasDialed}
 							hideMobileCallButton={!selectedCall && !hasDialed}
 							isAtsConnected={isAtsConnected}
+							hasCalls={hasCalls}
 							onOpenAtsSettings={handleOpenAtsSettings}
 						/>
 					</div>

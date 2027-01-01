@@ -12,14 +12,48 @@ import { DenteButton } from "../ui/DenteButton";
 export interface HygieneStudioHomeCareSectionProps {
 	readonly selectedCarePlan: HomeCarePlan;
 	readonly setSelectedCarePlan: (plan: HomeCarePlan) => void;
+	readonly onPrint?: (() => void) | undefined;
+	readonly onCopyMemo?: (() => void) | undefined;
 }
 
 export const HygieneStudioHomeCareSection: React.FC<HygieneStudioHomeCareSectionProps> = ({
 	selectedCarePlan,
 	setSelectedCarePlan,
+	onPrint,
+	onCopyMemo,
 }) => {
 	return (
 		<>
+			{/* Мобильные действия с памяткой внутри вкладки, чтобы sticky-футер оставался в 1 строку */}
+			{(onPrint || onCopyMemo) && (
+				<div className="grid grid-cols-2 gap-2 sm:hidden">
+					{onPrint && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							data-testid="hygiene-mobile-print-memo-btn"
+							onClick={onPrint}
+							className="w-full min-w-0 max-md:[&.dente-ui-btn]:px-2.5 max-md:[&.dente-ui-btn]:text-xs rounded-xl min-h-[44px] whitespace-nowrap shadow-xs"
+						>
+							Печать памятки
+						</DenteButton>
+					)}
+					{onCopyMemo && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							data-testid="hygiene-mobile-copy-memo-btn"
+							onClick={onCopyMemo}
+							className="w-full min-w-0 max-md:[&.dente-ui-btn]:px-2.5 max-md:[&.dente-ui-btn]:text-xs rounded-xl min-h-[44px] whitespace-nowrap shadow-xs"
+						>
+							Копировать текст
+						</DenteButton>
+					)}
+				</div>
+			)}
+
 			{/* Профиль пациента */}
 			<div>
 				<div className="flex items-center justify-between mb-2">

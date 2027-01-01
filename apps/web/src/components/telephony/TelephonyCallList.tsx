@@ -113,16 +113,16 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 						<p className="text-xs max-w-xs">
 							{isAtsConnected
 								? "Входящие и исходящие звонки появятся здесь автоматически."
-								: "Подключите АТС в настройках, чтобы видеть звонки и звонить из карты."}
+								: "Подключите АТС, чтобы принимать звонки и звонить из карты пациента."}
 						</p>
 						{!isAtsConnected && onOpenAtsSettings && (
 							<DenteButton
 								type="button"
-								variant="secondary"
-								size="sm"
+								variant="primary"
+								size="md"
 								onClick={onOpenAtsSettings}
 								data-testid="telephony-empty-connect-ats-btn"
-								className="mt-1 min-h-[44px] md:min-h-[36px] px-4 rounded-xl md:rounded-lg text-xs font-semibold"
+								className="mt-1 min-h-[44px] md:min-h-[36px] px-4 rounded-xl md:rounded-lg text-sm font-semibold"
 							>
 								Подключить АТС
 							</DenteButton>

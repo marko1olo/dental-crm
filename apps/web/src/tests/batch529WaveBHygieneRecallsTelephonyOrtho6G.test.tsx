@@ -93,8 +93,8 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.equal(modalHtml.includes("A16.07.051"), false, "Must not show copy-pasted service code A16.07.051 on protocol cards");
 		assert.equal(modalHtml.includes("Удовл."), false, "Must not truncate 'Удовлетворительно'");
 		assert.ok(
-			modalHtml.includes("Лёгкий налёт") && modalHtml.includes("Средний") && modalHtml.includes("Выраженный"),
-			"Must show non-duplicate single-line OHI-S levels without duplicating Хорошая/Норма",
+			modalHtml.includes("Лёгкий") && modalHtml.includes("Средний") && modalHtml.includes("Выраженный"),
+			"Must show non-duplicate compact single-line OHI-S levels without duplicating Хорошая/Норма",
 		);
 		assert.equal(modalHtml.includes("Удовлетворительно (1,8)"), false, "Must not show hardcoded point estimate (1,8) on preset chip");
 		assert.equal(modalHtml.includes("✓ Зафиксировать"), false, "Primary CTA must not duplicate check glyph as text");
@@ -213,10 +213,12 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 			<TelephonyStudioModal isOpen={true} onClose={() => {}} />,
 		);
 
-		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-connect-ats-btn"'), "Disconnected ATS must guide user to settings");
-		assert.ok(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'), "Disconnected mobile journal must show Connect ATS CTA");
-		assert.ok(emptyHtml.includes('data-testid="telephony-empty-connect-ats-btn"'), "Empty disconnected journal must expose Connect ATS button");
+		assert.ok(emptyHtml.includes('data-testid="telephony-empty-connect-ats-btn"'), "Empty disconnected journal must expose single Connect ATS Primary CTA");
+		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-ats-notice"'), "Disconnected empty studio must explain dialing is unavailable instead of fake active keypad");
+		assert.equal(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'), false, "Must NOT duplicate Connect ATS CTA in mobile footer");
+		assert.equal(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'), false, "Must NOT show non-contextual Book button on empty disconnected journal");
 		assert.equal(emptyHtml.includes("автоматически"), false, "Must NOT promise calls appear automatically when ATS is disconnected");
+		assert.ok(emptyHtml.includes("Подключите АТС, чтобы принимать звонки и звонить из карты пациента."));
 		assert.ok(emptyHtml.includes("Подключить АТС"));
 		assert.ok(emptyHtml.includes("АТС не подключена"), "Must NOT lie about ATS connected when only local WS exists");
 		assert.equal(emptyHtml.includes("онлайн — АТС подключена"), false);
@@ -224,7 +226,6 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.equal(emptyHtml.includes("Выберите звонок из списка для просмотра деталей"), false, "Must NOT contradict empty journal with select-call box");
 		assert.ok(emptyHtml.includes("Пока нет звонков"), "Empty journal must read 'Пока нет звонков'");
 		assert.equal(emptyHtml.includes('placeholder="Номер телефона"'), false, "Dialpad placeholder must show sample phone format instead of repeating label");
-		assert.ok(emptyHtml.includes(">Телефон<"), "Dialpad input must have explicit label");
 		assert.ok(emptyHtml.includes("Поиск по номеру или имени"), "Search placeholder must avoid ФИО and ellipsis");
 		assert.equal(emptyHtml.includes("Поиск по номеру или ФИО..."), false);
 		assert.ok(emptyHtml.includes('role="tablist"'), "Journal filters must render as segmented tablist");

@@ -28,6 +28,7 @@ import {
 } from "../hygieneCatalogData";
 import { HygieneStudioModal } from "../HygieneStudioModal";
 import { HygieneStudioFooter } from "../HygieneStudioFooter";
+import { HygieneStudioHomeCareSection } from "../HygieneStudioHomeCareSection";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
 import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { resolveClinicRoute } from "../../../router/routeResolver";
@@ -422,7 +423,7 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.equal(unmeasuredHtml.includes("⚠️"), false, "Must not render cartoon emoji ⚠️");
 		});
 
-		it("exposes hygiene-copy-memo-btn and print button on mobile (<640px) with >=44px touch targets and zero hidden wrapper", () => {
+		it("keeps desktop print/copy in footer and exposes mobile print/copy inside HomeCare tab with >=44px targets (1-row mobile footer)", () => {
 			const footerHtml = renderToStaticMarkup(
 				createElement(HygieneStudioFooter, {
 					onClose: () => {},
@@ -433,30 +434,31 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				}),
 			);
 
-			const copyBtnMatches = findButtonTags(footerHtml).filter((tag) =>
-				tag.includes('data-testid="hygiene-copy-memo-btn"'),
-			);
-			assert.equal(copyBtnMatches.length, 1, "Must render exactly one hygiene-copy-memo-btn");
-			const copyTag = copyBtnMatches[0] ?? "";
-			assert.ok(copyTag.includes("min-h-[44px]"), "Copy button must have >=44px mobile touch target");
-			assert.equal(copyTag.includes("hidden"), false, "Copy button must not be hidden on mobile");
-			assert.equal(hasDisabledAttrOnTag(copyTag), false, "Copy button must never be disabled");
-
-			const copyIdx = footerHtml.indexOf('data-testid="hygiene-copy-memo-btn"');
-			const precedingChunk = footerHtml.slice(Math.max(0, copyIdx - 220), copyIdx);
-			assert.equal(
-				precedingChunk.includes("hidden sm:inline-flex"),
-				false,
-				"Copy button must not be wrapped inside hidden sm:inline-flex container",
-			);
+			assert.ok(footerHtml.includes("hidden sm:flex"), "Secondary print/copy must collapse from mobile sticky footer into HomeCare tab");
 			assert.ok(footerHtml.includes("Копировать текст"), "Unified copy label must be preserved");
-			assert.ok(footerHtml.includes("Печать памятки"), "Concise print label prevents right-border crowding on 390px");
+			assert.ok(footerHtml.includes("Печать памятки"), "Concise print label prevents right-border crowding");
 			assert.equal(footerHtml.includes(">Печать А4<"), false, "Must unify mobile print label with desktop");
 
-			const printBtnTag = findButtonTags(footerHtml).find((tag) =>
-				tag.includes('data-testid="hygiene-print-memo-btn"'),
+			const homeCareHtml = renderToStaticMarkup(
+				createElement(HygieneStudioHomeCareSection, {
+					selectedCarePlan: HOME_CARE_PLANS[0],
+					setSelectedCarePlan: () => {},
+					onPrint: () => {},
+					onCopyMemo: () => {},
+				}),
+			);
+			const mobileCopyTag = findButtonTags(homeCareHtml).find((tag) =>
+				tag.includes('data-testid="hygiene-mobile-copy-memo-btn"'),
 			) ?? "";
-			assert.ok(printBtnTag.includes("min-h-[44px]"), "Print button must keep >=44px mobile touch target");
+			const mobilePrintTag = findButtonTags(homeCareHtml).find((tag) =>
+				tag.includes('data-testid="hygiene-mobile-print-memo-btn"'),
+			) ?? "";
+			assert.ok(mobileCopyTag.includes("min-h-[44px]"), "Mobile copy button must have >=44px touch target");
+			assert.ok(mobilePrintTag.includes("min-h-[44px]"), "Mobile print button must have >=44px touch target");
+			assert.equal(mobileCopyTag.includes("hidden"), false, "Mobile copy button must not be hidden");
+			assert.equal(mobilePrintTag.includes("hidden"), false, "Mobile print button must not be hidden");
+			assert.equal(hasDisabledAttrOnTag(mobileCopyTag), false, "Mobile copy button must never be disabled");
+			assert.equal(hasDisabledAttrOnTag(mobilePrintTag), false, "Mobile print button must never be disabled");
 		});
 	});
 

@@ -52,15 +52,13 @@
 
 @media (max-width: 768px) {
 	.recall-solo-presets {
-		padding: 6px 12px;
-		padding-inline-end: 36px;
+		padding: 8px 12px;
 		gap: 6px;
-		overflow-x: auto;
-		flex-wrap: nowrap;
+		flex-wrap: wrap;
+		overflow-x: visible;
 		justify-content: flex-start;
-		scroll-snap-type: x proximity;
-		-webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
-		mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
+		-webkit-mask-image: none;
+		mask-image: none;
 	}
 	.recall-preset-btn {
 		min-height: 44px;
@@ -70,7 +68,6 @@
 		gap: 4px;
 		flex-shrink: 0;
 		white-space: nowrap;
-		scroll-snap-align: start;
 	}
 	.recall-preset-btn > span:first-child:has(svg) {
 		display: none;

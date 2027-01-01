@@ -80,16 +80,35 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 			),
 		);
 		const kzSample = getSamplePhoneForCountry("KZ");
-		assert.ok(emptyHtml.includes(`placeholder="${kzSample}"`), `Expected country sample placeholder ${kzSample}`);
 		assert.equal(emptyHtml.includes('placeholder="Номер телефона"'), false);
 		assert.equal(emptyHtml.includes("появятся здесь автоматически"), false);
+		assert.ok(emptyHtml.includes("Подключите АТС, чтобы принимать звонки и звонить из карты пациента."));
 		assert.ok(emptyHtml.includes('data-testid="telephony-empty-connect-ats-btn"'));
-		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-connect-ats-btn"'));
-		assert.ok(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'));
+		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-ats-notice"'));
+		assert.equal(emptyHtml.includes('data-testid="dialpad-key-1"'), false, "Empty disconnected studio must collapse fake active dialpad");
+		assert.equal(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'), false);
+		assert.equal(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'), false);
 		assert.equal(emptyHtml.includes('data-testid="telephony-mobile-primary-call-btn"'), false);
 		assert.ok(emptyHtml.includes('data-testid="telephony-tab-journal"'));
 		assert.ok(emptyHtml.includes('data-testid="telephony-tab-dialer"'));
 		assert.ok(emptyHtml.includes("dente-segmented-bar"));
+
+		const kzDialpadHtml = renderToStaticMarkup(
+			React.createElement(
+				ClinicLocaleProvider,
+				{ store: kzStore, syncDocumentDir: false },
+				React.createElement(TelephonySoftphoneDialpad, {
+					dialedNumber: "",
+					onDigitClick: () => {},
+					onBackspace: () => {},
+					onDialCall: () => {},
+					isAtsConnected: true,
+					hasCalls: true,
+					onOpenAtsSettings: () => {},
+				}),
+			),
+		);
+		assert.ok(kzDialpadHtml.includes(`placeholder="${kzSample}"`), `Expected country sample placeholder ${kzSample}`);
 
 		const wsOnlyHeader = renderToStaticMarkup(
 			React.createElement(TelephonyStudioHeader, {
@@ -116,7 +135,8 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 				onPrimaryAction: () => {},
 			}),
 		);
-		assert.ok(footerAtsOff.includes('data-testid="telephony-mobile-connect-ats-btn"'));
+		assert.equal(footerAtsOff.includes('data-testid="telephony-mobile-connect-ats-btn"'), false);
+		assert.equal(footerAtsOff.includes('data-testid="telephony-secondary-book-btn"'), false);
 		assert.equal(footerAtsOff.includes('data-testid="telephony-mobile-primary-call-btn"'), false);
 
 		const callListEmptyAtsOff = renderToStaticMarkup(
@@ -173,12 +193,18 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		);
 		assert.ok(modalHtml.includes("dente-segmented-bar"));
 		assert.ok(modalHtml.includes("Процедуры у кресла"));
-		assert.ok(modalHtml.includes("Памятка ухода"));
+		assert.ok(modalHtml.includes("Памятка для пациента"));
+		const segMatch = modalHtml.match(/<div[^>]*role="tablist"[^>]*>/);
+		assert.ok(segMatch, "Hygiene DenteSegmented tablist must render");
+		assert.equal(segMatch[0].includes("md:w-full"), false, "Hygiene DenteSegmented must NOT stretch full-width on desktop");
+		assert.ok(segMatch[0].includes("md:w-auto"), "Hygiene DenteSegmented must shrink-wrap on desktop");
+		assert.ok(segMatch[0].includes("md:w-fit"), "Hygiene DenteSegmented must apply md:w-fit");
 		assert.equal(modalHtml.includes("Индекс OHI-S | Протокол"), false);
-		assert.ok(modalHtml.includes("Из шаблона"));
+		assert.ok(modalHtml.includes("Цена из прайса при выборе"));
+		assert.equal(modalHtml.includes("Из шаблона"), false);
 		assert.equal(modalHtml.includes("5 500"), false, "Must NOT display hardcoded 5 500 ₽ when clinic serviceCatalog has no matching item");
 		assert.equal(modalHtml.includes("6 200"), false);
-		assert.ok(modalHtml.includes("Необязательно — чтобы добавить в оплату и списать материалы"));
+		assert.ok(modalHtml.includes("Необязательно: выберите, чтобы добавить в счёт и списать материалы"));
 
 		const liveMatch = resolveHygieneProtocolPrice(CLEANING_PROTOCOLS[0], [
 			{
@@ -226,15 +252,16 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.ok(footerHtml.includes("Печать памятки"));
 		assert.equal(footerHtml.includes("Распечатать памятку"), false);
 		assert.ok(footerHtml.includes("Отмена"));
+		assert.ok(footerHtml.includes("hidden sm:flex"), "Mobile sticky footer must stay 1 row without secondary print/copy buttons");
 		assert.equal(
 			footerHtml.split("max-md:[&amp;.dente-ui-btn]:px-2.5").length - 1,
 			2,
-			"Both mobile footer buttons (Print and Copy) must outrank DenteButton size=md max-md:px-4",
+			"Both print and copy buttons must outrank DenteButton size=md max-md:px-4",
 		);
 		assert.equal(
 			footerHtml.split("max-md:[&amp;.dente-ui-btn]:text-xs").length - 1,
 			2,
-			"Both mobile footer buttons (Print and Copy) must outrank DenteButton size=md max-md:text-base",
+			"Both print and copy buttons must outrank DenteButton size=md max-md:text-base",
 		);
 
 		const ohisHtml = renderToStaticMarkup(
@@ -244,7 +271,8 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 				selectedOhiS: UNMEASURED_OHI_S_STATE,
 			}),
 		);
-		assert.ok(ohisHtml.includes("Лёгкий налёт"));
+		assert.ok(ohisHtml.includes(">Лёгкий<"));
+		assert.ok(ohisHtml.includes("max-md:[&amp;.dente-ui-btn]:px-1.5"));
 		assert.equal(ohisHtml.includes(">Хорошая<"), false);
 		assert.ok(ohisHtml.includes("bg-[var(--paper)]"));
 	});
@@ -335,17 +363,31 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 	it("5. PatientRecallsHubModal uses DenteSegmented tabs, keeps mobile subtitle counter & view toggle, eliminates duplicate hygiene tag, and adds scroll fade", () => {
 		const presetCss = parseCss("components/recalls/styles/recallPresets.css");
 		let borderDecl = "";
-		let hasMaskImage = false;
+		let mobileFlexWrap = "";
 		presetCss.walkRules(".recall-solo-presets", (rule) => {
-			rule.walkDecls("border", (d) => {
-				borderDecl = d.value;
-			});
-			rule.walkDecls(/mask-image/, () => {
-				hasMaskImage = true;
-			});
+			if (rule.parent?.type === "atrule" && rule.parent.name === "media") {
+				rule.walkDecls("flex-wrap", (d) => {
+					mobileFlexWrap = d.value;
+				});
+			} else {
+				rule.walkDecls("border", (d) => {
+					borderDecl = d.value;
+				});
+			}
 		});
 		assert.equal(borderDecl, "none", "Expected no border on .recall-solo-presets");
-		assert.equal(hasMaskImage, true, "Mobile .recall-solo-presets must declare right fade mask-image");
+		assert.equal(mobileFlexWrap, "wrap", "Mobile .recall-solo-presets must wrap cleanly so all 5 presets stay readable");
+
+		const modalsCss = parseCss("components/recalls/styles/recallModals.css");
+		let mobileInsideBorder = "";
+		modalsCss.walkRules(".recall-manager-container--inside-surface", (rule) => {
+			if (rule.parent?.type === "atrule" && rule.parent.name === "media") {
+				rule.walkDecls("border", (d) => {
+					mobileInsideBorder = d.value;
+				});
+			}
+		});
+		assert.equal(mobileInsideBorder, "none", "Mobile inside-surface container must clear top border to avoid double horizontal line");
 
 		const pediatricPreset = RECALL_CYCLE_PRESETS.find((p) => p.id === "pediatric_fluoridation");
 		assert.equal(pediatricPreset?.labelShort, "Детский приём 3 мес.");
@@ -376,6 +418,11 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		);
 		assert.ok(hubHtml.includes("1 пациент в очереди"));
 		assert.equal(hubHtml.includes("max-md:hidden"), false, "Subtitle counter must stay visible on mobile");
+		const recallsSegMatch = hubHtml.match(/<div[^>]*aria-label="Разделы профосмотров"[^>]*>/);
+		assert.ok(recallsSegMatch, "RecallHubTabSwitcher DenteSegmented must render");
+		assert.equal(recallsSegMatch[0].includes("md:w-full"), false, "RecallHubTabSwitcher must not force equal-width truncation on desktop");
+		assert.ok(recallsSegMatch[0].includes("md:w-auto"));
+		assert.ok(recallsSegMatch[0].includes("md:w-fit"));
 		assert.ok(hubHtml.includes("Обзвон"));
 		assert.ok(hubHtml.includes("Плановые осмотры"));
 		assert.ok(hubHtml.includes('data-testid="recalls-mobile-view-toggle"'));

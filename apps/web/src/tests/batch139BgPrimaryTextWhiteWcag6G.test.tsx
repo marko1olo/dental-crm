@@ -502,6 +502,7 @@ describe("Batch139 — WCAG 11-theme + OLED --primary-fg / --on-teal sweep (6G)"
 						React.createElement(HygieneStudioOhisSection, {
 							ohisTeeth: { 16: { debris: 1, calculus: 0 } },
 							setOhisTeeth: () => {},
+							defaultDetailedOpen: true,
 							selectedOhiS: {
 								id: "fair",
 								label: "Средняя",

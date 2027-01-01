@@ -25,8 +25,8 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 	isSubmitting,
 }) => {
 	return (
-		<div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-			<div className="grid grid-cols-2 sm:flex sm:items-center gap-2 order-2 sm:order-1 w-full sm:w-auto">
+		<div className="w-full flex flex-row items-center justify-between gap-2">
+			<div className="hidden sm:flex sm:items-center gap-2 sm:w-auto">
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -49,7 +49,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 				</DenteButton>
 			</div>
 
-			<div className="flex flex-row items-center gap-2 order-1 sm:order-2 w-full sm:w-auto">
+			<div className="flex flex-row items-center gap-2 w-full sm:w-auto">
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -68,7 +68,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 					data-testid="hygiene-commit-protocol-btn"
 					onClick={handleCommit}
 					leftIcon={!isSubmitting ? <Check className="w-4 h-4 shrink-0" aria-hidden="true" /> : undefined}
-					className="flex-1 sm:flex-initial sm:w-auto px-4 sm:px-5 py-2 text-sm font-semibold rounded-xl sm:rounded-lg shadow-sm min-h-[44px]"
+					className="flex-1 sm:flex-initial sm:w-auto px-4 sm:px-5 py-2 text-sm font-semibold rounded-xl sm:rounded-lg shadow-sm min-h-[44px] max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-h-[44px]"
 				>
 					{isSubmitting ? "Сохраняем" : "Сохранить протокол"}
 				</DenteButton>
