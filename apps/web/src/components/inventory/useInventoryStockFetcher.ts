@@ -47,6 +47,12 @@ export function useInventoryStockFetcher(
 	}, [storeItems]);
 
 	const fetchItems = useCallback(async () => {
+		if (!effectiveOrgId) {
+			inFlightControllerRef.current?.abort();
+			inFlightControllerRef.current = null;
+			setIsLoading(false);
+			return;
+		}
 		inFlightControllerRef.current?.abort();
 		const controller = new AbortController();
 		inFlightControllerRef.current = controller;

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { canViewFinancialReports } from "@dental/shared";
 import {
 	CalendarCheck,
@@ -73,12 +73,13 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 	const [clickVerifySlotIso, setClickVerifySlotIso] = useState("");
 	const [clickVerifyId, setClickVerifyId] = useState("");
 	const [busy, setBusy] = useState<string | null>(null);
+	const selectedChannelRef = useRef<AggregatorChannelClient>(selectedChannel);
+	selectedChannelRef.current = selectedChannel;
+	const isFormDirtyRef = useRef(false);
 
-	const loadSettings = useCallback(async () => {
-		try {
-			const list = await fetchAggregatorSettingsApi();
-			setChannels(list);
-			const matched = list.find((c) => c.channel === selectedChannel);
+	const applyChannelToForm = useCallback(
+		(list: readonly AggregatorStoredChannelDto[], channel: AggregatorChannelClient) => {
+			const matched = list.find((c) => c.channel === channel);
 			if (matched) {
 				setClinicExternalId(matched.clinicExternalId);
 				setWebhookUrl(matched.webhookUrl ?? "");
@@ -89,19 +90,36 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 				setIsEnabled(matched.isEnabled);
 				setAutoConfirm(matched.autoConfirmBookings ?? true);
 			} else {
+				setClinicExternalId("");
 				setWebhookUrl("");
 				setApiTokenMasked(null);
 				setWebhookSecretMasked(null);
+				setIsEnabled(true);
+				setAutoConfirm(true);
 			}
-		} catch (err) {
-			showToast(
-				err instanceof Error
-					? err.message
-					: "Не удалось загрузить настройки площадок онлайн-записи",
-				"warning",
-			);
-		}
-	}, [selectedChannel]);
+		},
+		[],
+	);
+
+	const loadSettings = useCallback(
+		async (opts?: { readonly force?: boolean }) => {
+			try {
+				const list = await fetchAggregatorSettingsApi();
+				setChannels(list);
+				if (opts?.force || !isFormDirtyRef.current) {
+					applyChannelToForm(list, selectedChannelRef.current);
+				}
+			} catch (err) {
+				showToast(
+					err instanceof Error
+						? err.message
+						: "Не удалось загрузить настройки площадок онлайн-записи",
+					"warning",
+				);
+			}
+		},
+		[applyChannelToForm],
+	);
 
 	useEffect(() => {
 		void loadSettings();
@@ -109,20 +127,13 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 
 	const handleSelectChannel = (next: string) => {
 		if (!isAggregatorChannel(next)) return;
+		isFormDirtyRef.current = false;
 		setSelectedChannel(next);
 		setProbeResult(null);
 		setSlotsCountSummary(null);
-		const existing = channels.find((c) => c.channel === next);
-		setClinicExternalId(existing?.clinicExternalId ?? "");
-		setWebhookUrl(existing?.webhookUrl ?? "");
 		setApiToken("");
 		setWebhookSecret("");
-		setApiTokenMasked(existing?.hasApiToken ? (existing.apiTokenMasked ?? "••••") : null);
-		setWebhookSecretMasked(
-			existing?.hasWebhookSecret ? (existing.webhookSecretMasked ?? "••••") : null,
-		);
-		setIsEnabled(existing?.isEnabled ?? true);
-		setAutoConfirm(existing?.autoConfirmBookings ?? true);
+		applyChannelToForm(channels, next);
 	};
 
 	const runStep = async (key: string, fn: () => Promise<void>) => {
@@ -162,8 +173,10 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 			});
 			setApiToken("");
 			setWebhookSecret("");
+			isFormDirtyRef.current = false;
+			setProbeResult(null);
 			showToast("Настройки площадки онлайн-записи сохранены", "success");
-			await loadSettings();
+			await loadSettings({ force: true });
 		});
 	};
 
@@ -252,7 +265,7 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 					<span>Площадки и карты онлайн-записи (Яндекс, 2ГИС, СберЗдоровье, НаПоправку)</span>
 				</span>
 				<DenteBadge tone="neutral">
-					Подключено: {channels.filter((c) => c.isEnabled).length}
+					Включено: {channels.filter((c) => c.isEnabled).length}
 				</DenteBadge>
 			</summary>
 
@@ -268,7 +281,10 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 					<DenteInput
 						label="Идентификатор клиники на площадке"
 						value={clinicExternalId}
-						onChange={(e) => setClinicExternalId(e.target.value)}
+						onChange={(e) => {
+							isFormDirtyRef.current = true;
+							setClinicExternalId(e.target.value);
+						}}
 						placeholder="Например, clinic-1042"
 						data-testid="input-aggregator-external-id"
 					/>
@@ -276,7 +292,10 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 						type="url"
 						label="Адрес обратных уведомлений площадки (HTTPS)"
 						value={webhookUrl}
-						onChange={(e) => setWebhookUrl(e.target.value)}
+						onChange={(e) => {
+							isFormDirtyRef.current = true;
+							setWebhookUrl(e.target.value);
+						}}
 						placeholder="https://partner.example.ru/events"
 						data-testid="input-aggregator-webhook-url"
 					/>
@@ -284,7 +303,10 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 						type="password"
 						label="Ключ доступа площадки"
 						value={apiToken}
-						onChange={(e) => setApiToken(e.target.value)}
+						onChange={(e) => {
+							isFormDirtyRef.current = true;
+							setApiToken(e.target.value);
+						}}
 						placeholder={
 							apiTokenMasked
 								? `Сохранён: ${apiTokenMasked}`
@@ -301,7 +323,10 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 						type="password"
 						label="Секрет подписи уведомлений"
 						value={webhookSecret}
-						onChange={(e) => setWebhookSecret(e.target.value)}
+						onChange={(e) => {
+							isFormDirtyRef.current = true;
+							setWebhookSecret(e.target.value);
+						}}
 						placeholder={
 							webhookSecretMasked
 								? `Сохранён: ${webhookSecretMasked}`
@@ -320,12 +345,18 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 					<DenteCheckbox
 						label="Канал активен"
 						checked={isEnabled}
-						onCheckedChange={setIsEnabled}
+						onCheckedChange={(checked) => {
+							isFormDirtyRef.current = true;
+							setIsEnabled(checked);
+						}}
 					/>
 					<DenteCheckbox
 						label="Подтверждать записи автоматически"
 						checked={autoConfirm}
-						onCheckedChange={setAutoConfirm}
+						onCheckedChange={(checked) => {
+							isFormDirtyRef.current = true;
+							setAutoConfirm(checked);
+						}}
 					/>
 				</div>
 

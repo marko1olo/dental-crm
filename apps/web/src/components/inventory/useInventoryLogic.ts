@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext.js";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders.js";
 import { readDenteClinicToken, readDenteStaffToken } from "../../lib/safeLocalStorage.js";
-import { clientLogger } from "../../services/logging/clientLogger.js";
 import {
 	type InventoryItem,
 	inventoryItemFromServer,
@@ -26,21 +25,7 @@ export function useInventoryLogic(organizationId: string) {
 		organizationId ||
 		dashboard?.clinicSettings?.profile?.organizationId ||
 		dashboard?.activeVisit?.organizationId ||
-		(() => {
-			try {
-				if (typeof window !== "undefined") {
-					const cached = localStorage.getItem("dente_cached_active_staff_user") || localStorage.getItem("dental-crm:active-user:v1");
-					if (cached) {
-						const u = JSON.parse(cached);
-						if (u?.organizationId) return String(u.organizationId);
-					}
-				}
-			} catch (err) {
-				clientLogger.warn("[useInventoryLogic] Failed to parse cached active staff user", err, { module: "Inventory" });
-			}
-			return "";
-		})() ||
-		"current";
+		"";
 
 	const authRef = useRef(auth);
 	authRef.current = auth;

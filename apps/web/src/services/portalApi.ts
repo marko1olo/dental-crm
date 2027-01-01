@@ -17,8 +17,115 @@ import {
 	unwrapApiEnvelope,
 } from "../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../lib/denteRequestHeaders";
+import { publicPortalRouteFromHash, resolvePublicPortalCandidateHash } from "../lib/publicPortalRoute";
 import { resolveApiUrl } from "../lib/resolveApiUrl";
 import { clientLogger } from "./logging/clientLogger";
+
+export const PORTAL_TOKEN_LEGACY_KEY = "dente_portal_token";
+export const PORTAL_TOKEN_KEY_PREFIX = "dente_portal_token:";
+
+export function normalizePortalClinicSlug(clinicSlug?: string | null): string {
+	return typeof clinicSlug === "string" ? clinicSlug.trim().toLowerCase() : "";
+}
+
+export function buildPortalTokenStorageKey(
+	clinicSlug?: string | null,
+	patientId?: string | null,
+): string {
+	const slug = normalizePortalClinicSlug(clinicSlug);
+	const patient = typeof patientId === "string" ? patientId.trim().toLowerCase() : "";
+	if (!slug) return PORTAL_TOKEN_LEGACY_KEY;
+	return patient ? `${PORTAL_TOKEN_KEY_PREFIX}${slug}:${patient}` : `${PORTAL_TOKEN_KEY_PREFIX}${slug}`;
+}
+
+export function inferActivePortalClinicSlug(): string | null {
+	if (typeof window === "undefined" || !window.location) return null;
+	const candidate = resolvePublicPortalCandidateHash({
+		pathname: window.location.pathname,
+		search: window.location.search,
+		hash: window.location.hash,
+	});
+	const route = publicPortalRouteFromHash(candidate);
+	if (!route) return null;
+	if (
+		route.kind === "booking" ||
+		route.kind === "embed-booking" ||
+		route.kind === "cabinet" ||
+		route.kind === "tgapp"
+	) {
+		const slug = normalizePortalClinicSlug(route.organizationId);
+		return slug || null;
+	}
+	return null;
+}
+
+function hasAnyScopedPortalToken(storage: Storage): boolean {
+	for (let i = 0; i < storage.length; i += 1) {
+		const key = storage.key(i);
+		if (key && key.startsWith(PORTAL_TOKEN_KEY_PREFIX)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * One-time safe migration helper for legacy unscoped `dente_portal_token`.
+ * Never copies a legacy token when another clinic-scoped token already exists.
+ */
+export function migrateLegacyPortalToken(clinicSlug: string): string | null {
+	if (typeof window === "undefined") return null;
+	const slug = normalizePortalClinicSlug(clinicSlug);
+	if (!slug) return null;
+	try {
+		const storage = window.localStorage;
+		const scopedKey = buildPortalTokenStorageKey(slug);
+		const existingScoped = storage.getItem(scopedKey);
+		if (existingScoped) return existingScoped;
+		const legacy = storage.getItem(PORTAL_TOKEN_LEGACY_KEY);
+		if (!legacy || hasAnyScopedPortalToken(storage)) {
+			return null;
+		}
+		storage.setItem(scopedKey, legacy);
+		storage.removeItem(PORTAL_TOKEN_LEGACY_KEY);
+		return legacy;
+	} catch (err: unknown) {
+		clientLogger.warn("[portalApi] legacy token migration failed:", String(err));
+		return null;
+	}
+}
+
+export function savePortalTokenToStorage(
+	token: string,
+	clinicSlug?: string | null,
+	patientId?: string | null,
+): void {
+	if (typeof window === "undefined") return;
+	const trimmed = token.trim();
+	if (!trimmed) return;
+	const slug = normalizePortalClinicSlug(clinicSlug) || inferActivePortalClinicSlug();
+	try {
+		window.localStorage.setItem(buildPortalTokenStorageKey(slug, patientId), trimmed);
+		if (slug) {
+			window.localStorage.removeItem(PORTAL_TOKEN_LEGACY_KEY);
+		}
+	} catch (err: unknown) {
+		clientLogger.warn("[portalApi] localStorage save unavailable:", String(err));
+	}
+}
+
+export function removePortalTokenFromStorage(
+	clinicSlug?: string | null,
+	patientId?: string | null,
+): void {
+	if (typeof window === "undefined") return;
+	const slug = normalizePortalClinicSlug(clinicSlug) || inferActivePortalClinicSlug();
+	try {
+		window.localStorage.removeItem(buildPortalTokenStorageKey(slug, patientId));
+	} catch (err: unknown) {
+		clientLogger.warn("[portalApi] localStorage remove unavailable:", String(err));
+	}
+}
 
 function apiPath(path: string): string {
 	return typeof window !== "undefined" ? resolveApiUrl(path) : path;
@@ -40,13 +147,18 @@ async function readPortalErrorMessage(res: Response, fallbackMessage: string): P
 	return fallbackMessage;
 }
 
-export function resolvePortalToken(tokenOverride?: string | null | undefined): string | null {
+export function resolvePortalToken(
+	tokenOverride?: string | null | undefined,
+	clinicSlug?: string | null | undefined,
+	patientId?: string | null | undefined,
+): string | null {
 	if (tokenOverride && tokenOverride.trim().length > 0) {
 		return tokenOverride.trim();
 	}
 	if (typeof window !== "undefined") {
 		try {
-			return window.localStorage.getItem("dente_portal_token");
+			const slug = normalizePortalClinicSlug(clinicSlug) || inferActivePortalClinicSlug();
+			return window.localStorage.getItem(buildPortalTokenStorageKey(slug, patientId));
 		} catch (err: unknown) {
 			clientLogger.warn("[portalApi] localStorage unavailable:", String(err));
 			return null;

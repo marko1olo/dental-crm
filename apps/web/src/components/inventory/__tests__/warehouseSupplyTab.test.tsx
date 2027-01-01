@@ -512,41 +512,43 @@ describe("Warehouse supply UI (suppliers, procurement forecast, purchase orders)
 		assert.ok(toolbarHtml.includes("Закупки"));
 		assert.ok(toolbarHtml.includes('aria-selected="true"'));
 
-		const routerHtml = renderToStaticMarkup(
-			<InventoryViewContentRouter
-				activeSubTab="supply"
-				stockViewMode="standard"
-				organizationId="org-test-1"
-				items={[]}
-				rulesList={[]}
-				isLoading={false}
-				loadError={null}
-				searchQuery=""
-				inventorySlice={{
-					visibleItems: [],
-					hasMore: false,
-					remainingCount: 0,
-					totalCount: 0,
-				}}
-				setDisplayLimit={() => {}}
-				fetchItems={() => {}}
-				getHeaders={() => ({})}
-				handleApplyInventoryAudit={async () => {}}
-				openEditModal={() => {}}
-				openAddModal={() => {}}
-				setAdjustingItem={() => {}}
-				setAdjustType={() => {}}
-				setAdjustAmount={() => {}}
-				handleDeleteItem={() => {}}
-				setIsAcceptanceWaybillsOpen={() => {}}
-				setIsWarehouseManagerOpen={() => {}}
-				setIsInventoryAuditOpen={() => {}}
-				setIsClinicalWriteoffOpen={() => {}}
-				handleQuickWriteoffCarpules={() => {}}
-				onOpenStock={() => {}}
-				isSoloDoctor={true}
-			/>,
-		);
+		const { routerHtml } = {
+			routerHtml: renderToStaticMarkup(
+				<InventoryViewContentRouter
+					activeSubTab="supply"
+					stockViewMode="standard"
+					organizationId="org-test-1"
+					items={[]}
+					rulesList={[]}
+					isLoading={false}
+					loadError={null}
+					searchQuery=""
+					inventorySlice={{
+						visibleItems: [],
+						hasMore: false,
+						remainingCount: 0,
+						totalCount: 0,
+					}}
+					setDisplayLimit={() => {}}
+					fetchItems={() => {}}
+					getHeaders={() => ({})}
+					handleApplyInventoryAudit={async () => {}}
+					openEditModal={() => {}}
+					openAddModal={() => {}}
+					setAdjustingItem={() => {}}
+					setAdjustType={() => {}}
+					setAdjustAmount={() => {}}
+					handleDeleteItem={() => {}}
+					setIsAcceptanceWaybillsOpen={() => {}}
+					setIsWarehouseManagerOpen={() => {}}
+					setIsInventoryAuditOpen={() => {}}
+					setIsClinicalWriteoffOpen={() => {}}
+					handleQuickWriteoffCarpules={() => {}}
+					onOpenStock={() => {}}
+					isSoloDoctor={false}
+				/>,
+			),
+		};
 		assert.ok(routerHtml.includes('data-testid="warehouse-supply-tab"'));
 
 		const mobileBarHtml = renderToStaticMarkup(

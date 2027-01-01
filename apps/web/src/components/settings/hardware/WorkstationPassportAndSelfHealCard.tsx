@@ -13,6 +13,8 @@ import {
 	UploadCloud,
 } from "lucide-react";
 import type { SelfHealAction, TriggerSelfHealResponse } from "@dental/shared";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import type {
 	HardwareNodeRole,
 	WorkstationPassportState,
@@ -64,6 +66,7 @@ export interface WorkstationPassportAndSelfHealCardProps {
 	readonly initialDesktopIdentity?: DesktopWorkstationIdentity | null | undefined;
 	readonly initialDesktopStandbyStatus?: DesktopWarmStandbyStatus | null | undefined;
 	readonly initialDesktopLeaseStatus?: DesktopBranchLeaseStatus | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 const NODE_ROLE_OPTIONS = [
@@ -128,16 +131,18 @@ const PLATFORM_LABELS: Readonly<Record<WorkstationPassportState["platform"], str
 	ios_web: "Планшет или смартфон (iOS)",
 };
 
-function formatLastHealTime(iso: string | null | undefined): string {
+function formatLastHealTime(
+	iso: string | null | undefined,
+	clinicTimezone?: string | null,
+): string {
 	if (!iso) return "Ещё не выполнялось";
 	const parsed = new Date(iso);
 	if (Number.isNaN(parsed.getTime())) return "Ещё не выполнялось";
-	return parsed.toLocaleString("ru-RU", {
-		day: "2-digit",
-		month: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	return formatInClinicTz(
+		parsed,
+		resolveClinicTimeZone(clinicTimezone),
+		"DD.MM.YYYY HH:mm",
+	);
 }
 
 function resolveLocalStandbyBadge(
@@ -178,7 +183,9 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 	initialDesktopIdentity = null,
 	initialDesktopStandbyStatus = null,
 	initialDesktopLeaseStatus = null,
+	clinicTimezone,
 }) => {
+	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveVisibility = useMemo<WorkstationInfraVisibilityInput>(() => {
 		if (visibility) return visibility;
@@ -481,7 +488,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 							</DenteBadge>
 						</div>
 						<div className="text-xs text-[var(--ink-muted)]">
-							Проверка: {formatLastHealTime(workstation.lastSelfHealAt)}
+							Проверка: {formatLastHealTime(workstation.lastSelfHealAt, resolvedClinicTz)}
 						</div>
 					</div>
 				</div>
@@ -524,7 +531,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 										/>
 									) : null}
 									<div className="text-xs text-[var(--ink-muted)]">
-										Копия базы: {formatLastHealTime(desktopStandbyStatus?.lastSnapshotAtIso)}
+										Копия базы: {formatLastHealTime(desktopStandbyStatus?.lastSnapshotAtIso, resolvedClinicTz)}
 									</div>
 									<div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
 										<DenteButton
@@ -572,7 +579,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 									</div>
 									<div className="text-xs text-[var(--ink-muted)]">
 										{desktopLeaseStatus?.expiresAtIso
-											? `Действует до ${formatLastHealTime(desktopLeaseStatus.expiresAtIso)}`
+											? `Действует до ${formatLastHealTime(desktopLeaseStatus.expiresAtIso, resolvedClinicTz)}`
 											: "Локальная квота не загружена"}
 										{desktopLeaseStatus && desktopLeaseStatus.pendingSettlementsCount > 0
 											? ` · В очереди списаний: ${desktopLeaseStatus.pendingSettlementsCount}`
@@ -698,7 +705,7 @@ export const WorkstationPassportAndSelfHealCard: React.FC<
 						<div className="flex items-center justify-between text-xs font-semibold text-[var(--ink)]">
 							<span>Итог проверки и восстановления</span>
 							<span className="text-[var(--ink-muted)] font-normal">
-								{formatLastHealTime(selfHealResult.executedAt)}
+								{formatLastHealTime(selfHealResult.executedAt, resolvedClinicTz)}
 							</span>
 						</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

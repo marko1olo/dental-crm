@@ -151,7 +151,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 	if (!currentPlan) return <TreatmentPlanEmptyState curatingDoctor={data.curatingDoctor} onBookAppointment={onBookAppointment} />;
 
 	const handleApprovePlan = () => {
-		const token = resolvePortalToken();
+		const token = resolvePortalToken(undefined, data.organizationId, data.patientId);
 		const pepTrace = `ПЭП-63ФЗ-ВЕРИФИЦИРОВАНО:${Date.now()}`;
 		const signed = signTreatmentPlanWithPep(currentPlan, data.phone, pepTrace, data.fullName);
 		if (basePlan?.id && token) {
@@ -177,7 +177,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 	const handleSelectTier = (tier: "basic" | "standard" | "premium") => {
 		setSelectedTier(tier);
 		const tierName = tier === "basic" ? "Эконом" : tier === "premium" ? "Премиум" : "Оптимум";
-		const token = resolvePortalToken();
+		const token = resolvePortalToken(undefined, data.organizationId, data.patientId);
 		if (basePlan?.id && token) {
 			void selectPortalTreatmentPlanTierApi(basePlan.id, tier, token)
 				.then(() => {

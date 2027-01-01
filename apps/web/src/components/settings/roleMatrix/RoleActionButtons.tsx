@@ -62,12 +62,13 @@ export const RoleActionButtons: React.FC<RoleActionButtonsProps> = ({
 				<DenteButton
 					type="button"
 					variant="primary"
+					loading={isSaving}
 					onClick={onSave}
 					className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 rounded-xl md:rounded-lg md:whitespace-nowrap shrink-0 touch-manipulation"
 					data-testid="save-role-permissions-button"
 					leftIcon={<Save className="w-4 h-4 shrink-0" />}
 				>
-					<span>{isSaving ? "Сохранение..." : "Сохранить права"}</span>
+					<span>Сохранить права</span>
 				</DenteButton>
 			</div>
 		</div>

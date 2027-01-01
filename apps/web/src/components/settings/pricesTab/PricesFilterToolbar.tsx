@@ -1,5 +1,4 @@
 import {
-	ChevronDown,
 	Download,
 	Loader2,
 	MoreHorizontal,
@@ -11,7 +10,7 @@ import {
 	Tag,
 	UploadCloud,
 } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
 	BASELINE_PRICELIST_SERVICES,
@@ -22,7 +21,7 @@ import {
 	QUICK_CLINICAL_CHIPS,
 } from "../pricelistEditorHelpers";
 import type { PricesFilterToolbarProps } from "./types";
-import { DenteButton, DenteInput } from "../../ui";
+import { DenteButton, DenteDropdownMenu, DenteInput, type DenteDropdownMenuItem } from "../../ui";
 
 const BASELINE_SERVICE_COUNT = BASELINE_PRICELIST_SERVICES.length;
 const BASELINE_SERVICE_COUNT_LABEL = countLabel(
@@ -253,6 +252,31 @@ export function PricesFilterToolbar({
 		};
 	}, [isMoreOpen]);
 
+	const quickChipMenuItems = useMemo<readonly DenteDropdownMenuItem[]>(() => {
+		const items: DenteDropdownMenuItem[] = QUICK_CLINICAL_CHIPS.map((chip) => ({
+			id: chip.code,
+			label: chip.label,
+			shortcutHint: chip.code,
+			onSelect: () => {
+				onSearchChange(chip.code);
+				closeMenu();
+			},
+		}));
+		if (searchQuery) {
+			items.push({
+				id: "__reset_quick_filter",
+				label: "Сбросить фильтр поиска",
+				destructive: true,
+				dividerBefore: true,
+				onSelect: () => {
+					onSearchChange("");
+					closeMenu();
+				},
+			});
+		}
+		return items;
+	}, [searchQuery, onSearchChange]);
+
 	return (
 		<div className="space-y-1.5 mb-1.5 shrink-0 select-none">
 			{/* Mobile: Search on its own full row so "+ Добавить" never clips past 390px; Desktop: single compact row */}
@@ -287,21 +311,45 @@ export function PricesFilterToolbar({
 					)}
 					{/* Secondary tools collapsed cleanly into portal "Ещё" menu (Mandate 8am / 8d) */}
 					<div className="relative inline-flex items-center shrink-0" ref={menuRef}>
-						<DenteButton
-							ref={moreTriggerRef}
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={() => setIsMoreOpen((prev) => !prev)}
-							className="shrink-0 max-md:min-h-[44px] max-md:h-11 max-md:px-2.5"
-							title="Импорт, экспорт, печать, индексация и справочник процедур"
-							aria-expanded={isMoreOpen}
-							aria-haspopup="menu"
-							data-testid="pricelist-more-actions-btn"
-							leftIcon={<MoreHorizontal size={15} className="shrink-0" />}
-						>
-							<span className="inline">Ещё</span>
-						</DenteButton>
+						<DenteDropdownMenu
+							title="Быстрый выбор процедур"
+							align="end"
+							open={isMenuOpen}
+							onOpenChange={(next) => {
+								if (next && !isMenuOpen) toggleMenu();
+								else if (!next && isMenuOpen) closeMenu();
+							}}
+							testId="pricelist-quick-codes-menu"
+							items={quickChipMenuItems}
+							trigger={
+								<span
+									className="inline-flex items-center"
+									onClick={(e) => {
+										e.stopPropagation();
+									}}
+								>
+									<DenteButton
+										ref={moreTriggerRef}
+										type="button"
+										variant="secondary"
+										size="sm"
+										onClick={(e) => {
+											e.stopPropagation();
+											if (isMenuOpen) closeMenu();
+											else setIsMoreOpen((prev) => !prev);
+										}}
+										className="shrink-0 max-md:min-h-[44px] max-md:h-11 max-md:px-2.5"
+										title="Импорт, экспорт, печать, индексация и справочник процедур"
+										aria-expanded={isMoreOpen || isMenuOpen}
+										aria-haspopup="menu"
+										data-testid="pricelist-more-actions-btn"
+										leftIcon={<MoreHorizontal size={15} className="shrink-0" />}
+									>
+										<span className="inline">Ещё</span>
+									</DenteButton>
+								</span>
+							}
+						/>
 
 						{isMoreOpen &&
 							moreCoords &&
@@ -334,57 +382,6 @@ export function PricesFilterToolbar({
 								</div>,
 								document.body,
 							)}
-
-						{isMenuOpen && (
-							<div
-								className="absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-1 p-2 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl min-w-[240px] max-w-[340px] text-xs"
-								role="menu"
-							>
-								<div className="px-2 py-1 text-xs font-semibold text-[var(--muted)] border-b border-[var(--line)] mb-1 flex items-center justify-between">
-									<span>Быстрый выбор процедур</span>
-									<ChevronDown size={12} className="rotate-180" />
-								</div>
-								<div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
-									{QUICK_CLINICAL_CHIPS.map((chip) => (
-										<DenteButton
-											key={chip.code}
-											type="button"
-											variant={searchQuery === chip.code ? "secondary" : "ghost"}
-											size="sm"
-											onClick={() => {
-												onSearchChange(chip.code);
-												closeMenu();
-											}}
-											className={`w-full justify-between text-left ${
-												searchQuery === chip.code
-													? "border-[var(--primary)] bg-[var(--teal-soft)] font-semibold"
-													: ""
-											}`}
-											role="menuitem"
-										>
-											<span className="truncate">{chip.label}</span>
-											<span className="text-[10px] opacity-60 font-mono ml-1.5 shrink-0">
-												{chip.code}
-											</span>
-										</DenteButton>
-									))}
-								</div>
-								{searchQuery && (
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() => {
-											onSearchChange("");
-											closeMenu();
-										}}
-										className="w-full mt-1 text-rose-600 dark:text-rose-400 border-t border-[var(--line)]"
-									>
-										Сбросить фильтр поиска
-									</DenteButton>
-								)}
-							</div>
-						)}
 					</div>
 
 					<DenteButton

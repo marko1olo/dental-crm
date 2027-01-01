@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { resolvePortalToken } from "../../../../../services/portalApi.js";
 import {
 	downloadDetailedReceipt,
 	downloadPatientTaxCertificate1151156,
@@ -44,9 +45,11 @@ export function usePatientCabinetModal({
 	const [showClinicalPlanDetail, setShowClinicalPlanDetail] = useState(false);
 
 	const hydr = useCabinetDataHydration(initialData, token);
-	const resolvedPortalToken =
-		token ??
-		(typeof window !== "undefined" ? window.localStorage.getItem("dente_portal_token") : null);
+	const resolvedPortalToken = resolvePortalToken(
+		token,
+		clinicSlug ?? hydr.data.organizationId,
+		hydr.data.patientId,
+	);
 	const pwaPush = usePortalPwaPush({
 		clinicSlug,
 		organizationId: hydr.data.organizationId,

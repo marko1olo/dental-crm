@@ -44,6 +44,7 @@ export const SAFE_DEVICE_UI_PREF_KEYS: ReadonlySet<string> = new Set([
 
 /** Префиксы безопасных настроек устройства, sync-курсоров и флагов миграции IDB. */
 export const SAFE_DEVICE_UI_PREF_PREFIXES: readonly string[] = [
+	"dente_portal_token:",
 	"dente_portal_push_banner_dismissed:",
 	"dente_clinic_outbox_v1_unified_migrated",
 	"dente_sync_cursor",

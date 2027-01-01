@@ -11,6 +11,7 @@ import type { InventoryItem } from "../useInventoryLogic.js";
 import type { InventoryStockAdjustMode } from "../InventoryStockAdjustTypeToggle.js";
 import { inventoryItemFromServer } from "../inventoryDataMappers.js";
 import type { WarehouseInventoryAuditDocument } from "../warehouseInventoryEngine.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { sliceDomList } from "../../../utils/domVirtualizationHelper.js";
 
 export interface InventoryViewContentRouterProps {
@@ -50,7 +51,7 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 		searchQuery, categoryFilteredItems, inventorySlice, fetchItems, getHeaders, handleApplyInventoryAudit,
 		openEditModal, openAddModal, setAdjustingItem, setAdjustType, setAdjustAmount,
 		handleDeleteItem, setIsAcceptanceWaybillsOpen, setIsWarehouseManagerOpen,
-		setIsInventoryAuditOpen, setIsClinicalWriteoffOpen, handleQuickWriteoffCarpules,
+		setIsInventoryAuditOpen,
 	} = props;
 
 	const itemsById = useMemo(
@@ -85,7 +86,7 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 	if (activeSubTab === "transfers") {
 		return <NetworkStockTransfersTab inventoryItems={items} onRefreshStock={fetchItems} />;
 	}
-	if (activeSubTab === "supply") {
+	if (activeSubTab === "supply" && !props.isSoloDoctor) {
 		return (
 			<WarehouseSupplyTab
 				organizationId={organizationId}
@@ -105,9 +106,10 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 					onReceiveItem={(item, qty) => { setAdjustingItem(item); setAdjustType("in"); setAdjustAmount(String(qty)); }}
 					onSelectItem={(item) => openEditModal(item)}
 					onWriteOffExpired={(item) => {
-						const n = item?.name?.toLowerCase() || "";
-						if (n.includes("артикаин") || n.includes("ультракаин") || n.includes("карпул")) handleQuickWriteoffCarpules();
-						else setIsClinicalWriteoffOpen(true);
+						const qty = parseStrictFiniteNumber(item.stockQuantity);
+						setAdjustingItem(item);
+						setAdjustType("out");
+						setAdjustAmount(qty !== null && qty > 0 ? String(qty) : "");
 					}}
 				/>
 			</div>

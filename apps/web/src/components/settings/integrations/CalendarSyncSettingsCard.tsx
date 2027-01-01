@@ -155,6 +155,7 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 				syncEnabled,
 			});
 			setPasswordOrToken("");
+			setProbeResult(null);
 			showToast("Настройки синхронизации календаря сохранены", "success");
 			await loadCalendarState();
 		});
@@ -221,8 +222,24 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 					</div>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
-					<DenteBadge tone={syncEnabled && calendarUrl ? "success" : "neutral"}>
-						{syncEnabled && calendarUrl ? "Настроено" : "Не подключено"}
+					<DenteBadge
+						tone={
+							probeResult?.ok === true
+								? "success"
+								: probeResult?.ok === false
+									? "danger"
+									: syncEnabled && calendarUrl && hasCredential
+										? "warning"
+										: "neutral"
+						}
+					>
+						{probeResult?.ok === true
+							? "Подключено"
+							: probeResult?.ok === false
+								? "Ошибка связи"
+								: syncEnabled && calendarUrl && hasCredential
+									? "Не проверено"
+									: "Не подключено"}
 					</DenteBadge>
 					<DenteButton
 						type="button"
@@ -330,14 +347,20 @@ export const CalendarSyncSettingsCard: React.FC<CalendarSyncSettingsCardProps> =
 				<DenteSelect
 					label="Сервис календаря"
 					value={provider}
-					onChange={(val) => setProvider(parseCaldavProvider(val))}
+					onChange={(val) => {
+						setProvider(parseCaldavProvider(val));
+						setProbeResult(null);
+					}}
 					options={[...CALDAV_PROVIDER_OPTIONS]}
 					testId="calendar-sync-provider-select"
 				/>
 				<DenteInput
 					label="Адрес CalDAV-календаря"
 					value={calendarUrl}
-					onChange={(e) => setCalendarUrl(e.target.value)}
+					onChange={(e) => {
+						setCalendarUrl(e.target.value);
+						setProbeResult(null);
+					}}
 					placeholder="https://caldav.yandex.ru/calendars/..."
 					data-testid="calendar-sync-url-input"
 				/>

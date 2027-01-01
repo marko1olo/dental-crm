@@ -49,11 +49,11 @@ const COMMISSION_MODEL_OPTIONS: readonly {
 	{ value: "percent_first_visit", label: "Процент от первого визита" },
 ];
 
-function parseBookingChannelCode(val: string): BookingChannelCode {
+function parseBookingChannelCode(val: string): BookingChannelCode | null {
 	for (const code of BOOKING_CHANNEL_CODES) {
 		if (code === val) return code;
 	}
-	return "prodoctorov_medflex";
+	return null;
 }
 
 function parseCommissionModel(val: string): BookingCommissionModel {
@@ -68,7 +68,7 @@ export interface BookingChannelsSettingsCardProps {
 }
 
 export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardProps> = ({
-	primaryAction = true,
+	primaryAction = false,
 }) => {
 	const activeClinicId = useAppStore(
 		(s) =>
@@ -144,6 +144,10 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 
 	const handleSelectChannel = (next: string) => {
 		const code = parseBookingChannelCode(next);
+		if (!code) {
+			clientLogger.warn("[BookingChannelsSettingsCard] Ignored unknown channel code", { code: next });
+			return;
+		}
 		setSelectedChannel(code);
 		setLastResyncSummary(null);
 		hydrateFormFromChannels(channels, code);

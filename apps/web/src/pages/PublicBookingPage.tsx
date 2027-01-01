@@ -32,7 +32,13 @@ import {
 	type ClinicBrandingConfig,
 } from "../providers/ClinicBrandingProvider";
 import { clientLogger } from "../services/logging/clientLogger";
-import { fetchPublicBookingClinicInfoResponseApi } from "../services/portalApi";
+import {
+	fetchPublicBookingClinicInfoResponseApi,
+	migrateLegacyPortalToken,
+	removePortalTokenFromStorage,
+	resolvePortalToken,
+	savePortalTokenToStorage,
+} from "../services/portalApi";
 import { AuthArtBackground } from "../components/auth/AuthArtBackground";
 import "./PublicBookingWidget.css";
 
@@ -94,10 +100,9 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 	const [activeMode, setActiveMode] = useState<"booking" | "cabinet">(defaultMode);
 	const [isCabinetModalOpen, setIsCabinetModalOpen] = useState(false);
 	const [portalToken, setPortalToken] = useState<string | null>(() => {
-		if (typeof window !== "undefined") {
-			return localStorage.getItem("dente_portal_token");
-		}
-		return null;
+		const existing = resolvePortalToken(undefined, organizationId);
+		if (existing) return existing;
+		return organizationId ? migrateLegacyPortalToken(organizationId) : null;
 	});
 	const [patientData, setPatientData] = useState<PatientPersonalCabinetData | undefined>(() =>
 		isDemoShowcaseMode() ? DEMO_PATIENT_CABINET : undefined,
@@ -166,9 +171,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 				window.clearTimeout(timeoutId);
 			}
 		}
-		if (typeof window !== "undefined") {
-			localStorage.removeItem("dente_portal_token");
-		}
+		removePortalTokenFromStorage(effectiveOrgId ?? organizationId);
 		setPortalToken(null);
 		setOtpSent(false);
 		setOtpCode("");
@@ -285,9 +288,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 								? unwrapped.token
 								: null;
 						if (token) {
-							if (typeof window !== "undefined") {
-								localStorage.setItem("dente_portal_token", token);
-							}
+							savePortalTokenToStorage(token, effectiveOrgId);
 							setPortalToken(token);
 							setActiveMode("cabinet");
 							setIsCabinetModalOpen(true);
@@ -388,9 +389,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 				const json = unwrapApiEnvelope(raw);
 				const token = isPlainRecord(json) && typeof json.token === "string" && json.token ? json.token : null;
 				if (token) {
-					if (typeof window !== "undefined") {
-						localStorage.setItem("dente_portal_token", token);
-					}
+					savePortalTokenToStorage(token, effectiveOrgId);
 					setPortalToken(token);
 					setIsCabinetModalOpen(true);
 					return;

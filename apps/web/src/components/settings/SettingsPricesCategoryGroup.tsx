@@ -113,7 +113,7 @@ export const SettingsPricesCategoryGroup: React.FC<
 							</div>
 							<div className="text-right flex items-baseline gap-1.5 shrink-0">
 								{resolvedKopecks > 0 ? (
-									<span className="font-bold font-mono text-[var(--ink)] text-sm tabular-nums">
+									<span className="dente-money font-bold text-[var(--ink)] text-sm">
 										{money(kopecksToRubles(resolvedKopecks))}
 									</span>
 								) : (

@@ -30,7 +30,7 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 				? "audit"
 				: activeSubTab === "rules"
 					? "rules"
-					: activeSubTab === "supply"
+					: activeSubTab === "supply" && !isSoloDoctor
 						? "supply"
 						: activeSubTab === "transfers" && showTransfersTab
 							? "transfers"
@@ -44,7 +44,16 @@ export const InventoryToolbarIdentity: React.FC<InventoryToolbarIdentityProps> =
 		{ value: "waybills", label: "Приходные накладные", icon: <Truck strokeWidth={1.75} /> },
 		{ value: "audit", label: "Инвентаризация", icon: <ClipboardCheck strokeWidth={1.75} /> },
 		{ value: "rules", label: "Списание по приёму", icon: <FileText strokeWidth={1.75} />, count: rulesCount },
-		{ value: "supply", label: "Закупки", icon: <ShoppingCart strokeWidth={1.75} />, testId: "inventory-tab-supply" },
+		...(!isSoloDoctor
+			? [
+					{
+						value: "supply" as const,
+						label: "Закупки",
+						icon: <ShoppingCart strokeWidth={1.75} />,
+						testId: "inventory-tab-supply",
+					},
+				]
+			: []),
 		...(showTransfersTab
 			? [
 					{

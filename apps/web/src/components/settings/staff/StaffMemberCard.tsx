@@ -47,6 +47,9 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 		setDraft("");
 	};
 
+	const memberInitial =
+		member.fullName?.trim().match(/[\p{L}]/u)?.[0]?.toUpperCase() ?? "—";
+
 	return (
 		<div className="border border-[var(--line)] bg-[var(--paper-card)] rounded-xl p-3.5 flex flex-col gap-3 shadow-xs">
 			<div className="flex items-center gap-3">
@@ -54,10 +57,10 @@ export const StaffMemberCard: React.FC<StaffMemberCardProps> = ({
 					className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg text-[var(--primary-fg)] shrink-0"
 					style={{ backgroundColor: member.color || "var(--primary)" }}
 				>
-					{member.fullName ? member.fullName.charAt(0) : "S"}
+					{memberInitial}
 				</div>
 				<div className="min-w-0 flex-1">
-					<h5 className="m-0 text-sm font-semibold text-[var(--ink)] break-words leading-snug truncate">
+					<h5 className="m-0 text-sm font-semibold text-[var(--ink)] break-words leading-snug">
 						{member.fullName}
 					</h5>
 					<span className="text-xs text-[var(--muted)] block">

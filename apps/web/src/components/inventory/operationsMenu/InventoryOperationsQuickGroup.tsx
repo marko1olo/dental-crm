@@ -15,7 +15,6 @@ export interface InventoryOperationsQuickGroupProps {
 
 export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGroupProps> = ({
 	onClose,
-	onOpenShiftDeductionModal,
 	onOpenSterilizationCycleModal,
 	onQuickWriteoffStandardKit,
 	onQuickWriteoffSterilizationKit,
@@ -24,25 +23,6 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 }) => {
 	return (
 		<>
-			{onOpenShiftDeductionModal && (
-				<DenteButton
-					variant="ghost"
-					size="sm"
-					fullWidth
-					leftIcon={<PackageCheck strokeWidth={1.75} />}
-					className="justify-start font-medium text-[var(--ink)]"
-					data-testid="nurse-menu-shift-batch-deduction-btn"
-					onClick={() => {
-						onOpenShiftDeductionModal();
-						onClose();
-					}}
-					role="menuitem"
-					title="Списание расходников смены по оказанным услугам"
-				>
-					Списать расходники смены
-				</DenteButton>
-			)}
-
 			{onOpenSterilizationCycleModal && (
 				<DenteButton
 					variant="ghost"
@@ -74,7 +54,7 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 					onClose();
 				}}
 				role="menuitem"
-				title="Быстрое списание базового набора приёма (перчатки, маска, слюноотсос, нагрудник, валики)"
+				title="Списание базового набора приёма (средства защиты и одноразовые расходники)"
 			>
 				Списать базовый набор
 			</DenteButton>
@@ -91,9 +71,9 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 					onClose();
 				}}
 				role="menuitem"
-				title="Быстрое списание набора стерилизации: 1 лоток в упаковке + перчатки"
+				title="Пакетное списание набора стерилизации и упаковочных расходников"
 			>
-				Набор стерилизации (1 лоток + перчатки)
+				Набор стерилизации
 			</DenteButton>
 
 			<InventoryOperationsBundleGroup

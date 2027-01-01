@@ -18,6 +18,8 @@ import {
 	createTelegramWebAppSessionApi,
 	fetchPortalImagingApi,
 	fetchPortalProfileApi,
+	resolvePortalToken,
+	savePortalTokenToStorage,
 } from "../../../../services/portalApi";
 import { showToast } from "../../../GlobalToast";
 import {
@@ -225,11 +227,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 				const sessionTok = typeof data.token === "string" ? data.token : null;
 				if (sessionTok) {
 					setSessionToken(sessionTok);
-					try {
-						localStorage.setItem("dente_portal_token", sessionTok);
-					} catch (storageErr) {
-						clientLogger.warn("[useTelegramPortalCabinet] localStorage unavailable:", storageErr);
-					}
+					savePortalTokenToStorage(sessionTok, effectiveOrgId, effectivePatientId);
 
 					// Честная гидратация счетов пациента из /api/portal/profile
 					void fetchPortalProfileApi(sessionTok)
@@ -458,9 +456,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 				return;
 			}
 			const initData = typeof window !== "undefined" ? window.Telegram?.WebApp?.initData : undefined;
-			const token =
-				sessionToken ||
-				(typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null);
+			const token = resolvePortalToken(sessionToken, effectiveOrgId, propPatientId);
 			const result = await submitTelegramAppointmentConfirmation({
 				organizationId: effectiveOrgId,
 				parentPatientId: propPatientId || id,

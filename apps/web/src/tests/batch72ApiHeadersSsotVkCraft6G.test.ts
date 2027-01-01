@@ -257,7 +257,9 @@ describe("Batch72 — API SSOT headers, strict JSON, honest VK status & steriliz
 		);
 		assert.equal(quickMenuHtml.includes("крафт-пакет"), false);
 		assert.ok(quickMenuHtml.includes("пакетное списание упаковок и индикаторов"));
-		assert.ok(quickMenuHtml.includes("1 лоток в упаковке + перчатки"));
+		assert.ok(quickMenuHtml.includes("Набор стерилизации"));
+		assert.equal(quickMenuHtml.includes("1 лоток + перчатки"), false);
+		assert.equal(quickMenuHtml.includes("валики"), false);
 
 		const stock = calculateBatchStockDeduction(12);
 		assert.equal(stock.length, 2);

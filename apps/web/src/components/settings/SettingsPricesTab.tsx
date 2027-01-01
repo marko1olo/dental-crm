@@ -91,8 +91,7 @@ export function SettingsPricesTab() {
 					onClick={() => prices.setActiveTab("ai_import")}
 					leftIcon={<FileSpreadsheet size={16} />}
 				>
-					<span className="hidden sm:inline">Импорт прайса (Excel / CSV / ИИ)</span>
-					<span className="sm:hidden">Импорт</span>
+					Загрузить прайс
 				</DenteButton>
 			</div>
 

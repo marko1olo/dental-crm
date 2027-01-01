@@ -65,7 +65,14 @@ export function useInventoryQuickWriteoff({
 			if (res.ok) {
 				const data = await res.json();
 				const hasWarn = (Array.isArray(data.warnings) && data.warnings.length > 0) || data.isOverdraft;
-				showToast(hasWarn ? "Карпулы списали в минус — стоит заказать материалы" : `Пустые карпулы (${options?.carpulesCount ?? 1} шт.) списали`, hasWarn ? "warning" : "success");
+				showToast(
+					hasWarn
+						? "Карпулы списаны в минус — стоит заказать материалы"
+						: options?.carpulesCount !== undefined
+							? `Карпулы (${options.carpulesCount} шт.) списаны`
+							: "Карпулы списаны",
+					hasWarn ? "warning" : "success",
+				);
 				fetchItems();
 			} else showToast("Не удалось списать карпулы — остатки не изменились, попробуйте ещё раз", "error");
 		} catch (e) { logger.error(e); showToast("Нет связи с сервером — карпулы не списались. Проверьте интернет и повторите.", "error"); }
@@ -73,9 +80,10 @@ export function useInventoryQuickWriteoff({
 	};
 
 	const handleQuickWriteoffAnestheticCarpule = async (options?: {
-		carpulesCount?: number; visitId?: string; cabinetId?: string; chairId?: string; notes?: string;
+		carpulesCount?: number; drugName?: string; visitId?: string; cabinetId?: string; chairId?: string; notes?: string;
 	}) => handleQuickWriteoffCarpules({
-		carpulesCount: options?.carpulesCount ?? 1, drugName: "Септанест/Убистезин", ...options,
+		drugName: "Анестетик (карпульный)",
+		...options,
 		notes: options?.notes ?? "Списание анестетика по протоколу приёма",
 	});
 

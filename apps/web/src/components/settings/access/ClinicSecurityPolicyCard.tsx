@@ -24,10 +24,7 @@ import {
 } from "../../../services/authApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
-import {
-	buildSwissPrintHtml,
-	printHtmlViaDenteEngine,
-} from "../../print/DentePrintEngine";
+import { buildSwissPrintHtml, printHtmlViaDenteEngine } from "../../print/DentePrintEngine";
 import { copyToClinicClipboard, DenteBadge, DenteButton, DenteCheckbox, DenteSegmented } from "../../ui";
 import { formatSessionTimestampInClinicTz } from "../profile/ProfileSessionsSection";
 
@@ -553,7 +550,7 @@ export const ClinicSecurityPolicyCard: React.FC<ClinicSecurityPolicyCardProps> =
 							<div className="flex flex-wrap items-center gap-2">
 								<DenteButton
 									type="button"
-									variant="primary"
+									variant="secondary"
 									size="sm"
 									onClick={handlePrintRecoverySheet}
 									leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}

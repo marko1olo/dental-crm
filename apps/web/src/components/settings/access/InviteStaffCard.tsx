@@ -82,7 +82,7 @@ export const InviteStaffCard: React.FC<InviteStaffCardProps> = ({
 				/>
 				<DenteButton
 					type="submit"
-					variant="primary"
+					variant="secondary"
 					loading={loading}
 					className="w-full sm:w-auto px-4 min-h-[44px] sm:min-h-0 font-semibold gap-1.5 touch-manipulation shadow-xs"
 				>

@@ -11,7 +11,7 @@
 import React, { useEffect, useRef } from "react";
 import { AlertTriangle, LogOut, RefreshCw, X } from "lucide-react";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { createPortalCardOrderApi } from "../../../../services/portalApi.js";
+import { createPortalCardOrderApi, resolvePortalToken } from "../../../../services/portalApi.js";
 import { type PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { TaxDeductionCertificateModal } from "../../../documents/DocumentsStudioModal";
 import { MobileSelfCheckinModal, type SelfCheckinSomaticSubmission } from "../../selfCheckin/index";
@@ -177,10 +177,12 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 
 	if (!isOpen) return null;
 
-	const resolvedPortalToken =
-		props.token ??
-		(typeof window !== "undefined" ? localStorage.getItem("dente_portal_token") : null);
 	const resolvedClinicSlug = props.clinicSlug ?? pwaPush.clinicSlug ?? undefined;
+	const resolvedPortalToken = resolvePortalToken(
+		props.token,
+		resolvedClinicSlug ?? data.organizationId,
+		data.patientId,
+	);
 
 	const handleStartCardPayment = async (inv: PatientInvoiceItem) => {
 		const token = resolvedPortalToken;

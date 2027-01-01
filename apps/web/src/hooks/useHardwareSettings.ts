@@ -40,6 +40,7 @@ import {
 	updateHardwareDeviceApi,
 } from "../services/settingsApi";
 import { HttpResponseError } from "../lib/apiResponseHandler";
+import { useAppStore } from "../store/appStore";
 import {
 	isPlainRecord,
 	readApiErrorMessage,
@@ -560,7 +561,16 @@ function extractHardwareUpdateEventDetail(event: Event): HardwareDeviceConfig[] 
 }
 
 export function useHardwareSettings() {
-	const [devices, setDevices] = useState<HardwareDeviceConfig[]>(() => loadHardwareConfigs());
+	const activeOrgId = useAppStore(
+		(s) =>
+			s.activeClinicId ||
+			s.dashboard?.clinicSettings?.profile?.organizationId ||
+			"",
+	);
+	const activeOrgIdRef = useRef(activeOrgId);
+	activeOrgIdRef.current = activeOrgId;
+	const prevOrgIdRef = useRef(activeOrgId);
+	const [devices, setDevices] = useState<HardwareDeviceConfig[]>(() => loadHardwareConfigs(activeOrgId));
 	const [filterCategory, setFilterCategory] = useState<HardwareDeviceCategory | "all">("all");
 	const [testingDeviceIds, setTestingDeviceIds] = useState<Set<string>>(new Set());
 	const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
@@ -579,6 +589,12 @@ export function useHardwareSettings() {
 	const pendingDevicesRef = useRef<HardwareDeviceConfig[]>(devices);
 	const syncSeqRef = useRef<number>(0);
 
+	useEffect(() => {
+		if (prevOrgIdRef.current === activeOrgId) return;
+		prevOrgIdRef.current = activeOrgId;
+		setDevices(loadHardwareConfigs(activeOrgId));
+	}, [activeOrgId]);
+
 	// Synchronize with storage updates from other tabs / windows
 	useEffect(() => {
 		const handleStorageUpdate = (event: Event) => {
@@ -586,7 +602,7 @@ export function useHardwareSettings() {
 			if (detail) {
 				setDevices(detail);
 			} else {
-				setDevices(loadHardwareConfigs());
+				setDevices(loadHardwareConfigs(activeOrgIdRef.current));
 			}
 		};
 
@@ -643,7 +659,7 @@ export function useHardwareSettings() {
 				setLoadError(null);
 				if (serverDevices.length > 0) {
 					setDevices(serverDevices);
-					saveHardwareConfigs(serverDevices);
+					saveHardwareConfigs(serverDevices, activeOrgIdRef.current);
 				}
 			} catch (loadErr: unknown) {
 				if (!isMounted) return;
@@ -801,7 +817,7 @@ export function useHardwareSettings() {
 			const newConfig = createDefaultDeviceConfig(preset, devices.length + 1);
 			const updated = [newConfig, ...devices];
 			setDevices(updated);
-			saveHardwareConfigs(updated);
+			saveHardwareConfigs(updated, activeOrgIdRef.current);
 			syncDevicesToServer(updated);
 			setActiveDeviceId(newConfig.id);
 			return newConfig;
@@ -819,7 +835,7 @@ export function useHardwareSettings() {
 					updatedTarget = { ...dev, ...patch };
 					return updatedTarget;
 				});
-				saveHardwareConfigs(updated);
+				saveHardwareConfigs(updated, activeOrgIdRef.current);
 				if (updatedTarget && hasActiveClinicSession()) {
 					const payload = buildHardwareDeviceSyncPayload(
 						updatedTarget,
@@ -850,7 +866,7 @@ export function useHardwareSettings() {
 		(id: string) => {
 			setDevices((prev) => {
 				const updated = prev.filter((dev) => dev.id !== id);
-				saveHardwareConfigs(updated);
+				saveHardwareConfigs(updated, activeOrgIdRef.current);
 				if (hasActiveClinicSession()) {
 					void deleteHardwareDeviceApi(id).catch((err: unknown) => {
 						if (err instanceof HttpResponseError && err.status === 404) {
@@ -951,7 +967,7 @@ export function useHardwareSettings() {
 							}
 						: dev,
 				);
-				saveHardwareConfigs(updated);
+				saveHardwareConfigs(updated, activeOrgIdRef.current);
 				syncDevicesToServer(updated);
 				return updated;
 			});

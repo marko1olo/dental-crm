@@ -27,6 +27,7 @@ import { VisiographPacsWatcherService } from "./visiographPacsWatcher.js";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
+import { buildOrgScopedStorageKey } from "../../lib/orgScope.js";
 import { createCombinedAbortSignal } from "../../lib/query/combinedAbortSignal.js";
 import { logger } from "../../utils/logger.js";
 
@@ -410,6 +411,14 @@ export const HARDWARE_PRESETS: readonly HardwarePreset[] = [
 export const HARDWARE_STORAGE_KEY = "dental-crm:hardware-studio:configs:v1";
 
 /**
+ * Returns org-scoped localStorage key for hardware studio configs so two clinics
+ * in the same browser never leak or overwrite each other's device lists.
+ */
+export function resolveHardwareStorageKey(orgId?: string | null): string {
+	return buildOrgScopedStorageKey(HARDWARE_STORAGE_KEY, orgId);
+}
+
+/**
  * Returns all available hardware presets.
  */
 export function getHardwarePresets(): readonly HardwarePreset[] {
@@ -457,14 +466,15 @@ function isHardwareDeviceConfig(value: unknown): value is HardwareDeviceConfig {
 }
 
 /**
- * Loads hardware devices from localStorage or generates standard starter list.
+ * Loads hardware devices from org-scoped localStorage or generates standard starter list.
  */
-export function loadHardwareConfigs(): HardwareDeviceConfig[] {
+export function loadHardwareConfigs(orgId?: string | null): HardwareDeviceConfig[] {
 	if (typeof window === "undefined") {
 		return getInitialDefaultHardwareConfigs();
 	}
+	const storageKey = resolveHardwareStorageKey(orgId);
 	try {
-		const raw = localStorage.getItem(HARDWARE_STORAGE_KEY);
+		const raw = localStorage.getItem(storageKey);
 		if (raw) {
 			const parsed: unknown = JSON.parse(raw);
 			if (Array.isArray(parsed)) {
@@ -478,7 +488,7 @@ export function loadHardwareConfigs(): HardwareDeviceConfig[] {
 		logger.warn("[HardwareStudio] Failed to parse saved hardware configs, resetting to defaults:", err);
 	}
 	const defaults = getInitialDefaultHardwareConfigs();
-	saveHardwareConfigs(defaults);
+	saveHardwareConfigs(defaults, orgId);
 	return defaults;
 }
 
@@ -506,12 +516,13 @@ export function getInitialDefaultHardwareConfigs(): HardwareDeviceConfig[] {
 }
 
 /**
- * Persists hardware devices to localStorage and broadcasts update event.
+ * Persists hardware devices to org-scoped localStorage and broadcasts update event.
  */
-export function saveHardwareConfigs(configs: HardwareDeviceConfig[]): void {
+export function saveHardwareConfigs(configs: HardwareDeviceConfig[], orgId?: string | null): void {
 	if (typeof window === "undefined") return;
+	const storageKey = resolveHardwareStorageKey(orgId);
 	try {
-		localStorage.setItem(HARDWARE_STORAGE_KEY, JSON.stringify(configs));
+		localStorage.setItem(storageKey, JSON.stringify(configs));
 		window.dispatchEvent(new CustomEvent("dental-crm:hardware-configs-updated", { detail: configs }));
 	} catch (err) {
 		logger.error("[HardwareStudio] Failed to save hardware configs:", err);
