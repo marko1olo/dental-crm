@@ -5026,3 +5026,36 @@ test("Batch339 Guard-Hardener: diff-only Host-Header poisoning, kopecksTo*(Numbe
 		[],
 	);
 });
+
+test("Zero Baked-In Dogma diff guard (08U / Audit37-RO): checkRot058AstDiffGuards blocks newly added backend & UI dogma lines only", () => {
+	const apiBad = [
+		diffWith("apps/api/src/db/settings/clinicScalePresetQueries.ts", "export function apply(_confirmResetExtraChairs: boolean, n: number) { return Math.max(1, n) && getDefaultExpirationDate(3); }"),
+		diffWith("apps/api/src/routes/family/x.ts", "const m = { isPrimaryPayer: row.canSpendFamilyWallet };"),
+		diffWith("apps/api/src/services/alerts.ts", 'await tx.insert(proactiveClinicalAlerts).values({ title: "Жалоба" });'),
+		diffWith("apps/api/src/services/tz.ts", 'const tz = orgTz ?? "Europe/Moscow";'),
+	].join("\n");
+	const apiHits = checkRot058AstDiffGuards(apiBad, { readFileText: () => null }).map((v) => v.pattern.rule);
+	assert.ok(apiHits.includes("ANTI_BLIND_UNUSED_CONFIRM_PARAM"));
+	assert.ok(apiHits.includes("ANTI_BLIND_BAKED_EXPIRY_DEFAULT"));
+	assert.ok(apiHits.includes("ANTI_BLIND_FAMILY_PAYER_WALLET_CONFLATION"));
+	assert.ok(apiHits.includes("ANTI_BLIND_ALERT_MISSING_TARGET_ROLES"));
+	assert.ok(apiHits.includes("ANTI_BLIND_CLINIC_DOGMA_OR_RF_DEFAULT"));
+
+	const uiBad = [
+		diffWith("apps/web/src/components/onboarding/Card.tsx", 'export const C = () => <div>Приём и зубная формула FDI 11..48</div>;'),
+		diffWith("apps/web/src/components/marketing/Ch.tsx", 'export const CH = { label: "Инстаграм" };'),
+	].join("\n");
+	const uiHits = checkRot058AstDiffGuards(uiBad, { readFileText: () => null }).map((v) => v.pattern.rule);
+	assert.equal(uiHits.filter((r) => r === "ANTI_BLIND_CLINIC_DOGMA_PRESET_UI").length, 2);
+
+	const clean = [
+		diffWith("apps/api/src/routes/family/x.ts", "const m = { isPrimaryPayer: row.isHead, canSpendFamilyWallet: true };"),
+		diffWith("apps/web/src/components/onboarding/Card.tsx", "export const C = () => <div>Расписание, карта пациента и зубная формула</div>;"),
+	].join("\n");
+	assert.deepEqual(
+		checkRot058AstDiffGuards(clean, { readFileText: () => null }).filter((v) =>
+			v.pattern.rule.includes("DOGMA") || v.pattern.rule.includes("CONFIRM_PARAM") || v.pattern.rule.includes("FAMILY_PAYER"),
+		),
+		[],
+	);
+});

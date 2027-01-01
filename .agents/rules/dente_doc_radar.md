@@ -25,8 +25,8 @@ UI-тексты, онбординг, База знаний с иллюстрац
 
 ## Узкие места (где агенты чаще всего ломают код)
 1. **БД:** PGlite НЕ стоит, папка `dente-db/` — труп; только нативный PG18 `127.0.0.1:5432` (`npm ci` не ставит бинарники PG!). `onRoute` не снимать до 100% перевода на `routeFactories`. В `tx` передавать `tx` явно; `withSavepoint` оборачивать в `try/catch` строго внутри TX.
-2. **Деньги (SSOT `@dental/shared/src/money.ts`):** переиспользуй `formatKopecksToRub`, `rublesToKopecks`, `sumKopecks`, `splitKopecks`, `basisPointsFromPercent`, `allocateGlobalDiscountCents` — НЕ плоди клоны (прецедент `formatKopecksToRub` в 3 файлах!).
-3. **Роли и `solo_doctor`:** скрывай физически (0px), а не `disabled`. В `solo_doctor` нет ассистента/координаторов/ЗП/ИНН физлиц; `admin`/`registrar`/`curator` без `analytics.pnl`; 0 хардкода `30%`/`0.4%`.
+2. **Деньги (SSOT `@dental/shared/src/money.ts`):** `formatKopecksToRub`, `rublesToKopecks`, `sumKopecks`, `splitKopecks`, `basisPointsFromPercent`, `allocateGlobalDiscountCents` — не плоди клоны!
+3. **Роли, `solo_doctor`, `08U`:** скрывай физически (`0px`), не `disabled`. `solo_doctor!=one_chair`: 0 ассистента/ЗП/лидов/ИНН; `admin`/`registrar`/`curator` без `analytics.pnl`; 0 `30%`/`0.4%`, затирания пресетом и РФ-догм (pack).
 4. **TS2379 (`exactOptionalPropertyTypes`):** лечить через `prop?: T | undefined;` или `{ ...(b !== undefined ? { b } : {}) }` — никогда `as any`.
 5. **UI vs Backend пруф:** правки `apps/api`/`packages/shared`/БД = **Backend Focus** (`[ФАЙЛ:СТРОКА]` + реальные тесты + гейты, PNG не нужны); правки UI/CSS = обязательный **4-State PNG** (`1440x900` + `390x844` Light/Dark, осмотр через `<150k` сам / `>=150k` лёгкий критик). Любая правка *после* PNG обнуляет пруф.
 6. **Чужие/пустые зоны:** без `readFileSync` на DICOM/бэкапах; без новых роутов в `KNOWN_DEAD_ROUTES`; не чинить тесты ослаблением порогов и не оставлять молчаливые `catch`; любой найденный косяк вне `🔒`/DDL сразу вносить в `SYSTEMIC_ROT_RATCHET.md`.

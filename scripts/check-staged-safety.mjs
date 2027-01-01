@@ -43,6 +43,7 @@ import {
 	scanAcquiringAmountSilentZeroFallback,
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
+	scanClinicDogmaAndPresetRot,
 	scanCrptMdlpBearerAuth,
 	scanCyrillicAsciiWordBoundary,
 	scanCyrillicFollowedByAsciiWordClass,
@@ -75,6 +76,7 @@ import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mj
 import {
 	isAllowlistedFullscreenStudioDialog,
 	scanApiDtoZeroFallbackMissingField,
+	scanClinicDogmaPresetUi,
 	scanCockpitPatientPropMismatch,
 	scanCssNavAnimationBoth,
 	scanCssTealDarkTextWithoutDarkOverride,
@@ -4343,6 +4345,14 @@ const ROT058_RULE_META = {
 	non_404_legacy_fetch_fallback: { rule: "ANTI_BLIND_NON_404_LEGACY_FETCH_FALLBACK", severity: "HIGH", gateKey: "FETCH_AND_IO_BOUNDARIES" },
 	// Guard-Hardener V31 Rules
 	tenant_mutation_returns_4xx_or_catches: { rule: "ANTI_BLIND_TENANT_MUTATION_TX_REPLY", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	// Zero Baked-In Dogma Guards (08U / Audit37-RO)
+	unused_destructive_confirm_param: { rule: "ANTI_BLIND_UNUSED_CONFIRM_PARAM", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	phantom_chairs_floor_one: { rule: "ANTI_BLIND_PHANTOM_CHAIRS_FLOOR_ONE", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
+	baked_expiry_default_years: { rule: "ANTI_BLIND_BAKED_EXPIRY_DEFAULT", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
+	family_payer_conflated_with_wallet: { rule: "ANTI_BLIND_FAMILY_PAYER_WALLET_CONFLATION", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
+	alert_persist_missing_target_roles: { rule: "ANTI_BLIND_ALERT_MISSING_TARGET_ROLES", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
+	hardcoded_clinic_dogma_or_rf_default: { rule: "ANTI_BLIND_CLINIC_DOGMA_OR_RF_DEFAULT", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
+	clinic_dogma_rigid_preset_ui: { rule: "ANTI_BLIND_CLINIC_DOGMA_PRESET_UI", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4528,6 +4538,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		}
 		if (/\.(?:ts|js|mjs)$/.test(file) && (file.startsWith("apps/api/src/") || file.startsWith("packages/shared/src/"))) {
 			rawFindings.push(...scanApiRawMoneyDiv100(file, scanText));
+			rawFindings.push(...scanClinicDogmaAndPresetRot(file, scanText));
 			rawFindings.push(...scanStrictRfc4122UuidRegex(file, scanText));
 			rawFindings.push(...scanRawSqlInterpolation(file, scanText));
 			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
@@ -4573,6 +4584,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanDeadTailwindRtlVariant(file, scanText));
 			rawFindings.push(...scanDuplicateResponsiveSpanText(file, scanText));
 			if (file.startsWith("apps/web/src/")) {
+				rawFindings.push(...scanClinicDogmaPresetUi(file, scanText));
 				rawFindings.push(...scanCockpitPatientPropMismatch(file, scanText));
 				rawFindings.push(...scanUiRoleSwitcherGatesApi(file, scanText));
 				rawFindings.push(...scanWebTimezoneAndIsoDateAst(file, scanText));

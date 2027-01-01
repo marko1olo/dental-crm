@@ -18,6 +18,7 @@ import {
 	ALL_UI_PURITY_RULE_KEYS,
 	EXTENDED_HARDCODED_BRAND_UI_RE,
 	scanApiDtoZeroFallbackMissingField,
+	scanClinicDogmaPresetUi,
 	scanCockpitPatientPropMismatch,
 	scanCssNavAnimationBoth,
 	scanCssTealDarkTextWithoutDarkOverride,
@@ -1771,4 +1772,38 @@ test("Guard-Hardener V23: VISIBLE_BRAND_PROP_RE covers materialsHeadline/name (e
 	`;
 	assert.deepEqual(scanDuplicateResponsiveSpanText("apps/web/src/components/CleanButtons.tsx", cleanSpans), []);
 	assert.deepEqual(scanDuplicateResponsiveSpanText("apps/web/src/components/__tests__/SampleButtons.test.tsx", badSpans), []);
+});
+
+test("Zero Baked-In Dogma UI (08U / Audit37-RO): scanClinicDogmaPresetUi catches rigid preset labels, RF defaults, services804nCount, and raw Europe/Moscow", () => {
+	const badUi = `
+		export const PRESETS = [{
+			title: "3 кресла (Терапия, Хирургия, Ортопедия)",
+			features: ["Приём и зубная формула FDI 11..48", "Наличные и СБП без ИНН физлиц", "Без жёсткого партионного учёта МДЛП"],
+			badge: "крафт-пакет",
+		}];
+		export const CH = [{ label: "Инстаграм" }];
+		export function Card({ tz, d }: { tz?: string; d: { services804nCount: number } }) {
+			const effectiveTz = tz ?? "Europe/Moscow";
+			return <div><span>{d.services804nCount}</span><span>{effectiveTz}</span><span>крафт-пакеты</span></div>;
+		}
+	`;
+	const hits = scanClinicDogmaPresetUi("apps/web/src/components/onboarding/BadPreset.tsx", badUi);
+	assert.ok(hits.length >= 8, `Expected >= 8 clinic_dogma_rigid_preset_ui hits, got ${hits.length}: ${JSON.stringify(hits)}`);
+	assert.ok(hits.every((h) => h.rule === "clinic_dogma_rigid_preset_ui"));
+
+	const cleanUi = `
+		export const PRESETS = [{
+			title: "Личная практика",
+			features: ["Расписание, карта пациента и зубная формула", "Оплата и чеки настраиваются отдельно"],
+		}];
+		export function Card({ tz, d }: { tz?: string; d: { servicesCount: number } }) {
+			// dente-allow-tz-default: legacy fixture preview
+			const effectiveTz = tz ?? "Europe/Moscow";
+			return <div><span>{d.servicesCount}</span><span>{effectiveTz}</span><span>Упаковки для стерилизации</span></div>;
+		}
+	`;
+	assert.deepEqual(scanClinicDogmaPresetUi("apps/web/src/components/onboarding/CleanPreset.tsx", cleanUi), []);
+	assert.deepEqual(scanClinicDogmaPresetUi("apps/web/src/components/onboarding/__tests__/BadPreset.test.tsx", badUi), []);
+	assert.deepEqual(scanClinicDogmaPresetUi("apps/web/src/utils/demoModeModules/demo.ts", badUi), []);
+	assert.deepEqual(scanClinicDogmaPresetUi("apps/web/src/components/common/humanizeRussianError.ts", badUi), []);
 });

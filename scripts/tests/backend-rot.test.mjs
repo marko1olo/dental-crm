@@ -13,6 +13,7 @@ import {
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
 	scanBackendRotAst,
+	scanClinicDogmaAndPresetRot,
 	scanCrptMdlpBearerAuth,
 	scanCyrillicAsciiWordBoundary,
 	scanCyrillicFollowedByAsciiWordClass,
@@ -1368,4 +1369,43 @@ test("Guard-Hardener TOP-2: scanOneChairConflatedWithSoloDoctor catches RBAC con
 	assert.deepEqual(scanOneChairConflatedWithSoloDoctor("apps/web/src/components/analytics/ExecutiveDashboard.tsx", allowed), []);
 	assert.deepEqual(scanOneChairConflatedWithSoloDoctor("apps/web/src/components/demo/DemoModeBanner.tsx", bad), []);
 	assert.deepEqual(scanOneChairConflatedWithSoloDoctor("apps/api/src/routes/__tests__/foo.test.ts", bad), []);
+});
+
+test("Zero Baked-In Dogma (08U / Audit37-RO): scanClinicDogmaAndPresetRot catches all 6 classes with 0 FP on clean/exempt code", () => {
+	const bad = `
+		export async function applyPreset(tx: any, _confirmResetExtraChairs: boolean, chairsCount: number, dt: Date, tz?: string) {
+			const c = Math.max(1, chairsCount);
+			const exp1 = getDefaultExpirationDate(3);
+			dt.setFullYear(dt.getFullYear() + 3);
+			const member = { isPrimaryPayer: row.canSpendFamilyWallet };
+			await tx.insert(proactiveClinicalAlerts).values({ title: "Жалоба" });
+			const n = row.services804nCount;
+			const resolvedTz = tz ?? "Europe/Moscow";
+			return { c, exp1, member, n, resolvedTz, pack: "крафт-пакет", ch: "Инстаграм" };
+		}
+	`;
+	const hits = scanClinicDogmaAndPresetRot("apps/api/src/db/settings/clinicScalePresetQueries.ts", bad);
+	const rules = new Set(hits.map((h) => h.rule));
+	assert.ok(rules.has("unused_destructive_confirm_param"));
+	assert.ok(rules.has("phantom_chairs_floor_one"));
+	assert.ok(rules.has("baked_expiry_default_years"));
+	assert.ok(rules.has("family_payer_conflated_with_wallet"));
+	assert.ok(rules.has("alert_persist_missing_target_roles"));
+	assert.ok(rules.has("hardcoded_clinic_dogma_or_rf_default"));
+	assert.equal(hits.filter((h) => h.rule === "hardcoded_clinic_dogma_or_rf_default").length, 4);
+
+	const clean = `
+		export async function applyPresetClean(tx: any, confirmResetExtraChairs: boolean, chairsCount: number, tz?: string) {
+			const member = { isPrimaryPayer: row.isFamilyHead, canSpendFamilyWallet: true };
+			await tx.insert(proactiveClinicalAlerts).values({ title: "Жалоба", targetRoles: ["manager"] });
+			// dente-allow-floor-one: guarded by chairsCount > 0 ratio denominator
+			const denom = Math.max(1, chairsCount);
+			// dente-allow-tz-default: explicit legacy import migration
+			const resolvedTz = tz ?? "Europe/Moscow";
+			return { confirmResetExtraChairs, denom, member, servicesCount: row.servicesCount, resolvedTz, pack: "упаковка для стерилизации" };
+		}
+	`;
+	assert.deepEqual(scanClinicDogmaAndPresetRot("apps/api/src/db/settings/clinicScalePresetQueries.ts", clean), []);
+	assert.deepEqual(scanClinicDogmaAndPresetRot("apps/api/src/routes/__tests__/bad.test.ts", bad), []);
+	assert.deepEqual(scanClinicDogmaAndPresetRot("apps/api/src/services/demo/SeedDb.ts", bad), []);
 });

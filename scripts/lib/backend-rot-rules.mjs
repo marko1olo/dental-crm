@@ -3880,3 +3880,219 @@ export function scanOneChairConflatedWithSoloDoctor(filePath, content) {
 	visit(sf);
 	return findings;
 }
+
+const DOGMA_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests|demo|fixtures)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|SeedDb\.ts$/i;
+const DOGMA_SPEECH_OR_SANITIZER_RE =
+	/(?:dentalSpeech|dentalGrammar|humanizeRussianError|speechPostProcessor|speechStyles|clinicTime\.ts$)/i;
+const DOGMA_ALLOW_FLOOR_ONE_RE = /\/\/\s*dente-allow-floor-one:\s*\S.{3,}/;
+const DOGMA_ALLOW_TZ_RE = /\/\/\s*dente-allow-tz-default:\s*\S.{3,}/;
+const DOGMA_ALLOW_LEGACY_DTO_RE = /\/\/\s*dente-allow-legacy-dto:\s*\S.{3,}/;
+const DOGMA_CRAFT_PACK_RE = /крафт[- ]пакет/iu;
+const DOGMA_INSTAGRAM_RE = /(?<![\p{L}\p{N}_])Инстаграм(?![\p{L}\p{N}_])/iu;
+
+function hasLineOrPrevComment(node, fullFileText, sourceLines, sf, re) {
+	const checkRanges = (ranges) =>
+		Array.isArray(ranges) && ranges.some((r) => re.test(fullFileText.slice(r.pos, r.end)));
+	if (
+		checkRanges(ts.getLeadingCommentRanges(fullFileText, node.getFullStart())) ||
+		checkRanges(ts.getTrailingCommentRanges(fullFileText, node.getEnd()))
+	) {
+		return true;
+	}
+	const lineIdx = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
+	return re.test(sourceLines[lineIdx] || "") || (lineIdx > 0 && re.test(sourceLines[lineIdx - 1] || ""));
+}
+
+/**
+ * Zero Baked-In Dogma Guard (08U / Audit37-RO, diff-scoped in check-staged-safety):
+ * Catches swallowed `_confirm*` destructive preset flags, `Math.max(1, *chair/cabinet*)`,
+ * baked `+3y` expiry defaults, `isPrimaryPayer <-> canSpendFamilyWallet` conflation,
+ * `alert_persist_missing_target_roles`, `services804nCount`, `крафт-пакет`, `Инстаграм`,
+ * and raw `||/?? "Europe/Moscow"` fallbacks outside `clinicTime.ts`.
+ */
+export function scanClinicDogmaAndPresetRot(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (!content || DOGMA_EXEMPT_PATH_RE.test(norm)) return [];
+	const isSpeechOrSanitizer = DOGMA_SPEECH_OR_SANITIZER_RE.test(norm);
+	const isClinicTimeSsot = /(?:^|\/)clinicTime\.ts$/i.test(norm);
+
+	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const fullFileText = sf.text;
+	const sourceLines = fullFileText.split(/\r?\n/);
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const findings = [];
+	const seen = new Set();
+
+	const emit = (rule, node, message) => {
+		const start = node.getStart(sf);
+		const line = lineOf(start);
+		const key = `${rule}:${line}:${start}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		findings.push({
+			rule,
+			file: norm,
+			line,
+			snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+			message,
+		});
+	};
+
+	const walk = (node) => {
+		// 1. Swallowed destructive confirmation param (`_confirmResetExtraChairs`, `_confirmDelete*`, etc.)
+		if (ts.isParameter(node) && ts.isIdentifier(node.name)) {
+			if (/^_confirm(?:Reset|Delete|Destroy|Overwrite)/i.test(node.name.text)) {
+				emit(
+					"unused_destructive_confirm_param",
+					node,
+					`Проглоченный параметр подтверждения \`${node.name.text}\` — переключение пресета или операции рискует молча скрыть/удалить данные! Реализуй реальный fail-closed guard с 409 (08U §3.1).`,
+				);
+			}
+		}
+
+		// 2. Phantom chair floor `Math.max(1, *chair/cabinet*)`
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			ts.isIdentifier(node.expression.expression) &&
+			node.expression.expression.text === "Math" &&
+			node.expression.name.text === "max" &&
+			node.arguments.length >= 2
+		) {
+			const arg0 = node.arguments[0].getText(sf).trim();
+			const restText = node.arguments.slice(1).map((a) => a.getText(sf)).join(" ");
+			if (arg0 === "1" && /(?:chair|cabinet)/i.test(restText)) {
+				if (!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_FLOOR_ONE_RE)) {
+					emit(
+						"phantom_chairs_floor_one",
+						node,
+						"`Math.max(1, *chair/cabinet*)` выдумывает 1 кресло при 0 реальных и искажает загрузку! Верни null / Empty State (или обоснуй `// dente-allow-floor-one: <причина>`).",
+					);
+				}
+			}
+		}
+
+		// 3. Baked `+3y` expiry default (`getDefaultExpirationDate(3)` or `.setFullYear(... + 3)`)
+		if (ts.isCallExpression(node)) {
+			const exprText = node.expression.getText(sf);
+			if (
+				/(?:^|\.)getDefaultExpirationDate$/.test(exprText) &&
+				node.arguments.length >= 1 &&
+				node.arguments[0].getText(sf).trim() === "3"
+			) {
+				emit(
+					"baked_expiry_default_years",
+					node,
+					"Зашитый срок годности `+3 года` скрывает отсутствие реальной даты на упаковке! Ставь `expirationUnknown: true` / `null` (08U §6).",
+				);
+			}
+			if (
+				ts.isPropertyAccessExpression(node.expression) &&
+				node.expression.name.text === "setFullYear" &&
+				node.arguments.length >= 1 &&
+				/\+\s*3\b/.test(node.arguments[0].getText(sf))
+			) {
+				emit(
+					"baked_expiry_default_years",
+					node,
+					"`.setFullYear(... + 3)` подставляет выдуманный срок годности вместо неизвестной даты (`expirationUnknown: true` / `null`).",
+				);
+			}
+
+			// 6. Alert persist missing `targetRoles` (silent ELSE true leak)
+			const isProactiveAlertInsert =
+				ts.isPropertyAccessExpression(node.expression) &&
+				node.expression.name.text === "values" &&
+				/\.insert\s*\(\s*proactiveClinicalAlerts\s*\)/.test(node.expression.expression.getText(sf));
+			const isPersistAlertCall =
+				/(?:^|\.)persist[A-Z]\w*Alert\w*$/.test(exprText) || isProactiveAlertInsert;
+			if (isPersistAlertCall && node.arguments.length >= 1) {
+				const arg0 = node.arguments[0];
+				if (ts.isObjectLiteralExpression(arg0)) {
+					const hasTargetRoles = arg0.properties.some(
+						(p) =>
+							(ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
+							ts.isIdentifier(p.name) &&
+							p.name.text === "targetRoles",
+					);
+					if (!hasTargetRoles) {
+						emit(
+							"alert_persist_missing_target_roles",
+							node,
+							"Запись проактивной тревоги без явного `targetRoles` рискует слить жалобы/финансы чужим ролям через `ELSE true`! Передай `targetRoles` явно.",
+						);
+					}
+				}
+			}
+		}
+
+		// 4. `isPrimaryPayer` conflated with `canSpendFamilyWallet`
+		if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name)) {
+			const k = node.name.text;
+			const vTxt = node.initializer.getText(sf);
+			if (
+				(k === "isPrimaryPayer" && /canSpendFamilyWallet/.test(vTxt)) ||
+				(k === "canSpendFamilyWallet" && /isPrimaryPayer/.test(vTxt))
+			) {
+				emit(
+					"family_payer_conflated_with_wallet",
+					node,
+					"`isPrimaryPayer` нельзя приравнивать к `canSpendFamilyWallet` — доступ к семейному кошельку НЕ даёт права на налоговые справки КНД 1151156 и статус главы семьи!",
+				);
+			}
+		}
+
+		// 5a. `services804nCount` legacy bureaucratic DTO identifier
+		if (ts.isIdentifier(node) && node.text === "services804nCount") {
+			if (!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_LEGACY_DTO_RE)) {
+				emit(
+					"hardcoded_clinic_dogma_or_rf_default",
+					node,
+					"Ведомственное имя поля `services804nCount` запрещено в новом коде — используй нейтральное имя (`servicesCount`).",
+				);
+			}
+		}
+
+		// 5b. Raw `|| "Europe/Moscow"` / `?? "Europe/Moscow"` outside `clinicTime.ts`
+		if (
+			!isClinicTimeSsot &&
+			ts.isBinaryExpression(node) &&
+			(node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+				node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) &&
+			ts.isStringLiteralLike(node.right) &&
+			node.right.text === "Europe/Moscow"
+		) {
+			if (!hasLineOrPrevComment(node, fullFileText, sourceLines, sf, DOGMA_ALLOW_TZ_RE)) {
+				emit(
+					"hardcoded_clinic_dogma_or_rf_default",
+					node,
+					"Сырой fallback `\"Europe/Moscow\"` сдвигает сутки и Z-отчёты не-МСК клиник! Используй `clinicTimezone` / `DEFAULT_CLINIC_TIMEZONE` из `@dental/shared`.",
+				);
+			}
+		}
+
+		// 5c. Hardcoded `крафт-пакет` / `Инстаграм` literals in prod code
+		if (!isSpeechOrSanitizer && (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+			if (DOGMA_CRAFT_PACK_RE.test(node.text)) {
+				emit(
+					"hardcoded_clinic_dogma_or_rf_default",
+					node,
+					"Жёсткий ярлык «крафт-пакет» в ядре — используй нейтральный термин («упаковки для стерилизации» / настраиваемый тип упаковки).",
+				);
+			} else if (DOGMA_INSTAGRAM_RE.test(node.text)) {
+				emit(
+					"hardcoded_clinic_dogma_or_rf_default",
+					node,
+					"«Инстаграм» запрещён как вшитый РФ-канал по умолчанию! Для реальной клиники старт пустой, РФ-каналы — только в opt-in `jurisdiction: \"RU\"`.",
+				);
+			}
+		}
+
+		ts.forEachChild(node, walk);
+	};
+
+	walk(sf);
+	return findings;
+}
