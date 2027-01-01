@@ -33,24 +33,28 @@
 	}
 	.topbar {
 		padding: 0 12px;
-		padding-top: env(safe-area-inset-top, 0px) !important;
-		padding-left: max(12px, calc(8px + env(safe-area-inset-left, 0px))) !important;
-		padding-right: max(12px, calc(8px + env(safe-area-inset-right, 0px))) !important;
-		flex-wrap: nowrap !important;
-		gap: 8px !important;
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-inline-start: max(12px, calc(8px + env(safe-area-inset-left, 0px)));
+		padding-inline-end: max(12px, calc(8px + env(safe-area-inset-right, 0px)));
+		flex-wrap: nowrap;
+		gap: 8px;
 		height: calc(48px + env(safe-area-inset-top, 0px));
 		min-height: calc(48px + env(safe-area-inset-top, 0px));
 		max-height: calc(48px + env(safe-area-inset-top, 0px));
-		align-items: center !important;
-		justify-content: space-between !important;
-		background: color-mix(in srgb, var(--paper-strong, var(--paper)) 88%, transparent) !important;
-		backdrop-filter: blur(20px) !important;
-		-webkit-backdrop-filter: blur(20px) !important;
-		border-bottom: 1px solid var(--line) !important;
-		position: sticky !important;
-		top: 0 !important;
-		z-index: 40 !important;
-		box-sizing: border-box !important;
+		align-items: center;
+		justify-content: space-between;
+		background: color-mix(in srgb, var(--paper-strong, var(--paper)) 88%, transparent);
+		backdrop-filter: blur(20px);
+		-webkit-backdrop-filter: blur(20px);
+		border-bottom: 1px solid var(--line);
+		position: sticky;
+		top: 0;
+		z-index: 40;
+		box-sizing: border-box;
+	}
+	.low-spec-mode .topbar {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
 	}
 	.topbar h1,
 	.topbar-clinic h1 {
@@ -62,7 +66,7 @@
 		max-width: 100%;
 		word-break: normal;
 		display: block;
-		padding-left: 2px;
+		padding-inline-start: 2px;
 	}
 	.topbar .eyebrow,
 	.topbar-clinic .eyebrow {
@@ -76,8 +80,8 @@
 		flex: 1;
 	}
 	.topbar-clinic {
-		min-width: 0 !important;
-		max-width: none !important;
+		min-width: 0;
+		max-width: none;
 	}
 	.compact-top-button,
 	.top-lock-button,
@@ -139,26 +143,18 @@
 	.top-actions .daily-top-button,
 	.top-actions .topbar-copilot-button,
 	.top-actions .compact-top-button {
-		display: none !important;
+		display: none;
 	}
-	@media (max-width: 767px) {
-		.top-actions {
-			display: flex;
-			align-items: center;
-			gap: 6px;
-		}
-
-		/* Полное скрытие десктопных онбординг-туров, коуч-марок и баннеров на мобильных экранах */
-		[data-testid="doctor-training-coach-mark-card"],
-		[data-testid="coach-mark-target-beacon"],
-		.tour-spotlight-root,
-		[data-testid="guided-tour-spotlight-overlay"],
-		.tour-backdrop-clickable-zone,
-		.onboarding-compact-strip,
-		.default-clinic-banner,
-		[data-testid="demo-mode-banner"] {
-			display: none !important;
-		}
+	/* Полное скрытие десктопных онбординг-туров, коуч-марок и баннеров на мобильных экранах */
+	[data-testid="doctor-training-coach-mark-card"],
+	[data-testid="coach-mark-target-beacon"],
+	.tour-spotlight-root,
+	[data-testid="guided-tour-spotlight-overlay"],
+	.tour-backdrop-clickable-zone,
+	.onboarding-compact-strip,
+	.default-clinic-banner,
+	[data-testid="demo-mode-banner"] {
+		display: none;
 	}
 }
 

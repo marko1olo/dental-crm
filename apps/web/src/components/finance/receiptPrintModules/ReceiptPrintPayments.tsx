@@ -1,5 +1,11 @@
 import React from "react";
-import { formatKopecksHumanRu, formatKopecksToRublesDisplay, rublesToKopecks } from "@dental/shared";
+import {
+	type Ffd12VatRate,
+	formatKopecksHumanRu,
+	formatKopecksToRublesDisplay,
+	rublesToKopecks,
+} from "@dental/shared";
+import { formatReceiptVatLabel } from "../fiscalEngine/receiptItemMapper.js";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface ReceiptPrintPaymentsProps {
@@ -14,6 +20,21 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 			: receipt.vat20Rub !== undefined
 				? rublesToKopecks(receipt.vat20Rub)
 				: 0;
+	const vatEntries: Array<{ readonly rate: Ffd12VatRate; readonly kopecks: number; readonly label: string }> =
+		receipt.vatByRateKopecks && Object.keys(receipt.vatByRateKopecks).length > 0
+			? Object.entries(receipt.vatByRateKopecks).flatMap(([rate, amount]) => {
+					const kop = typeof amount === "number" ? amount : 0;
+					return kop > 0
+						? [{ rate: rate as Ffd12VatRate, kopecks: kop, label: formatReceiptVatLabel(rate) }]
+						: [];
+				})
+			: vat20Kopecks > 0
+				? [{ rate: "vat_20", kopecks: vat20Kopecks, label: formatReceiptVatLabel("vat_20") }]
+				: [];
+	const retailVatHeaderLabel =
+		vatEntries.length > 0
+			? `Товары розницы (${vatEntries.map((entry) => entry.label).join(", ")})`
+			: "Товары розницы";
 	return (
 		<div className="py-3 space-y-2 border-b border-dashed border-[var(--border,#cbd5e1)]">
 			<div className="flex justify-between items-baseline font-black text-sm sm:text-base text-[var(--ink)] pt-1">
@@ -93,19 +114,25 @@ export const ReceiptPrintPayments: React.FC<ReceiptPrintPaymentsProps> = ({ rece
 							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">{formatKopecksHumanRu(receipt.medicalTotalKopecks || receipt.vatNoneKopecks || 0)}</span>
 						</div>
 						<div className="flex justify-between text-[var(--muted,#64748b)]">
-							<span>Товары розницы (НДС 20%)</span>
+							<span>{retailVatHeaderLabel}</span>
 							<span className="dente-money font-sans tabular-nums font-semibold text-[var(--ink)]">{formatKopecksHumanRu(receipt.retailTotalKopecks || 0)}</span>
 						</div>
-						<div className="flex justify-between font-bold text-[var(--ink)]">
-							<span>В том числе НДС 20%</span>
-							<span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(vat20Kopecks)}</span>
-						</div>
+						{vatEntries.map((entry) => (
+							<div key={entry.rate} className="flex justify-between font-bold text-[var(--ink)]">
+								<span>В том числе {entry.label}</span>
+								<span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(entry.kopecks)}</span>
+							</div>
+						))}
 					</div>
 				) : (
-					vat20Kopecks > 0 && (
-						<div className="flex justify-between text-xs font-bold pt-1 border-t border-dotted border-[var(--border,#cbd5e1)]">
-							<span>В том числе НДС 20%</span>
-							<span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(vat20Kopecks)}</span>
+					vatEntries.length > 0 && (
+						<div className="pt-1 border-t border-dotted border-[var(--border,#cbd5e1)] space-y-1">
+							{vatEntries.map((entry) => (
+								<div key={entry.rate} className="flex justify-between text-xs font-bold">
+									<span>В том числе {entry.label}</span>
+									<span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(entry.kopecks)}</span>
+								</div>
+							))}
 						</div>
 					)
 				)}

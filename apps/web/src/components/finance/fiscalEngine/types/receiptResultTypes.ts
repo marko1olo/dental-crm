@@ -6,6 +6,7 @@ import type {
 	Ffd12CorrectionType,
 	Ffd12OperationType,
 	Ffd12TaxationSystem,
+	Ffd12VatRate,
 	Kopecks,
 } from "@dental/shared";
 import type { Order804nFiscalReceiptItem } from "./receiptItemTypes.js";
@@ -42,6 +43,9 @@ export interface FiscalReceiptResult {
 	readonly taxRateKopecks: Kopecks;
 	readonly vat20Kopecks?: Kopecks | undefined;
 	readonly vat20Rub?: number | undefined;
+	readonly vat22Kopecks?: Kopecks | undefined;
+	readonly vat22Rub?: number | undefined;
+	readonly vatByRateKopecks?: Readonly<Partial<Record<Ffd12VatRate, Kopecks>>> | undefined;
 	readonly vatNoneKopecks?: Kopecks | undefined;
 	readonly vatNoneRub?: number | undefined;
 	readonly hasMixedItems?: boolean | undefined;

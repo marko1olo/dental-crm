@@ -59,6 +59,7 @@ describe("Batch283 — Caller card honest null balance rendering & lookup guard"
 		assert.equal(html.includes("NaN"), false);
 		assert.equal(html.includes("Аванс:"), false);
 		assert.equal(html.includes("Долг:"), false);
+		assert.equal(html.includes("text-[var(--bad-fg)]"), false);
 		assert.equal(html.includes("text-[var(--danger)]"), false);
 	});
 
@@ -85,6 +86,7 @@ describe("Batch283 — Caller card honest null balance rendering & lookup guard"
 		assert.equal(html.includes("NaN"), false);
 		assert.equal(html.includes("Аванс:"), false);
 		assert.equal(html.includes("Долг:"), false);
+		assert.equal(html.includes("text-[var(--bad-fg)]"), false);
 		assert.equal(html.includes("text-[var(--danger)]"), false);
 	});
 
@@ -131,7 +133,7 @@ describe("Batch283 — Caller card honest null balance rendering & lookup guard"
 		);
 		assert.ok(debtHtml.includes("Долг:"));
 		assert.ok(debtHtml.includes("1 500 ₽"));
-		assert.ok(debtHtml.includes("text-[var(--danger)]"));
+		assert.ok(debtHtml.includes("text-[var(--bad-fg)]"));
 		assert.equal(debtHtml.includes("Не рассчитан"), false);
 
 		const advanceHtml = renderToStaticMarkup(
@@ -147,7 +149,7 @@ describe("Batch283 — Caller card honest null balance rendering & lookup guard"
 		);
 		assert.ok(advanceHtml.includes("Аванс:"));
 		assert.ok(advanceHtml.includes("+2 000 ₽"));
-		assert.ok(advanceHtml.includes("text-[var(--success)]"));
+		assert.ok(advanceHtml.includes("text-[var(--ok-fg)]"));
 		assert.equal(advanceHtml.includes("++"), false);
 		assert.equal(advanceHtml.includes("Не рассчитан"), false);
 	});
@@ -173,6 +175,7 @@ describe("Batch283 — Caller card honest null balance rendering & lookup guard"
 		assert.equal(statusHtml.includes("0 ₽"), false);
 		assert.equal(statusHtml.includes("NaN"), false);
 		assert.equal(statusHtml.includes("Есть задолженность"), false);
+		assert.equal(statusHtml.includes("text-[var(--bad-fg)]"), false);
 		assert.equal(statusHtml.includes("text-[var(--danger)]"), false);
 
 		const drawerHtml = renderToStaticMarkup(

@@ -1,5 +1,6 @@
 import React from "react";
 import { formatKopecksHumanRu, formatKopecksToRublesDisplay } from "@dental/shared";
+import { formatReceiptVatLabel } from "../fiscalEngine/receiptItemMapper.js";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface ReceiptPrintItemsProps {
@@ -50,8 +51,8 @@ export const ReceiptPrintItems: React.FC<ReceiptPrintItemsProps> = ({ items }) =
 						</div>
 						<div className="flex justify-between text-xs text-[var(--muted,#64748b)]">
 							<span>
-								{it.isRetail || it.vatRate === "vat_20"
-									? <>НДС 20% = <span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(it.taxRateKopecks || 0)}</span></>
+								{it.vatRate && it.vatRate !== "vat_none" && it.vatRate !== "none"
+									? <>{formatReceiptVatLabel(it.vatRate)} = <span className="dente-money font-sans tabular-nums">{formatKopecksToRublesDisplay(it.taxRateKopecks || 0)}</span></>
 									: "Без НДС"}
 							</span>
 							<span

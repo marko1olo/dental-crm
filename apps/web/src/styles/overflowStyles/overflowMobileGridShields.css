@@ -7,11 +7,44 @@
 	.topbar {
 		width: 100%;
 		max-width: 100%;
-		margin-left: 0;
-		margin-right: 0;
+		margin-inline: 0;
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-inline-start: max(12px, calc(8px + env(safe-area-inset-left, 0px)));
+		padding-inline-end: max(12px, calc(8px + env(safe-area-inset-right, 0px)));
+		flex-wrap: nowrap;
+		gap: 8px;
 		height: calc(48px + env(safe-area-inset-top, 0px));
 		min-height: calc(48px + env(safe-area-inset-top, 0px));
 		max-height: calc(48px + env(safe-area-inset-top, 0px));
+		align-items: center;
+		justify-content: space-between;
+		background: color-mix(in srgb, var(--paper-strong, var(--paper)) 88%, transparent);
+		backdrop-filter: blur(20px);
+		-webkit-backdrop-filter: blur(20px);
+		border-bottom: 1px solid var(--line);
+		position: sticky;
+		top: 0;
+		z-index: 40;
+		box-sizing: border-box;
+	}
+	.low-spec-mode .topbar {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+
+	.topbar .top-actions .secondary-button,
+	.topbar .top-actions .daily-top-button,
+	.topbar .top-actions .topbar-copilot-button,
+	.topbar .top-actions .compact-top-button,
+	[data-testid="doctor-training-coach-mark-card"],
+	[data-testid="coach-mark-target-beacon"],
+	.tour-spotlight-root,
+	[data-testid="guided-tour-spotlight-overlay"],
+	.tour-backdrop-clickable-zone,
+	.onboarding-compact-strip,
+	.default-clinic-banner,
+	[data-testid="demo-mode-banner"] {
+		display: none;
 	}
 
 	.patients-header {

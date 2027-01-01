@@ -2,6 +2,7 @@ import {
 	type Ffd12CorrectionType,
 	type Ffd12OperationType,
 	type Ffd12TaxationSystem,
+	type Ffd12VatRate,
 	format54FzFtsQrString,
 	formatDateKeyInTimeZone,
 	kopecksToNumericString,
@@ -54,6 +55,7 @@ export interface GenerateFiscalReceiptParams {
 	readonly ofdUrl?: string | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly now?: Date | undefined;
+	readonly retailDefaultVatRate?: Ffd12VatRate | undefined;
 }
 
 const TAXATION_NAMES: Record<Ffd12TaxationSystem, string> = {
@@ -83,10 +85,10 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 		correctionType, correctionDocDate, correctionDocNumber, correctionReason, originalReceiptNumber,
 		originalFiscalDocumentNumber, originalFiscalSign, refundReason, payerType = "individual", buyerInn, buyerName,
 		fnSerial: passedFnSerial, fiscalDocumentNumber: passedFiscalDocumentNumber, fiscalSign: passedFiscalSign,
-		ofdUrl: passedOfdUrl, clinicTimezone, now: nowParam,
+		ofdUrl: passedOfdUrl, clinicTimezone, now: nowParam, retailDefaultVatRate,
 	} = params;
 
-	const fiscalData = mapTreatmentItemsToFiscalReceipt(items);
+	const fiscalData = mapTreatmentItemsToFiscalReceipt(items, "full_payment", retailDefaultVatRate);
 	const payments = calculateSplitPaymentAllocation(fiscalData.totalKopecks, splitPayment);
 	const now = nowParam ?? new Date();
 	const resolvedTz = resolveValidIanaTimeZone(clinicTimezone ?? storeProfile?.timezone, "Europe/Moscow");
@@ -151,8 +153,11 @@ export function generateFiscalReceipt(params: GenerateFiscalReceiptParams): Fisc
 		fnSerial, fiscalDocumentNumber, fiscalSign, shiftNumber, cashierFullName, ...(cashierInn ? { cashierInn } : {}),
 		clinicLegalName, clinicInn, clinicAddress, taxationSystem, taxationSystemName: TAXATION_NAMES[taxationSystem] || "УСН Доходы",
 		customerContact, patientName, patientId, items: fiscalData.items, payments, totalRub: payments.totalRub, totalKopecks: payments.totalKopecks,
-		grossRub: fiscalData.grossRub, grossKopecks: fiscalData.grossKopecks, taxRateKopecks: fiscalData.taxRateKopecks, vat20Kopecks: fiscalData.vat20Kopecks,
-		vat20Rub: fiscalData.vat20Rub, vatNoneKopecks: fiscalData.vatNoneKopecks, vatNoneRub: fiscalData.vatNoneRub, hasMixedItems: fiscalData.hasMixedItems,
+		grossRub: fiscalData.grossRub, grossKopecks: fiscalData.grossKopecks, taxRateKopecks: fiscalData.taxRateKopecks,
+		vat20Kopecks: fiscalData.vat20Kopecks, vat20Rub: fiscalData.vat20Rub,
+		vat22Kopecks: fiscalData.vat22Kopecks, vat22Rub: fiscalData.vat22Rub,
+		vatByRateKopecks: fiscalData.vatByRateKopecks,
+		vatNoneKopecks: fiscalData.vatNoneKopecks, vatNoneRub: fiscalData.vatNoneRub, hasMixedItems: fiscalData.hasMixedItems,
 		retailTotalKopecks: fiscalData.retailTotalKopecks, medicalTotalKopecks: fiscalData.medicalTotalKopecks, insuranceCoveredRub: payments.insuranceRub,
 		...(splitPayment.guaranteeLetterNumber ? { guaranteeLetterNumber: splitPayment.guaranteeLetterNumber } : {}),
 		patientCoPayRub: payments.patientCoPayRub, taxDeductionCategory: fiscalData.taxDeductionSummaryCode,

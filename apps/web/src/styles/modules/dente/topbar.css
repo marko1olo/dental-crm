@@ -228,8 +228,8 @@ html.dark:not([data-theme]) .topbar .eyebrow,
 
 @media (max-width: 767px) {
 	.topbar {
-		padding: 0 10px !important;
-		gap: 6px !important;
+		padding: 0 10px;
+		gap: 6px;
 		min-height: 48px;
 		height: 48px;
 		max-height: 48px;

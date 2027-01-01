@@ -406,10 +406,16 @@
 	padding-inline: 0.5rem;
 }
 @media (max-width: 767px) {
+	.ortho-compact-input,
 	.ortho-darkroom-input {
-		height: 2.5rem;
-		min-height: 2.5rem;
+		height: 2.75rem;
+		min-height: 44px;
 	}
+}
+html.mobile-touch-shell .ortho-compact-input,
+html.mobile-touch-shell .ortho-darkroom-input {
+	height: 2.75rem;
+	min-height: 44px;
 }
 
 .ortho-touch-button {

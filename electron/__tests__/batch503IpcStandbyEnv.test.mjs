@@ -13,6 +13,7 @@ import {
 	buildStandbyCanonicalString,
 } from "../src/daemons/warmLanStandbyDaemon.cjs";
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
+import { startRoleBasedBackgroundServices } from "../main.cjs";
 
 const ENV_KEYS = [
 	"DENTE_WARM_STANDBY_NODE_ID",
@@ -240,5 +241,63 @@ describe("Batch503 Electron ipcHandlers resolveStandbyDaemon env forwarding", ()
 		});
 		assert.equal(recovered.ok, true);
 		assert.ok(seen.length >= 2);
+	});
+
+	it("4. main.cjs startRoleBasedBackgroundServices forwards trimmed warm_standby HMAC env vars and preserves fallback when unset", () => {
+		const userDataDir = makeTempDir("dente-b509-main-standby-");
+		const captured = [];
+		const noopSentinel = {
+			subscribe() {},
+			checkNow: async () => ({ level: "ok" }),
+			start() {},
+			stop() {},
+		};
+		const createWarmStandbyFn = (opts) => {
+			captured.push(opts);
+			return { started: false, start() { this.started = true; }, stop() {} };
+		};
+
+		const handlesWithEnv = startRoleBasedBackgroundServices({
+			userDataDir,
+			wsIdentity: {
+				nodeRole: "warm_standby",
+				workstationId: "ws-fallback-id",
+				deviceFingerprint: "fp-fallback-id",
+				clinicServerUrl: "http://127.0.0.1:4100",
+			},
+			env: {
+				DENTE_WARM_STANDBY_NODE_ID: "  env-node-509  ",
+				DENTE_WARM_STANDBY_HMAC_SECRET: "  env-hmac-509  ",
+				DENTE_WARM_STANDBY_ORGANIZATION_ID: "  01950000-0000-7000-8000-000000005090  ",
+			},
+			createDiskSentinelFn: () => noopSentinel,
+			createWarmStandbyFn,
+			createManifestWatcherFn: null,
+		});
+		assert.equal(handlesWithEnv.warmStandbyDaemon.started, true);
+		assert.equal(captured[0].nodeId, "env-node-509");
+		assert.equal(captured[0].hmacSecret, "env-hmac-509");
+		assert.equal(captured[0].organizationId, "01950000-0000-7000-8000-000000005090");
+
+		startRoleBasedBackgroundServices({
+			userDataDir,
+			wsIdentity: {
+				nodeRole: "warm_standby",
+				workstationId: "ws-fallback-id",
+				deviceFingerprint: "fp-fallback-id",
+				clinicServerUrl: "http://127.0.0.1:4100",
+			},
+			env: {
+				DENTE_WARM_STANDBY_NODE_ID: "   ",
+				DENTE_WARM_STANDBY_HMAC_SECRET: "",
+				DENTE_WARM_STANDBY_ORGANIZATION_ID: "   ",
+			},
+			createDiskSentinelFn: () => noopSentinel,
+			createWarmStandbyFn,
+			createManifestWatcherFn: null,
+		});
+		assert.equal(captured[1].nodeId, "ws-fallback-id");
+		assert.equal("hmacSecret" in captured[1], false);
+		assert.equal("organizationId" in captured[1], false);
 	});
 });

@@ -609,13 +609,28 @@ describe("Batch116 — payments.invoice_id coalesce, refunds & FORCE RLS", { con
 				lockedPayment: lockedWhRef,
 			});
 			assert.equal(whRefRes.statusCode, 200);
+			const whRefundPaymentId =
+				typeof whRefRes.body.paymentId === "string" ? whRefRes.body.paymentId : null;
+			assert.ok(
+				whRefundPaymentId && whRefundPaymentId !== payWebhookRefId,
+				"Webhook refund must return inserted negative refund row id",
+			);
+			const [whRefundRow] = await tx
+				.select()
+				.from(payments)
+				.where(and(eq(payments.organizationId, ORG_A), eq(payments.id, whRefundPaymentId)));
+			assert.ok(whRefundRow, "Inserted negative refund row must exist");
+			assert.equal(whRefundRow.parentPaymentId, payWebhookRefId);
+			assert.equal(whRefundRow.invoiceId, invWebhookRef);
+			assert.equal(whRefundRow.amountKopecks, -150_000n);
 			const [invWhAfter] = await tx.select().from(patientInvoices).where(eq(patientInvoices.id, invWebhookRef));
 			assert.equal(invWhAfter?.status, "refunded");
 			const [qWh] = await tx
 				.select()
 				.from(fiscalReceiptQueue)
-				.where(and(eq(fiscalReceiptQueue.organizationId, ORG_A), eq(fiscalReceiptQueue.paymentId, payWebhookRefId)));
-			assert.equal(readPayloadInvoiceId(qWh?.payloadJson), invWebhookRef);
+				.where(and(eq(fiscalReceiptQueue.organizationId, ORG_A), eq(fiscalReceiptQueue.paymentId, whRefundPaymentId)));
+			assert.ok(qWh, "Return receipt must reference inserted refund row id");
+			assert.equal(readPayloadInvoiceId(qWh.payloadJson), invWebhookRef);
 		});
 
 		// Manual SBP refund: partial then full on invoice_id-only payment

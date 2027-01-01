@@ -342,12 +342,21 @@ function startRoleBasedBackgroundServices({
 
 	if (nodeRole === "warm_standby" && userDataDir) {
 		const snapshotPublicKeyPem = env.DENTE_SNAPSHOT_PUBLIC_KEY_PEM?.trim() || undefined;
+		const standbyNodeId =
+			env.DENTE_WARM_STANDBY_NODE_ID?.trim() ||
+			wsIdentity.workstationId ||
+			wsIdentity.deviceFingerprint ||
+			undefined;
+		const hmacSecret = env.DENTE_WARM_STANDBY_HMAC_SECRET?.trim() || undefined;
+		const organizationId = env.DENTE_WARM_STANDBY_ORGANIZATION_ID?.trim() || undefined;
 		const standby = createWarmStandbyFn({
 			userDataDir,
 			primaryServerUrl: () => wsIdentity.clinicServerUrl || resolveClinicServerUrlFn(),
-			nodeId: wsIdentity.workstationId || wsIdentity.deviceFingerprint || undefined,
+			nodeId: standbyNodeId,
 			diskSentinel: handles.diskSentinel,
 			...(snapshotPublicKeyPem ? { snapshotPublicKeyPem } : {}),
+			...(hmacSecret ? { hmacSecret } : {}),
+			...(organizationId ? { organizationId } : {}),
 			authToken: () => env.DENTE_STAFF_TOKEN || getCachedSecretsFn(userDataDir)?.vaultServiceToken || "",
 		});
 		standby.start();

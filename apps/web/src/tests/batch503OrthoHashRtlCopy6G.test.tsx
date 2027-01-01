@@ -64,6 +64,8 @@ function auditLogicalHorizontalOffsets(
 const ORTHO_STUDIO_CSS_AST = parseWebCss("components/orthodontics/styles/orthodonticsStudio.css");
 const CHECKOUT_CAPTURE_CSS_AST = parseWebCss("styles/checkoutStyles/checkoutPaymentCapture.css");
 const RESPONSIVE_NAV_CSS_AST = parseWebCss("styles/modules/dente/responsive-nav.css");
+const TOPBAR_CSS_AST = parseWebCss("styles/modules/dente/topbar.css");
+const OVERFLOW_MOBILE_SHIELDS_CSS_AST = parseWebCss("styles/overflowStyles/overflowMobileGridShields.css");
 
 describe("Batch503: Ortho !important, checksum SSOT, RTL CSS & saving copy (6G)", () => {
 	it("1. 4 ortho components emit zero Tailwind !important overrides and bind real orthodonticsStudio.css classes", () => {
@@ -380,5 +382,110 @@ describe("Batch503: Ortho !important, checksum SSOT, RTL CSS & saving copy (6G)"
 		);
 		assert.ok(reserveHtml.includes("Забронировать время"));
 		assert.equal(reserveHtml.includes("Сохранение..."), false);
+	});
+
+	it("5. Batch509: responsive-nav has 0 !important and logical padding, overrides layer preserves mobile topbar/banners, ortho inputs hit 44px on mobile/touch-shell only", () => {
+		const navImportantDecls: string[] = [];
+		const navPhysicalPaddingOrOffset: string[] = [];
+		RESPONSIVE_NAV_CSS_AST.walkDecls((decl) => {
+			if (decl.important) {
+				navImportantDecls.push(`${decl.prop}:${decl.value}`);
+			}
+			if (
+				decl.prop === "padding-left" ||
+				decl.prop === "padding-right" ||
+				decl.prop === "left" ||
+				decl.prop === "right"
+			) {
+				navPhysicalPaddingOrOffset.push(`${decl.prop}:${decl.value}`);
+			}
+		});
+		assert.deepEqual(navImportantDecls, [], "responsive-nav.css must contain zero !important declarations");
+		assert.deepEqual(navPhysicalPaddingOrOffset, [], "responsive-nav.css must use logical padding-inline-* / inset-inline-*");
+
+		TOPBAR_CSS_AST.walkAtRules("media", (atRule) => {
+			if (!atRule.params.includes("767px")) return;
+			atRule.walkRules((rule) => {
+				if (rule.selector.trim() !== ".topbar") return;
+				rule.walkDecls((decl) => {
+					if (decl.prop === "padding" || decl.prop === "gap") {
+						assert.equal(Boolean(decl.important), false, `topbar.css mobile .topbar ${decl.prop} must not use !important`);
+					}
+				});
+			});
+		});
+
+		let hasSafeAreaTop = false;
+		let hasDemoBannerHidden = false;
+		let hasCoachCardHidden = false;
+		let hasTopActionSecondaryHidden = false;
+		OVERFLOW_MOBILE_SHIELDS_CSS_AST.walkAtRules("media", (atRule) => {
+			if (!atRule.params.includes("767px")) return;
+			atRule.walkRules((rule) => {
+				if (rule.selector.trim() === ".topbar") {
+					rule.walkDecls((decl) => {
+						if (decl.prop === "padding-top" && decl.value.includes("safe-area-inset-top")) {
+							hasSafeAreaTop = true;
+							assert.equal(Boolean(decl.important), false);
+						}
+					});
+				}
+				if (rule.selector.includes('[data-testid="demo-mode-banner"]')) {
+					rule.walkDecls("display", (decl) => {
+						if (decl.value.trim() === "none") hasDemoBannerHidden = true;
+					});
+				}
+				if (rule.selector.includes('[data-testid="doctor-training-coach-mark-card"]')) {
+					rule.walkDecls("display", (decl) => {
+						if (decl.value.trim() === "none") hasCoachCardHidden = true;
+					});
+				}
+				if (rule.selector.includes(".topbar .top-actions .secondary-button")) {
+					rule.walkDecls("display", (decl) => {
+						if (decl.value.trim() === "none") hasTopActionSecondaryHidden = true;
+					});
+				}
+			});
+		});
+		assert.equal(hasSafeAreaTop, true);
+		assert.equal(hasDemoBannerHidden, true);
+		assert.equal(hasCoachCardHidden, true);
+		assert.equal(hasTopActionSecondaryHidden, true);
+
+		// Ortho input desktop vs <=767px / html.mobile-touch-shell heights (zero global pointer: coarse, zero 768px trap)
+		let desktopCompactMinH = "";
+		let desktopDarkroomMinH = "";
+		let mobile767CompactMinH = "";
+		let mobile767DarkroomMinH = "";
+		let touchShellCompactMinH = "";
+		let touchShellDarkroomMinH = "";
+		ORTHO_STUDIO_CSS_AST.walkAtRules("media", (atRule) => {
+			assert.equal(/pointer\s*:\s*coarse/i.test(atRule.params), false, "Ban global pointer: coarse in orthodonticsStudio.css");
+			assert.equal(/max-width:\s*768px/.test(atRule.params), false, "Ban 1px max-width: 768px trap in orthodonticsStudio.css");
+		});
+		ORTHO_STUDIO_CSS_AST.walkRules((rule) => {
+			const parentMedia =
+				rule.parent && rule.parent.type === "atrule" && rule.parent.name === "media"
+					? rule.parent.params
+					: null;
+			rule.walkDecls("min-height", (decl) => {
+				if (!parentMedia && rule.selector.trim() === ".ortho-compact-input") desktopCompactMinH = decl.value.trim();
+				if (!parentMedia && rule.selector.trim() === ".ortho-darkroom-input") desktopDarkroomMinH = decl.value.trim();
+				if (parentMedia && parentMedia.includes("max-width: 767px")) {
+					if (rule.selector.includes(".ortho-compact-input")) mobile767CompactMinH = decl.value.trim();
+					if (rule.selector.includes(".ortho-darkroom-input")) mobile767DarkroomMinH = decl.value.trim();
+				}
+				if (!parentMedia && rule.selector.includes("html.mobile-touch-shell")) {
+					if (rule.selector.includes(".ortho-compact-input")) touchShellCompactMinH = decl.value.trim();
+					if (rule.selector.includes(".ortho-darkroom-input")) touchShellDarkroomMinH = decl.value.trim();
+				}
+			});
+		});
+		assert.equal(desktopCompactMinH, "1.75rem", "Desktop .ortho-compact-input must stay 28px");
+		assert.equal(desktopDarkroomMinH, "2rem", "Desktop .ortho-darkroom-input must stay 32px");
+		assert.equal(mobile767CompactMinH, "44px", "Mobile <=767px .ortho-compact-input must be 44px");
+		assert.equal(mobile767DarkroomMinH, "44px", "Mobile <=767px .ortho-darkroom-input must be 44px");
+		assert.equal(touchShellCompactMinH, "44px", "html.mobile-touch-shell .ortho-compact-input must be 44px");
+		assert.equal(touchShellDarkroomMinH, "44px", "html.mobile-touch-shell .ortho-darkroom-input must be 44px");
 	});
 });

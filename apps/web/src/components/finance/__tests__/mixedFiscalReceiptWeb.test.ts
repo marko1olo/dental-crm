@@ -7,12 +7,16 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	calculateSplitPaymentAllocation,
 	calculateTaxDeductionBreakdown,
 	generateFiscalReceipt54Fz,
 	mapTreatmentItemsToFiscalReceipt,
 } from "../fiscalReceiptEngine.js";
+import { ReceiptPrintItems } from "../receiptPrintModules/ReceiptPrintItems.js";
+import { ReceiptPrintPayments } from "../receiptPrintModules/ReceiptPrintPayments.js";
 import type { TreatmentPlanItem } from "../../treatment-plans/types/index.js";
 
 describe("Web 54-FZ Mixed Fiscal Receipts & Gift Certificates Suite", () => {
@@ -238,5 +242,103 @@ describe("Web 54-FZ Mixed Fiscal Receipts & Gift Certificates Suite", () => {
 		assert.equal(preview.fiscalDocumentNumber, "");
 		assert.equal(preview.fiscalSign, "");
 		assert.equal(preview.ofdUrl, "");
+	});
+
+	it("8. Batch509: 2026 RF default retail VAT is vat_22 (never vat_20), honors explicit vat_5/vat_7, keeps certificates vat_none, and prints dynamic VAT labels", () => {
+		const retailDefaultItem: TreatmentPlanItem = {
+			id: "retail-2026-default",
+			code804n: "RETAIL",
+			name: "Ирригатор портативный",
+			category: "irrigators",
+			unitPriceRub: 1220,
+			priceRub: 1220,
+			quantity: 1,
+			discountRub: 0,
+			phase: 1,
+			stageKind: "stage_1_therapy",
+			isRetail: true,
+		};
+		const retailVat5Item: TreatmentPlanItem = {
+			id: "retail-2026-vat5",
+			code804n: "RETAIL",
+			name: "Зубная паста",
+			category: "pastes",
+			unitPriceRub: 1050,
+			priceRub: 1050,
+			quantity: 1,
+			discountRub: 0,
+			phase: 1,
+			stageKind: "stage_1_therapy",
+			vatRate: "vat_5",
+			isRetail: true,
+		};
+		const certDefaultItem: TreatmentPlanItem = {
+			id: "cert-default-2026",
+			code804n: "CERTIFICATE",
+			name: "Подарочный сертификат 5 000 ₽",
+			category: "certificates",
+			unitPriceRub: 5000,
+			priceRub: 5000,
+			quantity: 1,
+			discountRub: 0,
+			phase: 1,
+			stageKind: "stage_1_therapy",
+			isRetail: true,
+		};
+
+		const mapped = mapTreatmentItemsToFiscalReceipt([
+			medicalItem,
+			retailDefaultItem,
+			retailVat5Item,
+			certDefaultItem,
+		]);
+		assert.equal(mapped.hasMixedItems, true);
+		assert.equal(mapped.items[1]?.vatRate, "vat_22");
+		assert.equal(mapped.items[1]?.taxRateKopecks, 22_000);
+		assert.equal(mapped.vat22Kopecks, 22_000);
+		assert.equal(mapped.vat22Rub, 220);
+		assert.equal(mapped.vat20Kopecks, 0);
+		assert.equal(mapped.items[2]?.vatRate, "vat_5");
+		assert.equal(mapped.items[2]?.taxRateKopecks, 5_000);
+		assert.equal(mapped.vatByRateKopecks.vat_5, 5_000);
+		assert.equal(mapped.items[3]?.vatRate, "vat_none");
+		assert.equal(mapped.items[3]?.paymentSubject, "payment");
+		assert.equal(mapped.items[3]?.taxRateKopecks, 0);
+		assert.equal(mapped.vatNoneKopecks, 1_000_000);
+		assert.equal(mapped.taxRateKopecks, 27_000);
+
+		const receipt2026 = generateFiscalReceipt54Fz({
+			items: [medicalItem, retailDefaultItem],
+			splitPayment: { cardRub: 6220 },
+			patientId: "pat-2026",
+			patientName: "Тестов Алексей",
+			customerContact: "+79001112233",
+		});
+		assert.equal(receipt2026.vat22Kopecks, 22_000);
+		assert.equal(receipt2026.vat20Kopecks, 0);
+		assert.equal(receipt2026.hasMixedItems, true);
+
+		const itemsHtml = renderToStaticMarkup(React.createElement(ReceiptPrintItems, { items: receipt2026.items }));
+		const paymentsHtml = renderToStaticMarkup(React.createElement(ReceiptPrintPayments, { receipt: receipt2026 }));
+		assert.ok(itemsHtml.includes("НДС 22%"));
+		assert.equal(itemsHtml.includes("НДС 20%"), false);
+		assert.ok(paymentsHtml.includes("НДС 22%"));
+		assert.equal(paymentsHtml.includes("НДС 20%"), false);
+
+		const customProfileReceipt = generateFiscalReceipt54Fz({
+			items: [{ ...retailDefaultItem, unitPriceRub: 1070, priceRub: 1070 }],
+			splitPayment: { cardRub: 1070 },
+			patientId: "pat-usn7",
+			patientName: "Тестов Павел",
+			customerContact: "+79001112234",
+			retailDefaultVatRate: "vat_7",
+		});
+		assert.equal(customProfileReceipt.items[0]?.vatRate, "vat_7");
+		assert.equal(customProfileReceipt.items[0]?.taxRateKopecks, 7_000);
+		assert.equal(customProfileReceipt.vatByRateKopecks?.vat_7, 7_000);
+		assert.equal(customProfileReceipt.vat22Kopecks, 0);
+		assert.equal(customProfileReceipt.vatNoneKopecks, 0);
+		const usn7PaymentsHtml = renderToStaticMarkup(React.createElement(ReceiptPrintPayments, { receipt: customProfileReceipt }));
+		assert.ok(usn7PaymentsHtml.includes("НДС 7%"));
 	});
 });
