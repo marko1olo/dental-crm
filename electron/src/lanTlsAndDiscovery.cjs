@@ -10,8 +10,10 @@
  * - Automatically regenerates SAN certificate when DHCP assigns a new LAN IPv4.
  */
 
+const { execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
@@ -131,6 +133,42 @@ function derName(commonName, orgName = "DENTE Clinic Local") {
 	]);
 }
 
+function isCertificateCurrentlyValid(x509, nowMs = Date.now()) {
+	const validFrom = Date.parse(x509.validFrom);
+	const validTo = Date.parse(x509.validTo);
+	return Number.isFinite(validFrom) && Number.isFinite(validTo) && nowMs >= validFrom && nowMs <= validTo;
+}
+
+/**
+ * Best-effort Windows NTFS ACL hardening for local TLS private keys (no shell).
+ * Note: full DPAPI / safeStorage wrapping of `ca-key.pem` requires a separate migration
+ * so Fastify HTTPS startup and legacy installs remain backwards-compatible.
+ */
+function restrictWindowsPrivateKeyAcl(filePath) {
+	if (process.platform !== "win32" || !filePath) return;
+	try {
+		const username = os.userInfo().username;
+		if (!username || !/^[A-Za-z0-9._ -]+$/.test(username)) {
+			logger.warn("Skipped icacls hardening due to unexpected username", { filePath });
+			return;
+		}
+		const domain = process.env.USERDOMAIN && /^[A-Za-z0-9._-]+$/.test(process.env.USERDOMAIN)
+			? process.env.USERDOMAIN
+			: "";
+		const principal = domain ? `${domain}\\${username}` : username;
+		execFileSync(
+			"icacls.exe",
+			[filePath, "/inheritance:r", "/grant:r", `${principal}:(F)`, "*S-1-5-18:(F)", "*S-1-5-32-544:(F)"],
+			{ windowsHide: true, timeout: 2000, stdio: "ignore" },
+		);
+	} catch (err) {
+		logger.warn("Best-effort Windows ACL restriction on TLS private key failed", {
+			filePath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+}
+
 function buildSanExtension(dnsNames, ipAddresses) {
 	const generalNames = [];
 	for (const dns of dnsNames) {
@@ -138,11 +176,13 @@ function buildSanExtension(dnsNames, ipAddresses) {
 		generalNames.push(derWrap(0x82, Buffer.from(dns, "ascii")));
 	}
 	for (const ip of ipAddresses) {
-		const octets = ip.split(".").map((n) => Number.parseInt(n, 10) & 0xff);
-		if (octets.length === 4) {
-			// iPAddress [7] IMPLICIT OCTET STRING
-			generalNames.push(derWrap(0x87, Buffer.from(octets)));
+		const cleanIp = typeof ip === "string" ? ip.trim() : "";
+		if (!net.isIPv4(cleanIp)) {
+			throw new Error(`INVALID_SAN_IPV4:${String(ip)}`);
 		}
+		const octets = cleanIp.split(".").map((n) => Number.parseInt(n, 10));
+		// iPAddress [7] IMPLICIT OCTET STRING
+		generalNames.push(derWrap(0x87, Buffer.from(octets)));
 	}
 	return derSeq([
 		derOid("2.5.29.17"), // subjectAltName
@@ -157,10 +197,10 @@ function pemFromDer(label, derBuf) {
 }
 
 function parseCertificateDerFromPem(pem) {
-	const b64 = String(pem || "")
-		.replace(/-----BEGIN [^-]+-----/g, "")
-		.replace(/-----END [^-]+-----/g, "")
-		.replace(/\s+/g, "");
+	const text = String(pem || "");
+	const match = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/);
+	if (!match) return Buffer.alloc(0);
+	const b64 = match[2].replace(/\s+/g, "");
 	return Buffer.from(b64, "base64");
 }
 
@@ -389,6 +429,7 @@ function ensureClinicLanTlsFiles({
 		caFingerprintSha256 = ca.caFingerprintSha256;
 		writeBufferDurableSync(caCertPath, caCertPem, { mode: 0o644, encoding: "utf8" });
 		writeBufferDurableSync(caKeyPath, caKeyPem, { mode: 0o600, encoding: "utf8" });
+		restrictWindowsPrivateKeyAcl(caKeyPath);
 		caCreated = true;
 	}
 
@@ -396,7 +437,13 @@ function ensureClinicLanTlsFiles({
 		.toLowerCase()
 		.replace(/[^a-z0-9-]/g, "") || "clinic";
 	const resolvedPort = Number(httpsPort) || DEFAULT_LAN_HTTPS_PORT;
-	const activeIps = Array.from(new Set(["127.0.0.1", ...(lanIps || getActiveLanIpv4Addresses())]));
+	const rawActiveIps = Array.from(new Set(["127.0.0.1", ...(lanIps || getActiveLanIpv4Addresses())]));
+	for (const ip of rawActiveIps) {
+		if (typeof ip !== "string" || !net.isIPv4(ip.trim())) {
+			throw new Error(`INVALID_SAN_IPV4:${String(ip)}`);
+		}
+	}
+	const activeIps = rawActiveIps.map((ip) => ip.trim());
 	const existingState = readJsonDurableSync(tlsStatePath);
 
 	const leafMissing = !fs.existsSync(leafCertPath) || !fs.existsSync(leafKeyPath);
@@ -422,6 +469,7 @@ function ensureClinicLanTlsFiles({
 		});
 		writeBufferDurableSync(leafCertPath, leaf.certPem, { mode: 0o644, encoding: "utf8" });
 		writeBufferDurableSync(leafKeyPath, leaf.keyPem, { mode: 0o600, encoding: "utf8" });
+		restrictWindowsPrivateKeyAcl(leafKeyPath);
 		state = {
 			clinicHex: cleanHex,
 			httpsPort: resolvedPort,
@@ -540,7 +588,7 @@ function resolveTrustedLanCaPath(userDataDir) {
  * Validates and durably persists a clinic Local Root CA certificate on a client workstation.
  * Rejects malformed PEMs and fingerprint mismatches so a MITM cannot inject a rogue CA.
  */
-function saveTrustedLanCaCert({ userDataDir, caCertPem, expectedFingerprintSha256 = null } = {}) {
+function saveTrustedLanCaCert({ userDataDir, caCertPem, expectedFingerprintSha256 = null, nowMs = Date.now() } = {}) {
 	const rawPem = typeof caCertPem === "string" ? caCertPem.trim() : "";
 	if (!rawPem.includes("-----BEGIN CERTIFICATE-----")) {
 		return { ok: false, code: "INVALID_CA_PEM", error: "Передан некорректный сертификат локальной сети." };
@@ -557,6 +605,9 @@ function saveTrustedLanCaCert({ userDataDir, caCertPem, expectedFingerprintSha25
 	}
 	if (!x509.ca) {
 		return { ok: false, code: "NOT_A_CA_CERTIFICATE", error: "Сертификат не является корневым центром сертификации (CA)." };
+	}
+	if (!isCertificateCurrentlyValid(x509, nowMs)) {
+		return { ok: false, code: "CA_CERTIFICATE_EXPIRED", error: "Срок действия корневого сертификата истёк или ещё не наступил." };
 	}
 	const actualFingerprint = crypto.createHash("sha256").update(x509.raw).digest("hex");
 	const expectedClean =
@@ -582,8 +633,9 @@ function saveTrustedLanCaCert({ userDataDir, caCertPem, expectedFingerprintSha25
 	};
 }
 
-function loadTrustedLanCaCert(userDataDir) {
+function loadTrustedLanCaCert(userDataDir, options = {}) {
 	if (!userDataDir || typeof userDataDir !== "string") return null;
+	const nowMs = options && Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
 	const tlsDir = path.join(path.resolve(userDataDir), "lan-tls");
 	const candidates = [
 		path.join(tlsDir, TRUSTED_LAN_CA_FILE_NAME),
@@ -595,6 +647,14 @@ function loadTrustedLanCaCert(userDataDir) {
 			const pem = fs.readFileSync(candidatePath, "utf8");
 			const x509 = new crypto.X509Certificate(pem);
 			if (!x509.ca) continue;
+			if (!isCertificateCurrentlyValid(x509, nowMs)) {
+				logger.warn("Skipped expired or not-yet-valid trusted LAN CA candidate", {
+					candidatePath,
+					validFrom: x509.validFrom,
+					validTo: x509.validTo,
+				});
+				continue;
+			}
 			return {
 				caPath: candidatePath,
 				caCertPem: pem,
@@ -629,14 +689,10 @@ function verifyCertificateAgainstTrustedCa({
 		if (!ca.ca) {
 			return { trusted: false, reason: "trusted_root_not_ca" };
 		}
-		const validFrom = Date.parse(leaf.validFrom);
-		const validTo = Date.parse(leaf.validTo);
-		if (!Number.isFinite(validFrom) || !Number.isFinite(validTo) || nowMs < validFrom || nowMs > validTo) {
+		if (!isCertificateCurrentlyValid(leaf, nowMs)) {
 			return { trusted: false, reason: "leaf_certificate_expired_or_not_yet_valid" };
 		}
-		const caValidFrom = Date.parse(ca.validFrom);
-		const caValidTo = Date.parse(ca.validTo);
-		if (!Number.isFinite(caValidFrom) || !Number.isFinite(caValidTo) || nowMs < caValidFrom || nowMs > caValidTo) {
+		if (!isCertificateCurrentlyValid(ca, nowMs)) {
 			return { trusted: false, reason: "ca_certificate_expired" };
 		}
 		if (!leaf.verify(ca.publicKey)) {
@@ -644,8 +700,8 @@ function verifyCertificateAgainstTrustedCa({
 		}
 		const cleanHost = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
 		if (cleanHost) {
-			const isIpv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(cleanHost);
-			const matched = isIpv4 ? Boolean(leaf.checkIP(cleanHost)) : Boolean(leaf.checkHost(cleanHost));
+			const isIp = net.isIP(cleanHost) !== 0;
+			const matched = isIp ? Boolean(leaf.checkIP(cleanHost)) : Boolean(leaf.checkHost(cleanHost));
 			if (!matched) {
 				return { trusted: false, reason: "hostname_or_ip_san_mismatch" };
 			}
@@ -666,7 +722,9 @@ module.exports = {
 	TRUSTED_LAN_CA_FILE_NAME,
 	isRfc1918Ipv4,
 	getActiveLanIpv4Addresses,
+	parseCertificateDerFromPem,
 	computeCaFingerprintSha256,
+	isCertificateCurrentlyValid,
 	derInt,
 	generatePositiveSerialBuffer,
 	generateLocalClinicCa,

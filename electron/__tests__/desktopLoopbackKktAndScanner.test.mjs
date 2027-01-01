@@ -45,9 +45,11 @@ async function allocateClosedPort() {
 }
 
 function buildShtrihStatusFrame({ errorCode = 0, flags = 0x0022, mode = 0x02, operator = 30 }) {
-	const body = Buffer.alloc(12, 0);
+	// SHTRIH-M frame layout: STX (1) + LEN (1) + DATA (LEN) + CRC (1) = LEN + 3
+	// DATA (10 bytes): cmd(1) + err(1) + op(1) + flags(2) + mode(1) + pad(4)
+	const body = Buffer.alloc(13, 0);
 	body[0] = 0x02;
-	body[1] = 10; // cmd(1) + err(1) + op(1) + flags(2) + mode(1) + pad(4)
+	body[1] = 10;
 	body[2] = 0x11;
 	body[3] = errorCode;
 	body[4] = operator;
@@ -157,7 +159,8 @@ test("Wave6 Desktop Runtime: Honest KKT Framing, Loopback HTTP & TWAIN/WIA/HotFo
 			socket.once("data", (reqBuf) => {
 				assert.equal(reqBuf[0], 0x02);
 				assert.equal(reqBuf[2], 0x3f);
-				const payload = Buffer.from([0x02, 0x04, 0x3f, 0x00, 0x08]); // errorCode=0, flags=0x08 (shiftOpen)
+				// STX(1) + LEN(3) + DATA(cmd=0x3f, errorCode=0x00, flags=0x08) + CRC(1) = 6 bytes
+				const payload = Buffer.from([0x02, 0x03, 0x3f, 0x00, 0x08]);
 				const crc = computeXorChecksum(payload, 1, payload.length);
 				socket.end(Buffer.concat([payload, Buffer.from([crc])]));
 			});

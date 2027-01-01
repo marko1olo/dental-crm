@@ -30,12 +30,20 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
-const { decodeCp866Buffer, withTerminalMutex } = require("./posTerminalBridge.cjs");
+const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
+const {
+	decodeCp866Buffer,
+	hasUnsafePosPath,
+	isPosTimeoutError,
+	validatePosExecutablePath,
+	withTerminalMutex,
+} = require("./posTerminalBridge.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("Arcus2TerminalBridge");
 
 const DEFAULT_ARCUS2_EXE_PATH = "C:\\Arcus2\\CommandLineTool\\BIN\\CommandLineTool.exe";
+const ALLOWED_ARCUS2_BASENAMES = new Set(["commandlinetool.exe", "commandline.exe", "commandlinetoolex.exe"]);
 const DEFAULT_ARCUS2_CURRENCY_CODE = "643";
 const DEFAULT_ARCUS2_TIMEOUT_MS = 65_000;
 const ARCUS2_JOURNAL_FILENAME = "arcus2-approved-journal.jsonl";
@@ -315,8 +323,7 @@ async function readOptionalFile(filePath, existsFn, readFileFn) {
 }
 
 function isTimeoutExecError(err) {
-	if (!err || typeof err !== "object") return false;
-	return err.killed === true || err.code === "ETIMEDOUT" || err.signal === "SIGTERM";
+	return isPosTimeoutError(err);
 }
 
 async function executeArcus2Command(command, config = {}, deps = {}) {
@@ -334,11 +341,36 @@ async function executeArcus2Command(command, config = {}, deps = {}) {
 		};
 	}
 
-	const exePath = String(
+	const rawExePath = String(
 		config.arcus2ExePath || config.commandLineExePath || DEFAULT_ARCUS2_EXE_PATH,
 	).trim();
+	const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
+	const exeCheck = validatePosExecutablePath(rawExePath, {
+		allowedBasenames: ALLOWED_ARCUS2_BASENAMES,
+		protectedDirs,
+	});
+	if (!exeCheck.ok) {
+		return {
+			approved: false,
+			hostCode: exeCheck.code,
+			humanMessage: exeCheck.error,
+		};
+	}
+	const exePath = exeCheck.resolvedExe;
 	const workDir = String(config.workDir || path.dirname(exePath));
 	const outputDir = String(config.outputDir || workDir);
+	if (
+		hasUnsafePosPath(workDir) ||
+		hasUnsafePosPath(outputDir) ||
+		isProtectedDesktopDataPath(workDir, protectedDirs) ||
+		isProtectedDesktopDataPath(outputDir, protectedDirs)
+	) {
+		return {
+			approved: false,
+			hostCode: "UNTRUSTED_EXECUTABLE_PATH",
+			humanMessage: "Рабочая папка терминала Arcus2 недопустима или защищена.",
+		};
+	}
 	const slipEncoding = String(config.slipEncoding || "cp866");
 	const journalPath = String(
 		deps.journalPath || config.journalPath || path.join(outputDir, ARCUS2_JOURNAL_FILENAME),
@@ -412,12 +444,20 @@ async function executeArcus2Command(command, config = {}, deps = {}) {
 		if (rcBuf === undefined && outputDatBuf === undefined) {
 			if (execError) {
 				const timedOut = isTimeoutExecError(execError);
+				if (timedOut) {
+					return {
+						approved: false,
+						hostCode: "POS_TIMEOUT",
+						ambiguous: true,
+						requiresReconciliation: true,
+						humanMessage:
+							"Терминал Arcus2 не ответил вовремя. Операция могла пройти — проверьте чек на терминале или выполните сверку перед повторной оплатой.",
+					};
+				}
 				return {
 					approved: false,
-					hostCode: timedOut ? "POS_TIMEOUT" : "EXEC_FAILED",
-					humanMessage: timedOut
-						? "Терминал Arcus2 не ответил вовремя. Проверьте связь с пин-падом и сверьте итог."
-						: "Не удалось выполнить команду терминала Arcus2.",
+					hostCode: "EXEC_FAILED",
+					humanMessage: "Не удалось выполнить команду терминала Arcus2.",
 				};
 			}
 			return {
@@ -454,6 +494,7 @@ async function executeArcus2Command(command, config = {}, deps = {}) {
 }
 
 module.exports = {
+	ALLOWED_ARCUS2_BASENAMES,
 	DEFAULT_ARCUS2_EXE_PATH,
 	DEFAULT_ARCUS2_OP_CODES,
 	ARCUS2_JOURNAL_FILENAME,

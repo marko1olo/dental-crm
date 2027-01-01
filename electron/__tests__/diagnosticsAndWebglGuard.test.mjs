@@ -11,6 +11,7 @@ import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
 import updater from "../src/windowLifecycleAndUpdater.cjs";
 import slotUpdater from "../updater/index.cjs";
 import supportBundleBuilder from "../src/supportBundleBuilder.cjs";
+import { readJsonDurableSync } from "../src/zeroBrickFleetGuard.cjs";
 
 const require = createRequire(import.meta.url);
 
@@ -414,13 +415,15 @@ test("updater rollback persists recovery report when restore or restart throws, 
 				throw new Error("ENOSPC during restore");
 			},
 		});
-		assert.equal(restoreThrowReport.status, "rolled_back");
+		assert.equal(restoreThrowReport.status, "recovery_failed");
 		assert.equal(restoreThrowReport.recovered, false);
 		assert.equal(restoreThrowReport.restoreError, "ENOSPC during restore");
 		assert.equal(updater.getLastUpdateRecoveryReport(tmpDir)?.restoreError, "ENOSPC during restore");
-		assert.equal(fs.existsSync(path.join(tmpDir, updater.UPDATE_FLAG_FILE_NAME)), false);
+		const failedFlagPath1 = path.join(tmpDir, updater.UPDATE_FLAG_FILE_NAME);
+		assert.equal(fs.existsSync(failedFlagPath1), true, "update-in-progress.flag must be retained on failed rollback");
+		assert.equal(readJsonDurableSync(failedFlagPath1)?.status, "recovery_failed");
 
-		// 3. verifyPostUpdateHealthOrRecover writes report even if startManagedBackend throws
+		// 3. verifyPostUpdateHealthOrRecover writes report and keeps flag in recovery_failed if startManagedBackend throws
 		fs.writeFileSync(
 			path.join(tmpDir, updater.UPDATE_FLAG_FILE_NAME),
 			JSON.stringify({ fromVersion: "1.0.0", targetVersion: "1.1.1" }),
@@ -438,10 +441,13 @@ test("updater rollback persists recovery report when restore or restart throws, 
 				throw new Error("port 5432 occupied");
 			},
 		});
-		assert.equal(restartThrowReport.status, "rolled_back");
+		assert.equal(restartThrowReport.status, "recovery_failed");
 		assert.equal(restartThrowReport.recovered, true);
 		assert.equal(restartThrowReport.healthyAfterRollback, false);
 		assert.equal(restartThrowReport.restartError, "port 5432 occupied");
+		const failedFlagPath2 = path.join(tmpDir, updater.UPDATE_FLAG_FILE_NAME);
+		assert.equal(fs.existsSync(failedFlagPath2), true, "update-in-progress.flag must be retained when post-rollback health fails");
+		assert.equal(readJsonDurableSync(failedFlagPath2)?.status, "recovery_failed");
 
 		// 4. upgradeWatchdog still rolls back slot_b -> slot_a and quarantines even if restoreCheckpointFn throws
 		const pf = path.join(tmpDir, "PF");

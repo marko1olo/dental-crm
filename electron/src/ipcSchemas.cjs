@@ -5,6 +5,7 @@
  * (unknown/extra fields are stripped by zod default; paths, URLs, and
  * SQL-adjacent strings are validated strictly).
  */
+const net = require("node:net");
 const { z } = require("zod");
 const {
 	isAllowedKktHost,
@@ -130,12 +131,33 @@ const printOptionsSchema = z
 
 const posConfigSchema = z
 	.object({
+		driver: z.string().max(64).optional(),
 		sbPilotPath: safePath.optional(),
+		arcus2ExePath: safePath.optional(),
+		commandLineExePath: safePath.optional(),
 		workDir: safePath.optional(),
-		host: z.string().max(253).optional(),
+		host: allowedKktHost.optional(),
 		port: z.number().int().min(1).max(65535).optional(),
 		terminalId: z.string().max(64).optional(),
 		timeoutMs: z.number().int().nonnegative().optional(),
+		allowCustomGateway: z.boolean().optional(),
+		customEndpointUrl: z
+			.string()
+			.max(2048)
+			.refine((value) => {
+				try {
+					const parsed = new URL(value);
+					return (
+						parsed.protocol === "http:" &&
+						!parsed.username &&
+						!parsed.password &&
+						isAllowedKktHost(parsed.hostname)
+					);
+				} catch {
+					return false;
+				}
+			}, "customEndpointUrl must be a credential-free http:// loopback or private LAN URL")
+			.optional(),
 	})
 	.passthrough();
 
@@ -391,6 +413,8 @@ const ipcSchemas = {
 	"dente:open-cbct-popout-window": z
 		.object({
 			url: z.string().max(2048).optional(),
+			organizationId: stringy.optional(),
+			orgId: stringy.optional(),
 			studyId: stringy.optional(),
 			patientId: stringy.optional(),
 			patientName: z.string().max(256).optional(),
@@ -514,11 +538,16 @@ const ipcSchemas = {
 		})
 		.optional(),
 	"dente:execute-pos-terminal": z.union([
-		z.object({
-			command: z.union([stringy, looseObject]),
-			config: posConfigSchema.optional(),
-		}),
-		posConfigSchema,
+		z
+			.object({
+				command: z.union([stringy, looseObject]),
+				config: posConfigSchema.optional(),
+			})
+			.strict(),
+		posConfigSchema.refine(
+			(val) => !Object.prototype.hasOwnProperty.call(val, "command") && !Object.prototype.hasOwnProperty.call(val, "config"),
+			"must use { command, config } envelope when specifying command or config",
+		),
 	]),
 	"dente:second-display-get-displays": z.undefined(),
 	"dente:second-display-update": z
@@ -609,7 +638,10 @@ const ipcSchemas = {
 		.object({
 			clinicHex: z.string().max(128).optional(),
 			httpsPort: z.number().int().min(1).max(65535).optional(),
-			lanIps: z.array(z.string().max(45)).max(64).optional(),
+			lanIps: z
+				.array(z.string().max(45).refine((v) => net.isIPv4(v.trim()), "must be a valid IPv4 address"))
+				.max(64)
+				.optional(),
 		})
 		.optional(),
 	"dente:trust-lan-ca": z.object({

@@ -547,6 +547,7 @@ const installDesktopUpdate = async (options = {}) => {
 	const result = await lifecycle.installDesktopUpdate({
 		app,
 		userDataDir,
+		pgDataDir: userDataDir ? path.join(userDataDir, "pgdata") : null,
 		targetVersion,
 		installOnQuit: effectiveInstallOnQuit,
 		apiBaseUrl: process.env.DENTE_API_URL || (localStatus ? `${localStatus}` : undefined),
@@ -961,28 +962,37 @@ async function createWindow() {
 				...(typeof app?.isPackaged === "boolean" ? { isPackaged: app.isPackaged } : {}),
 			}),
 	});
-	if (postUpdateStatus.status === "verified_ok" || postUpdateStatus.status === "rolled_back") {
+	if (
+		postUpdateStatus.status === "verified_ok" ||
+		postUpdateStatus.status === "rolled_back" ||
+		postUpdateStatus.status === "recovery_failed"
+	) {
+		const isFailedRecovery = postUpdateStatus.status === "recovery_failed";
 		recordJournalEvent(
 			"update",
-			postUpdateStatus.status === "rolled_back"
-				? "Выполнен откат после неудачного запуска новой версии"
-				: "Обновление проверено и подтверждено",
+			isFailedRecovery
+				? "Критическая ошибка восстановления после обновления — требуется ручная проверка"
+				: postUpdateStatus.status === "rolled_back"
+					? "Выполнен откат после неудачного запуска новой версии"
+					: "Обновление проверено и подтверждено",
 			{
 				status: postUpdateStatus.status,
 				fromVersion: postUpdateStatus.fromVersion || null,
 				targetVersion: postUpdateStatus.targetVersion || null,
 				healthyAfterRollback: postUpdateStatus.healthyAfterRollback ?? null,
 			},
-			{ sync: postUpdateStatus.status === "rolled_back" },
+			{ sync: postUpdateStatus.status !== "verified_ok" },
 		);
 		broadcastToRenderer("dente:update-status", postUpdateStatus);
-		if (postUpdateStatus.status === "rolled_back" && dialog?.showMessageBox) {
+		if ((postUpdateStatus.status === "rolled_back" || isFailedRecovery) && dialog?.showMessageBox) {
 			void dialog.showMessageBox(mainWindow, {
-				type: postUpdateStatus.healthyAfterRollback ? "warning" : "error",
+				type: postUpdateStatus.healthyAfterRollback && !isFailedRecovery ? "warning" : "error",
 				title: "DENTE Dental CRM — Восстановление после обновления",
-				message: postUpdateStatus.healthyAfterRollback
-					? "Новая версия не прошла проверку запуска; база данных автоматически восстановлена из пред-обновительного снимка."
-					: "Не удалось запустить новую версию после обновления; выполнен откат снимка БД. Обратитесь в поддержку.",
+				message: isFailedRecovery
+					? "Новая версия не запустилась, и автоматический откат завершился с ошибкой. Данные сохранены в резервных папках — обратитесь в поддержку."
+					: postUpdateStatus.healthyAfterRollback
+						? "Новая версия не прошла проверку запуска; база данных автоматически восстановлена из пред-обновительного снимка."
+						: "Не удалось запустить новую версию после обновления; выполнен откат снимка БД. Обратитесь в поддержку.",
 			});
 		}
 	}

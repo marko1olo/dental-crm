@@ -149,10 +149,56 @@ function parseKktStatusFrame(protocol, responseData, latencyMs) {
 
 	const jsonObj = tryExtractJsonFromKktBuffer(responseData);
 	if (jsonObj) {
-		const first = Array.isArray(jsonObj.results) ? (jsonObj.results[0] || {}) : jsonObj;
-		const deviceInfo = first.deviceInfo && typeof first.deviceInfo === "object" ? first.deviceInfo : {};
-		const fnInfo = first.fnInfo && typeof first.fnInfo === "object" ? first.fnInfo : {};
-		const shiftInfo = first.shiftInfo && typeof first.shiftInfo === "object" ? first.shiftInfo : {};
+		if (Array.isArray(jsonObj.results) && jsonObj.results.length === 0) {
+			return makeUnreachableStatus({
+				latencyMs,
+				status: "protocol_error",
+				protocolError: true,
+				error: "Ответ ККТ не содержит записи статуса драйвера",
+			});
+		}
+		const first = Array.isArray(jsonObj.results) ? jsonObj.results[0] : jsonObj;
+		if (!first || typeof first !== "object" || Array.isArray(first)) {
+			return makeUnreachableStatus({
+				latencyMs,
+				status: "protocol_error",
+				protocolError: true,
+				error: "Некорректный формат статуса ККТ",
+			});
+		}
+		const hasDeviceInfo = Boolean(
+			first.deviceInfo && typeof first.deviceInfo === "object" && Object.keys(first.deviceInfo).length > 0,
+		);
+		const hasFnInfo = Boolean(
+			first.fnInfo && typeof first.fnInfo === "object" && Object.keys(first.fnInfo).length > 0,
+		);
+		const hasShiftInfo = Boolean(
+			first.shiftInfo && typeof first.shiftInfo === "object" && Object.keys(first.shiftInfo).length > 0,
+		);
+		const hasExplicitError =
+			(typeof first.errorCode === "number" && first.errorCode !== 0) ||
+			(typeof jsonObj.errorCode === "number" && jsonObj.errorCode !== 0);
+		const hasStatusLeaf =
+			first.paperOk !== undefined ||
+			first.outOfPaper !== undefined ||
+			first.coverClosed !== undefined ||
+			first.coverOpen !== undefined ||
+			first.fnPresent !== undefined ||
+			first.shiftOpen !== undefined ||
+			first.modelName !== undefined ||
+			first.fnNumber !== undefined ||
+			first.kktSerialNumber !== undefined;
+		if (!hasDeviceInfo && !hasFnInfo && !hasShiftInfo && !hasExplicitError && !hasStatusLeaf) {
+			return makeUnreachableStatus({
+				latencyMs,
+				status: "protocol_error",
+				protocolError: true,
+				error: "Ответ ККТ не содержит обязательных полей статуса драйвера",
+			});
+		}
+		const deviceInfo = hasDeviceInfo ? first.deviceInfo : {};
+		const fnInfo = hasFnInfo ? first.fnInfo : {};
+		const shiftInfo = hasShiftInfo ? first.shiftInfo : {};
 		const errorCode = typeof first.errorCode === "number"
 			? first.errorCode
 			: typeof jsonObj.errorCode === "number"
@@ -303,7 +349,23 @@ function parseKktStatusFrame(protocol, responseData, latencyMs) {
 function parseKktTcpResponse(protocol, responseData, requestPayload) {
 	const jsonObj = tryExtractJsonFromKktBuffer(responseData);
 	if (jsonObj) {
-		const firstResult = Array.isArray(jsonObj.results) ? (jsonObj.results[0] || {}) : jsonObj;
+		if (Array.isArray(jsonObj.results) && jsonObj.results.length === 0) {
+			return {
+				success: false,
+				status: "protocol_error",
+				errorCode: "KKT_INVALID_FISCAL_RESPONSE",
+				error: "Ответ ККТ не содержит данных о напечатанном чеке",
+			};
+		}
+		const firstResult = Array.isArray(jsonObj.results) ? jsonObj.results[0] : jsonObj;
+		if (!firstResult || typeof firstResult !== "object" || Array.isArray(firstResult)) {
+			return {
+				success: false,
+				status: "protocol_error",
+				errorCode: "KKT_INVALID_FISCAL_RESPONSE",
+				error: "Некорректный формат фискального ответа ККТ",
+			};
+		}
 		const errorCode = typeof firstResult.errorCode === "number" ? firstResult.errorCode : typeof jsonObj.errorCode === "number" ? jsonObj.errorCode : 0;
 
 		if (errorCode !== 0 || firstResult.success === false || jsonObj.success === false) {
@@ -322,26 +384,34 @@ function parseKktTcpResponse(protocol, responseData, requestPayload) {
 			(jsonObj.fiscalParams && typeof jsonObj.fiscalParams === "object" ? jsonObj.fiscalParams : null) ||
 			firstResult;
 
-	const extractOpt = (val) => (val !== undefined && val !== null ? String(val) : undefined);
-	const fiscalDocNum = extractOpt(fiscalParams.fiscalDocumentNumber ?? fiscalParams.fiscalDocNum ?? fiscalParams.fd);
-	const fiscalSign = extractOpt(fiscalParams.fiscalDocumentSign ?? fiscalParams.fiscalSign ?? fiscalParams.fpd);
-	const fnSerial = extractOpt(fiscalParams.fnNumber ?? fiscalParams.fnSerial);
-	const kktSerialNumber = extractOpt(fiscalParams.kktSerialNumber ?? fiscalParams.registrationNumber ?? fiscalParams.serialNumber);
-	const rawShift = fiscalParams.shiftNumber ?? fiscalParams.shiftNum;
-	const shiftNum = rawShift !== undefined && rawShift !== null && !Number.isNaN(Number(rawShift)) ? Number(rawShift) : undefined;
-	const qrString =
-		typeof fiscalParams.qrString === "string" && fiscalParams.qrString.length > 0
-			? fiscalParams.qrString
-			: typeof jsonObj.qrString === "string" && jsonObj.qrString.length > 0
-				? jsonObj.qrString
-				: build54FzQrString({
-						fnSerial,
-						fiscalDocNum,
-						fiscalSign,
-						totalRub: requestPayload?.totalRub,
-						operationType: requestPayload?.operationType,
-						clinicTimezone: requestPayload?.clinicTimezone,
-					});
+		const extractOpt = (val) => (val !== undefined && val !== null && String(val).trim() !== "" ? String(val) : undefined);
+		const fiscalDocNum = extractOpt(fiscalParams.fiscalDocumentNumber ?? fiscalParams.fiscalDocNum ?? fiscalParams.fd);
+		const fiscalSign = extractOpt(fiscalParams.fiscalDocumentSign ?? fiscalParams.fiscalSign ?? fiscalParams.fpd);
+		const fnSerial = extractOpt(fiscalParams.fnNumber ?? fiscalParams.fnSerial);
+		if (fiscalDocNum === undefined && fiscalSign === undefined && fnSerial === undefined) {
+			return {
+				success: false,
+				status: "protocol_error",
+				errorCode: "KKT_INVALID_FISCAL_RESPONSE",
+				error: "Ответ ККТ не содержит фискальных реквизитов (ФД, ФП или номер ФН)",
+			};
+		}
+		const kktSerialNumber = extractOpt(fiscalParams.kktSerialNumber ?? fiscalParams.registrationNumber ?? fiscalParams.serialNumber);
+		const rawShift = fiscalParams.shiftNumber ?? fiscalParams.shiftNum;
+		const shiftNum = rawShift !== undefined && rawShift !== null && !Number.isNaN(Number(rawShift)) ? Number(rawShift) : undefined;
+		const qrString =
+			typeof fiscalParams.qrString === "string" && fiscalParams.qrString.length > 0
+				? fiscalParams.qrString
+				: typeof jsonObj.qrString === "string" && jsonObj.qrString.length > 0
+					? jsonObj.qrString
+					: build54FzQrString({
+							fnSerial,
+							fiscalDocNum,
+							fiscalSign,
+							totalRub: requestPayload?.totalRub,
+							operationType: requestPayload?.operationType,
+							clinicTimezone: requestPayload?.clinicTimezone,
+						});
 
 		return {
 			success: true,
@@ -361,10 +431,51 @@ function parseKktTcpResponse(protocol, responseData, requestPayload) {
 		return { success: false, status: "hardware_offline", error: "ККТ закрыла TCP-соединение без ответа" };
 	}
 	if (responseData[0] === 0x06) {
-		return { success: true, status: "printed", errorCode: 0, printedAt: new Date().toISOString() };
+		return {
+			success: false,
+			status: "protocol_error",
+			errorCode: "KKT_ACK_WITHOUT_FISCAL_DATA",
+			error: "ККТ вернула только подтверждение приёма (ACK) без фискальных реквизитов (ФД, ФП, ФН)",
+		};
 	}
-	if (responseData.length < 4) {
-		return { success: false, status: "hardware_offline", error: `Неполный ответ от ККТ (${responseData.length} байт)` };
+	if (responseData[0] === 0x15) {
+		return {
+			success: false,
+			status: "protocol_error",
+			errorCode: "KKT_NAK_REJECTED",
+			error: "ККТ отклонила кадр команды (NAK 0x15)",
+		};
+	}
+	if (responseData[0] !== 0x02 || responseData.length < 5) {
+		return {
+			success: false,
+			status: "protocol_error",
+			errorCode: "KKT_PROTOCOL_ERROR",
+			error: `Некорректный или неполный бинарный ответ от ККТ (${responseData.length} байт)`,
+		};
+	}
+
+	const frameLen = responseData[1];
+	// STX (1) + LEN (1) + DATA (LEN) + CRC (1) = LEN + 3
+	const expectedTotalLen = frameLen + 3;
+	if (frameLen < 2 || responseData.length < expectedTotalLen) {
+		return {
+			success: false,
+			status: "protocol_error",
+			errorCode: "KKT_PROTOCOL_ERROR",
+			error: `Обрезанный бинарный ответ ККТ: получено ${responseData.length} из ${expectedTotalLen} байт`,
+		};
+	}
+
+	const expectedCrc = computeXorChecksum(responseData, 1, expectedTotalLen - 1);
+	const actualCrc = responseData[expectedTotalLen - 1];
+	if (expectedCrc !== actualCrc) {
+		return {
+			success: false,
+			status: "protocol_error",
+			errorCode: "KKT_CRC_MISMATCH",
+			error: `Ошибка контрольной суммы XOR ответа ККТ (ожидалось 0x${expectedCrc.toString(16)}, получено 0x${actualCrc.toString(16)})`,
+		};
 	}
 
 	const errorCode = responseData[3] !== undefined ? responseData[3] : 0;
@@ -377,16 +488,36 @@ function parseKktTcpResponse(protocol, responseData, requestPayload) {
 		};
 	}
 
-	const fiscalDocNum = responseData.length >= 10 ? String(responseData.readUInt32LE(5)) : undefined;
-	const fiscalSign = responseData.length >= 14 ? String(responseData.readUInt32LE(9)) : undefined;
-	const shiftNum = responseData.length >= 16 ? responseData.readUInt16LE(13) : undefined;
+	if (protocol !== "shtrih") {
+		return {
+			success: false,
+			status: "protocol_error",
+			errorCode: "KKT_UNSUPPORTED_BINARY_LAYOUT",
+			error: `Неизвестная бинарная раскладка ответа ККТ для протокола «${protocol}»`,
+		};
+	}
+
+	const payloadEnd = expectedTotalLen - 1;
+	// SHTRIH-M 0x85 response layout: [0]=STX [1]=LEN [2]=CMD [3]=ERR [4]=OP [5..8]=FD [9..12]=FP [13..14]=shiftNum [LEN+2]=CRC
+	if (payloadEnd < 13) {
+		return {
+			success: false,
+			status: "protocol_error",
+			errorCode: "KKT_INCOMPLETE_FISCAL_FRAME",
+			error: "Бинарный ответ ККТ не содержит обязательных фискальных реквизитов (ФД/ФП)",
+		};
+	}
+	const fiscalDocNum = String(responseData.readUInt32LE(5));
+	const fiscalSign = String(responseData.readUInt32LE(9));
+	const shiftNum = payloadEnd >= 15 ? responseData.readUInt16LE(13) : undefined;
 
 	return {
 		success: true,
 		status: "printed",
 		errorCode: 0,
-		...(fiscalSign !== undefined ? { fiscalSign } : {}),
-		...(fiscalDocNum !== undefined ? { fiscalDocNum, fiscalDocumentNumber: fiscalDocNum } : {}),
+		fiscalSign,
+		fiscalDocNum,
+		fiscalDocumentNumber: fiscalDocNum,
 		...(shiftNum !== undefined ? { shiftNum } : {}),
 		printedAt: new Date().toISOString(),
 	};

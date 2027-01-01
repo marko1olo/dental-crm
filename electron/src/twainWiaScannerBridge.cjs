@@ -34,7 +34,8 @@ const logger = createDesktopLogger("TwainWiaScannerBridge");
 
 const activeWatchers = new Map();
 const MAX_ACTIVE_WATCHERS = 32;
-const MAX_HANDLED_FILES_PER_WATCHER = 256;
+const MAX_HANDLED_FILES_PER_WATCHER = 2048;
+const HANDLED_HASH_PREFIX_LENGTH = 32;
 const MAX_HOTFOLDER_READ_BYTES = 16 * 1024 * 1024;
 const MAX_INLINE_PREVIEW_BYTES = 256 * 1024;
 const MAX_PENDING_WATCH_EVENTS = 128;
@@ -785,6 +786,7 @@ async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = 
 	const runExec = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
 	const tempDir = deps.tempDir || os.tmpdir();
 	const tempOut = path.join(tempDir, `dente-twain-${Date.now()}_${crypto.randomBytes(4).toString("hex")}.png`);
+	let validatedCandidatePath = null;
 	try {
 		const { stdout } = await runExec(
 			helperPath,
@@ -793,7 +795,24 @@ async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = 
 		);
 		const parsed = JSON.parse(String(stdout || "{}").trim());
 		if (!parsed || !parsed.success) return null;
-		const candidatePath = parsed.filePath || tempOut;
+		let candidatePath = tempOut;
+		if (parsed.filePath) {
+			const tempVerdict = isPathAllowed(String(parsed.filePath), [tempDir]);
+			if (!tempVerdict.allowed) {
+				logger.warn("Blocked TWAIN helper filePath outside tempDir", {
+					deviceId,
+					reason: tempVerdict.reason,
+				});
+				return {
+					success: false,
+					status: "invalid_temp_output",
+					error: "Временный файл модуля сканера указывает за пределы разрешённого каталога.",
+					deviceId,
+				};
+			}
+			candidatePath = tempVerdict.resolvedPath;
+		}
+		validatedCandidatePath = candidatePath;
 		const readRes = await readTempCaptureWithinLimit(candidatePath, deviceId);
 		if (readRes.status === "rejected") {
 			return readRes.result;
@@ -802,7 +821,7 @@ async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = 
 		const pointsToTempOut = path.resolve(candidatePath) === path.resolve(tempOut);
 		return {
 			success: true,
-			...(!pointsToTempOut && parsed.filePath ? { filePath: parsed.filePath } : {}),
+			...(!pointsToTempOut && parsed.filePath ? { filePath: candidatePath } : {}),
 			dataBase64: fileBuf
 				? `data:image/png;base64,${fileBuf.toString("base64")}`
 				: parsed.dataBase64,
@@ -817,6 +836,9 @@ async function acquireViaOutOfProcessTwainHelper(deviceId, options = {}, deps = 
 		});
 		return null;
 	} finally {
+		if (validatedCandidatePath && path.resolve(validatedCandidatePath) !== path.resolve(tempOut)) {
+			await unlinkTempFileQuietly(validatedCandidatePath);
+		}
 		await unlinkTempFileQuietly(tempOut);
 	}
 }
@@ -912,20 +934,15 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = 
 		return { success: false, error: "Мониторинг каталога базы данных запрещён" };
 	}
 	if (!fs.existsSync(resolvedFolder)) {
-		try {
-			fs.mkdirSync(resolvedFolder, { recursive: true });
-		} catch (err) {
-			return { success: false, error: `Не удалось создать папку: ${err instanceof Error ? err.message : String(err)}` };
+		return { success: false, error: "Указанная папка для мониторинга не существует" };
+	}
+	try {
+		const folderLstat = fs.lstatSync(resolvedFolder);
+		if (folderLstat.isSymbolicLink() || !folderLstat.isDirectory()) {
+			return { success: false, error: "Целевая папка мониторинга не может быть символической ссылкой" };
 		}
-	} else {
-		try {
-			const folderLstat = fs.lstatSync(resolvedFolder);
-			if (folderLstat.isSymbolicLink() || !folderLstat.isDirectory()) {
-				return { success: false, error: "Целевая папка мониторинга не может быть символической ссылкой" };
-			}
-		} catch (err) {
-			return { success: false, error: `Недоступная папка мониторинга: ${err instanceof Error ? err.message : String(err)}` };
-		}
+	} catch (err) {
+		return { success: false, error: `Недоступная папка мониторинга: ${err instanceof Error ? err.message : String(err)}` };
 	}
 
 	if (activeWatchers.has(resolvedFolder)) {
@@ -992,7 +1009,8 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = 
 						return;
 					}
 
-					if (handledHashes.has(inspection.sha256)) {
+					const hashPrefix = inspection.sha256.slice(0, HANDLED_HASH_PREFIX_LENGTH);
+					if (handledHashes.has(hashPrefix)) {
 						if (typeof options.onDuplicate === "function") {
 							options.onDuplicate({ filePath: inspection.filePath, sha256: inspection.sha256 });
 						}
@@ -1002,7 +1020,7 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = 
 						const oldestHash = handledHashes.keys().next().value;
 						if (oldestHash) handledHashes.delete(oldestHash);
 					}
-					handledHashes.set(inspection.sha256, {
+					handledHashes.set(hashPrefix, {
 						filePath: inspection.filePath,
 						detectedAtMs: Date.now(),
 					});
@@ -1306,6 +1324,7 @@ function setupAutoHardwareWatchers(_win, getMainWindow, options = {}) {
 }
 
 module.exports = {
+	MAX_HANDLED_FILES_PER_WATCHER,
 	MAX_INLINE_PREVIEW_BYTES,
 	MAX_PENDING_WATCH_EVENTS,
 	PENDING_WATCH_EVENTS_FILENAME,

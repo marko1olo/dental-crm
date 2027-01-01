@@ -19,6 +19,8 @@ const http = require("node:http");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isAllowedKktHost } = require("./lanBeaconDesktopBridge.cjs");
+const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("PosTerminalBridge");
@@ -206,6 +208,99 @@ const SUPPORTED_INPAS_OPS = Object.freeze({
 	status: 26,
 });
 const SAFE_RRN_RE = /^[A-Za-z0-9_-]{1,32}$/;
+const ALLOWED_SB_PILOT_BASENAMES = new Set(["sb_pilot.exe", "pilot_nt.exe"]);
+
+function isPosTimeoutError(err) {
+	if (!err || typeof err !== "object") return false;
+	return (
+		err.killed === true ||
+		err.code === "ETIMEDOUT" ||
+		err.signal === "SIGTERM" ||
+		/timed?\s*out/i.test(String(err.message || ""))
+	);
+}
+
+function hasUnsafePosPath(rawPath) {
+	if (typeof rawPath !== "string" || !rawPath.trim()) return true;
+	const trimmed = rawPath.trim();
+	if (/[\r\n\0]/.test(trimmed)) return true;
+	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) return true;
+	return trimmed.split(/[\\/]+/).includes("..");
+}
+
+function validatePosExecutablePath(rawExe, { allowedBasenames, protectedDirs = [], platform = process.platform } = {}) {
+	if (typeof rawExe !== "string" || !rawExe.trim()) {
+		return { ok: false, code: "UNTRUSTED_EXECUTABLE_PATH", error: "Не указан путь к исполняемому файлу терминала." };
+	}
+	const trimmed = rawExe.trim();
+	if (hasUnsafePosPath(trimmed) || !path.isAbsolute(trimmed)) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: "Путь к модулю терминала должен быть локальным абсолютным путём без сетевых адресов и переходов '..'.",
+		};
+	}
+	const resolvedExe = path.resolve(trimmed);
+	const baseLower = path.basename(resolvedExe).toLowerCase();
+	if (!(allowedBasenames instanceof Set) || !allowedBasenames.has(baseLower)) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: `Файл «${path.basename(resolvedExe)}» не входит в список разрешённых модулей терминала.`,
+		};
+	}
+	if (platform === "win32" && path.extname(baseLower) !== ".exe") {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: "На Windows разрешён запуск только файлов .exe модуля терминала.",
+		};
+	}
+	if (isProtectedDesktopDataPath(resolvedExe, protectedDirs)) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: "Запрещён запуск модуля терминала из защищённых каталогов приложения.",
+		};
+	}
+	const parsed = path.parse(resolvedExe);
+	let current = parsed.root;
+	const relParts = resolvedExe.slice(parsed.root.length).split(path.sep).filter(Boolean);
+	for (const part of relParts) {
+		current = path.join(current, part);
+		let st;
+		try {
+			st = fs.lstatSync(current);
+		} catch (err) {
+			const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+			if (code === "ENOENT" || code === "ENOTDIR") break;
+			return { ok: false, code: "UNTRUSTED_EXECUTABLE_PATH", error: err instanceof Error ? err.message : String(err) };
+		}
+		if (st.isSymbolicLink()) {
+			return {
+				ok: false,
+				code: "UNTRUSTED_EXECUTABLE_PATH",
+				error: "Запрещено использовать символические ссылки в пути к модулю терминала.",
+			};
+		}
+	}
+	try {
+		const targetStat = fs.lstatSync(resolvedExe);
+		if (targetStat.isSymbolicLink() || !targetStat.isFile()) {
+			return {
+				ok: false,
+				code: "UNTRUSTED_EXECUTABLE_PATH",
+				error: "Указанный путь к модулю терминала не является обычным файлом.",
+			};
+		}
+	} catch (err) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code !== "ENOENT" && code !== "ENOTDIR") {
+			return { ok: false, code: "UNTRUSTED_EXECUTABLE_PATH", error: err instanceof Error ? err.message : String(err) };
+		}
+	}
+	return { ok: true, resolvedExe };
+}
 
 function escapeXmlText(value) {
 	return String(value ?? "")
@@ -214,6 +309,25 @@ function escapeXmlText(value) {
 		.replace(/>/g, "&gt;")
 		.replace(/"/g, "&quot;")
 		.replace(/'/g, "&apos;");
+}
+
+function decodeXmlEntities(value) {
+	return String(value ?? "").replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (full, ent) => {
+		if (ent === "amp") return "&";
+		if (ent === "lt") return "<";
+		if (ent === "gt") return ">";
+		if (ent === "quot") return '"';
+		if (ent === "apos") return "'";
+		if (ent.startsWith("#x") || ent.startsWith("#X")) {
+			const cp = Number.parseInt(ent.slice(2), 16);
+			return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+		}
+		if (ent.startsWith("#")) {
+			const cp = Number.parseInt(ent.slice(1), 10);
+			return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : full;
+		}
+		return full;
+	});
 }
 
 function validatePosAmountKopecks(operation, rawAmount) {
@@ -271,8 +385,28 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 		}
 	}
 
-	const exePath = String(config.sbPilotPath || "C:\\sc552\\sb_pilot.exe").trim();
+	const rawExePath = String(config.sbPilotPath || "C:\\sc552\\sb_pilot.exe").trim();
+	const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
+	const exeCheck = validatePosExecutablePath(rawExePath, {
+		allowedBasenames: ALLOWED_SB_PILOT_BASENAMES,
+		protectedDirs,
+	});
+	if (!exeCheck.ok) {
+		return {
+			approved: false,
+			hostCode: exeCheck.code,
+			humanMessage: exeCheck.error,
+		};
+	}
+	const exePath = exeCheck.resolvedExe;
 	const workDir = String(config.workDir || path.dirname(exePath));
+	if (hasUnsafePosPath(workDir) || isProtectedDesktopDataPath(workDir, protectedDirs)) {
+		return {
+			approved: false,
+			hostCode: "UNTRUSTED_EXECUTABLE_PATH",
+			humanMessage: "Рабочая папка терминала Сбербанка недопустима или защищена.",
+		};
+	}
 	const mutexKey = `sbpilot:${workDir}`;
 
 	return withTerminalMutex(mutexKey, async () => {
@@ -317,6 +451,7 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 		}
 
 		const execFn = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+		let execError = null;
 		try {
 			await execFn(exePath, args, {
 				cwd: workDir,
@@ -325,6 +460,7 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 			});
 		} catch (err) {
 			// sb_pilot may return non-zero exit code on declined card while still writing `e`
+			execError = err;
 			logger.debug("sb_pilot exited with status", {
 				error: err instanceof Error ? err.message : String(err),
 			});
@@ -333,6 +469,16 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 		const eBuf = fs.existsSync(eFilePath) ? await fs.promises.readFile(eFilePath) : null;
 		const pBuf = fs.existsSync(pFilePath) ? await fs.promises.readFile(pFilePath) : null;
 		if (!eBuf) {
+			if (isPosTimeoutError(execError)) {
+				return {
+					approved: false,
+					hostCode: "POS_TIMEOUT",
+					ambiguous: true,
+					requiresReconciliation: true,
+					humanMessage:
+						"Терминал Сбербанка не успел вернуть ответ. Операция могла пройти — проверьте чек на терминале или выполните сверку перед повторной оплатой.",
+				};
+			}
 			return {
 				approved: false,
 				hostCode: "NO_RESULT_FILE",
@@ -393,7 +539,7 @@ function parseInpasDcServiceXml(xmlText) {
 		const m = String(xmlText || "").match(
 			new RegExp(`<field\\s+id=["']${id}["'][^>]*>([\\s\\S]*?)<\\/field>`, "i"),
 		);
-		return m ? m[1].trim() : undefined;
+		return m ? decodeXmlEntities(m[1].trim()) : undefined;
 	};
 	const hostCode = readField("39") ?? readField("15") ?? "99";
 	const rrn = readField("14");
@@ -401,7 +547,8 @@ function parseInpasDcServiceXml(xmlText) {
 	const cardMask = readField("10");
 	const slipText = readField("90");
 	const statusMsg = readField("19");
-	const approved = hostCode === "00" || hostCode === "0" || hostCode === "1";
+	// [ЗАКРЫТАЯ СПЕКА INPAS DualConnector 2.x]: code "1" ("01") excluded until confirmed by partner PDF (ISO 8583 "01" = refer to issuer).
+	const approved = hostCode === "00" || hostCode === "0";
 
 	return {
 		approved,
@@ -524,8 +671,23 @@ async function executeInpasDcServiceCommand(command, config = {}) {
 		};
 	}
 
-	const host = String(config.host || "127.0.0.1");
-	const port = Number(config.port || 27015);
+	const host = String(config.host || "127.0.0.1").trim();
+	if (!isAllowedKktHost(host)) {
+		return {
+			approved: false,
+			hostCode: "POS_HOST_FORBIDDEN",
+			humanMessage:
+				"Адрес службы терминала Inpas должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники.",
+		};
+	}
+	const port = config.port === undefined ? 27015 : Number(config.port);
+	if (!Number.isInteger(port) || port < 1 || port > 65535) {
+		return {
+			approved: false,
+			hostCode: "INVALID_COMMAND",
+			humanMessage: "Порт службы терминала Inpas должен быть целым числом от 1 до 65535.",
+		};
+	}
 	const terminalId = String(config.terminalId || "00000001");
 	const timeoutMs = Number(command.timeoutMs || config.timeoutMs || 60000);
 
@@ -586,17 +748,32 @@ async function executeTbankSmartPosCommand(command, config = {}) {
 		};
 	}
 
-	if (parsedUrl.protocol !== "http:") {
+	if (parsedUrl.protocol !== "http:" || parsedUrl.username || parsedUrl.password) {
 		return {
 			approved: false,
 			hostCode: "POS_DRIVER_NOT_SUPPORTED",
 			humanMessage:
-				"Внешний локальный шлюз для T-Bank SmartPOS поддерживает только HTTP-подключение.",
+				"Внешний локальный шлюз для T-Bank SmartPOS поддерживает только HTTP-подключение без логина и пароля в адресе.",
 		};
 	}
 
 	const host = parsedUrl.hostname;
+	if (!isAllowedKktHost(host)) {
+		return {
+			approved: false,
+			hostCode: "POS_HOST_FORBIDDEN",
+			humanMessage:
+				"Адрес внешнего шлюза терминала должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники.",
+		};
+	}
 	const port = parsedUrl.port ? Number(parsedUrl.port) : 80;
+	if (!Number.isInteger(port) || port < 1 || port > 65535) {
+		return {
+			approved: false,
+			hostCode: "INVALID_COMMAND",
+			humanMessage: "Порт внешнего шлюза терминала должен быть целым числом от 1 до 65535.",
+		};
+	}
 	const pathName = `${parsedUrl.pathname || "/"}${parsedUrl.search || ""}`;
 	const timeoutMs = Number(command.timeoutMs || config.timeoutMs || 60000);
 
@@ -645,7 +822,22 @@ async function probePosTerminalAvailability(config = {}, deps = {}) {
 	const existsFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
 
 	if (driver === "sb_pilot") {
-		const exePath = String(config.sbPilotPath || "C:\\sc552\\sb_pilot.exe").trim();
+		const rawExePath = String(config.sbPilotPath || "C:\\sc552\\sb_pilot.exe").trim();
+		const exeCheck = validatePosExecutablePath(rawExePath, {
+			allowedBasenames: ALLOWED_SB_PILOT_BASENAMES,
+			protectedDirs: Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [],
+		});
+		if (!exeCheck.ok) {
+			return {
+				ok: false,
+				online: false,
+				status: "driver_unavailable",
+				driver,
+				hostCode: exeCheck.code,
+				humanMessage: exeCheck.error,
+			};
+		}
+		const exePath = exeCheck.resolvedExe;
 		if (!existsFn(exePath)) {
 			return {
 				ok: false,
@@ -667,10 +859,25 @@ async function probePosTerminalAvailability(config = {}, deps = {}) {
 	}
 
 	if (driver === "arcus2") {
-		const { DEFAULT_ARCUS2_EXE_PATH } = require("./arcus2TerminalBridge.cjs");
-		const exePath = String(
+		const { ALLOWED_ARCUS2_BASENAMES, DEFAULT_ARCUS2_EXE_PATH } = require("./arcus2TerminalBridge.cjs");
+		const rawExePath = String(
 			config.arcus2ExePath || config.commandLineExePath || DEFAULT_ARCUS2_EXE_PATH,
 		).trim();
+		const exeCheck = validatePosExecutablePath(rawExePath, {
+			allowedBasenames: ALLOWED_ARCUS2_BASENAMES,
+			protectedDirs: Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [],
+		});
+		if (!exeCheck.ok) {
+			return {
+				ok: false,
+				online: false,
+				status: "driver_unavailable",
+				driver,
+				hostCode: exeCheck.code,
+				humanMessage: exeCheck.error,
+			};
+		}
+		const exePath = exeCheck.resolvedExe;
 		if (!existsFn(exePath)) {
 			return {
 				ok: false,
@@ -784,6 +991,11 @@ async function executePosTerminalCommand(command, config = {}, deps = {}) {
 
 module.exports = {
 	MAX_POS_HTTP_RESPONSE_BYTES,
+	ALLOWED_SB_PILOT_BASENAMES,
+	isPosTimeoutError,
+	hasUnsafePosPath,
+	validatePosExecutablePath,
+	decodeXmlEntities,
 	decodeCp866Buffer,
 	encodeCp866Buffer,
 	withTerminalMutex,

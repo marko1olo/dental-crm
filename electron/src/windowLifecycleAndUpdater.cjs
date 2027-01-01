@@ -10,7 +10,11 @@ const { Readable } = require("node:stream");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { createPreUpdateBackupSnapshot } = require("./autoBackupVaultRunner.cjs");
-const { evaluateUpdateSafetyGate, writeJsonDurableSync } = require("./zeroBrickFleetGuard.cjs");
+const {
+	checkDiskFreeSpaceGuard,
+	evaluateUpdateSafetyGate,
+	writeJsonDurableSync,
+} = require("./zeroBrickFleetGuard.cjs");
 const {
 	ensureEmbeddedBackendStarted,
 	probeApiHealth,
@@ -32,6 +36,109 @@ const SLOW_FIRST_LAUNCH_THRESHOLD_MS = 5_000;
 const SLOW_FIRST_LAUNCH_MESSAGE_RU =
 	"Первый запуск после обновления занимает чуть больше времени: проверяем базу и файлы клиники. Данные на месте.";
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+const DEFAULT_MAX_UPDATE_DOWNLOAD_BYTES = 1024 * 1024 * 1024; // 1 GiB
+
+async function computeDirectorySizeBytesBounded(dirPath, { maxEntries = 50_000, maxDepth = 16 } = {}) {
+	if (!dirPath || typeof dirPath !== "string") return 0;
+	let totalBytes = 0;
+	let seen = 0;
+	const stack = [{ dir: path.resolve(dirPath), depth: 0 }];
+	while (stack.length > 0 && seen < maxEntries) {
+		const current = stack.pop();
+		if (!current || current.depth > maxDepth) continue;
+		let entries;
+		try {
+			entries = await fsp.readdir(current.dir, { withFileTypes: true });
+		} catch (err) {
+			const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+			if (code !== "ENOENT" && code !== "ENOTDIR") {
+				logger.warn("Failed to scan directory while sizing PGDATA for update safety gate", {
+					dir: current.dir,
+					error: err instanceof Error ? err.message : String(err),
+				});
+			}
+			continue;
+		}
+		for (const entry of entries) {
+			seen += 1;
+			if (seen > maxEntries) break;
+			if (entry.isSymbolicLink()) continue;
+			const fullPath = path.join(current.dir, entry.name);
+			if (entry.isDirectory()) {
+				stack.push({ dir: fullPath, depth: current.depth + 1 });
+			} else if (entry.isFile()) {
+				try {
+					const st = await fsp.lstat(fullPath);
+					if (!st.isSymbolicLink() && st.isFile()) {
+						totalBytes += st.size;
+					}
+				} catch (statErr) {
+					const code = statErr && typeof statErr === "object" && "code" in statErr ? String(statErr.code) : "";
+					if (code !== "ENOENT") {
+						logger.debug("Skipped unreadable file during PGDATA size scan", {
+							fullPath,
+							error: statErr instanceof Error ? statErr.message : String(statErr),
+						});
+					}
+				}
+			}
+		}
+	}
+	return totalBytes;
+}
+
+async function fetchActiveUpdateBlockers(apiBaseUrl, { authToken = "", timeoutMs = 1500, fetchImpl = globalThis.fetch } = {}) {
+	if (!apiBaseUrl || typeof apiBaseUrl !== "string" || typeof fetchImpl !== "function") {
+		return { available: false, reason: "telemetry_not_configured" };
+	}
+	let healthUrl;
+	try {
+		const parsed = new URL(apiBaseUrl.trim());
+		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+			return { available: false, reason: "unsupported_protocol" };
+		}
+		healthUrl = `${parsed.origin}/api/health/ready`;
+	} catch {
+		return { available: false, reason: "invalid_api_base_url" };
+	}
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), Math.max(100, Number(timeoutMs) || 1500));
+	if (typeof timer.unref === "function") timer.unref();
+	try {
+		const headers = {};
+		if (typeof authToken === "string" && authToken.trim()) {
+			headers.Authorization = `Bearer ${authToken.trim()}`;
+		}
+		const res = await fetchImpl(healthUrl, { method: "GET", headers, signal: controller.signal });
+		if (!res || !res.ok) {
+			return { available: false, reason: `http_${res?.status || "error"}` };
+		}
+		const data = await res.json();
+		if (!data || typeof data !== "object") {
+			return { available: false, reason: "invalid_payload" };
+		}
+		const hasSagas = typeof data.activeFiscalSagasCount === "number" && Number.isFinite(data.activeFiscalSagasCount);
+		const hasPrints = typeof data.activeKktPrintsCount === "number" && Number.isFinite(data.activeKktPrintsCount);
+		const hasLeases = typeof data.activeOfflineLeasesCount === "number" && Number.isFinite(data.activeOfflineLeasesCount);
+		if (!hasSagas && !hasPrints && !hasLeases) {
+			return { available: false, reason: "counters_absent" };
+		}
+		return {
+			available: true,
+			activeFiscalSagasCount: hasSagas ? Math.max(0, Math.trunc(data.activeFiscalSagasCount)) : 0,
+			activeKktPrintsCount: hasPrints ? Math.max(0, Math.trunc(data.activeKktPrintsCount)) : 0,
+			activeOfflineLeasesCount: hasLeases ? Math.max(0, Math.trunc(data.activeOfflineLeasesCount)) : 0,
+		};
+	} catch (err) {
+		logger.warn("Failed to probe local API active operation counters before update", {
+			healthUrl,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return { available: false, reason: err instanceof Error ? err.message : String(err) };
+	} finally {
+		clearTimeout(timer);
+	}
+}
 
 async function pathExistsAsync(targetPath) {
 	if (!targetPath) return false;
@@ -645,21 +752,99 @@ async function installDesktopUpdate(options = {}) {
 	const pgDataDir = options.pgDataDir || (userDataDir ? path.join(userDataDir, "pgdata") : null);
 
 	try {
+		const safetyGateWarnings = [];
+		let pgdataSizeBytes;
+		if (typeof options.pgdataSizeBytes === "number" && Number.isFinite(options.pgdataSizeBytes) && options.pgdataSizeBytes >= 0) {
+			pgdataSizeBytes = options.pgdataSizeBytes;
+		} else if (pgDataDir && (await pathExistsAsync(pgDataDir))) {
+			pgdataSizeBytes = await computeDirectorySizeBytesBounded(pgDataDir);
+		} else {
+			pgdataSizeBytes = 0;
+		}
+
+		let freeDiskBytes;
+		if (typeof options.freeDiskBytes === "number" && Number.isFinite(options.freeDiskBytes) && options.freeDiskBytes >= 0) {
+			freeDiskBytes = options.freeDiskBytes;
+		} else {
+			const diskTargetDir = userDataDir || (pgDataDir ? path.dirname(path.resolve(pgDataDir)) : null);
+			if (!diskTargetDir) {
+				return {
+					success: false,
+					stage: "safety_gate",
+					errorCode: "DISK_SPACE_CHECK_FAILED",
+					error: "Не удалось определить каталог для проверки свободного места перед обновлением.",
+				};
+			}
+			try {
+				const diskGuard = await checkDiskFreeSpaceGuard({
+					targetDir: diskTargetDir,
+					pgdataSizeBytes,
+					statfsFn: typeof options.statfsFn === "function" ? options.statfsFn : null,
+				});
+				freeDiskBytes = diskGuard.freeBytes;
+			} catch (diskErr) {
+				logger.warn("Free disk space check failed before update; aborting fail-closed", {
+					diskTargetDir,
+					error: diskErr instanceof Error ? diskErr.message : String(diskErr),
+				});
+				return {
+					success: false,
+					stage: "safety_gate",
+					errorCode: "DISK_SPACE_CHECK_FAILED",
+					error: "Не удалось проверить свободное место на диске перед обновлением. Освободите место и повторите попытку.",
+				};
+			}
+		}
+
+		const hasExplicitSagas = typeof options.activeFiscalSagasCount === "number" && Number.isFinite(options.activeFiscalSagasCount);
+		const hasExplicitPrints = typeof options.activeKktPrintsCount === "number" && Number.isFinite(options.activeKktPrintsCount);
+		const hasExplicitLeases = typeof options.activeOfflineLeasesCount === "number" && Number.isFinite(options.activeOfflineLeasesCount);
+		let activeFiscalSagasCount = hasExplicitSagas ? options.activeFiscalSagasCount : 0;
+		let activeKktPrintsCount = hasExplicitPrints ? options.activeKktPrintsCount : 0;
+		let activeOfflineLeasesCount = hasExplicitLeases ? options.activeOfflineLeasesCount : 0;
+
+		if (!hasExplicitSagas || !hasExplicitPrints || !hasExplicitLeases) {
+			if (options.apiBaseUrl) {
+				const telemetry = await fetchActiveUpdateBlockers(options.apiBaseUrl, {
+					authToken: options.authToken,
+					fetchImpl: options.fetchImpl,
+				});
+				if (telemetry.available) {
+					if (!hasExplicitSagas) activeFiscalSagasCount = telemetry.activeFiscalSagasCount;
+					if (!hasExplicitPrints) activeKktPrintsCount = telemetry.activeKktPrintsCount;
+					if (!hasExplicitLeases) activeOfflineLeasesCount = telemetry.activeOfflineLeasesCount;
+				} else {
+					safetyGateWarnings.push(`active_ops_telemetry_unavailable:${telemetry.reason}`);
+					if (options.strictActiveOpsGate === true) {
+						return {
+							success: false,
+							stage: "safety_gate",
+							errorCode: "ACTIVE_OPS_TELEMETRY_UNAVAILABLE",
+							error: "Не удалось проверить активные операции кассы перед обновлением. Повторите попытку позже.",
+							safetyGateWarnings,
+						};
+					}
+				}
+			} else {
+				safetyGateWarnings.push("active_ops_telemetry_not_configured");
+				if (options.strictActiveOpsGate === true) {
+					return {
+						success: false,
+						stage: "safety_gate",
+						errorCode: "ACTIVE_OPS_TELEMETRY_UNAVAILABLE",
+						error: "Не удалось проверить активные операции кассы перед обновлением. Повторите попытку позже.",
+						safetyGateWarnings,
+					};
+				}
+			}
+		}
+
 		const safetyGate = evaluateUpdateSafetyGate({
-			freeDiskBytes:
-				typeof options.freeDiskBytes === "number" && Number.isFinite(options.freeDiskBytes)
-					? options.freeDiskBytes
-					: Number.MAX_SAFE_INTEGER,
-			pgdataSizeBytes:
-				typeof options.pgdataSizeBytes === "number" && Number.isFinite(options.pgdataSizeBytes)
-					? options.pgdataSizeBytes
-					: 0,
-			activeFiscalSagasCount:
-				typeof options.activeFiscalSagasCount === "number" ? options.activeFiscalSagasCount : 0,
-			activeKktPrintsCount:
-				typeof options.activeKktPrintsCount === "number" ? options.activeKktPrintsCount : 0,
-			activeOfflineLeasesCount:
-				typeof options.activeOfflineLeasesCount === "number" ? options.activeOfflineLeasesCount : 0,
+			freeDiskBytes,
+			pgdataSizeBytes,
+			activeFiscalSagasCount,
+			activeKktPrintsCount,
+			activeOfflineLeasesCount,
 			targetVersion,
 			quarantinedVersions: Array.isArray(options.quarantinedVersions) ? options.quarantinedVersions : [],
 			bootStateCorrupted: options.bootStateCorrupted === true,
@@ -670,6 +855,7 @@ async function installDesktopUpdate(options = {}) {
 				stage: "safety_gate",
 				errorCode: safetyGate.code,
 				error: safetyGate.reason,
+				...(safetyGateWarnings.length > 0 ? { safetyGateWarnings } : {}),
 			};
 		}
 
@@ -708,6 +894,7 @@ async function installDesktopUpdate(options = {}) {
 				success: true,
 				installOnQuit: prefs.installOnQuit,
 				backupFilePath: backupResult.filePath || null,
+				...(safetyGateWarnings.length > 0 ? { safetyGateWarnings } : {}),
 				message: "Резервная копия создана. Обновление установится при закрытии программы.",
 			};
 		}
@@ -746,6 +933,7 @@ async function installDesktopUpdate(options = {}) {
 				flagPath,
 				backupFilePath: backupResult.filePath || null,
 				pgDataSnapshotDir,
+				...(safetyGateWarnings.length > 0 ? { safetyGateWarnings } : {}),
 				message: "Резервная копия создана, службы остановлены. Запуск установки обновления...",
 			};
 		}
@@ -756,6 +944,7 @@ async function installDesktopUpdate(options = {}) {
 			flagPath,
 			backupFilePath: backupResult.filePath || null,
 			pgDataSnapshotDir,
+			...(safetyGateWarnings.length > 0 ? { safetyGateWarnings } : {}),
 			message: "Пред-обновительный снимок создан. Обновление готово к установке при следующем перезапуске.",
 		};
 	} catch (err) {
@@ -868,9 +1057,10 @@ async function verifyPostUpdateHealthOrRecover(options = {}) {
 		}
 	}
 
+	const rollbackSucceeded = Boolean(snapshotRestore?.restored) && healthyAfterRollback;
 	const reportPath = path.join(resolvedUserData, UPDATE_RECOVERY_REPORT_FILE_NAME);
 	const report = {
-		status: "rolled_back",
+		status: rollbackSucceeded ? "rolled_back" : "recovery_failed",
 		recovered: Boolean(snapshotRestore?.restored),
 		healthyAfterRollback,
 		fromVersion: flagData.fromVersion,
@@ -886,10 +1076,26 @@ async function verifyPostUpdateHealthOrRecover(options = {}) {
 	};
 	writeJsonAtomically(reportPath, report);
 
-	try {
-		if (fs.existsSync(flagPath)) fs.unlinkSync(flagPath);
-	} catch (unlinkErr) {
-		logger.warn("Failed to remove update-in-progress.flag after rollback", unlinkErr);
+	if (rollbackSucceeded) {
+		try {
+			if (fs.existsSync(flagPath)) fs.unlinkSync(flagPath);
+		} catch (unlinkErr) {
+			logger.warn("Failed to remove update-in-progress.flag after rollback", unlinkErr);
+		}
+	} else {
+		writeJsonAtomically(flagPath, {
+			...flagData,
+			status: "recovery_failed",
+			recoveryFailedAt: report.recoveredAt,
+			failureReason: report.failureReason,
+			restoreError: report.restoreError,
+			restartError: report.restartError,
+		});
+		logger.error("Retained update-in-progress.flag in recovery_failed state after unsuccessful rollback", {
+			flagPath,
+			recovered: report.recovered,
+			healthyAfterRollback,
+		});
 	}
 
 	return report;
@@ -967,8 +1173,12 @@ async function downloadUpdateArtifactWithResume({
 	publicKeyPem = null,
 	fetchImpl = globalThis.fetch,
 	allowHttpForTest = false,
+	maxDownloadBytes = DEFAULT_MAX_UPDATE_DOWNLOAD_BYTES,
 	onProgress = null,
 } = {}) {
+	if (!Number.isSafeInteger(maxDownloadBytes) || maxDownloadBytes <= 0) {
+		return { ok: false, code: "INVALID_MAX_DOWNLOAD_BYTES", error: "Указан некорректный лимит размера загрузки обновления." };
+	}
 	if (!url || typeof url !== "string") {
 		return { ok: false, code: "INVALID_URL", error: "Не указан адрес файла обновления." };
 	}
@@ -1053,7 +1263,7 @@ async function downloadUpdateArtifactWithResume({
 
 		if (response.status === 206 && existingBytes > 0) {
 			const contentRange = parseContentRangeHeader(response.headers?.get?.("content-range"));
-			const etagChanged = Boolean(savedMeta?.etag && responseEtag && savedMeta.etag !== responseEtag);
+			const etagChanged = Boolean(savedMeta?.etag && (!responseEtag || savedMeta.etag !== responseEtag));
 			if (!contentRange || contentRange.start !== existingBytes || etagChanged) {
 				logger.warn("Update Range resume mismatch (ETag/Content-Range); restarting from byte 0", {
 					existingBytes,
@@ -1103,6 +1313,20 @@ async function downloadUpdateArtifactWithResume({
 		return { ok: false, code: "EMPTY_RESPONSE", error: "Не удалось получить файл обновления." };
 	}
 
+	if (finalResponse.totalBytes !== null && finalResponse.totalBytes > maxDownloadBytes) {
+		if (finalResponse.response.body && typeof finalResponse.response.body.cancel === "function") {
+			await finalResponse.response.body.cancel().catch((cancelErr) => {
+				logger.debug("Body cancel after oversized update failed", cancelErr);
+			});
+		}
+		await resetPartial();
+		return {
+			ok: false,
+			code: "ARTIFACT_TOO_LARGE",
+			error: "Размер файла обновления превышает допустимый лимит.",
+		};
+	}
+
 	if (finalResponse.responseEtag) {
 		writeJsonAtomically(metaPath, { etag: finalResponse.responseEtag, url, updatedAt: new Date().toISOString() });
 	}
@@ -1129,6 +1353,12 @@ async function downloadUpdateArtifactWithResume({
 			nodeReadable.on("data", (chunk) => {
 				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
 				writtenBytes += buf.byteLength;
+				if (writtenBytes > maxDownloadBytes) {
+					const overflowErr = new Error("Размер файла обновления превышает допустимый лимит.");
+					overflowErr.code = "ARTIFACT_TOO_LARGE";
+					fail(overflowErr);
+					return;
+				}
 				if (typeof onProgress === "function") {
 					onProgress({ downloadedBytes: writtenBytes, totalBytes: finalResponse.totalBytes });
 				}
@@ -1148,6 +1378,15 @@ async function downloadUpdateArtifactWithResume({
 			});
 		});
 	} catch (err) {
+		const errCode = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (errCode === "ARTIFACT_TOO_LARGE") {
+			await resetPartial();
+			return {
+				ok: false,
+				code: "ARTIFACT_TOO_LARGE",
+				error: "Размер файла обновления превышает допустимый лимит.",
+			};
+		}
 		return {
 			ok: false,
 			code: "STREAM_ERROR",
@@ -1271,8 +1510,11 @@ module.exports = {
 	UPDATE_PREFS_FILE_NAME,
 	MAX_UPDATE_VERSION_LENGTH,
 	POST_UPDATE_HEALTH_TIMEOUT_MS,
+	DEFAULT_MAX_UPDATE_DOWNLOAD_BYTES,
 	SLOW_FIRST_LAUNCH_THRESHOLD_MS,
 	SLOW_FIRST_LAUNCH_MESSAGE_RU,
+	computeDirectorySizeBytesBounded,
+	fetchActiveUpdateBlockers,
 	evaluateGpuCrashPolicy,
 	markGpuBootStarted,
 	recordGpuCrashEvent,

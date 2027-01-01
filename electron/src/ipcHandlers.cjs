@@ -865,8 +865,13 @@ function registerIpcHandlers({
 		"dente:execute-pos-terminal",
 		ipcSchemas["dente:execute-pos-terminal"],
 		async (params) => {
-		return await executePosTerminalCommand(params?.command || params, params?.config || {});
-	});
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const posConfig = params?.config || {};
+			assertAllowedKktHostIfProvided(posConfig.host);
+			return await executePosTerminalCommand(params?.command || params, posConfig, {
+				protectedDirs: resolveProtectedDesktopDirs(userDataDir),
+			});
+		});
 	validatedHandle(
 		"dente:second-display-get-displays",
 		ipcSchemas["dente:second-display-get-displays"],

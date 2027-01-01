@@ -743,20 +743,23 @@ async function launchExternalCtViewer({
 }
 
 async function openCbctPopoutWindow(params = {}) {
+	const rawOrgId = params?.organizationId ?? params?.orgId ?? "";
+	const orgId = typeof rawOrgId === "string" && rawOrgId.trim() ? rawOrgId.trim() : "default";
 	const studyId = params?.studyId || "default";
+	const windowKey = `${orgId}:${studyId}`;
 	const query = new URLSearchParams();
 	if (params?.studyId) query.set("studyId", params.studyId);
 	if (params?.patientId) query.set("patientId", params.patientId);
 	const urlPath = `/cbct-studio?${query.toString()}`;
 
-	if (cbctPopoutWindows.has(studyId)) {
-		const existingWin = cbctPopoutWindows.get(studyId);
+	if (cbctPopoutWindows.has(windowKey)) {
+		const existingWin = cbctPopoutWindows.get(windowKey);
 		if (existingWin && !existingWin.isDestroyed()) {
 			existingWin.show();
 			existingWin.focus();
 			return { success: true, windowId: existingWin.id, isNewWindow: false, url: urlPath };
 		}
-		cbctPopoutWindows.delete(studyId);
+		cbctPopoutWindows.delete(windowKey);
 	}
 
 	let electron = null;
@@ -823,9 +826,9 @@ async function openCbctPopoutWindow(params = {}) {
 		"http://127.0.0.1:5173";
 	popoutWin.loadURL(`${baseUrl.replace(/\/+$/, "")}${urlPath}`);
 
-	cbctPopoutWindows.set(studyId, popoutWin);
+	cbctPopoutWindows.set(windowKey, popoutWin);
 	popoutWin.on("closed", () => {
-		cbctPopoutWindows.delete(studyId);
+		cbctPopoutWindows.delete(windowKey);
 	});
 
 	return { success: true, windowId: popoutWin.id, isNewWindow: true, url: urlPath };
