@@ -22,6 +22,8 @@ import {
 	Gamepad2,
 	HelpCircle,
 	Keyboard,
+	Megaphone,
+	Monitor,
 	Network,
 	PlayCircle,
 	Printer,
@@ -94,6 +96,10 @@ function getArticleIcon(id: KnowledgeArticleId) {
 			return Network;
 		case "analytics_payroll":
 			return BarChart3;
+		case "install_windows":
+			return Monitor;
+		case "leads_marketing":
+			return Megaphone;
 		default:
 			return BookOpen;
 	}
@@ -218,7 +224,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			onClose={onClose}
 			title="Обучение и База знаний DENTE"
 			mobileTitle="База знаний"
-			subtitle="Пошаговые разборы с аннотированными экранами по 11 разделам клиники"
+			subtitle="Пошаговые разборы с аннотированными экранами и схемами"
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
 			testId="knowledge-base-hub-modal"
@@ -268,7 +274,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					<div className="hidden sm:flex items-center gap-2">
 						<span>База знаний клиники</span>
 						<span>·</span>
-						<span>{ILLUSTRATED_KB_ARTICLES.length} разделов с экранами</span>
+						<span>{ILLUSTRATED_KB_ARTICLES.length} разделов с экранами и схемами</span>
 					</div>
 					<div className="flex flex-wrap items-center gap-1.5 max-sm:w-full max-sm:justify-between">
 						<DenteButton

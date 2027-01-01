@@ -22,6 +22,7 @@ import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
 import {
 	AnnotatedScreenIllustration,
 	CLINICAL_GUIDES,
+	CLINICAL_HOTKEYS_REGISTRY,
 	GUIDE_CATEGORIES,
 	ILLUSTRATED_KB_ARTICLES,
 	KNOWLEDGE_ILLUSTRATION_IDS,
@@ -175,9 +176,9 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 		}
 	});
 
-	it("2. Renders all 12 SVG illustrations with valid <svg>, 0 invalid height='auto' (VC-13), 0 phantom FIO/banned terms & unique #ids", () => {
-		assert.equal(KNOWLEDGE_ILLUSTRATION_IDS.length, 12);
-		assert.equal(ILLUSTRATED_KB_ARTICLES.length, 12);
+	it("2. Renders all 13 SVG illustrations with valid <svg>, 0 invalid height='auto' (VC-13), 0 phantom FIO/banned terms & unique #ids", () => {
+		assert.equal(KNOWLEDGE_ILLUSTRATION_IDS.length, 13);
+		assert.equal(ILLUSTRATED_KB_ARTICLES.length, 13);
 
 		const combinedHtml = renderToStaticMarkup(
 			React.createElement(
@@ -219,6 +220,9 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 			}
 			if (id === "install_windows") {
 				assert.ok(textOnly.includes("SmartScreen") && textOnly.includes("dente.local:4443"));
+			}
+			if (id === "leads_marketing") {
+				assert.ok(textOnly.includes("Воронка обращений") && textOnly.includes("Источники и акции"));
 			}
 		}
 	});
@@ -368,8 +372,10 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 		assert.equal(installHtml.includes("dentecrm.ru/download"), false);
 		assert.ok(installHtml.includes('data-testid="knowledge-illustration-install_windows"'));
 		assert.ok(installHtml.includes('data-testid="install-windows-mobile-cards"'));
-		assert.ok(installHtml.includes("DENTE-Setup-0.1.0.exe"));
-		assert.ok(installHtml.includes("DENTE-Portable-0.1.0.exe"));
+		assert.ok(installHtml.includes("DENTE-Setup.exe"));
+		assert.ok(installHtml.includes("DENTE-Portable.exe"));
+		assert.equal(installHtml.includes("0.1.0"), false, "install_windows must not hardcode patch version 0.1.0");
+		assert.ok(installHtml.includes(".dentalbackup"), "install_windows must reference .dentalbackup");
 		assert.ok(installHtml.includes("SmartScreen"));
 		assert.ok(installHtml.includes("Smart App Control"));
 		assert.ok(installHtml.includes("4,5 ГБ ОЗУ"));
@@ -776,5 +782,150 @@ describe("Legacy clinicalHelpCatalog.ts Registry, Synonyms, Closed Modal & Topba
 		assert.ok(workspaceTopbarLabels.learning);
 		assert.equal(workspaceTopbarLabels.learning.label, "Обучение");
 		assert.ok(workspaceTopbarLabels.learning.title.includes("База знаний"));
+	});
+});
+
+describe("Batch499 (Audit32-RO #18/#20) — KB/Onboarding Drift Guards", () => {
+	it("1. Uses .dentalbackup (with .dente legacy note), canonical 134 °C · 5 мин autoclave cycle, 'Диктовка активна', and no 0.1.0.exe", () => {
+		const warehouseSvg = renderToStaticMarkup(
+			React.createElement(KnowledgeIllustration, { id: "warehouse_sanpin" }),
+		);
+		assert.ok(warehouseSvg.includes("134 °C · 5 мин"), "warehouse_sanpin must match standard 134 °C · 5 мин cycle");
+		assert.equal(warehouseSvg.includes("134 °C · 20 мин"), false, "warehouse_sanpin must not mix 134 °C with 20 min");
+		assert.equal(warehouseSvg.includes("12 пакетов"), false, "warehouse_sanpin must not show phantom '12 пакетов'");
+
+		const assistantSlides = getWelcomeSlidesForRole("assistant");
+		const autoclaveSlide = assistantSlides.find((s) => s.id === "slide_sanpin_cycle");
+		assert.ok(autoclaveSlide?.callouts[0]?.hint?.includes("134°C"));
+		assert.ok(autoclaveSlide?.callouts[0]?.hint?.includes("5 мин"));
+
+		const emrSvg = renderToStaticMarkup(
+			React.createElement(KnowledgeIllustration, { id: "medical_record" }),
+		);
+		assert.ok(emrSvg.includes("Диктовка активна"), "medical_record SVG must read 'Диктовка активна'");
+		assert.equal(emrSvg.includes("Слушаю..."), false, "medical_record SVG must not contain ellipsis 'Слушаю...'");
+
+		const installSvg = renderToStaticMarkup(
+			React.createElement(KnowledgeIllustration, { id: "install_windows" }),
+		);
+		assert.ok(installSvg.includes(".dentalbackup"), "install_windows SVG must reference .dentalbackup");
+		assert.equal(
+			/\.dente\b(?!-)/.test(installSvg) && !installSvg.includes(".dentalbackup"),
+			false,
+			"install_windows SVG must not contain bare .dente without .dentalbackup",
+		);
+
+		const installMobileHtml = renderToStaticMarkup(
+			React.createElement(AnnotatedScreenIllustration, {
+				screenId: "install_windows",
+				alt: "Установка Windows",
+				callouts: getKnowledgeArticleById("install_windows").callouts,
+				preferSvgIllustration: true,
+			}),
+		);
+		assert.ok(installMobileHtml.includes(".dentalbackup"), "install_windows mobile cards must reference .dentalbackup");
+
+		const allKbJson = JSON.stringify(ILLUSTRATED_KB_ARTICLES);
+		assert.equal(/0\.1\.0\.exe/i.test(allKbJson), false, "KB articles must not hardcode 0.1.0.exe");
+		const installArticleJson = JSON.stringify(getKnowledgeArticleById("install_windows"));
+		assert.ok(installArticleJson.includes(".dentalbackup"));
+		assert.equal(installArticleJson.includes("0.1.0"), false);
+	});
+
+	it("2. Every clinicalHelpCatalog guide and hotkey targetView/targetSubTab resolves to the real routeResolver view", () => {
+		const expectedGuideRoutes: Readonly<Record<string, { view: string; subTab?: string }>> = {
+			schedule: { view: "schedule" },
+			odontogram: { view: "visit" },
+			medical_record: { view: "visit" },
+			treatment_plans: { view: "visit" },
+			cashier: { view: "finance" },
+			imaging: { view: "imaging" },
+			leads: { view: "leads" },
+			analytics: { view: "analytics" },
+			dental_lab: { view: "lab" },
+			inventory: { view: "inventory" },
+			sanpin: { view: "scanner", subTab: "sterilization" },
+			lan_mesh: { view: "settings", subTab: "hardware" },
+		};
+
+		for (const guide of CLINICAL_GUIDES) {
+			const expected = expectedGuideRoutes[guide.id];
+			assert.ok(expected, `Missing route expectation for guide ${guide.id}`);
+			assert.equal(guide.targetView, expected.view, `Guide ${guide.id} targetView drift`);
+			assert.equal(guide.targetSubTab, expected.subTab, `Guide ${guide.id} targetSubTab drift`);
+
+			const hash =
+				guide.targetView === "settings" && guide.targetSubTab
+					? `#settings/${guide.targetSubTab}`
+					: guide.targetSubTab
+						? `#${guide.targetView}?subTab=${guide.targetSubTab}`
+						: `#${guide.targetView}`;
+			const resolved = resolveClinicRoute("", hash);
+			assert.equal(
+				resolvedClinicRouteToAppView(resolved),
+				guide.targetView,
+				`Guide ${guide.id} hash ${hash} must resolve to ${guide.targetView}`,
+			);
+			if (guide.id === "sanpin") {
+				assert.equal(resolved.view, "warehouse");
+				assert.equal(resolved.subTab, "sterilization");
+			}
+			if (guide.id === "lan_mesh") {
+				assert.equal(resolveSettingsRouteFromHash(hash).section, "hardware");
+			}
+		}
+
+		const f8Hotkey = CLINICAL_HOTKEYS_REGISTRY.find((h) => h.id === "warehouse-inventory");
+		assert.ok(f8Hotkey);
+		assert.equal(f8Hotkey.targetView, "inventory");
+
+		for (const hk of CLINICAL_HOTKEYS_REGISTRY) {
+			if (!hk.targetView) continue;
+			const resolved = resolveClinicRoute("", `#${hk.targetView}`);
+			assert.equal(
+				resolvedClinicRouteToAppView(resolved),
+				hk.targetView,
+				`Hotkey ${hk.id} (${hk.keyCombination}) targetView #${hk.targetView} must resolve cleanly`,
+			);
+		}
+	});
+
+	it("3. Provides leads_marketing SVG article and links curator/marketer/call_center onboarding steps to it without hardcoded '11 разделам'", () => {
+		const article = getKnowledgeArticleById("leads_marketing");
+		assert.equal(article.id, "leads_marketing");
+		assert.equal(article.preferSvgIllustration, true);
+		assert.equal(article.targetView, "leads");
+		assert.equal(article.tourTrack, "marketer");
+		assert.equal(resolveKnowledgeArticleForView("leads"), "leads_marketing");
+		assert.equal(resolveKnowledgeArticleForView("marketing"), "leads_marketing");
+		assert.equal(resolveKnowledgeArticleForView("communications"), "leads_marketing");
+		assert.equal(resolveKnowledgeArticleId("funnel"), "leads_marketing");
+
+		const articleHtml = renderToStaticMarkup(
+			React.createElement(IllustratedKnowledgeArticleView, { article }),
+		);
+		assert.equal(articleHtml.includes("/kb-screens/leads_marketing_"), false);
+		assert.ok(articleHtml.includes('data-testid="knowledge-illustration-leads_marketing"'));
+		assert.equal(FORBIDDEN_SLANG_PATTERN.test(articleHtml.replace(/<[^>]+>/g, " ")), false);
+
+		const curatorLeads = ROLE_ONBOARDING_TRACKS.curator.steps.find((s) => s.id === "curator_leads_intake");
+		const marketerLeads = ROLE_ONBOARDING_TRACKS.marketer.steps.find((s) => s.id === "marketer_leads");
+		const marketerCampaigns = ROLE_ONBOARDING_TRACKS.marketer.steps.find((s) => s.id === "marketer_campaigns");
+		const callCenterLeads = ROLE_ONBOARDING_TRACKS.call_center_operator.steps.find((s) => s.id === "call_center_leads");
+		assert.equal(curatorLeads?.articleId, "leads_marketing");
+		assert.equal(marketerLeads?.articleId, "leads_marketing");
+		assert.equal(marketerCampaigns?.articleId, "leads_marketing");
+		assert.equal(callCenterLeads?.articleId, "leads_marketing");
+
+		const hubHtml = renderToStaticMarkup(
+			React.createElement(KnowledgeBaseHubModal, {
+				isOpen: true,
+				onClose: () => {},
+				initialTab: "leads_marketing",
+			}),
+		);
+		assert.equal(hubHtml.includes("по 11 разделам"), false);
+		assert.ok(hubHtml.includes("13 разделов с экранами и схемами"));
+		assert.ok(hubHtml.includes('data-testid="kb-article-leads_marketing"'));
 	});
 });

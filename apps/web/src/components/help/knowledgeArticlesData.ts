@@ -122,7 +122,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 	},
 	{
 		id: "schedule",
-		legacyGuideIds: ["schedule", "leads"],
+		legacyGuideIds: ["schedule"],
 		roles: ["doctor", "admin", "assistant"],
 		roleLabels: ["Врач", "Администратор", "Ассистент"],
 		readTimeLabel: "2 мин",
@@ -699,7 +699,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 			{
 				number: 1,
 				title: "Скачайте файл и подтвердите запуск в браузере и SmartScreen",
-				detail: "Для компьютера с Windows 10 или 11 скачайте обычный установщик DENTE-Setup-0.1.0.exe (выбор папки и ярлыки) либо папку без установки DENTE-Portable-0.1.0.exe со страницы загрузки, полученной от службы внедрения. В Edge, Chrome или Яндекс Браузере подтвердите сохранение редкого файла. В окне SmartScreen «Система Windows защитила ваш компьютер» нажмите «Подробнее» → «Выполнить в любом случае». Установщик сам настраивает открытие снимков .dcm, .dicom и архивов .dente в программе.",
+				detail: "Для компьютера с Windows 10 или 11 скачайте установщик DENTE для Windows (DENTE-Setup.exe — выбор папки и ярлыки) либо переносную версию без установки (DENTE-Portable.exe) со страницы загрузки, полученной от службы внедрения. В Edge, Chrome или Яндекс Браузере подтвердите сохранение редкого файла. В окне SmartScreen «Система Windows защитила ваш компьютер» нажмите «Подробнее» → «Выполнить в любом случае». Программа открывает снимки .dcm, .dicom и резервные копии .dentalbackup (поддерживаются и прежние архивы .dente).",
 			},
 			{
 				number: 2,
@@ -745,15 +745,73 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 			"win+shift+s", "скриншот",
 		],
 	},
+	{
+		id: "leads_marketing",
+		legacyGuideIds: ["leads"],
+		roles: ["admin", "owner"],
+		roleLabels: ["Администратор", "Руководитель"],
+		readTimeLabel: "2 мин",
+		title: "Лиды, воронка обращений и маркетинг",
+		shortTitle: "Лиды и маркетинг",
+		navSummary: "Заявки, источники и повторные визиты",
+		summary:
+			"Собирает входящие обращения с сайта, звонков и мессенджеров в одну воронку, привязывает каждую запись к источнику и помогает звать пациентов на повторный осмотр только при активном согласии.",
+		illustrationId: "leads_marketing",
+		preferSvgIllustration: true,
+		callouts: [
+			{ number: 1, xPct: 24, yPct: 12, label: "Воронка входящих обращений", hint: "Переводите заявку со статуса «Новая» в запись на приём без потерь" },
+			{ number: 2, xPct: 52, yPct: 12, label: "Источники и рекламные акции", hint: "Отмечайте канал обращения и промокод, чтобы видеть доходимость" },
+			{ number: 3, xPct: 82, yPct: 12, label: "Повторные приглашения и отзывы", hint: "Запускайте напоминания и запросы отзывов пациентам с согласием" },
+		],
+		assistantPrompt: "Объясни, как разобрать новые обращения в воронке, отметить источник записи и пригласить пациента на повторный осмотр.",
+		steps: [
+			{
+				number: 1,
+				title: "Разберите новые заявки в воронке обращений",
+				detail: "Открывайте раздел Обращения, фиксируйте повод звонка и результат контакта, затем сразу переводите пациента в расписание на первичную консультацию.",
+			},
+			{
+				number: 2,
+				title: "Укажите источник привлечения и активную акцию",
+				detail: "Задайте канал в карточке обращения или настройте кампанию и промокод в разделе Маркетинг — конверсия считается по реальным записям.",
+			},
+			{
+				number: 3,
+				title: "Приглашайте пациентов на повторный приём",
+				detail: "Отправляйте напоминания о профилактической гигиене и запросы отзывов в разделе Сообщения. Перед отправкой система проверяет согласие пациента на рассылку.",
+			},
+		],
+		troubleshooting: [
+			{
+				symptom: "Заявка потерялась между сменами",
+				action: "Отфильтруйте воронку по статусу «Новая» и дате — в карточке виден ответственный, канал обращения и комментарий прошлого контакта.",
+			},
+			{
+				symptom: "Пациент не получает приглашения и отзывы",
+				action: "Откройте карточку пациента и проверьте согласие на сообщения. Без активного согласия рассылка не уходит.",
+			},
+		],
+		targetView: "leads",
+		targetLabel: "Перейти в раздел",
+		tourTrack: "marketer",
+		hotkeys: ["Ctrl+K"],
+		synonyms: [
+			"лиды", "лид", "воронка", "обращения", "заявка", "заявки", "маркетинг", "акция",
+			"акции", "кампания", "промокод", "источник", "каналы", "реклама", "конверсия",
+			"куратор", "маркетолог", "колл-центр", "повторный визит", "профосмотр", "отзывы", "рассылка",
+		],
+	},
 ];
 
 const LEGACY_TO_ARTICLE_MAP: Readonly<Record<string, KnowledgeArticleId>> = {
 	quick_start: "quick_start",
 	shift: "quick_start",
 	schedule: "schedule",
-	leads: "schedule",
-	communications: "schedule",
-	marketing: "schedule",
+	leads: "leads_marketing",
+	leads_marketing: "leads_marketing",
+	funnel: "leads_marketing",
+	communications: "leads_marketing",
+	marketing: "leads_marketing",
 	medical_record: "medical_record",
 	patients: "medical_record",
 	visit: "medical_record",

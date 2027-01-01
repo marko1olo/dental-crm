@@ -40,6 +40,7 @@ export interface ClinicalGuideMeta {
 	readonly hotkeys?: readonly string[];
 	readonly keywords: readonly string[];
 	readonly targetView?: string;
+	readonly targetSubTab?: string | undefined;
 	readonly tourTrack?: string;
 }
 
@@ -182,7 +183,7 @@ export const FINANCE_DIAGNOSTICS_GUIDES: readonly ClinicalGuideMeta[] = [
 		badge: "Телефония",
 		description: "Всплывающая карточка звонящего пациента, быстрое создание заявки и воронка обращений из четырёх этапов.",
 		hotkeys: ["Alt+P", "Ctrl+Alt+L"],
-		targetView: "communications",
+		targetView: "leads",
 		tourTrack: "reception_admin",
 		keywords: [
 			"лиды", "лид", "звонки", "звонок", "телефония", "атс", "канбан",
@@ -217,7 +218,7 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		badge: "Наряды ЗТЛ",
 		description: "Электронные наряды технику, выбор расцветки по шкале VITA (A1–D4), сроки примерки и готовности коронок.",
 		hotkeys: ["Ctrl+L", "V"],
-		targetView: "settings",
+		targetView: "lab",
 		tourTrack: "lab_technician",
 		keywords: [
 			"лаборатория", "зтл", "наряд", "наряды", "техник", "коронка", "коронки",
@@ -233,7 +234,7 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		badge: "Материалы",
 		description: "Списание расходников по техкартам услуг и учёт сроков годности (FEFO). Минусовой остаток не останавливает приём.",
 		hotkeys: ["Ctrl+I", "F8"],
-		targetView: "settings",
+		targetView: "inventory",
 		tourTrack: "senior_nurse",
 		keywords: [
 			"склад", "материалы", "материал", "анестетик", "карпула", "карпулы",
@@ -249,7 +250,8 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		badge: "Чистота и автоклав",
 		description: "Пакетный журнал автоклавирования и отметок предстерилизационной очистки за смену.",
 		hotkeys: ["Ctrl+Alt+S", "Ctrl+P"],
-		targetView: "settings",
+		targetView: "scanner",
+		targetSubTab: "sterilization",
 		tourTrack: "senior_nurse",
 		keywords: [
 			"стерилизация", "автоклав", "автоклавирование", "партия", "смена",
@@ -265,6 +267,7 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		description: "Подключение планшетов у кресла по 6-значному PIN или QR-коду и работа в локальной сети без интернета.",
 		hotkeys: ["Ctrl+Alt+N", "F5"],
 		targetView: "settings",
+		targetSubTab: "hardware",
 		tourTrack: "system_admin",
 		keywords: [
 			"lan", "mesh", "планшет", "планшеты", "офлайн", "вайфай", "wifi",
@@ -298,7 +301,7 @@ export const CLINICAL_HOTKEYS_REGISTRY: readonly ClinicalHotkeyMeta[] = [
 	{ id: "print-consent", keyCombination: "F12", title: "Печать карты и согласий", description: "Распечатать медкарту приёма и бланки согласий", category: "records", targetView: "visit" },
 	{ id: "fast-cashier", keyCombination: "F9", title: "Касса и оплата", description: "Перейти к оплате приёма и печати чека", category: "billing", targetView: "finance" },
 	{ id: "imaging-viewer", keyCombination: "F7", title: "Снимки и КЛКТ", description: "Открыть снимки визиографа и 3D-срезы КЛКТ", category: "imaging", targetView: "imaging" },
-	{ id: "warehouse-inventory", keyCombination: "F8", title: "Склад и материалы", description: "Проверить остатки анестетиков и расходников", category: "chairside", targetView: "settings" },
+	{ id: "warehouse-inventory", keyCombination: "F8", title: "Склад и материалы", description: "Проверить остатки расходников и материалов", category: "chairside", targetView: "inventory" },
 	{ id: "dismiss-overlay", keyCombination: "Esc", title: "Закрыть панель или окно", description: "Закрыть открытую шторку или окно", category: "global" },
 ];
 

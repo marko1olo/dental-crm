@@ -22,6 +22,7 @@ export const KNOWLEDGE_ILLUSTRATION_IDS = [
 	"lan_backup",
 	"analytics_payroll",
 	"install_windows",
+	"leads_marketing",
 ] as const;
 
 export type KnowledgeIllustrationId = (typeof KNOWLEDGE_ILLUSTRATION_IDS)[number];
@@ -45,6 +46,7 @@ const ILLUSTRATION_ARIA_LABELS: Readonly<Record<KnowledgeIllustrationId, string>
 	lan_backup: "Схема локальной сети кабинетов, автономной очереди и резервных копий",
 	analytics_payroll: "Схема отчётов руководителя: выручка, загрузка кресел и расчёт зарплаты",
 	install_windows: "Схема установки DENTE на Windows 10 и 11: защита Windows, экономичный режим 4 ГБ ОЗУ, сохранение базы и отчёт для поддержки",
+	leads_marketing: "Схема работы с обращениями: воронка заявок, источники и акции, повторные приглашения пациентов",
 };
 
 interface CalloutBadgeProps {
@@ -191,8 +193,8 @@ function renderSchemeBody(
 					<rect x="356" y="66" width="184" height="136" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
 					<text x="370" y="86" fontSize="10" fontWeight="600" fill="var(--ink)">Голосовой ввод</text>
 					<rect x="370" y="98" width="156" height="48" rx="8" fill="var(--primary-soft)" stroke="var(--primary)" />
-					<path d="M 386 122 L 394 114 L 402 130 L 410 108 L 418 134 L 426 116 L 434 126 L 442 120" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" />
-					<text x="454" y="125" fontSize="9.5" fontWeight="600" fill="var(--primary)">Слушаю...</text>
+					<path d="M 378 122 L 385 114 L 392 130 L 399 108 L 406 134 L 413 116 L 420 126 L 426 120" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" />
+					<text x="433" y="125" fontSize="8.5" fontWeight="600" fill="var(--primary)">Диктовка активна</text>
 					<rect x="370" y="158" width="156" height="30" rx="6" fill="var(--paper-soft)" stroke="var(--line)" />
 					<text x="448" y="177" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--ink)">Согласие и выписка (F12)</text>
 
@@ -354,8 +356,8 @@ function renderSchemeBody(
 					<rect x="290" y="20" width="250" height="180" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
 					<text x="306" y="42" fontSize="10.5" fontWeight="600" fill="var(--ink)">Журнал автоклавирования</text>
 					<rect x="306" y="54" width="218" height="58" rx="8" fill="var(--ok-bg)" stroke="var(--success)" />
-					<text x="318" y="73" fontSize="10" fontWeight="600" fill="var(--ink)">Цикл №14 · 134 °C · 20 мин</text>
-					<text x="318" y="90" fontSize="9" fill="var(--success)">12 пакетов · Индикатор пройден</text>
+					<text x="318" y="73" fontSize="10" fontWeight="600" fill="var(--ink)">Цикл №14 · 134 °C · 5 мин</text>
+					<text x="318" y="90" fontSize="9" fill="var(--success)">Партия смены · Индикатор пройден</text>
 					<text x="318" y="104" fontSize="8.5" fill="var(--ink-muted)">Сохранено одной записью на смену</text>
 					<rect x="306" y="124" width="218" height="62" rx="8" fill="var(--paper-soft)" stroke="var(--line)" />
 					<text x="318" y="144" fontSize="9.5" fontWeight="600" fill="var(--ink)">Пакетная отметка в конце смены</text>
@@ -535,7 +537,7 @@ function renderSchemeBody(
 					<text x="38" y="140" fontSize="8.2" fill="var(--ink)">Выполнить в любом случае</text>
 					<rect x="30" y="154" width="144" height="36" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
 					<text x="38" y="169" fontSize="8.5" fontWeight="600" fill="var(--ink)">Smart App Control</text>
-					<text x="38" y="182" fontSize="8.1" fill="var(--ink-muted)">Открывает .dcm и .dente</text>
+					<text x="38" y="182" fontSize="7.6" fill="var(--ink-muted)">.dcm, .dentalbackup (и .dente)</text>
 
 					<rect x="198" y="20" width="164" height="180" rx="10" fill="var(--paper)" stroke={isActive(2) ? "var(--primary-text)" : "var(--line)"} strokeWidth={isActive(2) ? 2 : 1.5} />
 					<text x="208" y="42" fontSize="10" fontWeight="600" fill="var(--ink)">2. 4 ГБ ОЗУ и база</text>
@@ -567,6 +569,53 @@ function renderSchemeBody(
 
 					<CalloutBadge cx={176} cy={26} num={1} active={isActive(1)} />
 					<CalloutBadge cx={354} cy={26} num={2} active={isActive(2)} />
+					<CalloutBadge cx={532} cy={26} num={3} active={isActive(3)} />
+				</g>
+			);
+
+		case "leads_marketing":
+			return (
+				<g>
+					<rect x="20" y="20" width="170" height="180" rx="10" fill="var(--paper)" stroke={isActive(1) ? "var(--primary-text)" : "var(--line)"} strokeWidth={isActive(1) ? 2 : 1.5} />
+					<text x="32" y="42" fontSize="10" fontWeight="600" fill="var(--ink)">1. Воронка обращений</text>
+					<rect x="32" y="54" width="146" height="36" rx="7" fill="var(--primary-soft)" stroke="var(--primary)" />
+					<text x="42" y="70" fontSize="9" fontWeight="600" fill="var(--primary-text)">Новые заявки</text>
+					<text x="42" y="83" fontSize="8.2" fill="var(--ink-muted)">Сайт · звонок · мессенджер</text>
+					<rect x="32" y="98" width="146" height="36" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="42" y="114" fontSize="9" fontWeight="600" fill="var(--ink)">В работе</text>
+					<text x="42" y="127" fontSize="8.2" fill="var(--ink-muted)">Причина и дата контакта</text>
+					<rect x="32" y="142" width="146" height="44" rx="7" fill="var(--ok-bg)" stroke="var(--success)" />
+					<text x="42" y="160" fontSize="9" fontWeight="600" fill="var(--ok-fg)">Записаны на приём</text>
+					<text x="42" y="175" fontSize="8.2" fill="var(--ink-muted)">Переход в расписание</text>
+
+					<line x1="190" y1="110" x2="206" y2="110" stroke="var(--primary)" strokeWidth="1.8" markerEnd={`url(#${uid}-arrow)`} />
+
+					<rect x="208" y="20" width="152" height="180" rx="10" fill="var(--paper)" stroke={isActive(2) ? "var(--primary-text)" : "var(--line)"} strokeWidth={isActive(2) ? 2 : 1.5} />
+					<text x="220" y="42" fontSize="10" fontWeight="600" fill="var(--ink)">2. Источники и акции</text>
+					<rect x="220" y="54" width="128" height="42" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="230" y="71" fontSize="9" fontWeight="600" fill="var(--ink)">Карты и поиск</text>
+					<text x="230" y="86" fontSize="8.2" fill="var(--ink-muted)">Отметка источника</text>
+					<rect x="220" y="106" width="128" height="42" rx="7" fill="var(--primary-soft)" stroke="var(--primary)" />
+					<text x="230" y="123" fontSize="9" fontWeight="600" fill="var(--primary-text)">Акция и промокод</text>
+					<text x="230" y="138" fontSize="8.2" fill="var(--ink-muted)">Срок и условия</text>
+					<rect x="220" y="158" width="128" height="28" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="284" y="176" textAnchor="middle" fontSize="8.3" fill="var(--ink-muted)">Доходимость канала</text>
+
+					<line x1="360" y1="110" x2="376" y2="110" stroke="var(--primary)" strokeWidth="1.8" markerEnd={`url(#${uid}-arrow)`} />
+
+					<rect x="378" y="20" width="162" height="180" rx="10" fill="var(--paper)" stroke={isActive(3) ? "var(--primary-text)" : "var(--line)"} strokeWidth={isActive(3) ? 2 : 1.5} />
+					<text x="390" y="42" fontSize="10" fontWeight="600" fill="var(--ink)">3. Повторные визиты</text>
+					<rect x="390" y="54" width="138" height="44" rx="7" fill="var(--ok-bg)" stroke="var(--success)" />
+					<text x="400" y="72" fontSize="9" fontWeight="600" fill="var(--ok-fg)">Проверка согласия</text>
+					<text x="400" y="87" fontSize="8.2" fill="var(--ink-muted)">Рассылка лишь при согласии</text>
+					<rect x="390" y="108" width="138" height="40" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="400" y="125" fontSize="9" fontWeight="600" fill="var(--ink)">Профосмотр</text>
+					<text x="400" y="139" fontSize="8.2" fill="var(--ink-muted)">Приглашение и отзыв</text>
+					<rect x="390" y="158" width="138" height="28" rx="7" fill="var(--warn-bg)" stroke="var(--warning)" />
+					<text x="459" y="176" textAnchor="middle" fontSize="8.3" fill="var(--ink)">Переписка в одной ленте</text>
+
+					<CalloutBadge cx={182} cy={26} num={1} active={isActive(1)} />
+					<CalloutBadge cx={352} cy={26} num={2} active={isActive(2)} />
 					<CalloutBadge cx={532} cy={26} num={3} active={isActive(3)} />
 				</g>
 			);

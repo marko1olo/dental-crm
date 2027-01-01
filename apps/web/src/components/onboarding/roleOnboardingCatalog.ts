@@ -523,7 +523,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 				targetView: "leads",
 				targetSelector: 'main',
 				beaconText: "Отметьте источник обращения и сразу передайте пациента на первичную консультацию.",
-				articleId: "quick_start",
+				articleId: "leads_marketing",
 			},
 		],
 	},
@@ -549,7 +549,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 				targetView: "leads",
 				targetSelector: 'main',
 				beaconText: "Фиксируйте результат звонка прямо в карточке обращения, чтобы ни одна заявка не потерялась.",
-				articleId: "quick_start",
+				articleId: "leads_marketing",
 			},
 			{
 				id: "call_center_schedule",
@@ -593,7 +593,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 				targetView: "leads",
 				targetSelector: 'main',
 				beaconText: "Проверяйте, откуда приходят обращения и сколько заявок дошло до записи.",
-				articleId: "schedule",
+				articleId: "leads_marketing",
 			},
 			{
 				id: "marketer_campaigns",
@@ -602,7 +602,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 				targetView: "marketing",
 				targetSelector: 'main',
 				beaconText: "Следите за активными кампаниями и источниками записей на одном экране.",
-				articleId: "quick_start",
+				articleId: "leads_marketing",
 			},
 			{
 				id: "marketer_communications",

@@ -83,7 +83,7 @@ const INSTALL_WINDOWS_MOBILE_CARDS: ReadonlyArray<{
 		number: 1,
 		title: "Установка Windows 10/11",
 		highlight: "Установщик или папка без установки",
-		detail: "SmartScreen: «Подробнее → Выполнить в любом случае». Открывает снимки .dcm и архивы .dente.",
+		detail: "SmartScreen: «Подробнее → Выполнить в любом случае». Открывает снимки .dcm и резервные копии .dentalbackup (и прежние .dente).",
 		toneClass: "bg-[var(--warn-bg)] border-[var(--warn-fg)]/40",
 		highlightClass: "text-[var(--warn-fg)]",
 	},
