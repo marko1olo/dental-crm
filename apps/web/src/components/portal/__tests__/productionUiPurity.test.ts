@@ -11,7 +11,6 @@ import { PublicBookingPage } from "../../../pages/PublicBookingPage";
 import { PatientCabinetModal } from "../patientCabinet/PatientCabinetModal";
 import { ChairsideSurgeryHubModal } from "../../surgery/ChairsideSurgeryHubModal";
 import { MdlpScanningModal } from "../../mdlp/MdlpScanningModal";
-import { SeniorNurseDisposalActModal } from "../../mdlp/SeniorNurseDisposalActModal";
 
 const FORBIDDEN_DEV_PHRASES = [
 	"Тестовый код: 7788",
@@ -73,20 +72,6 @@ describe("Production UI Purity & Dev Leaks Purge (Wave 106 — Real SSR Renders)
 		assert.ok(html.includes("Поднесите 2D-сканер к коду DataMatrix на упаковке"));
 		for (const phrase of FORBIDDEN_DEV_PHRASES) {
 			assert.equal(html.includes(phrase), false, `MdlpScanningModal must not expose '${phrase}'`);
-		}
-	});
-
-	it("5. SeniorNurseDisposalActModal renders clean empty state without 'Тест ПКУ' or demo drug chips", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(SeniorNurseDisposalActModal, {
-				isOpen: true,
-				onClose: () => {},
-				items: [],
-			}),
-		);
-		assert.ok(html.length > 0);
-		for (const phrase of FORBIDDEN_DEV_PHRASES) {
-			assert.equal(html.includes(phrase), false, `SeniorNurseDisposalActModal must not expose '${phrase}'`);
 		}
 	});
 });

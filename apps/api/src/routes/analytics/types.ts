@@ -37,6 +37,7 @@ export type TierKey = "basic" | "optimum" | "premium";
 
 export interface RebookingEvent {
 	id: string;
+	patientId?: string | null | undefined;
 	visitId?: string | null | undefined;
 	candidateAppointmentId?: string | null | undefined;
 	patientName: string;

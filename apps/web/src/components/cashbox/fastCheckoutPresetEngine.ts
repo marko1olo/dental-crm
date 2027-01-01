@@ -5,7 +5,12 @@
  */
 
 import { formatKopecksToRubles } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
 import { rubToKopecks, kopecksToRub } from "./cashRegisterCatalogData.js";
+
+function safeRubToKopecksNumber(rub: number, field: string): number {
+	return requireSafeKopecksNumber(rubToKopecks(rub), field);
+}
 import type {
 	MultiTenderStateRub,
 	TenderAllocationTarget,
@@ -266,12 +271,12 @@ export function splitStateToCheckoutPayments(
 	split: Partial<FastCheckoutSplitState>,
 ): CheckoutSplitItem[] {
 	const items: CheckoutSplitItem[] = [];
-	const cardKop = split.cardRub !== undefined ? Math.max(0, Number(rubToKopecks(split.cardRub))) : 0;
-	const cashKop = split.cashRub !== undefined ? Math.max(0, Number(rubToKopecks(split.cashRub))) : 0;
-	const sbpKop = split.sbpRub !== undefined ? Math.max(0, Number(rubToKopecks(split.sbpRub))) : 0;
-	const depositKop = split.depositRub !== undefined ? Math.max(0, Number(rubToKopecks(split.depositRub))) : 0;
-	const loyaltyKop = split.loyaltyRub !== undefined ? Math.max(0, Number(rubToKopecks(split.loyaltyRub))) : 0;
-	const dmsKop = split.dmsRub !== undefined ? Math.max(0, Number(rubToKopecks(split.dmsRub))) : 0;
+	const cardKop = split.cardRub !== undefined ? Math.max(0, safeRubToKopecksNumber(split.cardRub, "split.cardRub")) : 0;
+	const cashKop = split.cashRub !== undefined ? Math.max(0, safeRubToKopecksNumber(split.cashRub, "split.cashRub")) : 0;
+	const sbpKop = split.sbpRub !== undefined ? Math.max(0, safeRubToKopecksNumber(split.sbpRub, "split.sbpRub")) : 0;
+	const depositKop = split.depositRub !== undefined ? Math.max(0, safeRubToKopecksNumber(split.depositRub, "split.depositRub")) : 0;
+	const loyaltyKop = split.loyaltyRub !== undefined ? Math.max(0, safeRubToKopecksNumber(split.loyaltyRub, "split.loyaltyRub")) : 0;
+	const dmsKop = split.dmsRub !== undefined ? Math.max(0, safeRubToKopecksNumber(split.dmsRub, "split.dmsRub")) : 0;
 
 	if (cardKop > 0) items.push({ method: "bank_card", amountKop: cardKop });
 	if (cashKop > 0) items.push({ method: "cash", amountKop: cashKop });
@@ -320,22 +325,22 @@ export function createFullCardTenders(totalDueRub: number): MultiTenderStateRub 
 }
 
 export function createDepositAndCardComboTenders(totalDueRub: number, patientDepositRub: number): MultiTenderStateRub {
-	const totalKop = Number(rubToKopecks(Math.max(0, totalDueRub)));
-	const depKop = Math.min(totalKop, Number(rubToKopecks(Math.max(0, patientDepositRub))));
+	const totalKop = safeRubToKopecksNumber(Math.max(0, totalDueRub), "totalDueRub");
+	const depKop = Math.min(totalKop, safeRubToKopecksNumber(Math.max(0, patientDepositRub), "patientDepositRub"));
 	const cardKop = Math.max(0, totalKop - depKop);
 	return { cardRub: kopecksToRub(cardKop), cashRub: 0, sbpRub: 0, depositRub: kopecksToRub(depKop), familyRub: 0 };
 }
 
 export function createCertificateAndCardComboTenders(totalDueRub: number, certificateRub: number): MultiTenderStateRub {
-	const totalKop = Number(rubToKopecks(Math.max(0, totalDueRub)));
-	const certKop = Math.min(totalKop, Number(rubToKopecks(Math.max(0, certificateRub))));
+	const totalKop = safeRubToKopecksNumber(Math.max(0, totalDueRub), "totalDueRub");
+	const certKop = Math.min(totalKop, safeRubToKopecksNumber(Math.max(0, certificateRub), "certificateRub"));
 	const cardKop = Math.max(0, totalKop - certKop);
 	return { cardRub: kopecksToRub(cardKop), cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: 0, certificateRub: kopecksToRub(certKop), bonusRub: 0 };
 }
 
 export function createBonusAndCardComboTenders(totalDueRub: number, bonusRub: number): MultiTenderStateRub {
-	const totalKop = Number(rubToKopecks(Math.max(0, totalDueRub)));
-	const bonusKop = Math.min(totalKop, Number(rubToKopecks(Math.max(0, bonusRub))));
+	const totalKop = safeRubToKopecksNumber(Math.max(0, totalDueRub), "totalDueRub");
+	const bonusKop = Math.min(totalKop, safeRubToKopecksNumber(Math.max(0, bonusRub), "bonusRub"));
 	const cardKop = Math.max(0, totalKop - bonusKop);
 	return { cardRub: kopecksToRub(cardKop), cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: 0, certificateRub: 0, bonusRub: kopecksToRub(bonusKop) };
 }
@@ -369,16 +374,16 @@ export interface CombinedSplitCalculationResult {
 export function calculateCombinedFamilyCashCardSplit(
 	params: CombinedSplitCalculationParams,
 ): CombinedSplitCalculationResult {
-	const totalKop = Number(rubToKopecks(Math.max(0, params.totalDueRub)));
-	const depKop = Number(rubToKopecks(Math.max(0, params.patientDepositRub || 0)));
-	const famKop = Number(rubToKopecks(Math.max(0, params.patientFamilyBalanceRub || 0)));
-	const bonusKop = Number(rubToKopecks(Math.max(0, params.availableBonusRub || 0)));
+	const totalKop = safeRubToKopecksNumber(Math.max(0, params.totalDueRub), "params.totalDueRub");
+	const depKop = safeRubToKopecksNumber(Math.max(0, params.patientDepositRub || 0), "params.patientDepositRub");
+	const famKop = safeRubToKopecksNumber(Math.max(0, params.patientFamilyBalanceRub || 0), "params.patientFamilyBalanceRub");
+	const bonusKop = safeRubToKopecksNumber(Math.max(0, params.availableBonusRub || 0), "params.availableBonusRub");
 
 	let advanceKop = 0;
 	let advanceSource: "deposit" | "family" | "bonus" | "none" = "none";
 
 	if (params.customAdvanceDeductionRub !== undefined && params.customAdvanceDeductionRub > 0) {
-		const customKop = Number(rubToKopecks(params.customAdvanceDeductionRub));
+		const customKop = safeRubToKopecksNumber(params.customAdvanceDeductionRub, "params.customAdvanceDeductionRub");
 		const maxPossible = Math.max(depKop, famKop, bonusKop);
 		advanceKop = Math.min(totalKop, Math.min(customKop, maxPossible));
 		advanceSource = params.preferFamilyAccount && famKop > 0 ? "family" : depKop > 0 ? "deposit" : famKop > 0 ? "family" : "bonus";
@@ -437,16 +442,16 @@ export function allocateRemainderToTender(params: {
 	readonly availableBonusRub?: number | undefined;
 	readonly availableDmsCoverageRub?: number | undefined;
 }): MultiTenderStateRub {
-	const totalKop = Number(rubToKopecks(params.totalDueRub));
+	const totalKop = safeRubToKopecksNumber(params.totalDueRub, "params.totalDueRub");
 
 	if (params.targetTender === "card_and_cash_5050") {
 		let nonCardCashKop = 0;
-		if (params.currentTenders.sbpRub) nonCardCashKop += Number(rubToKopecks(params.currentTenders.sbpRub));
-		if (params.currentTenders.depositRub) nonCardCashKop += Number(rubToKopecks(params.currentTenders.depositRub));
-		if (params.currentTenders.familyRub) nonCardCashKop += Number(rubToKopecks(params.currentTenders.familyRub));
-		if (params.currentTenders.certificateRub) nonCardCashKop += Number(rubToKopecks(params.currentTenders.certificateRub));
-		if (params.currentTenders.bonusRub) nonCardCashKop += Number(rubToKopecks(params.currentTenders.bonusRub));
-		if (params.currentTenders.dmsRub) nonCardCashKop += Number(rubToKopecks(params.currentTenders.dmsRub));
+		if (params.currentTenders.sbpRub) nonCardCashKop += safeRubToKopecksNumber(params.currentTenders.sbpRub, "currentTenders.sbpRub");
+		if (params.currentTenders.depositRub) nonCardCashKop += safeRubToKopecksNumber(params.currentTenders.depositRub, "currentTenders.depositRub");
+		if (params.currentTenders.familyRub) nonCardCashKop += safeRubToKopecksNumber(params.currentTenders.familyRub, "currentTenders.familyRub");
+		if (params.currentTenders.certificateRub) nonCardCashKop += safeRubToKopecksNumber(params.currentTenders.certificateRub, "currentTenders.certificateRub");
+		if (params.currentTenders.bonusRub) nonCardCashKop += safeRubToKopecksNumber(params.currentTenders.bonusRub, "currentTenders.bonusRub");
+		if (params.currentTenders.dmsRub) nonCardCashKop += safeRubToKopecksNumber(params.currentTenders.dmsRub, "currentTenders.dmsRub");
 
 		const remKop = Math.max(0, totalKop - nonCardCashKop);
 		const halfCardKop = Math.floor(remKop / 2);
@@ -465,27 +470,27 @@ export function allocateRemainderToTender(params: {
 	}
 
 	let otherKop = 0;
-	if (params.targetTender !== "card" && params.currentTenders.cardRub) otherKop += Number(rubToKopecks(params.currentTenders.cardRub));
-	if (params.targetTender !== "cash" && params.currentTenders.cashRub) otherKop += Number(rubToKopecks(params.currentTenders.cashRub));
-	if (params.targetTender !== "sbp" && params.currentTenders.sbpRub) otherKop += Number(rubToKopecks(params.currentTenders.sbpRub));
-	if (params.targetTender !== "deposit" && params.currentTenders.depositRub) otherKop += Number(rubToKopecks(params.currentTenders.depositRub));
-	if (params.targetTender !== "family" && params.currentTenders.familyRub) otherKop += Number(rubToKopecks(params.currentTenders.familyRub));
-	if (params.targetTender !== "certificate" && params.currentTenders.certificateRub) otherKop += Number(rubToKopecks(params.currentTenders.certificateRub));
-	if (params.targetTender !== "bonus" && params.currentTenders.bonusRub) otherKop += Number(rubToKopecks(params.currentTenders.bonusRub));
-	if (params.targetTender !== "dms" && params.currentTenders.dmsRub) otherKop += Number(rubToKopecks(params.currentTenders.dmsRub));
+	if (params.targetTender !== "card" && params.currentTenders.cardRub) otherKop += safeRubToKopecksNumber(params.currentTenders.cardRub, "currentTenders.cardRub");
+	if (params.targetTender !== "cash" && params.currentTenders.cashRub) otherKop += safeRubToKopecksNumber(params.currentTenders.cashRub, "currentTenders.cashRub");
+	if (params.targetTender !== "sbp" && params.currentTenders.sbpRub) otherKop += safeRubToKopecksNumber(params.currentTenders.sbpRub, "currentTenders.sbpRub");
+	if (params.targetTender !== "deposit" && params.currentTenders.depositRub) otherKop += safeRubToKopecksNumber(params.currentTenders.depositRub, "currentTenders.depositRub");
+	if (params.targetTender !== "family" && params.currentTenders.familyRub) otherKop += safeRubToKopecksNumber(params.currentTenders.familyRub, "currentTenders.familyRub");
+	if (params.targetTender !== "certificate" && params.currentTenders.certificateRub) otherKop += safeRubToKopecksNumber(params.currentTenders.certificateRub, "currentTenders.certificateRub");
+	if (params.targetTender !== "bonus" && params.currentTenders.bonusRub) otherKop += safeRubToKopecksNumber(params.currentTenders.bonusRub, "currentTenders.bonusRub");
+	if (params.targetTender !== "dms" && params.currentTenders.dmsRub) otherKop += safeRubToKopecksNumber(params.currentTenders.dmsRub, "currentTenders.dmsRub");
 
 	let remKop = Math.max(0, totalKop - otherKop);
 
 	if (params.targetTender === "deposit" && params.patientDepositRub !== undefined) {
-		remKop = Math.min(remKop, Number(rubToKopecks(params.patientDepositRub)));
+		remKop = Math.min(remKop, safeRubToKopecksNumber(params.patientDepositRub, "params.patientDepositRub"));
 	} else if (params.targetTender === "family" && params.patientFamilyBalanceRub !== undefined) {
-		remKop = Math.min(remKop, Number(rubToKopecks(params.patientFamilyBalanceRub)));
+		remKop = Math.min(remKop, safeRubToKopecksNumber(params.patientFamilyBalanceRub, "params.patientFamilyBalanceRub"));
 	} else if (params.targetTender === "certificate" && params.availableCertificateRub !== undefined) {
-		remKop = Math.min(remKop, Number(rubToKopecks(params.availableCertificateRub)));
+		remKop = Math.min(remKop, safeRubToKopecksNumber(params.availableCertificateRub, "params.availableCertificateRub"));
 	} else if (params.targetTender === "bonus" && params.availableBonusRub !== undefined) {
-		remKop = Math.min(remKop, Number(rubToKopecks(params.availableBonusRub)));
+		remKop = Math.min(remKop, safeRubToKopecksNumber(params.availableBonusRub, "params.availableBonusRub"));
 	} else if (params.targetTender === "dms" && params.availableDmsCoverageRub !== undefined) {
-		remKop = Math.min(remKop, Number(rubToKopecks(params.availableDmsCoverageRub)));
+		remKop = Math.min(remKop, safeRubToKopecksNumber(params.availableDmsCoverageRub, "params.availableDmsCoverageRub"));
 	}
 
 	const allocatedRub = kopecksToRub(remKop);
@@ -518,8 +523,8 @@ export function getFastCombinedTenderPresets(params: {
 	];
 
 	if (dep > 0 && totalDue > 0) {
-		const totalKop = Number(rubToKopecks(totalDue));
-		const depKop = Math.min(totalKop, Number(rubToKopecks(dep)));
+		const totalKop = safeRubToKopecksNumber(totalDue, "totalDueRub");
+		const depKop = Math.min(totalKop, safeRubToKopecksNumber(dep, "patientDepositRub"));
 		const remKop = Math.max(0, totalKop - depKop);
 		presets.push(
 			{ id: "deposit_plus_card", title: `Аванс (${kopecksToRub(depKop)} ₽) + Карта`, description: `Списание аванса + остаток ${kopecksToRub(remKop)} ₽ картой`, tenders: { cardRub: kopecksToRub(remKop), cashRub: 0, sbpRub: 0, depositRub: kopecksToRub(depKop), familyRub: 0 } },
@@ -528,14 +533,14 @@ export function getFastCombinedTenderPresets(params: {
 	}
 
 	if (fam > 0 && totalDue > 0) {
-		const totalKop = Number(rubToKopecks(totalDue));
-		const famKop = Math.min(totalKop, Number(rubToKopecks(fam)));
+		const totalKop = safeRubToKopecksNumber(totalDue, "totalDueRub");
+		const famKop = Math.min(totalKop, safeRubToKopecksNumber(fam, "patientFamilyBalanceRub"));
 		const remKop = Math.max(0, totalKop - famKop);
 		presets.push({ id: "family_plus_card", title: `Семья (${kopecksToRub(famKop)} ₽) + Карта`, description: `Списание с семейного баланса + остаток ${kopecksToRub(remKop)} ₽ картой`, tenders: { cardRub: kopecksToRub(remKop), cashRub: 0, sbpRub: 0, depositRub: 0, familyRub: kopecksToRub(famKop) } });
 	}
 
 	if (totalDue > 0) {
-		const totalKop = Number(rubToKopecks(totalDue));
+		const totalKop = safeRubToKopecksNumber(totalDue, "totalDueRub");
 		const halfCardKop = Math.floor(totalKop / 2);
 		const halfCashKop = totalKop - halfCardKop;
 		presets.push({

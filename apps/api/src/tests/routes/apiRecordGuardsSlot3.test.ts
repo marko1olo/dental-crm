@@ -316,7 +316,7 @@ describe("Slot 3 Runtime Record Guards — Negative & Boundary Verification", ()
 		}
 	});
 
-	it("shiftCloseAutoclaveSaver ignores non-record entries and marks non-numeric sensors as failed in PG18", async () => {
+	it("shiftCloseAutoclaveSaver ignores non-record entries and stores honest null telemetry (draft/failed) in PG18", async () => {
 		await purgeFixtureOrganizations([ORG_ID]);
 		try {
 			await withFixtureTenant(ORG_ID, async (tx) => {
@@ -354,12 +354,19 @@ describe("Slot 3 Runtime Record Guards — Negative & Boundary Verification", ()
 								exposureTimeMinutes: "invalid",
 								chemicalIndicator5Verified: true,
 							},
+							{
+								cycleNumber: 8,
+								targetTemperatureC: "not-a-number",
+								targetPressureBar: "bad",
+								exposureTimeMinutes: "invalid",
+								chemicalIndicator5Verified: false,
+							},
 						],
 					},
 					null,
 					"2026-10-12",
 				);
-				assert.equal(savedCount, 1);
+				assert.equal(savedCount, 2);
 
 				const logs = await tx
 					.select({
@@ -367,20 +374,29 @@ describe("Slot 3 Runtime Record Guards — Negative & Boundary Verification", ()
 						temperatureCelsius: schema.sterilizationLogs.temperatureCelsius,
 						pressureBar: schema.sterilizationLogs.pressureBar,
 						durationMin: schema.sterilizationLogs.durationMin,
+						passedIndicator: schema.sterilizationLogs.passedIndicator,
 						status: schema.sterilizationLogs.status,
 					})
 					.from(schema.sterilizationLogs)
 					.where(eq(schema.sterilizationLogs.organizationId, ORG_ID));
-				assert.equal(logs.length, 1);
-				const row = logs[0];
-				assert.ok(row);
-				assert.equal(row.cycleNumber, 7);
-				assert.notEqual(row.temperatureCelsius, "NaN");
-				assert.equal(Number.isFinite(Number(row.temperatureCelsius)), true);
-				assert.equal(Number(row.temperatureCelsius), 0);
-				assert.equal(row.pressureBar, null);
-				assert.equal(row.durationMin, 5);
-				assert.equal(row.status, "failed");
+				assert.equal(logs.length, 2);
+
+				// B443 contract: corrupt/missing sensor telemetry stores null (never NaN, fake 0°C, or fake 5 min).
+				const draftRow = logs.find((r) => r.cycleNumber === 7);
+				assert.ok(draftRow);
+				assert.equal(draftRow.temperatureCelsius, null);
+				assert.equal(draftRow.pressureBar, null);
+				assert.equal(draftRow.durationMin, null);
+				assert.equal(draftRow.passedIndicator, true);
+				assert.equal(draftRow.status, "draft");
+
+				const failedRow = logs.find((r) => r.cycleNumber === 8);
+				assert.ok(failedRow);
+				assert.equal(failedRow.temperatureCelsius, null);
+				assert.equal(failedRow.pressureBar, null);
+				assert.equal(failedRow.durationMin, null);
+				assert.equal(failedRow.passedIndicator, false);
+				assert.equal(failedRow.status, "failed");
 			});
 		} finally {
 			await purgeFixtureOrganizations([ORG_ID]);

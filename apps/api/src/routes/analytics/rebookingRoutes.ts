@@ -4,7 +4,7 @@ import {
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
-import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -56,9 +56,39 @@ const rebookingQuerySchema = z
 	.strict();
 
 const REBOOKING_MAX_RULES = 5000;
-const REBOOKING_MAX_VISITS = 100_000;
-const REBOOKING_MAX_CANDIDATES = 100_000;
+const REBOOKING_PATIENT_BATCH_SIZE = 500;
+const REBOOKING_MAX_PROCESSED_VISITS = 25_000;
+const REBOOKING_MAX_BATCH_CANDIDATES = 25_000;
+const REBOOKING_MAX_RESPONSE_EVENTS = 1_000;
 const REBOOKING_CANDIDATE_WINDOW_BEFORE_MS = 30 * 60 * 1000;
+
+function buildRebookingComputedUuidKey(ev: {
+	id: string;
+	patientId?: string | null | undefined;
+	visitId?: string | null | undefined;
+	candidateAppointmentId?: string | null | undefined;
+}): string {
+	if (ev.visitId && ev.candidateAppointmentId) {
+		return `${ev.patientId ?? ""}|${ev.visitId}__${ev.candidateAppointmentId}`;
+	}
+	return `ev_${ev.id}`;
+}
+
+function buildRebookingLegacyRuleMatchKey(params: {
+	patientName: string;
+	appointmentDate: string;
+	creditedRole: "doctor" | "administrator";
+	rebookedBy: string;
+	timeDeltaMinutes: number;
+}): string {
+	return [
+		params.patientName.trim().toLowerCase(),
+		params.appointmentDate,
+		params.creditedRole,
+		params.rebookedBy.trim().toLowerCase(),
+		String(params.timeDeltaMinutes),
+	].join("|");
+}
 
 class RebookingRouteHttpError extends Error {
 	readonly statusCode: number;
@@ -152,83 +182,197 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 				let startDate: Date | undefined;
 				let endDate: Date | undefined;
 
-				const { storedRules, completedVisits, appointmentsPool, soloResolved, resolvedTimeZone } =
-					await (async () => {
-						const timeZone = await clinicTimeZone(orgId, tx);
-						const resolvedTz = resolveValidIanaTimeZone(timeZone);
-						const now = new Date();
+				const timeZone = await clinicTimeZone(orgId, tx);
+				const resolvedTimeZone = resolveValidIanaTimeZone(timeZone);
+				const now = new Date();
 
-						const rawStart = qStartDate || qPeriodStart;
-						if (rawStart) {
-							startDate =
-								resolvePeriodBoundary(rawStart, "from", timeZone) ??
-								new Date(rawStart);
-						}
-						const rawEnd = qEndDate || qPeriodEnd;
-						if (rawEnd) {
-							endDate =
-								resolvePeriodBoundary(rawEnd, "to", timeZone) ?? new Date(rawEnd);
-						}
+				const rawStart = qStartDate || qPeriodStart;
+				if (rawStart) {
+					startDate =
+						resolvePeriodBoundary(rawStart, "from", timeZone) ??
+						new Date(rawStart);
+				}
+				const rawEnd = qEndDate || qPeriodEnd;
+				if (rawEnd) {
+					endDate =
+						resolvePeriodBoundary(rawEnd, "to", timeZone) ?? new Date(rawEnd);
+				}
 
-						if (!startDate) {
-							let mappedPeriod: "day" | "week" | "month" | "quarter" | "year" | undefined;
-							if (range === "today") mappedPeriod = "day";
-							else if (range === "week") mappedPeriod = "week";
-							else if (range === "month") mappedPeriod = "month";
-							else if (range === "quarter" || range === "last_3_months")
-								mappedPeriod = "quarter";
-							else if (range === "year" || range === "this_year")
-								mappedPeriod = "year";
+				if (!startDate) {
+					let mappedPeriod: "day" | "week" | "month" | "quarter" | "year" | undefined;
+					if (range === "today") mappedPeriod = "day";
+					else if (range === "week") mappedPeriod = "week";
+					else if (range === "month") mappedPeriod = "month";
+					else if (range === "quarter" || range === "last_3_months")
+						mappedPeriod = "quarter";
+					else if (range === "year" || range === "this_year")
+						mappedPeriod = "year";
 
-							if (mappedPeriod) {
-								const periodRes = resolvePeriod({ period: mappedPeriod }, timeZone);
-								if (periodRes.ok) {
-									startDate = periodRes.from;
-									if (!endDate) {
-										endDate = range === "today" ? periodRes.to : now;
-									}
-								}
-							} else if (range === "last_month") {
-								const wallNow = getClinicWallClockParts(now, resolvedTz);
-								const prevYear = wallNow.month === 1 ? wallNow.year - 1 : wallNow.year;
-								const prevMonthNum = wallNow.month === 1 ? 12 : wallNow.month - 1;
-								const prevMonthDate = new Date(Date.UTC(prevYear, prevMonthNum - 1, 15, 12, 0, 0, 0));
-								const prevMonth = currentMonthPeriod(prevMonthDate, resolvedTz);
-								startDate = prevMonth.from;
-								if (!endDate) {
-									endDate = prevMonth.to;
-								}
+					if (mappedPeriod) {
+						const periodRes = resolvePeriod({ period: mappedPeriod }, timeZone);
+						if (periodRes.ok) {
+							startDate = periodRes.from;
+							if (!endDate) {
+								endDate = range === "today" ? periodRes.to : now;
 							}
 						}
+					} else if (range === "last_month") {
+						const wallNow = getClinicWallClockParts(now, resolvedTimeZone);
+						const prevYear = wallNow.month === 1 ? wallNow.year - 1 : wallNow.year;
+						const prevMonthNum = wallNow.month === 1 ? 12 : wallNow.month - 1;
+						const prevMonthDate = new Date(Date.UTC(prevYear, prevMonthNum - 1, 15, 12, 0, 0, 0));
+						const prevMonth = currentMonthPeriod(prevMonthDate, resolvedTimeZone);
+						startDate = prevMonth.from;
 						if (!endDate) {
-							endDate = now;
+							endDate = prevMonth.to;
 						}
+					}
+				}
+				if (!endDate) {
+					endDate = now;
+				}
 
-						// Период обязателен: без range/дат дефолт — 12 месяцев, с явным диапазоном — потолок 3 года.
-						const boundedPeriod = applyRebookingPeriodBounds(startDate, endDate);
-						startDate = boundedPeriod.startDate;
-						endDate = boundedPeriod.endDate;
+				// Период обязателен: без range/дат дефолт — 12 месяцев, с явным диапазоном — потолок 3 года.
+				const boundedPeriod = applyRebookingPeriodBounds(startDate, endDate);
+				startDate = boundedPeriod.startDate;
+				endDate = boundedPeriod.endDate;
 
-						const soloFlag = isSoloDoctor
-							? true
-							: await resolveRebookingSoloDoctorMode(tx, orgId);
+				isSoloDoctor = isSoloDoctor
+					? true
+					: await resolveRebookingSoloDoctorMode(tx, orgId);
 
-					// 1. Загружаем уже зафиксированные правила из таблицы rebooking_conversion_rules
-					const rulesRows = await tx
-						.select()
-						.from(rebookingConversionRules)
+				// 1. Загружаем уже зафиксированные правила из таблицы rebooking_conversion_rules (минимальная проекция).
+				const storedRules = await tx
+					.select({
+						id: rebookingConversionRules.id,
+						patientName: rebookingConversionRules.patientName,
+						rebookedBy: rebookingConversionRules.rebookedBy,
+						timeDeltaMinutes: rebookingConversionRules.timeDeltaMinutes,
+						creditedRole: rebookingConversionRules.creditedRole,
+						appointmentDate: rebookingConversionRules.appointmentDate,
+						createdAt: rebookingConversionRules.createdAt,
+					})
+					.from(rebookingConversionRules)
+					.where(
+						and(
+							eq(rebookingConversionRules.organizationId, orgId),
+							gte(rebookingConversionRules.createdAt, startDate),
+							lte(rebookingConversionRules.createdAt, endDate),
+						),
+					)
+					.orderBy(desc(rebookingConversionRules.createdAt))
+					.limit(REBOOKING_MAX_RULES);
+
+				// 2–4. Keyset-пагинация по DISTINCT patient_id (порциями <= 500 UUID):
+				// - не выгружает 100k×2 строк одновременно в V8 Heap (профиль 4 ГБ ОЗУ / 1536 MB API);
+				// - не превышает лимит PG18 на 65 535 bind-параметров в inArray;
+				// - сохраняет все визиты и кандидаты одного пациента внутри одной порции для точного сопоставления.
+				const poolCreatedAfter = new Date(
+					startDate.getTime() - REBOOKING_CANDIDATE_WINDOW_BEFORE_MS,
+				);
+				const completedAtExpr = sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`;
+				const needRuleDedup = storedRules.length > 0;
+				const computedNaturalCounts = needRuleDedup ? new Map<string, number>() : null;
+				const doctorIdByName = needRuleDedup ? new Map<string, string>() : null;
+				const seenComputedUuidKeys = new Set<string>();
+				const computedEvents: RebookingEvent[] = [];
+				const allRecords: RebookingEvent[] = [];
+
+				let totalCompletedVisits = 0;
+				let doctorRebookingsCount = 0;
+				let adminRebookingsCount = 0;
+				let isTruncated = false;
+
+				const doctorsMap = new Map<
+					string,
+					{
+						staffId: string | null;
+						staffName: string;
+						role: string;
+						specialty: string;
+						completedVisitsCount: number;
+						doctorRebookingsCount: number;
+						adminRebookingsCount: number;
+					}
+				>();
+
+				const registerEventInStats = (rec: RebookingEvent) => {
+					if (rec.creditedRole === "doctor") {
+						doctorRebookingsCount++;
+						const docId = rec.doctorId || "unassigned";
+						const docStat = doctorsMap.get(docId);
+						if (docStat) {
+							docStat.doctorRebookingsCount++;
+						} else {
+							doctorsMap.set(docId, {
+								staffId: rec.doctorId ?? null,
+								staffName: rec.rebookedBy?.trim() || rec.doctorName?.trim() || "",
+								role: "doctor",
+								specialty: rec.specialty ?? "",
+								completedVisitsCount: 0,
+								doctorRebookingsCount: 1,
+								adminRebookingsCount: 0,
+							});
+						}
+					} else {
+						adminRebookingsCount++;
+						const docId = rec.doctorId || "unassigned";
+						const docStat = doctorsMap.get(docId);
+						if (docStat) {
+							docStat.adminRebookingsCount++;
+						}
+					}
+				};
+
+				let lastPatientId: string | null = null;
+				while (true) {
+					const remainingVisitsBudget = REBOOKING_MAX_PROCESSED_VISITS - totalCompletedVisits;
+					const budgetExhausted = remainingVisitsBudget <= 0;
+
+					const patientBatchRows = await tx
+						.selectDistinct({ patientId: visits.patientId })
+						.from(visits)
+						.innerJoin(
+							patients,
+							and(eq(visits.patientId, patients.id), eq(patients.organizationId, orgId)),
+						)
+						.leftJoin(
+							appointments,
+							and(eq(visits.appointmentId, appointments.id), eq(appointments.organizationId, orgId)),
+						)
 						.where(
 							and(
-								eq(rebookingConversionRules.organizationId, orgId),
-								gte(rebookingConversionRules.createdAt, startDate),
-								lte(rebookingConversionRules.createdAt, endDate),
+								eq(visits.organizationId, orgId),
+								isNotSandboxVisitSql(),
+								or(eq(visits.status, "signed"), sql`${visits.signedAt} is not null`),
+								gte(completedAtExpr, startDate),
+								lte(completedAtExpr, endDate),
+								targetDoctorId ? eq(appointments.doctorUserId, targetDoctorId) : undefined,
+								lastPatientId ? gt(visits.patientId, lastPatientId) : undefined,
 							),
 						)
-						.orderBy(desc(rebookingConversionRules.createdAt))
-						.limit(REBOOKING_MAX_RULES);
+						.orderBy(visits.patientId)
+						.limit(budgetExhausted ? 1 : REBOOKING_PATIENT_BATCH_SIZE);
 
-					// 2. Загружаем завершённые визиты клиники за указанный период
-					const visitsRows = await tx
+					if (patientBatchRows.length === 0) {
+						break;
+					}
+					if (budgetExhausted) {
+						isTruncated = true;
+						break;
+					}
+
+					const batchPatientIds = patientBatchRows
+						.map((row) => row.patientId)
+						.filter((id): id is string => Boolean(id));
+					lastPatientId = patientBatchRows[patientBatchRows.length - 1]?.patientId ?? null;
+
+					if (batchPatientIds.length === 0) {
+						if (patientBatchRows.length < REBOOKING_PATIENT_BATCH_SIZE) break;
+						continue;
+					}
+
+					const rawVisitsBatch = await tx
 						.select({
 							visitId: visits.id,
 							patientId: visits.patientId,
@@ -239,51 +383,83 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 							createdAt: visits.createdAt,
 							doctorUserId: appointments.doctorUserId,
 							doctorName: users.fullName,
-							doctorRole: users.role,
 							doctorSpecialties: users.specialties,
-							appointmentStartsAt: appointments.startsAt,
 							appointmentEndsAt: appointments.endsAt,
 						})
 						.from(visits)
-						.innerJoin(patients, and(eq(visits.patientId, patients.id), eq(patients.organizationId, orgId)))
-						.leftJoin(appointments, and(eq(visits.appointmentId, appointments.id), eq(appointments.organizationId, orgId)))
-						.leftJoin(users, and(eq(appointments.doctorUserId, users.id), eq(users.organizationId, orgId)))
+						.innerJoin(
+							patients,
+							and(eq(visits.patientId, patients.id), eq(patients.organizationId, orgId)),
+						)
+						.leftJoin(
+							appointments,
+							and(eq(visits.appointmentId, appointments.id), eq(appointments.organizationId, orgId)),
+						)
+						.leftJoin(
+							users,
+							and(eq(appointments.doctorUserId, users.id), eq(users.organizationId, orgId)),
+						)
 						.where(
 							and(
 								eq(visits.organizationId, orgId),
+								inArray(visits.patientId, batchPatientIds),
 								isNotSandboxVisitSql(),
-								or(
-									eq(visits.status, "signed"),
-									sql`${visits.signedAt} is not null`,
-								),
-								gte(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`, startDate),
-								lte(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`, endDate),
+								or(eq(visits.status, "signed"), sql`${visits.signedAt} is not null`),
+								gte(completedAtExpr, startDate),
+								lte(completedAtExpr, endDate),
 								targetDoctorId ? eq(appointments.doctorUserId, targetDoctorId) : undefined,
 							),
 						)
-						.orderBy(desc(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`))
-						.limit(REBOOKING_MAX_VISITS);
+						.orderBy(desc(completedAtExpr))
+						.limit(remainingVisitsBudget + 1);
 
-					// 3. Загружаем последующие приёмы пациентов с нижней границей startDate - 30 мин
-					const patientIds = Array.from(
-						new Set(visitsRows.map((v) => v.patientId).filter(Boolean)),
-					);
-					const poolCreatedAfter = new Date(
-						startDate.getTime() - REBOOKING_CANDIDATE_WINDOW_BEFORE_MS,
+					let visitsBatch = rawVisitsBatch;
+					if (rawVisitsBatch.length > remainingVisitsBudget) {
+						visitsBatch = rawVisitsBatch.slice(0, remainingVisitsBudget);
+						isTruncated = true;
+					}
+
+					totalCompletedVisits += visitsBatch.length;
+
+					// Инициализируем врачей и (при наличии правил) справочник имён для legacy-правил
+					for (const visit of visitsBatch) {
+						const docId = visit.doctorUserId || "unassigned";
+						const docName = visit.doctorName?.trim() || "";
+						const specialty = formatDoctorSpecialty(visit.doctorSpecialties);
+
+						if (!doctorsMap.has(docId)) {
+							doctorsMap.set(docId, {
+								staffId: visit.doctorUserId,
+								staffName: docName,
+								role: "doctor",
+								specialty,
+								completedVisitsCount: 0,
+								doctorRebookingsCount: 0,
+								adminRebookingsCount: 0,
+							});
+						}
+						const docStat = doctorsMap.get(docId);
+						if (docStat) {
+							docStat.completedVisitsCount++;
+						}
+						if (doctorIdByName && visit.doctorUserId && visit.doctorName) {
+							doctorIdByName.set(visit.doctorName.trim().toLowerCase(), visit.doctorUserId);
+						}
+					}
+
+					const batchUniquePatientIds = Array.from(
+						new Set(visitsBatch.map((v) => v.patientId).filter(Boolean)),
 					);
 
-					const apptsRows =
-						patientIds.length > 0
+					const rawApptsBatch =
+						batchUniquePatientIds.length > 0
 							? await tx
 									.select({
 										id: appointments.id,
 										patientId: appointments.patientId,
 										doctorUserId: appointments.doctorUserId,
 										startsAt: appointments.startsAt,
-										endsAt: appointments.endsAt,
-										status: appointments.status,
 										createdAt: appointments.createdAt,
-										rebookingSourceVisitId: appointments.rebookingSourceVisitId,
 										rebookingDeltaMinutes: appointments.rebookingDeltaMinutes,
 										attributedRole: appointments.attributedRole,
 										attributedUserId: appointments.attributedUserId,
@@ -292,216 +468,173 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 										doctorSpecialties: users.specialties,
 									})
 									.from(appointments)
-									.leftJoin(users, and(eq(appointments.doctorUserId, users.id), eq(users.organizationId, orgId)))
+									.leftJoin(
+										users,
+										and(eq(appointments.doctorUserId, users.id), eq(users.organizationId, orgId)),
+									)
 									.where(
 										and(
 											eq(appointments.organizationId, orgId),
-											inArray(appointments.patientId, patientIds),
+											inArray(appointments.patientId, batchUniquePatientIds),
 											ne(appointments.status, "cancelled"),
 											isNotSandboxAppointmentSql(),
 											gte(appointments.createdAt, poolCreatedAfter),
 										),
 									)
 									.orderBy(appointments.createdAt)
-									.limit(REBOOKING_MAX_CANDIDATES)
+									.limit(REBOOKING_MAX_BATCH_CANDIDATES + 1)
 							: [];
 
-					return {
-						storedRules: rulesRows,
-						completedVisits: visitsRows,
-						appointmentsPool: apptsRows,
-						soloResolved: soloFlag,
-						resolvedTimeZone: resolvedTz,
-					};
-				})();
-			isSoloDoctor = soloResolved;
-
-			// 4. Анализируем завершённые визиты и вычисляем конверсию по окну 15 минут
-			const computedEvents: RebookingEvent[] = [];
-			const matches = matchRebookingCandidates(completedVisits, appointmentsPool);
-
-			for (const { visit, candidate: candidateAppt } of matches) {
-				const completedAt =
-					visit.signedAt ?? visit.updatedAt ?? visit.appointmentEndsAt ?? visit.createdAt;
-				if (candidateAppt) {
-					const apptCreatedAt = candidateAppt.createdAt ?? candidateAppt.startsAt;
-					
-					// Используем персистентно сохраненную атрибуцию из БД, если она есть
-					let deltaMinutes: number;
-					let creditedRole: "doctor" | "administrator";
-					let attributionReason: string;
-
-					if (candidateAppt.attributedRole) {
-						creditedRole =
-							candidateAppt.attributedRole === "doctor"
-								? "doctor"
-								: "administrator";
-						deltaMinutes =
-							candidateAppt.rebookingDeltaMinutes ??
-							Math.max(0, Math.floor((apptCreatedAt.getTime() - completedAt.getTime()) / 60000));
-						attributionReason =
-							candidateAppt.attributionReason ??
-							(creditedRole === "doctor"
-								? "chairside_rebooking_under_15m"
-								: "frontdesk_rebooking_over_15m");
-					} else {
-						const calc = calculateRebookingDeltaMinutes(apptCreatedAt, completedAt, isSoloDoctor);
-						deltaMinutes = calc.deltaMinutes;
-						creditedRole = calc.creditedRole;
-						attributionReason = calc.attributionReason;
+					let apptsBatch = rawApptsBatch;
+					if (rawApptsBatch.length > REBOOKING_MAX_BATCH_CANDIDATES) {
+						apptsBatch = rawApptsBatch.slice(0, REBOOKING_MAX_BATCH_CANDIDATES);
+						isTruncated = true;
 					}
 
-					const doctorName = visit.doctorName?.trim() || candidateAppt.doctorName?.trim() || "";
-					const rebookedBy = creditedRole === "doctor" ? doctorName : "";
+					const matches = matchRebookingCandidates(visitsBatch, apptsBatch);
 
-					computedEvents.push({
-						id: candidateAppt.id,
-						visitId: visit.visitId,
-						candidateAppointmentId: candidateAppt.id,
-						patientName: visit.patientName?.trim() || "",
-						rebookedBy,
-						timeDeltaMinutes: deltaMinutes,
-						creditedRole,
-						appointmentDate: formatDateKeyInTimeZone(candidateAppt.startsAt, resolvedTimeZone),
-						createdAt: apptCreatedAt,
-						attributionReason,
-						doctorId: candidateAppt.attributedUserId ?? visit.doctorUserId ?? candidateAppt.doctorUserId ?? null,
-						doctorName,
-						specialty: formatDoctorSpecialty(visit.doctorSpecialties ?? candidateAppt.doctorSpecialties),
-					});
+					for (const { visit, candidate: candidateAppt } of matches) {
+						const completedAt =
+							visit.signedAt ?? visit.updatedAt ?? visit.appointmentEndsAt ?? visit.createdAt;
+						const apptCreatedAt = candidateAppt.createdAt ?? candidateAppt.startsAt;
+
+						let deltaMinutes: number;
+						let creditedRole: "doctor" | "administrator";
+						let attributionReason: string;
+
+						if (candidateAppt.attributedRole) {
+							creditedRole =
+								candidateAppt.attributedRole === "doctor"
+									? "doctor"
+									: "administrator";
+							deltaMinutes =
+								candidateAppt.rebookingDeltaMinutes ??
+								Math.max(0, Math.floor((apptCreatedAt.getTime() - completedAt.getTime()) / 60000));
+							attributionReason =
+								candidateAppt.attributionReason ??
+								(creditedRole === "doctor"
+									? "chairside_rebooking_under_15m"
+									: "frontdesk_rebooking_over_15m");
+						} else {
+							const calc = calculateRebookingDeltaMinutes(apptCreatedAt, completedAt, isSoloDoctor);
+							deltaMinutes = calc.deltaMinutes;
+							creditedRole = calc.creditedRole;
+							attributionReason = calc.attributionReason;
+						}
+
+						const doctorName = visit.doctorName?.trim() || candidateAppt.doctorName?.trim() || "";
+						const rebookedBy = creditedRole === "doctor" ? doctorName : "";
+
+						const ev: RebookingEvent = {
+							id: candidateAppt.id,
+							patientId: visit.patientId,
+							visitId: visit.visitId,
+							candidateAppointmentId: candidateAppt.id,
+							patientName: visit.patientName?.trim() || "",
+							rebookedBy,
+							timeDeltaMinutes: deltaMinutes,
+							creditedRole,
+							appointmentDate: formatDateKeyInTimeZone(candidateAppt.startsAt, resolvedTimeZone),
+							createdAt: apptCreatedAt,
+							attributionReason,
+							doctorId: candidateAppt.attributedUserId ?? visit.doctorUserId ?? candidateAppt.doctorUserId ?? null,
+							doctorName,
+							specialty: formatDoctorSpecialty(visit.doctorSpecialties ?? candidateAppt.doctorSpecialties),
+						};
+
+						const uuidKey = buildRebookingComputedUuidKey(ev);
+						if (seenComputedUuidKeys.has(uuidKey)) {
+							continue;
+						}
+						seenComputedUuidKeys.add(uuidKey);
+
+						if (computedNaturalCounts) {
+							const legacyKey = buildRebookingLegacyRuleMatchKey(ev);
+							computedNaturalCounts.set(
+								legacyKey,
+								(computedNaturalCounts.get(legacyKey) ?? 0) + 1,
+							);
+						}
+
+						registerEventInStats(ev);
+						if (computedEvents.length < REBOOKING_MAX_RESPONSE_EVENTS) {
+							computedEvents.push(ev);
+						}
+						if (allRecords.length < REBOOKING_MAX_RESPONSE_EVENTS) {
+							allRecords.push(ev);
+						}
+					}
+
+					if (isTruncated || patientBatchRows.length < REBOOKING_PATIENT_BATCH_SIZE) {
+						break;
+					}
 				}
-			}
 
-			// 5. [ANL-03] GET-эндпоинт строго Read-Only:
-			// Побочные DB-мутации (insert/update) исключены для обеспечения абсолютной идемпотентности чтения.
-			// Фиксация правил осуществляется строго через явный POST /api/analytics/rebooking-conversion.
-
-			// 6. Объединяем сохранённые и вычисленные записи
-			// [DEF-2.6] Дедупликация: сначала вычисленные реляционные события (`${visitId}__${candidateApptId}`),
-			// затем сохранённые правила (пропускаем, если та же запись уже представлена по дате + пациенту + роли).
-			const allRecordsMap = new Map<string, RebookingEvent>();
-			const computedDedupKeys = new Set<string>();
-			const doctorIdByName = new Map<string, string>();
-			for (const visit of completedVisits) {
-				if (visit.doctorUserId && visit.doctorName) {
-					doctorIdByName.set(visit.doctorName.trim().toLowerCase(), visit.doctorUserId);
-				}
-			}
-
-			for (const ev of computedEvents) {
-				const key =
-					ev.visitId && ev.candidateAppointmentId
-						? `${ev.visitId}__${ev.candidateAppointmentId}`
-						: `ev_${ev.id}`;
-				if (!allRecordsMap.has(key)) {
-					allRecordsMap.set(key, ev);
-					computedDedupKeys.add(
-						`${ev.patientName.trim().toLowerCase()}|${ev.appointmentDate}|${ev.creditedRole}`,
+				if (isTruncated) {
+					request.log.warn(
+						{
+							organizationId: orgId,
+							totalCompletedVisits,
+							maxVisits: REBOOKING_MAX_PROCESSED_VISITS,
+							maxBatchCandidates: REBOOKING_MAX_BATCH_CANDIDATES,
+						},
+						"Rebooking conversion scan reached safety ceiling; returning truncated flag",
 					);
 				}
-			}
 
-			for (const rule of storedRules) {
-				const role = rule.creditedRole === "doctor" ? "doctor" : "administrator";
-				const naturalKey = `${rule.patientName.trim().toLowerCase()}|${rule.appointmentDate}|${role}`;
-				if (computedDedupKeys.has(naturalKey)) {
-					continue;
-				}
-				const key = `rule_${rule.id}`;
-				const resolvedDoctorId =
-					role === "doctor"
-						? (doctorIdByName.get(rule.rebookedBy.trim().toLowerCase()) ?? null)
-						: null;
-				allRecordsMap.set(key, {
-					id: rule.id,
-					visitId: null,
-					patientName: rule.patientName,
-					rebookedBy: rule.rebookedBy,
-					timeDeltaMinutes: rule.timeDeltaMinutes,
-					creditedRole: role,
-					appointmentDate: rule.appointmentDate,
-					createdAt: rule.createdAt,
-					attributionReason:
-						role === "doctor"
-							? "chairside_rebooking_under_15m"
-							: "frontdesk_rebooking_over_15m",
-					doctorId: resolvedDoctorId,
-					doctorName: role === "doctor" ? rule.rebookedBy : null,
-				});
-			}
+				// 5. [ANL-03] GET-эндпоинт строго Read-Only:
+				// Побочные DB-мутации (insert/update) исключены для абсолютной идемпотентности чтения.
+				// Фиксация правил осуществляется строго через явный POST /api/analytics/rebooking-conversion.
 
-			const allRecords = Array.from(allRecordsMap.values());
-
-			// 7. Агрегируем метрики по сотрудникам (Врачи vs Администраторы)
-			const totalCompletedVisits = completedVisits.length;
-			let doctorRebookingsCount = 0;
-			let adminRebookingsCount = 0;
-
-			// Статистика по врачам
-			const doctorsMap = new Map<
-				string,
-				{
-					staffId: string | null;
-					staffName: string;
-					role: string;
-					specialty: string;
-					completedVisitsCount: number;
-					doctorRebookingsCount: number;
-					adminRebookingsCount: number;
-				}
-			>();
-
-			// Инициализируем врачей из завершённых визитов
-			for (const visit of completedVisits) {
-				const docId = visit.doctorUserId || "unassigned";
-				const docName = visit.doctorName?.trim() || "";
-				const specialty = formatDoctorSpecialty(visit.doctorSpecialties);
-
-				if (!doctorsMap.has(docId)) {
-					doctorsMap.set(docId, {
-						staffId: visit.doctorUserId,
-						staffName: docName,
-						role: "doctor",
-						specialty,
-						completedVisitsCount: 0,
-						doctorRebookingsCount: 0,
-						adminRebookingsCount: 0,
-					});
-				}
-				const docStat = doctorsMap.get(docId);
-				if (docStat) {
-					docStat.completedVisitsCount++;
-				}
-			}
-
-			// Распределяем повторные записи
-			for (const rec of allRecords) {
-				if (rec.creditedRole === "doctor") {
-					doctorRebookingsCount++;
-					const docId = rec.doctorId || "unassigned";
-					const docStat = doctorsMap.get(docId);
-					if (docStat) {
-						docStat.doctorRebookingsCount++;
-					} else {
-						doctorsMap.set(docId, {
-							staffId: rec.doctorId ?? null,
-							staffName: rec.rebookedBy?.trim() || rec.doctorName?.trim() || "",
-							role: "doctor",
-							specialty: rec.specialty ?? "",
-							completedVisitsCount: 0,
-							doctorRebookingsCount: 1,
-							adminRebookingsCount: 0,
+				// 6. Добавляем сохранённые правила из rebooking_conversion_rules.
+				// Вычисленные события уже дедуплицированы по UUID (patientId|visitId__candidateAppointmentId).
+				// В таблице rebooking_conversion_rules пока нет UUID-колонок, поэтому для legacy-правил
+				// используем мультимножество (счётчик оставшихся совпадений) по полному ключу
+				// (patientName|appointmentDate|creditedRole|rebookedBy|timeDeltaMinutes) —
+				// 1 вычисленное событие поглощает максимум 1 идентичное правило, а однофамильцы с другим
+				// врачом/дельтой или вторым правилом не схлопываются.
+				for (const rule of storedRules) {
+					const role = rule.creditedRole === "doctor" ? "doctor" : "administrator";
+					if (computedNaturalCounts) {
+						const legacyKey = buildRebookingLegacyRuleMatchKey({
+							patientName: rule.patientName,
+							appointmentDate: rule.appointmentDate,
+							creditedRole: role,
+							rebookedBy: rule.rebookedBy,
+							timeDeltaMinutes: rule.timeDeltaMinutes,
 						});
+						const remainingMatches = computedNaturalCounts.get(legacyKey) ?? 0;
+						if (remainingMatches > 0) {
+							computedNaturalCounts.set(legacyKey, remainingMatches - 1);
+							continue;
+						}
 					}
-				} else {
-					adminRebookingsCount++;
-					const docId = rec.doctorId || "unassigned";
-					const docStat = doctorsMap.get(docId);
-					if (docStat) {
-						docStat.adminRebookingsCount++;
+					const resolvedDoctorId =
+						role === "doctor"
+							? (doctorIdByName?.get(rule.rebookedBy.trim().toLowerCase()) ?? null)
+							: null;
+					const ruleEvent: RebookingEvent = {
+						id: rule.id,
+						patientId: null,
+						visitId: null,
+						patientName: rule.patientName,
+						rebookedBy: rule.rebookedBy,
+						timeDeltaMinutes: rule.timeDeltaMinutes,
+						creditedRole: role,
+						appointmentDate: rule.appointmentDate,
+						createdAt: rule.createdAt,
+						attributionReason:
+							role === "doctor"
+								? "chairside_rebooking_under_15m"
+								: "frontdesk_rebooking_over_15m",
+						doctorId: resolvedDoctorId,
+						doctorName: role === "doctor" ? rule.rebookedBy : null,
+					};
+					registerEventInStats(ruleEvent);
+					if (allRecords.length < REBOOKING_MAX_RESPONSE_EVENTS) {
+						allRecords.push(ruleEvent);
 					}
 				}
-			}
 
 			const totalRebookings = doctorRebookingsCount + adminRebookingsCount;
 
@@ -598,11 +731,13 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						thresholdMinutes: 15,
 						isSoloDoctor,
 						isEmpty: totalCompletedVisits === 0 && totalRebookings === 0,
+						isTruncated,
 					},
 					byStaff,
 					byDoctors: byStaff.filter((s) => s.role === "doctor"),
 					events: computedEvents.map((e) => ({
 						id: e.id,
+						patientId: e.patientId ?? null,
 						visitId: e.visitId ?? null,
 						patientName: e.patientName,
 						rebookedBy: e.rebookedBy,
@@ -620,6 +755,7 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 					})),
 					records: allRecords.map((r) => ({
 						id: r.id,
+						patientId: r.patientId ?? null,
 						visitId: r.visitId ?? null,
 						patientName: r.patientName,
 						rebookedBy: r.rebookedBy,

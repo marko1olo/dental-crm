@@ -454,7 +454,9 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 	});
 
 	it("5. OmnichannelBots, Telegram Webhook & Settings Guards obey DI flags without NODE_ENV", async () => {
-		// (a) OmnichannelBots /api/bots/test-incoming forbidden when allowSyntheticDemoIds: false
+		// (a) OmnichannelBots /api/bots/test-incoming requires staffToken (B452: 401 StaffAuthRequired)
+		// and is forbidden for non-demo org when allowSyntheticDemoIds: false (403 Forbidden)
+		await seedOwnerSessionUser(ORG_A, USER_A);
 		const strictContainer = createApiContainer({
 			allowSyntheticDemoIds: false,
 			policies: {
@@ -471,10 +473,33 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		await omniApp.register(registerOmnichannelBotRoutes, { container: strictContainer });
 		await omniApp.ready();
 
-		const simRes = await omniApp.inject({
+		const bareSimRes = await omniApp.inject({
 			method: "POST",
 			url: "/api/bots/test-incoming",
 			headers: { [CLINIC_TOKEN_HEADER]: makeClinicToken(ORG_A) },
+			payload: { channel: "telegram", senderId: "u1", text: "hi" },
+		});
+		assert.equal(bareSimRes.statusCode, 401);
+		assert.equal(bareSimRes.json().error, "StaffAuthRequired");
+
+		const strictBotsContainer = createApiContainer({
+			allowSyntheticDemoIds: false,
+			security: {
+				verifyActiveStaffSession: async () => true,
+			},
+		});
+		const omniStaffApp = createTenantTestApp();
+		appsToClose.push(omniStaffApp);
+		await omniStaffApp.register(registerOmnichannelBotRoutes, { container: strictBotsContainer });
+		await omniStaffApp.ready();
+
+		const simRes = await omniStaffApp.inject({
+			method: "POST",
+			url: "/api/bots/test-incoming",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: makeClinicToken(ORG_A),
+				[STAFF_TOKEN_HEADER]: makeStaffToken(ORG_A, USER_A, "owner"),
+			},
 			payload: { channel: "telegram", senderId: "u1", text: "hi" },
 		});
 		assert.equal(simRes.statusCode, 403);
@@ -667,17 +692,32 @@ describe("DI Container (H-69 / W68) & Fastify Plugin Hook Isolation 6G", () => {
 		assert.equal(kktRes.statusCode, 200);
 		assert.equal(kktRes.json().status.modelName, "BOOT-APP-DI-KKT");
 
-		// Omnichannel simulation blocked via customContainer allowSyntheticDemoIds: false
+		// Bare clinicToken MUST be rejected with 401 StaffAuthRequired (B452)
+		const bareSimRes = await app.inject({
+			method: "POST",
+			url: "/api/bots/test-incoming",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: doctorClinic,
+				"idempotency-key": "01940000-0000-7000-8000-000000000998",
+			},
+			payload: { channel: "telegram", senderId: "u2", text: "test" },
+		});
+		assert.equal(bareSimRes.statusCode, 401);
+		assert.equal(bareSimRes.json().error, "StaffAuthRequired");
+
+		// Omnichannel simulation blocked for non-demo org with staffToken via customContainer allowSyntheticDemoIds: false
 		const simRes = await app.inject({
 			method: "POST",
 			url: "/api/bots/test-incoming",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: doctorClinic,
+				[STAFF_TOKEN_HEADER]: ownerStaff,
 				"idempotency-key": "01940000-0000-7000-8000-000000000999",
 			},
 			payload: { channel: "telegram", senderId: "u2", text: "test" },
 		});
 		assert.equal(simRes.statusCode, 403);
+		assert.equal(simRes.json().error, "Forbidden");
 
 		await app.close();
 		assert.equal(disposed, true, "app.close() must invoke container.dispose()");

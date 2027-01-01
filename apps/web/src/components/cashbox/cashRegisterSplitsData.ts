@@ -16,7 +16,12 @@ import {
 	percentageOfKopecks,
 	type WorldCurrencyCode,
 } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../utils/strictNumberParsing.js";
 import { rubToKopecks, kopecksToRub } from "./cashRegisterCatalogData.js";
+
+function safeRubToKopecksNumber(rub: number, field: string): number {
+	return requireSafeKopecksNumber(rubToKopecks(rub), field);
+}
 
 export * from "./stageAdvanceCalculator.js";
 export * from "./fiscalReceiptPayloadBuilder.js";
@@ -126,16 +131,28 @@ export function reconcileShiftCounters(params: {
 	const locale = params.locale?.trim() || getCurrencySpec(currencyCode).defaultLocale;
 	const fmtMinor = (minor: number | bigint) =>
 		formatMinorMoney(minor, { currencyCode, locale });
-	const initKop = Number(majorToMinorUnits(Math.max(0, params.initialCashRub || 0), currencyCode));
-	const incomeKop = Number(majorToMinorUnits(Math.max(0, params.cashIncomeRub || 0), currencyCode));
-	const expenseKop = Number(majorToMinorUnits(Math.max(0, params.cashExpenseRub || 0), currencyCode));
+	const initKop = requireSafeKopecksNumber(
+		majorToMinorUnits(Math.max(0, params.initialCashRub || 0), currencyCode),
+		"params.initialCashRub",
+	);
+	const incomeKop = requireSafeKopecksNumber(
+		majorToMinorUnits(Math.max(0, params.cashIncomeRub || 0), currencyCode),
+		"params.cashIncomeRub",
+	);
+	const expenseKop = requireSafeKopecksNumber(
+		majorToMinorUnits(Math.max(0, params.cashExpenseRub || 0), currencyCode),
+		"params.cashExpenseRub",
+	);
 
 	const expectedKop = Math.max(0, initKop + incomeKop - expenseKop);
 	const expectedCashRub = minorToMajorNumber(expectedKop, currencyCode);
 
 	const actualProvided = typeof params.actualCashRub === "number" && !Number.isNaN(params.actualCashRub);
 	const actualKop = actualProvided && params.actualCashRub !== undefined
-		? Number(majorToMinorUnits(Math.max(0, params.actualCashRub), currencyCode))
+		? requireSafeKopecksNumber(
+				majorToMinorUnits(Math.max(0, params.actualCashRub), currencyCode),
+				"params.actualCashRub",
+			)
 		: expectedKop;
 	const actualCashRub = minorToMajorNumber(actualKop, currencyCode);
 
@@ -186,7 +203,7 @@ export function calculateShiftTotals(
 	let expKop = 0;
 
 	for (const op of operations) {
-		const kop = Number(rubToKopecks(op.amountRub || 0));
+		const kop = safeRubToKopecksNumber(op.amountRub || 0, "operation.amountRub");
 		if (op.operationType === "income") {
 			if (op.method === "card") {
 				cardIncKop += kop;
@@ -214,8 +231,8 @@ export function calculateShiftTotals(
 export function calculateCashChange(totalDueRub: number, receivedCashRub: number): CashChangeResult {
 	const safeDueRub = Number.isFinite(totalDueRub) ? Math.max(0, totalDueRub) : 0;
 	const safeRecRub = Number.isFinite(receivedCashRub) ? Math.max(0, receivedCashRub) : 0;
-	const dueKop = Number(rubToKopecks(safeDueRub));
-	const recKop = Number(rubToKopecks(safeRecRub));
+	const dueKop = safeRubToKopecksNumber(safeDueRub, "totalDueRub");
+	const recKop = safeRubToKopecksNumber(safeRecRub, "receivedCashRub");
 	const isExact = recKop === dueKop;
 	const isShortage = recKop < dueKop;
 	const changeKop = isShortage ? 0 : recKop - dueKop;
@@ -313,14 +330,14 @@ export function calculatePaymentDiscount(
 		discountPercent?: number | undefined;
 	} = {},
 ): PaymentDiscountCalculation {
-	const rawKop = Number(rubToKopecks(rawTotalDueRub));
+	const rawKop = safeRubToKopecksNumber(rawTotalDueRub, "rawTotalDueRub");
 	if (options.isWarranty100) {
 		return { rawTotalDueRub, discountRub: rawTotalDueRub, discountKopecks: rawKop, totalDueRub: 0, totalDueKopecks: 0, effectiveDiscountPercent: 100, discountPercent: 100, isWarranty100: true };
 	}
 	let cappedDiscountKop = 0;
 	let effPercent = 0;
 	if (options.customDiscountRub !== undefined && options.customDiscountRub > 0) {
-		const customKop = Number(rubToKopecks(options.customDiscountRub));
+		const customKop = safeRubToKopecksNumber(options.customDiscountRub, "options.customDiscountRub");
 		cappedDiscountKop = Math.min(rawKop, customKop);
 		effPercent = Math.round(Number(formatDiscountPercent(rawKop, cappedDiscountKop)));
 	} else if (options.discountPercent !== undefined && options.discountPercent > 0) {
@@ -364,7 +381,7 @@ export function process100PercentDiscountCheckout(params: {
 		discountPercent: params.discountPercent,
 	});
 
-	const grossKop = Number(rubToKopecks(calc.rawTotalDueRub));
+	const grossKop = safeRubToKopecksNumber(calc.rawTotalDueRub, "calc.rawTotalDueRub");
 	const discountKop = calc.discountKopecks;
 	const netKop = calc.totalDueKopecks;
 	const isZeroDue = netKop === 0;
