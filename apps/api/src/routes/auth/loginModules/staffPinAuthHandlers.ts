@@ -169,7 +169,20 @@ export async function handleStaffSwitchRole(
 		demoLoginAllowed() &&
 		(staffToken.startsWith("demo-showcase-staff-token") || staffToken.startsWith("demo-token-"))
 	) {
-		const demoResult = handleDemoRoleSwitch({ orgId, targetRole, targetUserId });
+		const demoDbUser = targetUserId
+			? await findStaffUserById(orgId, targetUserId, request.log).catch((dbErr: unknown) => {
+					request.log.warn({ dbErr }, "[DEMO_ROLE_SWITCH_DB_LOOKUP_WARN]");
+					return undefined;
+				})
+			: undefined;
+		const demoResult = handleDemoRoleSwitch({
+			orgId,
+			targetRole,
+			targetUserId,
+			...(typeof demoDbUser?.isMedicalWorker === "boolean"
+				? { dbIsMedicalWorker: demoDbUser.isMedicalWorker }
+				: {}),
+		});
 		if (demoResult) return reply.send(demoResult);
 	}
 

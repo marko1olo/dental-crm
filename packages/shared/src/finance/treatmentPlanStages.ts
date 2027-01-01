@@ -16,7 +16,7 @@
  */
 
 import { z } from "zod";
-import { kopecksToRubles } from "../money.js";
+import { formatMinorMoney, type WorldCurrencyCode } from "../money.js";
 
 // ─── 1. SCHEMAS & TYPES ──────────────────────────────────────────────────────
 
@@ -184,14 +184,20 @@ export interface PlanPaymentDistributionSummary {
 	readonly remainderAdjustmentKopecks: number;
 }
 
+export interface StagePaymentDistributionOptions {
+	readonly currencyCode?: WorldCurrencyCode | string | undefined;
+	readonly locale?: string | undefined;
+}
+
 /**
- * Distributes a total amount in kopecks across stages by percentage weights
- * with strict penny-exact balancing (remainder kopecks added to final stage).
+ * Distributes a total amount in minor units across stages by percentage weights
+ * with strict penny-exact balancing (remainder minor units added to final stage).
  */
 export function calculateStagePaymentDistribution(
 	grandTotalKopecks: number,
 	stagePercentages: readonly number[],
 	stageTitles: readonly string[] = [],
+	options?: StagePaymentDistributionOptions,
 ): PlanPaymentDistributionSummary {
 	if (stagePercentages.length === 0 || grandTotalKopecks <= 0) {
 		return {
@@ -201,6 +207,16 @@ export function calculateStagePaymentDistribution(
 			remainderAdjustmentKopecks: 0,
 		};
 	}
+
+	const trimmedCurrencyCode = options?.currencyCode?.trim().toUpperCase();
+	const effectiveCurrencyCode = trimmedCurrencyCode || "RUB";
+	const effectiveLocale =
+		options?.locale?.trim() || (trimmedCurrencyCode ? undefined : "ru-RU");
+	const formatStageMinor = (minorUnits: number): string =>
+		formatMinorMoney(Math.round(minorUnits), {
+			currencyCode: effectiveCurrencyCode,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		});
 
 	const totalPercent = stagePercentages.reduce((a, b) => a + b, 0);
 	const normalizedWeights = totalPercent > 0
@@ -221,11 +237,7 @@ export function calculateStagePaymentDistribution(
 			stageTitle: title,
 			targetPercentage: Math.round(weight * 100),
 			allocatedKopecks: rawKopecks,
-			allocatedRublesFormatted: kopecksToRubles(rawKopecks).toLocaleString("ru-RU", {
-				style: "currency",
-				currency: "RUB",
-				minimumFractionDigits: 2,
-			}),
+			allocatedRublesFormatted: formatStageMinor(rawKopecks),
 		});
 
 		allocatedSum += rawKopecks;
@@ -241,11 +253,7 @@ export function calculateStagePaymentDistribution(
 			allocations[lastIdx] = {
 				...last,
 				allocatedKopecks: adjusted,
-				allocatedRublesFormatted: kopecksToRubles(adjusted).toLocaleString("ru-RU", {
-					style: "currency",
-					currency: "RUB",
-					minimumFractionDigits: 2,
-				}),
+				allocatedRublesFormatted: formatStageMinor(adjusted),
 			};
 		}
 	}

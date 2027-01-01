@@ -17,7 +17,7 @@ import { z } from "zod";
 import { escapeXml } from "../cda/c14n.js";
 import { amountToWordsRu } from "./taxDeduction.js";
 import { kopecksToRub } from "../fiscal/kopecksArithmetic.js";
-import { calculatePercentDiscountKopecks } from "../money.js";
+import { calculatePercentDiscountKopecks, formatMinorMoney, type WorldCurrencyCode } from "../money.js";
 import {
 	addCalendarMonthsYmd,
 	formatDateIsoInTimeZone,
@@ -574,12 +574,21 @@ export interface GenerateEstimateA4Options {
 	readonly contractDate?: string;
 	readonly customNotes?: string | null;
 	readonly clinicTimezone?: string | null | undefined;
+	readonly currencyCode?: WorldCurrencyCode | string | undefined;
+	readonly locale?: string | undefined;
 }
 
-function formatRubKopecks(kopecks: number): string {
-	return kopecksToRub(kopecks).toLocaleString("ru-RU", {
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
+function formatBudgetMinor(
+	kopecks: number,
+	options?: Pick<GenerateEstimateA4Options, "currencyCode" | "locale">,
+): string {
+	const trimmedCode = options?.currencyCode?.trim().toUpperCase();
+	const effectiveCode = trimmedCode || "RUB";
+	const effectiveLocale =
+		options?.locale?.trim() || (trimmedCode ? undefined : "ru-RU");
+	return formatMinorMoney(Math.round(kopecks), {
+		currencyCode: effectiveCode,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
 	});
 }
 
@@ -609,10 +618,13 @@ export function generateStatutoryEstimateA4Html(
 	const doctorName = escapeXml(budget.attendingDoctor?.fullName?.trim() || "—");
 	const specialty = escapeXml(budget.attendingDoctor?.specialty || "Врач-стоматолог");
 
-	const subtotalRub = formatRubKopecks(budget.subtotalKopecks);
-	const discountRub = formatRubKopecks(budget.totalDiscountKopecks);
-	const grandTotalRub = formatRubKopecks(budget.grandTotalKopecks);
-	const amountWords = escapeXml(amountToWordsRu(budget.grandTotalKopecks));
+	const subtotalRub = formatBudgetMinor(budget.subtotalKopecks, options);
+	const discountRub = formatBudgetMinor(budget.totalDiscountKopecks, options);
+	const grandTotalRub = formatBudgetMinor(budget.grandTotalKopecks, options);
+	const trimmedCurrencyCode = options?.currencyCode?.trim().toUpperCase();
+	const isRubCurrency = !trimmedCurrencyCode || trimmedCurrencyCode === "RUB";
+	const unitSuffix = isRubCurrency ? " руб." : "";
+	const amountWords = isRubCurrency ? escapeXml(amountToWordsRu(budget.grandTotalKopecks)) : "";
 
 	const clinicTz = resolveClinicTimeZone(options?.clinicTimezone);
 	const issueDateIso = budget.createdAt
@@ -627,7 +639,7 @@ export function generateStatutoryEstimateA4Html(
 	let itemCounter = 1;
 
 	for (const st of budget.stages) {
-		const stageTotalRub = formatRubKopecks(st.totalPriceKopecks);
+		const stageTotalRub = formatBudgetMinor(st.totalPriceKopecks, options);
 		const stageCategory = BUDGET_STAGE_CATEGORY_LABELS_RU[st.category] || st.category;
 
 		let stageItemsHtml = "";
@@ -635,8 +647,8 @@ export function generateStatutoryEstimateA4Html(
 			const toothStr = it.toothNumber ? `Зуб ${it.toothNumber}` : "—";
 			const codeStr = it.code804n ? `[${escapeXml(it.code804n)}] ` : "";
 			const nameStr = escapeXml(it.name);
-			const priceRub = formatRubKopecks(it.unitPriceKopecks);
-			const itemTotalRub = formatRubKopecks(it.totalPriceKopecks);
+			const priceRub = formatBudgetMinor(it.unitPriceKopecks, options);
+			const itemTotalRub = formatBudgetMinor(it.totalPriceKopecks, options);
 			const discStr = it.discountPercent > 0 ? `${it.discountPercent}%` : "—";
 
 			stageItemsHtml += `<tr>
@@ -653,7 +665,7 @@ export function generateStatutoryEstimateA4Html(
 		stagesRowsHtml += `<tr style="background-color: #f3f4f6; font-weight: 600;">
 <td colspan="7" style="border: 1px solid #d1d5db; padding: 6px 8px;">
 Этап ${st.stageNumber}: ${escapeXml(st.title)} (${escapeXml(stageCategory)})
-<span style="float: right;">Итого по этапу: ${stageTotalRub} руб.</span>
+<span style="float: right;">Итого по этапу: ${stageTotalRub}${unitSuffix}</span>
 </td>
 </tr>${stageItemsHtml}`;
 	}
@@ -666,7 +678,7 @@ export function generateStatutoryEstimateA4Html(
 <td style="text-align: center; border: 1px solid #d1d5db; padding: 4px 6px;">${sch.installmentNumber}</td>
 <td style="border: 1px solid #d1d5db; padding: 4px 6px;">${escapeXml(sch.description)}</td>
 <td style="text-align: center; border: 1px solid #d1d5db; padding: 4px 6px;">${escapeXml(sch.paymentDateIso)}</td>
-<td style="text-align: right; border: 1px solid #d1d5db; padding: 4px 6px; font-weight: 600;">${formatRubKopecks(sch.amountKopecks)} руб.</td>
+<td style="text-align: right; border: 1px solid #d1d5db; padding: 4px 6px; font-weight: 600;">${formatBudgetMinor(sch.amountKopecks, options)}${unitSuffix}</td>
 </tr>`;
 		}
 
@@ -751,19 +763,17 @@ ${options?.customNotes ? `<div style="margin-top: 4px; color: #4b5563;"><strong>
 </td>
 <td style="width: 40%; vertical-align: top;">
 <table style="width: 100%;">
-<tr><td style="padding: 2px 0;">Общая сумма без скидки:</td><td style="text-align: right; font-weight: 600; padding: 2px 0;">${subtotalRub} руб.</td></tr>
-<tr><td style="padding: 2px 0;">Сумма скидки:</td><td style="text-align: right; font-weight: 600; padding: 2px 0;">${discountRub} руб.</td></tr>
+<tr><td style="padding: 2px 0;">Общая сумма без скидки:</td><td style="text-align: right; font-weight: 600; padding: 2px 0;">${subtotalRub}${unitSuffix}</td></tr>
+<tr><td style="padding: 2px 0;">Сумма скидки:</td><td style="text-align: right; font-weight: 600; padding: 2px 0;">${discountRub}${unitSuffix}</td></tr>
 <tr style="border-top: 1px solid #111827;">
 <td style="padding: 4px 0; font-size: 12px; font-weight: bold;">ИТОГО К ОПЛАТЕ:</td>
-<td style="text-align: right; font-size: 12px; font-weight: bold; padding: 4px 0;">${grandTotalRub} руб.</td>
+<td style="text-align: right; font-size: 12px; font-weight: bold; padding: 4px 0;">${grandTotalRub}${unitSuffix}</td>
 </tr>
 </table>
 </td>
 </tr>
 </table>
-<div style="margin-top: 6px; font-size: 11px;">
-<strong>Сумма к оплате прописью:</strong> ${amountWords}.
-</div>
+${isRubCurrency ? `<div style="margin-top: 6px; font-size: 11px;">\n<strong>Сумма к оплате прописью:</strong> ${amountWords}.\n</div>` : ""}
 ${scheduleHtml}
 <div style="margin-top: 12px; font-size: 9.5px; color: #4b5563; line-height: 1.3;">
 Смета составлена в соответствии с требованиями Постановления Правительства РФ от 11.05.2023 № 736

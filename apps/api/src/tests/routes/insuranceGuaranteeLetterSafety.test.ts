@@ -156,7 +156,11 @@ describe("DMS Guarantee Letters — Postgres 22P02 & Date Safety", () => {
 		assert.equal(res.statusCode, 400, `Expected 400 Bad Request without Idempotency-Key, got ${res.statusCode}: ${res.body}`);
 		const json = JSON.parse(res.body);
 		assert.equal(json.error, "IdempotencyKeyRequired");
-		assert.ok(json.message.includes("Idempotency-Key"));
+		assert.equal(
+			json.message,
+			"Не удалось подтвердить уникальность операции. Обновите страницу и повторите действие.",
+		);
+		assert.equal(json.message.includes("Idempotency-Key"), false);
 	});
 
 	test("6. POST /api/insurance/guarantee-letters/emergency/record-usage preserves Mandate 8e acute pain fallback", async () => {

@@ -26,6 +26,7 @@ import {
 	resetAllPinRateLimitsForUser,
 	resetPasswordLoginRateLimit,
 } from "./loginRateLimiter.js";
+import { resolveIsMedicalWorkerFlag } from "./pin/staffPinSessionTokens.js";
 import { loginBodySchema } from "./loginValidationSchemas.js";
 
 /**
@@ -114,14 +115,47 @@ export async function handleUniversalLogin(
 			});
 		}
 		const orgId = DEMO_SHOWCASE_ORG_ID;
+		const demoDoctorLookup = await readUnderBypass((tx) =>
+			tx
+				.select({
+					id: users.id,
+					fullName: users.fullName,
+					role: users.role,
+					isMedicalWorker: users.isMedicalWorker,
+					canSignMedicalRecords: users.canSignMedicalRecords,
+				})
+				.from(users)
+				.where(
+					and(
+						eq(users.organizationId, orgId),
+						eq(users.id, DEMO_DOCTOR_1_ID),
+					),
+				)
+				.limit(1),
+		).catch((lookupErr: unknown) => {
+			request.log.warn(
+				{ err: safeLogError(lookupErr), organizationId: orgId },
+				"[AUTH_DEMO_USER_LOOKUP_WARN]",
+			);
+			return { row: null, bypassActive: false };
+		});
+		const demoDoctorRow = demoDoctorLookup.row;
+		const demoDoctorIsMedicalWorker = resolveIsMedicalWorkerFlag(
+			demoDoctorRow?.role ?? "doctor",
+			demoDoctorRow?.isMedicalWorker,
+		);
 		let staffToken: string;
 		try {
 			const issued = await deps.issueStaffSession({
 				organizationId: orgId,
 				user: {
 					id: DEMO_DOCTOR_1_ID,
-					fullName: "Д-р Соколов А. В.",
-					role: "doctor",
+					fullName: demoDoctorRow?.fullName ?? "Д-р Соколов А. В.",
+					role: demoDoctorRow?.role ?? "doctor",
+					isMedicalWorker: demoDoctorIsMedicalWorker,
+					...(typeof demoDoctorRow?.canSignMedicalRecords === "boolean"
+						? { canSignMedicalRecords: demoDoctorRow.canSignMedicalRecords }
+						: {}),
 				},
 				ttlSeconds: 60 * 60 * 24 * 7,
 				request,
@@ -143,8 +177,9 @@ export async function handleUniversalLogin(
 			staffToken,
 			user: {
 				id: DEMO_DOCTOR_1_ID,
-				fullName: "Д-р Соколов А. В.",
-				role: "doctor",
+				fullName: demoDoctorRow?.fullName ?? "Д-р Соколов А. В.",
+				role: demoDoctorRow?.role ?? "doctor",
+				isMedicalWorker: demoDoctorIsMedicalWorker,
 				email: "clinic@example.com",
 			},
 		});
@@ -169,6 +204,7 @@ export async function handleUniversalLogin(
 		role: string;
 		email: string;
 		passwordHash: string | null;
+		isMedicalWorker: boolean;
 	};
 
 	type MatchedOrg = typeof organizations.$inferSelect;
@@ -378,6 +414,10 @@ export async function handleUniversalLogin(
 		}
 
 		const ownerMustChangePassword = Boolean(ownerUser.mustChangePassword);
+		const ownerIsMedicalWorker = resolveIsMedicalWorkerFlag(
+			ownerUser.role,
+			ownerUser.isMedicalWorker,
+		);
 		return reply.send({
 			ok: true,
 			clinicToken,
@@ -387,6 +427,7 @@ export async function handleUniversalLogin(
 				id: ownerUser.id,
 				fullName: ownerUser.fullName,
 				role: ownerUser.role,
+				isMedicalWorker: ownerIsMedicalWorker,
 				email: ownerUser.email,
 				mustChangePassword: ownerMustChangePassword,
 			},
@@ -419,13 +460,15 @@ export async function handleUniversalLogin(
 			if (dbUser) {
 				user = dbUser;
 			} else {
+				const fallbackRole = isDoctorLogin ? "doctor" : "administrator";
 				user = {
 					id: targetUserId,
 					organizationId: DEMO_SHOWCASE_ORG_ID,
 					fullName: isDoctorLogin ? "Д-р Соколов А. В." : "Смирнова А. П.",
-					role: isDoctorLogin ? "doctor" : "administrator",
+					role: fallbackRole,
 					email: loginIdentifier,
 					passwordHash: null,
+					isMedicalWorker: resolveIsMedicalWorkerFlag(fallbackRole),
 				};
 			}
 		} else {
@@ -486,11 +529,24 @@ export async function handleUniversalLogin(
 			return null;
 		});
 
+	const userIsMedicalWorker = resolveIsMedicalWorkerFlag(
+		user.role,
+		user.isMedicalWorker,
+	);
 	let staffToken: string;
 	try {
 		const issued = await deps.issueStaffSession({
 			organizationId: userOrgId,
-			user,
+			user: {
+				id: user.id,
+				fullName: user.fullName,
+				role: user.role,
+				isMedicalWorker: userIsMedicalWorker,
+				...("canSignMedicalRecords" in user && typeof user.canSignMedicalRecords === "boolean"
+					? { canSignMedicalRecords: user.canSignMedicalRecords }
+					: {}),
+				...("specialties" in user ? { specialties: user.specialties } : {}),
+			},
 			request,
 		});
 		staffToken = issued.staffToken;
@@ -534,6 +590,7 @@ export async function handleUniversalLogin(
 			id: user.id,
 			fullName: user.fullName,
 			role: user.role,
+			isMedicalWorker: userIsMedicalWorker,
 			email: user.email,
 			mustChangePassword: userMustChangePassword,
 		},

@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { auditEvents, users } from "../../../../db/schema.js";
+import { CLINICAL_STAFF_ROLES } from "../../../../security/medicalSecrecyWarden.js";
 import { signTokenWithKeyRing } from "../../../../security/keyRing.js";
 import { issueStaffSession } from "../../../../security/staffSessionService.js";
 import {
@@ -22,10 +23,26 @@ import {
 } from "../../../../services/demo/deepDemoSeeder.js";
 import { demoLoginAllowed } from "../../tokenHelpers.js";
 
+/**
+ * Resolves explicit boolean `isMedicalWorker` from a DB user row when available,
+ * otherwise derives it deterministically from the role (never `undefined`).
+ */
+export function resolveIsMedicalWorkerFlag(
+	role: string | null | undefined,
+	dbIsMedicalWorker?: boolean | null | undefined,
+): boolean {
+	if (typeof dbIsMedicalWorker === "boolean") {
+		return dbIsMedicalWorker;
+	}
+	const normalized = (role ?? "").trim().toLowerCase();
+	return CLINICAL_STAFF_ROLES.has(normalized);
+}
+
 export interface StaffAuthResponseUser {
 	id: string;
 	fullName: string;
 	role: string;
+	isMedicalWorker: boolean;
 	phone?: string | null;
 	email?: string | null;
 	mustChangePassword?: boolean;
@@ -102,6 +119,10 @@ export async function issueStaffSessionToken(params: {
 	});
 
 	const mustChangePassword = Boolean(user.mustChangePassword);
+	const isMedicalWorker = resolveIsMedicalWorkerFlag(
+		user.role,
+		user.isMedicalWorker,
+	);
 	return {
 		ok: true,
 		staffToken: issued.staffToken,
@@ -110,6 +131,7 @@ export async function issueStaffSessionToken(params: {
 			id: user.id,
 			fullName: user.fullName,
 			role: user.role,
+			isMedicalWorker,
 			phone: user.phone,
 			email: user.email,
 			mustChangePassword,
@@ -124,8 +146,9 @@ export function handleDemoRoleSwitch(params: {
 	orgId: string;
 	targetRole: string;
 	targetUserId?: string | undefined;
+	dbIsMedicalWorker?: boolean | null | undefined;
 }): StaffAuthSuccessResult | null {
-	const { orgId, targetRole, targetUserId } = params;
+	const { orgId, targetRole, targetUserId, dbIsMedicalWorker } = params;
 
 	if (!demoLoginAllowed() || orgId !== DEMO_SHOWCASE_ORG_ID) {
 		return null;
@@ -153,11 +176,19 @@ export function handleDemoRoleSwitch(params: {
 		}
 	}
 
+	const isMedicalWorker =
+		typeof dbIsMedicalWorker === "boolean"
+			? dbIsMedicalWorker
+			: targetRole === "owner" && userId === DEMO_OWNER_ID
+				? true
+				: resolveIsMedicalWorkerFlag(targetRole);
+
 	const { token: newStaffToken } = signTokenWithKeyRing(
 		{
 			userId,
 			fullName,
 			role: targetRole,
+			isMedicalWorker,
 			organizationId: orgId,
 			sessionId: crypto.randomUUID(),
 		},
@@ -171,6 +202,7 @@ export function handleDemoRoleSwitch(params: {
 			id: userId,
 			fullName,
 			role: targetRole,
+			isMedicalWorker,
 			email: "demo@dente.pro",
 		},
 	};

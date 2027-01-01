@@ -18,7 +18,7 @@ import {
 } from "../fiscal/ffd12Types.js";
 import { kopecksToNumericString, kopecksToRub } from "../fiscal/kopecksArithmetic.js";
 import { type CanonicalTenderType, normalizeTenderType } from "../fiscal/tenderTypes.js";
-import { basisPointsFromPercent, percentageOfKopecks, toExactKopecks } from "../money.js";
+import { basisPointsFromPercent, formatMinorMoney, percentageOfKopecks, toExactKopecks, type WorldCurrencyCode } from "../money.js";
 import { generatePartialRefundOperationNumber } from "../utils/idGenerators.js";
 
 export type PartialRefundPaymentMethod =
@@ -92,6 +92,8 @@ export interface PartialRefundCalculationInput {
 				readonly vatKop: number;
 		  }
 		| undefined;
+	readonly currencyCode?: WorldCurrencyCode | string | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface RefundedPositionDetail {
@@ -363,6 +365,16 @@ export function calculatePartialRefund(
 		electronicKopecks = totalRefundKop;
 	}
 
+	const trimmedCurrencyCode = input.currencyCode?.trim().toUpperCase();
+	const effectiveCurrencyCode = trimmedCurrencyCode || "RUB";
+	const effectiveLocale =
+		input.locale?.trim() || (trimmedCurrencyCode ? undefined : "ru-RU");
+	const formatRefundMinor = (minorUnits: number): string =>
+		formatMinorMoney(Math.round(minorUnits), {
+			currencyCode: effectiveCurrencyCode,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		});
+
 	// Doctor clawback summaries
 	const doctorClawbackList: DoctorRefundClawbackSummary[] = Array.from(doctorClawbackMap.values()).map(
 		(d) => ({
@@ -374,7 +386,7 @@ export function calculatePartialRefund(
 			materialAdjustmentKop: d.materialAdjustmentKop,
 			clawbackKop: d.clawbackKop,
 			clawbackRub: kopecksToRub(d.clawbackKop),
-			clawbackRubFormatted: `${kopecksToRub(d.clawbackKop).toLocaleString("ru-RU")} ₽`,
+			clawbackRubFormatted: formatRefundMinor(d.clawbackKop),
 		})
 	);
 
@@ -396,7 +408,7 @@ export function calculatePartialRefund(
 		totalOriginalInvoiceRub: kopecksToRub(totalOriginalKop),
 		totalRefundKop,
 		totalRefundRub,
-		totalRefundRubFormatted: `${totalRefundRub.toLocaleString("ru-RU")} ₽`,
+		totalRefundRubFormatted: formatRefundMinor(totalRefundKop),
 		totalRemainingInvoiceKop,
 		totalRemainingInvoiceRub: kopecksToRub(totalRemainingInvoiceKop),
 		isFullRefund,
@@ -478,6 +490,7 @@ export function generateThermalRefundReceiptText(
 		readonly inn: string;
 		readonly kpp?: string | undefined;
 		readonly address?: string | undefined;
+		readonly locale?: string | undefined;
 	}
 ): string {
 	const lines: string[] = [];
@@ -496,7 +509,7 @@ export function generateThermalRefundReceiptText(
 	lines.push("КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА");
 	lines.push(`Смена: 001   Чек №: ${result.refundOperationNumber.slice(-4)}`);
 	lines.push(`Кассир: ${result.cashierFullName}`);
-	lines.push(`Дата: ${new Date(result.dateIso).toLocaleString("ru-RU")}`);
+	lines.push(`Дата: ${new Intl.DateTimeFormat(clinic.locale?.trim() || "ru-RU", { dateStyle: "short", timeStyle: "medium" }).format(new Date(result.dateIso))}`);
 	lines.push(`Пациент: ${result.patientName}`);
 	lines.push(`Основание: ${result.reasonLabelRu}`);
 	lines.push(divider);

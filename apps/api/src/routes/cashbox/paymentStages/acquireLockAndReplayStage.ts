@@ -162,6 +162,10 @@ export async function acquireLockAndResolvePatient(
 		ctx.resolvedPatientId = found.id;
 		ctx.patientName = found.fullName?.trim() || "";
 	} else {
+		// Serialize lookup/create of the systemic retail placeholder card per org — byte-identical key to refundExecutionEngine & billingLookups (until DDL 0365+ partial unique index).
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${orgId} || ':retail_placeholder_patient', 0))`,
+		);
 		const [existingRetail] = await tx
 			.select({
 				id: patients.id,
@@ -175,6 +179,7 @@ export async function acquireLockAndResolvePatient(
 					eq(patients.fullName, "Розничный покупатель"),
 				),
 			)
+			.orderBy(asc(patients.id))
 			.limit(1);
 
 		if (existingRetail) {

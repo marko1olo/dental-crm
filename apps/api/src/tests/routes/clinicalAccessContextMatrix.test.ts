@@ -409,8 +409,24 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 			});
 			assert.equal(
 				clinicOnlyAi.statusCode,
+				401,
+				`Expected 401 StaffAuthRequired without staff token even with DENTAL_STATE_PERSISTENCE=off, got ${clinicOnlyAi.statusCode}: ${clinicOnlyAi.body}`,
+			);
+			assert.equal(clinicOnlyAi.json<{ error?: string }>().error, "StaffAuthRequired");
+
+			const nonMedicalAi = await app.inject({
+				method: "POST",
+				url: "/api/imaging/ai-analysis",
+				headers: {
+					...makeHeaders(USER_ADMIN_ID, "admin"),
+					"content-type": "application/json",
+				},
+				payload: { imageBase64: "data:image/png;base64,AA==" },
+			});
+			assert.equal(
+				nonMedicalAi.statusCode,
 				403,
-				`Expected 403 without staff role even with DENTAL_STATE_PERSISTENCE=off, got ${clinicOnlyAi.statusCode}: ${clinicOnlyAi.body}`,
+				`Expected 403 PermissionDenied for non-medical staff token on /api/imaging/ai-analysis, got ${nonMedicalAi.statusCode}: ${nonMedicalAi.body}`,
 			);
 
 			const clinicOnlyStudies = await app.inject({
@@ -420,8 +436,20 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 			});
 			assert.equal(
 				clinicOnlyStudies.statusCode,
+				401,
+				`Expected 401 StaffAuthRequired on GET /api/imaging/studies without staff token even with DENTAL_STATE_PERSISTENCE=off, got ${clinicOnlyStudies.statusCode}`,
+			);
+			assert.equal(clinicOnlyStudies.json<{ error?: string }>().error, "StaffAuthRequired");
+
+			const nonMedicalStudies = await app.inject({
+				method: "GET",
+				url: "/api/imaging/studies",
+				headers: makeHeaders(USER_ADMIN_ID, "admin"),
+			});
+			assert.equal(
+				nonMedicalStudies.statusCode,
 				403,
-				`Expected 403 on GET /api/imaging/studies without staff role even with DENTAL_STATE_PERSISTENCE=off, got ${clinicOnlyStudies.statusCode}`,
+				`Expected 403 PermissionDenied for non-medical staff token on GET /api/imaging/studies, got ${nonMedicalStudies.statusCode}`,
 			);
 
 			const doctorAi = await app.inject({

@@ -1,6 +1,6 @@
 import type { Payment } from "@dental/shared";
 import { kopecksToRub, rublesToKopecks } from "@dental/shared";
-import { and, eq, or } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../core/safeJson.js";
 import { db, type TenantDb } from "../client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
@@ -115,6 +115,10 @@ export async function ensureRetailPatientInDb(
 	tx?: TenantDb,
 ) {
 	const runEnsure = async (executor: TenantDb) => {
+		// Serialize lookup/create of the systemic retail placeholder card per org — byte-identical key to refundExecutionEngine & acquireLockAndReplayStage (until DDL 0365+ partial unique index).
+		await executor.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId} || ':retail_placeholder_patient', 0))`,
+		);
 		const [existing] = await executor
 			.select()
 			.from(schema.patients)
@@ -124,6 +128,7 @@ export async function ensureRetailPatientInDb(
 					eq(schema.patients.fullName, "Розничный покупатель"),
 				),
 			)
+			.orderBy(asc(schema.patients.id))
 			.limit(1);
 		if (existing) return existing;
 

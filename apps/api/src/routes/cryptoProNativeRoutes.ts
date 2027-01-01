@@ -557,8 +557,7 @@ export async function registerCryptoProNativeRoutes(
 			reply.header("Idempotency-Key", idempotencyKey);
 		}
 
-		const pluginIdempotencyCtx = request._idempotencyContext;
-		const pluginManagedIdempotency = Boolean(pluginIdempotencyCtx);
+		const selfLockNeeded = Boolean(idempotencyKey);
 		let selfPayloadHash: string | null = null;
 		let selfMemKey: string | null = null;
 		let selfInFlightMarker: { payloadHash: string; createdAt: number } | null = null;
@@ -566,7 +565,7 @@ export async function registerCryptoProNativeRoutes(
 		let selfLockAcquired = false;
 		let selfCompleted = false;
 
-		if (!pluginManagedIdempotency && idempotencyKey) {
+		if (selfLockNeeded && idempotencyKey) {
 			const payloadHash = computeRequestIdempotencyPayloadHash(request);
 			const memKey = buildIdempotencyMemKey(organizationId, idempotencyKey);
 			selfPayloadHash = payloadHash;
@@ -778,9 +777,7 @@ export async function registerCryptoProNativeRoutes(
 					signedAt,
 				};
 				const shouldFinalizeDbIdempotency = Boolean(
-					idempotencyKey &&
-						(selfUseDbIdempotency ||
-							(pluginManagedIdempotency && pluginIdempotencyCtx?.useDatabase)),
+					idempotencyKey && selfUseDbIdempotency,
 				);
 
 				await runWriteTx(async (tx) => {
@@ -899,6 +896,7 @@ export async function registerCryptoProNativeRoutes(
 			],
 		},
 		authOptions: cryptoWriteAuthOptions,
+		idempotencySelfManaged: true,
 		schema: signPayloadRouteSchema,
 		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {

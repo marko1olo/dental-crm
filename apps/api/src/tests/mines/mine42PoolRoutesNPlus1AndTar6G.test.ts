@@ -22,6 +22,8 @@ import { registerAestheticOrthoPerioRoutes } from "../../routes/aestheticOrthoPe
 import { registerMdlpRoutes } from "../../routes/mdlp.js";
 import { PORTAL_TOKEN_KIND } from "../../routes/portal/types.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { listOrthoRemoteInbox } from "../../services/aesthetic/orthoCockpitAndMonitoringService.js";
 import {
 	extractTarGzSafely,
@@ -139,18 +141,29 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOC_ID, ORG_ID);
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("1. POST /api/mdlp/batch-disposal runs inside READ WRITE defineTenantMutation (not READ ONLY), replays Idempotency-Key, and legacy /disposal-act is 404", async () => {
+	it("1. POST /api/mdlp/batch-disposal rejects clinic-only token with 401 StaffAuthRequired, runs inside READ WRITE defineTenantMutation with staffToken, replays Idempotency-Key, and legacy /disposal-act is 404", async () => {
 		const app = Fastify({ logger: false });
 		await registerMdlpRoutes(app);
 		await app.ready();
 
 		const clinicToken = signToken(
-			{ organizationId: ORG_ID, userId: DOC_ID, role: "admin" },
+			{ organizationId: ORG_ID },
 			authTokenSecret(),
 		);
+		const issued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOC_ID,
+				fullName: "Ортодонт Тестов",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
 		const idemKey = generateUuidV7();
 		const serial = `M42${generateUuidV7().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
 		const rawBarcode = `010366479800001621${serial}\x1d17280531\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
@@ -167,11 +180,27 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 			});
 			assert.equal(legacyRes.statusCode, 404, "Removed /api/mdlp/disposal-act must return 404");
 
+			const unauthStaffRes = await app.inject({
+				method: "POST",
+				url: "/api/mdlp/batch-disposal",
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+					"idempotency-key": generateUuidV7(),
+				},
+				payload: {
+					docNum: "АКТ-42",
+					items: [{ rawBarcode, costRub: 420 }],
+				},
+			});
+			assert.equal(unauthStaffRes.statusCode, 401, unauthStaffRes.body);
+			assert.equal(unauthStaffRes.json<{ error?: string }>().error, "StaffAuthRequired");
+
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/mdlp/batch-disposal",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": issued.staffToken,
 					"idempotency-key": idemKey,
 				},
 				payload: {
@@ -208,6 +237,7 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 				url: "/api/mdlp/batch-disposal",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": issued.staffToken,
 					"idempotency-key": idemKey,
 				},
 				payload: {
