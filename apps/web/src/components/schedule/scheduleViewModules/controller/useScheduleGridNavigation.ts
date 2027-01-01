@@ -6,6 +6,7 @@
  */
 
 import { useCallback, useMemo, useState } from "react";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { motionSafeScrollIntoView } from "../../../../motionPreference";
 import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import {
@@ -50,7 +51,7 @@ export function useScheduleGridNavigation({
             toDateTimeLocalValue
               ? toDateTimeLocalValue(
                   iso,
-                  dashboard?.clinicSettings?.profile?.timezone ?? "Europe/Moscow",
+                  dashboard?.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE,
                 )
               : iso,
           todayKey: clinicToday,

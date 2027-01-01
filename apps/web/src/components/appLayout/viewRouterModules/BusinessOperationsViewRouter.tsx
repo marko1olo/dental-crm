@@ -108,7 +108,7 @@ export function BusinessOperationsViewRouter({
 		);
 	}
 
-	if (currentView === "scanner" || (currentView as string) === "sterilization" || (currentView as string) === "sanpin") {
+	if (currentView === "scanner") {
 		return (
 			<WorkspaceRouteErrorBoundary view="scanner" label={getLocalizedViewLabel("scanner", t) || viewLabels.scanner} panelClassName="panel scanner-panel" panelId="scanner">
 				<Suspense fallback={<AppLoadingState message={t("nav.loadingNamedSection", { section: getLocalizedViewLabel("scanner", t) })} />}>

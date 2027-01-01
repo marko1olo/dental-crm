@@ -35,6 +35,57 @@ import { UserLogin } from "./UserLogin";
 import type { StaffUser } from "./staffPinPad/staffPinPadTypes";
 import type { ClinicLoginProfile } from "./userLogin/userLoginTypes";
 
+export const AUTH_INVITE_TOKEN_SESSION_KEY = "dente_auth_invite_token";
+
+export function persistInviteTokenInSession(token: string | null | undefined): string | null {
+	const trimmed = typeof token === "string" ? token.trim() : "";
+	if (!trimmed) return null;
+	if (typeof window !== "undefined" && window.sessionStorage) {
+		try {
+			window.sessionStorage.setItem(AUTH_INVITE_TOKEN_SESSION_KEY, trimmed);
+		} catch (err: unknown) {
+			clientLogger.warn("[AuthHub] Failed to store invite token in sessionStorage", err);
+		}
+	}
+	return trimmed;
+}
+
+export function readInviteTokenFromSession(): string | null {
+	if (typeof window === "undefined" || !window.sessionStorage) return null;
+	try {
+		const raw = window.sessionStorage.getItem(AUTH_INVITE_TOKEN_SESSION_KEY);
+		const trimmed = typeof raw === "string" ? raw.trim() : "";
+		return trimmed || null;
+	} catch (err: unknown) {
+		clientLogger.warn("[AuthHub] Failed to read invite token from sessionStorage", err);
+		return null;
+	}
+}
+
+export function clearInviteTokenFromSession(): void {
+	if (typeof window === "undefined" || !window.sessionStorage) return;
+	try {
+		window.sessionStorage.removeItem(AUTH_INVITE_TOKEN_SESSION_KEY);
+	} catch (err: unknown) {
+		clientLogger.warn("[AuthHub] Failed to clear invite token from sessionStorage", err);
+	}
+}
+
+export function resolveAcceptInviteBootToken(
+	rawHash: string | null | undefined,
+): string | null {
+	const hash = typeof rawHash === "string" ? rawHash : "";
+	if (!hash.startsWith("#/auth/accept-invite") && !hash.startsWith("#auth/accept-invite")) {
+		return null;
+	}
+	const queryPart = hash.includes("?") ? hash.slice(hash.indexOf("?") + 1) : "";
+	const tokenFromHash = new URLSearchParams(queryPart).get("token")?.trim();
+	if (tokenFromHash) {
+		return persistInviteTokenInSession(tokenFromHash);
+	}
+	return readInviteTokenFromSession();
+}
+
 interface AuthHubProps {
 	onSuccess: (
 		clinicProfile: ClinicLoginProfile | { organizationId?: string; [key: string]: unknown } | null,
@@ -71,7 +122,10 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 		}
 		return "user_login";
 	});
-	const [inviteToken, setInviteToken] = useState<string | null>(null);
+	// B573 / B560 seam: keep invite token & subroute intact across AuthHub tab toggles / F5 reload until activation, cancel, or terminal 404/409/410.
+	const [inviteToken, setInviteToken] = useState<string | null>(() =>
+		typeof window !== "undefined" ? resolveAcceptInviteBootToken(window.location.hash) : null,
+	);
 	const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
 
 	useEffect(() => {
@@ -118,12 +172,14 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 	useEffect(() => {
 		return subscribeClinicHashRoute(
 			({ hash }) => {
-				if (hash.startsWith("#/auth/accept-invite")) {
-					const urlParams = new URLSearchParams(hash.split("?")[1]);
-					const token = urlParams.get("token");
-					if (token) {
-						setInviteToken(token);
+				if (hash.startsWith("#/auth/accept-invite") || hash.startsWith("#auth/accept-invite")) {
+					const resolvedToken = resolveAcceptInviteBootToken(hash);
+					if (resolvedToken) {
+						setInviteToken(resolvedToken);
 						setView("accept_invite");
+					} else {
+						setInviteToken(null);
+						setView("user_login");
 					}
 				} else if (
 					hash.startsWith("#/auth/reset-password") ||
@@ -159,8 +215,14 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 				<AuthArtBackground surfaceVariant="auth_split" />
 				<AcceptInvite
 					token={inviteToken}
-					onSuccess={onSuccess}
+					onSuccess={(cp, up) => {
+						clearInviteTokenFromSession();
+						setInviteToken(null);
+						onSuccess(cp, up);
+					}}
 					onCancel={() => {
+						clearInviteTokenFromSession();
+						setInviteToken(null);
 						navigateClinicHash("");
 						setView("user_login");
 					}}

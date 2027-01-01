@@ -4,6 +4,7 @@ import {
 	type StaffRole,
 	type StarterDentalService,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { inferRussianTimezoneFromClinicRequisites } from "./onboardingV2Api";
 import type {
 	LaunchScaleMode,
@@ -196,7 +197,7 @@ export function parseClinicLaunchPrompt(rawPrompt: string): ParsedAiLaunchPrompt
 	const innMatch = prompt.match(/(?:инн\D*)?(\d{10}|\d{12})/i);
 	const inn = innMatch?.[1];
 
-	let timezone = inferRussianTimezoneFromClinicRequisites(inn, prompt, "Europe/Moscow");
+	let timezone = inferRussianTimezoneFromClinicRequisites(inn, prompt, DEFAULT_CLINIC_TIMEZONE);
 	for (const [pattern, tz] of CITY_TIMEZONE_PATTERNS) {
 		if (pattern.test(prompt)) {
 			timezone = tz;

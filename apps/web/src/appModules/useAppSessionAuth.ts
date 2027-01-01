@@ -45,6 +45,13 @@ import {
 import { clientLogger } from "../services/logging/clientLogger";
 import { onClinicEvent } from "../lib/clinicEventBus";
 import { navigateClinicHash } from "../router/hashRouteBus";
+import { saveAuthReturnTo } from "../router/routeResolver";
+
+function redirectToAuthLogin(organizationId: string | null): void {
+	const currentHash = typeof window !== "undefined" ? window.location.hash : "";
+	saveAuthReturnTo(currentHash, organizationId);
+	navigateClinicHash("#/auth/login");
+}
 
 interface PairingAuthResponse {
 	ok?: boolean;
@@ -450,6 +457,10 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 	}, [activeStaffUser?.id, staffAuthed, clinicAuthed]);
 
 	const applyRemoteClinicLogout = useCallback(() => {
+		const prevOrgId =
+			useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId ??
+			parseCachedStaffUser(getCachedActiveStaffUser())?.organizationId ??
+			null;
 		setApiCacheScope(null);
 		clearApiCache();
 		void clearClinicalTemplatesCache();
@@ -463,7 +474,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		if (typeof window !== "undefined") {
 			window.dispatchEvent(new Event("dente:auth-updated"));
 		}
-		navigateClinicHash("#/auth/login");
+		redirectToAuthLogin(prevOrgId);
 	}, []);
 
 	const applyRemoteStaffLock = useCallback(() => {
@@ -582,7 +593,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		if (typeof window !== "undefined") {
 			window.dispatchEvent(new Event("dente:auth-updated"));
 		}
-		navigateClinicHash("#/auth/login");
+		redirectToAuthLogin(organizationId);
 	}, [activeStaffUser?.id, activeStaffUser?.organizationId]);
 
 	const handleFullStaffLock = useCallback(() => {

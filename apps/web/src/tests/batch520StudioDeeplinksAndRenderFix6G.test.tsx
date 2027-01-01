@@ -322,9 +322,10 @@ describe("Batch520: studio deeplinks, QueryCache render safety, and navigator.vi
 				preserveLocationStudio: true,
 			});
 			assert.equal(useModalOrchestratorStore.getState().active, null);
+			// Audit48-05 / B573: amountRub is a studio transient param and must be cleared on close.
 			assert.equal(
 				globalThis.window.location.hash,
-				`#finance?patientId=${PATIENT_ID}&amountRub=12500`,
+				`#finance?patientId=${PATIENT_ID}`,
 			);
 
 			// Stale org-a in localStorage vs org-b dashboard on boot must close studio & rewrite URL

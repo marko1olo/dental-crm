@@ -43,6 +43,7 @@ export interface ClinicHashRouteTargetObject {
 	readonly subTab?: string | undefined;
 	readonly patientId?: string | undefined;
 	readonly visitId?: string | undefined;
+	readonly appointmentId?: string | undefined;
 	readonly date?: string | undefined;
 	readonly tab?: string | undefined;
 	readonly mode?: string | undefined;
@@ -87,7 +88,14 @@ interface BusSubscription {
 	readonly listenPopstate: boolean;
 }
 
-const PRESERVED_CROSS_VIEW_PARAMS = ["patientId", "visitId", "date", "mode", "demo"] as const;
+const PRESERVED_CROSS_VIEW_PARAMS = [
+	"patientId",
+	"visitId",
+	"appointmentId",
+	"date",
+	"mode",
+	"demo",
+] as const;
 
 const subscribers = new Set<BusSubscription>();
 let boundWindow: Window | null = null;
@@ -264,19 +272,34 @@ export function buildAppViewHashUrl(
 	}
 
 	const trimmedSubTab = target.subTab?.trim();
-	const useSettingsPathSegment = target.view === "settings" && Boolean(trimmedSubTab);
+	const normalizedMarketingSubTab =
+		target.view === "marketing" && trimmedSubTab
+			? trimmedSubTab === "marketing_view"
+				? ""
+				: trimmedSubTab.replace(/^marketing:/, "").trim()
+			: "";
+	const effectiveSubTab =
+		target.view === "marketing"
+			? normalizedMarketingSubTab && normalizedMarketingSubTab !== "marketing_view"
+				? normalizedMarketingSubTab
+				: undefined
+			: trimmedSubTab || undefined;
+	const useSettingsPathSegment = target.view === "settings" && Boolean(effectiveSubTab);
 	const hashBase = useSettingsPathSegment
-		? `#settings/${encodeURIComponent(trimmedSubTab ?? "")}`
+		? `#settings/${encodeURIComponent(effectiveSubTab ?? "")}`
 		: `#${target.view}`;
 
-	if (!useSettingsPathSegment && trimmedSubTab) {
-		params.set("subTab", trimmedSubTab);
+	if (!useSettingsPathSegment && effectiveSubTab) {
+		params.set("subTab", effectiveSubTab);
 	}
 	if (target.patientId?.trim()) {
 		params.set("patientId", target.patientId.trim());
 	}
 	if (target.visitId?.trim()) {
 		params.set("visitId", target.visitId.trim());
+	}
+	if (target.appointmentId?.trim()) {
+		params.set("appointmentId", target.appointmentId.trim());
 	}
 	if (target.date?.trim()) {
 		params.set("date", target.date.trim());

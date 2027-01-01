@@ -14,6 +14,7 @@
  */
 
 import type { PrimaryWorkspaceView, WorkspaceOverlayStudio } from "@dental/shared";
+import { navigateClinicHash } from "../../router/hashRouteBus";
 import { buildClinicHashUrl } from "../../router/routeResolver";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 import { logger } from "../../utils/logger";
@@ -208,7 +209,7 @@ export function resolveDeepLinkNavigationTarget(
 
 function navigateToDeepLinkTarget(target: ResolvedDeepLinkTarget): void {
 	if (typeof window === "undefined" || !window.location) return;
-	window.location.hash = target.hashUrl;
+	navigateClinicHash(target.hashUrl);
 	useModalOrchestratorStore.getState().syncFromLocation();
 }
 

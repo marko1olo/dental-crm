@@ -11,7 +11,7 @@
  */
 
 import type { ClinicLocaleCode } from "@dental/shared";
-import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	getLocalizedAppointmentMessageCopy,
@@ -494,7 +494,7 @@ export function buildTelegramUrl(target: string, text: string): string {
  */
 export function checkQuietHoursPolicy(
 	date: Date = new Date(),
-	timezone = "Europe/Moscow",
+	timezone: string = DEFAULT_CLINIC_TIMEZONE,
 ): {
 	isQuietHours: boolean;
 	currentHour: number;

@@ -1,6 +1,7 @@
 import React from "react";
 import { Clock, CheckCircle2, Armchair, Users } from "lucide-react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { EmptyStateIllustration } from "../../ui/emptyStates/EmptyStateIllustrations";
 import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
@@ -31,7 +32,7 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
   patientLookupMap,
   staffLookupMap,
   toDateTimeLocalValue,
-  timezone = "Europe/Moscow",
+  timezone = DEFAULT_CLINIC_TIMEZONE,
   appointmentLabels,
   onSelectAppointment,
 }) => {

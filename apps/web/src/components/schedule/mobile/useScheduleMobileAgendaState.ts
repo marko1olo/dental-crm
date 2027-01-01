@@ -23,7 +23,7 @@ export function useScheduleMobileAgendaState(props: ScheduleMobileAgendaViewProp
     selectedChairId = null,
     selectedDoctorId = null,
     toDateTimeLocalValue,
-    timezone = "Europe/Moscow",
+    timezone = DEFAULT_CLINIC_TIMEZONE,
   } = props;
 
   const [selectedMobileAppt, setSelectedMobileAppt] = useState<Appointment | null>(null);

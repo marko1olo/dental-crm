@@ -18,6 +18,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { disableDemoShowcaseMode } from "../../utils/demoModeModules/predicates";
 import { showToast } from "../GlobalToast";
 import { defaultClinicI18nStore, useTranslation, type ShellTranslateFn } from "../../i18n";
+import { clearInviteTokenFromSession, persistInviteTokenInSession } from "./AuthHub";
 import type { StaffUser } from "./staffPinPad/staffPinPadTypes";
 
 const PIN_PATTERN = /^\d{4,12}$/;
@@ -139,6 +140,9 @@ export function useAcceptInvite({
 			try {
 				const result = await inspectInviteApi(token, signal);
 				if (signal?.aborted) return;
+				if (result.status !== "valid") {
+					clearInviteTokenFromSession();
+				}
 				setPreview(result);
 			} catch (err: unknown) {
 				if (
@@ -167,9 +171,23 @@ export function useAcceptInvite({
 
 	useEffect(() => {
 		if (typeof window !== "undefined" && window.location.hash.includes("token=")) {
-			window.history.replaceState(null, "", "/");
+			// Persist token in sessionStorage BEFORE stripping ?token= from the address bar (F5-safe, cleared on success/cancel/404/409/410).
+			if (token.trim()) {
+				persistInviteTokenInSession(token);
+			}
+			// Preserve #/auth/accept-invite route while stripping the secret token from the address bar so F5 stays on accept-invite (not #shift).
+			const strippedHash =
+				window.location.hash.startsWith("#/auth/accept-invite") ||
+				window.location.hash.startsWith("#auth/accept-invite")
+					? "#/auth/accept-invite"
+					: "";
+			window.history.replaceState(
+				null,
+				"",
+				`${window.location.pathname}${window.location.search}${strippedHash}`,
+			);
 		}
-	}, []);
+	}, [token]);
 
 	useEffect(() => {
 		if (initialPreview) return;
@@ -227,6 +245,7 @@ export function useAcceptInvite({
 				});
 			}
 			showToast(t("auth.inviteToastActivated"), "success");
+			clearInviteTokenFromSession();
 			onSuccess({ organizationId: data.user.organizationId }, data.user);
 		} catch (err: unknown) {
 			clientLogger.warn("[AcceptInvite] Failed to accept invite", err);
@@ -238,6 +257,7 @@ export function useAcceptInvite({
 			);
 
 			if (status === 410) {
+				clearInviteTokenFromSession();
 				setPreview((prev) => ({
 					status: rawMessage?.toLowerCase().includes("отозв") ? "revoked" : "expired",
 					clinicName: prev?.clinicName ?? null,
@@ -248,7 +268,20 @@ export function useAcceptInvite({
 				}));
 				return;
 			}
+			if (status === 404) {
+				clearInviteTokenFromSession();
+				setPreview((prev) => ({
+					status: "not_found",
+					clinicName: prev?.clinicName ?? null,
+					role: prev?.role ?? null,
+					email: prev?.email ?? null,
+					expiresAt: prev?.expiresAt ?? null,
+					message: cleanMessage,
+				}));
+				return;
+			}
 			if (status === 409 && rawMessage?.toLowerCase().includes("уже использовано")) {
+				clearInviteTokenFromSession();
 				setPreview((prev) => ({
 					status: "accepted",
 					clinicName: prev?.clinicName ?? null,

@@ -108,6 +108,12 @@ function extractTokenAndParams(rawSearch: string, rawHash: string): {
 			params.set("subTab", subFromPathLower);
 		}
 	}
+	if (!params.has("appointmentId")) {
+		const legacyAppointmentId = params.get("appointment_id")?.trim();
+		if (legacyAppointmentId) {
+			params.set("appointmentId", legacyAppointmentId);
+		}
+	}
 
 	return { token, params, hashRaw: cleanedHash.toLowerCase() };
 }
@@ -315,6 +321,36 @@ function resolvePrimaryViewFromToken(
 									: subTab ?? "clinic",
 				entityId,
 			};
+		case "auth": {
+			const cleanAuthSubTab = subTab?.trim().toLowerCase();
+			if (cleanAuthSubTab === "accept-invite" || cleanAuthSubTab === "reset-password") {
+				return { view: "shift", subTab: cleanAuthSubTab, entityId };
+			}
+			const safeReturnHash = sanitizeLocalReturnHash(
+				getOptionalParam(params, "returnTo", "return_to"),
+			);
+			if (safeReturnHash) {
+				const retExtracted = extractTokenAndParams("", safeReturnHash);
+				if (retExtracted.token && retExtracted.token !== "auth") {
+					const retStudio = resolveStudioOverlay(retExtracted.token, retExtracted.params);
+					const retExplicitBase = getOptionalParam(retExtracted.params, "view");
+					const retPrimary = retExplicitBase
+						? resolvePrimaryViewFromToken(retExplicitBase.toLowerCase(), retExtracted.params)
+						: resolvePrimaryViewFromToken(retExtracted.token, retExtracted.params);
+					if (retPrimary || retStudio) {
+						return {
+							view: retPrimary?.view ?? retStudio?.preferredView ?? "shift",
+							subTab: retPrimary?.subTab ?? getOptionalParam(retExtracted.params, "subTab") ?? subTab ?? "login",
+							entityId:
+								retPrimary?.entityId ??
+								getOptionalParam(retExtracted.params, "patientId", "patient_id", "id") ??
+								entityId,
+						};
+					}
+				}
+			}
+			return { view: "shift", subTab: cleanAuthSubTab ?? "login", entityId };
+		}
 		default:
 			return null;
 	}
@@ -894,6 +930,30 @@ export function resolvedClinicRouteToAppView(resolved: ResolvedClinicRoute): App
 
 const ROUTE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NIL_ROUTE_UUID = "00000000-0000-0000-0000-000000000000";
+const SAFE_ROUTE_ENTITY_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const UNSAFE_CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+const UNSAFE_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+const SENSITIVE_RETURN_QUERY_PARAMS = [
+	"pair",
+	"pair_pin",
+	"pin",
+	"token",
+	"clinic_server",
+	"returnTo",
+	"return_to",
+] as const;
+
+const NON_RETURNABLE_AUTH_SUBROUTES = new Set([
+	"login",
+	"logout",
+	"register",
+	"demo",
+	"topology",
+	"accept-invite",
+	"reset-password",
+]);
+
+export const AUTH_RETURN_TO_STORAGE_KEY = "dente_auth_return_to";
 
 /**
  * Разбирает объединённые query-параметры из location.search и hash-query (hash имеет приоритет).
@@ -912,6 +972,174 @@ export function extractPatientIdFromLocation(rawSearch = "", rawHash = ""): stri
 		return null;
 	}
 	return raw;
+}
+
+/**
+ * Извлекает валидный идентификатор записи на приём из search/hash (hash имеет приоритет).
+ */
+export function extractAppointmentIdFromLocation(rawSearch = "", rawHash = ""): string | null {
+	const params = extractClinicRouteQueryParams(rawSearch, rawHash);
+	const raw = getOptionalParam(params, "appointmentId", "appointment_id") ?? "";
+	if (!raw || raw.toLowerCase() === NIL_ROUTE_UUID || !SAFE_ROUTE_ENTITY_ID_RE.test(raw)) {
+		return null;
+	}
+	return raw;
+}
+
+function isUnsafeReturnCandidate(candidate: string): boolean {
+	return (
+		UNSAFE_CONTROL_CHAR_RE.test(candidate) ||
+		candidate.includes("\\") ||
+		candidate.startsWith("//") ||
+		candidate.startsWith("/\\") ||
+		UNSAFE_SCHEME_RE.test(candidate)
+	);
+}
+
+/**
+ * Строго валидирует `returnTo` как безопасный локальный hash-маршрут DENTE CRM (0 open-redirect).
+ * Проверяет итеративное декодирование (против двойного URL-кодирования `%252F%252F`, `/%5cevil.com`, `javascript%3A...`).
+ */
+export function sanitizeLocalReturnHash(raw: string | null | undefined): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed.length > 1024) return null;
+	if (UNSAFE_CONTROL_CHAR_RE.test(trimmed) || trimmed.includes("\\")) return null;
+
+	let withoutHash = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
+	// If raw itself started with URL-encoded hash prefix (%23...), reject unnormalized double-encoded form unless safely decoded once.
+	if (!withoutHash) return null;
+	if (isUnsafeReturnCandidate(withoutHash)) return null;
+
+	let decodedCheck = withoutHash;
+	for (let depth = 0; depth < 3; depth += 1) {
+		const nextDecoded = safeDecodeSegment(decodedCheck);
+		if (nextDecoded === decodedCheck) break;
+		decodedCheck = nextDecoded;
+		const stripped = decodedCheck.startsWith("#") ? decodedCheck.slice(1) : decodedCheck;
+		if (isUnsafeReturnCandidate(stripped) || stripped.includes("://")) {
+			return null;
+		}
+	}
+	const qIndex = withoutHash.indexOf("?");
+	const pathPart = qIndex >= 0 ? withoutHash.slice(0, qIndex) : withoutHash;
+	if (pathPart.includes("://") || pathPart.toLowerCase().includes("%5c")) return null;
+	const decodedPath = safeDecodeSegment(pathPart);
+	if (decodedPath.startsWith("//") || decodedPath.includes("\\") || decodedPath.includes("://")) {
+		return null;
+	}
+
+	const normalizedHash = `#${withoutHash}`;
+	const topLevel = parseTopLevelSurface({ pathname: "/", search: "", hash: normalizedHash });
+	if (topLevel.surface !== "clinic_workspace") {
+		return null;
+	}
+	const { token, params } = extractTokenAndParams("", normalizedHash);
+	const firstSub = getOptionalParam(params, "subTab")?.toLowerCase() ?? "";
+	if (
+		!token ||
+		token === "auth" ||
+		NON_RETURNABLE_AUTH_SUBROUTES.has(token) ||
+		(token === "auth" && NON_RETURNABLE_AUTH_SUBROUTES.has(firstSub))
+	) {
+		return null;
+	}
+	const hasValidPrimary = resolvePrimaryViewFromToken(token, params) !== null;
+	const hasValidStudio = resolveStudioOverlay(token, params) !== null;
+	if (!hasValidPrimary && !hasValidStudio) {
+		return null;
+	}
+
+	if (qIndex < 0) {
+		return normalizedHash;
+	}
+	const cleanParams = new URLSearchParams(withoutHash.slice(qIndex + 1));
+	for (const key of SENSITIVE_RETURN_QUERY_PARAMS) {
+		cleanParams.delete(key);
+	}
+	const cleanQuery = cleanParams.toString();
+	return cleanQuery ? `#${pathPart}?${cleanQuery}` : `#${pathPart}`;
+}
+
+export function resolveAuthReturnToHash(rawSearch = "", rawHash = ""): string | null {
+	const params = extractClinicRouteQueryParams(rawSearch, rawHash);
+	return sanitizeLocalReturnHash(getOptionalParam(params, "returnTo", "return_to"));
+}
+
+/**
+ * Сохраняет безопасный локальный deep-link перед редиректом на `#/auth/login`.
+ * Привязывает запись к organizationId для защиты от кросс-тенантной утечки при смене клиники.
+ */
+export function saveAuthReturnTo(
+	rawHash: string | null | undefined,
+	organizationId?: string | null,
+): string | null {
+	const safeHash = sanitizeLocalReturnHash(rawHash);
+	if (!safeHash) return null;
+	if (typeof window === "undefined" || !window.sessionStorage) return safeHash;
+	const cleanOrgId = typeof organizationId === "string" && organizationId.trim() ? organizationId.trim() : null;
+	try {
+		const payload = JSON.stringify({
+			hash: safeHash,
+			...(cleanOrgId ? { organizationId: cleanOrgId } : {}),
+		});
+		window.sessionStorage.setItem(AUTH_RETURN_TO_STORAGE_KEY, payload);
+	} catch (err: unknown) {
+		clientLogger.warn("[routeResolver] Failed to persist auth returnTo in sessionStorage", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	return safeHash;
+}
+
+/**
+ * Однократно считывает и удаляет сохранённый deep-link после входа.
+ * Fail-closed при несовпадении организации (защита от утечки patientId между клиниками).
+ */
+export function consumeAuthReturnTo(currentOrganizationId?: string | null): string | null {
+	if (typeof window === "undefined" || !window.sessionStorage) return null;
+	let raw: string | null = null;
+	try {
+		raw = window.sessionStorage.getItem(AUTH_RETURN_TO_STORAGE_KEY);
+		if (raw !== null) {
+			window.sessionStorage.removeItem(AUTH_RETURN_TO_STORAGE_KEY);
+		}
+	} catch (err: unknown) {
+		clientLogger.warn("[routeResolver] Failed to read auth returnTo from sessionStorage", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+	if (!raw) return null;
+
+	const cleanCurrentOrgId =
+		typeof currentOrganizationId === "string" && currentOrganizationId.trim()
+			? currentOrganizationId.trim()
+			: null;
+
+	if (raw.trim().startsWith("{")) {
+		try {
+			const parsed: unknown = JSON.parse(raw);
+			if (typeof parsed !== "object" || parsed === null) return null;
+			const savedHash = Reflect.get(parsed, "hash");
+			const savedOrgId = Reflect.get(parsed, "organizationId");
+			if (
+				typeof savedOrgId === "string" &&
+				savedOrgId.trim() &&
+				savedOrgId.trim() !== cleanCurrentOrgId
+			) {
+				return null;
+			}
+			return typeof savedHash === "string" ? sanitizeLocalReturnHash(savedHash) : null;
+		} catch (err: unknown) {
+			clientLogger.warn("[routeResolver] Malformed auth returnTo payload discarded", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+			return null;
+		}
+	}
+
+	return sanitizeLocalReturnHash(raw);
 }
 
 export function appViewToPrimaryView(view: AppView): PrimaryWorkspaceView {
@@ -933,9 +1161,11 @@ export function buildClinicHashUrl(route: {
 	readonly view: PrimaryWorkspaceView;
 	readonly subTab?: string | undefined;
 	readonly entityId?: string | undefined;
+	readonly appointmentId?: string | undefined;
 	readonly toothFdi?: number | undefined;
 	readonly dentitionMode?: "adult" | "pediatric" | "mixed" | undefined;
 	readonly studio?: WorkspaceOverlayStudio["kind"] | null | undefined;
+	readonly returnView?: PrimaryWorkspaceView | AppView | undefined;
 	readonly invoiceId?: string | undefined;
 	readonly visitId?: string | undefined;
 	readonly docId?: string | undefined;
@@ -944,11 +1174,42 @@ export function buildClinicHashUrl(route: {
 	readonly amountRub?: number | undefined;
 	readonly studioParams?: Readonly<Record<string, string | number | boolean | undefined>> | undefined;
 }): string {
-	const hashBase = route.studio ? `#${route.studio.replace(/_/g, "-")}` : `#${route.view.replace(/_/g, "-")}`;
+	const trimmedSubTab = route.subTab?.trim();
+	const isMarketingRoute =
+		!route.studio &&
+		route.view === "analytics" &&
+		(trimmedSubTab === "marketing_view" ||
+			(typeof trimmedSubTab === "string" && trimmedSubTab.startsWith("marketing:")));
+	const useSettingsPathSegment =
+		!route.studio && route.view === "settings" && Boolean(trimmedSubTab);
+
+	const hashBase = route.studio
+		? `#${route.studio.replace(/_/g, "-")}`
+		: isMarketingRoute
+			? "#marketing"
+			: useSettingsPathSegment
+				? `#settings/${encodeURIComponent(trimmedSubTab ?? "")}`
+				: `#${route.view.replace(/_/g, "-")}`;
 	const params = new URLSearchParams();
-	if (route.studio) params.set("view", route.view);
-	if (route.subTab) params.set("subTab", route.subTab);
+	if (route.studio) {
+		params.set("view", route.view);
+		if (route.returnView) {
+			params.set("returnView", route.returnView);
+		}
+	}
+	if (isMarketingRoute && trimmedSubTab) {
+		const normalizedMarketingSubTab =
+			trimmedSubTab === "marketing_view"
+				? ""
+				: trimmedSubTab.replace(/^marketing:/, "").trim();
+		if (normalizedMarketingSubTab && normalizedMarketingSubTab !== "marketing_view") {
+			params.set("subTab", normalizedMarketingSubTab);
+		}
+	} else if (!useSettingsPathSegment && trimmedSubTab) {
+		params.set("subTab", trimmedSubTab);
+	}
 	if (route.entityId) params.set("patientId", route.entityId);
+	if (route.appointmentId?.trim()) params.set("appointmentId", route.appointmentId.trim());
 	if (typeof route.toothFdi === "number" && Number.isFinite(route.toothFdi)) {
 		params.set("tooth", String(route.toothFdi));
 	}
@@ -1102,11 +1363,61 @@ export const STUDIO_QUERY_FLAGS = [
 ] as const;
 
 /**
+ * Транзитные параметры студий/оверлеев, очищаемые при закрытии модалки,
+ * чтобы `invoiceId`, `amountRub`, `initialTab` и т.п. не протекали в следующую студию.
+ * `visitId` сохраняется на базовом экране `#visit`, `chairId` — на `#schedule?freeSlots=1`.
+ */
+export const STUDIO_TRANSIENT_PARAMS = [
+	"initialTab",
+	"patientTab",
+	"emrTab",
+	"copilotTab",
+	"invoiceId",
+	"invoice_id",
+	"visitId",
+	"visit_id",
+	"docId",
+	"shiftId",
+	"tooth",
+	"toothFdi",
+	"toothNumber",
+	"dentition",
+	"amountRub",
+	"amount_rub",
+	"doctorFullName",
+	"doctorName",
+	"doctor",
+	"serviceTitle",
+	"service",
+	"startsAt",
+	"chairId",
+	"doctorId",
+	"doctorUserId",
+	"patientName",
+	"patient_name",
+	"returnView",
+] as const;
+
+/**
  * E3a (S2-1): параметры, удаляемые из URL при закрытии оркестрированной студии.
  * Алиас SSOT-таблицы `STUDIO_QUERY_FLAGS`.
- * Все прочие query- и hash-query-параметры (subTab, patientId, кастомные) сохраняются.
+ * Все прочие query- и hash-query-параметры (subTab, patientId, appointmentId, кастомные) сохраняются.
  */
 export const EXTRA_URL_PARAMS_TO_CLEAR = STUDIO_QUERY_FLAGS;
+
+function deleteTransientStudioParams(
+	params: URLSearchParams,
+	options: {
+		readonly preserveVisitId: boolean;
+		readonly preserveChairId: boolean;
+	},
+): void {
+	for (const key of STUDIO_TRANSIENT_PARAMS) {
+		if (options.preserveVisitId && (key === "visitId" || key === "visit_id")) continue;
+		if (options.preserveChairId && key === "chairId") continue;
+		params.delete(key);
+	}
+}
 
 export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "shift"): void {
 	if (typeof window === "undefined" || !window.location || !window.history?.replaceState) return;
@@ -1114,27 +1425,62 @@ export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "
 	const rawSearch = window.location.search ?? "";
 	const rawHash = window.location.hash ?? "";
 	const current = resolveClinicRoute(rawSearch, rawHash);
-	const resolvedAppView = resolvedClinicRouteToAppView(current);
+	const combinedParams = extractTokenAndParams(rawSearch, rawHash).params;
+	const explicitViewParam = getOptionalParam(combinedParams, "view");
+	const returnViewParam = getOptionalParam(combinedParams, "returnView");
+	const returnViewToken = returnViewParam?.toLowerCase();
+	const returnViewResolved =
+		!explicitViewParam &&
+		current.studio &&
+		returnViewToken &&
+		returnViewToken !== "auth" &&
+		returnViewToken !== "reset-password"
+			? resolvePrimaryViewFromToken(returnViewToken, new URLSearchParams())
+			: null;
+	const effectiveRoute: ResolvedClinicRoute = returnViewResolved
+		? {
+				view: returnViewResolved.view,
+				subTab: returnViewResolved.subTab,
+				entityId: current.entityId,
+				studio: null,
+			}
+		: current;
+	const resolvedAppView = resolvedClinicRouteToAppView(effectiveRoute);
 	const nextViewToken =
-		resolvedAppView === "marketing" && !current.studio
+		resolvedAppView === "marketing"
 			? "marketing"
-			: (current.view || fallbackView).replace(/_/g, "-");
+			: (effectiveRoute.view || fallbackView).replace(/_/g, "-");
 
-	// Точечная чистка search: удаляются только целевые параметры, остальной query сохраняется.
+	// Точечная чистка search: удаляются флаги открытия и транзитные параметры студии.
 	const searchParams = new URLSearchParams(rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch);
-	for (const key of STUDIO_QUERY_FLAGS) searchParams.delete(key);
-	const searchQs = searchParams.toString();
+	let hadStudioFlag = false;
+	for (const key of STUDIO_QUERY_FLAGS) {
+		if (searchParams.has(key)) hadStudioFlag = true;
+		searchParams.delete(key);
+	}
 
-	// Hash-роутинг: "#<token>?<query>" — токен студии заменяется базовым view,
-	// query внутри hash парсится отдельно: целевые параметры и маркер студии `view`
-	// (ставится buildClinicHashUrl только при активной студии) удаляются, остальное сохраняется.
+	// Hash-роутинг: "#<token>?<query>" — токен студии заменяется базовым/возвратным view,
+	// query внутри hash парсится отдельно: целевые флаги, транзитные параметры и маркер `view` удаляются.
 	const cleanedHash = rawHash.startsWith("#") ? rawHash.slice(1) : rawHash;
 	const qIndex = cleanedHash.indexOf("?");
 	const hashParams = new URLSearchParams(qIndex >= 0 ? cleanedHash.slice(qIndex + 1) : "");
-	for (const key of STUDIO_QUERY_FLAGS) hashParams.delete(key);
+	for (const key of STUDIO_QUERY_FLAGS) {
+		if (hashParams.has(key)) hadStudioFlag = true;
+		hashParams.delete(key);
+	}
 	hashParams.delete("view");
+
+	const closingStudio = current.studio !== null || hadStudioFlag;
+	const preserveVisitId = nextViewToken === "visit" || !closingStudio;
+	const preserveChairId =
+		nextViewToken === "schedule" &&
+		(isTruthyParam(hashParams, "freeSlots", "free_slots") ||
+			isTruthyParam(searchParams, "freeSlots", "free_slots"));
+	deleteTransientStudioParams(searchParams, { preserveVisitId, preserveChairId });
+	deleteTransientStudioParams(hashParams, { preserveVisitId, preserveChairId });
+
 	if (
-		current.entityId &&
+		effectiveRoute.entityId &&
 		!hashParams.has("patientId") &&
 		!hashParams.has("patient_id") &&
 		!hashParams.has("id") &&
@@ -1142,21 +1488,38 @@ export function clearStudioFromBrowserUrl(fallbackView: PrimaryWorkspaceView = "
 		!searchParams.has("patient_id") &&
 		!searchParams.has("id")
 	) {
-		hashParams.set("patientId", current.entityId);
+		hashParams.set("patientId", effectiveRoute.entityId);
+	}
+	const appointmentIdFromUrl = getOptionalParam(combinedParams, "appointmentId", "appointment_id");
+	if (
+		appointmentIdFromUrl &&
+		!hashParams.has("appointmentId") &&
+		!hashParams.has("appointment_id") &&
+		!searchParams.has("appointmentId") &&
+		!searchParams.has("appointment_id")
+	) {
+		hashParams.set("appointmentId", appointmentIdFromUrl);
 	}
 	const normalizedSubTabForUrl =
-		nextViewToken === "marketing" && current.subTab
-			? current.subTab === "marketing_view"
+		nextViewToken === "marketing" && effectiveRoute.subTab
+			? effectiveRoute.subTab === "marketing_view"
 				? undefined
-				: current.subTab.replace(/^marketing:/, "")
-			: current.subTab;
-	if (
+				: effectiveRoute.subTab.replace(/^marketing:/, "")
+			: effectiveRoute.subTab;
+	if (nextViewToken === "marketing") {
+		if (normalizedSubTabForUrl) {
+			hashParams.set("subTab", normalizedSubTabForUrl);
+		} else {
+			hashParams.delete("subTab");
+		}
+	} else if (
 		normalizedSubTabForUrl &&
 		!hashParams.has("subTab") &&
 		!searchParams.has("subTab")
 	) {
 		hashParams.set("subTab", normalizedSubTabForUrl);
 	}
+	const searchQs = searchParams.toString();
 	const hashQs = hashParams.toString();
 
 	const nextHash = `#${nextViewToken}${hashQs ? `?${hashQs}` : ""}`;

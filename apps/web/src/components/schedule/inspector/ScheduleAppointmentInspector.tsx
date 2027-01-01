@@ -1,5 +1,6 @@
 import React from "react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { ScheduleMiniMonthCalendar } from "./ScheduleMiniMonthCalendar";
 import { ScheduleInspectorAppointmentDetails } from "./ScheduleInspectorAppointmentDetails";
 import { ScheduleInspectorEmptyState } from "./ScheduleInspectorEmptyState";
@@ -43,7 +44,7 @@ export const ScheduleAppointmentInspector: React.FC<ScheduleAppointmentInspector
   patientLookupMap,
   staffLookupMap,
   toDateTimeLocalValue,
-  timezone = "Europe/Moscow",
+  timezone = DEFAULT_CLINIC_TIMEZONE,
   appointmentLabels,
   onQuickStatusChange,
   onOpenVisit,

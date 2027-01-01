@@ -15,6 +15,8 @@ import { useClinicShellStore } from "../store/useClinicShellStore";
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { AdminSecretUnlockDomain } from "../helpers/types";
+import { navigateClinicHash } from "../router/hashRouteBus";
+import { consumeAuthReturnTo, resolveAuthReturnToHash } from "../router/routeResolver";
 import { useTranslation } from "../i18n";
 
 export function syncWorkspaceRoleFromStaff(user: { role?: unknown } | null | undefined): boolean {
@@ -79,6 +81,18 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 			<Suspense fallback={<AppLoadingState message={t("nav.loadingAuth")} />}>
 				<AuthHub
 					onSuccess={(_cp, up) => {
+						const loggedInOrgId =
+							(up && typeof up === "object" && "organizationId" in up && typeof up.organizationId === "string"
+								? up.organizationId
+								: null) ??
+							(_cp && typeof _cp === "object" && "organizationId" in _cp && typeof _cp.organizationId === "string"
+								? _cp.organizationId
+								: null);
+						const returnHash =
+							consumeAuthReturnTo(loggedInOrgId) ??
+							(typeof window !== "undefined"
+								? resolveAuthReturnToHash(window.location.search ?? "", window.location.hash ?? "")
+								: null);
 						sessionAuth.setClinicAuthed(true);
 						if (up && typeof up === "object" && "id" in up && typeof up.id === "string") {
 							const staffUser: StaffUser = {
@@ -94,6 +108,9 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 							sessionAuth.setActiveStaffUser(staffUser);
 							syncWorkspaceRoleFromStaff(staffUser);
 							cacheActiveStaffUser(staffUser);
+						}
+						if (returnHash) {
+							navigateClinicHash(returnHash, { replace: true });
 						}
 						void triggerInitialBootstrap();
 					}}

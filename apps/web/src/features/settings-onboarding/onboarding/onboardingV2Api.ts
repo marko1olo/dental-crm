@@ -14,6 +14,7 @@ import {
 	type OnboardingV2MyProgressPatch,
 	type OnboardingV2TrainingSandboxResponse,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 import { settingsGetJson, settingsMutateJson } from "../../../services/settingsApi";
 import {
@@ -79,7 +80,7 @@ const ADDRESS_TIMEZONE_HINTS: ReadonlyArray<readonly [RegExp, string]> = [
 export function inferRussianTimezoneFromClinicRequisites(
 	inn?: string | null,
 	address?: string | null,
-	fallback = "Europe/Moscow",
+	fallback: string = DEFAULT_CLINIC_TIMEZONE,
 ): string {
 	const normalizedAddress = typeof address === "string" ? address.trim() : "";
 	for (const [pattern, tz] of ADDRESS_TIMEZONE_HINTS) {

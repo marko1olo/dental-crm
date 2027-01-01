@@ -1,4 +1,5 @@
 import React from "react";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { ScheduleMobileBottomSheet } from "../grid/ScheduleMobileBottomSheet";
 import type { ScheduleMobileAgendaViewProps } from "./scheduleMobileAgendaTypes";
 import type { useScheduleMobileAgendaState } from "./useScheduleMobileAgendaState";
@@ -15,7 +16,7 @@ export const ScheduleMobileDrawerContainer: React.FC<ScheduleMobileDrawerContain
   const {
     dashboard,
     patientName,
-    timezone = "Europe/Moscow",
+    timezone = DEFAULT_CLINIC_TIMEZONE,
     toDateTimeLocalValue,
     appointmentLabels,
     onAppointmentClick,

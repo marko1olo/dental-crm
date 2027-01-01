@@ -4,13 +4,13 @@ import {
 	shiftCalendarDay,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
-import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone.js";
 import { useAppStore } from "../../store/appStore.js";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { DEFAULT_CLINIC_LEGAL_INFO, type ClinicLegalInfo } from "./writeoff/presets/clinicLegalInfo.js";
 
-export const DEFAULT_INVENTORY_CLINIC_TIMEZONE = "Europe/Moscow";
+export const DEFAULT_INVENTORY_CLINIC_TIMEZONE = DEFAULT_CLINIC_TIMEZONE;
 
 export interface InventoryClinicPrintInfo {
 	readonly nameRu?: string | undefined;

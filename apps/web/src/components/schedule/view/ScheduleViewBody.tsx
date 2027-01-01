@@ -1,4 +1,5 @@
 import React, { useRef, useCallback } from "react";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type {
   Appointment,
   AppointmentReadiness,
@@ -330,7 +331,7 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
           });
           setQuickBookingOpen(true);
         }}
-        timezone={dashboard.clinicSettings?.profile?.timezone ?? "Europe/Moscow"}
+        timezone={dashboard.clinicSettings?.profile?.timezone ?? DEFAULT_CLINIC_TIMEZONE}
       />
     );
   }
