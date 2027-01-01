@@ -14,7 +14,7 @@ export const PACKAGE_GIFT_KAPA_PRESETS: readonly ServicePricelistItem[] = [
 		code804n: "CLINIC.GIFT.010",
 		statutoryTitle804n:
 			"Депозитный авансовый платеж / сертификат на медицинские услуги",
-		commercialTitle: "Подарочный сертификат клиники (депозит 10 000 ₽)",
+		commercialTitle: "Подарочный сертификат клиники (депозит)",
 		category: "package",
 		specialty: "general",
 		basePriceRub: 10000,

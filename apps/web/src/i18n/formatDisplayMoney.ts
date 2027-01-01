@@ -81,6 +81,20 @@ export function formatMinorDisplayMoney(
 }
 
 /**
+ * Formats integer/bigint minor units cleanly, trimming trailing whole-unit zeros (.00 / .000).
+ * Canonical SSOT compact wrapper for multi-currency facades (avoids duplicate formatKopecks* clones).
+ */
+export function formatCompactMinorDisplayMoney(
+	minorUnits: number | bigint | null | undefined,
+	options?: FormatDisplayMoneyOptions,
+): string {
+	return formatMinorDisplayMoney(minorUnits, {
+		...options,
+		trimWholeFraction: options?.trimWholeFraction ?? true,
+	});
+}
+
+/**
  * Formats major currency units (number or bigint) strictly through exact BigInt minor units.
  * Avoids IEEE-754 float drift and never leaks hardcoded ruble symbols on non-RUB currencies.
  */

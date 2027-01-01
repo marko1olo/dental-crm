@@ -1,5 +1,10 @@
 import React, { useState } from "react";
-import { rublesToKopecks, type DmsGuaranteeLetter } from "@dental/shared";
+import type { DmsGuaranteeLetter, WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import {
 	CheckCircle2,
 	FileSearch,
@@ -37,6 +42,8 @@ export interface DmsGuaranteeLetterLifecycleToolsProps {
 	readonly selectedInsurerTitle: string;
 	readonly selectedLetter?: DmsGuaranteeLetter | undefined;
 	readonly onLetterMutated?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DmsGuaranteeLetterLifecycleTools: React.FC<
@@ -49,7 +56,11 @@ export const DmsGuaranteeLetterLifecycleTools: React.FC<
 	selectedInsurerTitle,
 	selectedLetter,
 	onLetterMutated,
+	currencyCode,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [busyAction, setBusyAction] = useState<string | null>(null);
 	const [updatedLimitRub, setUpdatedLimitRub] = useState(
 		selectedLetter ? String(selectedLetter.maxCoverageRub ?? 50000) : "50000",
@@ -111,14 +122,14 @@ export const DmsGuaranteeLetterLifecycleTools: React.FC<
 			showToast("Выберите сохранённое гарантийное письмо для изменения лимита", "warning");
 			return;
 		}
-		const rub = Number(updatedLimitRub.replace(/\s+/g, "").replace(",", "."));
-		if (!Number.isFinite(rub) || rub <= 0) {
+		const parsedLimit = parseNonNegativeMajorDraft(updatedLimitRub, effectiveCurrency);
+		if (parsedLimit.kind !== "valid" || parsedLimit.minorUnits <= 0n) {
 			showToast("Укажите корректный лимит покрытия больше нуля", "warning");
 			return;
 		}
 		void runAction("update", async () => {
 			await updateGuaranteeLetterApi(selectedLetter.id, {
-				maxCoverageKopecks: rublesToKopecks(rub),
+				maxCoverageKopecks: Number(parsedLimit.minorUnits),
 			});
 			showToast("Лимит гарантийного письма обновлён", "success");
 			onLetterMutated?.();
@@ -235,8 +246,12 @@ export const DmsGuaranteeLetterLifecycleTools: React.FC<
 
 					<div className="flex flex-wrap items-end gap-2">
 						<DenteInput
-							label="Новый лимит покрытия, ₽"
+							label={`Новый лимит покрытия, ${inputMeta.symbol}`}
 							type="number"
+							min="0"
+							step={inputMeta.step}
+							inputMode={inputMeta.inputMode}
+							placeholder={inputMeta.placeholder}
 							value={updatedLimitRub}
 							onChange={(e) => setUpdatedLimitRub(e.target.value)}
 							containerClassName="w-44"

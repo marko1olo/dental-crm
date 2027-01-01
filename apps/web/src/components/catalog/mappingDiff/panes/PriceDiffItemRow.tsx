@@ -3,8 +3,14 @@
  * Unified SSOT Presentation Module (Mandates 8b, 8zi, 8e, 8am)
  */
 
+import { RU_MONEY_MINUS, type WorldCurrencyCode } from "@dental/shared";
 import { Check, Link2, Plus, X } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteInput, DenteSelect } from "../../../ui";
 import type {
 	ExistingCatalogReference,
@@ -97,6 +103,8 @@ export const PriceDiffRowPriceCol: React.FC<{
 	readonly onModifyDelta: (deltaRub: number) => void;
 	readonly onSetZeroPrice: () => void;
 	readonly formatPrice: (rub: number) => string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }> = ({
 	item,
 	editingPriceId,
@@ -108,7 +116,30 @@ export const PriceDiffRowPriceCol: React.FC<{
 	onModifyDelta,
 	onSetZeroPrice,
 	formatPrice,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const formatStep = (amount: number): string =>
+		formatMajorDisplayMoney(amount, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			trimWholeFraction: true,
+		});
+	const safeFormatPrice = (amount: number): string =>
+		effectiveCurrency === "RUB" && currencyCode === undefined && locale === undefined
+			? formatPrice(amount)
+			: formatStep(amount);
+	const zeroLabel = formatStep(0);
+	const step100Label = formatStep(100);
+	const step500Label = formatStep(500);
 	const isWarranty = item.priceRub === 0;
 	const isEditingPrice = editingPriceId === item.id;
 
@@ -118,7 +149,7 @@ export const PriceDiffRowPriceCol: React.FC<{
 				<div className="pricelist-diff-inline-input-box">
 					<DenteInput
 						type="text"
-						inputMode="numeric"
+						inputMode={inputMeta.inputMode}
 						containerClassName="min-w-0"
 						className="pricelist-diff-price-input"
 						autoFocus
@@ -130,7 +161,7 @@ export const PriceDiffRowPriceCol: React.FC<{
 						}}
 						onBlur={() => onCommitPrice(editingPriceBuffer)}
 					/>
-					<span style={{ fontSize: "0.6875rem", color: "var(--muted)" }}>₽</span>
+					<span style={{ fontSize: "0.6875rem", color: "var(--muted)" }}>{inputMeta.symbol}</span>
 				</div>
 			) : (
 				<DenteButton
@@ -140,7 +171,7 @@ export const PriceDiffRowPriceCol: React.FC<{
 					onClick={onStartEditPrice}
 					title="Нажмите, чтобы изменить цену вручную"
 				>
-					{isWarranty ? "0 ₽ (Гарантия)" : formatPrice(item.priceRub)}
+					{isWarranty ? `${zeroLabel} (Гарантия)` : safeFormatPrice(item.priceRub)}
 				</DenteButton>
 			)}
 
@@ -149,42 +180,42 @@ export const PriceDiffRowPriceCol: React.FC<{
 					variant="secondary"
 					size="sm"
 					onClick={() => onModifyDelta(-500)}
-					title="Вычесть 500 ₽"
+					title={`Вычесть ${step500Label}`}
 				>
-					-500 ₽
+					{`${RU_MONEY_MINUS}${step500Label}`}
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={() => onModifyDelta(-100)}
-					title="Вычесть 100 ₽"
+					title={`Вычесть ${step100Label}`}
 				>
-					-100 ₽
+					{`${RU_MONEY_MINUS}${step100Label}`}
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={() => onModifyDelta(100)}
-					title="Прибавить 100 ₽"
+					title={`Прибавить ${step100Label}`}
 				>
-					+100 ₽
+					{`+${step100Label}`}
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={() => onModifyDelta(500)}
-					title="Прибавить 500 ₽"
+					title={`Прибавить ${step500Label}`}
 				>
-					+500 ₽
+					{`+${step500Label}`}
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					className={isWarranty ? "border-[var(--ok-fg)] text-[var(--ok-fg)]" : ""}
 					onClick={onSetZeroPrice}
-					title="Установить 0 ₽ (Гарантия / Бесплатно)"
+					title={`Установить ${zeroLabel} (Гарантия / Бесплатно)`}
 				>
-					0 ₽
+					{zeroLabel}
 				</DenteButton>
 			</div>
 		</div>
@@ -249,13 +280,39 @@ export const PriceDiffRowActions: React.FC<{
 	);
 };
 
+export function formatCatalogOptionPrice(
+	basePriceRub: number | null | undefined,
+	formatPrice: (amount: number) => string,
+): string {
+	return typeof basePriceRub === "number" && Number.isFinite(basePriceRub)
+		? formatPrice(basePriceRub)
+		: "—";
+}
+
 export const PriceDiffRowLinkDrawer: React.FC<{
 	readonly item: IngestedMappingItem;
 	readonly existingCatalog: readonly ExistingCatalogReference[];
 	readonly onLinkExisting: (targetServiceId: string) => void;
 	readonly onCancelLinking: () => void;
 	readonly formatPrice: (rub: number) => string;
-}> = ({ item, existingCatalog, onLinkExisting, onCancelLinking, formatPrice }) => {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}> = ({ item, existingCatalog, onLinkExisting, onCancelLinking, formatPrice, currencyCode, locale }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const safeFormatPrice = (amount: number): string =>
+		effectiveCurrency === "RUB" && currencyCode === undefined && locale === undefined
+			? formatPrice(amount)
+			: formatMajorDisplayMoney(amount, {
+					currencyCode: effectiveCurrency,
+					...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+					trimWholeFraction: true,
+				});
 	return (
 		<div className="pricelist-diff-link-drawer">
 			{existingCatalog.length > 0 ? (
@@ -264,7 +321,7 @@ export const PriceDiffRowLinkDrawer: React.FC<{
 					placeholder="Выберите существующую услугу клиники..."
 					options={existingCatalog.map((catItem) => ({
 						value: catItem.id,
-						label: `${catItem.code ? `[${catItem.code}] ` : ""}${catItem.title} (${formatPrice(catItem.basePriceRub ?? 0)})`,
+						label: `${catItem.code ? `[${catItem.code}] ` : ""}${catItem.title} (${formatCatalogOptionPrice(catItem.basePriceRub, safeFormatPrice)})`,
 					}))}
 					value={item.matchedExistingServiceId ?? ""}
 					onChange={(value) => {
@@ -310,6 +367,8 @@ export interface PriceDiffItemRowProps {
 	readonly onModifyDelta: (deltaRub: number) => void;
 	readonly onSetZeroPrice: () => void;
 	readonly formatPrice: (rub: number) => string;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PriceDiffItemRow: React.FC<PriceDiffItemRowProps> = ({
@@ -332,6 +391,8 @@ export const PriceDiffItemRow: React.FC<PriceDiffItemRowProps> = ({
 	onModifyDelta,
 	onSetZeroPrice,
 	formatPrice,
+	currencyCode,
+	locale,
 }) => {
 	const isDismissed = !item.isApproved;
 
@@ -382,6 +443,8 @@ export const PriceDiffItemRow: React.FC<PriceDiffItemRowProps> = ({
 				onModifyDelta={onModifyDelta}
 				onSetZeroPrice={onSetZeroPrice}
 				formatPrice={formatPrice}
+				currencyCode={currencyCode}
+				locale={locale}
 			/>
 
 			<PriceDiffRowActions
@@ -400,6 +463,8 @@ export const PriceDiffItemRow: React.FC<PriceDiffItemRowProps> = ({
 					onLinkExisting={onLinkExisting}
 					onCancelLinking={onCancelLinking}
 					formatPrice={formatPrice}
+					currencyCode={currencyCode}
+					locale={locale}
 				/>
 			)}
 		</div>

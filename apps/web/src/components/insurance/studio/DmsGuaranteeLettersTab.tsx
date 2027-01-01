@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from "react";
-import type { DmsGuaranteeLetter } from "@dental/shared";
+import type { DmsGuaranteeLetter, WorldCurrencyCode } from "@dental/shared";
 import { Plus } from "lucide-react";
-import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import { DenteButton, DenteInput } from "../../ui";
 import { DmsGuaranteeLetterLifecycleTools } from "./DmsGuaranteeLetterLifecycleTools.js";
 
@@ -20,6 +24,8 @@ export interface DmsGuaranteeLettersTabProps {
 	readonly selectedInsurerTitle?: string | undefined;
 	readonly selectedLetter?: DmsGuaranteeLetter | undefined;
 	readonly onLetterMutated?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
@@ -37,21 +43,31 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 	selectedInsurerTitle = "Страховая компания",
 	selectedLetter,
 	onLetterMutated,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [limitDraft, setLimitDraft] = useState<string>(() => String(newLetterLimitRub));
 	const [limitError, setLimitError] = useState<string | undefined>(undefined);
 
 	useEffect(() => {
-		const parsedCurrent = parseNonNegativeRublesDraft(limitDraft);
-		if (parsedCurrent.kind === "valid" && parsedCurrent.rubles === newLetterLimitRub) return;
+		const parsedCurrent = parseNonNegativeMajorDraft(limitDraft, effectiveCurrency);
+		if (parsedCurrent.kind === "valid" && parsedCurrent.majorAmount === newLetterLimitRub) return;
 		if (parsedCurrent.kind === "empty" && newLetterLimitRub === 0) return;
 		setLimitDraft(String(newLetterLimitRub));
 		setLimitError(undefined);
-	}, [newLetterLimitRub]);
+	}, [newLetterLimitRub, effectiveCurrency]);
 
 	const handleLimitChange = (rawValue: string) => {
 		setLimitDraft(rawValue);
-		const parsed = parseNonNegativeRublesDraft(rawValue);
+		const parsed = parseNonNegativeMajorDraft(rawValue, effectiveCurrency);
 		if (parsed.kind === "empty") {
 			setLimitError(undefined);
 			onChangeNewLetterLimitRub(0);
@@ -59,10 +75,14 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 		}
 		if (parsed.kind === "valid") {
 			setLimitError(undefined);
-			onChangeNewLetterLimitRub(parsed.rubles);
+			onChangeNewLetterLimitRub(parsed.majorAmount);
 			return;
 		}
-		setLimitError("Введите лимит цифрами, например 50 000");
+		setLimitError(
+			effectiveCurrency === "RUB"
+				? "Введите лимит цифрами, например 50 000"
+				: `Введите лимит цифрами, например ${inputMeta.example}`,
+		);
 	};
 
 	return (
@@ -99,9 +119,10 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 						onChange={(e) => onChangeNewLetterNumber(e.target.value)}
 					/>
 					<DenteInput
-						label="Лимит покрытия (₽)"
+						label={`Лимит покрытия (${inputMeta.symbol})`}
 						type="text"
-						inputMode="decimal"
+						inputMode={inputMeta.inputMode}
+						placeholder={inputMeta.placeholder}
 						value={limitDraft}
 						error={limitError}
 						onChange={(e) => handleLimitChange(e.target.value)}
@@ -127,6 +148,8 @@ export const DmsGuaranteeLettersTab: React.FC<DmsGuaranteeLettersTabProps> = ({
 				selectedInsurerTitle={selectedInsurerTitle}
 				selectedLetter={selectedLetter}
 				onLetterMutated={onLetterMutated}
+				currencyCode={effectiveCurrency}
+				locale={effectiveLocale}
 			/>
 		</div>
 	);

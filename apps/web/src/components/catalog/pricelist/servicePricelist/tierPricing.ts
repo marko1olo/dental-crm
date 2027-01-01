@@ -1,6 +1,4 @@
 import {
-	formatKopecksRu,
-	formatRubles,
 	kopecksDiv,
 	kopecksMul,
 	kopecksToRubles,
@@ -11,13 +9,16 @@ import type { PriceTierKind } from "../servicePricelistPresets";
 import type { PriceRoundingMode } from "./types";
 
 export {
-	formatKopecksRu,
-	formatRubles,
+	formatMinorDisplayMoney as formatKopecksRu,
+	formatMajorDisplayMoney as formatRubles,
+} from "../../../../i18n/formatDisplayMoney";
+
+export {
 	kopecksToRubles,
 	rublesToKopecks,
 };
 
-/** Шаги округления цены прайса — в целых копейках (1 ₽ = 100 коп.). */
+/** Шаги округления цены прайса — в целых минорных единицах (100 для 2-значных валют). */
 const ROUNDING_STEPS_KOPECKS: Record<PriceRoundingMode, number> = {
 	none: 100,
 	round_10: 1000,

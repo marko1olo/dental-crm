@@ -4,7 +4,13 @@ import type {
 	DmsBillableItem,
 	DmsSplitLineResult,
 	PatientPaymentMethod,
+	WorldCurrencyCode,
 } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMajorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../../i18n/formatDisplayMoney.js";
 import { DenteButton, DenteEmptyState, DenteInput, DenteSegmented, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 
 export interface DmsSplitBillingTabProps {
@@ -29,6 +35,8 @@ export interface DmsSplitBillingTabProps {
 	readonly onVerifyServerSplit?: (() => void) | undefined;
 	readonly isVerifyingSplit?: boolean | undefined;
 	readonly serverSplitSummary?: string | null | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
@@ -53,7 +61,24 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 	onVerifyServerSplit,
 	isVerifyingSplit,
 	serverSplitSummary,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const formatDisplayAmount = (amount: number): string =>
+		effectiveCurrency === "RUB" && currencyCode === undefined && locale === undefined
+			? formatDisplayRub(amount)
+			: formatMajorDisplayMoney(amount, {
+					currencyCode: effectiveCurrency,
+					...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+				});
 	const columns: readonly DenteVirtualColumn<DmsSplitLineResult>[] = [
 		{
 			key: "service",
@@ -82,21 +107,21 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 			header: "Всего",
 			align: "right",
 			widthClass: "w-[110px]",
-			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold">{formatDisplayRub(item.totalPriceRub)}</span>,
+			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold">{formatDisplayAmount(item.totalPriceRub)}</span>,
 		},
 		{
 			key: "dms",
 			header: "Страховая",
 			align: "right",
 			widthClass: "w-[120px]",
-			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary-text)]">{formatDisplayRub(item.dmsCoveredRub)}</span>,
+			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--primary-text)]">{formatDisplayAmount(item.dmsCoveredRub)}</span>,
 		},
 		{
 			key: "patient",
 			header: "Пациент",
 			align: "right",
 			widthClass: "w-[120px]",
-			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayRub(item.patientCoPayRub)}</span>,
+			render: (item) => <span className="dente-money font-sans tabular-nums font-semibold text-[var(--warn-fg)]">{formatDisplayAmount(item.patientCoPayRub)}</span>,
 		},
 	];
 
@@ -126,7 +151,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 				<div>
 					<div className="text-xs font-medium text-[var(--ink-muted)]">Остаток гарантийного письма</div>
 					<div className="dente-money text-lg font-bold font-sans tabular-nums text-[var(--ink)] mt-0.5">
-						{letterRemainingLimitRub !== null ? formatDisplayRub(letterRemainingLimitRub) : "Не ограничен"}
+						{letterRemainingLimitRub !== null ? formatDisplayAmount(letterRemainingLimitRub) : "Не ограничен"}
 					</div>
 					{serverSplitSummary && (
 						<div className="text-xs text-[var(--primary-text)] mt-1">{serverSplitSummary}</div>
@@ -186,8 +211,8 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 								Кол-во: {item.quantity} • {item.splitReason}
 							</div>
 							<div className="flex items-center justify-between gap-2 text-xs font-sans tabular-nums font-semibold pt-1">
-								<span className="text-[var(--primary-text)]">ДМС: {formatDisplayRub(item.dmsCoveredRub)}</span>
-								<span className="text-[var(--warn-fg)]">Пациент: {formatDisplayRub(item.patientCoPayRub)}</span>
+								<span className="text-[var(--primary-text)]">ДМС: {formatDisplayAmount(item.dmsCoveredRub)}</span>
+								<span className="text-[var(--warn-fg)]">Пациент: {formatDisplayAmount(item.patientCoPayRub)}</span>
 							</div>
 						</div>
 					)}
@@ -199,7 +224,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 				<div className="rounded-xl border border-[var(--primary)]/25 bg-[var(--success-soft)] p-3.5">
 					<div className="text-xs font-semibold text-[var(--primary-text)]">Покрывается страховкой</div>
 					<div className="dente-money text-2xl font-bold font-sans tabular-nums text-[var(--primary-text)] mt-1">
-						{formatDisplayRub(totalDmsCoveredRub)}
+						{formatDisplayAmount(totalDmsCoveredRub)}
 					</div>
 					<div className="text-xs text-[var(--ink-muted)] mt-1">
 						Безналичное перечисление от {selectedInsurerTitle}
@@ -210,7 +235,7 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 					<div>
 						<div className="text-xs font-semibold text-[var(--warn-fg)]">Доплата пациента на кассе</div>
 						<div className="dente-money text-2xl font-bold font-sans tabular-nums text-[var(--warn-fg)] mt-1">
-							{formatDisplayRub(totalPatientCoPayRub)}
+							{formatDisplayAmount(totalPatientCoPayRub)}
 						</div>
 					</div>
 					<DenteSegmented<PatientPaymentMethod>
@@ -226,17 +251,20 @@ export const DmsSplitBillingTab: React.FC<DmsSplitBillingTabProps> = ({
 					/>
 					{paymentMethod === "mixed" && (
 						<div className="flex flex-wrap items-center gap-2 text-xs">
-							<span>Наличными (₽):</span>
+							<span>{`Наличными (${inputMeta.symbol}):`}</span>
 							<DenteInput
 								type="number"
 								min={0}
 								max={patientDueRub}
+								step={inputMeta.step}
+								inputMode={inputMeta.inputMode}
+								placeholder={inputMeta.placeholder}
 								value={mixedCashRubInput}
 								onChange={(e) => onChangeMixedCashRubInput(e.target.value)}
 								containerClassName="w-28"
 							/>
 							<span className="text-[var(--ink-muted)] font-sans tabular-nums">
-								Картой: {formatDisplayRub(mixedCardRub)}
+								Картой: {formatDisplayAmount(mixedCardRub)}
 							</span>
 						</div>
 					)}

@@ -80,8 +80,12 @@ function isDmsRegistryServiceRecord(
 	);
 }
 import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	formatMajorDisplayMoney,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
-import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
 import { showToast } from "../../GlobalToast.js";
 import { printHtmlViaIframe } from "../../documents/printHtmlViaIframe.js";
 
@@ -154,6 +158,9 @@ export function useDmsStudioState({
 	onApplySplitToCashbox,
 }: UseDmsStudioStateOptions) {
 	const isDemo = isDemoShowcaseMode();
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = clinicLocale.currencyCode;
+	const effectiveLocale = clinicLocale.staffUiLocale;
 	const storeClinicProfile = useAppStore(
 		(s) => s.clinicProfileDraft ?? s.dashboard?.clinicSettings?.profile,
 	);
@@ -466,11 +473,11 @@ export function useDmsStudioState({
 		letterRemainingLimitRub,
 	} = splitResult;
 	const patientDueRub = totalPatientCoPayRub;
-	const parsedMixedCashDraft = parseNonNegativeRublesDraft(mixedCashRubInput);
+	const parsedMixedCashDraft = parseNonNegativeMajorDraft(mixedCashRubInput, effectiveCurrency);
 	const isMixedCashInputInvalid = parsedMixedCashDraft.kind === "invalid";
 	const mixedCashRub =
 		parsedMixedCashDraft.kind === "valid"
-			? Math.min(patientDueRub, parsedMixedCashDraft.rubles)
+			? Math.min(patientDueRub, parsedMixedCashDraft.majorAmount)
 			: 0;
 	const mixedCardRub = Math.max(0, patientDueRub - mixedCashRub);
 
@@ -625,7 +632,14 @@ export function useDmsStudioState({
 
 			const covered = typeof splitRes.totalDmsCoveredRub === "number" ? splitRes.totalDmsCoveredRub : totalDmsCoveredRub;
 			const copay = typeof splitRes.totalPatientCoPayRub === "number" ? splitRes.totalPatientCoPayRub : totalPatientCoPayRub;
-			setServerSplitSummary(`Проверено сервером: ДМС ${covered} ₽, пациент ${copay} ₽`);
+			const moneyOpts = {
+				currencyCode: effectiveCurrency,
+				locale: effectiveLocale,
+				trimWholeFraction: true,
+			};
+			setServerSplitSummary(
+				`Проверено сервером: ДМС ${formatMajorDisplayMoney(covered, moneyOpts)}, пациент ${formatMajorDisplayMoney(copay, moneyOpts)}`,
+			);
 			showToast("Покрытие и разделение счёта подтверждены сервером", "success");
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : "Не удалось сверить расчёт с сервером";

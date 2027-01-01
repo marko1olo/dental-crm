@@ -5,14 +5,19 @@
  */
 
 import React, { useState } from "react";
+import { RU_MONEY_MINUS, type WorldCurrencyCode } from "@dental/shared";
 import { Sparkles, Users, Award, Gift, FileText, Check, Download, Plus, Copy, QrCode, Layers } from "lucide-react";
 import { getSamplePhoneForCountry, useClinicLocale } from "../../i18n";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../i18n/formatDisplayMoney";
 import { LoyaltyAbonementsTab } from "./LoyaltyAbonementsTab";
 import { LoyaltyAdvancedBonusPanel } from "./LoyaltyAdvancedBonusPanel";
 import { LoyaltyReferralActionsCard } from "./LoyaltyReferralActionsCard";
 import {
 	GIFT_CERTIFICATE_CATALOG, REFERRAL_HYGIENE_1000_PRESET, QUICK_REDEMPTION_PRESETS_RUB,
-	formatKopecksHumanRu, rublesToKopecks, type Fiscal54FzSplitResult, type LoyaltyLedgerEntry,
+	type Fiscal54FzSplitResult, type LoyaltyLedgerEntry,
 } from "./loyaltyCatalogData";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { formatLoyaltyDateInClinicTz } from "./loyaltyStudioActions";
@@ -42,14 +47,29 @@ export interface LoyaltyStudioModalProps {
 	readonly currentInvoiceAmountKop?: number | undefined;
 	readonly contextLabel?: string | undefined;
 	readonly onRedeemSuccess?: ((redeemedPointsRub: number, fiscalSplit: Fiscal54FzSplitResult) => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 function formatLoyaltyTierTitle(nameRu: string): string {
 	return nameRu.replace(/\s*\([^)]*\)\s*$/, "").trim() || nameRu;
 }
 
-function formatLoyaltyPointsCount(points: number): string {
-	return formatKopecksHumanRu(rublesToKopecks(points)).replace(/\s*₽$/, "");
+function formatLoyaltyPointsCount(points: number, locale: string): string {
+	if (!Number.isFinite(points)) return "0";
+	return new Intl.NumberFormat(locale, {
+		maximumFractionDigits: Number.isInteger(points) ? 0 : 2,
+	}).format(points);
+}
+
+export function resolveLoyaltyCertificateDisplayTitle(
+	cert: { readonly titleRu: string; readonly nominalKop: number },
+	currencyCode: WorldCurrencyCode,
+	formatMinor: (minorUnits: number | bigint) => string,
+): string {
+	return currencyCode === "RUB"
+		? cert.titleRu
+		: `Подарочный сертификат ${formatMinor(cert.nominalKop)}`;
 }
 
 export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => {
@@ -65,7 +85,27 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			: "Касса";
 
 	const isCompactPhone = useIsMobile(480);
-	const { countryCode } = useClinicLocale();
+	const clinicLocale = useClinicLocale();
+	const { countryCode } = clinicLocale;
+	const effectiveCurrency = props.currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		props.locale ??
+		(props.currencyCode !== undefined && props.currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const pointsLocale = effectiveLocale ?? "ru-RU";
+	const formatMoneyMinor = (minorUnits: number | bigint) =>
+		formatMinorDisplayMoney(minorUnits, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			trimWholeFraction: true,
+		});
+	const formatMoneyMajor = (majorAmount: number) =>
+		formatMajorDisplayMoney(majorAmount, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			trimWholeFraction: true,
+		});
 	const samplePhonePlaceholder = getSamplePhoneForCountry(countryCode);
 	const [showAllIssuedCerts, setShowAllIssuedCerts] = useState(false);
 	const state = useLoyaltyStudioState(props);
@@ -116,7 +156,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			key: "invoice",
 			header: "Сумма чека",
 			align: "right",
-			render: (tx) => <span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(tx.invoiceAmountKop)}</span>,
+			render: (tx) => <span className="dente-money font-sans tabular-nums">{formatMoneyMinor(tx.invoiceAmountKop)}</span>,
 		},
 		{
 			key: "points",
@@ -135,7 +175,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			key: "balance",
 			header: "Баланс",
 			align: "right",
-			render: (tx) => <span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(rublesToKopecks(tx.balanceAfterRub))}</span>,
+			render: (tx) => <span className="dente-money font-sans tabular-nums">{formatMoneyMajor(tx.balanceAfterRub)}</span>,
 		},
 		{
 			key: "note",
@@ -244,10 +284,10 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								</span>
 							</div>
 							<div className="loyalty-hero-balance">
-								<span className="loyalty-hero-points font-sans tabular-nums">{formatLoyaltyPointsCount(state.pointsBalance)}</span>
+								<span className="loyalty-hero-points font-sans tabular-nums">{formatLoyaltyPointsCount(state.pointsBalance, pointsLocale)}</span>
 								<span className="loyalty-hero-unit font-sans tabular-nums whitespace-nowrap">
 									{state.serverPointRateRub !== null
-										? `бонусов (1 бонус = ${state.serverPointRateRub} ₽)`
+										? `бонусов (1 бонус = ${formatMoneyMajor(state.serverPointRateRub)})`
 										: "бонусов"}
 								</span>
 							</div>
@@ -259,7 +299,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							)}
 							{state.lifetimeExpiredPoints > 0 && (
 								<div className="loyalty-expired-stat">
-									Сгорело по сроку за всё время: {formatLoyaltyPointsCount(state.lifetimeExpiredPoints)} бонусов
+									Сгорело по сроку за всё время: {formatLoyaltyPointsCount(state.lifetimeExpiredPoints, pointsLocale)} бонусов
 								</div>
 							)}
 							<p className="loyalty-toggle-desc">{state.progression.currentTier.descriptionRu}</p>
@@ -298,7 +338,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								<div>
 									<div className="loyalty-fiscal-row mb-1">
 										<span>До уровня «{formatLoyaltyTierTitle(state.progression.nextTier.nameRu)}»</span>
-										<span className="dente-money font-sans tabular-nums whitespace-nowrap">{formatKopecksHumanRu(state.progression.remainingToNextTierKop)}</span>
+										<span className="dente-money font-sans tabular-nums whitespace-nowrap">{formatMoneyMinor(state.progression.remainingToNextTierKop)}</span>
 									</div>
 									<div className="loyalty-progress-track">
 										<div className="loyalty-progress-bar" style={{ width: `${state.progression.progressPercent}%` }} />
@@ -324,7 +364,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<div className="loyalty-card-title">
 								<span>Оплата бонусами на кассе</span>
 								<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums">
-									Счёт: {formatKopecksHumanRu(currentInvoiceAmountKop)}
+									Счёт: {formatMoneyMinor(currentInvoiceAmountKop)}
 								</span>
 							</div>
 							<div className="grid grid-cols-3 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-2">
@@ -341,7 +381,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										onClick={() => state.setRequestedPointsRub(amt)}
 									>
 										<span className="dente-money font-sans tabular-nums whitespace-nowrap">
-											{formatKopecksHumanRu(rublesToKopecks(amt))}
+											{formatMoneyMajor(amt)}
 										</span>
 									</DenteButton>
 								))}
@@ -364,25 +404,25 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 									containerClassName="flex-1 min-w-[140px]"
 								/>
 								<span className="text-sm font-semibold text-[var(--ink-muted)] font-sans tabular-nums">
-									из {formatKopecksHumanRu(rublesToKopecks(state.activeEffectiveBalanceRub))}
+									из {formatMoneyMajor(state.activeEffectiveBalanceRub)}
 								</span>
 							</div>
 							<div className="loyalty-fiscal-box">
 								<div className="loyalty-fiscal-row">
 									<span>Счёт до скидки:</span>
-									<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(currentInvoiceAmountKop)}</span>
+									<span className="dente-money font-sans tabular-nums">{formatMoneyMinor(currentInvoiceAmountKop)}</span>
 								</div>
 								<div className="loyalty-fiscal-row">
 									<span>Оплата бонусами в чеке:</span>
 									<span className="dente-money text-[var(--primary-text)] font-semibold font-sans tabular-nums">
 										{state.redemption.actualRedeemedPointsKop > 0
-											? `−${formatKopecksHumanRu(state.redemption.actualRedeemedPointsKop)}`
-											: formatKopecksHumanRu(0)}
+											? `${RU_MONEY_MINUS}${formatMoneyMinor(state.redemption.actualRedeemedPointsKop)}`
+											: formatMoneyMinor(0)}
 									</span>
 								</div>
 								<div className="loyalty-fiscal-row total">
 									<span>К оплате картой или наличными:</span>
-									<span className="dente-money font-sans tabular-nums">{formatKopecksHumanRu(state.redemption.remainingPayableKop)}</span>
+									<span className="dente-money font-sans tabular-nums">{formatMoneyMinor(state.redemption.remainingPayableKop)}</span>
 								</div>
 							</div>
 						</div>
@@ -403,6 +443,8 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 					<LoyaltyAbonementsTab
 						patientId={patientId}
 						onMutated={state.retryLoadLoyalty}
+						currencyCode={effectiveCurrency}
+						locale={effectiveLocale}
 					/>
 				)}
 
@@ -413,7 +455,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 								<div className="loyalty-card-title">
 									<span>Семейный баланс: «{state.familyPool.familyName}»</span>
 									<span className="loyalty-hero-points text-2xl font-sans tabular-nums">
-										{formatLoyaltyPointsCount(state.familyPool.totalPooledPoints)} бонусов
+										{formatLoyaltyPointsCount(state.familyPool.totalPooledPoints, pointsLocale)} бонусов
 									</span>
 								</div>
 								<p className="loyalty-toggle-desc">Единый кошелёк семьи позволяет оплачивать лечение любого родственника без комиссии.</p>
@@ -426,7 +468,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 											<div>
 												<div className="font-semibold text-[var(--ink)]">{m.fullName}</div>
 												<div className="text-xs text-[var(--ink-muted)]">
-													{m.roleRu} • Баланс: {formatKopecksHumanRu(rublesToKopecks(m.individualPointsBalance))}
+													{m.roleRu} • Баланс: {formatMoneyMajor(m.individualPointsBalance)}
 												</div>
 											</div>
 											<DenteButton
@@ -536,7 +578,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 										className="loyalty-primary-cta w-full"
 										onClick={state.handleRedeemCertificate}
 									>
-										Зачесть сертификат в счёт ({formatKopecksHumanRu(currentInvoiceAmountKop > 0 ? Math.min(state.verifiedCertificate.currentBalanceKop, currentInvoiceAmountKop) : state.verifiedCertificate.currentBalanceKop)})
+										Зачесть сертификат в счёт ({formatMoneyMinor(currentInvoiceAmountKop > 0 ? Math.min(state.verifiedCertificate.currentBalanceKop, currentInvoiceAmountKop) : state.verifiedCertificate.currentBalanceKop)})
 									</DenteButton>
 									<div className="text-xs text-[var(--ink-muted)] text-center mt-1">
 										Зачёт номинала сертификата при оформлении чека
@@ -548,20 +590,27 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<div className="loyalty-card-title"><span>Номиналы сертификатов в клинике</span></div>
 							<p className="loyalty-toggle-desc mb-2">Оформление продажи сертификата через кассу клиники или прямой выпуск.</p>
 							<div className="flex flex-col gap-2">
-								{GIFT_CERTIFICATE_CATALOG.filter((c) => !c.isCustomNominal).map((c) => (
-									<div key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper)] rounded-lg border border-[var(--line)]">
-										<div className="min-w-0">
-											<div className="font-semibold text-[var(--ink)] text-sm truncate">{c.titleRu}</div>
-											<div className="text-xs text-[var(--ink-muted)] truncate">{c.descriptionRu}</div>
+								{GIFT_CERTIFICATE_CATALOG.filter((c) => !c.isCustomNominal).map((c) => {
+									const displayCertTitle = resolveLoyaltyCertificateDisplayTitle(
+										c,
+										effectiveCurrency,
+										formatMoneyMinor,
+									);
+									return (
+										<div key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper)] rounded-lg border border-[var(--line)]">
+											<div className="min-w-0">
+												<div className="font-semibold text-[var(--ink)] text-sm truncate">{displayCertTitle}</div>
+												<div className="text-xs text-[var(--ink-muted)] truncate">{c.descriptionRu}</div>
+											</div>
+											<div className="flex items-center gap-2.5 shrink-0">
+												<span className="dente-money text-[var(--primary-text)] font-semibold font-sans tabular-nums">{formatMoneyMinor(c.nominalKop)}</span>
+												<DenteButton variant="secondary" size="sm" onClick={() => state.handleIssueCertificate(c.nominalKop, displayCertTitle)}>
+													Оформить
+												</DenteButton>
+											</div>
 										</div>
-										<div className="flex items-center gap-2.5 shrink-0">
-											<span className="dente-money text-[var(--primary-text)] font-semibold font-sans tabular-nums">{formatKopecksHumanRu(c.nominalKop)}</span>
-											<DenteButton variant="secondary" size="sm" onClick={() => state.handleIssueCertificate(c.nominalKop, c.titleRu)}>
-												Оформить
-											</DenteButton>
-										</div>
-									</div>
-								))}
+									);
+								})}
 								{GIFT_CERTIFICATE_CATALOG.filter((c) => c.isCustomNominal).map((c) => (
 									<div key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper-soft)] rounded-lg border border-dashed border-[var(--line)]">
 										<div className="min-w-0">
@@ -580,7 +629,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 									{visibleIssuedCerts.map((cert) => (
 										<div key={cert.id} className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--paper)] rounded-lg border border-[var(--line)] text-sm">
 											<span className="font-mono tabular-nums text-[var(--ink)]">{cert.serialNumber}</span>
-											<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">{formatKopecksHumanRu(cert.currentBalanceKop)}</span>
+											<span className="dente-money font-sans tabular-nums text-[var(--ink-muted)]">{formatMoneyMinor(cert.currentBalanceKop)}</span>
 										</div>
 									))}
 									{state.issuedCertificates.length > 10 && (
@@ -634,7 +683,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 							<div className="loyalty-card-title"><span>Пригласить друга по SMS или мессенджеру</span></div>
 							<p className="loyalty-toggle-desc">
 								{state.referralCampaignTerms
-									? `Подарите другу ${formatLoyaltyPointsCount(state.referralCampaignTerms.refereeWelcomePoints)} бонусов на первый визит. При оплате от ${formatKopecksHumanRu(rublesToKopecks(state.referralCampaignTerms.minFirstSpendThresholdRub))} вы получите ${formatLoyaltyPointsCount(state.referralCampaignTerms.referrerTier1Points)} бонусов.`
+									? `Подарите другу ${formatLoyaltyPointsCount(state.referralCampaignTerms.refereeWelcomePoints, pointsLocale)} бонусов на первый визит. При оплате от ${formatMoneyMajor(state.referralCampaignTerms.minFirstSpendThresholdRub)} вы получите ${formatLoyaltyPointsCount(state.referralCampaignTerms.referrerTier1Points, pointsLocale)} бонусов.`
 									: "Бонусы приглашённому другу и рекомендателю начисляются автоматически по условиям активной программы клиники."}
 							</p>
 							<div className="flex flex-wrap items-center gap-2 mt-2">
@@ -665,7 +714,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 											<span className="dente-money font-sans tabular-nums whitespace-nowrap text-[var(--ink-muted)] shrink-0">
 												{ref.isRewardCredited
 													? ref.rewardRub !== null
-														? `Начислено ${formatKopecksHumanRu(rublesToKopecks(ref.rewardRub))}`
+														? `Начислено ${formatMoneyMajor(ref.rewardRub)}`
 														: "Бонус начислен"
 													: "Ожидает оплаты"}
 											</span>
@@ -722,7 +771,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 									</div>
 									<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] tabular-nums">
 										<span className="font-mono">{tx.timestampIso}</span>
-										<span className="font-sans tabular-nums">Баланс: {formatKopecksHumanRu(rublesToKopecks(tx.balanceAfterRub))}</span>
+										<span className="font-sans tabular-nums">Баланс: {formatMoneyMajor(tx.balanceAfterRub)}</span>
 									</div>
 									{tx.noteRu ? <div className="text-xs text-[var(--ink-muted)]">{tx.noteRu}</div> : null}
 								</div>

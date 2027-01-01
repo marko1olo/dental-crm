@@ -3,8 +3,11 @@
  * Unified SSOT Presentation Module (Mandates 8b, 8zi)
  */
 
+import type { WorldCurrencyCode } from "@dental/shared";
 import { AlertTriangle, Check, CheckCheck, Search, Sparkles, X } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteButton, DenteInput, DenteSegmented } from "../../ui";
 import type {
 	PriceDiffStats,
@@ -62,7 +65,26 @@ export const PriceDiffBatchGroup: React.FC<{
 	readonly onBatchMarkup: (percent: number) => void;
 	readonly onBatchRounding: (roundTo?: number) => void;
 	readonly onBatchSetZero: () => void;
-}> = ({ onBatchMarkup, onBatchRounding, onBatchSetZero }) => {
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
+}> = ({ onBatchMarkup, onBatchRounding, onBatchSetZero, currencyCode, locale }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const formatStep = (amount: number): string =>
+		formatMajorDisplayMoney(amount, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			trimWholeFraction: true,
+		});
+	const zeroLabel = formatStep(0);
+	const step100Label = formatStep(100);
+	const step500Label = formatStep(500);
+
 	return (
 		<div className="pricelist-diff-toolbar-middle">
 			<div className="pricelist-diff-batch-group">
@@ -94,28 +116,28 @@ export const PriceDiffBatchGroup: React.FC<{
 					variant="secondary"
 					size="sm"
 					onClick={onBatchSetZero}
-					title="Установить 0 ₽ (Гарантия) для выбранных услуг"
+					title={`Установить ${zeroLabel} (Гарантия) для выбранных услуг`}
 					data-testid="batch-set-zero"
 				>
-					0 ₽ (Гарантия)
+					{`${zeroLabel} (Гарантия)`}
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={() => onBatchRounding(100)}
-					title="Округлить цены до 100 ₽"
+					title={`Округлить цены до ${step100Label}`}
 					data-testid="batch-round-100"
 				>
-					До 100 ₽
+					{`До ${step100Label}`}
 				</DenteButton>
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					onClick={() => onBatchRounding(500)}
-					title="Округлить цены до 500 ₽"
+					title={`Округлить цены до ${step500Label}`}
 					data-testid="batch-round-500"
 				>
-					До 500 ₽
+					{`До ${step500Label}`}
 				</DenteButton>
 			</div>
 		</div>
@@ -192,7 +214,12 @@ export const PriceDiffSearchActions: React.FC<{
 	);
 };
 
-export const PriceDiffToolbar: React.FC<PriceDiffToolbarProps> = ({
+export const PriceDiffToolbar: React.FC<
+	PriceDiffToolbarProps & {
+		readonly currencyCode?: WorldCurrencyCode | undefined;
+		readonly locale?: string | undefined;
+	}
+> = ({
 	stats,
 	filterTab,
 	onFilterTabChange,
@@ -204,6 +231,8 @@ export const PriceDiffToolbar: React.FC<PriceDiffToolbarProps> = ({
 	onBatchSetZero,
 	onAcceptAll,
 	onDeselectAll,
+	currencyCode,
+	locale,
 }) => {
 	return (
 		<header
@@ -220,6 +249,8 @@ export const PriceDiffToolbar: React.FC<PriceDiffToolbarProps> = ({
 				onBatchMarkup={onBatchMarkup}
 				onBatchRounding={onBatchRounding}
 				onBatchSetZero={onBatchSetZero}
+				currencyCode={currencyCode}
+				locale={locale}
 			/>
 
 			<PriceDiffSearchActions

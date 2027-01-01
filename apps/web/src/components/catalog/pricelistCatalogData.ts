@@ -10,11 +10,15 @@
  */
 
 import {
-	formatKopecksCompactRu,
+	CURRENCY_SPECS,
 	formatKopecksToRubles as sharedFormatKopecksToRubles,
 	kopecksToRubles,
+	parseMajorInputToMinorUnits,
 	rublesToKopecks,
+	type WorldCurrencyCode,
 } from "@dental/shared";
+import { activeStaffUiLocaleState } from "../../i18n/activeLocaleState";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 export * from "./pricelist/pricelistCatalogTypes";
 export * from "./pricelist/pricelistCatalogPresets";
@@ -24,30 +28,70 @@ export * from "./pricelist/pricelistCatalogStorage";
 // HELPER ARITHMETIC COMPATIBILITY BRIDGES (SSOT @dental/shared/src/money.ts)
 // =============================================================================
 
-export { formatKopecksCompactRu as formatKopecksToRubles };
+export { formatCompactMinorDisplayMoney as formatKopecksToRubles } from "../../i18n/formatDisplayMoney";
 
 export function kopecksToRublesExact(kopecks: number): string {
 	const formatted = sharedFormatKopecksToRubles(kopecks);
 	return formatted.endsWith(".00") ? formatted.slice(0, -3) : formatted;
 }
 
-export function parseRublesToKopecks(rublesInput: string | number): number {
+const CURRENCY_TOKENS_TO_STRIP = Array.from(
+	new Set([
+		...Object.values(CURRENCY_SPECS).flatMap((spec) =>
+			spec.symbol.length > 1 || spec.symbol !== "с" ? [spec.symbol, spec.code] : [spec.code],
+		),
+		"руб.",
+		"руб",
+		"￥",
+	]),
+).sort((a, b) => b.length - a.length);
+
+function stripCurrencyTokens(input: string): string {
+	let cleaned = input;
+	for (const token of CURRENCY_TOKENS_TO_STRIP) {
+		if (token.length === 1) {
+			cleaned = cleaned.split(token).join("");
+		} else {
+			cleaned = cleaned.replace(
+				new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+				"",
+			);
+		}
+	}
+	return cleaned.trim();
+}
+
+export function parseRublesToKopecks(
+	rublesInput: string | number,
+	currencyCode?: WorldCurrencyCode,
+): number {
+	const resolvedCurrency: WorldCurrencyCode =
+		currencyCode ?? activeStaffUiLocaleState.currencyCode ?? "RUB";
 	if (typeof rublesInput === "number") {
-		return rublesToKopecks(rublesInput);
+		if (!Number.isFinite(rublesInput)) return 0;
+		return resolvedCurrency === "RUB"
+			? rublesToKopecks(rublesInput)
+			: Number(parseMajorInputToMinorUnits(String(rublesInput), resolvedCurrency));
 	}
 	if (!rublesInput || typeof rublesInput !== "string") {
 		return 0;
 	}
-	const cleaned = rublesInput
-		.replace(/[₽\u00A0\s]|руб\.?/gi, "")
-		.replace(",", ".")
-		.trim();
+	const cleaned = stripCurrencyTokens(rublesInput);
 	if (!cleaned) return 0;
-	const num = Number(cleaned);
-	if (!Number.isFinite(num) || Number.isNaN(num)) {
+	try {
+		const minor = parseMajorInputToMinorUnits(cleaned, resolvedCurrency);
+		if (minor > BigInt(Number.MAX_SAFE_INTEGER) || minor < BigInt(Number.MIN_SAFE_INTEGER)) {
+			return 0;
+		}
+		return Number(minor);
+	} catch (err) {
+		clientLogger.warn(
+			"[pricelistCatalogData] Не удалось разобрать сумму из строки прейскуранта",
+			err,
+			{ cleaned, resolvedCurrency },
+		);
 		return 0;
 	}
-	return rublesToKopecks(num);
 }
 
 export function kopecksToRublesNumber(kopecks: number): number {

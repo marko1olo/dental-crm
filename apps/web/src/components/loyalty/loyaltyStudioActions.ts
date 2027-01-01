@@ -7,6 +7,10 @@ import { generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { getEffectiveClinicTimezoneFromStore } from "../../lib/effectiveClinicTimezone";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+} from "../../i18n/formatDisplayMoney";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
 import {
@@ -18,13 +22,20 @@ import {
 	validateGiftCertificateSerial,
 	redeemGiftCertificate,
 	debitFamilySharedBalance,
-	formatKopecksHumanRu,
 	type Fiscal54FzSplitResult,
 	type LoyaltyLedgerEntry,
 	type FamilyMember,
 	type TierProgressionResult,
 	type LoyaltyRedemptionResult,
 } from "./loyaltyCatalogData";
+
+function formatLoyaltyMoneyMinor(minorUnits: number | bigint): string {
+	return formatMinorDisplayMoney(minorUnits, { trimWholeFraction: true });
+}
+
+function formatLoyaltyMoneyMajor(majorAmount: number): string {
+	return formatMajorDisplayMoney(majorAmount, { trimWholeFraction: true });
+}
 
 export function resolveLoyaltyStaffName(explicitStaffName?: string | null): string {
 	const explicit = typeof explicitStaffName === "string" ? explicitStaffName.trim() : "";
@@ -327,7 +338,7 @@ export async function actionApplyPoints(params: {
 			balanceAfterRub: newBal,
 			paymentMethodRu: "Бонусы + Касса",
 			...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
-			noteRu: `Списание ${redemption.actualRedeemedPointsRub} ₽ бонусов по счету`,
+			noteRu: `Списание ${formatLoyaltyMoneyMajor(redemption.actualRedeemedPointsRub)} бонусов по счёту`,
 		};
 		let prevLedger: readonly LoyaltyLedgerEntry[] = [];
 		setLedger((prev) => {
@@ -355,7 +366,7 @@ export async function actionApplyPoints(params: {
 			const raw = await readLoyaltyResponseJson(res);
 			const data = unwrapLoyaltyDataRecord(raw);
 			if (typeof data.activePoints === "number") setPointsBalance(data.activePoints);
-			showToast(`Списали ${redemption.actualRedeemedPointsRub} бонусов. К оплате: ${formatKopecksHumanRu(redemption.remainingPayableKop)}`, "success");
+			showToast(`Списали ${redemption.actualRedeemedPointsRub} бонусов. К оплате: ${formatLoyaltyMoneyMinor(redemption.remainingPayableKop)}`, "success");
 			if (onRedeemSuccess) onRedeemSuccess(redemption.actualRedeemedPointsRub, redemption.fiscal54FzSplit);
 		} catch (err) {
 			clientLogger.error("[LoyaltyStudioActions] Redeem call failed", err, { module: "loyaltyStudioActions" });
@@ -432,7 +443,7 @@ export async function actionAccruePoints(params: {
 		const data = unwrapLoyaltyDataRecord(raw);
 		const actualBal = typeof data.activePoints === "number" ? data.activePoints : newBal;
 		if (typeof data.activePoints === "number") setPointsBalance(data.activePoints);
-		showToast(`Начислено ${amount} бонусов! Новый баланс: ${actualBal} ₽`, "success");
+		showToast(`Начислено ${amount} бонусов. Новый баланс: ${formatLoyaltyMoneyMajor(actualBal)}`, "success");
 		setAccrueInputRub("");
 		setIsAccrueOpen(false);
 	} catch (err) {
@@ -502,8 +513,8 @@ export async function actionRedeemCertificate(params: {
 		const redeemedAmountRub = parsedRedeemedRub ?? kopecksToRubles(redeemedKop);
 		const newBalanceRub =
 			parsedNewBalanceRub ?? kopecksToRubles(Math.max(0, verifiedCertificate.currentBalanceKop - redeemedKop));
-		showToast(`Сертификат зачтён на сумму ${redeemedAmountRub} ₽!`, "success");
-		setCertFeedback(`Зачтено ${redeemedAmountRub} ₽. Новый остаток: ${newBalanceRub} ₽`);
+		showToast(`Сертификат зачтён на сумму ${formatLoyaltyMoneyMajor(redeemedAmountRub)}.`, "success");
+		setCertFeedback(`Зачтено ${formatLoyaltyMoneyMajor(redeemedAmountRub)}. Новый остаток: ${formatLoyaltyMoneyMajor(newBalanceRub)}`);
 		setVerifiedCertificate(null);
 		setCertSerial("");
 		setLedger((prev) => [
@@ -521,7 +532,7 @@ export async function actionRedeemCertificate(params: {
 				paymentMethodRu: "Сертификат (аванс 1215)",
 				fiscalReceiptNumber: `CERT-${Date.now().toString().slice(-6)}`,
 				...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
-				noteRu: `Погашение сертификата ${verifiedCertificate.serialNumber} на ${redeemedAmountRub} ₽`,
+				noteRu: `Погашение сертификата ${verifiedCertificate.serialNumber} на ${formatLoyaltyMoneyMajor(redeemedAmountRub)}`,
 			},
 			...prev,
 		]);
@@ -585,8 +596,8 @@ export async function actionIssueCertificate(params: {
 			? certRecord.serialNumber.trim()
 			: "—";
 		setCertSerial(serial);
-		setCertFeedback(`Оформлен сертификат ${serial} на сумму ${formatKopecksHumanRu(nominalKopecks)}`);
-		showToast(`Сертификат на ${formatKopecksHumanRu(nominalKopecks)} оформлен. Номер: ${serial}`, "success");
+		setCertFeedback(`Оформлен сертификат ${serial} на сумму ${formatLoyaltyMoneyMinor(nominalKopecks)}`);
+		showToast(`Сертификат на ${formatLoyaltyMoneyMinor(nominalKopecks)} оформлен. Номер: ${serial}`, "success");
 		setLedger((prev) => [
 			{
 				id: `cert-${Date.now().toString().slice(-4)}`,
@@ -601,7 +612,7 @@ export async function actionIssueCertificate(params: {
 				balanceAfterRub: pointsBalance,
 				paymentMethodRu: "Касса клиники",
 				...(resolvedStaffNameRu ? { staffNameRu: resolvedStaffNameRu } : {}),
-				noteRu: `Оформлен сертификат ${serial} (${formatKopecksHumanRu(nominalKopecks)})`,
+				noteRu: `Оформлен сертификат ${serial} (${formatLoyaltyMoneyMinor(nominalKopecks)})`,
 			},
 			...prev,
 		]);
@@ -698,10 +709,10 @@ export async function actionVerifyCertificate(params: {
 				);
 				const coveredMsg =
 					redeemRes.coveredInvoiceAmountKop > 0
-						? `, к зачёту: ${formatKopecksHumanRu(redeemRes.coveredInvoiceAmountKop)}`
+						? `, к зачёту: ${formatLoyaltyMoneyMinor(redeemRes.coveredInvoiceAmountKop)}`
 						: "";
 				setCertFeedback(
-					`Сертификат подтвержден. Номинал: ${formatKopecksHumanRu(nomKop)}, баланс: ${formatKopecksHumanRu(balKop)}${coveredMsg}`,
+					`Сертификат подтвержден. Номинал: ${formatLoyaltyMoneyMinor(nomKop)}, баланс: ${formatLoyaltyMoneyMinor(balKop)}${coveredMsg}`,
 				);
 				setVerifiedCertificate({
 					id: certId,

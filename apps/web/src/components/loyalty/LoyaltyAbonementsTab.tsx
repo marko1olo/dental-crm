@@ -6,8 +6,14 @@
  */
 
 import React, { useCallback, useEffect, useState } from "react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Check, Layers, Plus, RefreshCw, RotateCcw } from "lucide-react";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
+import {
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../i18n/formatDisplayMoney";
 import {
 	createPatientAbonementApi,
 	fetchPatientAbonementsApi,
@@ -29,6 +35,7 @@ import {
 	DenteCheckbox,
 	DenteEmptyState,
 	DenteInput,
+	DenteMoney,
 	DenteSelect,
 } from "../ui";
 
@@ -87,12 +94,30 @@ function abonementStatusBadge(status: string): {
 export interface LoyaltyAbonementsTabProps {
 	readonly patientId: string;
 	readonly onMutated?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 	patientId,
 	onMutated,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const formatMinorMoney = (minorUnits: number | bigint) =>
+		formatMinorDisplayMoney(minorUnits, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			trimWholeFraction: true,
+		});
 	const activeBranchId = useAppStore(
 		(s) =>
 			s.activeClinicId ||
@@ -168,8 +193,8 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 	const handleCreateAbonement = () => {
 		const trimmedTitle = title.trim();
 		const totalUnits = Number.parseInt(totalUnitsInput, 10);
-		const purchaseRub = Number(packagePriceRubInput);
-		const listUnitRub = Number(listUnitPriceRubInput);
+		const parsedPurchase = parseNonNegativeMajorDraft(packagePriceRubInput, effectiveCurrency);
+		const parsedListUnit = parseNonNegativeMajorDraft(listUnitPriceRubInput, effectiveCurrency);
 
 		if (trimmedTitle.length < 2) {
 			showToast("Укажите название абонемента, например «Профгигиена × 4»", "warning");
@@ -179,11 +204,11 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 			showToast("Укажите количество процедур от 1 до 100", "warning");
 			return;
 		}
-		if (!Number.isFinite(purchaseRub) || purchaseRub <= 0) {
+		if (parsedPurchase.kind !== "valid" || parsedPurchase.minorUnits <= 0n) {
 			showToast("Укажите стоимость пакета больше нуля", "warning");
 			return;
 		}
-		if (!Number.isFinite(listUnitRub) || listUnitRub < 0) {
+		if (parsedListUnit.kind === "invalid") {
 			showToast("Проверьте прайсовую цену одной процедуры", "warning");
 			return;
 		}
@@ -198,8 +223,9 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 				sellingClinicId: activeBranchId,
 				title: trimmedTitle,
 				totalUnits,
-				purchasePriceKopecks: rublesToKopecks(purchaseRub),
-				listPricePerUnitKopecks: rublesToKopecks(listUnitRub),
+				purchasePriceKopecks: Number(parsedPurchase.minorUnits),
+				listPricePerUnitKopecks:
+					parsedListUnit.kind === "valid" ? Number(parsedListUnit.minorUnits) : 0,
 				paymentMethod,
 				allowFamilyMembers,
 			});
@@ -245,7 +271,7 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 			setRefundTargetId(null);
 			setRefundReason("");
 			showToast(
-				`Возврат по абонементу оформлен: ${formatKopecksToRub(netKop)}`,
+				`Возврат по абонементу оформлен: ${formatMinorMoney(netKop)}`,
 				"success",
 			);
 			await loadAbonements();
@@ -316,9 +342,13 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 													Осталось: {ab.remainingUnits} из {ab.totalUnits}
 												</span>
 												<span>·</span>
-												<span className="dente-money font-sans tabular-nums">
-													{formatKopecksToRub(priceKop)}
-												</span>
+												<DenteMoney
+													kopecks={priceKop}
+													currencyCode={effectiveCurrency}
+													locale={effectiveLocale}
+													size="xs"
+													emphasize="muted"
+												/>
 												{ab.allowFamilyMembers ? (
 													<>
 														<span>·</span>
@@ -433,17 +463,23 @@ export const LoyaltyAbonementsTab: React.FC<LoyaltyAbonementsTabProps> = ({
 					/>
 					<DenteInput
 						type="number"
-						label="Цена пакета, ₽"
+						min="0"
+						step={inputMeta.step}
+						inputMode={inputMeta.inputMode}
+						label={`Цена пакета, ${inputMeta.symbol}`}
 						value={packagePriceRubInput}
 						onChange={(e) => setPackagePriceRubInput(e.target.value)}
-						placeholder="16000"
+						placeholder={effectiveCurrency === "RUB" ? "16000" : inputMeta.placeholder}
 					/>
 					<DenteInput
 						type="number"
-						label="Прайс за 1 шт., ₽"
+						min="0"
+						step={inputMeta.step}
+						inputMode={inputMeta.inputMode}
+						label={`Прайс за 1 шт., ${inputMeta.symbol}`}
 						value={listUnitPriceRubInput}
 						onChange={(e) => setListUnitPriceRubInput(e.target.value)}
-						placeholder="4500"
+						placeholder={effectiveCurrency === "RUB" ? "4500" : inputMeta.placeholder}
 					/>
 				</div>
 

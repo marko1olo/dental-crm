@@ -6,6 +6,7 @@ import {
 	type DmsMeeDefectCode,
 	type DmsRegistryServiceRecord,
 	type Kopecks,
+	type WorldCurrencyCode,
 } from "@dental/shared";
 import {
 	AlertTriangle,
@@ -28,7 +29,11 @@ import {
 	submitDmsBillingRegistryApi,
 } from "../../../services/insuranceApi.js";
 import { showToast } from "../../GlobalToast.js";
-import { parseNonNegativeRublesDraft } from "../../../utils/strictNumberParsing.js";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext.js";
+import {
+	getCurrencyInputMeta,
+	parseNonNegativeMajorDraft,
+} from "../../../i18n/formatDisplayMoney.js";
 import {
 	DenteBadge,
 	DenteButton,
@@ -71,11 +76,16 @@ export interface DmsRegistriesLifecycleSectionProps {
 	readonly insurerName: string;
 	readonly todayYmd: string;
 	readonly registryRecords: readonly DmsRegistryServiceRecord[];
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DmsRegistriesLifecycleSection: React.FC<
 	DmsRegistriesLifecycleSectionProps
-> = ({ insurerKey, insurerName, todayYmd, registryRecords }) => {
+> = ({ insurerKey, insurerName, todayYmd, registryRecords, currencyCode }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
 	const [registries, setRegistries] = useState<readonly DmsRegistrySummary[]>([]);
 	const [selectedRegistryId, setSelectedRegistryId] = useState<string>("");
 	const [selectedDetailCount, setSelectedDetailCount] = useState<number | null>(
@@ -243,15 +253,18 @@ export const DmsRegistriesLifecycleSection: React.FC<
 			showToast("Сначала откройте детали реестра, чтобы выбрать позицию", "warning");
 			return;
 		}
-		const parsedDefect = parseNonNegativeRublesDraft(defectRubInput);
+		const parsedDefect = parseNonNegativeMajorDraft(defectRubInput, effectiveCurrency);
 		if (parsedDefect.kind === "invalid") {
-			const msg = "Укажите сумму удержания цифрами, например 1 500 или 250,50";
+			const msg =
+				effectiveCurrency === "RUB"
+					? "Укажите сумму удержания цифрами, например 1 500 или 250,50"
+					: `Укажите сумму удержания цифрами, например ${inputMeta.example}`;
 			setDefectRubError(msg);
 			showToast(msg, "warning");
 			return;
 		}
 		setDefectRubError(null);
-		const meeDeductedKopecks = parsedDefect.kind === "valid" ? Number(parsedDefect.kopecks) : 0;
+		const meeDeductedKopecks = parsedDefect.kind === "valid" ? Number(parsedDefect.minorUnits) : 0;
 		const defectCode: DmsMeeDefectCode = "OTHER";
 		void runStep("mee", async () => {
 			await recordDmsMeeDefectsApi(selectedRegistryId, {
@@ -275,9 +288,12 @@ export const DmsRegistriesLifecycleSection: React.FC<
 			showToast("Выберите реестр ДМС для сверки оплаты", "warning");
 			return;
 		}
-		const parsedPaid = parseNonNegativeRublesDraft(paidRubInput);
+		const parsedPaid = parseNonNegativeMajorDraft(paidRubInput, effectiveCurrency);
 		if (parsedPaid.kind !== "valid") {
-			const msg = "Укажите сумму оплаты цифрами, например 15 000 или 1 250,50";
+			const msg =
+				effectiveCurrency === "RUB"
+					? "Укажите сумму оплаты цифрами, например 15 000 или 1 250,50"
+					: `Укажите сумму оплаты цифрами, например ${inputMeta.example}`;
 			setPaidRubError(msg);
 			showToast(msg, "warning");
 			return;
@@ -285,7 +301,7 @@ export const DmsRegistriesLifecycleSection: React.FC<
 		setPaidRubError(null);
 		void runStep("reconcile", async () => {
 			await reconcileDmsRegistryPaymentApi(selectedRegistryId, {
-				paidAmountKopecks: Number(parsedPaid.kopecks),
+				paidAmountKopecks: Number(parsedPaid.minorUnits),
 				reconciliationActDate: todayYmd,
 			});
 			showToast("Оплата страховой сверена с реестром", "success");
@@ -375,9 +391,10 @@ export const DmsRegistriesLifecycleSection: React.FC<
 					<div className="space-y-2">
 						<div className="grid grid-cols-2 gap-2">
 							<DenteInput
-								label="Удержание экспертизы, ₽"
+								label={`Удержание экспертизы, ${inputMeta.symbol}`}
 								type="text"
-								inputMode="decimal"
+								inputMode={inputMeta.inputMode}
+								placeholder={inputMeta.placeholder}
 								value={defectRubInput}
 								error={defectRubError ?? undefined}
 								onChange={(e) => {
@@ -408,16 +425,16 @@ export const DmsRegistriesLifecycleSection: React.FC<
 
 					<div className="space-y-2">
 						<DenteInput
-							label="Сумма поступившей оплаты, ₽"
+							label={`Сумма поступившей оплаты, ${inputMeta.symbol}`}
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
 							value={paidRubInput}
 							error={paidRubError ?? undefined}
 							onChange={(e) => {
 								setPaidRubInput(e.target.value);
 								if (paidRubError) setPaidRubError(null);
 							}}
-							placeholder="15 000"
+							placeholder={effectiveCurrency === "RUB" ? "15 000" : inputMeta.placeholder}
 						/>
 						<DenteButton
 							variant="secondary"

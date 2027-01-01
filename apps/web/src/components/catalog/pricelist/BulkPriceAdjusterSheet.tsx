@@ -4,8 +4,18 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { basisPointsFromPercent, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	basisPointsFromPercent,
+	rublesToKopecks,
+	type WorldCurrencyCode,
+} from "@dental/shared";
 import { ArrowRight } from "lucide-react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import {
+	formatMajorDisplayMoney,
+	formatMinorDisplayMoney,
+	getCurrencyInputMeta,
+} from "../../../i18n/formatDisplayMoney";
 import { countLabel } from "../../../lib/russianPlural";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
@@ -41,6 +51,8 @@ export interface BulkPriceAdjusterSheetProps {
 	readonly selectedIds: readonly string[];
 	readonly activeCategory?: string | undefined;
 	readonly onApplied: (updatedMap: ReadonlyMap<string, number>) => Promise<void> | void;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 const MAX_SAFE_KOPECKS = BigInt(Number.MAX_SAFE_INTEGER);
@@ -134,6 +146,7 @@ export interface BulkAdjustValidationResult {
 export function validateBulkAdjustInputs(
 	percentInput: string,
 	fixedRubInput: string,
+	currencyCode?: WorldCurrencyCode | undefined,
 ): BulkAdjustValidationResult {
 	const trimmedPercent = percentInput.trim();
 	const parsedPercentStrict =
@@ -158,7 +171,15 @@ export function validateBulkAdjustInputs(
 	} else if (parsedFixedStrict !== null) {
 		const fixedKop = rublesToKopecks(parsedFixedStrict);
 		if (!Number.isSafeInteger(fixedKop) || Math.abs(fixedKop) > MAX_ABS_FIXED_KOPECKS) {
-			fixedRubError = "Укажите сумму от -1 000 000 до 1 000 000 ₽";
+			const minLabel = formatMajorDisplayMoney(-1_000_000, {
+				currencyCode,
+				trimWholeFraction: true,
+			}).replace(/\u00a0/g, " ");
+			const maxLabel = formatMajorDisplayMoney(1_000_000, {
+				currencyCode,
+				trimWholeFraction: true,
+			}).replace(/\u00a0/g, " ");
+			fixedRubError = `Укажите сумму от ${minLabel} до ${maxLabel}`;
 		}
 	}
 
@@ -218,7 +239,23 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 	selectedIds,
 	activeCategory,
 	onApplied,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
+	const formatRoundLabel = (amount: number): string =>
+		formatMajorDisplayMoney(amount, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			trimWholeFraction: true,
+		});
 	const hasSelection = selectedIds.length > 0;
 	const hasCategoryFilter = Boolean(activeCategory && activeCategory !== "all");
 	const initialScope: BulkAdjustScope = hasSelection
@@ -273,8 +310,8 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 	}, [effectiveScope, hasSelection, selectedIds, allItems, hasCategoryFilter, visibleCategoryItems]);
 
 	const validation = useMemo(
-		() => validateBulkAdjustInputs(percentInput, fixedRubInput),
-		[percentInput, fixedRubInput],
+		() => validateBulkAdjustInputs(percentInput, fixedRubInput, effectiveCurrency),
+		[percentInput, fixedRubInput, effectiveCurrency],
 	);
 	const hasInputError = Boolean(validation.percentError || validation.fixedRubError);
 
@@ -476,9 +513,10 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 							data-testid="bulk-adjust-percent-input"
 						/>
 						<DenteInput
-							label="Фиксированный сдвиг, ₽"
+							label={`Фиксированный сдвиг, ${inputMeta.symbol}`}
 							type="text"
-							inputMode="decimal"
+							inputMode={inputMeta.inputMode}
+							placeholder={inputMeta.placeholder}
 							value={fixedRubInput}
 							error={validation.fixedRubError}
 							onChange={(e) => {
@@ -498,9 +536,9 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 						ariaLabel="Правило округления цен"
 						options={[
 							{ value: "none", label: "Точно" },
-							{ value: "round_10", label: "До 10 ₽" },
-							{ value: "round_50", label: "До 50 ₽" },
-							{ value: "round_100", label: "До 100 ₽" },
+							{ value: "round_10", label: `До ${formatRoundLabel(10)}` },
+							{ value: "round_50", label: `До ${formatRoundLabel(50)}` },
+							{ value: "round_100", label: `До ${formatRoundLabel(100)}` },
 						]}
 						value={roundMode}
 						onChange={setRoundMode}
@@ -536,11 +574,22 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 									<div className="min-w-0 flex-1">
 										<div className="font-medium text-[var(--ink)] break-words leading-snug">{row.title}</div>
 										<div className="text-[11px] text-[var(--ink-muted)]">
-											{row.code || `${Math.round(kopecksToRubles(row.priceKopecks))} ₽`}
+											{row.code ||
+												formatMinorDisplayMoney(row.priceKopecks, {
+													currencyCode: effectiveCurrency,
+													...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+													trimWholeFraction: true,
+												})}
 										</div>
 									</div>
 									<div className="flex items-center gap-1.5 shrink-0">
-										<DenteMoney kopecks={row.priceKopecks} size="xs" emphasize="muted" />
+										<DenteMoney
+											kopecks={row.priceKopecks}
+											currencyCode={effectiveCurrency}
+											locale={effectiveLocale}
+											size="xs"
+											emphasize="muted"
+										/>
 										<ArrowRight className="w-3 h-3 text-[var(--ink-muted)]" />
 										{row.afterKopecks === null || row.deltaKopecks === null ? (
 											<span
@@ -552,6 +601,8 @@ export const BulkPriceAdjusterSheet: React.FC<BulkPriceAdjusterSheetProps> = ({
 										) : (
 											<DenteMoney
 												kopecks={row.afterKopecks}
+												currencyCode={effectiveCurrency}
+												locale={effectiveLocale}
 												size="sm"
 												emphasize={
 													row.deltaKopecks > 0

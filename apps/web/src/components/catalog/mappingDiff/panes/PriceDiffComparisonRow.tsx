@@ -3,8 +3,11 @@
  * Unified SSOT Presentation Module (Mandates 8b, 8zi, 8e, 8am)
  */
 
+import { RU_MONEY_MINUS, type WorldCurrencyCode } from "@dental/shared";
 import { ArrowRight, Check, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../../ui";
 import type { IngestedMappingItem } from "../types";
 import { calculateItemPriceDiff, type ItemPriceDiffResult } from "./usePriceDiffPanesState";
@@ -17,6 +20,8 @@ export interface PriceDiffComparisonRowProps {
 	readonly onToggleSelect?: (() => void) | undefined;
 	readonly onModifyDelta?: ((deltaRub: number) => void) | undefined;
 	readonly onSetZero?: (() => void) | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
@@ -27,7 +32,28 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 	onToggleSelect,
 	onModifyDelta,
 	onSetZero,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const formatStep = (amount: number): string =>
+		formatMajorDisplayMoney(amount, {
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			trimWholeFraction: true,
+		});
+	const safeFormatPrice = (amount: number): string =>
+		effectiveCurrency === "RUB" && currencyCode === undefined && locale === undefined
+			? formatPrice(amount)
+			: formatStep(amount);
+	const zeroLabel = formatStep(0);
+	const step100Label = formatStep(100);
 	const diff = diffResult ?? calculateItemPriceDiff(item);
 	const isWarranty = item.priceRub === 0;
 
@@ -44,10 +70,10 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 			return (
 				<span
 					className="pricelist-diff-confidence-badge medium"
-					title={`Повышение цены на ${formatPrice(diff.deltaRub)} (+${diff.deltaPercent}%)`}
+					title={`Повышение цены на ${safeFormatPrice(diff.deltaRub)} (+${diff.deltaPercent}%)`}
 				>
 					<TrendingUp size={11} style={{ display: "inline", marginRight: 3 }} />
-					{`+${formatPrice(diff.deltaRub)} (+${diff.deltaPercent}%)`}
+					{`+${safeFormatPrice(diff.deltaRub)} (+${diff.deltaPercent}%)`}
 				</span>
 			);
 		}
@@ -55,10 +81,10 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 			return (
 				<span
 					className="pricelist-diff-confidence-badge high"
-					title={`Снижение цены на ${formatPrice(Math.abs(diff.deltaRub))} (${diff.deltaPercent}%)`}
+					title={`Снижение цены на ${safeFormatPrice(Math.abs(diff.deltaRub))} (${diff.deltaPercent}%)`}
 				>
 					<TrendingDown size={11} style={{ display: "inline", marginRight: 3 }} />
-					{`${formatPrice(diff.deltaRub)} (${diff.deltaPercent}%)`}
+					{`${safeFormatPrice(diff.deltaRub)} (${diff.deltaPercent}%)`}
 				</span>
 			);
 		}
@@ -104,14 +130,14 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 				>
 					{diff.oldPriceRub > 0 ? (
 						<span style={{ color: "var(--muted)", textDecoration: "line-through" }}>
-							{formatPrice(diff.oldPriceRub)}
+							{safeFormatPrice(diff.oldPriceRub)}
 						</span>
 					) : (
 						<span style={{ color: "var(--muted)" }}>—</span>
 					)}
 					<ArrowRight size={12} style={{ color: "var(--muted)" }} />
 					<span style={{ color: isWarranty ? "var(--ok-fg)" : "var(--ink)" }}>
-						{isWarranty ? "0 ₽ (Гарантия)" : formatPrice(item.priceRub)}
+						{isWarranty ? `${zeroLabel} (Гарантия)` : safeFormatPrice(item.priceRub)}
 					</span>
 				</div>
 
@@ -121,26 +147,26 @@ export const PriceDiffComparisonRow: React.FC<PriceDiffComparisonRowProps> = ({
 							variant="secondary"
 							size="sm"
 							onClick={() => onModifyDelta(-100)}
-							title="Уменьшить цену на 100 ₽"
+							title={`Уменьшить цену на ${step100Label}`}
 						>
-							-100 ₽
+							{`${RU_MONEY_MINUS}${step100Label}`}
 						</DenteButton>
 						<DenteButton
 							variant="secondary"
 							size="sm"
 							onClick={() => onModifyDelta(100)}
-							title="Увеличить цену на 100 ₽"
+							title={`Увеличить цену на ${step100Label}`}
 						>
-							+100 ₽
+							{`+${step100Label}`}
 						</DenteButton>
 						<DenteButton
 							variant="secondary"
 							size="sm"
 							className={isWarranty ? "border-[var(--ok-fg)] text-[var(--ok-fg)]" : ""}
 							onClick={onSetZero}
-							title="Установить 0 ₽ (Гарантийный случай / бесплатно)"
+							title={`Установить ${zeroLabel} (Гарантийный случай / бесплатно)`}
 						>
-							0 ₽
+							{zeroLabel}
 						</DenteButton>
 					</div>
 				)}
