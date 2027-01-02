@@ -37,7 +37,7 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 			<HygieneStudioModal isOpen={true} onClose={() => {}} patientName="Иванова Мария" />,
 		);
 
-		assert.ok(modalHtml.includes("Не измерено"), "Unmeasured OHI-S must render calm 'Не измерено'");
+		assert.ok(modalHtml.includes("· не измерено"), "Unmeasured OHI-S must render calm '· не измерено'");
 		assert.equal(modalHtml.includes("✓ Норма (0.0)"), false, "Must NOT render contradictory green ✓ Норма (0.0) when unmeasured");
 		assert.ok(modalHtml.includes("Отметить норму"), "Must show neutral action 'Отметить норму'");
 		assert.equal(modalHtml.includes("Норма (0,0)"), false, "Must NOT duplicate 'Норма (0,0)' preset chip alongside 'Отметить норму'");
@@ -217,8 +217,8 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-ats-notice"'), "Disconnected empty studio must explain dialing is unavailable instead of fake active keypad");
 		assert.equal(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'), false, "Must NOT duplicate Connect ATS CTA in mobile footer");
 		assert.equal(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'), false, "Must NOT show non-contextual Book button on empty disconnected journal");
-		assert.equal(emptyHtml.includes("Входящие и исходящие звонки появятся здесь автоматически"), false, "Must NOT promise calls appear automatically when ATS is disconnected");
-		assert.ok(emptyHtml.includes("Набор номера появится здесь автоматически."));
+		assert.equal(emptyHtml.includes("появится здесь автоматически"), false, "Must NOT promise automatic dialpad text repetition when disconnected");
+		assert.ok(emptyHtml.includes("Набор из журнала и карты откроется сразу после подключения АТС."));
 		assert.ok(emptyHtml.includes("Подключите АТС, чтобы принимать звонки и звонить из карты пациента."));
 		assert.ok(emptyHtml.includes("Подключить АТС"));
 		assert.ok(emptyHtml.includes("АТС не подключена"), "Must NOT lie about ATS connected when only local WS exists");

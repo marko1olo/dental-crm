@@ -157,6 +157,7 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 			titleId="recalls-hub-title"
 			size={isEmptyQueue ? "lg" : "studio"}
 			fillBody={!isEmptyQueue}
+			initialFocus="surface"
 			closeOnBackdrop
 			testId="patient-recalls-hub-modal"
 			headerActions={

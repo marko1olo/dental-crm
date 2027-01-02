@@ -83,7 +83,8 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.equal(emptyHtml.includes('placeholder="Номер телефона"'), false);
 		assert.equal(emptyHtml.includes("появятся здесь автоматически"), false);
 		assert.ok(emptyHtml.includes("Подключите АТС, чтобы принимать звонки и звонить из карты пациента."));
-		assert.ok(emptyHtml.includes("Чтобы звонить из журнала и карты, подключите АТС. Набор номера появится здесь автоматически."));
+		assert.ok(emptyHtml.includes("Набор из журнала и карты откроется сразу после подключения АТС."));
+		assert.equal(emptyHtml.includes("появится здесь автоматически"), false);
 		assert.ok(emptyHtml.includes("border-[var(--line-strong)]/70"), "Left call filter tablist must have visible border in Light theme");
 		assert.ok(emptyHtml.includes("max-w-[760px]"), "Empty disconnected telephony modal must be compact lg size");
 		assert.ok(emptyHtml.includes("items-center justify-center p-4 sm:p-6"), "Right ATS notice pane must center vertically without 500px bottom gap");
@@ -208,6 +209,9 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.ok(modalHtml.includes("По прейскуранту"));
 		assert.ok(modalHtml.includes("налёта"));
 		assert.equal(modalHtml.includes("зубного налета"), false);
+		assert.ok(modalHtml.includes("твёрдых тканей"));
+		assert.equal(modalHtml.includes("твердых тканей"), false);
+		assert.ok(modalHtml.includes("· не измерено"));
 		assert.equal(modalHtml.includes("Из шаблона"), false);
 		assert.equal(modalHtml.includes("5 500"), false, "Must NOT display hardcoded 5 500 ₽ when clinic serviceCatalog has no matching item");
 		assert.equal(modalHtml.includes("6 200"), false);
@@ -261,15 +265,16 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.ok(footerHtml.includes("Отмена"));
 		assert.ok(footerHtml.includes("hidden sm:flex"), "Mobile sticky footer must stay 1 row without secondary print/copy buttons");
 		assert.equal(
-			footerHtml.split("max-md:[&amp;.dente-ui-btn]:px-2.5").length - 1,
+			footerHtml.split("max-md:px-2.5").length - 1,
 			2,
-			"Both print and copy buttons must outrank DenteButton size=md max-md:px-4",
+			"Both print and copy buttons must apply clean max-md:px-2.5 over :where(data-size='md')",
 		);
 		assert.equal(
-			footerHtml.split("max-md:[&amp;.dente-ui-btn]:text-xs").length - 1,
+			footerHtml.split("max-md:text-xs").length - 1,
 			2,
-			"Both print and copy buttons must outrank DenteButton size=md max-md:text-base",
+			"Both print and copy buttons must apply clean max-md:text-xs over :where(data-size='md')",
 		);
+		assert.equal(footerHtml.includes(".dente-ui-btn]:"), false, "Must not keep legacy [&.dente-ui-btn]: override hacks after :where() Layer-0 fix");
 
 		const ohisHtml = renderToStaticMarkup(
 			React.createElement(HygieneStudioOhisSection, {
@@ -279,7 +284,8 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 			}),
 		);
 		assert.ok(ohisHtml.includes(">Лёгкий<"));
-		assert.ok(ohisHtml.includes("max-md:[&amp;.dente-ui-btn]:px-1.5"));
+		assert.ok(ohisHtml.includes("max-md:px-1.5"));
+		assert.equal(ohisHtml.includes(".dente-ui-btn]:"), false);
 		assert.equal(ohisHtml.includes(">Хорошая<"), false);
 		assert.ok(ohisHtml.includes("bg-[var(--paper)]"));
 	});
@@ -305,7 +311,7 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 			}),
 		);
 		assert.equal(modalHtml.includes("3/16"), false, "Must NOT preselect 3/16\" (4.5 oz) or 3/16 Medium when no elastic scheme is chosen");
-		assert.ok(modalHtml.includes("Не выбран"));
+		assert.ok(modalHtml.includes("Не задан"));
 		assert.ok(modalHtml.includes("Схема тяг не выбрана"));
 		assert.ok(modalHtml.includes("Нет расчёта\u00A0ТРГ"));
 		assert.ok(modalHtml.includes("Визит через 4\u00A0недели"));
@@ -313,6 +319,7 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.equal(modalHtml.includes("визит через 4 нед."), false);
 		assert.ok(modalHtml.includes("ortho-drag-handle"));
 		assert.ok(modalHtml.includes("Скопировать на нижнюю"));
+		assert.ok(modalHtml.includes("shadow-none"));
 		assert.ok(modalHtml.includes("NiTi термоактивный"));
 		assert.equal(modalHtml.includes("NiTi Термоактивный"), false);
 		assert.ok(modalHtml.includes("Дуги: верхняя 0.014&quot; · нижняя 0.014&quot;") || modalHtml.includes('Дуги: верхняя 0.014" · нижняя 0.014"'));
@@ -339,7 +346,7 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 			false,
 			"Must NOT fabricate 3/16\" (4.5 oz) or 3/16 Medium from default React state when elastic scheme is provided without choosing a size",
 		);
-		assert.ok(modalHtmlWithScheme.includes("Не выбран"));
+		assert.ok(modalHtmlWithScheme.includes("Не задан"));
 
 		const tabsHtmlNoElastic = renderToStaticMarkup(
 			React.createElement(OrthodonticsTabsContent, {
@@ -360,7 +367,7 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 			}),
 		);
 		assert.equal(tabsHtmlNoElastic.includes("3/16"), false, "Empty selectedElasticId must hide stale size value in select");
-		assert.ok(tabsHtmlNoElastic.includes("Не выбран"));
+		assert.ok(tabsHtmlNoElastic.includes("Не задан"));
 
 		const memoWithoutSize = formatOrthodonticPatientMemo({
 			clinicName: "Клиника",

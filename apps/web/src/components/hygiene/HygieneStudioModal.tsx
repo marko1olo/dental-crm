@@ -286,6 +286,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 			}
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
+			initialFocus="surface"
 			testId="hygiene-studio-modal"
 			footer={
 				<HygieneStudioFooter

@@ -300,7 +300,7 @@ export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps>
 				<PhoneOff className="w-7 h-7 text-[var(--ink-muted)]/70" aria-hidden="true" />
 				<div className="text-sm font-semibold text-[var(--ink)]">Набор номера недоступен</div>
 				<p className="text-xs text-[var(--ink-muted)] leading-5 max-w-[280px]">
-					Чтобы звонить из журнала и карты, подключите АТС. Набор номера появится здесь автоматически.
+					Набор из журнала и карты откроется сразу после подключения АТС.
 				</p>
 				{onOpenAtsSettings && (
 					<DenteButton

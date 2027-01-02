@@ -39,7 +39,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 	return (
 		<div className="space-y-2.5 p-2.5 sm:p-3 bg-[var(--paper-soft)] rounded-xl">
 			<div className="flex items-center justify-between flex-wrap gap-2">
-				<div className="flex items-center flex-wrap gap-2">
+				<div className="flex items-center flex-wrap gap-1.5">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
 						Индекс OHI-S
 					</span>
@@ -51,7 +51,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								: `text-xs px-2.5 py-0.5 rounded-full border font-semibold ${selectedOhiS.badgeClass}`
 						}
 					>
-						{isUnmeasured ? "Не измерено" : formattedRatingText}
+						{isUnmeasured ? "· не измерено" : formattedRatingText}
 					</span>
 					{selectedOhiS.debris !== null && selectedOhiS.calculus !== null && (
 						<span className="text-xs text-[var(--ink-muted)]">
@@ -68,7 +68,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 						data-testid="hygiene-btn-ideal-ohis-studio"
 						onClick={() => setOhisTeeth(createIdealOhiSTeethScores())}
 						leftIcon={isIdealMeasured ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : undefined}
-						className={`max-md:min-h-[44px] max-md:[&.dente-ui-btn]:px-3 max-md:[&.dente-ui-btn]:text-xs px-2.5 py-1 text-xs font-semibold rounded-lg ${
+						className={`max-md:min-h-[44px] max-md:px-3 max-md:text-xs px-2.5 py-1 text-xs font-semibold rounded-lg shadow-none ${
 							isIdealMeasured
 								? "border-[var(--ok-fg)]/35! bg-[var(--ok-bg)]! text-[var(--ok-fg)]! hover:opacity-90"
 								: ""
@@ -88,7 +88,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								? <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 								: <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 						}
-						className="max-md:min-h-[44px] max-md:[&.dente-ui-btn]:px-3 max-md:[&.dente-ui-btn]:text-xs px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
+						className="max-md:min-h-[44px] max-md:px-3 max-md:text-xs px-2.5 py-1 text-xs font-medium rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					>
 						{isDetailedOpen ? "Скрыть расчёт по зубам" : "Позубный расчёт"}
 					</DenteButton>
@@ -130,7 +130,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 									setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
 								}
 							}}
-							className={`w-full sm:w-auto min-w-0 h-11 min-h-[44px] md:h-8 md:min-h-[32px] max-md:[&.dente-ui-btn]:px-1.5 max-md:[&.dente-ui-btn]:text-xs max-md:[&.dente-ui-btn]:min-w-0 px-2.5 rounded-lg font-medium text-xs shrink-0 whitespace-nowrap justify-center ${
+							className={`w-full sm:w-auto min-w-0 h-11 min-h-[44px] md:h-8 md:min-h-[32px] max-md:px-1.5 max-md:text-xs max-md:min-w-0 px-2.5 rounded-lg font-medium text-xs shrink-0 whitespace-nowrap justify-center ${
 								isPresetActive
 									? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] font-semibold"
 									: "bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)]"

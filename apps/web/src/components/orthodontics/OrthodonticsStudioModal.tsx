@@ -276,21 +276,20 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							<h2 className="m-0 text-sm sm:text-base font-bold leading-snug tracking-tight text-[var(--ink)] truncate">
 								Ортодонтическая студия
 							</h2>
-							<p className="m-0 text-xs leading-5 text-[var(--ink-muted)] flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-								<span>{patientName}</span>
-								<span aria-hidden="true">·</span>
-								<span className="whitespace-nowrap">
-									{skeletalClassInfo ? `${skeletalClassInfo.skeletalClass}\u00A0класс` : "Нет расчёта\u00A0ТРГ"}
-								</span>
-								<span aria-hidden="true">·</span>
-								<span className="whitespace-nowrap">
-									{protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап"}
-								</span>
-								<span aria-hidden="true">·</span>
-								<span className="whitespace-nowrap">
-									{`Визит через ${countLabel(protocol.nextVisitWeeks, "неделю", "недели", "недель").replace(/ /g, "\u00A0")}`}
-								</span>
-							</p>
+							<div className="m-0 text-xs leading-5 text-[var(--ink-muted)] space-y-0.5">
+								<div className="truncate font-medium text-[var(--ink-2)]">{patientName}</div>
+								<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+									<span className="whitespace-nowrap">
+										{skeletalClassInfo ? `${skeletalClassInfo.skeletalClass}\u00A0класс` : "Нет расчёта\u00A0ТРГ"}
+									</span>
+									<span className="whitespace-nowrap">
+										{`·\u00A0${protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап"}`}
+									</span>
+									<span className="whitespace-nowrap">
+										{`·\u00A0Визит через ${countLabel(protocol.nextVisitWeeks, "неделю", "недели", "недель").replace(/ /g, "\u00A0")}`}
+									</span>
+								</div>
+							</div>
 						</div>
 					</div>
 					<DenteButton type="button" variant="ghost" size="md" onClick={handleClose} aria-label="Закрыть студию" className="ortho-close-btn max-sm:min-h-[46px] max-sm:min-w-[46px] px-0">

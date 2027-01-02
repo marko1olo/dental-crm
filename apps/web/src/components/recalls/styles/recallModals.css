@@ -94,7 +94,7 @@
 
 .recall-empty-state {
 	text-align: center;
-	padding: 32px 16px;
+	padding: 14px 12px;
 	color: var(--rm-text-muted);
 }
 .recall-empty-icon { color: var(--primary); margin: 0 auto 12px; opacity: 0.85; }

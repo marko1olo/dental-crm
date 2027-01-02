@@ -64,7 +64,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 			}`}
 		>
 			{/* Search & Filters */}
-			<div className="p-3 border-b border-[var(--line)] bg-[var(--paper-strong)] space-y-2 shrink-0">
+			<div className="p-3 border-b border-[var(--line)] bg-[var(--paper)] space-y-2 shrink-0">
 				<DenteInput
 					type="text"
 					value={searchQuery}

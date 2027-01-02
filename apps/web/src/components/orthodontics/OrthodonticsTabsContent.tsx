@@ -407,7 +407,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							variant="secondary"
 							size="sm"
 							onClick={handleSyncUpperToLower}
-							className="shrink-0 whitespace-nowrap"
+							className="shrink-0 whitespace-nowrap font-medium text-xs max-md:text-sm max-md:px-3 max-md:h-11 max-md:min-h-[44px] shadow-none"
 						>
 							Скопировать на нижнюю
 						</DenteButton>
@@ -515,7 +515,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 									<span className="text-xs font-medium text-[var(--ink-2)] shrink-0">Размер</span>
 									<DenteSelect
 										ariaLabel="Размер эластиков"
-										placeholder="Не выбран"
+										placeholder="Не задан"
 										value={selectedElastic ? selectedElasticSize : ""}
 										options={[
 											{ value: "3/16 Medium", label: '3/16" (4.5 oz)' },
