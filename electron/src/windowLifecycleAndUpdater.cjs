@@ -272,7 +272,10 @@ function applyGpuCommandLineSwitches(app, userDataDir) {
 		logger.warn("GPU crash-loop fallback activated (--disable-gpu)");
 	} else {
 		// Apply high-performance GPU switches only when crash-loop guard & low-spec mode are off
-		const isLowSpec = String(process.env.DENTE_LOW_SPEC_MODE || "") === "1";
+		const rawLowSpec =
+			String(process.env.DENTE_LOW_SPEC ?? "").trim() ||
+			String(process.env.DENTE_LOW_SPEC_MODE ?? "").trim();
+		const isLowSpec = rawLowSpec === "1";
 		if (!isLowSpec) {
 			app.commandLine.appendSwitch("force_high_performance_gpu");
 			app.commandLine.appendSwitch("enable-gpu-rasterization");

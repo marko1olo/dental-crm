@@ -106,6 +106,17 @@ function mergeUniqueStrings(existing: readonly string[] | null | undefined, inco
 	return result;
 }
 
+class OnboardingV2RouteError extends Error {
+	constructor(
+		public readonly statusCode: 400 | 401 | 403 | 404 | 409,
+		public readonly code: string,
+		message: string,
+	) {
+		super(message);
+		this.name = "OnboardingV2RouteError";
+	}
+}
+
 export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<void> {
 	/**
 	 * POST /api/onboarding/v2/ai-preview
@@ -681,7 +692,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 		handler: async ({ organizationId, principal, tx }) => {
 			if (!principal.userId) {
 				return {
-					roleTrackId: principal.role ?? "owner",
+					roleTrackId: null,
 					status: "not_started" as const,
 					completedStepsJson: [],
 					checklistDismissedKeys: [],
@@ -705,7 +716,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 
 			if (!progress) {
 				return {
-					roleTrackId: principal.role ?? "owner",
+					roleTrackId: principal.role ?? null,
 					status: "not_started" as const,
 					completedStepsJson: [],
 					checklistDismissedKeys: [],
@@ -740,6 +751,16 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 		permission: V2_STAFF_ANY_PERMISSION,
 		authOptions: V2_AUTH,
 		idempotency: "optional_header",
+		onHandlerError: (err, reply) => {
+			if (err instanceof OnboardingV2RouteError) {
+				reply.code(err.statusCode).send({
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		execute: async ({ organizationId, principal, tx, request, reply }) => {
 			if (!principal.userId) {
 				return reply.code(401).send({
@@ -772,7 +793,14 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				.for("update")
 				.limit(1);
 
-			const nextRoleTrack = body.roleTrackId ?? existing?.roleTrackId ?? principal.role ?? "owner";
+			const nextRoleTrack = body.roleTrackId ?? existing?.roleTrackId ?? principal.role;
+			if (!nextRoleTrack) {
+				throw new OnboardingV2RouteError(
+					400,
+					"RoleTrackRequired",
+					"Не удалось определить трек обучения для сотрудника. Укажите roleTrackId.",
+				);
+			}
 			const nextStatus = body.status ?? existing?.status ?? "in_progress";
 			const nextCompletedSteps = mergeUniqueStrings(
 				existing?.completedStepsJson,

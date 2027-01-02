@@ -1,7 +1,7 @@
 import type {
 	LicensePlanTier,
 	LicenseSubscriptionStatus,
-	SignedOfflineLicenseCertificate,
+	StoredOfflineLicenseRecord,
 } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -53,7 +53,7 @@ export const organizationSubscriptions = pgTable(
 		lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
 		lastOnlineSyncAt: timestamp("last_online_sync_at", { withTimezone: true }),
 		offlineCertificateJson: jsonb("offline_certificate_json").$type<
-			SignedOfflineLicenseCertificate | null
+			StoredOfflineLicenseRecord | null
 		>(),
 		certificateSha256: text("certificate_sha256"),
 		updatedByUserId: uuid("updated_by_user_id").references(() => users.id, {

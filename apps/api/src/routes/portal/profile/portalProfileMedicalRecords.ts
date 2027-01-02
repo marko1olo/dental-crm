@@ -218,7 +218,9 @@ export async function fetchPatientMedicalRecords(
 					eq(generatedDocuments.organizationId, organizationId),
 					eq(generatedDocuments.status, "issued"),
 				),
-			);
+			)
+			.orderBy(desc(generatedDocuments.issuedAt), desc(generatedDocuments.id))
+			.limit(200);
 
 		const documents = rawDocuments.map((doc) => ({
 			id: doc.id,

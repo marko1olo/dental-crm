@@ -22,7 +22,10 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import { createCashboxRefundResponseApi } from "../../../../services/patientsApi";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import { StaffActionAuditService } from "../../../../services/audit/staffActionAuditService";
-import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter";
+import {
+	DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING,
+	KktLanPrinterService,
+} from "../../../../services/hardware/kktLanPrinter";
 import type {
 	RefundClinicInfo,
 	RefundFiscalInfo,
@@ -117,6 +120,8 @@ export interface ExecuteCashboxRefundResult {
 	readonly finalFiscalSign?: string | undefined;
 	readonly finalOfdUrl?: string | undefined;
 	readonly finalQueueId?: string | undefined;
+	readonly needsLedgerReconciliation?: boolean | undefined;
+	readonly fiscalWarning?: string | undefined;
 	readonly errorMessage?: string | undefined;
 }
 
@@ -145,6 +150,10 @@ export async function executeCashboxRefundApiCall(
 			readOptionalString(resData, "fiscalReceiptNumber");
 		const finalFiscalSign = readOptionalString(resData, "fiscalSign");
 		const finalOfdUrl = readOptionalString(resData, "ofdVerificationUrl");
+		const needsLedgerReconciliation = resData.needsLedgerReconciliation === true;
+		const fiscalWarning =
+			readOptionalString(resData, "fiscalWarning")?.trim() ||
+			(needsLedgerReconciliation ? DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING : undefined);
 		return {
 			ok: true,
 			isOffline,
@@ -153,6 +162,8 @@ export async function executeCashboxRefundApiCall(
 			finalFiscalSign,
 			finalOfdUrl,
 			finalQueueId,
+			...(needsLedgerReconciliation ? { needsLedgerReconciliation: true } : {}),
+			...(fiscalWarning ? { fiscalWarning } : {}),
 		};
 	}
 
@@ -392,6 +403,8 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		let finalOfdUrl: string | undefined = undefined;
 		let finalQueueId: string | undefined = undefined;
 		let isOffline = false;
+		let needsLedgerReconciliation = false;
+		let fiscalWarning: string | undefined = undefined;
 
 		let refundSucceeded = false;
 
@@ -418,11 +431,19 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 				finalDocNumber = apiResult.finalDocNumber;
 				finalFiscalSign = apiResult.finalFiscalSign;
 				finalOfdUrl = apiResult.finalOfdUrl;
+				needsLedgerReconciliation = apiResult.needsLedgerReconciliation === true;
+				fiscalWarning = apiResult.fiscalWarning;
 
-				if (isOffline) {
-					showToast("ККТ временно офлайн: чек возврата поставлен в серверную очередь ОФД", "warning");
+				if (needsLedgerReconciliation) {
+					showToast(
+						fiscalWarning || DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING,
+						"warning",
+						9000,
+					);
+				} else if (isOffline) {
+					showToast("Касса временно недоступна: чек возврата поставили в очередь печати", "warning");
 				} else {
-					showToast(`Чек возврата «Возврат прихода» №${finalDocNumber || "б/н"} фискализирован`, "success");
+					showToast(`Чек возврата №${finalDocNumber || "б/н"} напечатан`, "success");
 				}
 				StaffActionAuditService.logPaymentRefund({
 					patientId,
@@ -452,6 +473,8 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 					ofdUrl: finalOfdUrl,
 					queueId: finalQueueId,
 					isOfflineBuffered: isOffline,
+					...(needsLedgerReconciliation ? { needsLedgerReconciliation: true } : {}),
+					...(fiscalWarning ? { fiscalWarning } : {}),
 				});
 				setCompletedResult(calculation);
 				setActiveTab("receipt");
@@ -510,6 +533,11 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 			});
 			const printResult = await KktLanPrinterService.printRefundReceipt(refundPayload);
 			if (printResult.success && (printResult.fnSerial || printResult.fiscalDocNum || printResult.fiscalSign)) {
+				const warningText =
+					printResult.fiscalWarning?.trim() ||
+					(printResult.needsLedgerReconciliation === true
+						? DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING
+						: undefined);
 				setFiscalInfo((prev) => ({
 					fnSerial: printResult.fnSerial ?? prev?.fnSerial,
 					fiscalDocNumber: printResult.fiscalDocNum ?? prev?.fiscalDocNumber,
@@ -517,8 +545,32 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 					ofdUrl: printResult.ofdVerificationUrl ?? prev?.ofdUrl,
 					queueId: printResult.queueId ?? prev?.queueId,
 					isOfflineBuffered: false,
+					...(printResult.needsLedgerReconciliation === true
+						? { needsLedgerReconciliation: true }
+						: prev?.needsLedgerReconciliation === true
+							? { needsLedgerReconciliation: true }
+							: {}),
+					...(warningText ? { fiscalWarning: warningText } : prev?.fiscalWarning ? { fiscalWarning: prev.fiscalWarning } : {}),
 				}));
-				showToast("Чек возврата фискализирован на ККТ", "success");
+				if (printResult.needsLedgerReconciliation === true || warningText) {
+					showToast(warningText || DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING, "warning", 9000);
+				} else {
+					showToast("Чек возврата напечатан на кассе", "success");
+				}
+			} else if (printResult.needsLedgerReconciliation === true || printResult.fiscalWarning) {
+				const warningText =
+					printResult.fiscalWarning?.trim() || DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING;
+				setFiscalInfo((prev) => ({
+					fnSerial: printResult.fnSerial ?? prev?.fnSerial,
+					fiscalDocNumber: printResult.fiscalDocNum ?? prev?.fiscalDocNumber,
+					fiscalSign: printResult.fiscalSign ?? prev?.fiscalSign,
+					ofdUrl: printResult.ofdVerificationUrl ?? prev?.ofdUrl,
+					queueId: printResult.queueId ?? prev?.queueId,
+					isOfflineBuffered: prev?.isOfflineBuffered ?? false,
+					needsLedgerReconciliation: true,
+					fiscalWarning: warningText,
+				}));
+				showToast(warningText, "warning", 9000);
 			} else if (printResult.error) {
 				showToast(printResult.error, "warning");
 			}

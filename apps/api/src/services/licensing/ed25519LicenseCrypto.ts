@@ -6,6 +6,13 @@ import {
 } from "node:crypto";
 import {
 	canonicalizeLicensePayload,
+	computeMaxStaffForChairsLimit,
+	DENTE_LICENSE_TOKEN_V1_PREFIX,
+	DENTE_LICENSE_TOKEN_V2_PREFIX,
+	DENTE_LICENSE_V2_ISSUER,
+	denteV2LicenseClaimsSchema,
+	type DenteV2LicenseClaims,
+	mapDenteV2PlanCodeToTier,
 	type OfflineLicenseCertificatePayload,
 	offlineLicenseCertificatePayloadSchema,
 	type SignedOfflineLicenseCertificate,
@@ -14,16 +21,48 @@ import {
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("ed25519LicenseCrypto");
+const ED25519_SIGNATURE_BYTES = 64;
+const MS_PER_DAY = 86_400_000;
+const MAX_GRACE_PERIOD_DAYS = 90;
+const BASE64URL_PART_RE = /^[A-Za-z0-9_-]+$/;
+const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export interface LicenseSignatureVerificationResult {
 	readonly valid: boolean;
 	readonly reason:
 		| "OK"
 		| "MalformedCertificate"
+		| "UnsupportedLicenseVersion"
 		| "UnknownSigningKey"
-		| "InvalidSignature";
+		| "InvalidSignature"
+		| "LicenseTenantMismatch"
+		| "LicenseExpired";
 	readonly message: string;
 }
+
+export type DenteV2LifecycleStatus =
+	| "active"
+	| "grace_period"
+	| "expired_soft_warning";
+
+export type DenteV2TokenVerificationResult =
+	| {
+			readonly valid: true;
+			readonly reason: "OK";
+			readonly message: string;
+			readonly claims: DenteV2LicenseClaims;
+			readonly mappedPayload: OfflineLicenseCertificatePayload;
+			readonly status: DenteV2LifecycleStatus;
+			readonly isPastExpiresAt: boolean;
+			readonly isPastGraceUntil: boolean;
+			readonly cloudAiAllowed: boolean;
+			readonly readExportAlwaysAllowed: true;
+	  }
+	| {
+			readonly valid: false;
+			readonly reason: Exclude<LicenseSignatureVerificationResult["reason"], "OK">;
+			readonly message: string;
+	  };
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -172,4 +211,229 @@ export function verifyOfflineLicenseCertificate(
 			message: "Ошибка проверки криптографической подписи сертификата лицензии.",
 		};
 	}
+}
+
+/**
+ * Верифицирует подписанный Ed25519 токен лицензии формата `DENTE2.<payloadB64>.<sigB64>`
+ * (Control Plane) и строго отображает claims в `OfflineLicenseCertificatePayload`.
+ * Устаревший формат `DENTE1.` без `kid`/`graceUntil`/`features` отклоняется fail-closed.
+ */
+export function verifyDenteV2LicenseToken(
+	rawToken: unknown,
+	options: {
+		readonly publicKeysByKid?: ReadonlyMap<string, string> | undefined;
+		readonly now?: Date | undefined;
+		readonly expectedOrganizationId?: string | undefined;
+		readonly rejectExpired?: boolean | undefined;
+	} = {},
+): DenteV2TokenVerificationResult {
+	if (typeof rawToken !== "string") {
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message: "Токен лицензии должен быть строкой формата DENTE2.",
+		};
+	}
+	const token = rawToken.trim();
+	if (!token) {
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message: "Токен лицензии пуст.",
+		};
+	}
+	const parts = token.split(".");
+	const prefix = parts[0];
+	if (prefix === DENTE_LICENSE_TOKEN_V1_PREFIX) {
+		return {
+			valid: false,
+			reason: "UnsupportedLicenseVersion",
+			message:
+				"Устаревший формат лицензии DENTE1 не поддерживается. Выпустите токен DENTE2.",
+		};
+	}
+	if (prefix !== DENTE_LICENSE_TOKEN_V2_PREFIX || parts.length !== 3) {
+		return {
+			valid: false,
+			reason: "UnsupportedLicenseVersion",
+			message: "Неподдерживаемый формат токена лицензии. Ожидается DENTE2.",
+		};
+	}
+
+	const payloadB64 = parts[1];
+	const sigB64 = parts[2];
+	if (
+		!payloadB64 ||
+		!sigB64 ||
+		!BASE64URL_PART_RE.test(payloadB64) ||
+		!BASE64URL_PART_RE.test(sigB64)
+	) {
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message: "Повреждена структура токена лицензии DENTE2.",
+		};
+	}
+
+	let parsedJson: unknown;
+	try {
+		parsedJson = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err) },
+			"Failed to decode DENTE2 license token JSON payload",
+		);
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message: "Не удалось прочитать полезную нагрузку токена лицензии DENTE2.",
+		};
+	}
+
+	const parsedClaims = denteV2LicenseClaimsSchema.safeParse(parsedJson);
+	if (!parsedClaims.success) {
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message:
+				parsedClaims.error.issues[0]?.message ??
+				"Поля токена лицензии DENTE2 не соответствуют контракту.",
+		};
+	}
+
+	const claims = parsedClaims.data;
+	if (FORBIDDEN_PROTO_KEYS.has(claims.kid)) {
+		return {
+			valid: false,
+			reason: "UnknownSigningKey",
+			message: "Недопустимый идентификатор ключа подписи лицензии.",
+		};
+	}
+
+	const envKeys = loadLicensePublicKeysFromEnv();
+	const pem =
+		options.publicKeysByKid?.get(claims.kid) ?? envKeys.get(claims.kid);
+	if (!pem) {
+		return {
+			valid: false,
+			reason: "UnknownSigningKey",
+			message: `Публичный ключ лицензии (keyId="${claims.kid}") не найден.`,
+		};
+	}
+
+	try {
+		const signatureBuf = Buffer.from(sigB64, "base64url");
+		if (signatureBuf.byteLength !== ED25519_SIGNATURE_BYTES) {
+			return {
+				valid: false,
+				reason: "InvalidSignature",
+				message: "Неверная длина подписи Ed25519 токена лицензии.",
+			};
+		}
+		const publicKey = createPublicKey(pem);
+		const isValid = verify(
+			null,
+			Buffer.from(payloadB64, "utf8"),
+			publicKey,
+			signatureBuf,
+		);
+		if (!isValid) {
+			return {
+				valid: false,
+				reason: "InvalidSignature",
+				message: "Подпись Ed25519 токена лицензии DENTE2 не прошла проверку.",
+			};
+		}
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), keyId: claims.kid },
+			"Ed25519 DENTE2 license verification threw crypto error",
+		);
+		return {
+			valid: false,
+			reason: "InvalidSignature",
+			message: "Ошибка проверки криптографической подписи токена лицензии.",
+		};
+	}
+
+	const issuedMs = Date.parse(claims.issuedAt);
+	const expiresMs = Date.parse(claims.expiresAt);
+	const graceMs = Date.parse(claims.graceUntil);
+	if (
+		!Number.isFinite(issuedMs) ||
+		!Number.isFinite(expiresMs) ||
+		!Number.isFinite(graceMs) ||
+		issuedMs > expiresMs ||
+		expiresMs > graceMs
+	) {
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message: "Некорректные даты действия или льготного периода в токене лицензии.",
+		};
+	}
+	const gracePeriodDays = Math.round((graceMs - expiresMs) / MS_PER_DAY);
+	if (gracePeriodDays < 0 || gracePeriodDays > MAX_GRACE_PERIOD_DAYS) {
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message: "Льготный период токена лицензии выходит за допустимые пределы (0–90 дн.).",
+		};
+	}
+
+	if (
+		options.expectedOrganizationId !== undefined &&
+		claims.tenantId !== options.expectedOrganizationId
+	) {
+		return {
+			valid: false,
+			reason: "LicenseTenantMismatch",
+			message: "Токен лицензии выдан для другой клиники.",
+		};
+	}
+
+	const mappedPayload = offlineLicenseCertificatePayloadSchema.parse({
+		version: 1,
+		licenseId: claims.orderId,
+		organizationId: claims.tenantId,
+		keyId: claims.kid,
+		planTier: mapDenteV2PlanCodeToTier(claims.planCode),
+		maxChairs: claims.chairsLimit,
+		maxStaff: computeMaxStaffForChairsLimit(claims.chairsLimit),
+		features: [...claims.features],
+		issuedAt: claims.issuedAt,
+		expiresAt: claims.expiresAt,
+		gracePeriodDays,
+		issuer: DENTE_LICENSE_V2_ISSUER,
+	});
+
+	const nowMs = (options.now ?? new Date()).getTime();
+	const isPastExpiresAt = nowMs > expiresMs;
+	const isPastGraceUntil = nowMs > graceMs;
+	const status: DenteV2LifecycleStatus = !isPastExpiresAt
+		? "active"
+		: !isPastGraceUntil
+			? "grace_period"
+			: "expired_soft_warning";
+
+	if (options.rejectExpired === true && isPastGraceUntil) {
+		return {
+			valid: false,
+			reason: "LicenseExpired",
+			message: "Срок действия лицензии и льготный период истекли.",
+		};
+	}
+
+	return {
+		valid: true,
+		reason: "OK",
+		message: "Токен лицензии DENTE2 подтверждён.",
+		claims,
+		mappedPayload,
+		status,
+		isPastExpiresAt,
+		isPastGraceUntil,
+		cloudAiAllowed: !isPastGraceUntil && claims.features.includes("ai_cloud"),
+		readExportAlwaysAllowed: true,
+	};
 }

@@ -21,6 +21,59 @@ export type LicenseSubscriptionStatus =
 
 export const DEFAULT_LICENSE_GRACE_PERIOD_DAYS = 14;
 export const LICENSE_CERTIFICATE_VERSION = 1 as const;
+export const DENTE_LICENSE_TOKEN_V2_PREFIX = "DENTE2" as const;
+export const DENTE_LICENSE_TOKEN_V1_PREFIX = "DENTE1" as const;
+export const DENTE_LICENSE_V2_ISSUER = "DENTE SaaS Control Plane" as const;
+
+export const DENTE_V2_PLAN_CODES = ["solo", "clinic", "network"] as const;
+export type DenteV2PlanCode = (typeof DENTE_V2_PLAN_CODES)[number];
+
+export const DENTE_V2_FEATURE_FLAGS = [
+	"ai_cloud",
+	"revenue_autopilot",
+	"multi_branch",
+	"whitelabel_pwa",
+] as const;
+
+export const denteV2LicenseClaimsSchema = z
+	.object({
+		schemaVersion: z.literal(2),
+		kid: z.string().trim().min(1).max(64),
+		tenantId: z.string().uuid(),
+		orderId: z.string().uuid(),
+		clinicName: z.string().min(1),
+		inn: z.string().min(1),
+		planCode: z.enum(DENTE_V2_PLAN_CODES),
+		chairsLimit: z.number().int().min(1).max(500),
+		issuedAt: z.string().datetime({ offset: true }),
+		expiresAt: z.string().datetime({ offset: true }),
+		graceUntil: z.string().datetime({ offset: true }),
+		features: z.array(z.enum(DENTE_V2_FEATURE_FLAGS)).max(64),
+		monthlyAiTokenQuota: z.number().int().nonnegative(),
+	})
+	.strict();
+
+export type DenteV2LicenseClaims = z.infer<typeof denteV2LicenseClaimsSchema>;
+
+export function mapDenteV2PlanCodeToTier(planCode: DenteV2PlanCode): LicensePlanTier {
+	switch (planCode) {
+		case "solo":
+			return "solo";
+		case "clinic":
+			return "small_clinic";
+		case "network":
+			return "network";
+	}
+}
+
+export function computeMaxStaffForChairsLimit(chairsLimit: number): number {
+	const truncated = Math.trunc(chairsLimit);
+	if (!Number.isFinite(truncated) || truncated <= 0) {
+		throw new RangeError("Лимит кресел должен быть положительным целым числом.");
+	}
+	const safeChairs = Math.min(500, truncated);
+	return Math.min(5000, safeChairs * 5);
+}
 
 export const offlineLicenseCertificatePayloadSchema = z
 	.object({
@@ -59,6 +112,19 @@ export const signedOfflineLicenseCertificateSchema = z
 export type SignedOfflineLicenseCertificate = z.infer<
 	typeof signedOfflineLicenseCertificateSchema
 >;
+
+export const denteV2StoredEnvelopeSchema = z
+	.object({
+		format: z.literal("DENTE2"),
+		token: z.string().min(16),
+		payload: offlineLicenseCertificatePayloadSchema,
+	})
+	.strict();
+
+export type DenteV2StoredEnvelope = z.infer<typeof denteV2StoredEnvelopeSchema>;
+export type StoredOfflineLicenseRecord =
+	| SignedOfflineLicenseCertificate
+	| DenteV2StoredEnvelope;
 
 export const activateOfflineLicenseBodySchema = z
 	.object({

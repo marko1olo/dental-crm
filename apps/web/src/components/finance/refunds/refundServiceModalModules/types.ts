@@ -46,6 +46,8 @@ export interface RefundFiscalInfo {
 	readonly ofdUrl?: string | undefined;
 	readonly queueId?: string | undefined;
 	readonly isOfflineBuffered: boolean;
+	readonly needsLedgerReconciliation?: boolean | undefined;
+	readonly fiscalWarning?: string | undefined;
 }
 
 export interface RefundClinicInfo {

@@ -7,6 +7,7 @@ import {
 	organizations,
 	users,
 } from "../../db/schema.js";
+import { isLowSpecEnv } from "../../lib/hddPerformanceConfig.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { resolveTelegramRuntimeContextWithDb } from "../../routes/telegram/telegramRuntimeResolver.js";
 import { sendTelegramTextMessage } from "../../telegramTransport.js";
@@ -52,7 +53,7 @@ export const ACTION_TASK_LOW_SPEC_INTERVAL_MS = 30 * 60_000;
 export function resolveActionTaskMaterializeIntervalMs(
 	env: NodeJS.ProcessEnv = process.env,
 ): number {
-	return env.DENTE_LOW_SPEC === "1"
+	return isLowSpecEnv(env)
 		? ACTION_TASK_LOW_SPEC_INTERVAL_MS
 		: ACTION_TASK_MATERIALIZE_INTERVAL_MS;
 }

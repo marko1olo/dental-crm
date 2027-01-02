@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, Clock, QrCode } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, QrCode } from "lucide-react";
 import {
 	generateThermalRefundReceiptText,
 	sanitizeSignatureSvg,
@@ -23,15 +23,34 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 }) => {
 	return (
 		<div className="space-y-4">
-			<div className="p-4 rounded-2xl bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 flex items-center gap-3 text-[var(--ok-fg)]">
-				<CheckCircle2 className="w-6 h-6 shrink-0 text-[var(--ok-fg)]" />
-				<div>
-					<div className="font-bold text-sm">Возврат проведён в кассе</div>
-					<div className="text-xs opacity-90">
-						Чек «Возврат прихода» поставлен в фискальную очередь ОФД. Комиссия врача удержана.
+			{fiscalInfo?.needsLedgerReconciliation === true ? (
+				<div
+					role="alert"
+					data-testid="refund-ledger-reconciliation-warning"
+					className="p-4 rounded-2xl bg-[var(--warn-bg)] border border-[var(--warn-fg)]/30 flex items-start gap-3 text-[var(--warn-fg)]"
+				>
+					<AlertTriangle className="w-6 h-6 shrink-0 text-[var(--warn-fg)] mt-0.5" />
+					<div>
+						<div className="font-bold text-sm">Чек напечатан — проверьте учёт</div>
+						<div className="text-xs opacity-95 mt-0.5">
+							{fiscalInfo.fiscalWarning ||
+								"Чек возврата уже напечатан на кассе, но обновление учёта требует сверки. Не печатайте чек повторно — проверьте остаток кассы и статус оплаты."}
+						</div>
 					</div>
 				</div>
-			</div>
+			) : (
+				<div className="p-4 rounded-2xl bg-[var(--ok-bg)] border border-[var(--ok-fg)]/30 flex items-center gap-3 text-[var(--ok-fg)]">
+					<CheckCircle2 className="w-6 h-6 shrink-0 text-[var(--ok-fg)]" />
+					<div>
+						<div className="font-bold text-sm">Возврат проведён в кассе</div>
+						<div className="text-xs opacity-90">
+							{fiscalInfo?.isOfflineBuffered
+								? "Чек возврата поставлен в очередь печати. Комиссия врача удержана."
+								: "Чек возврата оформлен на кассе. Комиссия врача удержана."}
+						</div>
+					</div>
+				</div>
+			)}
 
 			<div className="flex flex-col sm:flex-row gap-4 items-start">
 				{/* Thermal ASCII Receipt Paper */}

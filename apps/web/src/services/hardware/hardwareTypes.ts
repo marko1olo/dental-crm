@@ -89,6 +89,8 @@ export interface FiscalReceiptPrintResult {
 	readonly qrString?: string | undefined;
 	readonly ofdVerificationUrl?: string | undefined;
 	readonly queueId?: string | undefined;
+	readonly needsLedgerReconciliation?: boolean | undefined;
+	readonly fiscalWarning?: string | undefined;
 	readonly error?: string | undefined;
 }
 

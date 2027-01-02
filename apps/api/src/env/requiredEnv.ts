@@ -145,19 +145,21 @@ export const REQUIRED_ENV: readonly RequiredEnvEntry[] = [
 		 * пациентов и лиды в чужой клинике, вбрасывает сообщения от имени
 		 * пациента и показывает врачам уведомления о несуществующих звонках.
 		 *
-		 * Требуется именно ОБЩИЙ секрет, а не пер-канальные `VK_WEBHOOK_SECRET` /
-		 * `TELEPHONY_WEBHOOK_SECRET` / `MAX_WEBHOOK_SECRET`: `configuredSecret()`
-		 * берёт пер-канальный, а при его отсутствии откатывается на общий. Задав
-		 * только один пер-канальный, владелец закрыл бы один канал из трёх и
-		 * оставил два открытыми. Общий закрывает все три сразу.
+		 * Требуется именно ОБЩИЙ секрет для каналов на `webhookAuth.ts`, а не
+		 * пер-канальные `VK_WEBHOOK_SECRET` / `TELEPHONY_WEBHOOK_SECRET` /
+		 * `FLEXBE_WEBHOOK_SECRET`: `configuredSecret()` берёт пер-канальный, а при
+		 * его отсутствии откатывается на общий. Задав только один пер-канальный,
+		 * владелец оставил бы остальные открытыми. (MAX после Batch590 требует
+		 * отдельный per-org секрет и не откатывается на глобальный env.)
 		 */
 		name: "DENTE_WEBHOOK_SECRET",
 		breaks:
-			"вебхуки VK, телефонии и MAX принимают ЛЮБОЙ запрос без проверки — " +
-			"это не отказ функции, а открытый периметр",
+			"вебхуки VK, телефонии и партнёрских интеграций принимают ЛЮБОЙ запрос " +
+			"без проверки — это не отказ функции, а открытый периметр",
 		readAt:
-			"apps/api/src/security/webhookAuth.ts:68; apps/api/src/routes/vk.ts:27; " +
-			"apps/api/src/routes/telephony.ts:45,151; apps/api/src/routes/max.ts:85",
+			"apps/api/src/security/webhookAuth.ts; apps/api/src/services/telephony/telephonySecurity.ts; " +
+			"apps/api/src/routes/integrations/diagnocat.ts; apps/api/src/routes/integrations/flexbe.ts; " +
+			"apps/api/src/routes/sberbankRoutes/acquiringWebhookSecurity.ts",
 	},
 ];
 

@@ -371,6 +371,7 @@ export function buildClinicEnvContent(cfg, existingEnv = {}) {
 		"NODE_ENV=production",
 		`DENTE_NODE_ROLE=${cfg.nodeRole}`,
 		`DENTE_MEMORY_TIER=${cfg.ramProfile.tier}`,
+		`DENTE_LOW_SPEC=${cfg.ramProfile.lowSpecMode ? "1" : "0"}`,
 		`DENTE_LOW_SPEC_MODE=${cfg.ramProfile.lowSpecMode ? "1" : "0"}`,
 		`NODE_OPTIONS=${cfg.nodeOptions}`,
 		`API_HOST=${cfg.apiHost}`,
@@ -722,6 +723,8 @@ export async function runCrossOsBootstrap({
 	process.env.NODE_ENV = process.env.NODE_ENV || "production";
 	process.env.DENTE_NODE_ROLE = liveCfg.nodeRole;
 	process.env.DENTE_MEMORY_TIER = liveCfg.ramProfile.tier;
+	process.env.DENTE_LOW_SPEC = liveCfg.ramProfile.lowSpecMode ? "1" : "0";
+	process.env.DENTE_LOW_SPEC_MODE = liveCfg.ramProfile.lowSpecMode ? "1" : "0";
 	process.env.API_HOST = liveCfg.apiHost;
 	process.env.PORT = String(liveCfg.port);
 	process.env.API_PORT = String(liveCfg.port);

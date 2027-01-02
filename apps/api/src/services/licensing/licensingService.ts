@@ -1,11 +1,13 @@
 import {
 	canonicalizeLicensePayload,
 	DEFAULT_LICENSE_GRACE_PERIOD_DAYS,
+	denteV2StoredEnvelopeSchema,
 	type EvaluatedLicenseState,
 	type LicensePlanTier,
 	type LicenseSubscriptionStatus,
 	sha256Hex,
 	signedOfflineLicenseCertificateSchema,
+	type StoredOfflineLicenseRecord,
 	type UpsertSubscriptionBody,
 } from "@dental/shared";
 import { eq } from "drizzle-orm";
@@ -14,7 +16,10 @@ import {
 	organizationSubscriptions,
 	type OrganizationSubscriptionRow,
 } from "../../db/schema.js";
-import { verifyOfflineLicenseCertificate } from "./ed25519LicenseCrypto.js";
+import {
+	verifyDenteV2LicenseToken,
+	verifyOfflineLicenseCertificate,
+} from "./ed25519LicenseCrypto.js";
 
 const MS_PER_DAY = 86_400_000;
 
@@ -157,18 +162,24 @@ function buildStateFromRow(
 	let gracePeriodDays = row.gracePeriodDays;
 
 	if (row.offlineCertificateJson) {
-		const parsedCert = signedOfflineLicenseCertificateSchema.safeParse(
+		const parsedV2Envelope = denteV2StoredEnvelopeSchema.safeParse(
 			row.offlineCertificateJson,
 		);
-		if (parsedCert.success && parsedCert.data.payload.organizationId === orgId) {
-			const verifyRes = verifyOfflineLicenseCertificate(parsedCert.data, {
+		if (parsedV2Envelope.success) {
+			const v2Res = verifyDenteV2LicenseToken(parsedV2Envelope.data.token, {
 				publicKeysByKid: options.publicKeysByKid,
+				now,
+				expectedOrganizationId: orgId,
 			});
-			signatureValid = verifyRes.valid;
-			isOfflineVerified = verifyRes.valid;
+			const envelopeMatchesSigned =
+				v2Res.valid &&
+				canonicalizeLicensePayload(v2Res.mappedPayload) ===
+					canonicalizeLicensePayload(parsedV2Envelope.data.payload);
+			signatureValid = envelopeMatchesSigned;
+			isOfflineVerified = envelopeMatchesSigned;
 
-			if (verifyRes.valid) {
-				const payload = parsedCert.data.payload;
+			if (v2Res.valid && envelopeMatchesSigned) {
+				const payload = v2Res.mappedPayload;
 				planTier = payload.planTier;
 				maxChairs = payload.maxChairs;
 				maxStaff = payload.maxStaff;
@@ -179,11 +190,37 @@ function buildStateFromRow(
 				expiresAt = new Date(payload.expiresAt);
 				gracePeriodDays = payload.gracePeriodDays;
 			} else {
-				// GOV-P0-1: Fail-closed — подделанный сертификат не может повышать привилегии или включать cloud-флаги
 				invalidSignatureDetected = true;
 			}
 		} else {
-			invalidSignatureDetected = true;
+			const parsedCert = signedOfflineLicenseCertificateSchema.safeParse(
+				row.offlineCertificateJson,
+			);
+			if (parsedCert.success && parsedCert.data.payload.organizationId === orgId) {
+				const verifyRes = verifyOfflineLicenseCertificate(parsedCert.data, {
+					publicKeysByKid: options.publicKeysByKid,
+				});
+				signatureValid = verifyRes.valid;
+				isOfflineVerified = verifyRes.valid;
+
+				if (verifyRes.valid) {
+					const payload = parsedCert.data.payload;
+					planTier = payload.planTier;
+					maxChairs = payload.maxChairs;
+					maxStaff = payload.maxStaff;
+					features = [...payload.features];
+					licenseId = payload.licenseId;
+					keyId = payload.keyId;
+					issuedAt = new Date(payload.issuedAt);
+					expiresAt = new Date(payload.expiresAt);
+					gracePeriodDays = payload.gracePeriodDays;
+				} else {
+					// GOV-P0-1: Fail-closed — подделанный сертификат не может повышать привилегии или включать cloud-флаги
+					invalidSignatureDetected = true;
+				}
+			} else {
+				invalidSignatureDetected = true;
+			}
 		}
 	}
 
@@ -257,70 +294,104 @@ export async function activateOfflineLicenseCertificate(
 	rawCertificate: unknown,
 	options: LicensingEvaluationOptions = {},
 ): Promise<EvaluatedLicenseState> {
-	const parsed = signedOfflineLicenseCertificateSchema.safeParse(rawCertificate);
-	if (!parsed.success) {
-		throw new LicenseServiceError(
-			400,
-			"InvalidLicenseFormat",
-			parsed.error.issues[0]?.message ??
-				"Некорректный формат офлайн-сертификата лицензии.",
-		);
-	}
-
-	const cert = parsed.data;
-	if (cert.payload.organizationId !== organizationId) {
-		throw new LicenseServiceError(
-			403,
-			"LicenseTenantMismatch",
-			"Сертификат лицензии выдан для другой клиники.",
-		);
-	}
-
-	const verification = verifyOfflineLicenseCertificate(cert, {
-		publicKeysByKid: options.publicKeysByKid,
-	});
-	if (!verification.valid) {
-		throw new LicenseServiceError(
-			400,
-			"InvalidLicenseSignature",
-			verification.message,
-		);
-	}
-
 	const now = options.now ?? new Date();
-	const issuedAt = new Date(cert.payload.issuedAt);
-	const expiresAt = new Date(cert.payload.expiresAt);
+	let payload;
+	let storedRecord: StoredOfflineLicenseRecord;
+	let certHash: string;
+
+	if (typeof rawCertificate === "string") {
+		const v2Res = verifyDenteV2LicenseToken(rawCertificate, {
+			publicKeysByKid: options.publicKeysByKid,
+			now,
+			expectedOrganizationId: organizationId,
+		});
+		if (!v2Res.valid) {
+			if (v2Res.reason === "LicenseTenantMismatch") {
+				throw new LicenseServiceError(403, "LicenseTenantMismatch", v2Res.message);
+			}
+			if (v2Res.reason === "UnsupportedLicenseVersion") {
+				throw new LicenseServiceError(400, "UnsupportedLicenseVersion", v2Res.message);
+			}
+			if (v2Res.reason === "MalformedCertificate") {
+				throw new LicenseServiceError(400, "InvalidLicenseFormat", v2Res.message);
+			}
+			throw new LicenseServiceError(400, "InvalidLicenseSignature", v2Res.message);
+		}
+		payload = v2Res.mappedPayload;
+		storedRecord = {
+			format: "DENTE2",
+			token: rawCertificate.trim(),
+			payload,
+		};
+		certHash = sha256Hex(rawCertificate.trim());
+	} else {
+		const parsed = signedOfflineLicenseCertificateSchema.safeParse(rawCertificate);
+		if (!parsed.success) {
+			throw new LicenseServiceError(
+				400,
+				"InvalidLicenseFormat",
+				parsed.error.issues[0]?.message ??
+					"Некорректный формат офлайн-сертификата лицензии.",
+			);
+		}
+
+		const cert = parsed.data;
+		if (cert.payload.organizationId !== organizationId) {
+			throw new LicenseServiceError(
+				403,
+				"LicenseTenantMismatch",
+				"Сертификат лицензии выдан для другой клиники.",
+			);
+		}
+
+		const verification = verifyOfflineLicenseCertificate(cert, {
+			publicKeysByKid: options.publicKeysByKid,
+		});
+		if (!verification.valid) {
+			throw new LicenseServiceError(
+				400,
+				"InvalidLicenseSignature",
+				verification.message,
+			);
+		}
+
+		payload = cert.payload;
+		storedRecord = cert;
+		certHash = sha256Hex(
+			JSON.stringify({
+				algorithm: cert.algorithm,
+				payload: canonicalizeLicensePayload(cert.payload),
+				signatureBase64Url: cert.signatureBase64Url,
+			}),
+		);
+	}
+
+	const issuedAt = new Date(payload.issuedAt);
+	const expiresAt = new Date(payload.expiresAt);
 	const timing = evaluateTiming({
 		expiresAt,
-		gracePeriodDays: cert.payload.gracePeriodDays,
+		gracePeriodDays: payload.gracePeriodDays,
 		now,
 		hasCertificateOrPaidPlan: true,
 	});
-	const certHash = sha256Hex(
-		JSON.stringify({
-			algorithm: cert.algorithm,
-			payload: canonicalizeLicensePayload(cert.payload),
-			signatureBase64Url: cert.signatureBase64Url,
-		}),
-	);
 
 	const [upserted] = await tx
 		.insert(organizationSubscriptions)
 		.values({
 			organizationId,
-			planTier: cert.payload.planTier,
+			planTier: payload.planTier,
 			status: timing.status,
-			licenseId: cert.payload.licenseId,
-			signingKeyId: cert.payload.keyId,
-			maxChairs: cert.payload.maxChairs,
-			maxStaff: cert.payload.maxStaff,
-			featuresJson: [...cert.payload.features],
+			licenseId: payload.licenseId,
+			signingKeyId: payload.keyId,
+			maxChairs: payload.maxChairs,
+			maxStaff: payload.maxStaff,
+			featuresJson: [...payload.features],
 			issuedAt,
 			expiresAt,
-			gracePeriodDays: cert.payload.gracePeriodDays,
+			gracePeriodDays: payload.gracePeriodDays,
 			graceEndsAt: timing.graceEndsAt,
 			lastVerifiedAt: now,
-			offlineCertificateJson: cert,
+			offlineCertificateJson: storedRecord,
 			certificateSha256: certHash,
 			updatedByUserId: userId,
 			updatedAt: now,
@@ -328,19 +399,19 @@ export async function activateOfflineLicenseCertificate(
 		.onConflictDoUpdate({
 			target: organizationSubscriptions.organizationId,
 			set: {
-				planTier: cert.payload.planTier,
+				planTier: payload.planTier,
 				status: timing.status,
-				licenseId: cert.payload.licenseId,
-				signingKeyId: cert.payload.keyId,
-				maxChairs: cert.payload.maxChairs,
-				maxStaff: cert.payload.maxStaff,
-				featuresJson: [...cert.payload.features],
+				licenseId: payload.licenseId,
+				signingKeyId: payload.keyId,
+				maxChairs: payload.maxChairs,
+				maxStaff: payload.maxStaff,
+				featuresJson: [...payload.features],
 				issuedAt,
 				expiresAt,
-				gracePeriodDays: cert.payload.gracePeriodDays,
+				gracePeriodDays: payload.gracePeriodDays,
 				graceEndsAt: timing.graceEndsAt,
 				lastVerifiedAt: now,
-				offlineCertificateJson: cert,
+				offlineCertificateJson: storedRecord,
 				certificateSha256: certHash,
 				updatedByUserId: userId,
 				updatedAt: now,

@@ -74,6 +74,15 @@ export function isAsyncLoggingAllowed(): boolean {
 }
 
 /**
+ * Проверка флага пониженного потребления ресурсов (единый контракт DENTE_LOW_SPEC / legacy DENTE_LOW_SPEC_MODE).
+ * Явное значение `"0"` в `DENTE_LOW_SPEC` имеет приоритет над `DENTE_LOW_SPEC_MODE`.
+ */
+export function isLowSpecEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+	const raw = env.DENTE_LOW_SPEC?.trim() || env.DENTE_LOW_SPEC_MODE?.trim() || "";
+	return raw === "1";
+}
+
+/**
  * Применение значений окружения по умолчанию для медленных HDD.
  * Вызывается на самом раннем этапе загрузки server.ts, до инициализации пула pg.Pool.
  * Если PG_POOL_MAX не задан в .env, выставляет безопасный лимит 10 (или 5 при DENTE_LOW_SPEC=1),
@@ -84,7 +93,7 @@ export function applyHddPerformanceDefaults(): void {
 		return;
 	}
 
-	const isLowSpec = process.env.DENTE_LOW_SPEC === "1";
+	const isLowSpec = isLowSpecEnv();
 	const targetPoolMax = isLowSpec ? HDD_LOW_SPEC_POOL_MAX : HDD_DEFAULT_POOL_MAX;
 
 	if (!process.env.PG_POOL_MAX || process.env.PG_POOL_MAX.trim() === "") {

@@ -40,6 +40,9 @@ import type {
 	KktLanPrinterConfig,
 } from "./hardwareTypes.js";
 
+export const DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING =
+	"Чек возврата уже напечатан на кассе, но обновление учёта требует сверки. Не печатайте чек повторно — проверьте остаток кассы и статус оплаты.";
+
 export class KktLanPrinterService {
 	public static readonly FAILURE_THRESHOLD = 5;
 	public static readonly RESET_TIMEOUT_MS = 15000;
@@ -495,6 +498,13 @@ export class KktLanPrinterService {
 					typeof rawData.hardwareWarning === "string" && rawData.hardwareWarning
 						? rawData.hardwareWarning
 						: undefined;
+				const needsLedgerReconciliation = rawData.needsLedgerReconciliation === true;
+				const fiscalWarning =
+					typeof rawData.fiscalWarning === "string" && rawData.fiscalWarning.trim()
+						? rawData.fiscalWarning.trim()
+						: needsLedgerReconciliation
+							? DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING
+							: undefined;
 				const resultStatus: FiscalReceiptPrintResult["status"] = isOffline ? "hardware_offline" : "printed";
 				return {
 					success: !isOffline,
@@ -506,6 +516,8 @@ export class KktLanPrinterService {
 					printedAt: typeof rawData.receiptIssuedAt === "string" && rawData.receiptIssuedAt ? rawData.receiptIssuedAt : now.toISOString(),
 					qrString: isOffline ? undefined : typeof rawData.qrString === "string" ? rawData.qrString : undefined,
 					ofdVerificationUrl: isOffline ? undefined : typeof rawData.ofdVerificationUrl === "string" ? rawData.ofdVerificationUrl : undefined,
+					...(needsLedgerReconciliation ? { needsLedgerReconciliation: true } : {}),
+					...(fiscalWarning ? { fiscalWarning } : {}),
 					error: isOffline
 						? hardwareWarning || "Кассовый аппарат временно не отвечает. Не удалось подтвердить печать чека."
 						: undefined,
@@ -655,6 +667,8 @@ export class KktLanPrinterService {
 				fiscalDocumentNumber: z.union([z.string(), z.number()]).optional(),
 				fiscalSign: z.string().optional(),
 				ofdVerificationUrl: z.string().optional(),
+				needsLedgerReconciliation: z.boolean().optional(),
+				fiscalWarning: z.string().optional(),
 				message: z.string().optional(),
 			})
 			.passthrough();
@@ -694,6 +708,13 @@ export class KktLanPrinterService {
 				} else {
 					this.recordSuccess();
 				}
+				const needsLedgerReconciliation = data.needsLedgerReconciliation === true;
+				const fiscalWarning =
+					typeof data.fiscalWarning === "string" && data.fiscalWarning.trim()
+						? data.fiscalWarning.trim()
+						: needsLedgerReconciliation
+							? DEFAULT_FISCAL_LEDGER_RECONCILIATION_WARNING
+							: undefined;
 				return {
 					success: !isOffline,
 					status: isOffline ? "hardware_offline" : "printed",
@@ -707,6 +728,8 @@ export class KktLanPrinterService {
 					fnSerial: isOffline ? undefined : data.fnSerial,
 					printedAt: now.toISOString(),
 					ofdVerificationUrl: isOffline ? undefined : data.ofdVerificationUrl,
+					...(needsLedgerReconciliation ? { needsLedgerReconciliation: true } : {}),
+					...(fiscalWarning ? { fiscalWarning } : {}),
 					error: isOffline
 						? data.message || "Кассовый аппарат временно не отвечает. Не удалось отправить чек возврата."
 						: undefined,

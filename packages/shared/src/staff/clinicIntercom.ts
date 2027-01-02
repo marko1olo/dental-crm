@@ -431,7 +431,7 @@ export const staffMemberPresenceItemSchema = z.object({
 	status: z.enum(["online", "in_visit", "busy", "away", "offline"]),
 	currentVisitId: z.string().uuid().nullable().optional(),
 	currentPatientName: z.string().nullable().optional(),
-	lastSeenAt: z.string(),
+	lastSeenAt: z.string().nullable(),
 });
 export type StaffMemberPresenceItem = z.infer<typeof staffMemberPresenceItemSchema>;
 

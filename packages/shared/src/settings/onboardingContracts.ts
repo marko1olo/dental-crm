@@ -206,7 +206,7 @@ export type OnboardingV2TrainingSandboxResponse = z.infer<
 
 export const onboardingV2MyProgressSchema = z
 	.object({
-		roleTrackId: z.string(),
+		roleTrackId: z.string().nullable(),
 		status: onboardingProgressStatusSchema,
 		completedStepsJson: z.array(z.string()),
 		checklistDismissedKeys: z.array(z.string()),

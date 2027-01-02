@@ -3,7 +3,7 @@ import { generateUuidV7, shiftCalendarDay } from "@dental/shared";
 import { getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useWebsocket } from "../../../hooks/useWebsocket";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { isBotChannelPlaceholderName } from "../../../lib/channelLabels";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
@@ -26,6 +26,49 @@ import {
 	type InboxStatusFilter,
 	type OmnichannelOperatorDeskProps,
 } from "./types";
+
+export interface QuickBookingToastOutcome {
+	readonly message: string;
+	readonly tone: "success" | "warning" | "info";
+	readonly durationMs?: number | undefined;
+}
+
+export function resolveQuickBookingToast(
+	data: Record<string, unknown>,
+	sendConfirmationRequested: boolean,
+): QuickBookingToastOutcome {
+	const confirmationSent =
+		typeof data.confirmationSent === "boolean" ? data.confirmationSent : undefined;
+	const confirmationError =
+		typeof data.confirmationError === "string" && data.confirmationError.trim()
+			? data.confirmationError.trim()
+			: undefined;
+
+	if (confirmationSent === false && (sendConfirmationRequested || confirmationError)) {
+		const reason = confirmationError ?? "сообщение не доставлено";
+		return {
+			message: `Запись на приём оформлена, но сообщение в чат не отправилось: ${reason}. Свяжитесь с пациентом вручную.`,
+			tone: "warning",
+			durationMs: 7000,
+		};
+	}
+	if (!sendConfirmationRequested) {
+		return {
+			message: "Запись на приём оформлена. Подтверждение в чат не отправляли.",
+			tone: "success",
+		};
+	}
+	if (confirmationSent === true) {
+		return {
+			message: "Запись на приём оформлена, подтверждение отправили в чат.",
+			tone: "success",
+		};
+	}
+	return {
+		message: "Запись на приём оформлена. Проверьте доставку подтверждения в переписке.",
+		tone: "info",
+	};
+}
 
 export function useOmnichannelOperatorDesk({
 	onOpenPatientCard,
@@ -460,14 +503,25 @@ export function useOmnichannelOperatorDesk({
 				}),
 			});
 
-			const rawData = await res.json();
-			const data = (rawData?.data ?? rawData) as { ok?: boolean; message?: string };
-			if (res.ok && data.ok) {
-				showToast("✓ Запись на приём оформлена! Пациент уведомлен в чате.", "success");
+			let rawData: unknown = null;
+			try {
+				rawData = await res.json();
+			} catch (parseErr: unknown) {
+				clientLogger.warn("[OmnichannelOperatorDesk] Invalid booking response JSON:", parseErr);
+			}
+			const unwrapped = unwrapApiEnvelope(rawData);
+			const data = isPlainRecord(unwrapped) ? unwrapped : {};
+			if (res.ok && data.ok === true) {
+				const toast = resolveQuickBookingToast(data, bookingSendConfirmation);
+				showToast(toast.message, toast.tone, toast.durationMs);
 				setIsQuickBookingOpen(false);
 				await fetchMessages(activeConv, false);
 			} else {
-				showToast(data.message || "Ошибка при создании записи", "error");
+				const errMsg =
+					typeof data.message === "string" && data.message.trim()
+						? data.message.trim()
+						: "Не удалось оформить запись. Повторите попытку.";
+				showToast(errMsg, "error");
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[OmnichannelOperatorDesk] Error booking appointment:", err);
