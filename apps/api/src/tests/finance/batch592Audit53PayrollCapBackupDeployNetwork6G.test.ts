@@ -63,6 +63,7 @@ import {
 import { registerBackupSnapshotRoutes } from "../../routes/backupSnapshotRoutes.js";
 import { registerNetworkPnlAndClearingRoutes } from "../../routes/network/networkPnlAndClearingRoutes.js";
 import { closeSettlementHandler } from "../../routes/payrollModules/payrollSettlementHandlers.js";
+import { reopenSettlementPeriodInDb } from "../../routes/payrollSettlementDbQueries.js";
 import { registerBackupRoutes } from "../../routes/settings/backupRoutes.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import {
@@ -296,10 +297,10 @@ describe("Batch592 Audit53-RO — Payroll TK 137 Cap, Split-Month Clawback, Back
 				phone: "+79001112201",
 			});
 			await tx.insert(doctorCommissions).values([
-				{ organizationId: ORG_PAYROLL, userId: DOC_CAP_A, doctorId: DOC_CAP_A, commissionPercent: "30", commissionPct: "30", isActive: true },
-				{ organizationId: ORG_PAYROLL, userId: DOC_CAP_B, doctorId: DOC_CAP_B, commissionPercent: "30", commissionPct: "30", isActive: true },
-				{ organizationId: ORG_PAYROLL, userId: DOC_SPLIT, doctorId: DOC_SPLIT, commissionPercent: "30", commissionPct: "30", isActive: true },
-				{ organizationId: ORG_PAYROLL, userId: DOC_AI, doctorId: DOC_AI, commissionPercent: "30", commissionPct: "30", isActive: true },
+				{ organizationId: ORG_PAYROLL, userId: DOC_CAP_A, doctorId: DOC_CAP_A, commissionPercent: "30", commissionPct: "30", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_PAYROLL, userId: DOC_CAP_B, doctorId: DOC_CAP_B, commissionPercent: "30", commissionPct: "30", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_PAYROLL, userId: DOC_SPLIT, doctorId: DOC_SPLIT, commissionPercent: "30", commissionPct: "30", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_PAYROLL, userId: DOC_AI, doctorId: DOC_AI, commissionPercent: "30", commissionPct: "30", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
 			]);
 			await tx.insert(cashBoxes).values({
 				id: BOX_PAY,
@@ -394,6 +395,8 @@ describe("Batch592 Audit53-RO — Payroll TK 137 Cap, Split-Month Clawback, Back
 		// DOC_AI: March 1_000_000 revenue with 80_000 debt
 		await seedCompletedPaidVisit({ orgId: ORG_PAYROLL, doctorId: DOC_AI, patientId: PAT_PAY, idx: 6, paidAtIso: "2026-03-15T10:00:00.000Z", amountKopecks: 1_000_000n });
 
+		// Ensure test 2 exercises AI payout_payroll on an open period (test 1's batch close for "all" finalized 2026-03 for DOC_AI;
+		// under F-01 conflict protection, a second close with a new idempotency key correctly returns 409 PayrollStatementAlreadyFinalized).
 		ownerPayToken = (
 			await issueStaffSession({
 				organizationId: ORG_PAYROLL,
@@ -783,6 +786,16 @@ describe("Batch592 Audit53-RO — Payroll TK 137 Cap, Split-Month Clawback, Back
 	});
 
 	it("2. AI payout_payroll obeys TK 137 cap (mainPayoutKop) & records real actor operatorName", async () => {
+		// Reopen DOC_AI's 2026-03 statement via the real append-only reopen path (F-01 forbids duplicate close with a new idempotency key)
+		const reopened = await reopenSettlementPeriodInDb(
+			ORG_PAYROLL,
+			DOC_AI,
+			"2026-03",
+			undefined,
+			crypto.randomUUID(),
+			{ userId: OWNER_PAY },
+		);
+		assert.ok(reopened, "DOC_AI 2026-03 statement must reopen cleanly before AI payout test");
 		const aiRes = (await handleManageStaffAnalytics(
 			{
 				action: "payout_payroll",
@@ -812,9 +825,11 @@ describe("Batch592 Audit53-RO — Payroll TK 137 Cap, Split-Month Clawback, Back
 				.where(
 					and(
 						eq(cashOperations.organizationId, ORG_PAYROLL),
+						eq(cashOperations.operationType, "expense"),
 						sql`${cashOperations.metadata}->>'doctorId' = ${DOC_AI}`,
 					),
 				)
+				.orderBy(desc(cashOperations.createdAt))
 				.limit(1),
 		);
 		assert.ok(op);

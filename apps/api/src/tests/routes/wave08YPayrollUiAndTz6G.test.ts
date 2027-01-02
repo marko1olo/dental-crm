@@ -133,6 +133,7 @@ describe("08Y follow-up: timezone SSOT hardening & payroll calculations rate met
 				commissionPercent: "0.00",
 				commissionPct: "0.00",
 				isActive: true,
+				effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 			});
 
 			const issued = await issueStaffSession({

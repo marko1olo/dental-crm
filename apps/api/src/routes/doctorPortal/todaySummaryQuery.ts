@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import {
 	basisPointsFromPercent,
 	percentageOfKopecks,
@@ -18,9 +18,13 @@ import {
 } from "../../services/finance/trainingSandboxIsolation.js";
 import { fetchDoctorPayrollDataset } from "../doctorPayrollDbQueries.js";
 import {
+	PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT,
 	resolveClinicTimeZone,
 	resolvePeriodDateBoundsInTimeZone,
 } from "../payrollModules/payrollTypesAndQueries.js";
+import { createApiLogger } from "../../observability/logger.js";
+
+const todaySummaryLog = createApiLogger("todaySummaryQuery");
 
 const PLANNED_APPOINTMENT_STATUSES = new Set([
 	"planned",
@@ -103,9 +107,14 @@ export async function computeDoctorTodayEarningsInTx(
 					eq(doctorCommissions.doctorId, doctorId),
 				),
 				eq(doctorCommissions.isActive, true),
+				lte(doctorCommissions.effectiveFrom, toDate),
 			),
 		)
-		.orderBy(sql`${doctorCommissions.effectiveFrom} desc`);
+		.orderBy(
+			desc(doctorCommissions.effectiveFrom),
+			desc(doctorCommissions.createdAt),
+			desc(doctorCommissions.id),
+		);
 
 	const pricelistRows = await tx
 		.select({
@@ -114,7 +123,15 @@ export async function computeDoctorTodayEarningsInTx(
 			doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
 		})
 		.from(pricelistDoctorPayrolls)
-		.where(eq(pricelistDoctorPayrolls.organizationId, organizationId));
+		.where(eq(pricelistDoctorPayrolls.organizationId, organizationId))
+		.orderBy(asc(pricelistDoctorPayrolls.id))
+		.limit(PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT);
+	if (pricelistRows.length === PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT) {
+		todaySummaryLog.warn(
+			{ organizationId, limit: PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT },
+			"pricelistDoctorPayrolls hit safety limit in computeDoctorTodayEarningsInTx",
+		);
+	}
 
 	const dataset = await fetchDoctorPayrollDataset({
 		orgId: organizationId,

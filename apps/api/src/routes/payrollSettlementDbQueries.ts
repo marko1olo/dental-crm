@@ -3,7 +3,7 @@
  * Mandate 8wy: 100% реальный PostgreSQL без моков и без raw SQL float.
  */
 
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { formatDateKeyInTimeZone, formatShortEntityCode, generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
@@ -36,6 +36,16 @@ export class NoUnlockedCashBoxError extends Error {
 	}
 }
 
+export class PayrollStatementConflictError extends Error {
+	readonly code = "PayrollStatementAlreadyFinalized";
+	readonly statusCode = 409;
+
+	constructor(periodKey: string) {
+		super(`Ведомость за период ${periodKey} уже утверждена. Переоткройте период или повторите запрос с исходным ключом операции.`);
+		this.name = "PayrollStatementConflictError";
+	}
+}
+
 export interface SettlementPeriodCloseParams {
 	readonly organizationId: string;
 	readonly doctorId: string;
@@ -60,6 +70,8 @@ export interface SettlementPeriodCloseParams {
 	// C3/S13-1: персистируются при закрытии ведомости (ст. 137 ТК РФ), см. negative_carry_over_kop.
 	readonly laborCode137DeferredKopecks?: number | undefined;
 	readonly negativeCarryOverKopecks?: number | undefined;
+	/** Exact pending clawback adjustment IDs included in the calculation (prevents racing refunds from being swallowed). */
+	readonly includedClawbackIds?: readonly string[] | undefined;
 	readonly grossRevenueRub?: number | undefined;
 	readonly labCostRub?: number | undefined;
 	readonly materialsCostRub?: number | undefined;
@@ -84,10 +96,30 @@ function resolveBoxBalanceKopecks(box: {
 	return box.balanceKopecks != null ? BigInt(box.balanceKopecks) : 0n;
 }
 
+function resolveShiftIncomeKopecks(shift: {
+	incomeTotalKopecks: number | bigint | null | undefined;
+}): bigint {
+	return shift.incomeTotalKopecks != null ? BigInt(shift.incomeTotalKopecks) : 0n;
+}
+
 function resolveShiftExpenseKopecks(shift: {
 	expenseTotalKopecks: number | bigint | null | undefined;
 }): bigint {
 	return shift.expenseTotalKopecks != null ? BigInt(shift.expenseTotalKopecks) : 0n;
+}
+
+/**
+ * Serializes concurrent close/reopen operations per (org, doctor, period) without requiring DDL UNIQUE index.
+ * Uses 64-bit `hashtextextended(..., 0)` advisory lock scoped to the transaction.
+ */
+export async function acquirePayrollStatementAdvisoryLock(
+	tx: TenantDb,
+	organizationId: string,
+	doctorId: string,
+	periodKey: string,
+): Promise<void> {
+	const lockKey = `${organizationId}:${doctorId}:${periodKey}`;
+	await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
 }
 
 async function resolveActorOperatorName(
@@ -219,6 +251,7 @@ export async function closeSettlementPeriodInDb(
 	const { organizationId, doctorId, periodKey, fromDate, toDate } = params;
 
 	const executeWithTx = async (tx: TenantDb) => {
+		await acquirePayrollStatementAdvisoryLock(tx, organizationId, doctorId, periodKey);
 		await assertAccountingPeriodOpen(tx, organizationId, periodKey);
 
 		const existingRows = await tx
@@ -232,20 +265,20 @@ export async function closeSettlementPeriodInDb(
 				),
 			)
 			.orderBy(asc(doctorPayrollStatements.id))
-			.for("update")
-			.limit(1);
+			.for("update");
 
 		const now = new Date();
 		const effectiveIdemKey = params.idempotencyKey?.trim() || undefined;
 		const idemAuditSuffix = effectiveIdemKey ? `[idempotencyKey=${effectiveIdemKey}]` : undefined;
-		if (effectiveIdemKey && existingRows[0]?.isFinalized) {
+		const existingFinalized = existingRows.find((row) => row.isFinalized);
+		if (effectiveIdemKey && existingFinalized) {
 			const existingForKey = await tx
 				.select({ id: cashOperations.id })
 				.from(cashOperations)
 				.where(
 					and(
 						eq(cashOperations.organizationId, organizationId),
-						sql`${cashOperations.metadata}->>'statementId' = ${existingRows[0].id}`,
+						sql`${cashOperations.metadata}->>'statementId' = ${existingFinalized.id}`,
 						sql`${cashOperations.metadata}->>'idempotencyKey' = ${effectiveIdemKey}`,
 					),
 				)
@@ -259,7 +292,7 @@ export async function closeSettlementPeriodInDb(
 							and(
 								eq(auditEvents.organizationId, organizationId),
 								eq(auditEvents.entityType, "doctor_payroll_statement"),
-								eq(auditEvents.entityId, existingRows[0].id),
+								eq(auditEvents.entityId, existingFinalized.id),
 								eq(auditEvents.action, "payroll_settlement_closed"),
 								sql`right(${auditEvents.reason}, ${idemAuditSuffix.length}) = ${idemAuditSuffix}`,
 							),
@@ -280,12 +313,17 @@ export async function closeSettlementPeriodInDb(
 						),
 					);
 				return {
-					statement: existingRows[0],
-					statementId: existingRows[0].id,
+					statement: existingFinalized,
+					statementId: existingFinalized.id,
 					closedAppointmentsCount: closedApptsReplay.length,
 					replayed: true,
 				};
 			}
+			// Different idempotencyKey against an already-finalized statement must fail closed with 409 (prevent double payout/duplicate row).
+			throw new PayrollStatementConflictError(periodKey);
+		}
+		if (existingFinalized) {
+			throw new PayrollStatementConflictError(periodKey);
 		}
 
 		let statementId: string;
@@ -398,6 +436,9 @@ export async function closeSettlementPeriodInDb(
 		// Отмечаем отложенные удержания (clawback) по возвратам закрытых периодов:
 		// если сработал лимит 20% ст. 137 ТК РФ (laborCode137DeferredKop > 0n), ставим "applied_partial"
 		// (остаток хранится в doctorPayrollStatements.negativeCarryOverKopecks без двойного учёта в следующем месяце).
+		// F-03: если передан includedClawbackIds, обновляем СТРОГО их (новый конкурентный возврат остаётся 'pending').
+		// Если caller не передал список (legacy direct call), блокируем SELECT ... ORDER BY id ASC FOR UPDATE
+		// и обновляем строго заблокированные ID.
 		const nextClawbackStatus = laborCode137DeferredKop > 0n ? "applied_partial" : "applied";
 		const clawbackEndMonth = await resolveClawbackEndMonth(
 			tx,
@@ -406,21 +447,60 @@ export async function closeSettlementPeriodInDb(
 			periodKey,
 			params.periodEndMonth,
 		);
-		await tx
-			.update(payrollClawbackAdjustments)
-			.set({
-				status: nextClawbackStatus,
-				appliedStatementId: statementId,
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(payrollClawbackAdjustments.organizationId, organizationId),
-					lte(payrollClawbackAdjustments.targetPeriodMonth, clawbackEndMonth),
-					eq(payrollClawbackAdjustments.doctorId, doctorId),
-					eq(payrollClawbackAdjustments.status, "pending"),
-				),
+		let targetClawbackIds: string[];
+		if (params.includedClawbackIds !== undefined) {
+			targetClawbackIds = Array.from(
+				new Set(params.includedClawbackIds.filter((id) => typeof id === "string" && id.trim().length > 0)),
 			);
+			if (targetClawbackIds.length > 0) {
+				const lockedRows = await tx
+					.select({ id: payrollClawbackAdjustments.id })
+					.from(payrollClawbackAdjustments)
+					.where(
+						and(
+							eq(payrollClawbackAdjustments.organizationId, organizationId),
+							eq(payrollClawbackAdjustments.doctorId, doctorId),
+							eq(payrollClawbackAdjustments.status, "pending"),
+							inArray(payrollClawbackAdjustments.id, targetClawbackIds),
+						),
+					)
+					.orderBy(asc(payrollClawbackAdjustments.id))
+					.for("update");
+				targetClawbackIds = lockedRows.map((row) => row.id);
+			}
+		} else {
+			const lockedRows = await tx
+				.select({ id: payrollClawbackAdjustments.id })
+				.from(payrollClawbackAdjustments)
+				.where(
+					and(
+						eq(payrollClawbackAdjustments.organizationId, organizationId),
+						lte(payrollClawbackAdjustments.targetPeriodMonth, clawbackEndMonth),
+						eq(payrollClawbackAdjustments.doctorId, doctorId),
+						eq(payrollClawbackAdjustments.status, "pending"),
+					),
+				)
+				.orderBy(asc(payrollClawbackAdjustments.id))
+				.for("update");
+			targetClawbackIds = lockedRows.map((row) => row.id);
+		}
+		if (targetClawbackIds.length > 0) {
+			await tx
+				.update(payrollClawbackAdjustments)
+				.set({
+					status: nextClawbackStatus,
+					appliedStatementId: statementId,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(payrollClawbackAdjustments.organizationId, organizationId),
+						eq(payrollClawbackAdjustments.doctorId, doctorId),
+						eq(payrollClawbackAdjustments.status, "pending"),
+						inArray(payrollClawbackAdjustments.id, targetClawbackIds),
+					),
+				);
+		}
 
 		// Кассовая дисциплина 54-ФЗ: при markPaid: true создаем append-only проводку в cash_operations и синхронизируем смену
 		const effectiveRkoNumber = statementRow.rkoNumber || params.rkoNumber || `РКО-${formatShortEntityCode(statementId, 8)}`;
@@ -612,6 +692,7 @@ export async function reopenSettlementPeriodInDb(
 	actor?: { userId?: string | null | undefined; fullName?: string | null | undefined } | undefined,
 ) {
 	const executeReopen = async (tx: TenantDb) => {
+		await acquirePayrollStatementAdvisoryLock(tx, orgId, doctorId, periodKey);
 		await assertAccountingPeriodOpen(tx, orgId, periodKey);
 
 		// Защита от гонок и параллельного переоткрытия: атомарная блокировка FOR UPDATE (Мандат 8bo)
@@ -675,9 +756,10 @@ export async function reopenSettlementPeriodInDb(
 		if (!statement) {
 			return null;
 		}
+		const updatedStatementIds = updated.map((st) => st.id);
 
 		const now = new Date();
-		// Возвращаем отложенные удержания (clawback) к статусу pending при переоткрытии ведомости
+		// Возвращаем отложенные удержания (clawback) к статусу pending для ВСЕХ переоткрытых строк (защита от legacy-дублей F-01)
 		await tx
 			.update(payrollClawbackAdjustments)
 			.set({
@@ -688,53 +770,54 @@ export async function reopenSettlementPeriodInDb(
 			.where(
 				and(
 					eq(payrollClawbackAdjustments.organizationId, orgId),
-					eq(payrollClawbackAdjustments.appliedStatementId, statement.id),
+					inArray(payrollClawbackAdjustments.appliedStatementId, updatedStatementIds),
 				),
 			);
 
-		// Сторнирование связанных кассовых расходных операций строго через append-only INSERT (без UPDATE cash_operations)
-		const linkedCashOps = await tx
-			.select()
-			.from(cashOperations)
-			.where(
-				and(
-					eq(cashOperations.organizationId, orgId),
-					sql`${cashOperations.metadata}->>'statementId' = ${statement.id}`,
-				),
-			)
-			.orderBy(asc(cashOperations.id))
-			.for("update");
-
-		const netToRefundKop = linkedCashOps.reduce((sum, op) => {
-			const kop = op.amountKopecks ?? 0n;
-			if (op.operationType === "expense") return sum + kop;
-			if (op.operationType === "introduction") return sum - kop;
-			return sum;
-		}, 0n);
-
-		const lastExpenseOp = [...linkedCashOps].reverse().find((op) => op.operationType === "expense") ?? linkedCashOps[0];
-
-		if (netToRefundKop > 0n && lastExpenseOp) {
-			const [box] = await tx
+		// Сторнирование связанных кассовых расходных операций строго через append-only INSERT (по каждой затронутой ведомости)
+		for (const targetStmt of updated) {
+			const linkedCashOps = await tx
 				.select()
-				.from(cashBoxes)
+				.from(cashOperations)
 				.where(
 					and(
-						eq(cashBoxes.id, lastExpenseOp.cashBoxId),
-						eq(cashBoxes.organizationId, orgId),
-						eq(cashBoxes.isLocked, false),
+						eq(cashOperations.organizationId, orgId),
+						sql`${cashOperations.metadata}->>'statementId' = ${targetStmt.id}`,
 					),
 				)
-				.orderBy(asc(cashBoxes.id))
-				.for("update")
-				.limit(1);
+				.orderBy(asc(cashOperations.id))
+				.for("update");
 
-			if (!box) {
-				throw new NoUnlockedCashBoxError(
-					"Касса заблокирована — невозможно выполнить сторно выплаты при переоткрытии ведомости. Разблокируйте кассу и повторите операцию.",
-				);
-			}
-			{
+			const netToRefundKop = linkedCashOps.reduce((sum, op) => {
+				const kop = op.amountKopecks ?? 0n;
+				if (op.operationType === "expense") return sum + kop;
+				if (op.operationType === "introduction") return sum - kop;
+				return sum;
+			}, 0n);
+
+			const lastExpenseOp = [...linkedCashOps].reverse().find((op) => op.operationType === "expense") ?? linkedCashOps[0];
+
+			if (netToRefundKop > 0n && lastExpenseOp) {
+				const [box] = await tx
+					.select()
+					.from(cashBoxes)
+					.where(
+						and(
+							eq(cashBoxes.id, lastExpenseOp.cashBoxId),
+							eq(cashBoxes.organizationId, orgId),
+							eq(cashBoxes.isLocked, false),
+						),
+					)
+					.orderBy(asc(cashBoxes.id))
+					.for("update")
+					.limit(1);
+
+				if (!box) {
+					throw new NoUnlockedCashBoxError(
+						"Касса заблокирована — невозможно выполнить сторно выплаты при переоткрытии ведомости. Разблокируйте кассу и повторите операцию.",
+					);
+				}
+
 				const curBalanceKop = resolveBoxBalanceKopecks(box);
 				const newBalanceKop = curBalanceKop + netToRefundKop;
 
@@ -780,6 +863,7 @@ export async function reopenSettlementPeriodInDb(
 				if (currentOpenShift) {
 					activeShiftId = currentOpenShift.id;
 					if (openShift) {
+						// Сторно в той же открытой смене уменьшает ранее начисленный expenseTotalKopecks
 						const prevExpKop = resolveShiftExpenseKopecks(currentOpenShift);
 						const rawNextExp = prevExpKop - netToRefundKop;
 						const nextExpKop = rawNextExp > 0n ? rawNextExp : 0n;
@@ -787,6 +871,19 @@ export async function reopenSettlementPeriodInDb(
 							.update(cashBoxShifts)
 							.set({
 								expenseTotalKopecks: nextExpKop,
+								updatedAt: now,
+							})
+							.where(and(eq(cashBoxShifts.id, currentOpenShift.id), eq(cashBoxShifts.organizationId, orgId)));
+					} else {
+						// F-13: исходная смена закрыта — сторно ложится операцией `introduction` в новую открытую смену,
+						// поэтому в `shiftReconciliationEngine` (`computedShiftIncomeKop = grossInflowKop + totalIntroductionsKop`)
+						// должен расти именно `incomeTotalKopecks` (НЕ `expenseTotalKopecks`, иначе двойное расхождение Z-отчёта!).
+						const prevIncomeKop = resolveShiftIncomeKopecks(currentOpenShift);
+						const nextIncomeKop = prevIncomeKop + netToRefundKop;
+						await tx
+							.update(cashBoxShifts)
+							.set({
+								incomeTotalKopecks: nextIncomeKop,
 								updatedAt: now,
 							})
 							.where(and(eq(cashBoxShifts.id, currentOpenShift.id), eq(cashBoxShifts.organizationId, orgId)));
@@ -808,7 +905,7 @@ export async function reopenSettlementPeriodInDb(
 					balanceBeforeKopecks: curBalanceKop,
 					balanceAfterKopecks: newBalanceKop,
 					reasonCode: 1,
-					reasonText: `Сторно выплаты по ведомости ${statement.period || periodKey} (${statement.rkoNumber || formatShortEntityCode(lastExpenseOp.id, 8)})`,
+					reasonText: `Сторно выплаты по ведомости ${targetStmt.period || periodKey} (${targetStmt.rkoNumber || formatShortEntityCode(lastExpenseOp.id, 8)})`,
 					operatorId: actor?.userId ?? null,
 					operatorName,
 					metadata: {
@@ -816,7 +913,7 @@ export async function reopenSettlementPeriodInDb(
 						isStorno: true,
 						isAnnulled: true,
 						originalCashOperationId: lastExpenseOp.id,
-						statementId: statement.id,
+						statementId: targetStmt.id,
 						doctorId,
 						period: periodKey,
 						annulledReason: "reopen_settlement_period",

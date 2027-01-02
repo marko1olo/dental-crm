@@ -137,6 +137,7 @@ describe("08Y: zero commission integrity (no silent 25%) and Europe/Moscow clini
 					commissionPercent: "0.00",
 					commissionPct: "0.00",
 					isActive: true,
+					effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 				},
 				{
 					organizationId: ORG_ID,
@@ -146,6 +147,7 @@ describe("08Y: zero commission integrity (no silent 25%) and Europe/Moscow clini
 					commissionPercent: "0.00",
 					commissionPct: "0.00",
 					isActive: true,
+					effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 				},
 				{
 					organizationId: ORG_ID,
@@ -155,6 +157,7 @@ describe("08Y: zero commission integrity (no silent 25%) and Europe/Moscow clini
 					commissionPercent: "30.00",
 					commissionPct: "30.00",
 					isActive: true,
+					effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 				},
 			]);
 

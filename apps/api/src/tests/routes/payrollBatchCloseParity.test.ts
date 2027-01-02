@@ -129,6 +129,7 @@ describe("PR #819: payroll batch close parity & N+1 elimination (PostgreSQL 18)"
 					commissionPercent: "35.00",
 					commissionPct: "35.00",
 					isActive: true,
+					effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 				},
 				{
 					organizationId: ORG_ID,
@@ -138,6 +139,7 @@ describe("PR #819: payroll batch close parity & N+1 elimination (PostgreSQL 18)"
 					commissionPercent: "25.00",
 					commissionPct: "25.00",
 					isActive: true,
+					effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 				},
 				{
 					organizationId: ORG_ID,
@@ -147,6 +149,7 @@ describe("PR #819: payroll batch close parity & N+1 elimination (PostgreSQL 18)"
 					commissionPercent: "40.00",
 					commissionPct: "40.00",
 					isActive: true,
+					effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 				},
 			]);
 			await tx.insert(patients).values({

@@ -149,7 +149,9 @@ export async function handleGetDoctorMyEarnings(
 			.where(and(eq(users.id, resolvedDocId), eq(users.organizationId, orgId)))
 			.limit(1);
 
-		const commissionCtx = await resolveDoctorCommissionContext(tx, orgId, resolvedDocId);
+		const commissionCtx = await resolveDoctorCommissionContext(tx, orgId, resolvedDocId, undefined, {
+			effectiveAsOfDate: toDate,
+		});
 
 		const dataset = await fetchDoctorPayrollDataset({
 			orgId,

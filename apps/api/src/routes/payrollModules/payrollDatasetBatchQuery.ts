@@ -9,7 +9,7 @@
  * - `resolveDoctorCommissionContext` priority semantics (`0%` allowed, `fallbackBasePercent = 0`)
  */
 
-import { and, asc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -51,8 +51,10 @@ import {
 	type DoctorCommissionResolutionContext,
 	type DoctorPayrollDatasetResult,
 	normalizeClinicalCategory,
+	PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT,
 	resolveClinicTimeZone,
 } from "./payrollTypesAndQueries.js";
+import { createApiLogger } from "../../observability/logger.js";
 import {
 	isNotSandboxAppointmentSql,
 	isNotSandboxInventoryTransactionSql,
@@ -71,6 +73,7 @@ export interface DoctorCommissionBatchRow {
 }
 
 export const PAYROLL_BATCH_HARD_CAP = 50_000;
+const payrollBatchLog = createApiLogger("payrollDatasetBatchQuery");
 
 export class PayrollDatasetTooLargeError extends Error {
 	readonly tableLabel: string;
@@ -495,7 +498,15 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			doctorPayrollKopecks: pricelistDoctorPayrolls.doctorPayrollKopecks,
 		})
 		.from(pricelistDoctorPayrolls)
-		.where(eq(pricelistDoctorPayrolls.organizationId, orgId));
+		.where(eq(pricelistDoctorPayrolls.organizationId, orgId))
+		.orderBy(asc(pricelistDoctorPayrolls.id))
+		.limit(PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT);
+	if (pricelistRules.length === PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT) {
+		payrollBatchLog.warn(
+			{ organizationId: orgId, limit: PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT },
+			"pricelistDoctorPayrolls hit safety limit in fetchDoctorPayrollDatasetBatch",
+		);
+	}
 
 	// 10. Dental lab orders
 	const docLabOrders = await tx
@@ -545,8 +556,9 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 
 	const clawbackRows = await tx
 		.select({
+			id: payrollClawbackAdjustments.id,
 			doctorId: payrollClawbackAdjustments.doctorId,
-			totalKopecks: sql<bigint>`coalesce(sum(greatest(0, ${payrollClawbackAdjustments.clawbackAmountKopecks})), 0)::bigint`,
+			clawbackAmountKopecks: payrollClawbackAdjustments.clawbackAmountKopecks,
 		})
 		.from(payrollClawbackAdjustments)
 		.where(
@@ -557,13 +569,30 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 				eq(payrollClawbackAdjustments.status, "pending"),
 			),
 		)
-		.groupBy(payrollClawbackAdjustments.doctorId);
-	const pendingClawbackByDoctor = new Map<string, number>();
+		.orderBy(asc(payrollClawbackAdjustments.id));
+	const pendingClawbackBigByDoctor = new Map<string, bigint>();
+	const pendingClawbackIdsByDoctor = new Map<string, string[]>();
 	for (const row of clawbackRows) {
 		if (!row.doctorId) continue;
+		const idList = pendingClawbackIdsByDoctor.get(row.doctorId);
+		if (idList) {
+			idList.push(row.id);
+		} else {
+			pendingClawbackIdsByDoctor.set(row.doctorId, [row.id]);
+		}
+		const amt = row.clawbackAmountKopecks ?? 0n;
+		if (amt > 0n) {
+			pendingClawbackBigByDoctor.set(
+				row.doctorId,
+				(pendingClawbackBigByDoctor.get(row.doctorId) ?? 0n) + amt,
+			);
+		}
+	}
+	const pendingClawbackByDoctor = new Map<string, number>();
+	for (const [docId, totalBig] of pendingClawbackBigByDoctor.entries()) {
 		pendingClawbackByDoctor.set(
-			row.doctorId,
-			requireSafeKopecksNumber(BigInt(row.totalKopecks ?? 0n), "payroll.pendingClawbackKop"),
+			docId,
+			requireSafeKopecksNumber(totalBig, "payroll.pendingClawbackKop"),
 		);
 	}
 
@@ -657,7 +686,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 		)
 		.orderBy(asc(patientAbonementUsages.redeemedAt), asc(patientAbonementUsages.id));
 
-	// 14. Active doctor commissions (1 org query instead of N)
+	// 14. Active doctor commissions (1 org query instead of N; filtered to period end and deterministic tie-breaker)
 	const commissionRows = await tx
 		.select({
 			userId: doctorCommissions.userId,
@@ -671,9 +700,14 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			and(
 				eq(doctorCommissions.organizationId, orgId),
 				eq(doctorCommissions.isActive, true),
+				lte(doctorCommissions.effectiveFrom, toDate),
 			),
 		)
-		.orderBy(sql`${doctorCommissions.effectiveFrom} desc`);
+		.orderBy(
+			desc(doctorCommissions.effectiveFrom),
+			desc(doctorCommissions.createdAt),
+			desc(doctorCommissions.id),
+		);
 
 	const rawByDoctor = new Map<string, DoctorPayrollRawRows>();
 	const ensureRaw = (docId: string): DoctorPayrollRawRows => {
@@ -694,6 +728,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 				invDeductions: [],
 				abonementUsageRows: [],
 				pendingClawbackKop: pendingClawbackByDoctor.get(docId) ?? 0,
+				pendingClawbackIds: pendingClawbackIdsByDoctor.get(docId) ?? [],
 			};
 			rawByDoctor.set(docId, raw);
 		}

@@ -16,6 +16,7 @@ import { permissionRefusalMessage, roleHasPermissionWithOverrides } from "../../
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 import { requirePayoutAccess } from "../billingRoutes/payoutAccessService.js";
 import {
+	acquirePayrollStatementAdvisoryLock,
 	closeSettlementPeriodInDb,
 	reopenSettlementPeriodInDb,
 	resolveDoctorUserUuid,
@@ -124,6 +125,12 @@ export async function closeSettlementHandler(
 			message: "Индивидуальный аванс нельзя удержать пакетом со всех врачей сразу — укажите конкретного врача",
 		});
 	}
+	if (body.doctorId === "all" && body.rkoNumber && body.rkoNumber.trim().length > 0) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Единый номер РКО нельзя назначить пакетом всем врачам сразу — оставьте поле пустым для автонумерации или закройте период по одному врачу",
+		});
+	}
 
 	const effectiveMarkPaid = isOwnDoctor ? false : (body.markPaid ?? true);
 	if (effectiveMarkPaid) {
@@ -210,18 +217,44 @@ export async function closeSettlementHandler(
 				includeInactiveWithActivity: true,
 				fromDate,
 				toDate,
-				periodMonth: body.periodStart.slice(0, 7),
+				periodMonth: body.periodEnd.slice(0, 7),
+				periodKey,
 			});
+			// F-01: deterministic sorted advisory locks before batch dataset reads prevent deadlock & duplicate statements
+			const sortedDoctorIds = activeDoctors.map((doc) => doc.id).sort();
+			for (const docId of sortedDoctorIds) {
+				await acquirePayrollStatementAdvisoryLock(tx, orgId, docId, periodKey);
+			}
 			const batch = await fetchDoctorPayrollDatasetBatch({
 				orgId,
-				doctorIds: activeDoctors.map((doc) => doc.id),
+				doctorIds: sortedDoctorIds,
 				fromStr: body.periodStart,
 				toStr: body.periodEnd,
 				fromDate,
 				toDate,
 				tx,
 			});
+			const statementsByDoctorAndPeriod = await tx
+				.select({
+					doctorId: doctorPayrollStatements.doctorId,
+					isFinalized: doctorPayrollStatements.isFinalized,
+				})
+				.from(doctorPayrollStatements)
+				.where(
+					and(
+						eq(doctorPayrollStatements.organizationId, orgId),
+						eq(doctorPayrollStatements.period, periodKey),
+					),
+				);
+			const alreadyFinalizedDocIds = new Set(
+				statementsByDoctorAndPeriod.filter((s) => s.isFinalized).map((s) => s.doctorId),
+			);
 			for (const doc of activeDoctors) {
+				// Batch close ("all") skips already-finalized doctors for the same period,
+				// while still closing remaining doctors atomically. Single-doctor close fails closed with 409.
+				if (alreadyFinalizedDocIds.has(doc.id)) {
+					continue;
+				}
 				const commCtx = buildDoctorCommissionContextFromRows({
 					commissionRows: batch.commissionRows,
 					pricelistRows: batch.pricelistRules,
@@ -234,6 +267,7 @@ export async function closeSettlementHandler(
 					unallocatedLabKop,
 					priorDebtCarryOverKop,
 					pendingClawbackKop,
+					pendingClawbackIds,
 					cumulativeYtdGrossKop,
 				} = batch.byDoctor.get(doc.id) ?? {
 					shiftsCount: 0,
@@ -242,6 +276,7 @@ export async function closeSettlementHandler(
 					unallocatedLabKop: 0,
 					priorDebtCarryOverKop: 0,
 					pendingClawbackKop: 0,
+					pendingClawbackIds: [],
 					cumulativeYtdGrossKop: 0,
 				};
 
@@ -282,7 +317,7 @@ export async function closeSettlementHandler(
 				const payoutKopecks = payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop;
 				const batchBonusesKop = payrollResult.kpiBonusEarnedKop ?? 0;
 				const batchNdflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
-				const rkoNumber = body.rkoNumber || `РКО-${formatShortEntityCode(doc.id, 4)}-${periodKey}`;
+				const rkoNumber = `РКО-${formatShortEntityCode(doc.id, 4)}-${periodKey}`;
 
 				const res = await closeSettlementPeriodInDb({
 					organizationId: orgId,
@@ -308,6 +343,7 @@ export async function closeSettlementHandler(
 					netPayoutKopecks: payoutKopecks,
 					laborCode137DeferredKopecks: payrollResult.laborCode137DeferredKop ?? 0,
 					negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
+					includedClawbackIds: pendingClawbackIds ?? [],
 					rkoNumber,
 					markPaid: payoutKopecks > 0 ? effectiveMarkPaid : false,
 					idempotencyKey: idempotencyKey ? `${idempotencyKey}:${doc.id}` : undefined,
@@ -392,6 +428,8 @@ export async function closeSettlementHandler(
 			body.periodEnd,
 			clinicTimeZone,
 		);
+		// F-01: acquire transaction-scoped advisory lock BEFORE dataset reads (serializes concurrent close on empty table)
+		await acquirePayrollStatementAdvisoryLock(tx, orgId, resolvedDocId, periodKey);
 		const [docUser] = await tx
 			.select({
 				id: users.id,
@@ -440,6 +478,7 @@ export async function closeSettlementHandler(
 			orgId,
 			resolvedDocId,
 			isOwnDoctor ? undefined : body.categoryPercent,
+			{ effectiveAsOfDate: toDate },
 		);
 		const docPayoutModel = isOwnDoctor ? doctorSettings.payoutModel : (body.payoutModel ?? doctorSettings.payoutModel);
 		const isRental = docPayoutModel === "chair_rental";
@@ -454,6 +493,7 @@ export async function closeSettlementHandler(
 			unallocatedLabKop,
 			priorDebtCarryOverKop,
 			pendingClawbackKop,
+			pendingClawbackIds,
 			cumulativeYtdGrossKop,
 		} = await fetchDoctorPayrollDataset({
 			orgId,
@@ -560,6 +600,7 @@ export async function closeSettlementHandler(
 			// чтобы следующий период читал его вместо модуля signedNetBalance.
 			laborCode137DeferredKopecks: payrollResult.laborCode137DeferredKop ?? 0,
 			negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
+			includedClawbackIds: pendingClawbackIds ?? [],
 			rkoNumber: body.rkoNumber,
 			markPaid: payoutKop > 0 ? effectiveMarkPaid : false,
 			idempotencyKey,

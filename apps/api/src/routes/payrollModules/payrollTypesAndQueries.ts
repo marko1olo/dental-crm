@@ -3,7 +3,7 @@
  * Decomposed in modular refactoring.
  */
 
-import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -106,6 +106,7 @@ export interface DoctorPayrollDatasetResult {
 	unallocatedLabKop?: number;
 	priorDebtCarryOverKop?: number;
 	pendingClawbackKop?: number | undefined;
+	pendingClawbackIds?: readonly string[] | undefined;
 	cumulativeYtdGrossKop?: number | undefined;
 	refundVisitIdByPaymentId?: Record<string, string> | undefined;
 }
@@ -345,12 +346,17 @@ function parseNonNegativeCommissionPercent(
 	return parsed;
 }
 
+export const PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT = 20_000;
+
 export async function resolveDoctorCommissionContext(
 	tx: TenantDb,
 	orgId: string,
 	resolvedDocId: string,
 	overrideBasePercent?: number,
-	options?: { fallbackBasePercent?: number | undefined },
+	options?: {
+		fallbackBasePercent?: number | undefined;
+		effectiveAsOfDate?: Date | undefined;
+	},
 ): Promise<DoctorCommissionResolutionContext> {
 	type AllowedCat =
 		| "therapy"
@@ -360,6 +366,17 @@ export async function resolveDoctorCommissionContext(
 		| "hygiene"
 		| "retail_hygiene"
 		| "pediatric";
+	const commissionConditions = [
+		eq(doctorCommissions.organizationId, orgId),
+		or(
+			eq(doctorCommissions.userId, resolvedDocId),
+			eq(doctorCommissions.doctorId, resolvedDocId),
+		),
+		eq(doctorCommissions.isActive, true),
+	];
+	if (options?.effectiveAsOfDate) {
+		commissionConditions.push(lte(doctorCommissions.effectiveFrom, options.effectiveAsOfDate));
+	}
 	const comms = await tx
 		.select({
 			serviceCategory: doctorCommissions.serviceCategory,
@@ -368,17 +385,12 @@ export async function resolveDoctorCommissionContext(
 			effectiveFrom: doctorCommissions.effectiveFrom,
 		})
 		.from(doctorCommissions)
-		.where(
-			and(
-				eq(doctorCommissions.organizationId, orgId),
-				or(
-					eq(doctorCommissions.userId, resolvedDocId),
-					eq(doctorCommissions.doctorId, resolvedDocId),
-				),
-				eq(doctorCommissions.isActive, true),
-			),
-		)
-		.orderBy(sql`${doctorCommissions.effectiveFrom} desc`);
+		.where(and(...commissionConditions))
+		.orderBy(
+			desc(doctorCommissions.effectiveFrom),
+			desc(doctorCommissions.createdAt),
+			desc(doctorCommissions.id),
+		);
 	const prRows = await tx
 		.select({
 			serviceCode: pricelistDoctorPayrolls.serviceCode,
@@ -386,7 +398,15 @@ export async function resolveDoctorCommissionContext(
 			doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
 		})
 		.from(pricelistDoctorPayrolls)
-		.where(eq(pricelistDoctorPayrolls.organizationId, orgId));
+		.where(eq(pricelistDoctorPayrolls.organizationId, orgId))
+		.orderBy(asc(pricelistDoctorPayrolls.id))
+		.limit(PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT);
+	if (prRows.length === PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT) {
+		payrollQueriesLog.warn(
+			{ organizationId: orgId, limit: PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT },
+			"pricelistDoctorPayrolls hit safety limit in resolveDoctorCommissionContext",
+		);
+	}
 
 	const categoryRatesMap: Partial<Record<AllowedCat, number>> = {};
 	let basePercent =
@@ -482,6 +502,7 @@ export interface FetchDoctorProfilesOptions {
 	readonly fromDate?: Date | undefined;
 	readonly toDate?: Date | undefined;
 	readonly periodMonth?: string | undefined;
+	readonly periodKey?: string | undefined;
 }
 
 /**
@@ -499,6 +520,7 @@ export async function fetchActiveDoctorProfiles(
 		const fromDate = options?.fromDate;
 		const toDate = options?.toDate;
 		const periodMonth = options?.periodMonth?.trim().slice(0, 7) || undefined;
+		const exactPeriodKey = options?.periodKey?.trim() || undefined;
 
 		const paymentTimeFilter =
 			fromDate && toDate
@@ -519,9 +541,13 @@ export async function fetchActiveDoctorProfiles(
 		const clawbackPeriodFilter = periodMonth
 			? sql`and ${payrollClawbackAdjustments.targetPeriodMonth} <= ${periodMonth}`
 			: sql``;
-		const statementPeriodFilter = periodMonth
-			? sql`or ${doctorPayrollStatements.period} = ${periodMonth}`
-			: sql``;
+		const statementPeriodFilter = exactPeriodKey
+			? (periodMonth && exactPeriodKey !== periodMonth
+				? sql`or ${doctorPayrollStatements.period} = ${exactPeriodKey} or ${doctorPayrollStatements.period} = ${periodMonth}`
+				: sql`or ${doctorPayrollStatements.period} = ${exactPeriodKey}`)
+			: periodMonth
+				? sql`or ${doctorPayrollStatements.period} = ${periodMonth}`
+				: sql``;
 
 		const usersTableRef = sql.raw('"users"."id"');
 		const inactiveActivityPredicate = sql`(
@@ -612,6 +638,13 @@ export async function fetchActiveDoctorProfiles(
 				),
 			);
 
+		const profileCommConditions = [
+			eq(doctorCommissions.organizationId, orgId),
+			eq(doctorCommissions.isActive, true),
+		];
+		if (toDate) {
+			profileCommConditions.push(lte(doctorCommissions.effectiveFrom, toDate));
+		}
 		const commRows = await dbClient
 			.select({
 				userId: doctorCommissions.userId,
@@ -621,13 +654,12 @@ export async function fetchActiveDoctorProfiles(
 				commissionPercent: doctorCommissions.commissionPercent,
 			})
 			.from(doctorCommissions)
-			.where(
-				and(
-					eq(doctorCommissions.organizationId, orgId),
-					eq(doctorCommissions.isActive, true),
-				),
-			)
-			.orderBy(sql`${doctorCommissions.effectiveFrom} desc`);
+			.where(and(...profileCommConditions))
+			.orderBy(
+				desc(doctorCommissions.effectiveFrom),
+				desc(doctorCommissions.createdAt),
+				desc(doctorCommissions.id),
+			);
 
 		const commMap = new Map<string, number>();
 		const catRatesByDoc = new Map<string, Record<string, number>>();

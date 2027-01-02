@@ -171,6 +171,7 @@ test("computeDoctorTodayEarningsInTx computes completed earnings, delta, and pla
 				commissionPercent: "30",
 				commissionPct: "30",
 				isActive: true,
+				effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 			});
 			await tx.insert(serviceCatalogItems).values({
 				id: serviceId,

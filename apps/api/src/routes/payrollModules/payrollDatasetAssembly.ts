@@ -160,6 +160,7 @@ export interface DoctorPayrollRawRows {
 	invDeductions: InvDeductionRawRow[];
 	abonementUsageRows: AbonementUsageRawRow[];
 	pendingClawbackKop?: number | undefined;
+	pendingClawbackIds?: readonly string[] | undefined;
 }
 
 function toBuilderApptRow(a: ApptRawRow): PayrollAppointmentRow {
@@ -625,6 +626,7 @@ export function assembleDoctorDataset(params: {
 
 	const orders: PayrollOrderDto[] = builtOrders;
 	const pendingClawbackKop = Math.max(0, Math.trunc(raw.pendingClawbackKop ?? 0));
+	const pendingClawbackIds = raw.pendingClawbackIds ? [...raw.pendingClawbackIds] : [];
 	const cumulativeYtdGrossKop = requireSafeKopecksNumber(
 		cumulativeYtdGrossBig,
 		"payroll.cumulativeYtdGrossKop",
@@ -637,6 +639,7 @@ export function assembleDoctorDataset(params: {
 		unallocatedLabKop,
 		priorDebtCarryOverKop,
 		pendingClawbackKop,
+		pendingClawbackIds,
 		cumulativeYtdGrossKop,
 		refundVisitIdByPaymentId,
 	};

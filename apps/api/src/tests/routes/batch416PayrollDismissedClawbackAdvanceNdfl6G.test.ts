@@ -19,6 +19,7 @@
  */
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -72,7 +73,7 @@ import {
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const NS = "batch416Payroll6G";
+const NS = `batch416Payroll6G-${randomUUID()}`;
 const ORG_ID = fixtureUuid(NS, 1);
 const CLINIC_EARLY_ID = fixtureUuid(NS, 2);
 const CLINIC_LATE_ID = fixtureUuid(NS, 3);
@@ -153,13 +154,13 @@ describe("Batch416 P0/P1: offboarded doctors, clawback deduction, advance on clo
 			]);
 
 			await tx.insert(doctorCommissions).values([
-				{ organizationId: ORG_ID, userId: DOC_ACTIVE_ID, doctorId: DOC_ACTIVE_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_ACTIVE_ID, doctorId: DOC_ACTIVE_ID, serviceCategory: "orthopedics", commissionPercent: "40.00", commissionPct: "40.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_OFF_CLAW_ID, doctorId: DOC_OFF_CLAW_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_OFF_DEBT_ID, doctorId: DOC_OFF_DEBT_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_OFF_IDLE_ID, doctorId: DOC_OFF_IDLE_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_YTD_ID, doctorId: DOC_YTD_ID, serviceCategory: null, commissionPercent: "50.00", commissionPct: "50.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_LOCK_ID, doctorId: DOC_LOCK_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
+				{ organizationId: ORG_ID, userId: DOC_ACTIVE_ID, doctorId: DOC_ACTIVE_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_ACTIVE_ID, doctorId: DOC_ACTIVE_ID, serviceCategory: "orthopedics", commissionPercent: "40.00", commissionPct: "40.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_OFF_CLAW_ID, doctorId: DOC_OFF_CLAW_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_OFF_DEBT_ID, doctorId: DOC_OFF_DEBT_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_OFF_IDLE_ID, doctorId: DOC_OFF_IDLE_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_YTD_ID, doctorId: DOC_YTD_ID, serviceCategory: null, commissionPercent: "50.00", commissionPct: "50.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_LOCK_ID, doctorId: DOC_LOCK_ID, serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
 			]);
 
 			await tx.insert(pricelistDoctorPayrolls).values({

@@ -38,8 +38,10 @@ import {
 import { assembleDoctorDataset } from "./payrollDatasetAssembly.js";
 import {
 	type DoctorPayrollDatasetResult,
+	PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT,
 	resolveClinicTimeZone,
 } from "./payrollTypesAndQueries.js";
+import { createApiLogger } from "../../observability/logger.js";
 import {
 	isNotSandboxAppointmentSql,
 	isNotSandboxInventoryTransactionSql,
@@ -48,6 +50,8 @@ import {
 	isNotSandboxTreatmentItemSql,
 	isNotSandboxVisitSql,
 } from "../../services/finance/trainingSandboxIsolation.js";
+
+const payrollDatasetQueryLog = createApiLogger("payrollDatasetQuery");
 
 /**
  * Loads raw clinical/financial rows for one doctor and delegates assembly to `assembleDoctorDataset`.
@@ -335,7 +339,15 @@ export async function fetchDoctorPayrollDataset(params: {
 				doctorPayrollKopecks: pricelistDoctorPayrolls.doctorPayrollKopecks,
 			})
 			.from(pricelistDoctorPayrolls)
-			.where(eq(pricelistDoctorPayrolls.organizationId, orgId));
+			.where(eq(pricelistDoctorPayrolls.organizationId, orgId))
+			.orderBy(asc(pricelistDoctorPayrolls.id))
+			.limit(PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT);
+		if (pricelistRules.length === PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT) {
+			payrollDatasetQueryLog.warn(
+				{ organizationId: orgId, limit: PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT },
+				"pricelistDoctorPayrolls hit safety limit in fetchDoctorPayrollDataset",
+			);
+		}
 
 		const docLabOrders = await dbClient
 			.select({
@@ -380,9 +392,10 @@ export async function fetchDoctorPayrollDataset(params: {
 			)
 			.orderBy(sql`${doctorPayrollStatements.period} desc, ${doctorPayrollStatements.createdAt} desc`);
 
-		const [clawbackRow] = await dbClient
+		const pendingClawbackRows = await dbClient
 			.select({
-				totalKopecks: sql<bigint>`coalesce(sum(greatest(0, ${payrollClawbackAdjustments.clawbackAmountKopecks})), 0)::bigint`,
+				id: payrollClawbackAdjustments.id,
+				clawbackAmountKopecks: payrollClawbackAdjustments.clawbackAmountKopecks,
 			})
 			.from(payrollClawbackAdjustments)
 			.where(
@@ -392,9 +405,17 @@ export async function fetchDoctorPayrollDataset(params: {
 					lte(payrollClawbackAdjustments.targetPeriodMonth, toStr.slice(0, 7)),
 					eq(payrollClawbackAdjustments.status, "pending"),
 				),
-			);
+			)
+			.orderBy(asc(payrollClawbackAdjustments.id));
+		let pendingClawbackBig = 0n;
+		const pendingClawbackIds: string[] = [];
+		for (const row of pendingClawbackRows) {
+			pendingClawbackIds.push(row.id);
+			const amt = row.clawbackAmountKopecks ?? 0n;
+			if (amt > 0n) pendingClawbackBig += amt;
+		}
 		const pendingClawbackKop = requireSafeKopecksNumber(
-			BigInt(clawbackRow?.totalKopecks ?? 0n),
+			pendingClawbackBig,
 			"payroll.pendingClawbackKop",
 		);
 
@@ -517,6 +538,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				invDeductions,
 				abonementUsageRows,
 				pendingClawbackKop,
+				pendingClawbackIds,
 			},
 		});
 	};

@@ -160,11 +160,11 @@ describe("Batch460: Payroll O(15N) -> Batch & doctorMyEarnings Refund Parity (PG
 			]);
 			await tx.insert(doctorCommissions).values([
 				// DOC_0 has base 35% and orthopedics category 25% (tests exact stornoCommissionKop parity!)
-				{ organizationId: ORG_ID, userId: DOC_IDS[0], doctorId: DOC_IDS[0], serviceCategory: null, commissionPercent: "35.00", commissionPct: "35.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_IDS[0], doctorId: DOC_IDS[0], serviceCategory: "orthopedics", commissionPercent: "25.00", commissionPct: "25.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_IDS[1], doctorId: DOC_IDS[1], serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_IDS[2], doctorId: DOC_IDS[2], serviceCategory: null, commissionPercent: "40.00", commissionPct: "40.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_IDS[3], doctorId: DOC_IDS[3], serviceCategory: null, commissionPercent: "28.00", commissionPct: "28.00", isActive: true },
+				{ organizationId: ORG_ID, userId: DOC_IDS[0], doctorId: DOC_IDS[0], serviceCategory: null, commissionPercent: "35.00", commissionPct: "35.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_IDS[0], doctorId: DOC_IDS[0], serviceCategory: "orthopedics", commissionPercent: "25.00", commissionPct: "25.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_IDS[1], doctorId: DOC_IDS[1], serviceCategory: null, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_IDS[2], doctorId: DOC_IDS[2], serviceCategory: null, commissionPercent: "40.00", commissionPct: "40.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_IDS[3], doctorId: DOC_IDS[3], serviceCategory: null, commissionPercent: "28.00", commissionPct: "28.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
 			]);
 			await tx.insert(patients).values({
 				id: PAT_ID,

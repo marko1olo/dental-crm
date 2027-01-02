@@ -43,6 +43,7 @@ import {
 	fetchDoctorPayrollDatasetBatch,
 } from "../../../routes/payrollModules/payrollDatasetBatchQuery.js";
 import {
+	computePayrollPeriodKey,
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
 } from "../../../routes/payrollModules/payrollTypesAndQueries.js";
@@ -392,7 +393,8 @@ export async function doctorPayrollReport(
 			includeInactiveWithActivity: true,
 			fromDate: scope.from,
 			toDate: scope.to,
-			periodMonth: fromStr.slice(0, 7),
+			periodMonth: toStr.slice(0, 7),
+			periodKey: computePayrollPeriodKey(fromStr, toStr),
 		});
 		if (filterDoctorId) {
 			activeDoctors = activeDoctors.filter((doc) => doc.id === filterDoctorId);

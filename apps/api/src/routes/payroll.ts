@@ -23,7 +23,10 @@ import {
 	closeSettlementHandler,
 	reopenSettlementHandler,
 } from "./payrollModules/payrollSettlementHandlers.js";
-import { NoUnlockedCashBoxError } from "./payrollSettlementDbQueries.js";
+import {
+	NoUnlockedCashBoxError,
+	PayrollStatementConflictError,
+} from "./payrollSettlementDbQueries.js";
 
 export { payrollCalculationsQuerySchema, type PayrollCalculationsQuery };
 
@@ -59,7 +62,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		onHandlerError: async (err, reply) => {
-			if (err instanceof NoUnlockedCashBoxError) {
+			if (err instanceof NoUnlockedCashBoxError || err instanceof PayrollStatementConflictError) {
 				await reply.code(409).send({
 					error: err.code,
 					message: err.message,
@@ -79,6 +82,16 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		permission: "payroll.read",
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
+		onHandlerError: async (err, reply) => {
+			if (err instanceof NoUnlockedCashBoxError) {
+				await reply.code(409).send({
+					error: err.code,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
 		handler: async ({ tx, idempotencyKey, request, reply }) => {
 			const payoutAccess = await requirePayoutAccess(request, reply);
 			if (!payoutAccess) return;

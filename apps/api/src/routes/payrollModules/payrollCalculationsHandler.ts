@@ -26,6 +26,7 @@ import {
 	PayrollDatasetTooLargeError,
 } from "./payrollDatasetBatchQuery.js";
 import {
+	computePayrollPeriodKey,
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
 	resolveDoctorCommissionContext,
@@ -174,11 +175,13 @@ export async function getPayrollCalculationsHandler(
 				formatDateIsoInTimeZone(new Date(), clinicTimeZone);
 			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, clinicTimeZone);
 
+			const periodKey = computePayrollPeriodKey(fromStr, toStr);
 			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx, {
 				includeInactiveWithActivity: true,
 				fromDate,
 				toDate,
-				periodMonth: fromStr.slice(0, 7),
+				periodMonth: toStr.slice(0, 7),
+				periodKey,
 			});
 			const allOrders: PayrollOrderDto[] = [];
 			const allClosedPeriods: ClosedPayrollPeriodDto[] = [];
@@ -358,6 +361,8 @@ export async function getPayrollCalculationsHandler(
 					pendingClawbackKopecks: pendingClawbackKop ?? 0,
 					priorDebtDeductedKopecks: payrollResult.priorDebtDeductedKop ?? 0,
 					negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
+					priorDebtCarryOverKopecks: priorDebtCarryOverKop ?? 0,
+					carryOverOverridden: manualCarryOverKop !== undefined,
 					signedNetBalanceKopecks: payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop),
 					payoutKopecks: payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop,
 					payoutStatus: isDocPaidRko ? "paid_rko" : "accrued",
@@ -394,6 +399,7 @@ export async function getPayrollCalculationsHandler(
 					pendingClawbackKopecks: totalClinicPendingClawbackKop,
 					priorDebtDeductedKopecks: totalClinicPriorDebtDeductedKop,
 					negativeCarryOverKopecks: totalClinicNegativeCarryOverKop,
+					carryOverOverridden: manualCarryOverKop !== undefined,
 					payoutKopecks: totalClinicPayoutKop,
 					payoutStatus: clinicPayoutStatus,
 					rkoNumber: null,
@@ -479,6 +485,7 @@ export async function getPayrollCalculationsHandler(
 			orgId,
 			resolvedDocId,
 			validCustomRate,
+			{ effectiveAsOfDate: toDate },
 		);
 		const resolvedPayoutModel = q.payoutModel ?? doctorSettings.payoutModel;
 		const resolvedTaxRegime = q.taxRegime ?? doctorSettings.taxRegime;
@@ -582,6 +589,8 @@ export async function getPayrollCalculationsHandler(
 				pendingClawbackKopecks: pendingClawbackKop ?? 0,
 				priorDebtDeductedKopecks: payrollResult.priorDebtDeductedKop ?? 0,
 				negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
+				priorDebtCarryOverKopecks: priorDebtCarryOverKop ?? 0,
+				carryOverOverridden: manualCarryOverKop !== undefined,
 				signedNetBalanceKopecks: payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop),
 				payoutKopecks: payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop,
 				payoutStatus: statements[0]?.isFinalized ? "paid_rko" : "accrued",

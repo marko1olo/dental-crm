@@ -522,7 +522,9 @@ export async function handleManageStaffAnalytics(
 					: docs;
 				const summaries: Array<Record<string, unknown>> = [];
 				for (const doc of selected) {
-					const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, undefined);
+					const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, undefined, {
+						effectiveAsOfDate: toDate,
+					});
 					const dataset = await fetchDoctorPayrollDataset({
 						orgId,
 						resolvedDocId: doc.id,
@@ -620,7 +622,9 @@ export async function handleManageStaffAnalytics(
 				if (!doc) {
 					return buildNotFoundOutcome("Врач не найден или неактивен в текущей клинике.");
 				}
-				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, undefined);
+				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, undefined, {
+					effectiveAsOfDate: toDate,
+				});
 				const dataset = await fetchDoctorPayrollDataset({
 					orgId,
 					resolvedDocId: doc.id,
@@ -691,6 +695,7 @@ export async function handleManageStaffAnalytics(
 						netPayoutKopecks: payoutKop,
 						laborCode137DeferredKopecks: calc.laborCode137DeferredKop ?? 0,
 						negativeCarryOverKopecks: calc.negativeCarryOverKop ?? 0,
+						includedClawbackIds: dataset.pendingClawbackIds ?? [],
 						markPaid: payoutKop > 0 ? isPayout : false,
 						idempotencyKey: idemKey,
 						actorUserId: context.userId ?? null,

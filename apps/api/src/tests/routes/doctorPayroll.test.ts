@@ -806,6 +806,7 @@ describe("Doctor Payroll SSOT & DbQueries Integration", () => {
 					commissionPercent: "30.00",
 					commissionPct: "30.00",
 					isActive: true,
+					effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 				});
 				await tx.insert(patients).values({
 					id: patientId,

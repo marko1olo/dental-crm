@@ -254,11 +254,11 @@ describe("Batch579: Audit45 Payroll 2x Refund, rkoNumber, Overrides & Auth Harde
 				},
 			]);
 			await tx.insert(doctorCommissions).values([
-				{ organizationId: ORG_ID, userId: DOC_PLAN_ID, doctorId: DOC_PLAN_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_EXEC_ID, doctorId: DOC_EXEC_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_ABON_ID, doctorId: DOC_ABON_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_CLAW_ID, doctorId: DOC_CLAW_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
-				{ organizationId: ORG_ID, userId: DOC_3P_ID, doctorId: DOC_3P_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true },
+				{ organizationId: ORG_ID, userId: DOC_PLAN_ID, doctorId: DOC_PLAN_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_EXEC_ID, doctorId: DOC_EXEC_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_ABON_ID, doctorId: DOC_ABON_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_CLAW_ID, doctorId: DOC_CLAW_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
+				{ organizationId: ORG_ID, userId: DOC_3P_ID, doctorId: DOC_3P_ID, commissionPercent: "30.00", commissionPct: "30.00", isActive: true, effectiveFrom: new Date("2026-01-01T00:00:00.000Z") },
 			]);
 			await tx.insert(patients).values([
 				{ id: PAT_ID, organizationId: ORG_ID, fullName: "Пациент Основной" },
