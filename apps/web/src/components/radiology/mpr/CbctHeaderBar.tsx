@@ -124,7 +124,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 					aria-pressed={isSidebarOpen}
 					className={`hidden md:inline-flex w-8 h-8 min-w-[32px] px-0 shrink-0 shadow-none ${
 						isSidebarOpen
-							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
+							? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)]"
 							: "text-[var(--ink)]"
 					}`}
 					title={isSidebarOpen ? "Свернуть правую панель" : "Открыть правую панель"}

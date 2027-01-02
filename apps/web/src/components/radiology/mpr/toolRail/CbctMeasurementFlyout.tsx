@@ -291,8 +291,8 @@ export const CbctMeasurementFlyout: React.FC<CbctMeasurementFlyoutProps> = ({
 						data-testid={item.testId}
 						className={`w-full justify-between text-left min-h-[34px] max-md:min-h-[44px] max-md:h-11 px-2 py-1.5 gap-2 rounded-lg border ${
 							isActive
-								? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] [&.dente-ui-btn]:text-[var(--ink)] font-semibold"
-								: "[&.dente-ui-btn]:border-transparent hover:[&.dente-ui-btn]:bg-[var(--paper-soft)]"
+								? "bg-[rgba(94,234,212,0.16)] border-[rgba(94,234,212,0.55)] text-[var(--ink)] font-semibold"
+								: "border-transparent hover:bg-[var(--paper-soft)]"
 						}`}
 						leftIcon={renderMeasurementIcon(item.id)}
 						rightIcon={

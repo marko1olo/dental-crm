@@ -133,7 +133,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					}
 					className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1 ${
 						props.isMoreMenuOpen || isActiveIndicator
-							? "odontogram-tools-trigger-btn--active [&.dente-ui-btn]:border-[var(--primary)]/40"
+							? "odontogram-tools-trigger-btn--active"
 							: ""
 					}`}
 					title="Дополнительные инструменты, модули анализа и настройки"
@@ -141,8 +141,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					aria-expanded={props.isMoreMenuOpen}
 					aria-haspopup="true"
 				>
-					<span className="sm:hidden font-bold">Ещё</span>
-					<span className="hidden sm:inline font-bold">Инструменты</span>
+					<span className="font-bold">Ещё</span>
 					{isActiveIndicator && (
 						<span className="inline-block align-middle w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse shrink-0 ml-0.5" />
 					)}

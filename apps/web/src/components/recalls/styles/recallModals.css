@@ -103,6 +103,7 @@
 	font-weight: 700;
 	color: var(--rm-text-main);
 	margin: 0 0 6px 0;
+	text-wrap: balance;
 }
 .recall-empty-text {
 	font-size: 0.875rem;

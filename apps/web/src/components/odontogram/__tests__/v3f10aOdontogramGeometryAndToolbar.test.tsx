@@ -6,6 +6,7 @@ import { WheelerToothArch } from "../WheelerToothArch";
 import { OdontogramActiveViewSlot } from "../OdontogramActiveViewSlot";
 import { OdontogramQuickBar } from "../OdontogramQuickBar";
 import { OdontogramStampPalette } from "../OdontogramStampPalette";
+import { useOdontogram3dDisplayStore } from "../gate0/hybrid3d";
 
 describe("V3-F10A: Odontogram Wheeler Geometry, <=2 Toolbars, Single Norm & Neutral Stamps (6Г)", () => {
 	it("1. Renders tight proportional Wheeler arch geometry with zero quadrant gaps and SVG pointer-events isolation", () => {
@@ -23,6 +24,10 @@ describe("V3-F10A: Odontogram Wheeler Geometry, <=2 Toolbars, Single Norm & Neut
 		assert.ok(html.includes("w-[42px]"), "Upper central incisor must use 42px anatomical column");
 		assert.ok(html.includes("w-[46px]"), "Premolar must use 46px anatomical column");
 		assert.ok(html.includes("w-[56px]"), "Molar must use 56px anatomical column");
+		assert.ok(html.includes('data-testid="btn-arch-view-options"'), "Occlusal midline must use single compact Вид popover trigger");
+		assert.equal(html.includes('data-testid="mobile-arch-controls-bar"'), false, "Mobile arch controls bar must stay collapsed out of vertical stack");
+		assert.equal(html.includes('data-testid="btn-render-mode-raster3d"'), false, "3D/Vector segmented must stay tucked inside Вид popover");
+		assert.equal(html.includes('data-testid="btn-perspective-doctor"'), false, "Perspective segmented must stay tucked inside Вид popover");
 	});
 
 	it("2. Enforces strictly ONE physiological norm button across OdontogramQuickBar & QuickActions dropdown", () => {
@@ -62,6 +67,10 @@ describe("V3-F10A: Odontogram Wheeler Geometry, <=2 Toolbars, Single Norm & Neut
 		const normMatches = html.match(/data-testid="mark-intact-dentition-btn"/g) ?? [];
 		assert.equal(normMatches.length, 1, "Must have strictly 1 physiological norm button");
 		assert.equal(html.includes("mark-intact-dentition-dropdown-btn"), false, "No duplicate norm button in dropdown");
+		assert.ok(html.includes('data-testid="mobile-odontogram-mode-select"'), "Mobile Strip 1 must render compact mode select");
+		assert.ok(html.includes('data-testid="mobile-odontogram-dentition-select"'), "Mobile Strip 1 must render compact dentition select");
+		assert.ok(html.includes('data-testid="mobile-btn-arch-view-options"'), "Mobile Strip 1 must expose Вид options trigger with distinct testId");
+		assert.equal(html.includes('data-testid="btn-arch-view-options"'), false, "QuickBar mobile trigger must not duplicate WheelerToothArch desktop trigger testId");
 	});
 
 	it("3. Renders neutral Secondary stamp pills with 8px semantic dots, zero rainbow CSS modifiers, and FAB clearance", () => {
@@ -94,9 +103,35 @@ describe("V3-F10A: Odontogram Wheeler Geometry, <=2 Toolbars, Single Norm & Neut
 			}),
 		);
 
+		assert.ok(slotHtml.includes("Ещё (+11)"), "Compact palette should show 4 core stamps + Ещё (+11)");
+		assert.equal(slotHtml.includes('data-testid="quick-trigger-implant-btn"'), false, "Compact palette keeps secondary stamps behind Ещё");
+		assert.ok(slotHtml.includes("Например: 16 кариес, 25 пломба, 36 отсутствует"));
 		const quickInputIdx = slotHtml.indexOf('data-testid="odontogram-quick-text-input"');
 		const stampPaletteIdx = slotHtml.indexOf('data-testid="odontogram-stamp-palette"');
 		assert.ok(quickInputIdx > 0 && stampPaletteIdx > 0, "Both console sections must render");
 		assert.ok(quickInputIdx < stampPaletteIdx, "QuickTextInput must sit above StampPalette so AI FAB never overlaps Применить к формуле");
+		assert.ok(slotHtml.includes("max-md:flex-nowrap"), "Compact mobile quick stamps must stay on 1 horizontal scrollable row");
+	});
+
+	it("4. Syncs odontogram perspective through useOdontogram3dDisplayStore", () => {
+		const store = useOdontogram3dDisplayStore.getState();
+		const prev = store.perspective;
+		try {
+			store.setPerspective("patient");
+			const updated = useOdontogram3dDisplayStore.getState().perspective;
+			assert.equal(updated, "patient");
+			const html = renderToStaticMarkup(
+				React.createElement(WheelerToothArch, {
+					selectedTeeth: [],
+					showWisdomTeeth: true,
+					perspective: updated,
+				}),
+			);
+			assert.ok(html.includes('data-perspective="patient"'));
+			useOdontogram3dDisplayStore.getState().togglePerspective();
+			assert.equal(useOdontogram3dDisplayStore.getState().perspective, "doctor");
+		} finally {
+			useOdontogram3dDisplayStore.getState().setPerspective(prev);
+		}
 	});
 });

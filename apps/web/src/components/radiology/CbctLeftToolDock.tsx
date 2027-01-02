@@ -69,8 +69,8 @@ export const CbctWlScopeToggle: React.FC<CbctWlScopeToggleProps> = ({
 					data-testid={item.testId}
 					className={`h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] px-2 rounded-lg text-[11px] max-md:text-xs font-medium whitespace-nowrap ${
 						active
-							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] font-semibold shadow-xs"
-							: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:text-[var(--palette-graphite-200)] hover:[&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-transparent"
+							? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-graphite-100)] border border-[var(--palette-teal-500)] font-semibold shadow-xs"
+							: "bg-transparent text-[var(--palette-graphite-200)] hover:text-[var(--palette-graphite-100)] border border-transparent"
 					}`}
 				>
 					{item.label}
@@ -257,8 +257,8 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 							title={preset.descriptionRu}
 							className={`h-8 min-h-[32px] px-1.5 text-[11px] whitespace-nowrap w-full ${
 								isActive
-									? "[&.dente-ui-btn]:border-[var(--palette-teal-500)] [&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] font-semibold"
-									: "[&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)]"
+									? "border-[var(--palette-teal-500)] bg-[rgba(94,234,212,0.16)] text-[var(--palette-graphite-100)] font-semibold"
+									: "border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.06)] text-[var(--palette-graphite-100)] hover:bg-[rgba(255,255,255,0.12)]"
 							}`}
 						>
 							<span>{preset.label}</span>
@@ -402,8 +402,8 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 						aria-pressed={Boolean(invertColors)}
 						className={`flex-1 h-8 min-h-[32px] px-2 text-[11px] gap-1 whitespace-nowrap ${
 							invertColors
-								? "[&.dente-ui-btn]:border-[var(--palette-teal-500)] [&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] font-semibold"
-								: "[&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)]"
+								? "border-[var(--palette-teal-500)] bg-[rgba(94,234,212,0.16)] text-[var(--palette-graphite-100)] font-semibold"
+								: "border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.06)] text-[var(--palette-graphite-100)] hover:bg-[rgba(255,255,255,0.12)]"
 						}`}
 						leftIcon={<SunMoon className="w-3.5 h-3.5 shrink-0" />}
 					>
@@ -420,7 +420,7 @@ export const CbctDesktopWlFlyout: React.FC<CbctDesktopWlFlyoutProps> = ({
 							onOpenSettings();
 						}}
 						data-testid="cbct-wl-flyout-settings-btn"
-						className="h-8 min-h-[32px] px-2 text-[11px] gap-1 [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.12)] whitespace-nowrap"
+						className="h-8 min-h-[32px] px-2 text-[11px] gap-1 border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.06)] text-[var(--palette-graphite-100)] hover:bg-[rgba(255,255,255,0.12)] whitespace-nowrap"
 						leftIcon={<Settings2 className="w-3.5 h-3.5 shrink-0 text-[var(--palette-teal-300)]" />}
 					>
 						<span>Настройки КТ</span>

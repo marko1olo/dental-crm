@@ -251,8 +251,8 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 			? "h-6 min-h-[24px] px-0 text-[10px]"
 			: "h-7 min-h-[28px] px-0 text-[11px] font-semibold";
 		const colorCls = isActive
-			? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
-			: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#cbd5e1] hover:[&.dente-ui-btn]:text-white hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]";
+			? "bg-[rgba(94,234,212,0.20)] text-white border-[rgba(94,234,212,0.55)]"
+			: "bg-[var(--paper-soft)]/85 text-[#cbd5e1] hover:text-white hover:bg-[var(--paper)] border-[var(--line)]";
 		return `${sizeCls} max-md:min-h-[44px] max-md:h-11 rounded-md border w-full shadow-none ${colorCls}`;
 	};
 
@@ -432,8 +432,8 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					data-testid="cbct-viewcube-top-btn"
 					className={`h-6 min-h-[24px] px-1 max-md:min-h-[44px] max-md:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
 						topActive
-							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
-							: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border-[var(--line)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"
+							? "bg-[rgba(94,234,212,0.20)] text-white border-[rgba(94,234,212,0.55)]"
+							: "bg-[var(--paper-soft)]/85 text-[#e2e8f0] border-[var(--line)] hover:bg-[var(--paper)]"
 					}`}
 				>
 					Сверху
@@ -448,8 +448,8 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					data-testid="cbct-viewcube-bottom-btn"
 					className={`h-6 min-h-[24px] px-1 max-md:min-h-[44px] max-md:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
 						bottomActive
-							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
-							: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border-[var(--line)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"
+							? "bg-[rgba(94,234,212,0.20)] text-white border-[rgba(94,234,212,0.55)]"
+							: "bg-[var(--paper-soft)]/85 text-[#e2e8f0] border-[var(--line)] hover:bg-[var(--paper)]"
 					}`}
 				>
 					Снизу

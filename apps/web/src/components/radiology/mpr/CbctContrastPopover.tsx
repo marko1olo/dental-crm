@@ -309,8 +309,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 									}}
 									className={`h-8 min-h-[32px] max-md:min-h-[44px] max-md:h-11 px-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap w-full ${
 										isSelected
-											? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
-											: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+											? "bg-[rgba(94,234,212,0.16)] border border-[var(--palette-teal-500)] text-[var(--palette-graphite-100)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
+											: "bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.16)] text-[var(--palette-graphite-100)] hover:bg-[rgba(255,255,255,0.11)]"
 									}`}
 									title={pr.descriptionRu}
 									data-testid={pr.testId}
@@ -482,8 +482,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 											onClick={() => onChangeSlabThicknessMm(th)}
 											className={`h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] py-0.5 px-2.5 rounded-xl text-center text-xs font-medium font-sans tabular-nums w-full whitespace-nowrap ${
 												isCur
-													? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
-													: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+													? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-graphite-100)] border border-[var(--palette-teal-500)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
+													: "bg-[rgba(255,255,255,0.06)] text-[var(--palette-graphite-100)] border border-[rgba(255,255,255,0.16)] hover:bg-[rgba(255,255,255,0.11)]"
 											}`}
 											data-testid={`cbct-header-slab-thickness-${th}`}
 											title={`Толщина среза ${formatThicknessMm(th)}`}
@@ -535,8 +535,8 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 											onClick={() => onChangeSlabMode(m.id)}
 											className={`h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] py-1 px-2.5 rounded-xl text-center text-xs font-medium w-full whitespace-nowrap ${
 												isCur
-													? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[var(--palette-teal-500)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
-													: "[&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+													? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-graphite-100)] border border-[var(--palette-teal-500)] shadow-[inset_0_0_0_1px_rgba(20,184,166,0.4)] font-semibold"
+													: "bg-[rgba(255,255,255,0.06)] text-[var(--palette-graphite-100)] border border-[rgba(255,255,255,0.16)] hover:bg-[rgba(255,255,255,0.11)]"
 											}`}
 											title={m.title}
 											data-testid={`cbct-header-slab-mode-${m.id}`}
@@ -598,7 +598,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 							size="sm"
 							fullWidth
 							onClick={handleOpenTuner}
-							className="min-h-[44px] h-11 px-3 rounded-xl text-sm font-medium [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)] hover:[&.dente-ui-btn]:bg-[rgba(255,255,255,0.11)]"
+							className="min-h-[44px] h-11 px-3 rounded-xl text-sm font-medium bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.16)] text-[var(--palette-graphite-100)] hover:bg-[rgba(255,255,255,0.11)]"
 							title="Открыть ручную настройку КЛКТ"
 							data-testid="cbct-header-tuner-btn"
 							leftIcon={<Sliders className="w-4 h-4 text-[var(--palette-teal-300)]" />}
@@ -632,7 +632,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={handleOpenTuner}
-						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] font-semibold [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)]"
+						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] font-semibold bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.16)] text-[var(--palette-teal-200)]"
 						title="Открыть ручную настройку КЛКТ"
 						data-testid="cbct-header-tuner-btn"
 					>
@@ -643,7 +643,7 @@ export const CbctContrastPopover: React.FC<CbctContrastPopoverProps> = ({
 						variant="secondary"
 						size="sm"
 						onClick={handleReset}
-						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] [&.dente-ui-btn]:bg-[rgba(255,255,255,0.06)] [&.dente-ui-btn]:border [&.dente-ui-btn]:border-[rgba(255,255,255,0.16)] [&.dente-ui-btn]:text-[var(--palette-graphite-100)]"
+						className="h-8 min-h-[32px] px-2.5 py-0.5 text-[11px] bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.16)] text-[var(--palette-graphite-100)]"
 						title="Сбросить настройки яркости и контраста к стандартным"
 					>
 						Сбросить

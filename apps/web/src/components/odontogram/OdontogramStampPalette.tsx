@@ -97,10 +97,7 @@ const CORE_QUICK_STAMP_STATES = new Set<ToothState>([
 	"Healthy",
 	"Caries",
 	"Filled",
-	"Pulpitis",
 	"Crown",
-	"Implant",
-	"Missing",
 ]);
 
 export interface StampOption {
@@ -560,7 +557,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 						aria-expanded={isPaletteOpen}
 						data-testid="toggle-palette-customize-btn"
 						className="max-md:!min-h-[44px] max-md:!h-11"
-						leftIcon={<Palette className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />}
+						leftIcon={<Palette className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
 						title="Пресеты палитры и пользовательские отметки"
 					>
 						<span>Палитра</span>
@@ -681,7 +678,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 							size="sm"
 							onClick={handleResetStamp}
 							className="text-[var(--ink-muted)] hover:text-[var(--ink)] max-md:!min-h-[44px] max-md:!h-11"
-							leftIcon={<MousePointer className="w-3.5 h-3.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />}
+							leftIcon={<MousePointer className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
 							title="Режим стандартного осмотра и выделения зубов"
 							data-testid="clear-active-stamp-btn"
 						>
@@ -789,7 +786,11 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 			{/* Neutral Secondary Stamps with 8px semantic dot — Zero Rainbow Confetti */}
 			<div
-				className="max-md:order-2 md:order-4 md:w-full flex flex-wrap items-center gap-1.5"
+				className={`max-md:order-2 md:order-4 md:w-full flex items-center gap-1.5 ${
+					compact && !showAllQuickStamps
+						? "max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:pb-0.5 md:flex-wrap"
+						: "flex-wrap"
+				}`}
 				role="group"
 				aria-label="Штампы патологий и состояний зубов"
 			>

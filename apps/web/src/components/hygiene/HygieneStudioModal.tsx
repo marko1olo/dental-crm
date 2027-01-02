@@ -281,7 +281,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 			mobileTitle="Профгигиена и профилактика"
 			subtitle={
 				trimmedPatientName
-					? `${trimmedPatientName} • Индекс OHI-S, чистка и домашний уход`
+					? `${trimmedPatientName} · Индекс OHI-S, чистка и домашний уход`
 					: "Индекс OHI-S, чистка и домашний уход"
 			}
 			size="studio"

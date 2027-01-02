@@ -28,6 +28,7 @@ import { OrthodonticsTabsContent } from "../components/orthodontics/Orthodontics
 import { createDefaultOrthoProtocolState } from "../components/orthodontics/orthodonticsCatalogData";
 import { formatOrthodonticPatientMemo } from "../components/orthodontics/orthodonticPatientMemo";
 import { PatientRecallsHubModal } from "../components/recalls/PatientRecallsHubModal";
+import { PatientRecallsTaskCallsTab } from "../components/recalls/PatientRecallsTaskCallsTab";
 import { RECALL_CYCLE_PRESETS } from "../components/recalls/recallsCatalogData";
 import { RecallPatientRowCard } from "../components/recalls/RecallPatientRowCard";
 import { getSamplePhoneForCountry } from "../i18n";
@@ -205,6 +206,8 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.ok(segMatch[0].includes("md:w-auto"), "Hygiene DenteSegmented must shrink-wrap on desktop");
 		assert.ok(segMatch[0].includes("md:w-fit"), "Hygiene DenteSegmented must apply md:w-fit");
 		assert.equal(modalHtml.includes("Индекс OHI-S | Протокол"), false);
+		assert.ok(modalHtml.includes("· Индекс OHI-S, чистка и домашний уход"));
+		assert.equal(modalHtml.includes("• Индекс OHI-S"), false);
 		assert.ok(modalHtml.includes("Цена из прайса при выборе") === false);
 		assert.ok(modalHtml.includes("По прейскуранту"));
 		assert.ok(modalHtml.includes("налёта"));
@@ -315,6 +318,9 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.ok(modalHtml.includes("Схема тяг не выбрана"));
 		assert.ok(modalHtml.includes("Нет расчёта\u00A0ТРГ"));
 		assert.ok(modalHtml.includes("Визит через 4\u00A0недели"));
+		assert.equal(modalHtml.includes("·\u00A0Визит через"), false, "Leading dot must not be baked into text span where it wraps onto line 2");
+		assert.ok(modalHtml.includes("before:content-[&#x27;·&#x27;]") || modalHtml.includes("before:content-['·']"));
+		assert.ok(modalHtml.includes("overflow-x-clip"));
 		assert.ok(modalHtml.includes("leading-5"));
 		assert.equal(modalHtml.includes("визит через 4 нед."), false);
 		assert.ok(modalHtml.includes("ortho-drag-handle"));
@@ -456,8 +462,28 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.ok(emptyHubHtml.includes("max-w-[760px]"), "Empty recalls modal must stay compact (size='lg') instead of 1360x780 hangar");
 		assert.equal(emptyHubHtml.includes('data-testid="preset-all-urgent"'), false, "Empty recalls modal must hide filter preset strip");
 		assert.ok(emptyHubHtml.includes("Приглашений на профосмотр пока нет"));
+		assert.ok(emptyHubHtml.includes("recall-empty-title text-balance"));
 		assert.ok(emptyHubHtml.includes('data-testid="recalls-empty-open-schedule-btn"'));
 		assert.ok(emptyHubHtml.includes("Открыть расписание"));
+
+		const emptyTaskCallsHtml = renderToStaticMarkup(
+			React.createElement(PatientRecallsTaskCallsTab, {
+				taskCallCandidates: [],
+				searchQuery: "",
+				onSearchQueryChange: () => {},
+				selectedTaskCallType: "all",
+				onSelectTaskCallType: () => {},
+				activeTaskCallScriptType: null,
+				onToggleTaskCallScriptType: () => {},
+				onWhatsApp: () => {},
+				onTelegram: () => {},
+				onBook: () => {},
+				onStatusUpdate: () => {},
+				onOpenSchedule: () => {},
+			}),
+		);
+		assert.ok(emptyTaskCallsHtml.includes("recall-empty-title text-balance"));
+		assert.ok(emptyTaskCallsHtml.includes('data-testid="recalls-task-calls-open-schedule-btn"'));
 
 		let emptyIconColor = "";
 		modalsCss.walkRules(".recall-empty-icon", (rule) => {

@@ -79,17 +79,6 @@ export interface LeadsFunnelAnalyticsControllerState {
 
 export const FUNNEL_MODAL_OVERLAY_CLASS = "dente-glass-surface dente-glass-overlay-funnel";
 
-export const FUNNEL_MODAL_OVERLAY_STYLE: React.CSSProperties = {
-	position: "fixed",
-	inset: 0,
-	zIndex: 150,
-	display: "flex",
-	alignItems: "center",
-	justifyContent: "center",
-	background: "rgba(0, 0, 0, 0.65)",
-	padding: "16px",
-};
-
 export const FUNNEL_MODAL_CONTAINER_STYLE: MotionStyle = {
 	background: "var(--paper-strong)",
 	color: "var(--ink)",

@@ -148,7 +148,7 @@ export function VoiceDictationOverlay({
 					type="button"
 					variant="secondary"
 					onClick={onClose}
-					aria-label="Закрыть голосовую надиктовку ДЕНТА"
+					aria-label="Закрыть голосовую надиктовку DENTE"
 					className="absolute top-4 end-4 min-w-[44px] min-h-[44px] w-11 h-11 rounded-full p-0"
 				>
 					<X size={20} />
@@ -309,7 +309,7 @@ export function VoiceDictationOverlay({
 						}}
 					>
 						<Sparkles size={14} className="text-[var(--teal-text)]" />
-						<span>ДЕНТА распознала: {liveIntentSummary}</span>
+						<span>DENTE распознала: {liveIntentSummary}</span>
 					</div>
 				)}
 

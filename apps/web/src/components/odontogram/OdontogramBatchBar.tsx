@@ -287,8 +287,8 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 							aria-expanded={isGroupMenuOpen}
 							className="max-md:min-h-[44px]"
 							data-testid="batch-group-menu-trigger"
-							leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
-							rightIcon={<ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
+							leftIcon={<Layers className="w-3.5 h-3.5 text-current shrink-0" />}
+							rightIcon={<ChevronDown className="w-3.5 h-3.5 text-current shrink-0" />}
 						>
 							<span>Группа зубов</span>
 						</DenteButton>

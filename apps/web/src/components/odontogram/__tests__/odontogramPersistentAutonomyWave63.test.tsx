@@ -268,9 +268,11 @@ describe("WAVE 63 (FEATURE 252): Odontogram Persistent Autonomy & 1-Click Clinic
 				/>,
 			);
 
-			assert.ok(menuHtml.includes('data-testid="odontogram-more-menu-popover"'));
-			assert.ok(menuHtml.includes('data-testid="btn-odontogram-wisdom-visibility"'));
-			assert.strictEqual(menuHtml.includes("dark:bg-zinc-900"), false);
+		assert.ok(menuHtml.includes('data-testid="odontogram-more-menu-popover"'));
+		assert.ok(menuHtml.includes('data-testid="btn-odontogram-wisdom-visibility"'));
+		assert.ok(menuHtml.includes(">Ещё<"), "More menu trigger must render single clean label without collapsed span concatenation");
+		assert.equal(menuHtml.includes("ЕщёИнструменты"), false);
+		assert.strictEqual(menuHtml.includes("dark:bg-zinc-900"), false);
 
 			const buttonsHtml = renderToString(
 				<ClinicalDiaryAndVoiceButtons

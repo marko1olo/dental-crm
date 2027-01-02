@@ -96,8 +96,8 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 							style={{ minHeight: "44px", height: "44px" }}
 							className={`min-w-0 w-full min-h-[44px] h-11 px-1 inline-flex items-center justify-center text-xs leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
 								isActive
-									? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold shadow-xs"
-									: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-2)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/70 font-medium"
+									? "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] font-semibold shadow-xs"
+									: "bg-transparent border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
 							}`}
 						>
 							{t.label}
@@ -134,8 +134,8 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 								style={{ minHeight: "44px", height: "44px" }}
 								className={`shrink-0 min-w-[44px] min-h-[44px] h-11 px-3 inline-flex items-center justify-center text-xs leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
 									isActive
-										? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold shadow-xs"
-										: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-2)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/70 font-medium"
+										? "bg-[var(--paper)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] font-semibold shadow-xs"
+										: "bg-transparent border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
 								}`}
 							>
 								{t.label}

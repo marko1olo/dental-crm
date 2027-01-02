@@ -4,10 +4,8 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EgiszAuditLogDrawer } from "../components/integrations/egiszModules/EgiszAuditLogDrawer.js";
-import {
-	FUNNEL_MODAL_OVERLAY_CLASS,
-	FUNNEL_MODAL_OVERLAY_STYLE,
-} from "../components/leads/leadsFunnelAnalyticsModules/types.js";
+import { LeadsFunnelAnalyticsModal } from "../components/leads/LeadsFunnelAnalyticsModal.js";
+import { FUNNEL_MODAL_OVERLAY_CLASS } from "../components/leads/leadsFunnelAnalyticsModules/types.js";
 import { ToothRadialMenu } from "../components/odontogram/ToothRadialMenu.js";
 import { VoiceDictationOverlay } from "../components/odontogram/VoiceDictationOverlay.js";
 import { PhotoSlotCard } from "../components/photography/PhotoSlotCard.js";
@@ -79,8 +77,14 @@ describe("Batch601: Inline backdropFilter -> CSS .low-spec-mode + Locale CTA gua
 		assert.ok(egiszHtml.includes("dente-glass-overlay-egisz"));
 		collectGlassClasses(egiszHtml);
 
-		assert.equal("backdropFilter" in FUNNEL_MODAL_OVERLAY_STYLE, false);
-		assert.equal("WebkitBackdropFilter" in FUNNEL_MODAL_OVERLAY_STYLE, false);
+		const funnelHtml = renderToStaticMarkup(
+			React.createElement(LeadsFunnelAnalyticsModal, {
+				isOpen: true,
+				onClose: () => {},
+				leads: [],
+			}),
+		);
+		assertNoInlineBackdropFilter(funnelHtml, "LeadsFunnelAnalyticsModal");
 		assert.ok(FUNNEL_MODAL_OVERLAY_CLASS.includes("dente-glass-surface"));
 		assert.ok(FUNNEL_MODAL_OVERLAY_CLASS.includes("dente-glass-overlay-funnel"));
 		collectGlassClasses(FUNNEL_MODAL_OVERLAY_CLASS);

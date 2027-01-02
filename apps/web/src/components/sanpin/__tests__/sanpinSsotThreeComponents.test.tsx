@@ -70,6 +70,8 @@ describe("ДОМЕН 2: САНПИН, СТЕРИЛИЗАЦИЯ И ЖУРНАЛЫ
 			assert.ok(html.includes("autoclave-mobile-view"));
 			assert.ok(html.includes('data-testid="start-cycle-primary-btn"'));
 			assert.ok(html.includes("sanpin-mobile-start-cycle-cta"));
+			assert.ok(html.includes("var(--bottom-nav-height, 68px)"));
+			assert.equal(html.includes("4.75rem"), false);
 			assert.ok(html.includes("overflow-x-clip"));
 			assert.equal(html.includes("Форма 257/у"), false);
 		});

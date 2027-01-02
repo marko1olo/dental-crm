@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { Sparkles, Layers, FileText } from "lucide-react";
+import { Grid3X3, Layers, FileText } from "lucide-react";
 import type { OdontogramViewMode } from "@dental/shared";
 import type { ApplyUpdatedStatesOptions } from "./syncModules/odontogramIndexedDbSync";
 import type {
@@ -35,7 +35,7 @@ export const ODONTOGRAM_VIEW_MODES: readonly OdontogramViewOption[] = [
 		shortLabel: "Анатомия",
 		compactLabel: "Анатомия",
 		mobileLabel: "Анатомия",
-		icon: <Sparkles size={13} className="shrink-0" />,
+		icon: <Grid3X3 size={13} className="shrink-0" />,
 		tooltip: "Векторная анатомическая визуализация коронок, корней и каналов",
 		badge: "Анатомия",
 	},

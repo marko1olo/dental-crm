@@ -170,6 +170,20 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					opaqueBackdrop={true}
 					mobilePresentation="fullscreen-sheet"
 					testId="odontogram-fullscreen-studio"
+					footer={
+						<div className="flex items-center justify-end gap-2.5 w-full">
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="md"
+								onClick={handleClose}
+								data-testid="odontogram-fullscreen-done-btn"
+								className="max-md:w-full max-md:min-h-[44px]"
+							>
+								Готово
+							</DenteButton>
+						</div>
+					}
 				>
 					<OdontogramModule
 						patientId={resolvedPatientId}

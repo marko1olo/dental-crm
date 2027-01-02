@@ -7,10 +7,11 @@
  * - Island 2 (Right): Single Primary CTA «✓ Санирован» (var(--primary), 1-click Mandate 8e) + QuickActions & MoreMenu Dropdowns
  */
 
-import { rublesToKopecks } from "@dental/shared";
+import { rublesToKopecks, type OdontogramViewMode } from "@dental/shared";
 import { Calculator, ShieldCheck } from "lucide-react";
 import React from "react";
-import { DenteButton, DenteMoney } from "../ui";
+import { DenteButton, DenteMoney, DenteSelect } from "../ui";
+import { ArchViewOptionsPopover } from "./ArchViewOptionsPopover";
 import { OdontogramToolbarMoreMenu } from "./OdontogramToolbarMoreMenu";
 import type { OdontogramToolbarProps } from "./odontogramToolbarTypes";
 import { ODONTOGRAM_VIEW_MODES } from "./OdontogramViewTypes";
@@ -36,7 +37,44 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 				role="toolbar"
 				aria-label="Панель управления зубной формулой"
 			>
-				{/* Island 1: View Modes & Dentition */}
+				{/* Mobile Strip 1 (<=768px): compact Mode + Dentition selects + View Options popover */}
+				<div className="odontogram-toolbar__mobile-row">
+					<DenteSelect
+						value={props.activeMode}
+						onChange={(val) => props.handleModeSwitch(val as OdontogramViewMode)}
+						ariaLabel="Режим отображения зубной формулы"
+						testId="mobile-odontogram-mode-select"
+						className="flex-1 min-w-0"
+						options={ODONTOGRAM_VIEW_MODES.map((opt) => ({
+							value: opt.mode,
+							label: opt.compactLabel || opt.shortLabel,
+						}))}
+					/>
+					{props.onDentitionModeChange && (
+						<DenteSelect
+							value={currentDentition}
+							onChange={(val) =>
+								props.onDentitionModeChange?.(val as "adult" | "pediatric" | "mixed")
+							}
+							ariaLabel="Тип прикуса"
+							testId="mobile-odontogram-dentition-select"
+							className="flex-1 min-w-0"
+							options={[
+								{ value: "adult", label: "Взрослый" },
+								{ value: "pediatric", label: "Детский" },
+								{ value: "mixed", label: "Сменный" },
+							]}
+						/>
+					)}
+					{props.activeMode !== "compact_clinical" && (
+						<ArchViewOptionsPopover
+							testId="mobile-btn-arch-view-options"
+							triggerClassName="max-md:h-11 max-md:min-h-[44px] max-md:px-2.5 max-md:rounded-xl"
+						/>
+					)}
+				</div>
+
+				{/* Island 1: Desktop View Modes & Dentition */}
 				<div className="odontogram-toolbar__island odontogram-toolbar__island--left">
 					<div className="odontogram-toolbar__segmented">
 						{ODONTOGRAM_VIEW_MODES.map((option) => {
@@ -112,12 +150,11 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 							size="sm"
 							onClick={props.handleMarkIntactDentition}
 							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:!h-11 max-md:!min-h-[44px] px-2.5 max-[1399px]:px-2 max-md:px-3 text-xs whitespace-nowrap"
-							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" />}
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 							title="Физиологическая норма: вся зубная формула отмечается интактной"
 							data-testid="mark-intact-dentition-btn"
 						>
-							<span className="sm:hidden">Норма</span>
-							<span className="hidden sm:inline">Заполнить нормой</span>
+							Норма
 						</DenteButton>
 					)}
 
@@ -132,7 +169,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								? "odontogram-tools-trigger-btn--active"
 								: ""
 						}`}
-						leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" aria-hidden="true" />}
+						leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0 text-current" aria-hidden="true" />}
 						title="Смета приёма и расчёт услуг"
 						data-testid="toolbar-live-invoice-btn"
 						aria-pressed={props.isLiveInvoiceOpen}

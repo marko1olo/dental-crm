@@ -92,6 +92,32 @@ describe("Batch599 — Audit54-RO Layer-0 UI, races, docTypeCode, and semantic t
 		assert.equal(kbHtml.includes("[&.dente-ui-btn]:"), false);
 		assert.ok(kbHtml.includes('data-testid="kb-reset-hints-btn"'));
 		assert.ok(kbHtml.includes("max-sm:px-2"));
+
+		const primaryHtml = renderToStaticMarkup(
+			React.createElement(DenteButton, { variant: "primary", size: "md", children: "Сохранить" }),
+		);
+		assert.ok(primaryHtml.includes('data-variant="primary"'));
+		assert.ok(primaryHtml.includes("bg-[var(--primary)]"));
+		assert.ok(primaryHtml.includes("text-[var(--primary-fg)]"));
+
+		const ghostHtml = renderToStaticMarkup(
+			React.createElement(DenteButton, { variant: "ghost", size: "sm", className: "bg-[rgba(94,234,212,0.16)]", children: "Активна" }),
+		);
+		assert.ok(ghostHtml.includes('data-variant="ghost"'));
+		assert.equal(ghostHtml.includes("bg-transparent"), false);
+		assert.ok(ghostHtml.includes("bg-[rgba(94,234,212,0.16)]"));
+
+		const destructiveHtml = renderToStaticMarkup(
+			React.createElement(DenteButton, { variant: "destructive", size: "md", children: "Удалить" }),
+		);
+		assert.ok(destructiveHtml.includes('data-variant="destructive"'));
+		assert.equal(destructiveHtml.includes("bg-[var(--bad-bg)]"), false);
+
+		const destructiveGhostHtml = renderToStaticMarkup(
+			React.createElement(DenteButton, { variant: "destructive-ghost", size: "md", children: "Сбросить" }),
+		);
+		assert.ok(destructiveGhostHtml.includes('data-variant="destructive-ghost"'));
+		assert.equal(destructiveGhostHtml.includes("bg-transparent"), false);
 	});
 
 	it("2. BookingChannelsSettingsCard documents 90-day resync limit vs 365-day save limit clearly", () => {

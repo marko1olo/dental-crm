@@ -25,6 +25,49 @@
 			transform 90ms cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 
+	:where(.dente-ui-btn[data-variant="secondary"]) {
+		background-color: var(--paper);
+		color: var(--ink);
+		border: 1px solid var(--line);
+		box-shadow: var(--shadow-1, 0 1px 2px 0 rgb(0 0 0 / 0.05));
+	}
+
+	:where(.dente-ui-btn[data-variant="secondary"]):hover {
+		background-color: var(--paper-soft);
+	}
+
+	:where(.dente-ui-btn[data-variant="ghost"]) {
+		background-color: transparent;
+		color: var(--ink-muted);
+		border: 1px solid transparent;
+	}
+
+	:where(.dente-ui-btn[data-variant="ghost"]):hover {
+		background-color: var(--paper-soft);
+		color: var(--ink);
+	}
+
+	:where(.dente-ui-btn[data-variant="destructive"]) {
+		background-color: var(--bad-bg);
+		color: var(--bad-fg);
+		border: 1px solid color-mix(in srgb, var(--bad-fg) 25%, transparent);
+		box-shadow: var(--shadow-1, 0 1px 2px 0 rgb(0 0 0 / 0.05));
+	}
+
+	:where(.dente-ui-btn[data-variant="destructive"]):hover {
+		opacity: 0.9;
+	}
+
+	:where(.dente-ui-btn[data-variant="destructive-ghost"]) {
+		background-color: transparent;
+		color: var(--bad-fg);
+		border: 1px solid transparent;
+	}
+
+	:where(.dente-ui-btn[data-variant="destructive-ghost"]):hover {
+		background-color: var(--bad-bg);
+	}
+
 	:where(.dente-ui-btn[data-size="sm"]) {
 		height: 2rem;
 		min-height: 32px;

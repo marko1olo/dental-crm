@@ -54,8 +54,8 @@ export const CbctHeaderModeTabs: React.FC<CbctHeaderModeTabsProps> = ({
 						aria-pressed={isActive}
 						className={`px-2 py-1 rounded-lg text-[11px] font-medium h-7 min-h-0 gap-1 border whitespace-nowrap transition-colors shrink-0 ${
 							isActive
-								? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] shadow-xs font-semibold"
-								: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-muted)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/60"
+								? "bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)] border-[rgba(94,234,212,0.55)] shadow-xs font-semibold"
+								: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60"
 						}`}
 						data-testid={tab.modeTestId}
 						title={fovHint ? `${tab.label}: ${tab.description} · ${fovHint}` : `${tab.label}: ${tab.description}`}

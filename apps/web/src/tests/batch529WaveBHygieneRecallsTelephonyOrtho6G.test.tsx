@@ -343,7 +343,7 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		const archHtml = renderToStaticMarkup(
 			<WheelerToothArch teethData={[]} hideRenderModeSwitcher={false} />,
 		);
-		assert.ok(archHtml.includes("gap-1.5") && archHtml.includes("Десна"), "Gingiva indicator dot must have gap-1.5 spacing");
+		assert.ok(archHtml.includes('data-testid="btn-arch-view-options"') && archHtml.includes("Вид"), "Arch view options popover consolidates perspective/3D/gingiva cleanly");
 
 		const quickInputHtml = renderToStaticMarkup(
 			<OdontogramQuickTextInput onApplyBatch={() => {}} />,

@@ -455,12 +455,11 @@ export const OdontogramToolbarQuickActions: React.FC<OdontogramToolbarQuickActio
 					title="Выделение квадрантов, челюстей, инверсия и санация"
 					data-testid="odontogram-quick-actions-menu"
 				>
-					<Layers size={14} className="shrink-0 text-[var(--muted)]" />
-					<span className="sm:hidden font-bold">Выбор</span>
-					<span className="hidden sm:inline font-bold">Выделение</span>
+					<Layers size={14} className="shrink-0 text-current" />
+					<span className="font-bold">Выбор</span>
 					<ChevronDown
 						size={13}
-						className="shrink-0 text-[var(--muted)] transition-transform group-open:rotate-180"
+						className="shrink-0 text-current transition-transform group-open:rotate-180"
 					/>
 				</summary>
 				<div className="hidden group-open:flex absolute right-0 top-full mt-1.5 z-40 w-72 max-w-[calc(100vw-16px)] p-2 rounded-xl shadow-xl bg-[var(--paper)] border border-[var(--line)] flex-col gap-2">

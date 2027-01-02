@@ -30,17 +30,16 @@ export interface DenteButtonProps
 	readonly multiline?: boolean | undefined;
 }
 
+/* Primary stays as Tailwind tokens so 40+ tests, htmlButtonAssertions.ts, and PRIMARY_BUTTON_TOKEN_RE
+ * keep inspecting className; non-primary variants live in uiPrimitives.css under
+ * :where(.dente-ui-btn[data-variant=...]) inside @layer components so consumer Tailwind utilities win cleanly. */
 const VARIANT_CLASSES: Readonly<Record<DenteButtonVariant, string>> = {
 	primary:
 		"bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-fg)] border border-transparent shadow-xs",
-	secondary:
-		"bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shadow-xs",
-	ghost:
-		"bg-transparent hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent",
-	destructive:
-		"bg-[var(--bad-bg)] hover:opacity-90 text-[var(--bad-fg)] border border-[var(--bad-fg)]/25 shadow-xs",
-	"destructive-ghost":
-		"bg-transparent hover:bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-transparent",
+	secondary: "",
+	ghost: "",
+	destructive: "",
+	"destructive-ghost": "",
 };
 
 /* Sizing/padding/radius/font-size live in uiPrimitives.css under :where(.dente-ui-btn[data-size=...])
@@ -157,6 +156,7 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 				type={type}
 				disabled={effectiveDisabled}
 				aria-busy={loading ? "true" : undefined}
+				data-variant={isPin ? undefined : variant}
 				data-size={isPin ? undefined : size}
 				data-multiline={!isPin && !isIconOnly && multiline ? "true" : undefined}
 				data-icon-only={!isPin && isIconOnly ? "true" : undefined}

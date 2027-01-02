@@ -593,7 +593,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 				<div
 					data-mobile-sticky-cta="true"
 					className="md:hidden fixed left-0 right-0 z-20 px-3 py-2 bg-[var(--paper)] border-t border-[var(--line)] shadow-md flex items-center"
-					style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom, 0px))" }}
+					style={{ bottom: "calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px))" }}
 				>
 					<DenteButton
 						type="button"

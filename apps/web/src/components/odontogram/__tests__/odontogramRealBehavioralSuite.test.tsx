@@ -59,7 +59,7 @@ describe("OdontogramModule & QuickActionsBatchOps (React 19)", () => {
 		assert.ok(html.length > 500, "OdontogramModule must render substantive clinical markup");
 		assert.ok(html.includes("mark-intact-dentition-btn"), "OdontogramModule must render single intact norm button");
 		assert.equal(html.includes("mark-intact-dentition-dropdown-btn"), false, "OdontogramModule must not duplicate intact norm button in dropdown");
-		assert.ok(html.includes("Заполнить нормой"), "OdontogramModule must display single physiological norm button");
+		assert.ok(html.includes("Норма"), "OdontogramModule must display single physiological norm button");
 	});
 
 	it("2. renders QuickActionsBatchOps with 0 disabled buttons (Mandate 8e)", () => {

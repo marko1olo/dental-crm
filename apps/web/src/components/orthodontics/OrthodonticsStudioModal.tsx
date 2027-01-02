@@ -278,15 +278,15 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							</h2>
 							<div className="m-0 text-xs leading-5 text-[var(--ink-muted)] space-y-0.5">
 								<div className="truncate font-medium text-[var(--ink-2)]">{patientName}</div>
-								<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+								<div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 overflow-x-clip">
 									<span className="whitespace-nowrap">
 										{skeletalClassInfo ? `${skeletalClassInfo.skeletalClass}\u00A0класс` : "Нет расчёта\u00A0ТРГ"}
 									</span>
-									<span className="whitespace-nowrap">
-										{`·\u00A0${protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап"}`}
+									<span className="whitespace-nowrap relative before:content-['·'] before:absolute before:-start-[7px] before:pointer-events-none">
+										{protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап"}
 									</span>
-									<span className="whitespace-nowrap">
-										{`·\u00A0Визит через ${countLabel(protocol.nextVisitWeeks, "неделю", "недели", "недель").replace(/ /g, "\u00A0")}`}
+									<span className="whitespace-nowrap relative before:content-['·'] before:absolute before:-start-[7px] before:pointer-events-none">
+										{`Визит через ${countLabel(protocol.nextVisitWeeks, "неделю", "недели", "недель").replace(/ /g, "\u00A0")}`}
 									</span>
 								</div>
 							</div>

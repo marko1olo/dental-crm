@@ -119,7 +119,7 @@ describe("08AA-W5: 3D ViewCube & Anatomical Orientation Badges", () => {
 			assert.ok(html.includes(`data-testid="${id}"`), `Missing ViewCube control: ${id}`);
 		}
 		assert.ok(html.includes("max-md:min-h-[44px]"));
-		assert.equal(html.includes("[&amp;.dente-ui-btn]:min-h-"), false);
+		assert.equal(html.includes(".dente-ui-btn]:"), false);
 		assert.equal(/\bdisabled(?:=""|="disabled")?(?=[\s>])/.test(html), false);
 	});
 });

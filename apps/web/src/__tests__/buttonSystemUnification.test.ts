@@ -40,8 +40,9 @@ test("DenteButton & SidebarNavList enforce canonical UI Kit design code", () => 
 	const secondaryHtml = renderToStaticMarkup(
 		createElement(DenteButton, { variant: "secondary", size: "sm" }, "Отмена"),
 	);
-	assert.equal(secondaryHtml.includes("bg-[var(--paper)]"), true);
-	assert.equal(secondaryHtml.includes("border-[var(--line)]"), true);
+	assert.equal(secondaryHtml.includes('data-variant="secondary"'), true);
+	assert.equal(secondaryHtml.includes("bg-[var(--paper)]"), false);
+	assert.equal(secondaryHtml.includes("border-[var(--line)]"), false);
 
 	const navHtml = renderToStaticMarkup(
 		createElement(SidebarNavList, {

@@ -2,6 +2,7 @@ import type React from "react";
 import { useMemo } from "react";
 import { PhoneCall } from "lucide-react";
 import type { ClinicalTaskCallType } from "@dental/shared";
+import { DenteButton } from "../ui/DenteButton";
 import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEngine";
 import { PatientRecallsTaskCallBanner } from "./PatientRecallsTaskCallBanner";
 import { PatientRecallsTaskCallCard } from "./PatientRecallsTaskCallCard";
@@ -82,7 +83,7 @@ export const PatientRecallsTaskCallsTab: React.FC<PatientRecallsTaskCallsTabProp
 			{visibleCandidates.length === 0 ? (
 				<div className="recall-empty-state" data-testid="task-calls-empty-state">
 					<PhoneCall size={40} className="recall-empty-icon" aria-hidden="true" />
-					<h3 className="recall-empty-title">Приглашений на профосмотр пока нет</h3>
+					<h3 className="recall-empty-title text-balance">Приглашений на профосмотр пока нет</h3>
 					<p className="recall-empty-text">
 						В выбранной категории нет ожидающих пациентов. Новые задачи появятся после завершённых приёмов.
 					</p>

@@ -22,8 +22,7 @@ import {
 	type OdontogramRenderMode,
 } from "./gate0/hybrid3d";
 import { ToothHistoryChronicle } from "./ToothHistoryChronicle";
-import { DenteButton } from "../ui/DenteButton";
-import { DenteSegmented } from "../ui/DenteSegmented";
+import { ArchViewOptionsPopover } from "./ArchViewOptionsPopover";
 import { History } from "lucide-react";
 
 export interface WheelerToothArchProps {
@@ -58,22 +57,6 @@ export interface WheelerToothArchProps {
 
 const EMPTY_TEETH_DATA: readonly ToothData[] = [];
 const EMPTY_SELECTED_TEETH: number[] = [];
-const PERSPECTIVE_OPTIONS: ReadonlyArray<{
-	value: OdontogramPerspective;
-	label: string;
-	testId: string;
-}> = [
-	{ value: "doctor", label: "Врач", testId: "btn-perspective-doctor" },
-	{ value: "patient", label: "Пациент", testId: "btn-perspective-patient" },
-];
-const RENDER_MODE_OPTIONS: ReadonlyArray<{
-	value: OdontogramRenderMode;
-	label: string;
-	testId: string;
-}> = [
-	{ value: "raster3d", label: "3D-вид", testId: "btn-render-mode-raster3d" },
-	{ value: "vector25d", label: "Вектор", testId: "btn-render-mode-vector25d" },
-];
 
 export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	patientId,
@@ -108,28 +91,30 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 	useEffect(() => {
 		setActiveHistoryTooth(null);
 	}, [patientId]);
-	const [internalPerspective, setInternalPerspective] = useState<OdontogramPerspective>("doctor");
-	const effectivePerspective: OdontogramPerspective = perspectiveProp ?? internalPerspective;
-	const handleSelectPerspective = useCallback(
-		(nextPerspective: OdontogramPerspective) => {
-			if (onPerspectiveChange) {
-				onPerspectiveChange(nextPerspective);
-			} else {
-				setInternalPerspective(nextPerspective);
-			}
-		},
-		[onPerspectiveChange],
-	);
 	const rawArchId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 	const archPrefix = `w-${rawArchId}`;
 
+	const storePerspective = useOdontogram3dDisplayStore((s) => s.perspective);
+	const setStorePerspective = useOdontogram3dDisplayStore((s) => s.setPerspective);
 	const storeRenderMode = useOdontogram3dDisplayStore((s) => s.renderMode);
 	const setStoreRenderMode = useOdontogram3dDisplayStore((s) => s.setRenderMode);
 	const storeShowGingivalMargin = useOdontogram3dDisplayStore((s) => s.showGingivalMargin);
 	const setStoreShowGingivalMargin = useOdontogram3dDisplayStore((s) => s.setShowGingivalMargin);
 
+	const effectivePerspective: OdontogramPerspective = perspectiveProp ?? storePerspective;
 	const effectiveRenderMode: OdontogramRenderMode = renderModeProp ?? storeRenderMode;
 	const effectiveShowGingivalMargin: boolean = showGingivalMarginProp ?? storeShowGingivalMargin;
+
+	const handleSelectPerspective = useCallback(
+		(nextPerspective: OdontogramPerspective) => {
+			if (onPerspectiveChange) {
+				onPerspectiveChange(nextPerspective);
+			} else {
+				setStorePerspective(nextPerspective);
+			}
+		},
+		[onPerspectiveChange, setStorePerspective],
+	);
 
 	const handleSelectRenderMode = useCallback(
 		(nextMode: OdontogramRenderMode) => {
@@ -142,14 +127,16 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 		[onRenderModeChange, setStoreRenderMode],
 	);
 
-	const handleToggleGingivalMargin = useCallback(() => {
-		const next = !effectiveShowGingivalMargin;
-		if (onShowGingivalMarginChange) {
-			onShowGingivalMarginChange(next);
-		} else {
-			setStoreShowGingivalMargin(next);
-		}
-	}, [effectiveShowGingivalMargin, onShowGingivalMarginChange, setStoreShowGingivalMargin]);
+	const handleToggleGingivalMargin = useCallback(
+		(next: boolean) => {
+			if (onShowGingivalMarginChange) {
+				onShowGingivalMarginChange(next);
+			} else {
+				setStoreShowGingivalMargin(next);
+			}
+		},
+		[onShowGingivalMarginChange, setStoreShowGingivalMargin],
+	);
 
 	const map = useMemo(() => {
 		if (teethDataMap) return teethDataMap;
@@ -289,63 +276,18 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 
 	const handleCloseHistoryTooth = useCallback(() => setActiveHistoryTooth(null), []);
 
-	const archMiddleControlsNode =
+	const viewOptionsTriggerNode =
 		mode !== "compact_preview" && (!hidePerspectiveSwitcher || !hideRenderModeSwitcher) ? (
-			<>
-				{!hidePerspectiveSwitcher && (
-					<div data-testid="odontogram-perspective-switcher" className="shrink-0">
-						<DenteSegmented<OdontogramPerspective>
-							size="sm"
-							value={effectivePerspective}
-							onChange={handleSelectPerspective}
-							ariaLabel="Ракурс зубной формулы"
-							className="!p-0.5 shrink-0"
-							options={PERSPECTIVE_OPTIONS}
-						/>
-					</div>
-				)}
-				{!hideRenderModeSwitcher && (
-					<div
-						className="inline-flex items-center gap-1.5 shrink-0"
-						data-testid="odontogram-render-mode-controls"
-					>
-						<div data-testid="odontogram-render-mode-switcher" className="shrink-0">
-							<DenteSegmented<OdontogramRenderMode>
-								size="sm"
-								value={effectiveRenderMode}
-								onChange={handleSelectRenderMode}
-								ariaLabel="Стиль отображения зубов"
-								className="!p-0.5 shrink-0"
-								options={RENDER_MODE_OPTIONS}
-							/>
-						</div>
-						<DenteButton
-							type="button"
-							variant={effectiveShowGingivalMargin ? "secondary" : "ghost"}
-							size="sm"
-							aria-pressed={effectiveShowGingivalMargin}
-							data-testid="btn-arch-gingival-toggle"
-							onClick={handleToggleGingivalMargin}
-							title="Показать или скрыть линию десны"
-							className={`!h-7 !min-h-[28px] !px-2.5 !text-[11px] max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !border !border-[var(--line)] ${
-								effectiveShowGingivalMargin
-									? "!bg-[var(--paper)] !text-[var(--ink)]"
-									: "!bg-[var(--paper-soft)] !text-[var(--ink-muted)] hover:!text-[var(--ink)]"
-							}`}
-						>
-							<span className="inline-flex items-center gap-1.5">
-								<span
-									className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${
-										effectiveShowGingivalMargin ? "bg-[var(--primary)]" : "bg-[var(--ink-muted)]/40"
-									}`}
-									aria-hidden="true"
-								/>
-								<span>Десна</span>
-							</span>
-						</DenteButton>
-					</div>
-				)}
-			</>
+			<ArchViewOptionsPopover
+				perspective={effectivePerspective}
+				onPerspectiveChange={handleSelectPerspective}
+				hidePerspectiveSwitcher={hidePerspectiveSwitcher}
+				renderMode={effectiveRenderMode}
+				onRenderModeChange={handleSelectRenderMode}
+				showGingivalMargin={effectiveShowGingivalMargin}
+				onShowGingivalMarginChange={handleToggleGingivalMargin}
+				hideRenderModeSwitcher={hideRenderModeSwitcher}
+			/>
 		) : null;
 
 	return (
@@ -393,33 +335,28 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 				<OdontogramSharedDefsContext.Provider value={true}>
 					<OdontogramGlobalSharedDefs idPrefix={archPrefix} />
 					{mode !== "compact_preview" && (
-						<div className="md:hidden print:hidden w-full flex items-center justify-between px-2 py-0 mb-1 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
-							<span>← Листайте зубную дугу →</span>
-							<span className="font-medium">
-								{effectiveMode === "pediatric"
-									? effectivePerspective === "patient"
-										? "65–55 / 75–85"
-										: "55–65 / 85–75"
-									: effectiveMode === "mixed"
-										? "Сменный прикус"
-										: effectivePerspective === "patient"
-											? "28–18 / 38–48"
-											: "18–28 / 48–38"}
+						<div className="md:hidden print:hidden w-full flex items-center justify-between gap-2 px-1 py-0 mb-0.5 text-[11px] leading-[1.2] text-[var(--ink-muted)]">
+							<span>← Листайте дугу →</span>
+							<span className="flex items-center gap-2 shrink-0">
+								<span className="font-medium tabular-nums">
+									{effectiveMode === "pediatric"
+										? effectivePerspective === "patient"
+											? "65–55 / 75–85"
+											: "55–65 / 85–75"
+										: effectiveMode === "mixed"
+											? "Сменный прикус"
+											: effectivePerspective === "patient"
+												? "28–18 / 38–48"
+												: "18–28 / 48–38"}
+								</span>
+								{isMobileViewport && mode !== "interactive" && viewOptionsTriggerNode}
 							</span>
 						</div>
 					)}
-					{isMobileViewport && archMiddleControlsNode && (
-						<div
-							className="w-full flex flex-wrap items-center justify-center gap-2 px-1 pb-1.5"
-							data-testid="mobile-arch-controls-bar"
-						>
-							{archMiddleControlsNode}
-						</div>
-					)}
-					<div className="relative w-full max-w-[1000px] mx-auto">
+					<div className="relative w-full max-w-[1000px] mx-auto pb-1 max-md:pb-1">
 						<div
 							ref={archScrollRef}
-							className="w-full flex flex-col items-start md:items-center justify-center gap-0.5 max-md:gap-0 py-0.5 max-md:py-0 overflow-x-auto print:overflow-visible touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+							className="w-full flex flex-col items-start md:items-center justify-center gap-0.5 max-md:gap-0.5 py-0.5 max-md:pt-1 max-md:pb-3 overflow-x-auto print:overflow-visible touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 						>
 							<AnatomicalGate0Row
 								isUpper={true}
@@ -456,7 +393,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 										<span className="hidden sm:inline text-xs font-medium tracking-wide text-[var(--ink-muted)] select-none shrink-0">
 											{mode === "patient_portal" ? "Ваша зубная карта" : "Окклюзионная линия"}
 										</span>
-										{archMiddleControlsNode}
+										{viewOptionsTriggerNode}
 										<div className="hidden md:block flex-1 h-px bg-[var(--line)] opacity-80 min-w-[16px]" />
 										<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-right-label">
 											{rightSideLabel}

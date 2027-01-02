@@ -55,8 +55,10 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 
 	const effectivePlaceholder =
 		isMobileViewport && placeholder === "Быстрый ввод: 16к 25п 36о"
-			? "Ввод: 16к 25п 36о"
-			: placeholder;
+			? "16 кариес, 25 пломба, 36 отсутствует"
+			: placeholder === "Быстрый ввод: 16к 25п 36о"
+				? "Например: 16 кариес, 25 пломба, 36 отсутствует (или 16к 25п 36о)"
+				: placeholder;
 
 	const parseResult = useMemo(() => {
 		return parseDentalFormulaShorthand(text);
