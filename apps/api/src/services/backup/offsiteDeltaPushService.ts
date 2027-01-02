@@ -982,7 +982,10 @@ export interface PushOffsiteEncryptedSnapshotOptions {
 	readonly env?: NodeJS.ProcessEnv | undefined;
 	readonly backupDir?: string | undefined;
 	readonly confirmShrinkAnomaly?: boolean | undefined;
+	readonly allowLegacyDerivedMnemonic?: boolean | undefined;
 }
+
+export type OffsiteKeyDerivationMode = "explicit_bip39" | "legacy_clinic_key_hkdf";
 
 export interface PushOffsiteEncryptedSnapshotResult {
 	readonly status:
@@ -996,6 +999,7 @@ export interface PushOffsiteEncryptedSnapshotResult {
 	readonly remoteKey?: string | undefined;
 	readonly sizeBytes?: number | undefined;
 	readonly sha256?: string | undefined;
+	readonly keyDerivationMode?: OffsiteKeyDerivationMode | undefined;
 	readonly rotatedDeleted?: readonly string[] | undefined;
 	readonly shrinkAnomalyDetected?: boolean | undefined;
 	readonly previousHealthySizeBytes?: number | undefined;
@@ -1074,10 +1078,46 @@ export async function pushOffsiteEncryptedSnapshot(
 			const env = options.env ?? process.env;
 			const explicitMnemonic =
 				options.mnemonic?.trim() || env.DENTE_CLOUD_BACKUP_MNEMONIC?.trim() || "";
-			const mnemonic =
-				explicitMnemonic && validateMnemonic(explicitMnemonic)
-					? explicitMnemonic
-					: deriveDeterministicBackupMnemonic(keyResult.key, organizationId);
+			let mnemonic: string;
+			let keyDerivationMode: OffsiteKeyDerivationMode;
+			if (explicitMnemonic) {
+				if (!validateMnemonic(explicitMnemonic)) {
+					logger.warn(
+						{ organizationId, nodeId },
+						"[offsiteDeltaPush] Refusing S3 snapshot upload: explicit DENTE_CLOUD_BACKUP_MNEMONIC failed BIP39 validation",
+					);
+					return {
+						status: "encryption_key_missing",
+						transport: "none",
+						error:
+							"Указанная резервная фраза (DENTE_CLOUD_BACKUP_MNEMONIC) некорректна. Загрузка отменена, чтобы не зашифровать копию другим ключом.",
+					};
+				}
+				mnemonic = explicitMnemonic;
+				keyDerivationMode = "explicit_bip39";
+			} else if (
+				env.NODE_ENV === "production" &&
+				options.allowLegacyDerivedMnemonic !== true &&
+				env.DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION !== "1"
+			) {
+				logger.warn(
+					{ organizationId, nodeId },
+					"[offsiteDeltaPush] Refusing S3 snapshot upload in production without explicit DENTE_CLOUD_BACKUP_MNEMONIC (key separation)",
+				);
+				return {
+					status: "encryption_key_missing",
+					transport: "none",
+					error:
+						"Для выгрузки снимков в S3 в рабочем режиме задайте отдельную резервную фразу DENTE_CLOUD_BACKUP_MNEMONIC (для миграции старых копий можно явно включить DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION=1).",
+				};
+			} else {
+				logger.warn(
+					{ organizationId, nodeId },
+					"[offsiteDeltaPush] DENTE_CLOUD_BACKUP_MNEMONIC is unset; using legacy HKDF derivation from CLINIC_ENCRYPTION_KEY",
+				);
+				mnemonic = deriveDeterministicBackupMnemonic(keyResult.key, organizationId);
+				keyDerivationMode = "legacy_clinic_key_hkdf";
+			}
 
 			// Anti-Ransomware Shrink Guard: if previous healthy snapshot was significantly larger (>50% drop),
 			// keep ALL previous healthy GFS versions intact (skipRotation=true) and flag anomaly!
@@ -1127,6 +1167,7 @@ export async function pushOffsiteEncryptedSnapshot(
 					fencingEpoch,
 					localSha256,
 					localSizeBytes,
+					keyDerivationMode,
 					...(shrinkAnomalyDetected
 						? { shrinkAnomalyDetected: true, previousHealthySizeBytes }
 						: {}),
@@ -1139,6 +1180,7 @@ export async function pushOffsiteEncryptedSnapshot(
 				remoteKey: uploaded.key,
 				sizeBytes: uploaded.size,
 				sha256: localSha256,
+				keyDerivationMode,
 				rotatedDeleted: uploaded.rotation.deleted,
 				...(shrinkAnomalyDetected
 					? { shrinkAnomalyDetected: true, previousHealthySizeBytes }

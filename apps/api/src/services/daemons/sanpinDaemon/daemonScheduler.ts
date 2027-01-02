@@ -6,6 +6,7 @@
  * Provides timer orchestration, interval loop, and start/stop lifecycle management.
  */
 
+import { kopecksToRubles, rublesToKopecks, sumKopecks, toExactKopecks } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import {
@@ -119,10 +120,14 @@ export async function runSanpinAndInventoryAudit(
 		const digests: SanpinAndInventoryAuditDigest[] = [];
 
 		for (const [targetOrgId, data] of orgMap.entries()) {
-			let totalDiscrepancyRub = 0;
-			for (const inv of data.inventory) {
-				totalDiscrepancyRub += inv.billedOrInstalled.estimatedPriceRub;
-			}
+			const totalDiscrepancyKop = sumKopecks(
+				data.inventory.map((inv) => {
+					const priceRub = inv.billedOrInstalled.estimatedPriceRub;
+					if (!Number.isFinite(priceRub) || priceRub === 0) return toExactKopecks(0);
+					return rublesToKopecks(priceRub);
+				}),
+			);
+			const totalDiscrepancyRub = kopecksToRubles(totalDiscrepancyKop);
 
 			const expiredCount = data.sanpin.filter(
 				(s) => s.status === "EXPIRED",

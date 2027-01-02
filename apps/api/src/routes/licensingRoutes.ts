@@ -37,12 +37,38 @@ export async function registerLicensingRoutes(
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 		},
-		handler: async ({ tx, organizationId, reply }) => {
+		handler: async ({ tx, organizationId, principal, reply }) => {
 			const license = await evaluateOrganizationLicense(
 				tx,
 				organizationId,
 				getEvalOptions(),
 			);
+			// Audit51-RO: под голым pre-PIN clinic_token / api_key не светим коммерческие и лимитные поля подписки.
+			const isPrePinOrLimited =
+				principal.authMode === "clinic_token" ||
+				principal.authMode === "api_key" ||
+				(principal.authMode !== "admin_secret" && !principal.userId);
+			if (isPrePinOrLimited) {
+				return reply.code(200).send({
+					success: true,
+					license: {
+						status: license.status,
+						planTier: license.planTier,
+						isOfflineVerified: license.isOfflineVerified,
+						signatureValid: license.signatureValid,
+						daysRemaining: license.daysRemaining,
+						graceDaysRemaining: license.graceDaysRemaining,
+						canReadClinical: license.canReadClinical,
+						canWriteClinical: license.canWriteClinical,
+						canCheckoutCashbox: license.canCheckoutCashbox,
+						cloudSyncEnabled: license.cloudSyncEnabled,
+						aiCloudEnabled: license.aiCloudEnabled,
+						softBannerRequired: license.softBannerRequired,
+						bannerMessageRu: license.bannerMessageRu,
+						evaluatedAt: license.evaluatedAt,
+					},
+				});
+			}
 			return reply.code(200).send({
 				success: true,
 				license,

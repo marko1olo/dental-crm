@@ -41,6 +41,39 @@ import {
 const LEGACY_V1_HEADER_LEN = 36; // 8B "DENTETB1" + 12B IV + 16B AuthTag
 const BACKUP_V2_FLAG_HAS_KID = 0x02;
 const BACKUP_V2_MAX_KID_LEN = 128;
+export const LEGACY_V1_MAX_JSON_BYTES_NORMAL = 32 * 1024 * 1024;
+export const LEGACY_V1_MAX_JSON_BYTES_LOW_SPEC = 16 * 1024 * 1024;
+const ARCHIVE_READ_FLAGS =
+	fs.constants.O_RDONLY | (typeof fs.constants.O_NOFOLLOW === "number" ? fs.constants.O_NOFOLLOW : 0);
+
+export function resolveLegacyV1MaxJsonBytes(
+	env: NodeJS.ProcessEnv = process.env,
+	overrideBytes?: number | undefined,
+): number {
+	const ceiling =
+		env.DENTE_LOW_SPEC === "1"
+			? LEGACY_V1_MAX_JSON_BYTES_LOW_SPEC
+			: LEGACY_V1_MAX_JSON_BYTES_NORMAL;
+	if (overrideBytes === undefined) return ceiling;
+	if (!Number.isInteger(overrideBytes) || overrideBytes <= 0) {
+		throw new RangeError("maxLegacyJsonBytes must be a positive integer");
+	}
+	return Math.min(overrideBytes, ceiling);
+}
+
+async function assertRegularArchiveFile(archivePath: string): Promise<fs.Stats> {
+	const stat = await fsp.lstat(archivePath);
+	if (stat.isSymbolicLink() || !stat.isFile()) {
+		throw new DenteBackupIntegrityError(
+			"ERR_BACKUP_INTEGRITY_FAILED: backup archive path must be a regular file (symlinks and special files are rejected)",
+		);
+	}
+	return stat;
+}
+
+async function openArchiveReadOnlyNoFollow(archivePath: string): Promise<fsp.FileHandle> {
+	return fsp.open(archivePath, ARCHIVE_READ_FLAGS);
+}
 
 export class DenteBackupIntegrityError extends Error {
 	readonly code = "ERR_BACKUP_INTEGRITY_FAILED";
@@ -150,6 +183,7 @@ export async function restoreTenantSnapshotStreaming(params: {
 	readonly expectedOrganizationId: string;
 	readonly pgClient: pg.Client;
 	readonly tempDir?: string | undefined;
+	readonly maxLegacyJsonBytes?: number | undefined;
 }): Promise<RestoreSnapshotResult> {
 	const {
 		archivePath,
@@ -158,9 +192,10 @@ export async function restoreTenantSnapshotStreaming(params: {
 		expectedOrganizationId,
 		pgClient,
 		tempDir,
+		maxLegacyJsonBytes,
 	} = params;
 
-	const stat = await fsp.stat(archivePath);
+	const stat = await assertRegularArchiveFile(archivePath);
 	if (stat.size < LEGACY_V1_HEADER_LEN) {
 		throw new Error(
 			"Corrupted backup archive: file smaller than minimum header length",
@@ -168,7 +203,7 @@ export async function restoreTenantSnapshotStreaming(params: {
 	}
 
 	const probeBuf = Buffer.alloc(Math.min(BACKUP_V2_HEADER_LEN, stat.size));
-	const fh = await fsp.open(archivePath, "r");
+	const fh = await openArchiveReadOnlyNoFollow(archivePath);
 	try {
 		await fh.read(probeBuf, 0, probeBuf.length, 0);
 	} finally {
@@ -193,6 +228,7 @@ export async function restoreTenantSnapshotStreaming(params: {
 					expectedOrganizationId,
 					pgClient,
 					tempDir,
+					maxLegacyJsonBytes,
 				});
 			} catch (err) {
 				lastErr = err;
@@ -237,7 +273,7 @@ export async function restoreTenantSnapshotStreaming(params: {
 			);
 		}
 		headerBuf = Buffer.alloc(headerLen);
-		const extFh = await fsp.open(archivePath, "r");
+		const extFh = await openArchiveReadOnlyNoFollow(archivePath);
 		try {
 			await extFh.read(headerBuf, 0, headerLen, 0);
 		} finally {
@@ -253,7 +289,7 @@ export async function restoreTenantSnapshotStreaming(params: {
 	}
 
 	const authTagBuf = Buffer.alloc(BACKUP_V2_GCM_TAG_LEN);
-	const tagFh = await fsp.open(archivePath, "r");
+	const tagFh = await openArchiveReadOnlyNoFollow(archivePath);
 	try {
 		await tagFh.read(
 			authTagBuf,
@@ -382,13 +418,14 @@ async function restoreLegacyDenteTb1Archive(params: {
 	readonly expectedOrganizationId: string;
 	readonly pgClient: pg.Client;
 	readonly tempDir?: string | undefined;
+	readonly maxLegacyJsonBytes?: number | undefined;
 }): Promise<RestoreSnapshotResult> {
 	const { archivePath, encryptionKey32Bytes, expectedOrganizationId, pgClient } =
 		params;
 
-	const stat = await fsp.stat(archivePath);
+	const stat = await assertRegularArchiveFile(archivePath);
 	const headerBuf = Buffer.alloc(LEGACY_V1_HEADER_LEN);
-	const fh = await fsp.open(archivePath, "r");
+	const fh = await openArchiveReadOnlyNoFollow(archivePath);
 	try {
 		await fh.read(headerBuf, 0, LEGACY_V1_HEADER_LEN, 0);
 	} finally {
@@ -424,16 +461,20 @@ async function restoreLegacyDenteTb1Archive(params: {
 	});
 
 	const chunks: Buffer[] = [];
-	const MAX_LEGACY_V1_JSON_BYTES = 256 * 1024 * 1024;
+	const maxLegacyJsonBytes = resolveLegacyV1MaxJsonBytes(
+		process.env,
+		params.maxLegacyJsonBytes,
+	);
 	let totalBytes = 0;
 
 	try {
 		for await (const chunk of plainOut) {
 			const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
 			totalBytes += buf.length;
-			if (totalBytes > MAX_LEGACY_V1_JSON_BYTES) {
-				throw new Error(
-					"Legacy DENTETB1 snapshot exceeds 256 MiB memory safety ceiling",
+			if (totalBytes > maxLegacyJsonBytes) {
+				const maxMib = Math.max(1, Math.round((maxLegacyJsonBytes / (1024 * 1024)) * 10) / 10);
+				throw new DenteBackupIntegrityError(
+					`ERR_BACKUP_INTEGRITY_FAILED: legacy DENTETB1 snapshot exceeds ${maxMib} MiB memory safety ceiling (use streaming DENTETB2 format for large backups)`,
 				);
 			}
 			chunks.push(buf);
@@ -450,9 +491,10 @@ async function restoreLegacyDenteTb1Archive(params: {
 		});
 	}
 
-	const parsed: unknown = JSON.parse(
-		Buffer.concat(chunks, totalBytes).toString("utf8"),
-	);
+	const combined = Buffer.concat(chunks, totalBytes);
+	chunks.length = 0;
+	const jsonText = combined.toString("utf8");
+	const parsed: unknown = JSON.parse(jsonText);
 	if (!isPlainRecord(parsed)) {
 		throw new Error("Legacy snapshot root payload must be a JSON object");
 	}
@@ -533,7 +575,11 @@ export async function restoreLegacySnapshotObjectToPg(params: {
 		tempDir,
 		`dente_legacy_deferred_${Date.now()}_${crypto.randomBytes(4).toString("hex")}.ndjson`,
 	);
-	const deferredOut = fs.createWriteStream(deferredLinksPath, { encoding: "utf8" });
+	const deferredOut = fs.createWriteStream(deferredLinksPath, {
+		encoding: "utf8",
+		flags: "wx",
+		mode: 0o600,
+	});
 
 	let restoredTables = 0;
 	let restoredRows = 0;

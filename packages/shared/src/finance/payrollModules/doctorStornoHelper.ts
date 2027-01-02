@@ -15,6 +15,7 @@ export function createServiceStornoItem(
 	itemLabCost: number,
 	itemMaterialCost: number,
 	itemCommissionPercent: number,
+	stornoCommissionOverrideKop?: number | undefined,
 ): DoctorPayrollStornoLineItem {
 	const receiptNum = item.refundReceiptNumber ?? item.receiptNumber ?? item.id;
 	const dateIso = item.refundDateIso ?? item.dateIso;
@@ -22,7 +23,10 @@ export function createServiceStornoItem(
 	if (isFullyRefunded) {
 		const reason = item.refundReasonRu ?? "Полный возврат пациенту";
 		const netBaseIfPaid = Math.max(0, actualPaidKop - itemLabCost - itemMaterialCost);
-		const stornoComm = percentageOfKopecks(toExactKopecks(netBaseIfPaid), basisPointsFromPercent(itemCommissionPercent));
+		const stornoComm =
+			stornoCommissionOverrideKop !== undefined
+				? toExactKopecks(Math.max(0, Math.trunc(stornoCommissionOverrideKop)))
+				: percentageOfKopecks(toExactKopecks(netBaseIfPaid), basisPointsFromPercent(itemCommissionPercent));
 		const stornoRub = formatKopecksToRub(stornoComm);
 
 		return {
@@ -39,7 +43,10 @@ export function createServiceStornoItem(
 	}
 
 	const reason = item.refundReasonRu ?? "Частичный возврат пациенту";
-	const partialStornoComm = percentageOfKopecks(toExactKopecks(refundKop), basisPointsFromPercent(itemCommissionPercent));
+	const partialStornoComm =
+		stornoCommissionOverrideKop !== undefined
+			? toExactKopecks(Math.max(0, Math.trunc(stornoCommissionOverrideKop)))
+			: percentageOfKopecks(toExactKopecks(refundKop), basisPointsFromPercent(itemCommissionPercent));
 	const stornoRub = formatKopecksToRub(partialStornoComm);
 
 	return {

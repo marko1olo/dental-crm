@@ -478,7 +478,8 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 			const expenseRows = expenseOps.map((e) => {
 				const reasonId = e.reasonCode || 10;
 				const amountKop = e.amountKopecks;
-				if (amountKop > 0n && (reasonId === 4 || reasonId === 5)) {
+				// Исключаем двойной учёт ТОЛЬКО материалов (reasonId=4), не лизинга оборудования (reasonId=5)
+				if (amountKop > 0n && reasonId === 4) {
 					cashMaterialsKop += amountKop;
 				}
 				return {

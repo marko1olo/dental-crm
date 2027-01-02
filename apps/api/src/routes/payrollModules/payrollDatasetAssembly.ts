@@ -821,7 +821,11 @@ export function buildDoctorOrderEarningsBreakdown(params: {
 		const netBaseKop = ord.category === "retail_hygiene"
 			? effectiveGrossKop
 			: Math.max(0, effectiveGrossKop - ord.labCostKopecks - ord.materialCostKopecks);
-		const earnedKop = Math.max(0, preRefundEarnedKop - stornoCommissionKop);
+		const rawEarnedKop = preRefundEarnedKop - stornoCommissionKop;
+		if (rawEarnedKop < 0) {
+			unmatchedStornoBig += BigInt(-rawEarnedKop);
+		}
+		const earnedKop = Math.max(0, rawEarnedKop);
 		const effectivePaidKop = Math.max(0, rawPaidKop - refundedGrossKop);
 
 		byOrderId.set(ord.id, {

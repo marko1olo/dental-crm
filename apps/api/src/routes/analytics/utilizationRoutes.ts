@@ -1,4 +1,5 @@
 import {
+	formatDateKeyInTimeZone,
 	calculateChairHourlyCost,
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
@@ -18,6 +19,7 @@ import {
 import {
 	clinicTimeZone,
 	DEFAULT_CLINIC_TIME_ZONE,
+	expenseDateInClinicTzSql,
 } from "../../services/reports/managerReports/timezone.js";
 import { currentMonthPeriod } from "../../services/reports/managerReports/periodBounds.js";
 import {
@@ -237,7 +239,7 @@ export function sumExpenseCategoryKopecks(
 		else if (category === "utilities" || reasonCode === 7 || reasonCode === 10) totals.utilitiesKopecks += kopecks;
 		else if (category === "salaries" || category === "payroll" || reasonCode === 1) totals.payrollKopecks += kopecks;
 		else if (category === "equipment_lease" || category === "depreciation") totals.depreciationKopecks += kopecks;
-		else if (category === "sanpin" || category === "sterilization" || reasonCode === 4) totals.sanpinKopecks += kopecks;
+		else if (category === "sanpin" || category === "sterilization") totals.sanpinKopecks += kopecks;
 		else if (category === "marketing" || reasonCode === 6) totals.marketingKopecks += kopecks;
 	}
 
@@ -338,6 +340,13 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				const activeChairsCount = chairData.chairUtilizationJson.length;
 
 				const expenseCategoryExpr = sql<string | null>`${cashOperations.metadata}->>'category'`;
+				const fromDateStr = formatDateKeyInTimeZone(startDate, timeZone);
+				const toDateStr = formatDateKeyInTimeZone(endDate, timeZone);
+				const expenseDateSql = expenseDateInClinicTzSql(
+					cashOperations.metadata,
+					cashOperations.createdAt,
+					timeZone,
+				);
 				const expenseRows = await tx
 					.select({
 						reasonCode: cashOperations.reasonCode,
@@ -349,8 +358,8 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 						and(
 							eq(cashOperations.organizationId, orgId),
 							eq(cashOperations.operationType, "expense"),
-							gte(cashOperations.createdAt, startDate),
-							lte(cashOperations.createdAt, endDate),
+							sql`${expenseDateSql} >= ${fromDateStr}::date`,
+							sql`${expenseDateSql} <= ${toDateStr}::date`,
 							isNotSandboxCashOperationSql(),
 							sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
 							sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,

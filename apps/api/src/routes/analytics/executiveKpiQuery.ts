@@ -15,7 +15,10 @@ import {
 	INVENTORY_CONSUMPTION_TX_TYPES,
 	INVENTORY_REVERSAL_TX_TYPES,
 } from "../../services/inventory/inventoryConsumptionSql.js";
-import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import {
+	clinicTimeZone,
+	expenseDateInClinicTzSql,
+} from "../../services/reports/managerReports/timezone.js";
 import { and, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
@@ -128,7 +131,7 @@ export async function queryExecutiveKpiAndFunnel(
 		const [chairCountRow] = await tx
 			.select({ count: sql<number>`count(*)::int` })
 			.from(chairs)
-			.where(eq(chairs.organizationId, orgId));
+			.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)));
 
 		const [orgRow] = await tx
 			.select()
@@ -340,8 +343,15 @@ export async function queryExecutiveKpiAndFunnel(
 		};
 
 		// 6. Расходы клиники и управленческий P&L (COGS, OPEX, Чистая прибыль) без SQL float * 100
-		const startMonthKey = formatDateKeyInTimeZone(startDate, tz).slice(0, 7);
-		const endMonthKey = formatDateKeyInTimeZone(range.endDate, tz).slice(0, 7);
+		const fromDateStr = formatDateKeyInTimeZone(startDate, tz);
+		const toDateStr = formatDateKeyInTimeZone(range.endDate, tz);
+		const startMonthKey = fromDateStr.slice(0, 7);
+		const endMonthKey = toDateStr.slice(0, 7);
+		const expenseDateSql = expenseDateInClinicTzSql(
+			cashOperations.metadata,
+			cashOperations.createdAt,
+			tz,
+		);
 		const cashExpenseRows = await tx
 			.select({
 				reasonCode: cashOperations.reasonCode,
@@ -353,8 +363,8 @@ export async function queryExecutiveKpiAndFunnel(
 				and(
 					eq(cashOperations.organizationId, orgId),
 					eq(cashOperations.operationType, "expense"),
-					gte(cashOperations.createdAt, startDate),
-					lte(cashOperations.createdAt, range.endDate),
+					sql`${expenseDateSql} >= ${fromDateStr}::date`,
+					sql`${expenseDateSql} <= ${toDateStr}::date`,
 					isNotSandboxCashOperationSql(),
 					sql`coalesce(${cashOperations.metadata}->>'isRefund', 'false') != 'true'`,
 					sql`coalesce(${cashOperations.metadata}->>'isAnnulled', 'false') != 'true'`,
@@ -380,10 +390,7 @@ export async function queryExecutiveKpiAndFunnel(
 				BigInt(rublesToKopecks(Number(exp.legacyRub || 0)));
 			if (code === CASH_EXPENSE_REASON_CODES.DENTAL_LAB_COSTS) {
 				cashLabExpensesKopBig += amtKopBig;
-			} else if (
-				code === CASH_EXPENSE_REASON_CODES.SUPPLIES_MATERIALS ||
-				code === CASH_EXPENSE_REASON_CODES.EQUIPMENT_LEASE
-			) {
+			} else if (code === CASH_EXPENSE_REASON_CODES.SUPPLIES_MATERIALS) {
 				cashMaterialsExpensesKopBig += amtKopBig;
 			} else if (code === CASH_EXPENSE_REASON_CODES.SALARIES_PAYROLL) {
 				cashPayrollExpensesKopBig += amtKopBig;
@@ -392,6 +399,7 @@ export async function queryExecutiveKpiAndFunnel(
 			} else if (code === CASH_EXPENSE_REASON_CODES.CLINIC_RENT) {
 				cashRentExpensesKopBig += amtKopBig;
 			} else {
+				// EQUIPMENT_LEASE (reasonCode=5) относится к OPEX, не к расходу материалов
 				cashOtherOpexExpensesKopBig += amtKopBig;
 			}
 		}

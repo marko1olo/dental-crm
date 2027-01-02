@@ -93,10 +93,40 @@ export function processDoctorServiceItems(
 			computeItemCostsAndCommission(item, preset, input, basePercent);
 		totalOverheadCovered += itemOverheadCovered;
 
+		const preRefundGrossKop = computeEffectiveDoctorBaseAfterRefund({
+			item,
+			identSalaryModel,
+			cashAdvancePolicy,
+			salaryPriceKop: basis.salaryBaseConfiguredKop,
+			actualPaidKop,
+			refundKop: 0,
+		});
+		const itemRetailPercent =
+			item.customCommissionPercent ?? input.categoryRates?.retail_hygiene ?? preset.retailProductsPercentage;
+		const computeEarnedForGross = (grossKop: number): number => {
+			if (item.category === "retail_hygiene") {
+				return percentageOfKopecks(toExactKopecks(grossKop), basisPointsFromPercent(itemRetailPercent));
+			}
+			const netItemBase = Math.max(0, grossKop - itemLabCost - itemMaterialCost);
+			return percentageOfKopecks(toExactKopecks(netItemBase), basisPointsFromPercent(itemCommissionPercent));
+		};
+		const preRefundEarnedKop = computeEarnedForGross(preRefundGrossKop);
+
 		if (isFullyRefunded) {
 			refundedServicesCount += 1;
 			totalItemRefundsKop += refundReferenceKop;
-			stornoItems.push(createServiceStornoItem(item, refundReferenceKop, refundKop, true, itemLabCost, itemMaterialCost, itemCommissionPercent));
+			stornoItems.push(
+				createServiceStornoItem(
+					item,
+					refundReferenceKop,
+					refundKop,
+					true,
+					itemLabCost,
+					itemMaterialCost,
+					item.category === "retail_hygiene" ? itemRetailPercent : itemCommissionPercent,
+					preRefundEarnedKop,
+				),
+			);
 			continue;
 		}
 
@@ -108,10 +138,23 @@ export function processDoctorServiceItems(
 			actualPaidKop,
 			refundKop,
 		});
+		const postRefundEarnedKop = computeEarnedForGross(effectiveGrossKop);
 		if (refundKop > 0) {
 			refundedServicesCount += 1;
 			totalItemRefundsKop += refundKop;
-			stornoItems.push(createServiceStornoItem(item, refundReferenceKop, refundKop, false, itemLabCost, itemMaterialCost, itemCommissionPercent));
+			const exactStornoCommKop = Math.max(0, preRefundEarnedKop - postRefundEarnedKop);
+			stornoItems.push(
+				createServiceStornoItem(
+					item,
+					refundReferenceKop,
+					refundKop,
+					false,
+					itemLabCost,
+					itemMaterialCost,
+					item.category === "retail_hygiene" ? itemRetailPercent : itemCommissionPercent,
+					exactStornoCommKop,
+				),
+			);
 		}
 
 		totalGross += effectiveGrossKop;
@@ -120,11 +163,9 @@ export function processDoctorServiceItems(
 		totalMaterial += itemMaterialCost;
 
 		if (item.category === "retail_hygiene") {
-			const itemRetailPercent = item.customCommissionPercent ?? input.categoryRates?.retail_hygiene ?? preset.retailProductsPercentage;
-			earnedRetail += percentageOfKopecks(toExactKopecks(effectiveGrossKop), basisPointsFromPercent(itemRetailPercent));
+			earnedRetail += postRefundEarnedKop;
 		} else {
-			const netItemBase = Math.max(0, effectiveGrossKop - itemLabCost - itemMaterialCost);
-			earnedBase += percentageOfKopecks(toExactKopecks(netItemBase), basisPointsFromPercent(itemCommissionPercent));
+			earnedBase += postRefundEarnedKop;
 		}
 	}
 
