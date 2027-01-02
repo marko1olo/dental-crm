@@ -73,6 +73,7 @@ export interface BookingDateTimeStepProps {
 }
 
 export interface BookingPatientFormStepProps {
+	countryCode?: string | null | undefined;
 	isTelegramContext: boolean;
 	patientName: string;
 	setPatientName: (name: string) => void;

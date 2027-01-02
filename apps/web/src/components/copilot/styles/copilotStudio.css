@@ -62,17 +62,17 @@
   }
 }
 
-/* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x4px) */
+/* Apple HIG тактильный хэндл для мобильного Bottom Sheet (36x6px) */
 @layer components {
   .copilot-studio-drag-handle-wrap {
     justify-content: center;
     padding-top: 10px; padding-bottom: 4px; touch-action: none;
   }
-}
-.copilot-studio-drag-handle {
-  width: 36px; height: 4px; border-radius: 9999px;
-  background-color: var(--line, rgba(15, 118, 110, 0.25));
-  touch-action: none;
+  .copilot-studio-drag-handle {
+    width: 36px; height: 6px; border-radius: 9999px;
+    background-color: var(--line, rgba(15, 118, 110, 0.25));
+    touch-action: none;
+  }
 }
 
 /* Шапка кабинета (compact on mobile <= 116px total chrome) */

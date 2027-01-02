@@ -329,8 +329,8 @@ export function buildPortalThreeTierPlansPayload(
 	}
 
 	const matchedTier = tiers.find((t) => t.tierId === selectedTier);
-	const effectiveSelectedTier: "basic" | "standard" | "premium" =
-		matchedTier?.tierId ?? tiers[0]?.tierId ?? "standard";
+	const effectiveSelectedTier: "basic" | "standard" | "premium" | null =
+		matchedTier?.tierId ?? null;
 
 	const threeTierModel =
 		tiers.length > 0

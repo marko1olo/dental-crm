@@ -3,6 +3,7 @@ import React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, it } from "node:test";
 import { BookingContactsSection } from "../../BookingContactsSection.js";
+import { BookingContactsFormFields } from "../../BookingContactsFormFields.js";
 import { PublicOnlineBookingWidget } from "../../PublicBookingWidget.js";
 import { validatePublicBookingForm } from "../../engine/bookingWorkflowHelpers.js";
 
@@ -92,5 +93,51 @@ describe("Booking Ergonomics: Step 4 Active Validation Feedback (Mandates 8e, 8n
 		);
 		assert.ok(html.includes('data-testid="step4-submit-error"'));
 		assert.ok(html.includes("Пожалуйста, подтвердите согласие на обработку персональных данных"));
+	});
+
+	it("BookingContactsFormFields renders locale-aware phone placeholder without hardcoding +7 for non-RU clinics", () => {
+		const deHtml = renderToString(
+			<BookingContactsFormFields
+				countryCode="DE"
+				patientName=""
+				onNameChange={() => {}}
+				patientPhone=""
+				onPhoneChange={() => {}}
+				patientComment=""
+				onCommentChange={() => {}}
+				clearSubmitError={() => {}}
+			/>,
+		);
+		assert.ok(deHtml.includes('placeholder="+4915123456789"'), deHtml);
+		assert.equal(deHtml.includes("+7 (999) 000-00-00"), false);
+
+		const kzHtml = renderToString(
+			<BookingContactsFormFields
+				countryCode="KZ"
+				patientName=""
+				onNameChange={() => {}}
+				patientPhone=""
+				onPhoneChange={() => {}}
+				patientComment=""
+				onCommentChange={() => {}}
+				clearSubmitError={() => {}}
+			/>,
+		);
+		assert.ok(kzHtml.includes('placeholder="+7 (701) 123-45-67"'), kzHtml);
+
+		const ruHtml = renderToString(
+			<BookingContactsFormFields
+				countryCode="RU"
+				patientName=""
+				onNameChange={() => {}}
+				patientPhone=""
+				onPhoneChange={() => {}}
+				patientComment=""
+				onCommentChange={() => {}}
+				clearSubmitError={() => {}}
+			/>,
+		);
+		assert.ok(ruHtml.includes('placeholder="+7 (999) 123-45-67"'), ruHtml);
+		assert.equal(ruHtml.includes("+7 (999) 000-00-00"), false);
 	});
 });

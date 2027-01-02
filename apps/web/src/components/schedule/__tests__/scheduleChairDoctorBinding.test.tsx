@@ -407,7 +407,7 @@ describe("Schedule Chair Doctor Binding & Shift Allocation (Mandates 8e, 8k, 8n)
 			}),
 		);
 		assert.ok(overrideHtml.includes('data-testid="duty-doctor-override-note"'));
-		assert.ok(overrideHtml.includes("Запись создается к выбранному врачу"));
+		assert.ok(overrideHtml.includes("Запись создаётся к выбранному врачу"));
 	});
 
 	it("12. buildChairDoctorAssignmentsFromShifts preserves morning + evening shifts for the same chair in subShifts", () => {

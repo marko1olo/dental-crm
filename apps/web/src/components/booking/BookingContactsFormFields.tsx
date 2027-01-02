@@ -1,8 +1,11 @@
+import { findCountryCompliancePack } from "@dental/shared/intl";
 import { MessageSquare, Phone, User } from "lucide-react";
 import type React from "react";
+import { getSamplePhoneForCountry } from "../../i18n/phoneSample";
 import { DenteInput, DenteTextarea } from "../ui";
 
 export interface BookingContactsFormFieldsProps {
+	readonly countryCode?: string | null | undefined;
 	readonly patientName: string;
 	readonly onNameChange: (val: string) => void;
 	readonly patientPhone: string;
@@ -13,6 +16,7 @@ export interface BookingContactsFormFieldsProps {
 }
 
 export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps> = ({
+	countryCode,
 	patientName,
 	onNameChange,
 	patientPhone,
@@ -21,6 +25,8 @@ export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps>
 	onCommentChange,
 	clearSubmitError,
 }) => {
+	const phonePack = countryCode ? findCountryCompliancePack(countryCode) : null;
+	const phonePlaceholder = getSamplePhoneForCountry(phonePack?.countryCode ?? "RU");
 	return (
 		<div className="dbw-form-grid">
 			<div className="dbw-form-group">
@@ -51,7 +57,7 @@ export const BookingContactsFormFields: React.FC<BookingContactsFormFieldsProps>
 					id="patient-phone-input"
 					data-testid="patient-phone-input"
 					type="tel"
-					placeholder="+7 (999) 000-00-00"
+					placeholder={phonePlaceholder}
 					value={patientPhone}
 					onChange={onPhoneChange}
 					className="dbw-input font-mono min-h-[44px]"

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { clientLogger } from "../../utils/logger";
-import { fetchDefaultClinicOrgId } from "./engine/bookingWorkflowHelpers";
+import { fetchDefaultClinicInfo, fetchPublicClinicInfoBootstrap } from "./engine/bookingWorkflowHelpers";
 import { useBookingDoctorsQuery } from "./hooks/useBookingDoctorsQuery";
 import { useBookingSlotsQuery } from "./hooks/useBookingSlotsQuery";
 
 export interface UseBookingAvailabilityOptions {
 	organizationId?: string | null;
+	countryCode?: string | null | undefined;
 	apiBaseUrl?: string;
 	selectedDate: string;
 	selectedDoctorId: string | null;
@@ -14,27 +15,61 @@ export interface UseBookingAvailabilityOptions {
 
 export function useBookingAvailability({
 	organizationId,
+	countryCode,
 	apiBaseUrl = "/api/public/booking",
 	selectedDate,
 	selectedDoctorId,
 	onAutoSelectInitialDate,
 }: UseBookingAvailabilityOptions) {
 	const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(organizationId ?? null);
+	const [resolvedCountryCode, setResolvedCountryCode] = useState<string | null>(countryCode ?? null);
 	const [orgRetryToken, setOrgRetryToken] = useState(0);
+
+	useEffect(() => {
+		if (countryCode) {
+			setResolvedCountryCode(countryCode.trim().toUpperCase());
+		}
+	}, [countryCode]);
 
 	useEffect(() => {
 		if (organizationId) {
 			setEffectiveOrgId(organizationId);
-			return;
+			if (countryCode) return;
+			let isCancelled = false;
+			const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+			const timeoutId = setTimeout(() => {
+				controller?.abort();
+			}, 7000);
+			fetchPublicClinicInfoBootstrap(apiBaseUrl, organizationId, controller?.signal)
+				.then((info) => {
+					if (!isCancelled && info.countryCode) {
+						setResolvedCountryCode(info.countryCode);
+					}
+				})
+				.catch((err: unknown) => {
+					if (!isCancelled) {
+						clientLogger.warn("[useBookingAvailability] Failed to resolve clinic countryCode", err);
+					}
+				})
+				.finally(() => {
+					clearTimeout(timeoutId);
+				});
+			return () => {
+				isCancelled = true;
+				clearTimeout(timeoutId);
+				controller?.abort();
+			};
 		}
 		let isCancelled = false;
 		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
 		const timeoutId = setTimeout(() => {
 			controller?.abort();
 		}, 7000);
-		fetchDefaultClinicOrgId(apiBaseUrl, controller?.signal)
-			.then((resolvedOrgId) => {
-				if (!isCancelled && resolvedOrgId) setEffectiveOrgId(resolvedOrgId);
+		fetchDefaultClinicInfo(apiBaseUrl, controller?.signal)
+			.then((info) => {
+				if (isCancelled) return;
+				if (info.organizationId) setEffectiveOrgId(info.organizationId);
+				if (info.countryCode && !countryCode) setResolvedCountryCode(info.countryCode);
 			})
 			.catch((err: unknown) => {
 				if (!isCancelled) {
@@ -49,7 +84,7 @@ export function useBookingAvailability({
 			clearTimeout(timeoutId);
 			controller?.abort();
 		};
-	}, [organizationId, apiBaseUrl, orgRetryToken]);
+	}, [organizationId, countryCode, apiBaseUrl, orgRetryToken]);
 
 	const {
 		loadedDoctors,
@@ -76,6 +111,7 @@ export function useBookingAvailability({
 
 	return {
 		effectiveOrgId,
+		resolvedCountryCode,
 		loadedDoctors,
 		doctorsLoading,
 		doctorsError,

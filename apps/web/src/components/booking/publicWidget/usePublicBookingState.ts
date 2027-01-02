@@ -48,21 +48,23 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const [confirmationData, setConfirmationData] = useState<BookingConfirmationData | null>(null);
 
 	const cal = useBookingCalendarNavigation(undefined, clinicTimezone);
-	const form = useBookingFormState(initialPatientName, initialPatientPhone, initialComment, countryCode);
-	const tg = useBookingTelegramContext(embedMode, form.patientName, form.setPatientName, form.patientPhone, form.setPatientPhone, showToast, countryCode);
 	const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(() => {
 		if (initialDoctorId) return initialDoctorId;
 		return customDoctors?.length === 1 && customDoctors[0] ? customDoctors[0].id : null;
 	});
 	const avail = useBookingAvailability({
 		organizationId,
+		countryCode,
 		apiBaseUrl,
 		selectedDate: cal.selectedDate,
 		selectedDoctorId,
 		onAutoSelectInitialDate: cal.setSelectedDate,
 	});
 	const effectiveOrgId = avail.effectiveOrgId ?? organizationId ?? null;
-	const sms = useBookingSmsState(effectiveOrgId, apiBaseUrl, form.patientPhone, requireSmsVerification, showToast, countryCode);
+	const effectiveCountryCode = countryCode ?? avail.resolvedCountryCode ?? null;
+	const form = useBookingFormState(initialPatientName, initialPatientPhone, initialComment, effectiveCountryCode);
+	const tg = useBookingTelegramContext(embedMode, form.patientName, form.setPatientName, form.patientPhone, form.setPatientPhone, showToast, effectiveCountryCode);
+	const sms = useBookingSmsState(effectiveOrgId, apiBaseUrl, form.patientPhone, requireSmsVerification, showToast, effectiveCountryCode);
 	const allowedCategories = useMemo(() => {
 		if (!allowedServicesMode) return CANONICAL_BOOKING_CATEGORIES;
 		const filtered = CANONICAL_BOOKING_CATEGORIES.filter((cat) =>
@@ -163,7 +165,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			patientName: form.patientName,
 			patientPhone: form.patientPhone,
 			hasAgreedToPrivacy: form.hasAgreedToPrivacy,
-			countryCode,
+			countryCode: effectiveCountryCode,
 		});
 		if (!validation.ok) {
 			setSubmitError(validation.message);
@@ -295,5 +297,5 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		handleStepChange(1);
 	};
 
-	return { widgetInstanceId, clinicTimezone, countryCode, step, setStep, isWaitlistMode, setIsWaitlistMode, hasUserSelectedSlot, setHasUserSelectedSlot, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, alternativeSlots, setAlternativeSlots, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
+	return { widgetInstanceId, clinicTimezone, countryCode: effectiveCountryCode, step, setStep, isWaitlistMode, setIsWaitlistMode, hasUserSelectedSlot, setHasUserSelectedSlot, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, alternativeSlots, setAlternativeSlots, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
 }

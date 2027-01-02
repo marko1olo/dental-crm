@@ -1,4 +1,5 @@
 import { isValidPhoneForLocale } from "../../../i18n/phoneSample";
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../utils/logger";
 import type { BookingSlotItem } from "../contracts/bookingContracts";
 
@@ -41,33 +42,73 @@ export function validatePublicBookingForm(
 	return { ok: true };
 }
 
-export async function fetchDefaultClinicOrgId(
+export interface PublicClinicBootstrapInfo {
+	readonly organizationId: string | null;
+	readonly countryCode: string | null;
+}
+
+function readPublicClinicBootstrapPayload(data: unknown): PublicClinicBootstrapInfo {
+	const resolvedOrgId =
+		data && typeof data === "object" ? Reflect.get(data, "organizationId") : undefined;
+	const resolvedCountry =
+		data && typeof data === "object" ? Reflect.get(data, "countryCode") : undefined;
+	return {
+		organizationId:
+			typeof resolvedOrgId === "string" && resolvedOrgId.trim().length > 0
+				? resolvedOrgId.trim()
+				: null,
+		countryCode:
+			typeof resolvedCountry === "string" && resolvedCountry.trim().length > 0
+				? resolvedCountry.trim().toUpperCase()
+				: null,
+	};
+}
+
+export async function fetchDefaultClinicInfo(
 	apiBaseUrl: string,
 	signal?: AbortSignal,
-): Promise<string | null> {
+): Promise<PublicClinicBootstrapInfo> {
 	const res = await fetch(
 		`${apiBaseUrl}/default-clinic?allowDefault=1`,
 		signal ? { signal } : {},
 	);
-	if (!res.ok) return null;
+	if (!res.ok) return { organizationId: null, countryCode: null };
 	let raw: unknown = null;
 	try {
 		raw = await res.json();
 	} catch (jsonErr: unknown) {
 		clientLogger.warn("[useBookingAvailability] Invalid JSON response", jsonErr);
-		return null;
+		return { organizationId: null, countryCode: null };
 	}
-	const data =
-		raw && typeof raw === "object" && "data" in raw
-			? (raw as { data: unknown }).data
-			: raw;
-	const resolvedOrgId =
-		data && typeof data === "object" && "organizationId" in data
-			? (data as { organizationId?: unknown }).organizationId
-			: undefined;
-	return typeof resolvedOrgId === "string" && resolvedOrgId.length > 0
-		? resolvedOrgId
-		: null;
+	return readPublicClinicBootstrapPayload(unwrapApiEnvelope(raw));
+}
+
+export async function fetchPublicClinicInfoBootstrap(
+	apiBaseUrl: string,
+	organizationId: string,
+	signal?: AbortSignal,
+): Promise<PublicClinicBootstrapInfo> {
+	const res = await fetch(
+		`${apiBaseUrl}/${encodeURIComponent(organizationId)}/clinic-info`,
+		signal ? { signal } : {},
+	);
+	if (!res.ok) return { organizationId: null, countryCode: null };
+	let raw: unknown = null;
+	try {
+		raw = await res.json();
+	} catch (jsonErr: unknown) {
+		clientLogger.warn("[useBookingAvailability] Invalid JSON response from clinic-info", jsonErr);
+		return { organizationId: null, countryCode: null };
+	}
+	return readPublicClinicBootstrapPayload(unwrapApiEnvelope(raw));
+}
+
+export async function fetchDefaultClinicOrgId(
+	apiBaseUrl: string,
+	signal?: AbortSignal,
+): Promise<string | null> {
+	const info = await fetchDefaultClinicInfo(apiBaseUrl, signal);
+	return info.organizationId;
 }
 
 export function advanceFromBookingSlotsStep(params: {

@@ -88,6 +88,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 			/>
 
 			<BookingPatientFormStep
+				countryCode={state.countryCode}
 				isTelegramContext={state.isTelegramContext}
 				patientName={state.patientName}
 				setPatientName={state.setPatientName}

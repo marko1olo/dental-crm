@@ -23,7 +23,9 @@ import { PatientCabinetModal } from "../components/portal/patientCabinet/Patient
 import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patientCabinetPresets";
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
 import { generateUuidV7, publicBookingWidgetPolicyDtoSchema, resolveClinicDisplayName, sanitizeTelHref } from "@dental/shared";
+import { findCountryCompliancePack } from "@dental/shared/intl";
 import { isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { getSamplePhoneForCountry } from "../i18n/phoneSample";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
 import {
@@ -118,6 +120,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		phone: string;
 		license: string | null;
 		timezone: string | undefined;
+		countryCode: string | null;
 		bookingPolicy: {
 			onlineBookingEnabled: boolean;
 			showDoctorExperience: boolean;
@@ -136,6 +139,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		phone: "",
 		license: null,
 		timezone: undefined,
+		countryCode: null,
 		bookingPolicy: undefined,
 	});
 
@@ -217,9 +221,11 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					const licenseNumber = typeof json.licenseNumber === "string" ? json.licenseNumber : undefined;
 					const rawTimezone = typeof json.timezone === "string" ? json.timezone.trim() : "";
 					const timezone = rawTimezone && isValidIanaTimeZone(rawTimezone) ? rawTimezone : undefined;
+					const rawCountryCode = typeof json.countryCode === "string" ? json.countryCode.trim().toUpperCase() : "";
+					const countryCode = rawCountryCode || null;
 					const parsedPolicy = publicBookingWidgetPolicyDtoSchema.safeParse(json.bookingPolicy);
 					const bookingPolicy = parsedPolicy.success ? parsedPolicy.data : undefined;
-					if (name || address || phone || licenseNumber || workHours || timezone || bookingPolicy) {
+					if (name || address || phone || licenseNumber || workHours || timezone || countryCode || bookingPolicy) {
 						setClinicInfo((prev) => ({
 							name: name || prev.name,
 							address: address || prev.address,
@@ -227,6 +233,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							phone: phone || prev.phone,
 							license: licenseNumber !== undefined ? (licenseNumber || null) : prev.license,
 							timezone: timezone ?? prev.timezone,
+							countryCode: countryCode ?? prev.countryCode,
 							bookingPolicy: bookingPolicy ?? prev.bookingPolicy,
 						}));
 					}
@@ -638,6 +645,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							<PublicBookingWidget
 								organizationId={effectiveOrgId}
 								clinicTimezone={clinicInfo.timezone}
+								countryCode={clinicInfo.countryCode}
 								clinicName={displayClinicName}
 								customBranches={resolvedClinicBranches}
 								requireSmsVerification={clinicInfo.bookingPolicy?.requirePhoneOtp}
@@ -771,7 +779,11 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											leftIcon={<Phone className="w-4 h-4" aria-hidden="true" />}
 											value={loginPhone}
 											onChange={(e) => setLoginPhone(e.target.value)}
-											placeholder="+7 (999) 000-00-00"
+											placeholder={getSamplePhoneForCountry(
+												(clinicInfo.countryCode
+													? findCountryCompliancePack(clinicInfo.countryCode)?.countryCode
+													: null) ?? "RU",
+											)}
 											className="w-full pl-10 pr-4 py-3 max-md:min-h-[44px] bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 focus:ring-2 focus:ring-[var(--primary)] outline-none"
 										/>
 									</div>

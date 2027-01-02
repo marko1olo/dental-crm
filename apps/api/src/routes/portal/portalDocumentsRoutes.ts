@@ -884,11 +884,29 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 
 			const selectedTier =
 				parsedBody.data.selectedTier?.trim() || undefined;
+			if (
+				selectedTier !== undefined &&
+				selectedTier !== "basic" &&
+				selectedTier !== "standard" &&
+				selectedTier !== "premium"
+			) {
+				reply.status(400);
+				return {
+					error: "InvalidTier",
+					message: "Укажите корректный уровень плана (basic, standard, premium).",
+				};
+			}
 
 			// Проверяем существование и публикацию плана ДО проверки OTP, чтобы не сжигать попытки кода на 404/Draft.
 			const precheckPlan = await withTenantReadCtx(auth.organizationId, async (tx) => {
 				const [row] = await tx
-					.select({ id: treatmentPlans.id, status: treatmentPlans.status })
+					.select({
+						id: treatmentPlans.id,
+						status: treatmentPlans.status,
+						isAlternative: treatmentPlans.isAlternative,
+						alternativeTier: treatmentPlans.alternativeTier,
+						planGroupId: treatmentPlans.planGroupId,
+					})
 					.from(treatmentPlans)
 					.where(
 						and(
@@ -898,7 +916,22 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 						),
 					)
 					.limit(1);
-				return row ?? null;
+				if (!row) return null;
+				const siblingPlans = row.planGroupId
+					? await tx
+							.select({ id: treatmentPlans.id })
+							.from(treatmentPlans)
+							.where(
+								and(
+									eq(treatmentPlans.organizationId, auth.organizationId),
+									eq(treatmentPlans.patientId, auth.patientId),
+									eq(treatmentPlans.planGroupId, row.planGroupId),
+									inArray(treatmentPlans.status, ["Active", "Approved", "Completed"]),
+								),
+							)
+							.limit(2)
+					: [];
+				return { ...row, hasSiblingAlternatives: siblingPlans.length > 1 };
 			});
 			if (!precheckPlan) {
 				reply.status(404);
@@ -909,6 +942,13 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				return {
 					error: "PlanNotPublished",
 					message: "План лечения ещё не опубликован врачом для подтверждения.",
+				};
+			}
+			if (precheckPlan.hasSiblingAlternatives && !selectedTier && !precheckPlan.alternativeTier) {
+				reply.status(400);
+				return {
+					error: "TreatmentTierRequired",
+					message: "Выберите вариант плана лечения перед подтверждением.",
 				};
 			}
 
@@ -938,7 +978,12 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 					// Пациент в портале не может одобрять внутренний черновик ("Draft"):
 					// статус должен быть предварительно опубликован врачом ("Active" или "Approved" при реплее).
 					const [candidatePlan] = await tx
-						.select({ id: treatmentPlans.id, status: treatmentPlans.status })
+						.select({
+							id: treatmentPlans.id,
+							status: treatmentPlans.status,
+							alternativeTier: treatmentPlans.alternativeTier,
+							planGroupId: treatmentPlans.planGroupId,
+						})
 						.from(treatmentPlans)
 						.where(
 							and(
@@ -962,6 +1007,28 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 							error: "PlanNotPublished",
 							message: "План лечения ещё не опубликован врачом для подтверждения.",
 						};
+					}
+
+					if (candidatePlan.planGroupId && !selectedTier && !candidatePlan.alternativeTier) {
+						const siblingPlans = await tx
+							.select({ id: treatmentPlans.id })
+							.from(treatmentPlans)
+							.where(
+								and(
+									eq(treatmentPlans.organizationId, auth.organizationId),
+									eq(treatmentPlans.patientId, auth.patientId),
+									eq(treatmentPlans.planGroupId, candidatePlan.planGroupId),
+									inArray(treatmentPlans.status, ["Active", "Approved", "Completed"]),
+								),
+							)
+							.limit(2);
+						if (siblingPlans.length > 1) {
+							reply.status(400);
+							return {
+								error: "TreatmentTierRequired",
+								message: "Выберите вариант плана лечения перед подтверждением.",
+							};
+						}
 					}
 
 					const clientIp = request.ip || request.socket?.remoteAddress || null;

@@ -85,6 +85,7 @@ async function loadPublicClinicInfo(tx: TenantDb, organizationId: string) {
 			timezone: clinics.timezone,
 			licenseNumber: organizations.medicalLicenseNumber,
 			clinicSchedule: organizations.clinicSchedule,
+			countryCode: organizations.countryCode,
 		})
 		.from(organizations)
 		.leftJoin(clinics, eq(clinics.organizationId, organizations.id))
@@ -102,6 +103,7 @@ async function loadPublicClinicInfo(tx: TenantDb, organizationId: string) {
 		address: clinicRow.address,
 		phone: clinicRow.phone,
 		timezone: resolveValidIanaTimeZone(clinicRow.timezone, DEFAULT_CLINIC_TIMEZONE),
+		countryCode: clinicRow.countryCode?.trim().toUpperCase() || null,
 		licenseNumber: clinicRow.licenseNumber ?? null,
 		workHours: formatClinicWorkHours(clinicRow.clinicSchedule),
 		branding,

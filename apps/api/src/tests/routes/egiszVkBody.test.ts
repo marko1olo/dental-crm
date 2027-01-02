@@ -257,11 +257,22 @@ describe("egisz + vk + workspace preset — body guards (AUTH-first; inject)", {
 		assert.equal(r.json.error, "ValidationError");
 	});
 
-	test("POST egisz snils missing field with clinic token only → 400 InvalidSnilsFormat (preserved)", async () => {
+	test("POST egisz snils with clinic token only (no staffToken) → 401 StaffAuthRequired", async () => {
 		const r = await inject(
 			"POST",
 			"/api/clinical/egisz/validate-doctor-snils",
 			{ body: {}, staff: "" },
+		);
+		assert.equal(r.statusCode, 401, r.body);
+		assert.equal(r.json.error, "StaffAuthRequired");
+	});
+
+	test("POST egisz snils invalid format with valid staff session → 400 InvalidSnilsFormat", async () => {
+		assert.ok(databaseAvailable, "PostgreSQL 18 недоступен для теста");
+		const r = await inject(
+			"POST",
+			"/api/clinical/egisz/validate-doctor-snils",
+			{ body: { snils: "123" } },
 		);
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);

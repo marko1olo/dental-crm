@@ -11,6 +11,7 @@ import type { BookingContactsSectionProps } from "./contracts/bookingContactsCon
 export type { BookingContactsSectionProps };
 
 export const BookingContactsSection: React.FC<BookingContactsSectionProps> = ({
+	countryCode,
 	isTelegramContext,
 	patientName,
 	setPatientName,
@@ -57,6 +58,7 @@ export const BookingContactsSection: React.FC<BookingContactsSectionProps> = ({
 
 			<form onSubmit={onSubmit} noValidate>
 				<BookingContactsFormFields
+					countryCode={countryCode}
 					patientName={patientName}
 					onNameChange={setPatientName}
 					patientPhone={patientPhone}

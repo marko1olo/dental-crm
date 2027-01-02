@@ -2,7 +2,7 @@ import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { BookingDoctorData } from "../../contracts/bookingContracts.js";
 import { submitBookingRequest } from "../../engine/bookingSubmissionEngine.js";
-import { fetchDefaultClinicOrgId } from "../../engine/bookingWorkflowHelpers.js";
+import { fetchDefaultClinicInfo, fetchDefaultClinicOrgId, fetchPublicClinicInfoBootstrap } from "../../engine/bookingWorkflowHelpers.js";
 
 describe("PublicBookingWidget effectiveOrgId hydration & submission", () => {
 	const originalFetch = globalThis.fetch;
@@ -98,5 +98,31 @@ describe("PublicBookingWidget effectiveOrgId hydration & submission", () => {
 		);
 		assert.equal((submittedBookingBody as Record<string, unknown>).organizationId, resolvedClinicOrgId);
 		assert.equal(confirmation.referenceNumber, "bk-1");
+	});
+
+	it("hydrates countryCode from /default-clinic and /:orgId/clinic-info for non-RU clinics", async () => {
+		const orgId = "88888888-8888-4888-8888-888888888888";
+		globalThis.fetch = (async (url: RequestInfo | URL) => {
+			const urlStr = String(url);
+			if (urlStr.includes("/default-clinic?allowDefault=1")) {
+				return new Response(
+					JSON.stringify({ organizationId: orgId, countryCode: "de" }),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (urlStr.endsWith(`/${orgId}/clinic-info`)) {
+				return new Response(
+					JSON.stringify({ data: { organizationId: orgId, countryCode: "kz" } }),
+					{ status: 200, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(JSON.stringify({}), { status: 404 });
+		}) as typeof fetch;
+
+		const defaultInfo = await fetchDefaultClinicInfo("/api/public/booking");
+		assert.deepEqual(defaultInfo, { organizationId: orgId, countryCode: "DE" });
+
+		const bootstrapInfo = await fetchPublicClinicInfoBootstrap("/api/public/booking", orgId);
+		assert.deepEqual(bootstrapInfo, { organizationId: orgId, countryCode: "KZ" });
 	});
 });

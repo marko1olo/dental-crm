@@ -172,7 +172,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
   return (
     <>
       <div className="copilot-studio-drag-handle-wrap md:hidden flex justify-center pt-2.5 pb-1 shrink-0">
-        <div className="copilot-studio-drag-handle w-9 h-1 touch-none rounded-full bg-[var(--line)]" />
+        <div className="copilot-studio-drag-handle w-9 h-1.5 touch-none rounded-full bg-[var(--line)]" />
       </div>
 
       <div

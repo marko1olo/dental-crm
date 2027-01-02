@@ -167,6 +167,7 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 			React.createElement(MobileCommunicationsMessenger, { dashboard: null }),
 		);
 		assert.ok(html.includes('data-testid="mobile-communications-messenger"'));
-		assert.ok(html.includes('aria-label="Фильтр каналов"'));
+		assert.equal(html.includes('aria-label="Фильтр каналов"'), false);
+		assert.ok(html.includes("Диалогов пока нет"));
 	});
 });

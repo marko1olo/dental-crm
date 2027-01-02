@@ -3,6 +3,7 @@ import { BookingContactsSection } from "../BookingContactsSection";
 import type { BookingPatientFormStepProps } from "./types";
 
 export const BookingPatientFormStep: React.FC<BookingPatientFormStepProps> = ({
+	countryCode,
 	isTelegramContext,
 	patientName,
 	setPatientName,
@@ -63,6 +64,7 @@ export const BookingPatientFormStep: React.FC<BookingPatientFormStepProps> = ({
 			</div>
 
 			<BookingContactsSection
+				countryCode={countryCode}
 				isTelegramContext={isTelegramContext}
 				patientName={patientName}
 				setPatientName={setPatientName}

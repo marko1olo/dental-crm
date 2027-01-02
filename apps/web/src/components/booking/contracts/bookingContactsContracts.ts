@@ -3,6 +3,7 @@ import type React from "react";
 import type { BookingSlotItem } from "../contracts/bookingContracts";
 
 export interface BookingContactsSectionProps {
+	countryCode?: string | null | undefined;
 	isTelegramContext: boolean;
 	patientName: string;
 	setPatientName: (name: string) => void;
