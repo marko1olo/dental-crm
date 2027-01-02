@@ -24,6 +24,7 @@ export interface PatientRecallsTaskCallsTabProps {
 	readonly onTelegram: (candidate: PatientRecallRecord) => void;
 	readonly onBook: (candidate: PatientRecallRecord) => void;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
+	readonly onOpenSchedule?: (() => void) | undefined;
 }
 
 export const PatientRecallsTaskCallsTab: React.FC<PatientRecallsTaskCallsTabProps> = ({
@@ -38,6 +39,7 @@ export const PatientRecallsTaskCallsTab: React.FC<PatientRecallsTaskCallsTabProp
 	onTelegram,
 	onBook,
 	onStatusUpdate,
+	onOpenSchedule,
 }) => {
 	const visibleCandidates = useMemo(() => {
 		let items = taskCallCandidates;
@@ -79,11 +81,24 @@ export const PatientRecallsTaskCallsTab: React.FC<PatientRecallsTaskCallsTabProp
 
 			{visibleCandidates.length === 0 ? (
 				<div className="recall-empty-state" data-testid="task-calls-empty-state">
-					<PhoneCall size={48} className="recall-empty-icon" aria-hidden="true" />
-					<h3 className="recall-empty-title">Все плановые звонки выполнены</h3>
+					<PhoneCall size={40} className="recall-empty-icon" aria-hidden="true" />
+					<h3 className="recall-empty-title">Приглашений на профосмотр пока нет</h3>
 					<p className="recall-empty-text">
-						В выбранной категории сервисных звонков нет ожидающих пациентов. Новые задачи формируются автоматически.
+						В выбранной категории нет ожидающих пациентов. Новые задачи появятся после завершённых приёмов.
 					</p>
+					{onOpenSchedule ? (
+						<div className="mt-4 flex justify-center">
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="md"
+								data-testid="recalls-task-calls-open-schedule-btn"
+								onClick={onOpenSchedule}
+							>
+								Открыть расписание
+							</DenteButton>
+						</div>
+					) : null}
 				</div>
 			) : (
 				<div className="recall-task-calls-stream" role="feed" aria-label="Очередь сервисных звонков">

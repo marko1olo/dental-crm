@@ -33,6 +33,7 @@ export interface PatientRecallsHubTabRouterProps {
 	readonly onCopySms: (candidate: PatientRecallRecord) => void;
 	readonly onInviteCheckup?: ((candidate: PatientRecallRecord) => void) | undefined;
 	readonly onStatusUpdate: (candidateId: string, status: RecallContactStatus) => void;
+	readonly onOpenSchedule?: (() => void) | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 }
 
@@ -44,6 +45,7 @@ export const PatientRecallsHubTabRouter: React.FC<PatientRecallsHubTabRouterProp
 	activeTaskCallScriptType = null, onToggleTaskCallScriptType = () => {},
 	searchQuery, onSearchChange,
 	onBook, onToggleScript, onTogglePreview, onWhatsApp, onTelegram, onCopySms, onInviteCheckup, onStatusUpdate,
+	onOpenSchedule,
 	clinicTimezone,
 }) => {
 	if (activeTab === "registry") {
@@ -69,6 +71,7 @@ export const PatientRecallsHubTabRouter: React.FC<PatientRecallsHubTabRouterProp
 				onCopySms={onCopySms}
 				onInviteCheckup={onInviteCheckup}
 				onStatusUpdate={onStatusUpdate}
+				onOpenSchedule={onOpenSchedule}
 				clinicTimezone={clinicTimezone}
 			/>
 		);
@@ -94,6 +97,7 @@ export const PatientRecallsHubTabRouter: React.FC<PatientRecallsHubTabRouterProp
 				onTelegram={onTelegram}
 				onBook={onBook}
 				onStatusUpdate={onStatusUpdate}
+				onOpenSchedule={onOpenSchedule}
 			/>
 		);
 	}

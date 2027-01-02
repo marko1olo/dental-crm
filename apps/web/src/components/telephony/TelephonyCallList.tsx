@@ -78,7 +78,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 				<div
 					role="tablist"
 					aria-label="Фильтр звонков"
-					className="p-1 bg-[var(--paper-soft)] rounded-xl flex items-center gap-1 overflow-x-auto no-scrollbar"
+					className="p-1 bg-[var(--paper-soft)] border border-[var(--line-strong)]/70 rounded-xl flex items-center gap-1 overflow-x-auto no-scrollbar"
 				>
 					{TELEPHONY_FILTER_TABS.map((tab) => {
 						const isActive = activeFilter === tab.id;
@@ -105,9 +105,9 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 			</div>
 
 			{/* Call List (iOS Phone Recents Style) */}
-			<div className="flex-1 overflow-y-auto space-y-1.5 p-2 bg-[var(--paper)]">
+			<div className="flex-1 overflow-y-auto flex flex-col space-y-1.5 p-2 bg-[var(--paper)]">
 				{calls.length === 0 ? (
-					<div className="py-10 px-4 flex flex-col items-center text-center gap-2 text-[var(--ink-muted)]">
+					<div className="flex-1 py-8 px-4 flex flex-col items-center justify-center text-center gap-2 text-[var(--ink-muted)]">
 						<PhoneIncoming className="w-8 h-8 text-[var(--ink-muted)]/60" />
 						<div className="text-sm font-semibold text-[var(--ink)]">Пока нет звонков</div>
 						<p className="text-xs max-w-xs">

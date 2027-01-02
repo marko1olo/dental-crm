@@ -12,6 +12,7 @@ import React, { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import { createPortal } from "react-dom";
 import { Activity, X, Check, Layers, Smile, FileText, Camera, Calculator, Film, Inbox, CalendarPlus } from "lucide-react";
 import {
+	ARCHWIRE_SECTIONS_SSOT,
 	createDefaultOrthoProtocolState,
 	calculateSkeletalClassFromAnb, formatOrthoProtocolSoapEntry,
 	type OrthoProtocolState, type OrthoActivationPreset, ELASTICS_CATALOG,
@@ -275,18 +276,19 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							<h2 className="m-0 text-sm sm:text-base font-bold leading-snug tracking-tight text-[var(--ink)] truncate">
 								Ортодонтическая студия
 							</h2>
-							<p className="m-0 text-xs leading-4 text-[var(--ink-muted)] sm:truncate break-words">
+							<p className="m-0 text-xs leading-5 text-[var(--ink-muted)] flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 								<span>{patientName}</span>
-								{" · "}
-								<span>
-									{skeletalClassInfo ? `${skeletalClassInfo.skeletalClass} класс` : "Нет расчёта ТРГ"}
+								<span aria-hidden="true">·</span>
+								<span className="whitespace-nowrap">
+									{skeletalClassInfo ? `${skeletalClassInfo.skeletalClass}\u00A0класс` : "Нет расчёта\u00A0ТРГ"}
 								</span>
-								{" · "}
-								<span>
-									{[
-										protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап",
-										`Визит через ${countLabel(protocol.nextVisitWeeks, "неделю", "недели", "недель")}`,
-									].join(" · ")}
+								<span aria-hidden="true">·</span>
+								<span className="whitespace-nowrap">
+									{protocol.currentMonth > 0 ? `Месяц ${protocol.currentMonth} из ${protocol.totalMonths}` : "Первичный этап"}
+								</span>
+								<span aria-hidden="true">·</span>
+								<span className="whitespace-nowrap">
+									{`Визит через ${countLabel(protocol.nextVisitWeeks, "неделю", "недели", "недель").replace(/ /g, "\u00A0")}`}
 								</span>
 							</p>
 						</div>
@@ -393,7 +395,15 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 												? `Элайнеры: шаг ${protocol.alignerTracking.currentStep}`
 												: "Элайнеры: план капп не задан"
 									: protocol.upperSection || protocol.lowerSection
-										? `Дуги: верхняя ${protocol.upperSection || "—"} · нижняя ${protocol.lowerSection || "—"}`
+										? `Дуги: верхняя ${(() => {
+											const upperDef = ARCHWIRE_SECTIONS_SSOT.find((s) => s.section === protocol.upperSection);
+											if (!protocol.upperSection) return "—";
+											return upperDef?.shape === "round" ? `${upperDef.section}"` : protocol.upperSection.replace("x", "×");
+										})()} · нижняя ${(() => {
+											const lowerDef = ARCHWIRE_SECTIONS_SSOT.find((s) => s.section === protocol.lowerSection);
+											if (!protocol.lowerSection) return "—";
+											return lowerDef?.shape === "round" ? `${lowerDef.section}"` : protocol.lowerSection.replace("x", "×");
+										})()}`
 										: "Параметры дуг не выбраны"}
 							</span>
 						</div>

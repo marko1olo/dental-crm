@@ -83,6 +83,10 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.equal(emptyHtml.includes('placeholder="Номер телефона"'), false);
 		assert.equal(emptyHtml.includes("появятся здесь автоматически"), false);
 		assert.ok(emptyHtml.includes("Подключите АТС, чтобы принимать звонки и звонить из карты пациента."));
+		assert.ok(emptyHtml.includes("Чтобы звонить из журнала и карты, подключите АТС. Набор номера появится здесь автоматически."));
+		assert.ok(emptyHtml.includes("border-[var(--line-strong)]/70"), "Left call filter tablist must have visible border in Light theme");
+		assert.ok(emptyHtml.includes("max-w-[760px]"), "Empty disconnected telephony modal must be compact lg size");
+		assert.ok(emptyHtml.includes("items-center justify-center p-4 sm:p-6"), "Right ATS notice pane must center vertically without 500px bottom gap");
 		assert.ok(emptyHtml.includes('data-testid="telephony-empty-connect-ats-btn"'));
 		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-ats-notice"'));
 		assert.equal(emptyHtml.includes('data-testid="dialpad-key-1"'), false, "Empty disconnected studio must collapse fake active dialpad");
@@ -200,7 +204,10 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.ok(segMatch[0].includes("md:w-auto"), "Hygiene DenteSegmented must shrink-wrap on desktop");
 		assert.ok(segMatch[0].includes("md:w-fit"), "Hygiene DenteSegmented must apply md:w-fit");
 		assert.equal(modalHtml.includes("Индекс OHI-S | Протокол"), false);
-		assert.ok(modalHtml.includes("Цена из прайса при выборе"));
+		assert.ok(modalHtml.includes("Цена из прайса при выборе") === false);
+		assert.ok(modalHtml.includes("По прейскуранту"));
+		assert.ok(modalHtml.includes("налёта"));
+		assert.equal(modalHtml.includes("зубного налета"), false);
 		assert.equal(modalHtml.includes("Из шаблона"), false);
 		assert.equal(modalHtml.includes("5 500"), false, "Must NOT display hardcoded 5 500 ₽ when clinic serviceCatalog has no matching item");
 		assert.equal(modalHtml.includes("6 200"), false);
@@ -300,10 +307,15 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.equal(modalHtml.includes("3/16"), false, "Must NOT preselect 3/16\" (4.5 oz) or 3/16 Medium when no elastic scheme is chosen");
 		assert.ok(modalHtml.includes("Не выбран"));
 		assert.ok(modalHtml.includes("Схема тяг не выбрана"));
-		assert.ok(modalHtml.includes("Визит через 4 недели"));
+		assert.ok(modalHtml.includes("Нет расчёта\u00A0ТРГ"));
+		assert.ok(modalHtml.includes("Визит через 4\u00A0недели"));
+		assert.ok(modalHtml.includes("leading-5"));
 		assert.equal(modalHtml.includes("визит через 4 нед."), false);
 		assert.ok(modalHtml.includes("ortho-drag-handle"));
-		assert.ok(modalHtml.includes("На нижнюю"));
+		assert.ok(modalHtml.includes("Скопировать на нижнюю"));
+		assert.ok(modalHtml.includes("NiTi термоактивный"));
+		assert.equal(modalHtml.includes("NiTi Термоактивный"), false);
+		assert.ok(modalHtml.includes("Дуги: верхняя 0.014&quot; · нижняя 0.014&quot;") || modalHtml.includes('Дуги: верхняя 0.014" · нижняя 0.014"'));
 		assert.equal(modalHtml.includes("Перенести на нижнюю челюсть"), false);
 		assert.ok(modalHtml.includes('title="Входящие домашние фото от пациента"'));
 		assert.ok(modalHtml.includes('title="Студийный фотопротокол и расчёт ТРГ"'));
@@ -423,9 +435,30 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 		assert.equal(recallsSegMatch[0].includes("md:w-full"), false, "RecallHubTabSwitcher must not force equal-width truncation on desktop");
 		assert.ok(recallsSegMatch[0].includes("md:w-auto"));
 		assert.ok(recallsSegMatch[0].includes("md:w-fit"));
+		assert.ok(recallsSegMatch[0].includes("ring-1"), "RecallHubTabSwitcher track must stay clearly separated on Light header");
 		assert.ok(hubHtml.includes("Обзвон"));
 		assert.ok(hubHtml.includes("Плановые осмотры"));
 		assert.ok(hubHtml.includes('data-testid="recalls-mobile-view-toggle"'));
+
+		const emptyHubHtml = renderToStaticMarkup(
+			React.createElement(PatientRecallsHubModal, {
+				isOpen: true,
+				initialCandidates: [],
+			}),
+		);
+		assert.ok(emptyHubHtml.includes("max-w-[760px]"), "Empty recalls modal must stay compact (size='lg') instead of 1360x780 hangar");
+		assert.equal(emptyHubHtml.includes('data-testid="preset-all-urgent"'), false, "Empty recalls modal must hide filter preset strip");
+		assert.ok(emptyHubHtml.includes("Приглашений на профосмотр пока нет"));
+		assert.ok(emptyHubHtml.includes('data-testid="recalls-empty-open-schedule-btn"'));
+		assert.ok(emptyHubHtml.includes("Открыть расписание"));
+
+		let emptyIconColor = "";
+		modalsCss.walkRules(".recall-empty-icon", (rule) => {
+			rule.walkDecls("color", (d) => {
+				emptyIconColor = d.value;
+			});
+		});
+		assert.equal(emptyIconColor, "var(--primary)", "Empty recall icon must use calm var(--primary) instead of neon var(--primary-text)");
 
 		const hygieneCardHtml = renderToStaticMarkup(
 			React.createElement(RecallPatientRowCard, {

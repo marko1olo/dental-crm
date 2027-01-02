@@ -19,7 +19,7 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 	filteredCandidates, activeScriptCandidateId, uniqueDoctors, selectedDoctorId,
 	onDoctorChange, selectedPeriod, onPeriodChange, selectedStatus = "all", onStatusChangeFilter,
 	statusCounts, searchQuery, onSearchChange, onBook, onToggleScript, onTogglePreview,
-	onWhatsApp, onTelegram, onCopySms, onInviteCheckup, onStatusUpdate, clinicTimezone,
+	onWhatsApp, onTelegram, onCopySms, onInviteCheckup, onStatusUpdate, onOpenSchedule, clinicTimezone,
 }) => {
 	const [viewMode, setViewMode] = useState<"list" | "kanban">("list");
 	const [showMobileFilters, setShowMobileFilters] = useState<boolean>(false);
@@ -122,14 +122,29 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 			) : filteredCandidates.length === 0 ? (
 				<div className="recall-empty-state">
 					<div className="recall-empty-icon">
-						<CheckCircle2 size={36} className="recall-empty-check-icon" />
+						<CheckCircle2 size={36} className="recall-empty-check-icon" aria-hidden="true" />
 					</div>
-					<h3>{searchQuery.trim() ? "Нет пациентов по выбранному фильтру" : "Очередь профосмотров пуста"}</h3>
-					<p>
+					<h3 className="recall-empty-title">
+						{searchQuery.trim() ? "Нет пациентов по выбранному фильтру" : "Приглашений на профосмотр пока нет"}
+					</h3>
+					<p className="recall-empty-text">
 						{searchQuery.trim()
 							? "Все пациенты обработаны, либо срок вызова ещё не наступил."
-							: "Новые приглашения появятся после завершения приёмов с плановым осмотром."}
+							: "Новые задачи появятся после приёмов с плановым осмотром или при записи пациента."}
 					</p>
+					{!searchQuery.trim() && onOpenSchedule ? (
+						<div className="mt-4 flex justify-center">
+							<DenteButton
+								type="button"
+								variant="primary"
+								size="md"
+								data-testid="recalls-empty-open-schedule-btn"
+								onClick={onOpenSchedule}
+							>
+								Открыть расписание
+							</DenteButton>
+						</div>
+					) : null}
 				</div>
 			) : (
 				<div className="recall-cards-stream" role="feed" aria-label="Список пациентов на обзвон">

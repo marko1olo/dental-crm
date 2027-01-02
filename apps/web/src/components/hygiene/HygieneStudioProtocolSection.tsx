@@ -119,7 +119,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 											</span>
 										) : (
 											<span className="text-[11px] font-medium text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
-												{hasCatalog ? "Не в прайсе" : "Цена из прайса при выборе"}
+												{hasCatalog ? "Не в прайсе" : "По прейскуранту"}
 											</span>
 										)}
 									</div>

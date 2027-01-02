@@ -10,6 +10,11 @@
 	min-height: 300px;
 }
 
+.recall-content-area--empty {
+	min-height: auto;
+	padding: 20px 16px;
+}
+
 .recall-table-wrap {
 	border: 1px solid var(--rm-border);
 	border-radius: var(--rm-radius-md);

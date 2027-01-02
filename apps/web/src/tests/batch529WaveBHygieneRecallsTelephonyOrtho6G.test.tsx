@@ -217,7 +217,8 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.ok(emptyHtml.includes('data-testid="telephony-dialpad-ats-notice"'), "Disconnected empty studio must explain dialing is unavailable instead of fake active keypad");
 		assert.equal(emptyHtml.includes('data-testid="telephony-mobile-connect-ats-btn"'), false, "Must NOT duplicate Connect ATS CTA in mobile footer");
 		assert.equal(emptyHtml.includes('data-testid="telephony-secondary-book-btn"'), false, "Must NOT show non-contextual Book button on empty disconnected journal");
-		assert.equal(emptyHtml.includes("автоматически"), false, "Must NOT promise calls appear automatically when ATS is disconnected");
+		assert.equal(emptyHtml.includes("Входящие и исходящие звонки появятся здесь автоматически"), false, "Must NOT promise calls appear automatically when ATS is disconnected");
+		assert.ok(emptyHtml.includes("Набор номера появится здесь автоматически."));
 		assert.ok(emptyHtml.includes("Подключите АТС, чтобы принимать звонки и звонить из карты пациента."));
 		assert.ok(emptyHtml.includes("Подключить АТС"));
 		assert.ok(emptyHtml.includes("АТС не подключена"), "Must NOT lie about ATS connected when only local WS exists");
@@ -239,9 +240,9 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		assert.ok(orthoHtml.includes('data-testid="ortho-mobile-tab-select"'), "Mobile must render compact DenteSelect tab picker");
 		assert.ok(orthoHtml.includes("Динамика"), "Must use Russian term 'Динамика'");
 		assert.equal(orthoHtml.includes("Таймлапс"), false, "Must remove anglicism 'Таймлапс' from studio modal");
-		assert.ok(orthoHtml.includes("Нет расчёта ТРГ"), "Must show clinical TRG status on both desktop and mobile");
+		assert.ok(orthoHtml.includes("Нет расчёта\u00A0ТРГ") || orthoHtml.includes("Нет расчёта ТРГ"), "Must show clinical TRG status on both desktop and mobile");
 		assert.equal(orthoHtml.includes("ТРГ не заполнена"), false);
-		assert.ok(orthoHtml.includes("На нижнюю"), "Copy upper archwire button must use compact Russian phrasing");
+		assert.ok(orthoHtml.includes("Скопировать на нижнюю"), "Copy upper archwire button must use clear Russian phrasing");
 		assert.equal(orthoHtml.includes("Перенести на нижнюю челюсть"), false);
 		assert.equal(orthoHtml.includes("Скопировать на НЧ"), false);
 		assert.equal(orthoHtml.includes("0.014 круг"), false);
@@ -250,7 +251,7 @@ describe("Batch529 — waveB_r2 VisualQA P0/P1 Repair Verification", () => {
 		const footerChunk = orthoHtml.split('<footer class="ortho-footer">')[1] ?? "";
 		assert.ok(footerChunk.length > 0, "Orthodontics footer must render");
 		assert.equal(footerChunk.includes("Первичный этап"), false, "Footer must not duplicate 'Первичный этап' from header");
-		assert.ok(footerChunk.includes("Дуги: верхняя"), "Footer must show concise archwire summary without ВЧ/НЧ noise");
+		assert.ok(footerChunk.includes('Дуги: верхняя 0.014&quot;') || footerChunk.includes('Дуги: верхняя 0.014"'), "Footer must include inch mark on round archwire size");
 	});
 
 	it("5. Communications & Mobile Visit & Odontogram polish: 'Чат клиники', 'Шаблоны сообщений', hidden channel strip on empty dialogs, step-scoped dictation chips, single back button, h-9 apply button, 'Диагнозы и услуги'", () => {

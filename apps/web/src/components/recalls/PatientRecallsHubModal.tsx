@@ -1,5 +1,7 @@
 import type React from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { navigateClinicHash } from "../../router/hashRouteBus";
+import { useAppStore } from "../../store/appStore";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import { countLabel } from "../../lib/russianPlural";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
@@ -79,11 +81,21 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 		onClose?.();
 	};
 
+	const handleOpenSchedule = () => {
+		useAppStore.getState().setCurrentView("schedule");
+		navigateClinicHash({ view: "schedule" });
+		onClose?.();
+	};
+
+	const isEmptyQueue = hub.candidates.length === 0;
+
 	const innerBody = (
 		<>
-			<RecallCycleSegmentedBar selectedCycle={hub.selectedCycle} onSelectedCycleChange={hub.setSelectedCycle} />
+			{!isEmptyQueue ? (
+				<RecallCycleSegmentedBar selectedCycle={hub.selectedCycle} onSelectedCycleChange={hub.setSelectedCycle} />
+			) : null}
 
-			<main className="recall-content-area">
+			<main className={`recall-content-area${isEmptyQueue ? " recall-content-area--empty" : ""}`}>
 				<PatientRecallsHubTabRouter
 					activeTab={hub.activeTab}
 					candidates={hub.candidates}
@@ -111,6 +123,7 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 					onCopySms={actions.handleCopySms}
 					onInviteCheckup={actions.handleInviteCheckup}
 					onStatusUpdate={actions.handleStatusUpdate}
+					onOpenSchedule={handleOpenSchedule}
 					clinicTimezone={hub.clinicTimezone}
 				/>
 			</main>
@@ -142,8 +155,8 @@ export const PatientRecallsHubModal: React.FC<PatientRecallsHubModalProps> = ({
 			title="Профосмотры и гигиена"
 			subtitle={subtitleText}
 			titleId="recalls-hub-title"
-			size="studio"
-			fillBody
+			size={isEmptyQueue ? "lg" : "studio"}
+			fillBody={!isEmptyQueue}
 			closeOnBackdrop
 			testId="patient-recalls-hub-modal"
 			headerActions={

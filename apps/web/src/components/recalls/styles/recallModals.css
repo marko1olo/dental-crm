@@ -94,10 +94,10 @@
 
 .recall-empty-state {
 	text-align: center;
-	padding: 48px 16px;
+	padding: 32px 16px;
 	color: var(--rm-text-muted);
 }
-.recall-empty-icon { color: var(--primary-text); margin: 0 auto 12px; }
+.recall-empty-icon { color: var(--primary); margin: 0 auto 12px; opacity: 0.85; }
 .recall-empty-title {
 	font-size: 1.125rem;
 	font-weight: 700;

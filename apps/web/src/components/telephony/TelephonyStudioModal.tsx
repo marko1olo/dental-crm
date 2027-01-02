@@ -295,12 +295,12 @@ export const TelephonySoftphoneDialpad: React.FC<TelephonySoftphoneDialpadProps>
 		return (
 			<div
 				data-testid="telephony-dialpad-ats-notice"
-				className="bg-[var(--paper-soft)] rounded-xl p-6 sm:p-8 flex flex-col items-center justify-center text-center gap-2 min-h-[240px]"
+				className="w-full max-w-sm bg-[var(--paper-soft)] rounded-xl p-6 flex flex-col items-center justify-center text-center gap-2"
 			>
 				<PhoneOff className="w-7 h-7 text-[var(--ink-muted)]/70" aria-hidden="true" />
 				<div className="text-sm font-semibold text-[var(--ink)]">Набор номера недоступен</div>
-				<p className="text-xs text-[var(--ink-muted)] max-w-[260px]">
-					Подключите АТС в настройках, чтобы звонить из журнала и карты пациента.
+				<p className="text-xs text-[var(--ink-muted)] leading-5 max-w-[280px]">
+					Чтобы звонить из журнала и карты, подключите АТС. Набор номера появится здесь автоматически.
 				</p>
 				{onOpenAtsSettings && (
 					<DenteButton
@@ -879,6 +879,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 	const hasDialed = dialedNumber.trim().length > 0;
 	const hasCalls = baseCalls.length > 0;
 	const isAtsConnected = Boolean(sipStatus?.localPbxOnline || sipStatus?.cloudWebhookActive === true);
+	const isEmptyDisconnected = !isAtsConnected && !hasCalls && !hasDialed;
 	const showFooter = hasDialed || Boolean(selectedCall) || isAtsConnected;
 	const statusSubtitle = sipStatus?.localPbxOnline
 		? `Линия ${activeLineId || "1"}: АТС подключена`
@@ -910,8 +911,9 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 			title="Журнал звонков"
 			mobileTitle="Журнал звонков"
 			subtitle={statusSubtitle}
-			size="studio"
-			fillBody
+			size={isEmptyDisconnected ? "lg" : "studio"}
+			fillBody={!isEmptyDisconnected}
+			initialFocus="surface"
 			closeOnBackdrop
 			testId="telephony-studio"
 			headerActions={mobileTabs}
@@ -944,7 +946,7 @@ export const TelephonyStudioModal: React.FC<TelephonyStudioModalProps> = ({
 					onOpenAtsSettings={handleOpenAtsSettings}
 				/>
 				<div className={`dnt-telephony-details-pane ${activeMobileTab === "dialer" ? "" : "is-mobile-hidden"}`}>
-					<div className="flex-1 overflow-y-auto p-3 sm:p-4 pb-2.5 space-y-2.5">
+					<div className={isEmptyDisconnected ? "flex-1 h-full flex flex-col items-center justify-center p-4 sm:p-6" : "flex-1 overflow-y-auto p-3 sm:p-4 pb-2.5 space-y-2.5"}>
 						<TelephonyCallHistoryList selectedCall={selectedCall} hasCalls={baseCalls.length > 0} callNote={callNote} onCallNoteChange={setCallNote} onOpenCard={handleOpenCard} onCallPatient={handleCallPatient} />
 						<TelephonySoftphoneDialpad
 							dialedNumber={dialedNumber}

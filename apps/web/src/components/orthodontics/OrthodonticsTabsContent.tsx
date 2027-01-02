@@ -396,7 +396,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 		return (
 			<div className={isVisibleOnMobile ? "" : "hidden sm:block"}>
 			<div className="ortho-card">
-				<div className="flex items-center justify-between gap-2">
+				<div className="flex items-center justify-between gap-2 flex-wrap gap-y-1.5">
 					<div className="flex items-center gap-2 min-w-0">
 						<Layers className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />
 						<span className="text-sm font-semibold text-[var(--ink)] whitespace-nowrap">{title}</span>
@@ -409,7 +409,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							onClick={handleSyncUpperToLower}
 							className="shrink-0 whitespace-nowrap"
 						>
-							На нижнюю
+							Скопировать на нижнюю
 						</DenteButton>
 					)}
 				</div>
@@ -501,7 +501,7 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 					{renderJawCard("Нижняя челюсть", false)}
 
 					<div className="ortho-card">
-						<div className="flex items-end justify-between gap-2 flex-wrap">
+						<div className="flex flex-col gap-2.5">
 							<div className="min-w-0">
 								<span className="text-sm font-semibold text-[var(--ink)] block">Межчелюстные эластики</span>
 								<span className="text-xs text-[var(--ink-muted)]">
@@ -510,28 +510,30 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 										: "Схема тяг не выбрана"}
 								</span>
 							</div>
-							<div className="flex items-end gap-2 shrink-0">
-								<DenteSelect
-									label="Размер"
-									ariaLabel="Размер эластиков"
-									placeholder="Не выбран"
-									value={selectedElastic ? selectedElasticSize : ""}
-									options={[
-										{ value: "3/16 Medium", label: '3/16" (4.5 oz)' },
-										{ value: "1/4 Medium", label: '1/4" (4.5 oz)' },
-										{ value: "5/16 Medium", label: '5/16" (4.5 oz)' },
-										{ value: "1/8 Heavy", label: '1/8" (6.0 oz)' },
-									]}
-									onChange={setSelectedElasticSize}
-									className="w-[144px]"
-								/>
+							<div className="flex items-center justify-between gap-2 flex-wrap">
+								<div className="flex items-center gap-2 min-w-0">
+									<span className="text-xs font-medium text-[var(--ink-2)] shrink-0">Размер</span>
+									<DenteSelect
+										ariaLabel="Размер эластиков"
+										placeholder="Не выбран"
+										value={selectedElastic ? selectedElasticSize : ""}
+										options={[
+											{ value: "3/16 Medium", label: '3/16" (4.5 oz)' },
+											{ value: "1/4 Medium", label: '1/4" (4.5 oz)' },
+											{ value: "5/16 Medium", label: '5/16" (4.5 oz)' },
+											{ value: "1/8 Heavy", label: '1/8" (6.0 oz)' },
+										]}
+										onChange={setSelectedElasticSize}
+										className="w-[144px]"
+									/>
+								</div>
 								<DenteButton
 									type="button"
 									variant="secondary"
-									size="sm"
+									size="md"
 									onClick={() => setShowElasticsPicker((prev) => !prev)}
 									rightIcon={showElasticsPicker ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
-									className="max-md:min-h-[44px] whitespace-nowrap"
+									className="max-md:min-h-[44px] whitespace-nowrap shrink-0"
 								>
 									{showElasticsPicker ? "Скрыть" : "Выбрать тяги"}
 								</DenteButton>

@@ -90,7 +90,7 @@ export interface ArchwireAlloyDef {
 }
 
 export const ARCHWIRE_ALLOYS_SSOT: ArchwireAlloyDef[] = [
-	{ key: "niti", label: "NiTi Термоактивный", shortRu: "NiTi", description: "Никель-титан с памятью формы для первичного нивелирования и деротации", colorToken: "var(--primary)" },
+	{ key: "niti", label: "NiTi термоактивный", shortRu: "NiTi", description: "Никель-титан с памятью формы для первичного нивелирования и деротации", colorToken: "var(--primary)" },
 	{ key: "cuniti", label: "CuNiTi (Медь-Никель-Титан)", shortRu: "CuNiTi", description: "Сплав с добавлением меди, выражает торк при температуре полости рта", colorToken: "var(--primary)" },
 	{ key: "ss", label: "Сталь SS (Stainless Steel)", shortRu: "Сталь SS", description: "Жесткая медицинская сталь для закрытия экстракционных промежутков и тяг", colorToken: "var(--ink-muted)" },
 	{ key: "tma", label: "ТМА (Титан-Молибден)", shortRu: "ТМА", description: "Бета-титановый сплав для ювелирной детализации и индивидуальных изгибов", colorToken: "var(--warning)" },
