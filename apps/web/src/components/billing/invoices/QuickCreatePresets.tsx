@@ -14,10 +14,15 @@ import {
 } from "../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../ui";
 
+export interface QuickCreateCatalogService {
+	readonly id?: string | undefined;
+	readonly code804n?: string | undefined;
+	readonly name: string;
+	readonly priceRub: number;
+}
+
 interface QuickCreatePresetsProps {
-	readonly catalogServices?:
-		| readonly { code804n?: string; name: string; priceRub: number }[]
-		| undefined;
+	readonly catalogServices?: readonly QuickCreateCatalogService[] | undefined;
 	readonly onSelectPreset: (serviceName: string, priceRub: number, isWarranty: boolean) => void;
 	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly locale?: string | undefined;
@@ -53,9 +58,9 @@ export const QuickCreatePresets: React.FC<QuickCreatePresetsProps> = ({
 				</p>
 			) : null}
 			<div className="flex items-center gap-1.5 flex-wrap">
-				{realPresets.map((preset) => (
+				{realPresets.map((preset, idx) => (
 					<DenteButton
-						key={`${preset.code804n ?? "svc"}-${preset.name}`}
+						key={preset.id?.trim() ? preset.id.trim() : `${preset.code804n ?? "svc"}-${preset.name}-${idx}`}
 						variant="secondary"
 						size="sm"
 						onClick={() => onSelectPreset(preset.name, preset.priceRub, false)}

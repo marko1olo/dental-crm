@@ -49,6 +49,8 @@ import type {
 	WhatsAppApprovalCard,
 } from "../components/copilot/useCopilotModules/types";
 import { QuickCreateInvoiceModal } from "../components/billing/QuickCreateInvoiceModal";
+import { InvoicesPrimaryModals } from "../components/billing/invoices/InvoicesPrimaryModals";
+import { mapPricelistToQuickCreateServices } from "../components/billing/InvoicesView";
 import { QuickCreatePresets } from "../components/billing/invoices/QuickCreatePresets";
 import { QuickCreateFormFields } from "../components/billing/invoices/QuickCreateFormFields";
 import {
@@ -59,7 +61,7 @@ import {
 	resetClinicalOpsAlertsFeedForTests,
 } from "../components/shift/opsAlerts";
 import type { ClinicalOpsAlertDto } from "../services/clinicalOpsAlertsApi";
-import { createComponentRunner, type ComponentRunnerHandle } from "./helpers/reactHookTestRunner";
+import { createComponentRunner, createHookRunner, type ComponentRunnerHandle } from "./helpers/reactHookTestRunner";
 
 const NOOP = () => {};
 
@@ -579,6 +581,134 @@ describe("Batch605 Audit57-RO Frontend P0/P1 Fixes (6G)", () => {
 		assert.equal(emptyPresetsHtml.includes("A06.07.013"), false);
 		assert.equal(emptyPresetsHtml.includes("A16.07.051"), false);
 		assert.ok(emptyPresetsHtml.includes("quick-create-presets-empty"));
+
+		// Duplicate code804n + name must yield strictly distinct raw React element keys (with id and without id fallback)
+		const collectChildKeys = (node: unknown): Array<string | null> => {
+			if (!React.isValidElement(node) || typeof node.props !== "object" || node.props === null) {
+				return [];
+			}
+			const rawChildren: unknown = Reflect.get(node.props, "children");
+			const kids = Array.isArray(rawChildren) ? rawChildren : rawChildren !== undefined ? [rawChildren] : [];
+			const out: Array<string | null> = [];
+			for (const kid of kids) {
+				if (Array.isArray(kid)) {
+					for (const inner of kid) {
+						if (React.isValidElement(inner) && typeof inner.props === "object" && inner.props !== null) {
+							if (Reflect.get(inner.props, "variant") === "secondary") {
+								out.push(inner.key);
+							} else {
+								out.push(...collectChildKeys(inner));
+							}
+						}
+					}
+					continue;
+				}
+				if (React.isValidElement(kid) && typeof kid.props === "object" && kid.props !== null) {
+					if (Reflect.get(kid.props, "variant") === "secondary") {
+						out.push(kid.key);
+					} else {
+						out.push(...collectChildKeys(kid));
+					}
+				}
+			}
+			return out;
+		};
+		const dupWithIdsRunner = createHookRunner(() =>
+			QuickCreatePresets({
+				catalogServices: [
+					{ id: "svc-a", code804n: "A01", name: "Осмотр", priceRub: 1500 },
+					{ id: "svc-b", code804n: "A01", name: "Осмотр", priceRub: 2000 },
+				],
+				onSelectPreset: NOOP,
+				currencyCode: "RUB",
+				locale: "ru-RU",
+			}),
+		);
+		const keysWithIds = collectChildKeys(dupWithIdsRunner.render(undefined)).slice(0, 2);
+		dupWithIdsRunner.unmount();
+		assert.deepEqual(keysWithIds, ["svc-a", "svc-b"]);
+
+		const dupNoIdsRunner = createHookRunner(() =>
+			QuickCreatePresets({
+				catalogServices: [
+					{ code804n: "A01", name: "Осмотр", priceRub: 1500 },
+					{ code804n: "A01", name: "Осмотр", priceRub: 2000 },
+				],
+				onSelectPreset: NOOP,
+				currencyCode: "RUB",
+				locale: "ru-RU",
+			}),
+		);
+		const keysNoIds = collectChildKeys(dupNoIdsRunner.render(undefined)).slice(0, 2);
+		dupNoIdsRunner.unmount();
+		assert.equal(new Set(keysNoIds).size, 2, `Duplicate code804n+name without id must still have unique keys, got ${JSON.stringify(keysNoIds)}`);
+		assert.deepEqual(keysNoIds, ["A01-Осмотр-0", "A01-Осмотр-1"]);
+
+		// mapPricelistToQuickCreateServices maps active items via kopecksToRubles and drops inactive/empty/negative
+		const mappedServices = mapPricelistToQuickCreateServices([
+			{
+				id: "p-1",
+				code: "C-1",
+				code804n: "SVC-100",
+				title: "  Чистка  ",
+				category: "hygiene",
+				priceKopecks: 350050,
+				costKopecks: 0,
+				durationMin: 40,
+				isActive: true,
+			},
+			{
+				id: "p-inactive",
+				code: "C-2",
+				title: "Архивная",
+				category: "therapy",
+				priceKopecks: 100000,
+				costKopecks: 0,
+				durationMin: 30,
+				isActive: false,
+			},
+			{
+				id: "p-empty",
+				code: "C-3",
+				title: "   ",
+				category: "therapy",
+				priceKopecks: 100000,
+				costKopecks: 0,
+				durationMin: 30,
+				isActive: true,
+			},
+			{
+				id: "p-neg",
+				code: "C-4",
+				title: "Отрицательная",
+				category: "therapy",
+				priceKopecks: -100,
+				costKopecks: 0,
+				durationMin: 30,
+				isActive: true,
+			},
+		]);
+		assert.deepEqual(mappedServices, [
+			{ id: "p-1", code804n: "SVC-100", name: "Чистка", priceRub: 3500.5 },
+		]);
+
+		// InvoicesPrimaryModals must forward catalogServices into QuickCreateInvoiceModal
+		const forwardedHtml = renderToStaticMarkup(
+			React.createElement(InvoicesPrimaryModals, {
+				isCreateModalOpen: true,
+				setIsCreateModalOpen: NOOP,
+				currentDoctorName: "Врач",
+				clinicLegalName: "Клиника",
+				catalogServices: mappedServices,
+				invoices: [],
+				handleCreateInvoice: NOOP,
+				isInstallmentsModalOpen: false,
+				setIsInstallmentsModalOpen: NOOP,
+				setBankInstallmentInvoice: NOOP,
+			}),
+		);
+		assert.equal(forwardedHtml.includes("quick-create-presets-empty"), false);
+		assert.ok(forwardedHtml.includes("Чистка"));
 
 		const formEmptyHtml = renderToStaticMarkup(
 			React.createElement(QuickCreateFormFields, {

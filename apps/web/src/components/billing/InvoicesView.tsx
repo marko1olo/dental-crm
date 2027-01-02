@@ -5,8 +5,8 @@
  * Compliance: Mandates 8e, 8k, 8n, 8d (Apple HIG / Studio Clinical Invariants).
  */
 
-import React, { useEffect, useState } from "react";
-import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import React, { useEffect, useRef, useState } from "react";
+import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone.js";
 import { useClinicLocale } from "../../i18n/ClinicLocaleContext.js";
@@ -14,6 +14,12 @@ import { useMemoryLeakGuard } from "../../hooks/useMemoryLeakGuard.js";
 import { useAppStore } from "../../store/appStore.js";
 import { resolvePatientPreferredLocale } from "../print/patientLocalePersistence.js";
 import { InvoicesModalsLayer } from "./InvoicesModalsLayer.js";
+import type { QuickCreateCatalogService } from "./QuickCreateInvoiceModal.js";
+import {
+	fetchPricelistFromBackend,
+	loadStoredCanonicalPricelist,
+} from "../catalog/pricelist/pricelistCatalogStorage.js";
+import type { PricelistStudioItem } from "../catalog/pricelist/pricelistCatalogTypes.js";
 import { showToast } from "../GlobalToast.js";
 import type { BillingInvoice, InvoiceFilterTab, InvoiceLineItem, InvoicesViewProps } from "./invoiceTypes.js";
 import { handlePrintAct, handlePrintInvoice } from "./invoicesPrintHelpers.js";
@@ -47,6 +53,27 @@ export const INVOICE_STATUS_CLASSES = {
 	warranty: "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--teal-border)]",
 	pending: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-fg)]/30",
 } as const;
+
+export function mapPricelistToQuickCreateServices(
+	items: readonly PricelistStudioItem[],
+): QuickCreateCatalogService[] {
+	const mapped: QuickCreateCatalogService[] = [];
+	for (const item of items) {
+		if (!item.isActive) continue;
+		const name = item.title.trim();
+		if (!name || !Number.isFinite(item.priceKopecks) || item.priceKopecks < 0) continue;
+		const priceRub = kopecksToRubles(item.priceKopecks);
+		if (!Number.isFinite(priceRub) || priceRub < 0) continue;
+		const code804n = item.code804n?.trim() || item.code.trim() || undefined;
+		mapped.push({
+			id: item.id,
+			...(code804n ? { code804n } : {}),
+			name,
+			priceRub,
+		});
+	}
+	return mapped;
+}
 
 /**
  * Wave 61 (Feature 250) Server Sync Contracts & Invariant Manifest:
@@ -111,6 +138,32 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 	// Modals State
 	const [activePaymentInvoice, setActivePaymentInvoice] = useState<BillingInvoice | null>(null);
 	const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+	const [catalogServices, setCatalogServices] = useState<QuickCreateCatalogService[]>(() =>
+		mapPricelistToQuickCreateServices(loadStoredCanonicalPricelist()),
+	);
+	const catalogReqSeqRef = useRef<number>(0);
+
+	useEffect(() => {
+		if (!isCreateModalOpen) return;
+		const seq = ++catalogReqSeqRef.current;
+		setCatalogServices(mapPricelistToQuickCreateServices(loadStoredCanonicalPricelist()));
+		let cancelled = false;
+		void (async () => {
+			try {
+				const loaded = await fetchPricelistFromBackend();
+				if (cancelled || seq !== catalogReqSeqRef.current) return;
+				setCatalogServices(mapPricelistToQuickCreateServices(loaded));
+			} catch (err: unknown) {
+				if (cancelled || seq !== catalogReqSeqRef.current) return;
+				clientLogger.warn("[InvoicesView] Не удалось загрузить прейскурант для пресетов счёта", err, {
+					module: "Billing",
+				});
+			}
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [isCreateModalOpen]);
 	const [isInstallmentsModalOpen, setIsInstallmentsModalOpen] = useState<boolean>(false);
 	const [isShiftModalOpen, setIsShiftModalOpen] = useState<boolean>(false);
 	const [isRegisterDrawerOpen, setIsRegisterDrawerOpen] = useState<boolean>(false);
@@ -287,6 +340,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 				refundInvoice={refundInvoice} setRefundInvoice={setRefundInvoice}
 				bankInstallmentInvoice={bankInstallmentInvoice} setBankInstallmentInvoice={setBankInstallmentInvoice}
 				patientName={patientName} currentDoctorName={currentDoctorName} clinicLegalName={clinicLegalName}
+				catalogServices={catalogServices}
 				invoices={invoices} handleCreateInvoice={handleCreateInvoice}
 				onUpdateInvoice={(updatedInv) => {
 					setInvoices((prev) => {

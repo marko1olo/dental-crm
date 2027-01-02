@@ -21,8 +21,11 @@ import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
+	extractStaffTokenClaims,
 	hasAuthenticatedSession,
+	isDemoRuntimeContext,
 } from "../../lib/denteRequestHeaders";
+import { readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { resolveApiUrl } from "../../lib/resolveApiUrl";
 import { logger } from "../../utils/logger";
 
@@ -150,8 +153,21 @@ export async function triggerModelManifestSync(
 	}
 }
 
+// Matches server SSOT `ROLE_PERMISSIONS` + alias resolution for `system.secrets.write`
+// (`apps/api/src/routes/aiModelsSyncRoutes.ts`, `permissionMatrix.ts`, `permissionChecks.ts`).
+const MODEL_MANIFEST_SYNC_ROLES = new Set<string>(["owner", "director", "system_admin"]);
+
+export function canNotifyOnlineManifestRecovery(): boolean {
+	if (!hasAuthenticatedSession() || isDemoRuntimeContext()) return false;
+	const staffToken = readDenteStaffToken();
+	if (!staffToken || staffToken.startsWith("demo-")) return false;
+	const staffRole = extractStaffTokenClaims(staffToken).role;
+	if (!staffRole) return false;
+	return MODEL_MANIFEST_SYNC_ROLES.has(staffRole);
+}
+
 export async function notifyClientOnlineRecovered(): Promise<void> {
-	if (!hasAuthenticatedSession()) return;
+	if (!canNotifyOnlineManifestRecovery()) return;
 	try {
 		const res = await fetch(resolveApiUrl("/api/ai/models/network-online"), {
 			method: "POST",

@@ -47,9 +47,9 @@ describe("DoctorShiftAutoCloseBySchedule & Role Separation Invariants (Манд�
 			),
 		);
 
-		// Врач видит свой доход
+		// Врач видит свой доход (useClinicLocale().formatMoney с точностью до копеек)
 		assert.ok(doctorViewHtml.includes("Начислено врачу (30%):"));
-		assert.ok(doctorViewHtml.includes("13 500 ₽"));
+		assert.ok(doctorViewHtml.includes("13 500,00 ₽"));
 
 		// Врач НЕ видит остаток кассы в сейфе и общие каналы клиники
 		assert.equal(
@@ -58,7 +58,7 @@ describe("DoctorShiftAutoCloseBySchedule & Role Separation Invariants (Манд�
 			"Врач НЕ должен видеть общий остаток наличных в кассе/сейфе (приватность клиники)",
 		);
 		assert.equal(
-			doctorViewHtml.includes("15 000 ₽"),
+			doctorViewHtml.includes("15 000"),
 			false,
 			"Сумма наличных в ящике скрыта от врача",
 		);
@@ -83,14 +83,14 @@ describe("DoctorShiftAutoCloseBySchedule & Role Separation Invariants (Манд�
 			),
 		);
 
-		// Администратор видит общую выручку и каналы
+		// Администратор видит общую выручку и каналы (useClinicLocale().formatMoney с точностью до копеек)
 		assert.ok(adminViewHtml.includes("Выручка за день"));
-		assert.ok(adminViewHtml.includes("45 000 ₽"));
+		assert.ok(adminViewHtml.includes("45 000,00 ₽"));
 		assert.ok(adminViewHtml.includes("Наличные"));
-		assert.ok(adminViewHtml.includes("15 000 ₽"));
+		assert.ok(adminViewHtml.includes("15 000,00 ₽"));
 		assert.ok(adminViewHtml.includes("POS карты"));
-		assert.ok(adminViewHtml.includes("25 000 ₽"));
+		assert.ok(adminViewHtml.includes("25 000,00 ₽"));
 		assert.ok(adminViewHtml.includes("СБП QR"));
-		assert.ok(adminViewHtml.includes("5 000 ₽"));
+		assert.ok(adminViewHtml.includes("5 000,00 ₽"));
 	});
 });

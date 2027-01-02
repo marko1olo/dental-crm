@@ -8,6 +8,7 @@
 
 import React from "react";
 import { CashRegisterStudioModal } from "../cashbox/CashRegisterStudioModal.js";
+import type { QuickCreateCatalogService } from "../QuickCreateInvoiceModal.js";
 import type { BillingInvoice } from "./invoiceTypes.js";
 import { InvoicesPrimaryModals } from "./invoices/InvoicesPrimaryModals.js";
 import { InvoicesSecondaryModals } from "./invoices/InvoicesSecondaryModals.js";
@@ -20,6 +21,7 @@ export interface InvoicesModalsLayerProps {
 	readonly patientName?: string | undefined;
 	readonly currentDoctorName: string;
 	readonly clinicLegalName: string;
+	readonly catalogServices?: readonly QuickCreateCatalogService[] | undefined;
 	readonly invoices: BillingInvoice[];
 	readonly handleCreateInvoice: (params: {
 		patientName: string;
@@ -49,7 +51,7 @@ export interface InvoicesModalsLayerProps {
 export const InvoicesModalsLayer: React.FC<InvoicesModalsLayerProps> = (props) => {
 	const {
 		isCreateModalOpen, setIsCreateModalOpen, patientId, patientName,
-		currentDoctorName, clinicLegalName, invoices, handleCreateInvoice,
+		currentDoctorName, clinicLegalName, catalogServices, invoices, handleCreateInvoice,
 		isInstallmentsModalOpen, setIsInstallmentsModalOpen, setBankInstallmentInvoice,
 		isShiftModalOpen, setIsShiftModalOpen, isRegisterDrawerOpen,
 		setIsRegisterDrawerOpen, activePaymentInvoice, setActivePaymentInvoice,
@@ -68,7 +70,7 @@ export const InvoicesModalsLayer: React.FC<InvoicesModalsLayerProps> = (props) =
 			<InvoicesPrimaryModals
 				isCreateModalOpen={isCreateModalOpen} setIsCreateModalOpen={setIsCreateModalOpen}
 				patientId={patientId} patientName={patientName} currentDoctorName={currentDoctorName}
-				clinicLegalName={clinicLegalName} invoices={invoices} activePaymentInvoice={activePaymentInvoice} handleCreateInvoice={handleCreateInvoice}
+				clinicLegalName={clinicLegalName} catalogServices={catalogServices} invoices={invoices} activePaymentInvoice={activePaymentInvoice} handleCreateInvoice={handleCreateInvoice}
 				isInstallmentsModalOpen={isInstallmentsModalOpen} setIsInstallmentsModalOpen={setIsInstallmentsModalOpen}
 				setBankInstallmentInvoice={setBankInstallmentInvoice} isShiftModalOpen={isShiftModalOpen}
 				setIsShiftModalOpen={setIsShiftModalOpen} isRegisterDrawerOpen={isRegisterDrawerOpen}

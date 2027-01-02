@@ -9,8 +9,9 @@
  *    uses `88dvh` (and `calc(88dvh - 140px)`), and removes the duplicate `@media (max-width: 768px)` block.
  * 3. `overflowModalViewport.css` drops dead `#payment-checkout-bar` selectors, uses RTL logical
  *    properties, and carries zero `!important` inside `layer(overrides)`.
- * 4. `components/ui/uiPrimitives.css` removes duplicate `:root { --z-* }` and matches the exact
- *    6-layer `@layer` declaration of `styles/index.css` (zero phantom `theme` layer).
+ * 4. `components/ui/uiPrimitives.css` removes duplicate `:root { --z-* }` and omits duplicate
+ *    `@layer` order declaration so `styles/index.css` remains the single SSOT
+ *    (`tokens, theme, base, legacy, components, utilities, overrides`, matching `tailwind.css`).
  * 5. `GlobalToast` + `shadowAnalystMobile.css` align on bottom-right desktop modal toast,
  *    top-modal mobile bottom placement (`data-modal-placement="top"`), `--bottom-nav-height` SSOT,
  *    `aria-label="Закрыть уведомление"`, and zero `subtree+class` `MutationObserver`.
@@ -194,16 +195,24 @@ describe("Batch 481: Touch PC density, CSS DAG, Modal/RTL hygiene, GlobalToast, 
 		assert.equal(root.toString().includes("padding-right:"), false);
 	});
 
-	it("4. components/ui/uiPrimitives.css matches index.css 6-layer @layer DAG with zero :root --z-* duplication", () => {
+	it("4. styles/index.css is the single @layer DAG SSOT (theme before base) and uiPrimitives.css drops duplicate @layer order and :root --z-*", () => {
 		const indexCss = readFileSync(path.join(WEB_SRC, "styles/index.css"), "utf8");
 		const uiPrimitivesRoot = parseCss("components/ui/uiPrimitives.css");
 		const indexRoot = parseCss("styles/index.css");
 
 		const indexLayer = indexRoot.nodes.find((n): n is AtRule => n.type === "atrule" && n.name === "layer" && !n.nodes);
 		const uiLayer = uiPrimitivesRoot.nodes.find((n): n is AtRule => n.type === "atrule" && n.name === "layer" && !n.nodes);
-		assert.ok(indexLayer && uiLayer, "Both CSS files must declare @layer order");
-		assert.equal(uiLayer.params.trim(), indexLayer.params.trim());
-		assert.equal(uiLayer.params.includes("theme"), false, "Phantom theme layer must stay removed");
+		assert.ok(indexLayer, "styles/index.css must declare canonical @layer order");
+		assert.equal(
+			indexLayer.params.trim(),
+			"tokens, theme, base, legacy, components, utilities, overrides",
+			"styles/index.css must keep Tailwind v4 theme layer between tokens and base (B599)",
+		);
+		assert.equal(
+			uiLayer,
+			undefined,
+			"uiPrimitives.css must not redeclare a conflicting @layer order (single SSOT in styles/index.css)",
+		);
 		assert.ok(indexCss.includes("../components/ui/uiPrimitives.css"));
 
 		let rootZCount = 0;

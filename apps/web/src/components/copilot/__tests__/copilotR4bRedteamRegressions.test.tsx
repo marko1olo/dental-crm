@@ -266,7 +266,37 @@ describe("AgentHarness R4B Red-Team Regressions (RT-R2-04, 05, 06, 07, 12, 13, 1
 		if (toolUiMsg?.kind === "tool") {
 			assert.equal(toolUiMsg.status, "confirmation_required");
 		}
-		assert.equal(pending, null);
+		assert.equal(pending?.callId, "call-2", "tool_end с confirmation_required должен ставить подтверждение в pending (B589/B605)");
+		assert.equal(pending?.name, "refund_payment");
+		assert.deepEqual(pending?.args, { amountKopecks: 50000 });
+		assert.equal(
+			uiMessages.filter((m) => m.kind === "confirmation" && m.callId === "call-2").length,
+			1,
+			"Должна появиться ровно одна карточка подтверждения",
+		);
+
+		// Duplicate call-2 must not duplicate confirmation; parallel call-3 must not overwrite active pending slot
+		handler("tool_end", {
+			callId: "call-2",
+			toolName: "refund_payment",
+			ok: true,
+			result: { status: "confirmation_required" },
+		});
+		handler("tool_end", {
+			callId: "call-3",
+			toolName: "refund_payment",
+			ok: true,
+			result: { status: "confirmation_required", args: { amountKopecks: 70000 } },
+		});
+		assert.equal(
+			uiMessages.filter((m) => m.kind === "confirmation" && m.callId === "call-2").length,
+			1,
+		);
+		assert.equal(
+			uiMessages.filter((m) => m.kind === "confirmation" && m.callId === "call-3").length,
+			1,
+		);
+		assert.equal(pending?.callId, "call-2", "Параллельное подтверждение не должно перезаписывать активный слот pending");
 	});
 
 	it("RT-R2-19: collects multiple pendingActions[], renders batch confirm button, handles sequential confirm and partial failure stop", async () => {

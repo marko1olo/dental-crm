@@ -13,9 +13,11 @@ import {
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
 import {
+	canNotifyOnlineManifestRecovery,
 	ensureBrowserOnlineManifestSyncWatcher,
 	extractManifestModelOptions,
 	fetchSanitizedModelManifest,
+	notifyClientOnlineRecovered,
 } from "../../../services/ai/modelManifestClient";
 import {
 	isAllowedLanMeshBaseUrl,
@@ -50,6 +52,12 @@ function createMemoryStorage(): Storage {
 		removeItem(key: string) { map.delete(key); },
 		setItem(key: string, value: string) { map.set(key, String(value)); },
 	};
+}
+
+function makeSyntheticRoleJwt(role: string): string {
+	const enc = (obj: Record<string, unknown>) =>
+		Buffer.from(JSON.stringify(obj), "utf8").toString("base64url");
+	return `${enc({ alg: "HS256", typ: "JWT" })}.${enc({ role })}.sig`;
 }
 
 describe("Batch437 Audit09: Outbox Org Isolation, LAN Mesh, Manifest, ActionSync & Copilot UX (6G)", () => {
@@ -220,7 +228,7 @@ describe("Batch437 Audit09: Outbox Org Isolation, LAN Mesh, Manifest, ActionSync
 		assert.equal(manifestRes.ok, true);
 		assert.deepEqual(manifestRes.models.map((m) => m.id), ["reasoning-v2"]);
 
-		// Refcount watcher: 2 mounts, unmount 1 -> still fires on 'online'; unmount 2 -> stops firing
+		// Refcount watcher: 2 mounts, unmount 1 -> still fires on 'online' for system.secrets.write roles; unmount 2 -> stops firing
 		let onlineHits = 0;
 		globalThis.fetch = (async (input: RequestInfo | URL) => {
 			if (String(input).includes("/api/ai/models/network-online")) {
@@ -229,6 +237,36 @@ describe("Batch437 Audit09: Outbox Org Isolation, LAN Mesh, Manifest, ActionSync
 			return new Response(JSON.stringify({ ok: true }), { status: 200 });
 		}) as typeof fetch;
 
+		// Non-privileged roles, opaque token without role, demo token, and demo mode MUST NOT call /network-online (no 403 noise)
+		for (const deniedToken of [
+			"staff-b437-jwt",
+			"demo-showcase-staff-token-owner",
+			makeSyntheticRoleJwt("doctor"),
+			makeSyntheticRoleJwt("registrar"),
+			makeSyntheticRoleJwt("admin"),
+			makeSyntheticRoleJwt("head_doctor"),
+			makeSyntheticRoleJwt("senior_admin"),
+			makeSyntheticRoleJwt("accountant"),
+		]) {
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, deniedToken);
+			assert.equal(canNotifyOnlineManifestRecovery(), false, `Token ${deniedToken} must not trigger /network-online`);
+			await notifyClientOnlineRecovered();
+		}
+		assert.equal(onlineHits, 0, "Denied roles/tokens must generate zero /network-online requests");
+
+		setRuntimeDemoMode(true);
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, makeSyntheticRoleJwt("owner"));
+		assert.equal(canNotifyOnlineManifestRecovery(), false, "Runtime demo mode must not trigger /network-online");
+		await notifyClientOnlineRecovered();
+		assert.equal(onlineHits, 0);
+		setRuntimeDemoMode(false);
+
+		for (const allowedRole of ["system_admin", "director", "owner"]) {
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, makeSyntheticRoleJwt(allowedRole));
+			assert.equal(canNotifyOnlineManifestRecovery(), true, `Role ${allowedRole} must be allowed to notify /network-online`);
+		}
+
+		safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, makeSyntheticRoleJwt("owner"));
 		const unsub1 = ensureBrowserOnlineManifestSyncWatcher();
 		const unsub2 = ensureBrowserOnlineManifestSyncWatcher();
 		unsub1();

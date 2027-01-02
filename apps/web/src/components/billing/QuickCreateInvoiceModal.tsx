@@ -9,14 +9,16 @@ import { Plus } from "lucide-react";
 import { showToast } from "../GlobalToast.js";
 import { DenteButton, ResponsiveModalSurface } from "../ui";
 import { QuickCreateFormFields } from "./invoices/QuickCreateFormFields.js";
-import { QuickCreatePresets } from "./invoices/QuickCreatePresets.js";
+import { QuickCreatePresets, type QuickCreateCatalogService } from "./invoices/QuickCreatePresets.js";
+
+export type { QuickCreateCatalogService };
 
 export interface QuickCreateInvoiceModalProps {
 	isOpen: boolean;
 	onClose: () => void;
 	patientName?: string | undefined;
 	currentDoctorName: string;
-	catalogServices?: readonly { code804n?: string; name: string; priceRub: number }[] | undefined;
+	catalogServices?: readonly QuickCreateCatalogService[] | undefined;
 	onCreateInvoice: (params: {
 		patientName: string;
 		serviceName: string;

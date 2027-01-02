@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { QuickCreateInvoiceModal } from "../QuickCreateInvoiceModal.js";
+import { QuickCreateInvoiceModal, type QuickCreateCatalogService } from "../QuickCreateInvoiceModal.js";
 import { PatientInstallmentsModal } from "../PatientInstallmentsModal.js";
 import type { BillingInvoice } from "../invoiceTypes.js";
 
@@ -18,6 +18,7 @@ interface InvoicesPrimaryModalsProps {
 	readonly patientName?: string | undefined;
 	readonly currentDoctorName: string;
 	readonly clinicLegalName: string;
+	readonly catalogServices?: readonly QuickCreateCatalogService[] | undefined;
 	readonly invoices: BillingInvoice[];
 	readonly activePaymentInvoice?: BillingInvoice | null | undefined;
 	readonly onCloseShiftAction?: (() => Promise<void> | void) | undefined;
@@ -38,7 +39,7 @@ interface InvoicesPrimaryModalsProps {
 export const InvoicesPrimaryModals: React.FC<InvoicesPrimaryModalsProps> = (props) => {
 	const {
 		isCreateModalOpen, setIsCreateModalOpen, patientId, patientName,
-		currentDoctorName, clinicLegalName, invoices, activePaymentInvoice,
+		currentDoctorName, clinicLegalName, catalogServices, invoices, activePaymentInvoice,
 		handleCreateInvoice, isInstallmentsModalOpen,
 		setIsInstallmentsModalOpen, setBankInstallmentInvoice,
 	} = props;
@@ -49,7 +50,8 @@ export const InvoicesPrimaryModals: React.FC<InvoicesPrimaryModalsProps> = (prop
 		<>
 			<QuickCreateInvoiceModal
 				isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)}
-				patientName={patientName} currentDoctorName={currentDoctorName} onCreateInvoice={handleCreateInvoice}
+				patientName={patientName} currentDoctorName={currentDoctorName}
+				catalogServices={catalogServices} onCreateInvoice={handleCreateInvoice}
 			/>
 
 			{isInstallmentsModalOpen && (
