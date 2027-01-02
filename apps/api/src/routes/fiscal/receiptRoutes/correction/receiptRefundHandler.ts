@@ -844,7 +844,7 @@ export async function handleFiscalRefund(
 					status: "hardware_offline",
 					payloadJson: offlinePatch.payloadJson,
 					lastError: errMsg || "Ошибка связи с кассовым аппаратом при возврате",
-					retryCount: offlinePatch.offlineAttempts,
+					retryCount: 0,
 					printedAt: null,
 					updatedAt: failNow,
 				})
@@ -941,7 +941,7 @@ export async function handleFiscalRefund(
 					status: printResult.status,
 					payloadJson: payloadToStore,
 					lastError: isOffline ? printResult.errorMessage || "Касса оффлайн при возврате" : null,
-					retryCount: isOffline ? (offlinePatch?.offlineAttempts ?? 1) : 0,
+					retryCount: 0,
 					printedAt: isOffline ? null : now,
 					updatedAt: now,
 				})
@@ -995,6 +995,7 @@ export async function handleFiscalRefund(
 		}
 		// Persist physical KKT FD/FP in an isolated micro-commit so retry never prints a duplicate 54-FZ return receipt.
 		const hasFiscalDoc = Boolean(printResult.fiscalDocumentNumber && printResult.fiscalSign);
+		let microCommitSucceeded = false;
 		if (hasFiscalDoc || isOffline) {
 			try {
 				await withTenantWriteCtx(orgId, async (tx) => {
@@ -1016,7 +1017,7 @@ export async function handleFiscalRefund(
 							status: hasFiscalDoc ? "printed" : "hardware_offline",
 							payloadJson: fallbackOffline ? fallbackOffline.payloadJson : fallbackBase,
 							lastError: err instanceof Error ? err.message : String(err),
-							retryCount: isOffline ? (fallbackOffline?.offlineAttempts ?? 1) : 1,
+							retryCount: isOffline ? 0 : 1,
 							printedAt: hasFiscalDoc ? now : null,
 							updatedAt: new Date(),
 						})
@@ -1027,12 +1028,44 @@ export async function handleFiscalRefund(
 							),
 						);
 				});
+				microCommitSucceeded = true;
 			} catch (persistErr: unknown) {
 				request.log.error(
 					{ err: persistErr, orgId, queueId: queueRow.id, originalErr: err },
 					"Failed to micro-commit fiscal refund receipt metadata after Phase 3 error",
 				);
 			}
+		}
+		if (hasFiscalDoc) {
+			const fiscalWarning = microCommitSucceeded
+				? "Возвратный чек уже пробит на кассе, но обновление учёта требует сверки. Не пробивайте чек повторно — проверьте остаток кассы и статус оплаты."
+				: "Возвратный чек уже пробит на кассе, но данные чека и учёт не сохранились. Не пробивайте чек повторно — сверьте операцию вручную по номеру чека.";
+			request.log.error(
+				{
+					err,
+					orgId,
+					queueId: queueRow.id,
+					fiscalDocumentNumber: printResult.fiscalDocumentNumber,
+					fiscalSign: printResult.fiscalSign,
+					microCommitSucceeded,
+				},
+				"Fiscal refund receipt printed on KKT, but Phase 3 ledger update failed; returning 200 with needsLedgerReconciliation",
+			);
+			return reply.status(200).send({
+				success: true,
+				replayed: false,
+				alreadyRefunded: false,
+				refundQueueId: queueRow.id,
+				status: "completed",
+				originalReceiptNumber: data.originalReceiptNumber,
+				fnSerial: printResult.fnSerial,
+				fiscalDocumentNumber: printResult.fiscalDocumentNumber,
+				fiscalSign: printResult.fiscalSign,
+				ofdVerificationUrl: printResult.ofdVerificationUrl,
+				totalRefundRub: kopecksToNumericString(data.totalRefundKopecks),
+				needsLedgerReconciliation: true,
+				fiscalWarning,
+			});
 		}
 		throw err;
 	}

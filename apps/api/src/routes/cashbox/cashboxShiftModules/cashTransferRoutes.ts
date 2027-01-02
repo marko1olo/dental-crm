@@ -591,7 +591,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 		const runTransfer = async (tx: TenantDb) => {
 			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_transfer:' || ${idempotencyKey}))`,
+				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_transfer:' || ${idempotencyKey}))`,
 			);
 			await ensureOrganizationCashBoxes(tx, orgId);
 			await assertAccountingPeriodOpen(tx, orgId, new Date());
@@ -602,13 +602,25 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				.where(
 					and(
 						eq(cashOperations.organizationId, orgId),
-						eq(cashOperations.operationType, "transfer"),
 						sql`${cashOperations.metadata}->>'idempotencyKey' = ${idempotencyKey}`,
 					),
 				)
 				.limit(1);
 
 			if (existingOutOp) {
+				const existingMeta = existingOutOp.metadata;
+				const existingCounterpartyId =
+					existingMeta && typeof existingMeta === "object" && !Array.isArray(existingMeta)
+						? Reflect.get(existingMeta, "counterpartyCashBoxId")
+						: undefined;
+				if (
+					existingOutOp.operationType !== "transfer" ||
+					existingOutOp.amountKopecks !== amountKopecks ||
+					existingOutOp.cashBoxId !== fromCashBoxId ||
+					existingCounterpartyId !== toCashBoxId
+				) {
+					return { kind: "idempotency_conflict" as const };
+				}
 				const [existingInOp] = await tx
 					.select()
 					.from(cashOperations)
@@ -765,6 +777,13 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		const result = externalCtx
 			? await runTransfer(externalCtx.tx)
 			: await withTenantWriteCtx(orgId, runTransfer);
+
+		if (result.kind === "idempotency_conflict") {
+			return reply.code(409).send({
+				error: "IdempotencyKeyConflict",
+				message: "Этот ключ операции уже использован для другой кассовой операции.",
+			});
+		}
 
 		if (result.kind === "box_not_found") {
 			return reply.code(404).send({

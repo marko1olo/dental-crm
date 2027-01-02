@@ -16,23 +16,30 @@ import {
 	rubToKopecks,
 	validateTenderParity,
 } from "@dental/shared";
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
-import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
 	payments,
 } from "../../../db/schema.js";
+import { createApiLogger } from "../../../observability/index.js";
 import { Fiscal54FzService } from "../../../services/billing/fiscal54fzService.js";
+import {
+	isNotSandboxCashOperationSql,
+	isNotSandboxPaymentSql,
+} from "../../../services/finance/trainingSandboxIsolation.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import {
 	buildZReportDataPayload,
 	formatZReportNumber,
 } from "../cashboxHelpers.js";
 import type { CloseShiftRequestBody, ZReportDataPayload } from "../types.js";
+
+const shiftReconciliationLogger = createApiLogger("shiftReconciliationEngine");
+const SHIFT_RECONCILIATION_BATCH_SIZE = 500;
 
 export interface CalculatedShiftTotals {
 	incomeCashRub: number;
@@ -96,56 +103,12 @@ export async function calculateShiftTenderTotals(
 	const shiftStart = shift.openedAt;
 	const shiftEnd = now;
 
-	// 1. Fetch cash operations created during shift timeframe so we can both
-	//    aggregate this box's ops and exclude payments attributed to other cash boxes.
-	const orgShiftOps = await tx
-		.select()
-		.from(cashOperations)
-		.where(
-			and(
-				eq(cashOperations.organizationId, orgId),
-				gte(cashOperations.createdAt, shiftStart),
-				lte(cashOperations.createdAt, shiftEnd),
-			),
-		);
-
+	// 1. Stream non-sandbox cash operations during shift timeframe in keyset batches (<= 500)
+	//    with minimal column/JSONB projections so long forgotten shifts never OOM V8 Heap.
 	const paymentBoxAttribution = new Map<string, string>();
 	const mutationBoxAttribution = new Map<string, string>();
 	const advanceDepositPaymentIds = new Set<string>();
 	const advanceDepositMutationIds = new Set<string>();
-
-	const ops: typeof orgShiftOps = [];
-	for (const op of orgShiftOps) {
-		const meta = isPlainRecord(op.metadata) ? op.metadata : null;
-		const linkedPaymentId =
-			typeof meta?.paymentId === "string" && meta.paymentId.trim()
-				? meta.paymentId.trim()
-				: null;
-		const linkedMutationId =
-			typeof meta?.idempotencyKey === "string" && meta.idempotencyKey.trim()
-				? meta.idempotencyKey.trim()
-				: typeof meta?.clientMutationId === "string" && meta.clientMutationId.trim()
-					? meta.clientMutationId.trim()
-					: null;
-		const isAdvanceDepositMeta =
-			meta?.isAdvanceDeposit === true || typeof meta?.depositTagId === "string";
-
-		if (op.cashBoxId) {
-			if (linkedPaymentId) {
-				paymentBoxAttribution.set(linkedPaymentId, op.cashBoxId);
-			}
-			if (linkedMutationId) {
-				mutationBoxAttribution.set(linkedMutationId, op.cashBoxId);
-			}
-		}
-		if (isAdvanceDepositMeta) {
-			if (linkedPaymentId) advanceDepositPaymentIds.add(linkedPaymentId);
-			if (linkedMutationId) advanceDepositMutationIds.add(linkedMutationId);
-		}
-		if (!op.cashBoxId || op.cashBoxId === shift.cashBoxId) {
-			ops.push(op);
-		}
-	}
 
 	let totalIntroductionsKop = 0n;
 	let totalWithdrawalsKop = 0n;
@@ -154,46 +117,112 @@ export async function calculateShiftTenderTotals(
 	let opsReturnCashKop = 0n;
 	let opsOperationalExpenseKop = 0n;
 
-	for (const op of ops) {
-		const amtKop = op.amountKopecks ?? 0n;
-		const meta = isPlainRecord(op.metadata) ? op.metadata : null;
-		const isAdvanceOffsetOp = meta?.isAdvanceOffset === true;
-		const isAdvanceDepositOp =
-			meta?.isAdvanceDeposit === true || typeof meta?.depositTagId === "string";
-		const isDepositRefundOp = meta?.isDepositRefund === true;
-		const isDmsOp = meta?.tenderType === "dms";
-		const catalogAlias = typeof meta?.catalogAlias === "string" ? meta.catalogAlias : "";
-		const isExplicitReturnOp =
-			op.operationType === "income_return" ||
-			meta?.isRefund === true ||
-			meta?.refundId != null ||
-			meta?.refundCashKopecks != null ||
-			meta?.refundElectronicKopecks != null ||
-			catalogAlias === "return_appointment" ||
-			catalogAlias === "return_advance" ||
-			catalogAlias === "return_product" ||
-			(typeof op.reasonText === "string" &&
-				op.reasonText.trim().toLowerCase().startsWith("возврат"));
+	let lastOpCreatedAtCursor: string | null = null;
+	let lastOpId: string | null = null;
 
-		if (op.operationType === "introduction") {
-			totalIntroductionsKop += amtKop;
-		} else if (op.operationType === "withdrawal") {
-			totalWithdrawalsKop += amtKop;
-		} else if (op.operationType === "income") {
-			if (isAdvanceDepositOp) {
-				opsAdvanceDepositCashKop += amtKop;
-			} else if (!isAdvanceOffsetOp && !isDmsOp) {
-				opsIncomeCashKop += amtKop;
+	while (true) {
+		const opWhereConditions = [
+			eq(cashOperations.organizationId, orgId),
+			gte(cashOperations.createdAt, shiftStart),
+			lte(cashOperations.createdAt, shiftEnd),
+			isNotSandboxCashOperationSql(),
+		];
+		if (lastOpCreatedAtCursor !== null && lastOpId !== null) {
+			const cursorClause = or(
+				sql`${cashOperations.createdAt} > ${lastOpCreatedAtCursor}::timestamptz`,
+				and(
+					sql`${cashOperations.createdAt} = ${lastOpCreatedAtCursor}::timestamptz`,
+					gt(cashOperations.id, lastOpId),
+				),
+			);
+			if (cursorClause) {
+				opWhereConditions.push(cursorClause);
 			}
-		} else if (op.operationType === "expense" || op.operationType === "income_return") {
-			if (!isDepositRefundOp) {
-				if (isExplicitReturnOp) {
-					opsReturnCashKop += amtKop;
-				} else {
-					opsOperationalExpenseKop += amtKop;
+		}
+
+		const orgShiftOpsBatch = await tx
+			.select({
+				id: cashOperations.id,
+				createdAtCursor: sql<string>`to_char(${cashOperations.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+				cashBoxId: cashOperations.cashBoxId,
+				operationType: cashOperations.operationType,
+				amountKopecks: cashOperations.amountKopecks,
+				reasonText: cashOperations.reasonText,
+				paymentId: sql<string | null>`CASE WHEN jsonb_typeof(${cashOperations.metadata}->'paymentId') = 'string' THEN NULLIF(btrim(${cashOperations.metadata}->>'paymentId'), '') ELSE NULL END`,
+				idempotencyKey: sql<string | null>`CASE WHEN jsonb_typeof(${cashOperations.metadata}->'idempotencyKey') = 'string' THEN NULLIF(btrim(${cashOperations.metadata}->>'idempotencyKey'), '') ELSE NULL END`,
+				clientMutationId: sql<string | null>`CASE WHEN jsonb_typeof(${cashOperations.metadata}->'clientMutationId') = 'string' THEN NULLIF(btrim(${cashOperations.metadata}->>'clientMutationId'), '') ELSE NULL END`,
+				isAdvanceDeposit: sql<boolean>`coalesce(${cashOperations.metadata}->'isAdvanceDeposit' = 'true'::jsonb OR jsonb_typeof(${cashOperations.metadata}->'depositTagId') = 'string', false)`,
+				isAdvanceOffset: sql<boolean>`coalesce(${cashOperations.metadata}->'isAdvanceOffset' = 'true'::jsonb, false)`,
+				isDepositRefund: sql<boolean>`coalesce(${cashOperations.metadata}->'isDepositRefund' = 'true'::jsonb, false)`,
+				tenderType: sql<string | null>`CASE WHEN jsonb_typeof(${cashOperations.metadata}->'tenderType') = 'string' THEN ${cashOperations.metadata}->>'tenderType' ELSE NULL END`,
+				catalogAlias: sql<string | null>`CASE WHEN jsonb_typeof(${cashOperations.metadata}->'catalogAlias') = 'string' THEN ${cashOperations.metadata}->>'catalogAlias' ELSE NULL END`,
+				hasExplicitReturnMeta: sql<boolean>`coalesce(${cashOperations.metadata}->'isRefund' = 'true'::jsonb OR (jsonb_typeof(${cashOperations.metadata}->'refundId') IS NOT NULL AND jsonb_typeof(${cashOperations.metadata}->'refundId') <> 'null') OR (jsonb_typeof(${cashOperations.metadata}->'refundCashKopecks') IS NOT NULL AND jsonb_typeof(${cashOperations.metadata}->'refundCashKopecks') <> 'null') OR (jsonb_typeof(${cashOperations.metadata}->'refundElectronicKopecks') IS NOT NULL AND jsonb_typeof(${cashOperations.metadata}->'refundElectronicKopecks') <> 'null'), false)`,
+			})
+			.from(cashOperations)
+			.where(and(...opWhereConditions))
+			.orderBy(asc(cashOperations.createdAt), asc(cashOperations.id))
+			.limit(SHIFT_RECONCILIATION_BATCH_SIZE);
+
+		if (orgShiftOpsBatch.length === 0) break;
+
+		for (const op of orgShiftOpsBatch) {
+			const linkedPaymentId = op.paymentId;
+			const linkedMutationId = op.idempotencyKey ?? op.clientMutationId;
+
+			if (op.cashBoxId) {
+				if (linkedPaymentId) {
+					paymentBoxAttribution.set(linkedPaymentId, op.cashBoxId);
+				}
+				if (linkedMutationId) {
+					mutationBoxAttribution.set(linkedMutationId, op.cashBoxId);
+				}
+			}
+			if (op.isAdvanceDeposit) {
+				if (linkedPaymentId) advanceDepositPaymentIds.add(linkedPaymentId);
+				if (linkedMutationId) advanceDepositMutationIds.add(linkedMutationId);
+			}
+			if (op.cashBoxId && op.cashBoxId !== shift.cashBoxId) {
+				continue;
+			}
+
+			const amtKop = op.amountKopecks ?? 0n;
+			const isDmsOp = op.tenderType === "dms";
+			const catalogAlias = op.catalogAlias ?? "";
+			const isExplicitReturnOp =
+				op.operationType === "income_return" ||
+				op.hasExplicitReturnMeta ||
+				catalogAlias === "return_appointment" ||
+				catalogAlias === "return_advance" ||
+				catalogAlias === "return_product" ||
+				(typeof op.reasonText === "string" &&
+					op.reasonText.trim().toLowerCase().startsWith("возврат"));
+
+			if (op.operationType === "introduction") {
+				totalIntroductionsKop += amtKop;
+			} else if (op.operationType === "withdrawal") {
+				totalWithdrawalsKop += amtKop;
+			} else if (op.operationType === "income") {
+				if (op.isAdvanceDeposit) {
+					opsAdvanceDepositCashKop += amtKop;
+				} else if (!op.isAdvanceOffset && !isDmsOp) {
+					opsIncomeCashKop += amtKop;
+				}
+			} else if (op.operationType === "expense" || op.operationType === "income_return") {
+				if (!op.isDepositRefund) {
+					if (isExplicitReturnOp) {
+						opsReturnCashKop += amtKop;
+					} else {
+						opsOperationalExpenseKop += amtKop;
+					}
 				}
 			}
 		}
+
+		if (orgShiftOpsBatch.length < SHIFT_RECONCILIATION_BATCH_SIZE) break;
+		const lastOpRow = orgShiftOpsBatch[orgShiftOpsBatch.length - 1];
+		if (!lastOpRow) break;
+		lastOpCreatedAtCursor = lastOpRow.createdAtCursor;
+		lastOpId = lastOpRow.id;
 	}
 
 	// 2. [ANL-03] Fetch payments made in this organization during shift timeframe with strict cashbox isolation
@@ -264,116 +293,151 @@ export async function calculateShiftTenderTotals(
 
 	// Для подотчетного счета (expenses) выручка от пациентов строго 0
 	if (!isExpensesBox) {
-		const shiftPayments = await tx
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, orgId),
-					inArray(payments.status, ["paid", "refunded"]),
-					gte(payments.paidAt, shiftStart),
-					lte(payments.paidAt, shiftEnd),
-				),
-			);
+		let lastPaidAtCursor: string | null = null;
+		let lastPaymentId: string | null = null;
 
-		for (const p of shiftPayments) {
-			const attributedBoxId =
-				(p.id ? paymentBoxAttribution.get(p.id) : undefined) ??
-				(p.clientMutationId ? mutationBoxAttribution.get(p.clientMutationId) : undefined);
-			if (attributedBoxId && attributedBoxId !== shift.cashBoxId) {
-				const attributedBox = isMainBox ? boxById.get(attributedBoxId) : undefined;
-				const canAbsorbInMain =
-					isMainBox &&
-					attributedBox !== undefined &&
-					((attributedBox.type === "sbp" && absorbSbpInMain) ||
-						(attributedBox.type === "dms" && absorbDmsInMain) ||
-						((attributedBox.type === "cashless" || attributedBox.isCashless === true) &&
-							attributedBox.type !== "sbp" &&
-							attributedBox.type !== "dms" &&
-							attributedBox.type !== "account" &&
-							attributedBox.type !== "expenses" &&
-							absorbCashlessInMain));
-				if (!canAbsorbInMain) {
-					continue;
+		while (true) {
+			const payWhereConditions = [
+				eq(payments.organizationId, orgId),
+				inArray(payments.status, ["paid", "refunded"]),
+				gte(payments.paidAt, shiftStart),
+				lte(payments.paidAt, shiftEnd),
+				isNotSandboxPaymentSql(),
+			];
+			if (lastPaidAtCursor !== null && lastPaymentId !== null) {
+				const cursorClause = or(
+					sql`${payments.paidAt} > ${lastPaidAtCursor}::timestamptz`,
+					and(
+						sql`${payments.paidAt} = ${lastPaidAtCursor}::timestamptz`,
+						gt(payments.id, lastPaymentId),
+					),
+				);
+				if (cursorClause) {
+					payWhereConditions.push(cursorClause);
 				}
 			}
 
-			const amtKop = p.amountKopecks ?? 0n;
-			// Negative ledger rows represent return outflows already captured in opsReturnCashKop.
-			if (amtKop <= 0n) {
-				continue;
-			}
+			const shiftPaymentsBatch = await tx
+				.select({
+					id: payments.id,
+					paidAtCursor: sql<string>`to_char(${payments.paidAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+					clientMutationId: payments.clientMutationId,
+					amountKopecks: payments.amountKopecks,
+					method: payments.method,
+					documentId: payments.documentId,
+					note: payments.note,
+					isAdvanceDepositFiscalMeta: sql<boolean>`coalesce(${payments.fiscalReceipt}->>'calculationMethod' = 'advance' OR ${payments.fiscalReceipt}->'isAdvanceDeposit' = 'true'::jsonb OR ${payments.fiscalReceipt}->>'method' = 'advance', false)`,
+					isAdvanceOffsetFiscalMeta: sql<boolean>`coalesce(${payments.fiscalReceipt}->'isAdvanceOffset' = 'true'::jsonb, false)`,
+					hasAdvanceOffsetAmount: sql<boolean>`CASE WHEN jsonb_typeof(${payments.fiscalReceipt}->'advanceOffsetKopecks') = 'number' THEN (${payments.fiscalReceipt}->>'advanceOffsetKopecks')::numeric > 0 WHEN jsonb_typeof(${payments.fiscalReceipt}->'advanceOffsetKopecks') = 'string' AND btrim(${payments.fiscalReceipt}->>'advanceOffsetKopecks') ~ '^[+-]?[0-9]+(\\.[0-9]+)?$' THEN btrim(${payments.fiscalReceipt}->>'advanceOffsetKopecks')::numeric > 0 ELSE false END`,
+				})
+				.from(payments)
+				.where(and(...payWhereConditions))
+				.orderBy(asc(payments.paidAt), asc(payments.id))
+				.limit(SHIFT_RECONCILIATION_BATCH_SIZE);
 
-			const fiscalMetaRaw: unknown = p.fiscalReceipt;
-			const fiscalMeta = isPlainRecord(fiscalMetaRaw) ? fiscalMetaRaw : null;
-			const isAdvanceDepositPayment =
-				fiscalMeta?.calculationMethod === "advance" ||
-				fiscalMeta?.isAdvanceDeposit === true ||
-				fiscalMeta?.method === "advance" ||
-				(p.id ? advanceDepositPaymentIds.has(p.id) : false) ||
-				(p.clientMutationId ? advanceDepositMutationIds.has(p.clientMutationId) : false) ||
-				(p.documentId == null &&
-					typeof p.note === "string" &&
-					p.note.toLowerCase().includes("внесение аванса"));
+			if (shiftPaymentsBatch.length === 0) break;
 
-			const canonicalTender = normalizeTenderType(p.method);
-			const isAdvanceOffsetPayment =
-				Number(fiscalMeta?.advanceOffsetKopecks ?? 0) > 0 ||
-				fiscalMeta?.isAdvanceOffset === true ||
-				canonicalTender === "deposit" ||
-				canonicalTender === "family_wallet" ||
-				(p.method === "other" &&
-					typeof p.note === "string" &&
-					(p.note.toLowerCase().includes("зачет") ||
-						p.note.toLowerCase().includes("зачёт")));
-
-			if (isAdvanceDepositPayment) {
-				if (
-					(canonicalTender === "cash" && isMainBox) ||
-					(canonicalTender === "sbp" && (isCashlessBox || absorbSbpInMain)) ||
-					((canonicalTender === "card" || canonicalTender === "bank_transfer") &&
-						((isCashlessBox && !isSbpBox) || absorbCashlessInMain)) ||
-					(isExtraBox && attributedBoxId === shift.cashBoxId)
-				) {
-					advanceDepositTotalKop += amtKop;
-					if (canonicalTender === "cash" && (isMainBox || isExtraBox)) {
-						advanceDepositCashKop += amtKop;
+			for (const p of shiftPaymentsBatch) {
+				const attributedBoxId =
+					(p.id ? paymentBoxAttribution.get(p.id) : undefined) ??
+					(p.clientMutationId ? mutationBoxAttribution.get(p.clientMutationId) : undefined);
+				if (attributedBoxId && attributedBoxId !== shift.cashBoxId) {
+					const attributedBox = isMainBox ? boxById.get(attributedBoxId) : undefined;
+					const canAbsorbInMain =
+						isMainBox &&
+						attributedBox !== undefined &&
+						((attributedBox.type === "sbp" && absorbSbpInMain) ||
+							(attributedBox.type === "dms" && absorbDmsInMain) ||
+							((attributedBox.type === "cashless" || attributedBox.isCashless === true) &&
+								attributedBox.type !== "sbp" &&
+								attributedBox.type !== "dms" &&
+								attributedBox.type !== "account" &&
+								attributedBox.type !== "expenses" &&
+								absorbCashlessInMain));
+					if (!canAbsorbInMain) {
+						continue;
 					}
 				}
-				continue;
+
+				const amtKop = p.amountKopecks ?? 0n;
+				// Negative ledger rows represent return outflows already captured in opsReturnCashKop.
+				if (amtKop <= 0n) {
+					continue;
+				}
+
+				const isAdvanceDepositPayment =
+					p.isAdvanceDepositFiscalMeta ||
+					(p.id ? advanceDepositPaymentIds.has(p.id) : false) ||
+					(p.clientMutationId ? advanceDepositMutationIds.has(p.clientMutationId) : false) ||
+					(p.documentId == null &&
+						typeof p.note === "string" &&
+						p.note.toLowerCase().includes("внесение аванса"));
+
+				const canonicalTender = normalizeTenderType(p.method);
+				const isAdvanceOffsetPayment =
+					p.hasAdvanceOffsetAmount ||
+					p.isAdvanceOffsetFiscalMeta ||
+					canonicalTender === "deposit" ||
+					canonicalTender === "family_wallet" ||
+					(p.method === "other" &&
+						typeof p.note === "string" &&
+						(p.note.toLowerCase().includes("зачет") ||
+							p.note.toLowerCase().includes("зачёт")));
+
+				if (isAdvanceDepositPayment) {
+					if (
+						(canonicalTender === "cash" && isMainBox) ||
+						(canonicalTender === "sbp" && (isCashlessBox || absorbSbpInMain)) ||
+						((canonicalTender === "card" || canonicalTender === "bank_transfer") &&
+							((isCashlessBox && !isSbpBox) || absorbCashlessInMain)) ||
+						(isExtraBox && attributedBoxId === shift.cashBoxId)
+					) {
+						advanceDepositTotalKop += amtKop;
+						if (canonicalTender === "cash" && (isMainBox || isExtraBox)) {
+							advanceDepositCashKop += amtKop;
+						}
+					}
+					continue;
+				}
+
+				if (isAdvanceOffsetPayment) {
+					// Зачёт аванса учитывается в безналичном/основном отчёте реализации, не дублируя кассу
+					if ((isCashlessBox && !isSbpBox) || absorbCashlessInMain) {
+						advanceKop += amtKop;
+					}
+				} else if (canonicalTender === "cash") {
+					// Наличные учитываются ТОЛЬКО в кассе main (или явно привязанной к этой кассе операции)
+					if (isMainBox || (isExtraBox && attributedBoxId === shift.cashBoxId)) {
+						cashKop += amtKop;
+					}
+				} else if (canonicalTender === "sbp") {
+					// Безналичные СБП учитываются в кассе СБП / безналичной кассе (или main в соло-режиме)
+					if (isCashlessBox || absorbSbpInMain) {
+						sbpKop += amtKop;
+					}
+				} else if (canonicalTender === "insurance") {
+					// Страховые выплаты ДМС учитываются в кассе ДМС (или main в соло-режиме)
+					if (isDmsBox || absorbDmsInMain) {
+						insuranceKop += amtKop;
+					}
+				} else if (canonicalTender === "bank_transfer") {
+					// Банковский перевод на р/с
+					if (isAccountBox || (isCashlessBox && !isSbpBox) || absorbCashlessInMain) {
+						cardKop += amtKop;
+					}
+				} else {
+					// Эквайринг карты / прочие электронные платежи
+					if ((isCashlessBox && !isSbpBox) || absorbCashlessInMain) {
+						cardKop += amtKop;
+					}
+				}
 			}
 
-			if (isAdvanceOffsetPayment) {
-				// Зачёт аванса учитывается в безналичном/основном отчёте реализации, не дублируя кассу
-				if ((isCashlessBox && !isSbpBox) || absorbCashlessInMain) {
-					advanceKop += amtKop;
-				}
-			} else if (canonicalTender === "cash") {
-				// Наличные учитываются ТОЛЬКО в кассе main (или явно привязанной к этой кассе операции)
-				if (isMainBox || (isExtraBox && attributedBoxId === shift.cashBoxId)) {
-					cashKop += amtKop;
-				}
-			} else if (canonicalTender === "sbp") {
-				// Безналичные СБП учитываются в кассе СБП / безналичной кассе (или main в соло-режиме)
-				if (isCashlessBox || absorbSbpInMain) {
-					sbpKop += amtKop;
-				}
-			} else if (canonicalTender === "insurance") {
-				// Страховые выплаты ДМС учитываются в кассе ДМС (или main в соло-режиме)
-				if (isDmsBox || absorbDmsInMain) {
-					insuranceKop += amtKop;
-				}
-			} else if (canonicalTender === "bank_transfer") {
-				// Банковский перевод на р/с
-				if (isAccountBox || (isCashlessBox && !isSbpBox) || absorbCashlessInMain) {
-					cardKop += amtKop;
-				}
-			} else {
-				// Эквайринг карты / прочие электронные платежи
-				if ((isCashlessBox && !isSbpBox) || absorbCashlessInMain) {
-					cardKop += amtKop;
-				}
-			}
+			if (shiftPaymentsBatch.length < SHIFT_RECONCILIATION_BATCH_SIZE) break;
+			const lastPayRow = shiftPaymentsBatch[shiftPaymentsBatch.length - 1];
+			if (!lastPayRow) break;
+			lastPaidAtCursor = lastPayRow.paidAtCursor;
+			lastPaymentId = lastPayRow.id;
 		}
 	}
 
@@ -664,6 +728,30 @@ export async function reconcileSingleShift(
 		requireSafeKopecksNumber(combinedExpenseKopBig, "combinedExpenseKopBig"),
 	);
 
+	// Compare accumulated shift counters against computed ledger totals (including introductions/withdrawals)
+	// so any divergence is surfaced in logs and zReportData.reconciliation instead of silently masked.
+	const existingShiftIncomeKop = BigInt(shift.incomeTotalKopecks ?? 0n);
+	const computedShiftIncomeKop = grossInflowKopBig + totalIntroductionsKopBig;
+	const hasIncomeDiscrepancy = existingShiftIncomeKop !== computedShiftIncomeKop;
+	const existingShiftExpenseKop = BigInt(shift.expenseTotalKopecks ?? 0n);
+	const computedShiftExpenseKop = combinedExpenseKopBig + totalWithdrawalsKopBig;
+	const hasExpenseDiscrepancy = existingShiftExpenseKop !== computedShiftExpenseKop;
+
+	if (hasIncomeDiscrepancy || hasExpenseDiscrepancy) {
+		shiftReconciliationLogger.warn(
+			{
+				orgId,
+				shiftId: shift.id,
+				cashBoxId: shift.cashBoxId,
+				existingShiftIncomeKopecks: existingShiftIncomeKop.toString(10),
+				computedShiftIncomeKopecks: computedShiftIncomeKop.toString(10),
+				existingShiftExpenseKopecks: existingShiftExpenseKop.toString(10),
+				computedShiftExpenseKopecks: computedShiftExpenseKop.toString(10),
+			},
+			"Shift ledger totals diverge from accumulated cash_box_shifts counters",
+		);
+	}
+
 	const zReportData = buildZReportDataPayload({
 		now,
 		cashierFullName: input.cashierFullName ?? null,
@@ -713,6 +801,18 @@ export async function reconcileSingleShift(
 				diffKopecks: parityCheck.diffKopecks,
 				warningsRu: parityCheck.warningsRu,
 			},
+			...(hasIncomeDiscrepancy || hasExpenseDiscrepancy
+				? {
+						shiftTotalsDiscrepancy: {
+							hasIncomeMismatch: hasIncomeDiscrepancy,
+							existingShiftIncomeKopecks: existingShiftIncomeKop.toString(10),
+							computedShiftIncomeKopecks: computedShiftIncomeKop.toString(10),
+							hasExpenseMismatch: hasExpenseDiscrepancy,
+							existingShiftExpenseKopecks: existingShiftExpenseKop.toString(10),
+							computedShiftExpenseKopecks: computedShiftExpenseKop.toString(10),
+						},
+					}
+				: {}),
 			...(input.reconciliation ?? {}),
 		},
 	});

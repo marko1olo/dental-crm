@@ -11,7 +11,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../security/tenantContext.js";
 import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
-import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	cashBoxes,
@@ -259,7 +259,15 @@ export async function handleCloseCashShift(
 		for (const cs of activeClosingShifts) {
 			const startedRaw = readZReportStringField(cs.zReportData, "closingStartedAt");
 			const startedMs = typeof startedRaw === "string" ? Date.parse(startedRaw) : NaN;
-			if (!Number.isFinite(startedMs) || now.getTime() - startedMs < STALE_CLOSING_LOCK_MS) {
+			if (!Number.isFinite(startedMs)) {
+				request.log.warn(
+					{ orgId, shiftId: cs.id, closingStartedAt: startedRaw ?? null },
+					"Corrupted or missing closingStartedAt on closing shift; treating lock as stale for safe recovery",
+				);
+				staleClosingIds.push(cs.id);
+				continue;
+			}
+			if (now.getTime() - startedMs < STALE_CLOSING_LOCK_MS) {
 				return { kind: "in_progress" };
 			}
 			staleClosingIds.push(cs.id);
@@ -392,7 +400,7 @@ export async function handleCloseCashShift(
 	// Skip hardware closeShift if a prior attempt already printed Z-report FD/FP on this shift (persisted across Phase 3 rollback).
 	let kktZResult: Awaited<ReturnType<typeof LanKktDriverService.closeShift>> | undefined;
 	let kktWarning: string | undefined;
-	const alreadyPrintedZReport = await withTenantWriteCtx(orgId, async (tx) => {
+	const alreadyPrintedZReport = await withTenantReadCtx(orgId, async (tx) => {
 		if (preflight.claimedShiftIds.length === 0) return false;
 		const rows = await tx
 			.select({ zReportData: cashBoxShifts.zReportData })
@@ -616,6 +624,18 @@ export async function handleCloseCashShift(
 					existingShiftIncomeKop > computedShiftIncomeKop
 						? existingShiftIncomeKop
 						: computedShiftIncomeKop;
+				if (existingShiftIncomeKop > computedShiftIncomeKop) {
+					request.log.warn(
+						{
+							orgId,
+							shiftId: shift.id,
+							cashBoxId: shift.cashBoxId,
+							existingShiftIncomeKopecks: existingShiftIncomeKop.toString(10),
+							computedShiftIncomeKopecks: computedShiftIncomeKop.toString(10),
+						},
+						"Preserving higher accumulated cash_box_shifts.incomeTotalKopecks on shift close",
+					);
+				}
 				const incomeTotalKop = requireSafeKopecksNumber(
 					effectiveIncomeKop,
 					"cash_box_shifts.income_total_kopecks",
@@ -630,6 +650,18 @@ export async function handleCloseCashShift(
 					existingShiftExpenseKop > computedShiftExpenseKop
 						? existingShiftExpenseKop
 						: computedShiftExpenseKop;
+				if (existingShiftExpenseKop > computedShiftExpenseKop) {
+					request.log.warn(
+						{
+							orgId,
+							shiftId: shift.id,
+							cashBoxId: shift.cashBoxId,
+							existingShiftExpenseKopecks: existingShiftExpenseKop.toString(10),
+							computedShiftExpenseKopecks: computedShiftExpenseKop.toString(10),
+						},
+						"Preserving higher accumulated cash_box_shifts.expenseTotalKopecks on shift close",
+					);
+				}
 				const expenseTotalKop = requireSafeKopecksNumber(
 					effectiveExpenseKop,
 					"cash_box_shifts.expense_total_kopecks",
