@@ -465,7 +465,7 @@ describe("Batch559 — waveB_r4 VisualQA & Audit43 Layer-0 Verification", () => 
 				emptyIconColor = d.value;
 			});
 		});
-		assert.equal(emptyIconColor, "var(--primary)", "Empty recall icon must use calm var(--primary) instead of neon var(--primary-text)");
+		assert.equal(emptyIconColor, "var(--ink-muted)", "Empty recall icon must use calm var(--ink-muted) without unsafe var(--primary) foreground or dark neon");
 
 		const hygieneCardHtml = renderToStaticMarkup(
 			React.createElement(RecallPatientRowCard, {

@@ -97,7 +97,7 @@
 	padding: 14px 12px;
 	color: var(--rm-text-muted);
 }
-.recall-empty-icon { color: var(--primary); margin: 0 auto 12px; opacity: 0.85; }
+.recall-empty-icon { color: var(--ink-muted); margin: 0 auto 12px; opacity: 0.75; }
 .recall-empty-title {
 	font-size: 1.125rem;
 	font-weight: 700;
