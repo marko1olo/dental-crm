@@ -1054,6 +1054,14 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 }
 
 async function runVaultBackupCycle(options = {}) {
+	if (options.nodeRole !== undefined && options.nodeRole !== null && !isMasterOffsiteBackupRole(options.nodeRole)) {
+		return {
+			success: false,
+			mode: "vault",
+			code: "BACKUP_ROLE_FORBIDDEN",
+			error: "Локальное резервное копирование базы данных разрешено только на главном компьютере клиники.",
+		};
+	}
 	const hasExplicitNullVault =
 		Object.prototype.hasOwnProperty.call(options, "vaultSecrets") && options.vaultSecrets === null;
 	if (hasExplicitNullVault) {
@@ -1069,7 +1077,9 @@ async function runVaultBackupCycle(options = {}) {
 			? options.apiBaseUrl()
 			: options.apiBaseUrl;
 	const cachedVault = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
-	if (options.requireVaultSecrets === true && !cachedVault) {
+	const resolvedEnvKey = resolveOptionStringOrFn(options.encryptionKey) || String(process.env.CLINIC_ENCRYPTION_KEY || "").trim();
+	const hasUsableEncryptionKey = Boolean(resolvedEnvKey && resolvedEnvKey !== PUBLIC_SAMPLE_KEY);
+	if (options.requireVaultSecrets === true && !cachedVault && !hasUsableEncryptionKey) {
 		return {
 			success: false,
 			mode: "vault",
@@ -1141,6 +1151,7 @@ module.exports = {
 	triggerOffsiteBackupAndDeltaPush,
 	isMasterOffsiteBackupRole,
 	isSafeOffsiteBackupBaseUrl,
+	MASTER_OFFSITE_BACKUP_ROLES,
 	runPgDumpStreamBackup,
 	runVaultBackupCycle,
 	createPreUpdateBackupSnapshot,

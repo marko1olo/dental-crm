@@ -132,6 +132,9 @@ const {
 	runVaultBackupCycle,
 } = require("./autoBackupVaultRunner.cjs");
 const {
+	validateNetworkPrinterTarget,
+} = require("./denteHwAgentServer.cjs");
+const {
 	discoverLocalCrms,
 	extractToLocalNdjson,
 	probeDatabaseConnection,
@@ -456,7 +459,10 @@ function registerIpcHandlers({
 		ipcSchemas["dente:launch-cli-bridge"],
 		async (params) => {
 			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
-			return await launchCliBridge(params || {}, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
+			return await launchCliBridge(params || {}, {
+				protectedDirs: resolveProtectedDesktopDirs(userDataDir),
+				...(userDataDir ? { userDataDir } : {}),
+			});
 		});
 	validatedHandle(
 		"dente:parse-slida-response",
@@ -489,11 +495,44 @@ function registerIpcHandlers({
 		"dente:print-thermal-label",
 		ipcSchemas["dente:print-thermal-label"],
 		async (params) => await printThermalLabel(params));
+	const getAllowedLabelPrinters = () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		if (!userDataDir) return [];
+		const ws = readExistingWorkstationJson(resolveWorkstationFilePath(userDataDir));
+		const p = ws?.peripherals;
+		if (!p || typeof p !== "object") return [];
+		const lists = [p.labelPrinters, p.printers, p.escposPrinters].filter(Array.isArray);
+		const out = [];
+		for (const list of lists) {
+			for (const item of list) {
+				if (typeof item === "string" && item.trim()) {
+					out.push(item.trim());
+				} else if (item && typeof item === "object" && typeof item.host === "string" && item.host.trim()) {
+					out.push({ host: item.host.trim(), port: item.port !== undefined ? Number(item.port) : 9100 });
+				}
+			}
+		}
+		return out;
+	};
 	validatedHandle(
 		"dente:print-escpos-receipt",
 		ipcSchemas["dente:print-escpos-receipt"],
 		async (params) => {
-			assertAllowedKktHostIfProvided(params?.host);
+			if (params?.host !== undefined && params?.host !== null && String(params.host).trim() !== "") {
+				const targetCheck = validateNetworkPrinterTarget(
+					params.host,
+					params.port,
+					getAllowedLabelPrinters(),
+				);
+				if (!targetCheck.ok) {
+					return {
+						success: false,
+						code: targetCheck.errorCode,
+						errorCode: targetCheck.errorCode,
+						error: targetCheck.error,
+					};
+				}
+			}
 			return await printEscPosReceipt(params);
 		});
 	validatedHandle(
@@ -759,7 +798,9 @@ function registerIpcHandlers({
 			const wsConfig = userDataDir ? readExistingWorkstationJson(resolveWorkstationFilePath(userDataDir)) : null;
 			const nodeRole = wsConfig?.nodeRole || null;
 			const vaultSecrets = userDataDir ? getCachedDesktopSecrets(userDataDir) : null;
-			if (!vaultSecrets) {
+			const envEncryptionKey = readTrimmedString(process.env.CLINIC_ENCRYPTION_KEY);
+			const hasEnvKey = Boolean(envEncryptionKey && envEncryptionKey !== "DUMMY_SAMPLE_KEY_NOT_A_REAL_SECRET");
+			if (!vaultSecrets && !hasEnvKey) {
 				return {
 					success: false,
 					mode: "vault",
@@ -795,7 +836,8 @@ function registerIpcHandlers({
 				...(options?.authToken ? { authToken: options.authToken } : {}),
 				caCertPem: () => getTrustedLanCaPem(userDataDir),
 				nodeRole,
-				vaultSecrets,
+				...(vaultSecrets ? { vaultSecrets } : {}),
+				...(hasEnvKey ? { encryptionKey: envEncryptionKey } : {}),
 				requireVaultSecrets: true,
 				userDataDir,
 			};

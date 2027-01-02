@@ -440,14 +440,34 @@ test("Wave S5-A removes SVG tooth stub from scanner bridge and enforces real bin
 		const realSpawnRes = await launchCliBridge(
 			{
 				vendor: "generic",
+				exePath: "C:\\Program Files\\Vatech\\EzDent-i\\VTE2Loader32.exe",
+				patient: { patientId: "P-77" },
+			},
+			{
+				allowedExecutables: ["C:\\Program Files\\Vatech\\EzDent-i\\VTE2Loader32.exe"],
+				existsSyncFn: () => true,
+				spawnFn: (cmd, args) => {
+					assert.equal(cmd, "C:\\Program Files\\Vatech\\EzDent-i\\VTE2Loader32.exe");
+					assert.deepEqual(args, ["/P:P-77"]);
+					return { pid: 55112, once: () => {}, unref: () => {} };
+				},
+			},
+		);
+		assert.equal(realSpawnRes.success, true, realSpawnRes.error);
+		assert.equal(realSpawnRes.pid, 55112);
+
+		// A61-06: node.exe is unconditionally blocked even inside DI allowedExecutables
+		const forcedNodeRes = await launchCliBridge(
+			{
+				vendor: "generic",
 				exePath: process.execPath,
 				extraArgs: [helperScript],
 				patient: { patientId: "P-77" },
 			},
 			{ allowedExecutables: [process.execPath] },
 		);
-		assert.equal(realSpawnRes.success, true, realSpawnRes.error);
-		assert.ok(typeof realSpawnRes.pid === "number" && realSpawnRes.pid > 0);
+		assert.equal(forcedNodeRes.success, false);
+		assert.equal(forcedNodeRes.code, "UNTRUSTED_EXECUTABLE_PATH");
 	} finally {
 		unwatchDicomFolder(watchDir);
 		fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });

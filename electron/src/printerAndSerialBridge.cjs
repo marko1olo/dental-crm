@@ -695,6 +695,12 @@ async function printRawSpoolerBytes(
 	}
 }
 
+function sanitizeEscPosText(rawText) {
+	// Strip ASCII control characters (incl. ESC 0x1B, GS 0x1D, NUL) except \t, \n, \r
+	// so untrusted receipt text cannot inject raw ESC/POS commands (drawer kick, reset, cut).
+	return String(rawText ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+}
+
 async function printEscPosReceipt({
 	host,
 	port = 9100,
@@ -750,7 +756,7 @@ async function printEscPosReceipt({
 		const initCmd = Buffer.from([0x1b, 0x40]);
 		// ESC t 17 selects DOS CP866 code page for Cyrillic receipt printers.
 		const cp866Cmd = Buffer.from([0x1b, 0x74, 0x11]);
-		const textBuf = encodeCp866Buffer(text || "");
+		const textBuf = encodeCp866Buffer(sanitizeEscPosText(text || ""));
 		const cutCmd = cutPaper ? Buffer.from([0x1d, 0x56, 0x00]) : Buffer.alloc(0);
 		rawBuffer = Buffer.concat([initCmd, cp866Cmd, textBuf, cutCmd]);
 	}
@@ -861,6 +867,7 @@ module.exports = {
 	getPosixSerialPorts,
 	getSystemPrinters,
 	escapeHtml,
+	sanitizeEscPosText,
 	sanitizePrintHtml,
 	printRawSpoolerBytes,
 	printThermalLabel,

@@ -603,12 +603,14 @@ test("Wave M8-1 extractToLocalNdjson streams mssql_ro, firebird_ro, mysql_ro and
 				});
 			},
 		};
+		const fakeFbkPath = path.join(tmpDir, "clinic.fbk");
+		fs.writeFileSync(fakeFbkPath, "MOCK_FBK_BACKUP", "utf8");
 		let gbakSeenArgs = [];
 		let gbakSeenEnv = {};
 		const fbRes = await bridge.extractToLocalNdjson(
 			{
 				connectorKind: "firebird_ro",
-				fbkPath: path.join(tmpDir, "clinic.fbk"),
+				fbkPath: fakeFbkPath,
 				user: "SYSDBA",
 				password: "FbSecretPassword#9",
 				outputDir: path.join(tmpDir, "fb"),

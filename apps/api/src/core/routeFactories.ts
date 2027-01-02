@@ -128,6 +128,11 @@ export interface TenantMutationRouteSpec<
 		| "exempt_idempotent_put_or_delete"
 		| "domain_managed"
 		| undefined;
+	/**
+	 * Optional sanitizer applied only to the idempotency cache copy (PG18 + RAM).
+	 * Prevents one-time credentials (tempPin, invite tokens) from persisting on disk/RAM.
+	 */
+	redactResponseForIdempotency?: ((response: unknown) => unknown) | undefined;
 	paramsSchema?: TParams | undefined;
 	querySchema?: TQuery | undefined;
 	bodySchema?: TBody | undefined;
@@ -565,6 +570,9 @@ export function defineTenantMutation<
 						reply,
 						organizationId: principal.organizationId,
 						requireHeader,
+						...(spec.redactResponseForIdempotency !== undefined
+							? { redactResponseForIdempotency: spec.redactResponseForIdempotency }
+							: {}),
 						execute: (tx, idempotencyKey) =>
 							mutationFn({
 								tx,

@@ -193,6 +193,18 @@ export function readInviteStaffToken(request: FastifyRequest): string | undefine
 	return undefined;
 }
 
+export function redactReissuedInviteResponse(response: unknown): unknown {
+	if (typeof response !== "object" || response === null || Array.isArray(response)) {
+		return null;
+	}
+	const out: Record<string, unknown> = { ...response };
+	if ("inviteLink" in out) {
+		out.inviteLink = null;
+		out.redacted = true;
+	}
+	return out;
+}
+
 export function registerInvitationManagementRoutes(app: FastifyInstance): void {
 	// ─── List Pending Invitations (Admin) ───────────────────────────────────────
 	defineTenantQuery(app, {
@@ -331,6 +343,7 @@ export function registerInvitationManagementRoutes(app: FastifyInstance): void {
 		},
 		authOptions: { requireStaffToken: true },
 		idempotency: "optional_header",
+		redactResponseForIdempotency: redactReissuedInviteResponse,
 		paramsSchema: inviteIdParamsSchema,
 		validationErrorCode: "ValidationError",
 		validationErrorMessage: "Некорректный идентификатор приглашения.",

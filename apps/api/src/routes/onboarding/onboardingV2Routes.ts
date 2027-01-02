@@ -69,6 +69,45 @@ function toFlagsRecord(value: unknown): Record<string, unknown> {
 	return {};
 }
 
+/**
+ * Strips one-time secrets (`pendingCredentials[].tempPin` and raw invite token URLs
+ * in `pendingInvites[].inviteLink`) strictly from the idempotency cache copy stored
+ * in PG18 `idempotency_keys.response_body` and RAM `BoundedTtlMap`.
+ * The first HTTP response still delivers the one-time credentials directly to the caller.
+ */
+export function redactOnboardingV2CompleteResponse(response: unknown): unknown {
+	if (typeof response !== "object" || response === null || Array.isArray(response)) {
+		return null;
+	}
+	const out: Record<string, unknown> = { ...response };
+	if (Array.isArray(out.pendingCredentials)) {
+		out.pendingCredentials = out.pendingCredentials.map((entry: unknown) => {
+			if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+				return { tempPin: null, redacted: true };
+			}
+			return {
+				...entry,
+				tempPin: null,
+				redacted: true,
+				note: "Временный PIN был показан один раз при первом ответе и не хранится в кэше повторов.",
+			};
+		});
+	}
+	if (Array.isArray(out.pendingInvites)) {
+		out.pendingInvites = out.pendingInvites.map((entry: unknown) => {
+			if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+				return { inviteLink: null, redacted: true };
+			}
+			return {
+				...entry,
+				inviteLink: null,
+				redacted: true,
+			};
+		});
+	}
+	return out;
+}
+
 const V2_AUTH = {
 	requireStaffToken: true,
 	allowClinicTokenWithoutStaff: false,
@@ -253,6 +292,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				reply,
 				organizationId,
 				requireHeader: false,
+				redactResponseForIdempotency: redactOnboardingV2CompleteResponse,
 				execute: async (tx) => {
 			const [org] = await tx
 				.select()

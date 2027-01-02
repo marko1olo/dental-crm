@@ -404,6 +404,7 @@ function startRoleBasedBackgroundServices({
 			apiBaseUrl: () => getLoopbackBaseUrlFn(),
 			authToken: resolveBackupToken,
 			caCertPem: () => getTrustedLanCaPem(userDataDir),
+			requireVaultSecrets: true,
 			encryptionKey: () =>
 				getCachedSecretsFn(userDataDir)?.clinicEncryptionKey ||
 				env.CLINIC_ENCRYPTION_KEY ||

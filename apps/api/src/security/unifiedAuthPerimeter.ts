@@ -862,6 +862,12 @@ export interface IdempotentMutationTxParams<TResult> {
 	reply: FastifyReply;
 	organizationId: string;
 	requireHeader: boolean;
+	/**
+	 * Optional sanitizer applied strictly to the copy stored in PostgreSQL
+	 * `idempotency_keys.response_body` and the in-memory `BoundedTtlMap`.
+	 * The first HTTP response returned to the caller remains untouched.
+	 */
+	redactResponseForIdempotency?: ((response: unknown) => unknown) | undefined;
 	execute: (tx: TenantDb, idempotencyKey: string | null) => Promise<TResult>;
 }
 
@@ -874,7 +880,14 @@ export interface IdempotentMutationTxParams<TResult> {
 export async function executeIdempotentMutationTx<TResult>(
 	params: IdempotentMutationTxParams<TResult>,
 ): Promise<TResult | undefined> {
-	const { request, reply, organizationId, requireHeader, execute } = params;
+	const {
+		request,
+		reply,
+		organizationId,
+		requireHeader,
+		redactResponseForIdempotency,
+		execute,
+	} = params;
 
 	const pluginConfig = request.server._denteIdempotencyConfig;
 	if (pluginConfig) {
@@ -1005,7 +1018,12 @@ export async function executeIdempotentMutationTx<TResult>(
 				? undefined
 				: buffered.rawResult;
 		const statusCode = reply.statusCode || 200;
-		const parsedJson = isJsonRecord(finalPayload) ? finalPayload : null;
+		const rawParsedJson = isJsonRecord(finalPayload) ? finalPayload : null;
+		const cachedPayload =
+			redactResponseForIdempotency && finalPayload !== undefined
+				? redactResponseForIdempotency(finalPayload)
+				: rawParsedJson;
+		const parsedJson = isJsonRecord(cachedPayload) ? cachedPayload : null;
 
 		let evicted = shouldEvictIdempotencyStatus(statusCode);
 		if (useDatabase) {

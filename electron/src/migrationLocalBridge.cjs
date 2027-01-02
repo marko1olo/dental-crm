@@ -817,6 +817,87 @@ function parseSqlCmdTsvRows(stdout, headerPrefixRe) {
 	return rows;
 }
 
+function openRegularFileNoFollow(filePath, flags) {
+	const oNoFollow = typeof fs.constants.O_NOFOLLOW === "number" ? fs.constants.O_NOFOLLOW : 0;
+	const fd = fs.openSync(filePath, flags | oNoFollow);
+	try {
+		const lst = fs.lstatSync(filePath);
+		const fst = fs.fstatSync(fd);
+		if (lst.isSymbolicLink() || !fst.isFile() || lst.dev !== fst.dev || lst.ino !== fst.ino) {
+			const err = new Error(`Символическая ссылка или подмена файла обнаружена: ${filePath}`);
+			err.code = "SYMLINK_SOURCE_PATH";
+			throw err;
+		}
+		return fd;
+	} catch (err) {
+		fs.closeSync(fd);
+		throw err;
+	}
+}
+
+async function copyRegularFileNoFollowToPrivateDir(sourcePath, destDir, destName) {
+	let srcHandle = null;
+	let dstHandle = null;
+	const destPath = path.join(destDir, destName);
+	try {
+		const oNoFollow = typeof fs.constants.O_NOFOLLOW === "number" ? fs.constants.O_NOFOLLOW : 0;
+		const beforeLstat = await fs.promises.lstat(sourcePath);
+		const beforeReal = await fs.promises.realpath(sourcePath);
+		if (beforeLstat.isSymbolicLink() || !beforeLstat.isFile()) {
+			const err = new Error("Указанный файл не является обычным локальным файлом.");
+			err.code = "SYMLINK_SOURCE_PATH";
+			throw err;
+		}
+		srcHandle = await fs.promises.open(sourcePath, fs.constants.O_RDONLY | oNoFollow);
+		const openedStat = await srcHandle.stat();
+		const afterReal = await fs.promises.realpath(sourcePath);
+		if (
+			!openedStat.isFile() ||
+			beforeLstat.dev !== openedStat.dev ||
+			beforeLstat.ino !== openedStat.ino ||
+			(process.platform === "win32"
+				? beforeReal.toLowerCase() !== afterReal.toLowerCase()
+				: beforeReal !== afterReal)
+		) {
+			const err = new Error("Обнаружена подмена пути файла между проверкой и открытием (TOCTOU).");
+			err.code = "SYMLINK_SOURCE_PATH";
+			throw err;
+		}
+		dstHandle = await fs.promises.open(
+			destPath,
+			fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | oNoFollow,
+			0o600,
+		);
+		const chunk = Buffer.allocUnsafe(64 * 1024);
+		let offset = 0;
+		for (;;) {
+			const { bytesRead } = await srcHandle.read(chunk, 0, chunk.length, offset);
+			if (bytesRead <= 0) break;
+			await dstHandle.write(chunk, 0, bytesRead, offset);
+			offset += bytesRead;
+		}
+		await dstHandle.sync();
+		return destPath;
+	} finally {
+		if (dstHandle) {
+			await dstHandle.close().catch((closeErr) => {
+				logger.warn("Failed to close staged destination handle", {
+					destPath,
+					error: closeErr instanceof Error ? closeErr.message : String(closeErr),
+				});
+			});
+		}
+		if (srcHandle) {
+			await srcHandle.close().catch((closeErr) => {
+				logger.warn("Failed to close migration source handle", {
+					sourcePath,
+					error: closeErr instanceof Error ? closeErr.message : String(closeErr),
+				});
+			});
+		}
+	}
+}
+
 async function restoreBakLocalDb(params = {}, deps = {}) {
 	const bakCheck = validateMigrationSourceFilePath(params.bakPath, ".bak", {
 		protectedDirs: deps.protectedDirs,
@@ -845,7 +926,25 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 	}
 	const tempDbName = `dente_mig_tmp_${crypto.randomBytes(6).toString("hex")}`;
 	const tempWorkDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dente-bak-localdb-"));
+	await fs.promises.chmod(tempWorkDir, 0o700).catch((chmodErr) => {
+		logger.debug("chmod 0o700 skipped for tempWorkDir", { error: chmodErr instanceof Error ? chmodErr.message : String(chmodErr) });
+	});
 	const execFn = deps.execFileFn || execFileAsync;
+
+	let stagedBakPath = bakPath;
+	try {
+		stagedBakPath = await copyRegularFileNoFollowToPrivateDir(bakPath, tempWorkDir, "staged_source.bak");
+	} catch (copyErr) {
+		await fs.promises.rm(tempWorkDir, { recursive: true, force: true }).catch((rmErr) => {
+			logger.warn("Failed to cleanup temp .bak dir after copy error", { tempWorkDir, error: rmErr instanceof Error ? rmErr.message : String(rmErr) });
+		});
+		return {
+			ok: false,
+			code: copyErr && typeof copyErr === "object" && "code" in copyErr ? String(copyErr.code) : "SYMLINK_SOURCE_PATH",
+			error: copyErr instanceof Error ? copyErr.message : String(copyErr),
+			cleanedUp: true,
+		};
+	}
 
 	const runSqlCmd = deps.runSqlCmdFn || (async (queryText) => {
 		const { stdout } = await execFn(
@@ -862,7 +961,7 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 	let sqlCmdMissing = false;
 	const warnings = [];
 	try {
-		const fileListOut = await runSqlCmd(`RESTORE FILELISTONLY FROM DISK = N'${bakPath}'`);
+		const fileListOut = await runSqlCmd(`RESTORE FILELISTONLY FROM DISK = N'${stagedBakPath}'`);
 		const lines = String(fileListOut || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 		const logicalFiles = [];
 		for (const line of lines) {
@@ -884,7 +983,7 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 		});
 
 		const restoreSql = [
-			`RESTORE DATABASE [${tempDbName}] FROM DISK = N'${bakPath}' WITH ${moveClauses.join(", ")}, RECOVERY, RESTRICTED_USER, REPLACE;`,
+			`RESTORE DATABASE [${tempDbName}] FROM DISK = N'${stagedBakPath}' WITH ${moveClauses.join(", ")}, RECOVERY, RESTRICTED_USER, REPLACE;`,
 			`ALTER DATABASE [${tempDbName}] SET READ_ONLY WITH NO_WAIT;`,
 		].join(" ");
 		restoreAttempted = true;
@@ -1315,12 +1414,16 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 				return { ok: false, code: gbakCheck.code, error: gbakCheck.error, files: [] };
 			}
 			tempFdbDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dente-fbk-"));
+			await fs.promises.chmod(tempFdbDir, 0o700).catch((chmodErr) => {
+				logger.debug("chmod 0o700 skipped for tempFdbDir", { error: chmodErr instanceof Error ? chmodErr.message : String(chmodErr) });
+			});
+			const stagedFbkPath = await copyRegularFileNoFollowToPrivateDir(params.fbkPath, tempFdbDir, "staged_source.fbk");
 			const tempFdbPath = path.join(tempFdbDir, "restored_ro.fdb");
 			const gbakBin = gbakCheck.binary;
 			// why: Firebird reads ISC_PASSWORD from the environment, keeping the
 			// credential out of argv where any local user could see it via ps/Process Explorer.
 			const gbakEnv = params.password ? { ...process.env, ISC_PASSWORD: params.password } : { ...process.env };
-			const gbakArgs = ["-c", "-user", params.user || "SYSDBA", params.fbkPath, tempFdbPath];
+			const gbakArgs = ["-c", "-user", params.user || "SYSDBA", stagedFbkPath, tempFdbPath];
 			await execFn(gbakBin, gbakArgs, { timeout: 60_000, windowsHide: true, env: gbakEnv });
 			effectiveParams = { ...effectiveParams, filePath: tempFdbPath };
 		}
@@ -1342,7 +1445,27 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 				return { ok: false, aborted: true, outputDir, error: "Выгрузка отменена.", files: [] };
 			}
 			const outFile = path.join(outputDir, `${safeFileSegment(tableKey)}.ndjson`);
-			const ws = fs.createWriteStream(outFile, { encoding: "utf8" });
+			const realOutputDir = await fs.promises.realpath(outputDir);
+			const expectedOutputDir = path.resolve(outputDir);
+			if (
+				hasSymlinkInExistingMigrationPath(outFile) ||
+				(process.platform === "win32"
+					? realOutputDir.toLowerCase() !== expectedOutputDir.toLowerCase()
+					: realOutputDir !== expectedOutputDir)
+			) {
+				return {
+					ok: false,
+					code: "UNSAFE_OUTPUT_DIR",
+					outputDir,
+					error: "Обнаружена подмена каталога выгрузки или файла символической ссылкой (TOCTOU).",
+					files: [],
+				};
+			}
+			const outFd = openRegularFileNoFollow(
+				outFile,
+				fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC,
+			);
+			const ws = fs.createWriteStream(outFile, { fd: outFd, encoding: "utf8", autoClose: true });
 			let rowCount = 0;
 
 			try {
@@ -1388,7 +1511,8 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 					"x-migration-file-name": path.basename(outFile),
 					...(params.authToken ? { authorization: `Bearer ${params.authToken}` } : {}),
 				};
-				const bodyStream = fs.createReadStream(outFile);
+				const readFd = openRegularFileNoFollow(outFile, fs.constants.O_RDONLY);
+				const bodyStream = fs.createReadStream(outFile, { fd: readFd, autoClose: true });
 				const uploadRes = await fetchImpl(params.ingestUrl, {
 					method: "POST",
 					headers,

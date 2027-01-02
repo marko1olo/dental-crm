@@ -272,19 +272,20 @@ function validateImagingExecutablePath(rawExe, deps = {}) {
 	}
 	const baseLower = path.basename(resolvedExe).toLowerCase();
 	const extLower = path.extname(resolvedExe).toLowerCase();
+	const FORBIDDEN_SCRIPT_EXTENSIONS = new Set([".bat", ".cmd", ".ps1", ".vbs", ".js", ".jse", ".wsf", ".wsh", ".com", ".scr", ".hta"]);
+	if (FORBIDDEN_SHELL_BASENAMES.has(baseLower) || FORBIDDEN_SCRIPT_EXTENSIONS.has(extLower)) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: `Запуск системного интерпретатора или скрипта запрещён: ${path.basename(resolvedExe)}.`,
+		};
+	}
 	const explicitAllowlist = Array.isArray(deps.allowedExecutables)
 		? new Set(deps.allowedExecutables.map((p) => (platform === "win32" ? path.resolve(String(p)).toLowerCase() : path.resolve(String(p)))))
 		: null;
 	const normalizedResolved = platform === "win32" ? resolvedExe.toLowerCase() : resolvedExe;
 	const explicitlyAllowed = Boolean(explicitAllowlist && explicitAllowlist.has(normalizedResolved));
 	if (!explicitlyAllowed) {
-		if (FORBIDDEN_SHELL_BASENAMES.has(baseLower)) {
-			return {
-				ok: false,
-				code: "UNTRUSTED_EXECUTABLE_PATH",
-				error: `Запуск системного интерпретатора запрещён: ${path.basename(resolvedExe)}.`,
-			};
-		}
 		if (platform === "win32" && extLower !== ".exe") {
 			return {
 				ok: false,
@@ -368,6 +369,9 @@ function isSafeExtraCliArg(arg) {
 	if (!trimmed || /[\0\r\n;&|`$<>]/.test(trimmed)) return false;
 	if (/^(?:file|http|https|ftp|javascript|data|smb|unc):/i.test(trimmed)) return false;
 	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) return false;
+	// Reject response files (@file.rsp) and key=value config overrides.
+	if (trimmed.startsWith("@")) return false;
+	if (/^[A-Za-z_][A-Za-z0-9_.-]*=/.test(trimmed)) return false;
 	const segments = trimmed.split(/[\\/]+/);
 	if (segments.includes("..")) return false;
 	// Reject CLI flags/switches (e.g., --config=..., -c, -e, /c, /ini:...) while allowing POSIX absolute paths (/tmp/.../file).
@@ -1080,11 +1084,26 @@ function isCanonicalPrefixMatch(realPath, resolvedPath, platform) {
 	return platform === "win32" && /~\d/.test(resolvedPath);
 }
 
+function hasUnsafeLocalPathValue(rawVal) {
+	if (typeof rawVal !== "string" || !rawVal.trim()) return false;
+	const trimmed = rawVal.trim();
+	return /[\0\r\n]/.test(trimmed) || trimmed.startsWith("\\\\") || trimmed.startsWith("//") || trimmed.split(/[\\/]+/).includes("..");
+}
+
+function validateCliPathOptions(options = {}) {
+	for (const key of ["outputDir", "linkageXmlPath", "importIniPath", "carestreamPatientDir"]) {
+		if (options[key] && hasUnsafeLocalPathValue(options[key])) {
+			throw new Error(`UNSAFE_PATH_PARAM: ${key} contains unsafe path characters.`);
+		}
+	}
+}
+
 function formatCommandLineBridge(template, patient, options = {}) {
 	const rawBirth = (patient?.birthDate || "19800101").replace(/[-.]/g, "");
 	const birthDate = rawBirth.slice(0, 8);
 	const birthDateComma = formatBirthDdMmYyyy(patient?.birthDate, ",");
 	const exePath = options.exePath || "imaging_app.exe";
+	validateCliPathOptions(options);
 	const outputDir = options.outputDir || "C:\\Scans";
 	const linkageXmlPath = options.linkageXmlPath || path.join(outputDir, "linkage.xml");
 	const importIniPath = options.importIniPath || path.join(outputDir, "import.ini");
@@ -1144,6 +1163,7 @@ function buildCliArgsFromTemplate(template, patient, options = {}) {
 	const rawBirth = (patient?.birthDate || "19800101").replace(/[-.]/g, "");
 	const birthDate = rawBirth.slice(0, 8);
 	const birthDateComma = formatBirthDdMmYyyy(patient?.birthDate, ",");
+	validateCliPathOptions(options);
 	const outputDir = options.outputDir || "C:\\Scans";
 	const linkageXmlPath = options.linkageXmlPath || path.join(outputDir, "linkage.xml");
 	const importIniPath = options.importIniPath || path.join(outputDir, "import.ini");
@@ -1252,6 +1272,7 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 
 	const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
 	let bridgeWorkDir;
+	let ephemeralVatechTempDir = null;
 	if (outputDir) {
 		const dirVerdict = validateBridgeOutputDir(outputDir, deps);
 		if (!dirVerdict.ok) {
@@ -1277,7 +1298,11 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 		if (vatechDirVerdict.ok) {
 			bridgeWorkDir = vatechDirVerdict.resolvedDir;
 		} else if (vatechDirVerdict.code === "PROTECTED_OUTPUT_DIR" && isForbiddenSystemPrefix(defaultVatechDir)) {
-			const fallbackVerdict = validateBridgeOutputDir(path.join(os.tmpdir(), "dente_vatech_bridge"), deps);
+			const bridgeTempBase =
+				typeof deps.userDataDir === "string" && deps.userDataDir.trim()
+					? path.join(path.resolve(deps.userDataDir.trim()), "bridge-temp")
+					: path.join(os.tmpdir(), "dente_vatech_bridge");
+			const fallbackVerdict = validateBridgeOutputDir(bridgeTempBase, deps);
 			if (!fallbackVerdict.ok) {
 				return {
 					success: false,
@@ -1286,7 +1311,9 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 					vendor: activeVendor,
 				};
 			}
-			bridgeWorkDir = fallbackVerdict.resolvedDir;
+			fs.mkdirSync(fallbackVerdict.resolvedDir, { recursive: true, mode: 0o700 });
+			ephemeralVatechTempDir = fs.mkdtempSync(path.join(fallbackVerdict.resolvedDir, "vatech-"));
+			bridgeWorkDir = ephemeralVatechTempDir;
 		} else {
 			return {
 				success: false,
@@ -1311,8 +1338,22 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 	let importIniPath;
 	let carestreamPatientDir;
 
+	const cleanupEphemeralVatechDir = () => {
+		if (!ephemeralVatechTempDir) return;
+		const dirToRemove = ephemeralVatechTempDir;
+		ephemeralVatechTempDir = null;
+		try {
+			fs.rmSync(dirToRemove, { recursive: true, force: true });
+		} catch (rmErr) {
+			logger.warn("Failed to remove ephemeral Vatech linkage temp dir", {
+				dirToRemove,
+				error: rmErr instanceof Error ? rmErr.message : String(rmErr),
+			});
+		}
+	};
+
 	if (activeVendor === "vatech") {
-		fs.mkdirSync(bridgeWorkDir, { recursive: true });
+		fs.mkdirSync(bridgeWorkDir, { recursive: true, mode: 0o700 });
 		linkageXmlPath = path.join(bridgeWorkDir, "linkage.xml");
 		writeBridgeTextFile(linkageXmlPath, generateVatechLinkageXml(patientPayload), "utf8");
 	} else if (activeVendor === "genoray") {
@@ -1354,6 +1395,7 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 			});
 
 			child.once("error", (err) => {
+				cleanupEphemeralVatechDir();
 				logger.warn("CLI bridge process spawn error", {
 					exePath: resolvedExe,
 					vendor: activeVendor,
@@ -1370,11 +1412,17 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 				});
 			});
 
+			if (ephemeralVatechTempDir && typeof child.once === "function") {
+				child.once("close", cleanupEphemeralVatechDir);
+				child.once("exit", cleanupEphemeralVatechDir);
+			}
+
 			const confirmTimer = setTimeout(() => {
 				if (typeof child.unref === "function") {
 					child.unref();
 				}
 				if (!child.pid || child.pid <= 0) {
+					cleanupEphemeralVatechDir();
 					settle({
 						success: false,
 						code: "SPAWN_NO_PID",
@@ -1385,6 +1433,12 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 						vendor: activeVendor,
 					});
 					return;
+				}
+				// Schedule delayed cleanup fallback when child is detached/unref'd so PHI never lingers on disk.
+				if (ephemeralVatechTempDir) {
+					const cleanupDelayMs = Number.isFinite(deps.tempCleanupDelayMs) ? Math.max(0, deps.tempCleanupDelayMs) : 5_000;
+					const cleanupTimer = setTimeout(cleanupEphemeralVatechDir, cleanupDelayMs);
+					if (typeof cleanupTimer.unref === "function") cleanupTimer.unref();
 				}
 				settle({
 					success: true,
@@ -1401,6 +1455,7 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 			}, 25);
 			if (typeof confirmTimer.unref === "function") confirmTimer.unref();
 		} catch (err) {
+			cleanupEphemeralVatechDir();
 			settle({
 				success: false,
 				code: "SPAWN_EXCEPTION",

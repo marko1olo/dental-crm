@@ -114,6 +114,28 @@ function validateNetworkPrinterTarget(rawHost, rawPort, allowedPrinters = []) {
 	return { ok: true, host: normalizedHost, port };
 }
 
+function validateAllowedPrinterName(printerName, allowedPrinters = []) {
+	if (!printerName) return { ok: true };
+	if (!Array.isArray(allowedPrinters) || allowedPrinters.length === 0) return { ok: true };
+	const allowedNames = allowedPrinters
+		.map((entry) => {
+			if (typeof entry === "string") return entry.trim().toLowerCase();
+			if (entry && typeof entry === "object" && typeof entry.name === "string") return entry.name.trim().toLowerCase();
+			return "";
+		})
+		.filter((name) => name && !isAllowedKktHost(name.split(":")[0]));
+	if (allowedNames.length === 0) return { ok: true };
+	if (!allowedNames.includes(String(printerName).trim().toLowerCase())) {
+		return {
+			ok: false,
+			status: 403,
+			errorCode: "PRINT_PRINTER_NOT_REGISTERED",
+			error: "Указанный принтер не входит в список разрешённых принтеров рабочего места.",
+		};
+	}
+	return { ok: true };
+}
+
 function validateKktRequestBody(body) {
 	if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
 		return { ok: false, status: 400, errorCode: "INVALID_KKT_REQUEST", error: "Ожидался JSON-объект параметров чека." };
@@ -781,8 +803,9 @@ function startDenteHwAgentServer({
 					sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати." }, origin);
 					return;
 				}
+				const registeredPrinters = resolveAllowedLabelPrinters();
 				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
-					const targetCheck = validateNetworkPrinterTarget(body.host, body.port, resolveAllowedLabelPrinters());
+					const targetCheck = validateNetworkPrinterTarget(body.host, body.port, registeredPrinters);
 					if (!targetCheck.ok) {
 						sendAgentJson(res, targetCheck.status, { success: false, errorCode: targetCheck.errorCode, error: targetCheck.error }, origin);
 						return;
@@ -791,6 +814,11 @@ function startDenteHwAgentServer({
 				const printerCheck = validatePrinterName(body.printerName);
 				if (!printerCheck.ok) {
 					sendAgentJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
+					return;
+				}
+				const allowNameCheck = validateAllowedPrinterName(printerCheck.value, registeredPrinters);
+				if (!allowNameCheck.ok) {
+					sendAgentJson(res, allowNameCheck.status, { success: false, errorCode: allowNameCheck.errorCode, error: allowNameCheck.error }, origin);
 					return;
 				}
 				const escPosParams = pickEscPosParams(body, printerCheck.value);
@@ -805,10 +833,11 @@ function startDenteHwAgentServer({
 					sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_REQUEST", error: "Ожидался JSON-объект параметров печати этикетки." }, origin);
 					return;
 				}
+				const registeredPrinters = resolveAllowedLabelPrinters();
 				const hasNetworkHost = body.host !== undefined && body.host !== null && String(body.host).trim() !== "";
 				let networkPrinterTarget = null;
 				if (hasNetworkHost) {
-					const targetCheck = validateNetworkPrinterTarget(body.host, body.port, resolveAllowedLabelPrinters());
+					const targetCheck = validateNetworkPrinterTarget(body.host, body.port, registeredPrinters);
 					if (!targetCheck.ok) {
 						sendAgentJson(res, targetCheck.status, { success: false, errorCode: targetCheck.errorCode, error: targetCheck.error }, origin);
 						return;
@@ -822,6 +851,11 @@ function startDenteHwAgentServer({
 				const printerCheck = validatePrinterName(body.printerName);
 				if (!printerCheck.ok) {
 					sendAgentJson(res, printerCheck.status, { success: false, errorCode: printerCheck.errorCode, error: printerCheck.error }, origin);
+					return;
+				}
+				const allowNameCheck = validateAllowedPrinterName(printerCheck.value, registeredPrinters);
+				if (!allowNameCheck.ok) {
+					sendAgentJson(res, allowNameCheck.status, { success: false, errorCode: allowNameCheck.errorCode, error: allowNameCheck.error }, origin);
 					return;
 				}
 				const docNameCheck = validateDocName(body.docName);
@@ -1042,6 +1076,7 @@ module.exports = {
 	isAllowedOrigin,
 	isAllowedKktHost,
 	validateKktRequestBody,
+	validateAllowedPrinterName,
 	validateNetworkPrinterTarget,
 	validatePrinterName,
 	validateTwainRequestBody,
