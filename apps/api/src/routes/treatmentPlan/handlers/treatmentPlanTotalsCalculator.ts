@@ -149,7 +149,7 @@ export function calculateEffectivePlanDiscount(params: {
 		planDiscountKopecks,
 	} = params;
 
-	if (discountMode === "none" || baseTotalKopecks <= 0) {
+	if (discountMode === "none" || discountMode === "on_selection" || baseTotalKopecks <= 0) {
 		return { discountKopecks: 0, finalTotalKopecks: baseTotalKopecks };
 	}
 

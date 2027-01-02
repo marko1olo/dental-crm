@@ -53,6 +53,7 @@ export interface AlfaBankAdapterConfig {
 	readonly password?: string | undefined;
 	readonly token?: string | undefined;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly webhookSecret: string;
 	readonly baseUrl?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
@@ -281,7 +282,7 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 
 		const res = await ssrfSafeAcquiringFetch(
 			"alfa",
-			`acquiring:${organizationId}:alfa`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:alfa`,
 			`${this.baseUrl}${endpoint}`,
 			{
 				method: "POST",
@@ -681,7 +682,7 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 		try {
 			const res = await ssrfSafeAcquiringFetch(
 				"alfa",
-				`acquiring:probe:${orgScope}:alfa`,
+				this.config.circuitKey?.trim() || `acquiring:probe:${orgScope}:alfa`,
 				`${this.baseUrl}/getOrderStatusExtended.do`,
 				{
 					method: "POST",

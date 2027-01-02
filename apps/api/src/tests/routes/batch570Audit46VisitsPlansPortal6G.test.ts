@@ -1135,7 +1135,7 @@ describe("Batch570 — Audit46 Critical: buildEffectiveDraft, % Discounts, Plan 
 			return res.otpCode;
 		};
 
-		// Cross-patient BOLA with PAT_A's OTP -> 400 InvalidPepCode
+		// Cross-patient BOLA with PAT_A's OTP -> 404 PlanNotFound BEFORE OTP check (does not burn OTP attempts)
 		const bolaOtp = await issueOtp(PLAN_PORTAL_ACTIVE);
 		const bolaRes = await portalApp.inject({
 			method: "POST",
@@ -1146,7 +1146,8 @@ describe("Batch570 — Audit46 Critical: buildEffectiveDraft, % Discounts, Plan 
 			},
 			payload: { pepCode: bolaOtp },
 		});
-		assert.equal(bolaRes.statusCode, 400);
+		assert.equal(bolaRes.statusCode, 404, bolaRes.body);
+		assert.equal(bolaRes.json<{ error: string }>().error, "PlanNotFound");
 
 		// Cross-patient BOLA with PAT_OTHER's own OTP -> 404 PlanNotFound (no state mutation)
 		const otherOtpRes = await withFixtureTenant(ORG_A, (tx) =>

@@ -43,6 +43,7 @@ export interface StripeAdapterConfig {
 	readonly secretKey: string;
 	readonly webhookSigningSecret: string;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly integrationMode?: "checkout_session" | "payment_intent" | undefined;
 	readonly webhookToleranceSeconds?: number | undefined;
@@ -191,7 +192,7 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 
 		const res = await ssrfSafeAcquiringFetch(
 			"stripe",
-			`acquiring:${organizationId}:stripe`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:stripe`,
 			`${this.baseUrl}${path}`,
 			{
 				method,

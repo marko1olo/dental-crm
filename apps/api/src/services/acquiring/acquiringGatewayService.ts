@@ -17,7 +17,7 @@ import {
 	splitMixedVatReceiptBigInt,
 } from "@dental/shared/finance";
 import type { Ffd12TaxationSystem } from "@dental/shared";
-import { and, asc, eq, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import {
 	appointments,
@@ -190,14 +190,6 @@ export function readFiscalizationOwnerFromPaymentReceipt(
 	return undefined;
 }
 
-function readProviderRefundIdFromPaymentReceipt(
-	fiscalReceipt: unknown,
-): string | undefined {
-	if (!isPlainRecord(fiscalReceipt)) return undefined;
-	const raw = fiscalReceipt.providerRefundId;
-	return typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : undefined;
-}
-
 export function isSaleSagaRow(saga: {
 	readonly operationKind?: string | null | undefined;
 }): boolean {
@@ -303,70 +295,62 @@ async function sumAlreadyRefundedKopecksInTx(
 	},
 ): Promise<AcquiringPriorRefundSummary> {
 	const mutationPrefix = `acquiring:${params.compositeOrderId}:`;
-	const candidateRows = await tx
+	const orderMatchPredicate = params.origPaymentId
+		? or(
+				eq(payments.parentPaymentId, params.origPaymentId),
+				sql`${payments.note} like ${`%[ref:${params.origPaymentId}]%`}`,
+				sql`${payments.clientMutationId} like ${`${mutationPrefix}%refund%`}`,
+			)
+		: sql`${payments.clientMutationId} like ${`${mutationPrefix}%refund%`}`;
+	const refundScopeWhere = and(
+		eq(payments.organizationId, params.organizationId),
+		sql`${payments.amountKopecks} < 0`,
+		inArray(payments.status, ["refunded", "paid"]),
+		orderMatchPredicate,
+	);
+
+	// Pure SQL BIGINT aggregate avoids .limit(500) truncation on long partial-refund histories.
+	const [sumRow] = await tx
 		.select({
-			id: payments.id,
-			amountKopecks: payments.amountKopecks,
-			status: payments.status,
-			parentPaymentId: payments.parentPaymentId,
-			note: payments.note,
-			clientMutationId: payments.clientMutationId,
-			fiscalReceipt: payments.fiscalReceipt,
+			totalRefundKop: sql<string>`coalesce(sum(-${payments.amountKopecks}), 0)::text`,
 		})
 		.from(payments)
-		.where(
-			and(
-				eq(payments.organizationId, params.organizationId),
-				sql`${payments.amountKopecks} < 0`,
-				params.origPaymentId
-					? or(
-							eq(payments.parentPaymentId, params.origPaymentId),
-							sql`${payments.note} like ${`%[ref:${params.origPaymentId}]%`}`,
-							sql`${payments.clientMutationId} like ${`${mutationPrefix}%refund%`}`,
-						)
-					: sql`${payments.clientMutationId} like ${`${mutationPrefix}%refund%`}`,
-			),
-		)
-		.limit(500);
+		.where(refundScopeWhere);
 
-	let alreadyRefundedKop = 0n;
+	const alreadyRefundedKop = parseStrictKopecksBigInt(
+		sumRow?.totalRefundKop ?? "0",
+		"payments.sumRefundedKopecks",
+		{ allowNegative: false },
+	);
+
 	let matchedRefundRow: AcquiringPriorRefundSummary["matchedRefundRow"];
-	const refTag = params.origPaymentId ? `[ref:${params.origPaymentId}]` : "";
 	const normalizedTargetRefundId = params.targetProviderRefundId?.trim() || undefined;
+	const dedupPredicates = [
+		...(normalizedTargetRefundId
+			? [sql`${payments.fiscalReceipt}->>'providerRefundId' = ${normalizedTargetRefundId}`]
+			: []),
+		...(params.targetClientMutationId
+			? [eq(payments.clientMutationId, params.targetClientMutationId)]
+			: []),
+	];
 
-	for (const row of candidateRows) {
-		const statusLower = String(row.status ?? "").trim().toLowerCase();
-		if (statusLower !== "refunded" && statusLower !== "paid") continue;
-		const amtKop = parseStrictKopecksBigInt(row.amountKopecks, "payments.amountKopecks");
-		if (amtKop >= 0n) continue;
-
-		const matchesParent = Boolean(
-			params.origPaymentId && row.parentPaymentId === params.origPaymentId,
-		);
-		const matchesRefTag = Boolean(
-			refTag && typeof row.note === "string" && row.note.includes(refTag),
-		);
-		const matchesOrderMutation = Boolean(
-			typeof row.clientMutationId === "string" &&
-				row.clientMutationId.startsWith(mutationPrefix) &&
-				row.clientMutationId.includes("refund"),
-		);
-		if (!matchesParent && !matchesRefTag && !matchesOrderMutation) continue;
-
-		alreadyRefundedKop += -amtKop;
-		if (!matchedRefundRow) {
-			const rowRefundId = readProviderRefundIdFromPaymentReceipt(row.fiscalReceipt);
-			const matchedByRefundId = Boolean(
-				normalizedTargetRefundId && rowRefundId === normalizedTargetRefundId,
-			);
-			const matchedByMutation = Boolean(
-				params.targetClientMutationId &&
-					row.clientMutationId === params.targetClientMutationId,
-			);
-			if (matchedByRefundId || matchedByMutation) {
+	if (dedupPredicates.length > 0) {
+		const [matched] = await tx
+			.select({
+				id: payments.id,
+				clientMutationId: payments.clientMutationId,
+				amountKopecks: payments.amountKopecks,
+			})
+			.from(payments)
+			.where(and(refundScopeWhere, or(...dedupPredicates)))
+			.orderBy(asc(payments.id))
+			.limit(1);
+		if (matched) {
+			const amtKop = parseStrictKopecksBigInt(matched.amountKopecks, "payments.amountKopecks");
+			if (amtKop < 0n) {
 				matchedRefundRow = {
-					id: row.id,
-					clientMutationId: row.clientMutationId,
+					id: matched.id,
+					clientMutationId: matched.clientMutationId,
 					amountKopecks: amtKop,
 				};
 			}
@@ -1810,37 +1794,67 @@ export async function refundAcquiringPaymentService(
 	}
 
 	if (refundRes.status === "pending") {
-		// Async bank refund (e.g. Tochka ON-REFUND / Payme state 21): keep saga TERMINAL_PENDING
+		// Async bank refund (e.g. T-Bank REFUNDING / Tochka ON-REFUND / Payme state 21): keep saga TERMINAL_PENDING
 		// so cumulative balance guards block over-refunding until final webhook/reconciliation confirms.
-		try {
-			await txRunner.runWriteTx(async (tx) => {
-				await tx
-					.update(paymentExecutionSagas)
-					.set({
-						state: "TERMINAL_PENDING",
-						providerTrxId: refundRes.providerRefundId,
-						lastError: mergeSagaLastErrorPreservingOwner(
-							preflight.sagaRow?.lastError,
-							refundRes.message,
-							preflight.clinicCtx.fiscalizationOwner,
-						),
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(paymentExecutionSagas.organizationId, input.organizationId),
-							eq(paymentExecutionSagas.id, preflight.reservedSagaId),
-						),
-					);
-			});
-		} catch (sagaErr: unknown) {
-			logger.warn(
+		let persisted = false;
+		let lastPersistErr: unknown;
+		for (let attempt = 1; attempt <= 2; attempt += 1) {
+			try {
+				await txRunner.runWriteTx(async (tx) => {
+					await tx
+						.update(paymentExecutionSagas)
+						.set({
+							state: "TERMINAL_PENDING",
+							providerTrxId: refundRes.providerRefundId,
+							lastError: mergeSagaLastErrorPreservingOwner(
+								preflight.sagaRow?.lastError,
+								refundRes.message,
+								preflight.clinicCtx.fiscalizationOwner,
+							),
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(paymentExecutionSagas.organizationId, input.organizationId),
+								eq(paymentExecutionSagas.id, preflight.reservedSagaId),
+							),
+						);
+				});
+				persisted = true;
+				break;
+			} catch (sagaErr: unknown) {
+				lastPersistErr = sagaErr;
+				logger.warn(
+					{
+						organizationId: input.organizationId,
+						reservedSagaId: preflight.reservedSagaId,
+						providerRefundId: refundRes.providerRefundId,
+						attempt,
+						err: safeLogError(sagaErr),
+					},
+					"Failed to persist pending acquiring refund providerRefundId on saga",
+				);
+			}
+		}
+		if (!persisted) {
+			logger.error(
 				{
 					organizationId: input.organizationId,
 					reservedSagaId: preflight.reservedSagaId,
-					err: safeLogError(sagaErr),
+					provider: input.provider,
+					providerRefundId: refundRes.providerRefundId,
+					needsReconciliation: true,
+					err: safeLogError(lastPersistErr),
 				},
-				"Failed to persist pending acquiring refund providerRefundId on saga",
+				"Exhausted retries persisting pending acquiring refund providerRefundId; escalating 503 needsReconciliation",
+			);
+			throw new AcquiringGatewayError(
+				input.provider,
+				"ACQUIRING_HTTP_ERROR",
+				`Банк принял возврат (${refundRes.providerRefundId}) в обработку, но сохранить номер возврата не удалось. Требуется ручная сверка с банком.`,
+				503,
+				true,
+				true,
 			);
 		}
 		return {

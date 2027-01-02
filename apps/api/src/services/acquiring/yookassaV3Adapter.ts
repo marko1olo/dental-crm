@@ -66,6 +66,7 @@ export interface YookassaV3AdapterConfig {
 	readonly shopId: string;
 	readonly secretKey: string;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly webhookHmacSecret?: string | undefined;
 	readonly allowedWebhookCidrs?: readonly string[] | undefined;
@@ -268,7 +269,7 @@ export class YookassaV3Adapter implements AcquiringProviderAdapter {
 
 		const res = await ssrfSafeAcquiringFetch(
 			"yookassa",
-			`acquiring:${organizationId}:yookassa`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:yookassa`,
 			`${this.baseUrl}${path}`,
 			{
 				method,

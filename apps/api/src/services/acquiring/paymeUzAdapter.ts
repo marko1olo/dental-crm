@@ -47,6 +47,7 @@ export interface PaymeUzAdapterConfig {
 	readonly merchantId: string;
 	readonly secretKey: string;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly useReceiptsApi?: boolean | undefined;
 	readonly defaultPackageCode?: string | undefined;
@@ -202,7 +203,7 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 	): Promise<Record<string, unknown>> {
 		const res = await ssrfSafeAcquiringFetch(
 			"payme",
-			`acquiring:${organizationId}:payme`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:payme`,
 			this.baseUrl,
 			{
 				method: "POST",
@@ -602,7 +603,7 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 		try {
 			const res = await ssrfSafeAcquiringFetch(
 				"payme",
-				`acquiring:probe:${orgScope}:payme`,
+				this.config.circuitKey?.trim() || `acquiring:probe:${orgScope}:payme`,
 				this.baseUrl,
 				{
 					method: "POST",

@@ -9,10 +9,8 @@ export function normalizePackagingType(rawPackagingType?: string): Sterilization
 	const pt = String(rawPackagingType || "").trim().toLowerCase();
 	if (!pt) return null;
 	if (Object.hasOwn(STERILIZATION_PACKAGING_TYPES, pt)) return pt as SterilizationPackagingType;
-	if (pt === "kraft_self_seal") return "kraft_self_adhesive";
 	if (pt.includes("kombin") || pt.includes("laminat")) return "laminated_heat_sealed";
 	if (pt.includes("kasset") || pt.includes("cassette")) return "metal_cassette";
-	if (pt === "kraft_pouch" || pt === "kraft_bag") return "kraft_heat_sealed";
 	return null;
 }
 

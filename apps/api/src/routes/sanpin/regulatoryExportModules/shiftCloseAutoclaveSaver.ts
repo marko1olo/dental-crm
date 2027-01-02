@@ -33,7 +33,6 @@ function resolvePackagingType(raw?: string): SterilizationPackagingType | null {
 	if (trimmed.includes("laminat") || trimmed.includes("kombin")) return "laminated_heat_sealed";
 	if (trimmed.includes("adhesive") || trimmed.includes("samokley")) return "kraft_self_adhesive";
 	if (trimmed.includes("cassette") || trimmed.includes("kasset")) return "metal_cassette";
-	if (trimmed === "kraft_pouch" || trimmed === "kraft_bag") return "kraft_heat_sealed";
 	return null;
 }
 

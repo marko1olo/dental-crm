@@ -76,6 +76,7 @@ export interface KaspiPayAdapterConfig {
 	readonly merchantId: string;
 	readonly webhookSecret: string;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }
@@ -157,7 +158,7 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 
 		const res = await ssrfSafeAcquiringFetch(
 			"kaspi",
-			`acquiring:${organizationId}:kaspi`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:kaspi`,
 			`${this.baseUrl}${path}`,
 			{
 				method,

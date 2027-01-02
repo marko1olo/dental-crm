@@ -109,6 +109,7 @@ export class AcquiringGatewayError extends Error {
 	readonly statusCode: number;
 	readonly providerCode: AcquiringProviderCode;
 	readonly retryable: boolean;
+	readonly needsReconciliation: boolean;
 
 	constructor(
 		providerCode: AcquiringProviderCode,
@@ -116,6 +117,7 @@ export class AcquiringGatewayError extends Error {
 		message: string,
 		statusCode = 502,
 		retryable = false,
+		needsReconciliation = false,
 	) {
 		super(message);
 		this.name = "AcquiringGatewayError";
@@ -123,6 +125,7 @@ export class AcquiringGatewayError extends Error {
 		this.code = code;
 		this.statusCode = statusCode;
 		this.retryable = retryable;
+		this.needsReconciliation = needsReconciliation;
 	}
 }
 

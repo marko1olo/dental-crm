@@ -181,12 +181,12 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 		assert.strictEqual(alertFresh, null);
 	});
 
-	test("4b. Unpacked instrument (unpacked) older than current shift (1 day ago) is flagged as EXPIRED (CRITICAL) with statutory 0 days", () => {
+	test("4b. Instrument without packaging (null) older than current shift (1 day ago) is flagged as EXPIRED (CRITICAL) with statutory 0 days", () => {
 		const yesterday = new Date(fixedNow.getTime() - 26 * 60 * 60 * 1000); // 26 hours ago
 		const unpackedPack: KraftPackEvaluationInput = {
 			id: "pack-unpacked-yesterday",
 			organizationId: orgId,
-			packagingType: "unpacked",
+			packagingType: null,
 			itemsDescription: "Пинцеты и зонды на лотке",
 			status: "completed",
 			timestamp: yesterday,
@@ -198,12 +198,12 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 		assert.ok(alert.message.includes("норматив 0 суток — только текущая смена"));
 	});
 
-	test("4c. Unpacked instrument sterilized today (same shift) is not expired", () => {
+	test("4c. Instrument without packaging (null) sterilized today (same shift) is not expired", () => {
 		const todayShift = new Date(fixedNow.getTime() - 2 * 60 * 60 * 1000); // 2 hours ago
 		const unpackedPack: KraftPackEvaluationInput = {
 			id: "pack-unpacked-today",
 			organizationId: orgId,
-			packagingType: "unpacked",
+			packagingType: null,
 			itemsDescription: "Стерильный лоток текущей смены",
 			status: "completed",
 			timestamp: todayShift,

@@ -888,7 +888,7 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 						organizationId: ORG_A,
 						userId: DOCTOR_A,
 						count: 15,
-						packagingType: "kraft_bag_combined",
+						packagingType: "laminated_heat_sealed",
 						indicatorType: "class5_integrating",
 						cycleNumber: 1,
 						barcode: "DNT-NEON6-01",

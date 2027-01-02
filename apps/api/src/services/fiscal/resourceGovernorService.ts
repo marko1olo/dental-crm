@@ -75,16 +75,24 @@ export class ResourceLeaseArbitrator {
 		const ownerOrgId = options?.organizationId?.trim() || undefined;
 
 		const maxForWorkload = this.budget.maxWorkloadMb[request.workload];
+		const getTenantUsedMb = (): number => {
+			if (!ownerOrgId) return this.getUsedRamMb(nowMs);
+			let tenantSum = 0;
+			for (const lease of this.activeLeases.values()) {
+				if (lease.organizationId === ownerOrgId) {
+					tenantSum += lease.grantedRamMb;
+				}
+			}
+			return tenantSum;
+		};
 		if (request.requestedRamMb > maxForWorkload) {
+			const visibleUsedMb = getTenantUsedMb();
 			return {
 				granted: false,
 				reason: "denied_hard_cap",
 				lease: null,
-				availableRamMb: Math.max(
-					0,
-					this.budget.leasePoolBudgetMb - this.getUsedRamMb(nowMs),
-				),
-				usedRamMb: this.getUsedRamMb(nowMs),
+				availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - visibleUsedMb),
+				usedRamMb: visibleUsedMb,
 			};
 		}
 
@@ -95,9 +103,16 @@ export class ResourceLeaseArbitrator {
 		const preemptedLeaseIds: string[] = [];
 
 		if (usedMb + request.requestedRamMb > this.budget.leasePoolBudgetMb) {
-			// Collect strictly lower-priority leases (higher numeric priority = lower importance)
+			// Tenant-isolated eviction: when organizationId is present, only evict strictly
+			// lower-priority leases owned by the same tenant so one clinic cannot preempt another.
 			const evictable = Array.from(this.activeLeases.values())
-				.filter((lease) => lease.priority > priority)
+				.filter((lease) => {
+					if (lease.priority <= priority) return false;
+					if (ownerOrgId !== undefined && lease.organizationId !== ownerOrgId) {
+						return false;
+					}
+					return true;
+				})
 				.sort((a, b) => {
 					if (a.priority !== b.priority) return b.priority - a.priority;
 					return a.expiresAtMs - b.expiresAtMs;
@@ -124,12 +139,13 @@ export class ResourceLeaseArbitrator {
 		}
 
 		if (usedMb + request.requestedRamMb > this.budget.leasePoolBudgetMb) {
+			const visibleUsedMb = getTenantUsedMb();
 			return {
 				granted: false,
 				reason: "denied_higher_priority_active",
 				lease: null,
-				availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - usedMb),
-				usedRamMb: usedMb,
+				availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - visibleUsedMb),
+				usedRamMb: visibleUsedMb,
 			};
 		}
 
@@ -160,13 +176,13 @@ export class ResourceLeaseArbitrator {
 			request.ttlMs,
 		);
 
-		const nextUsed = usedMb + request.requestedRamMb;
+		const visibleNextUsed = getTenantUsedMb();
 		return {
 			granted: true,
 			reason: "granted",
 			lease: grant,
-			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - nextUsed),
-			usedRamMb: nextUsed,
+			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - visibleNextUsed),
+			usedRamMb: visibleNextUsed,
 		};
 	}
 
@@ -199,11 +215,13 @@ export class ResourceLeaseArbitrator {
 		const usedRamMb = orgFilter
 			? leases.reduce((acc, item) => acc + item.grantedRamMb, 0)
 			: totalUsedRamMb;
+		// Mask other tenants' RAM usage in tenant-scoped snapshots to prevent cross-tenant side channels.
+		const effectiveAvailableBasis = orgFilter ? usedRamMb : totalUsedRamMb;
 		return {
 			tier: this.tier,
 			budget: this.budget,
 			usedRamMb,
-			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - totalUsedRamMb),
+			availableRamMb: Math.max(0, this.budget.leasePoolBudgetMb - effectiveAvailableBasis),
 			activeLeases: leases,
 		};
 	}

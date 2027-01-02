@@ -90,7 +90,7 @@ export async function handleStageTransition(
 					targetStatus = "Approved";
 					break;
 				case "in_progress_abandoned":
-					targetStatus = "Active";
+					targetStatus = isTreatmentPlanStatus(existing.status) ? existing.status : "Active";
 					break;
 				case "completed":
 					targetStatus = "Completed";

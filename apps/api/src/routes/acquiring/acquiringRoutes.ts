@@ -425,6 +425,7 @@ export async function registerAcquiringRoutes(
 					return reply.status(err.statusCode).send({
 						error: err.code,
 						message: err.message,
+						...(err.needsReconciliation ? { needsReconciliation: true } : {}),
 					});
 				}
 				request.log.warn(

@@ -1,23 +1,19 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
-	auditEvents,
 	patients,
-	treatmentItems,
 	treatmentPlanItemsNew,
 	treatmentPlanStages,
 	treatmentPlans,
 } from "../../../db/schema.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { extractIdempotencyKey } from "../../../utils/httpIdempotency.js";
-import { cancelRejectedPlanTierLedgerItems } from "../handlers/mutations/planLedgerSync.js";
 import {
-	createInvoiceForApprovedPlan,
-	type CreatedInvoiceSummary,
-} from "../handlers/mutations/statusTreatmentPlanHandler.js";
-import { assertPlanStatusTransitionAllowed } from "../handlers/mutations/treatmentPlanStatusMachine.js";
+	approveTreatmentPlanTx,
+	assertPlanStatusTransitionAllowed,
+} from "../handlers/mutations/treatmentPlanStatusMachine.js";
 import { handleOtpRequest, verifyOtpCodeDetailed } from "./pepOtpService.js";
 import { signTreatmentPlanPepSchema } from "./pepTypes.js";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
@@ -253,88 +249,35 @@ export async function handleSignTreatmentPlanPep(
 			verificationLevel,
 		};
 
-		const [updated] = await executor
-			.update(treatmentPlans)
-			.set({
-				patientSignature: JSON.stringify(pepRecord),
-				status: "Approved",
-				approvedAt: planToLock.approvedAt ?? new Date(),
-				updatedAt: new Date(),
-			})
-			.where(and(eq(treatmentPlans.id, planId), eq(treatmentPlans.organizationId, organizationId)))
-			.returning();
+		const actorUserId = await resolveVerifiedActorUserId(
+			executor,
+			organizationId,
+			actorUserIdParam,
+			request,
+		);
+		const auditReason = verifiedByOtp
+			? `План лечения «${planToLock.name}» утверждён и подтверждён одноразовым кодом ПЭП (${pepMethodKey})`
+			: pepMethodKey === "pep_qr_touch"
+				? `План лечения «${planToLock.name}» утверждён по снимку касания QR (без проверки одноразового кода)`
+				: `План лечения «${planToLock.name}» утверждён на бумажном носителе (${verificationLevel === "paper_scan_attached" ? "вложение прикреплено" : "без вложения"}, без криптопроверки ПЭП)`;
 
-		let invoice: CreatedInvoiceSummary | null = null;
-		if (updated) {
-			await executor
-				.update(treatmentItems)
-				.set({ status: "approved", treatmentPlanId: planId })
-				.where(
-					and(
-						eq(treatmentItems.organizationId, organizationId),
-						eq(treatmentItems.patientId, planToLock.patientId),
-						eq(treatmentItems.status, "proposed"),
-						or(
-							eq(treatmentItems.treatmentPlanId, planId),
-							sql`${treatmentItems.treatmentPlanItemId} IN (SELECT id FROM treatment_plan_items_new WHERE plan_id = ${planId} AND organization_id = ${organizationId})`,
-						),
-					),
-				);
+		const approval = await approveTreatmentPlanTx(executor, {
+			organizationId,
+			planId,
+			expectedPatientId: planToLock.patientId,
+			patientSignature: JSON.stringify(pepRecord),
+			actorUserId,
+			auditAction: "TREATMENT_PLAN_SIGNED_PEP",
+			auditReason,
+			log: request.log,
+		});
 
-			await cancelRejectedPlanTierLedgerItems(executor, {
-				organizationId,
-				patientId: planToLock.patientId,
-				approvedPlanId: planId,
-				planGroupId: planToLock.planGroupId,
-			});
-
-			invoice = await createInvoiceForApprovedPlan(executor, {
-				organizationId,
-				patientId: planToLock.patientId,
-				planId,
-				planName: updated.name || planToLock.name || "Комплексный план лечения",
-				planTotalPriceRub: kopecksToRubles(
-					requireSafeKopecksNumber(
-						updated.totalPriceKopecks ?? planToLock.totalPriceKopecks,
-						"treatment_plans.total_price_kopecks",
-					),
-				),
-				discountMode: updated.discountMode || planToLock.discountMode,
-				planDiscountPercent: updated.planDiscountPercent
-					? Number(updated.planDiscountPercent)
-					: (planToLock.planDiscountPercent ? Number(planToLock.planDiscountPercent) : 0),
-				planDiscountRub: kopecksToRubles(
-					requireSafeKopecksNumber(
-						updated.planDiscountKopecks ?? planToLock.planDiscountKopecks,
-						"treatment_plans.plan_discount_kopecks",
-					),
-				),
-				planDiscountKopecks: updated.planDiscountKopecks != null ? BigInt(updated.planDiscountKopecks) : (planToLock.planDiscountKopecks != null ? BigInt(planToLock.planDiscountKopecks) : null),
-				totalPriceKopecks: updated.totalPriceKopecks != null ? BigInt(updated.totalPriceKopecks) : (planToLock.totalPriceKopecks != null ? BigInt(planToLock.totalPriceKopecks) : null),
-			});
-
-			const actorUserId = await resolveVerifiedActorUserId(
-				executor,
-				organizationId,
-				actorUserIdParam,
-				request,
-			);
-
-			const auditReason = verifiedByOtp
-				? `План лечения «${planToLock.name}» утверждён и подтверждён одноразовым кодом ПЭП (${pepMethodKey})`
-				: pepMethodKey === "pep_qr_touch"
-					? `План лечения «${planToLock.name}» утверждён по снимку касания QR (без проверки одноразового кода)`
-					: `План лечения «${planToLock.name}» утверждён на бумажном носителе (${verificationLevel === "paper_scan_attached" ? "вложение прикреплено" : "без вложения"}, без криптопроверки ПЭП)`;
-
-			await executor.insert(auditEvents).values({
-				organizationId,
-				actorUserId,
-				entityType: "treatment_plan",
-				entityId: planId,
-				action: "TREATMENT_PLAN_SIGNED_PEP",
-				reason: auditReason,
-			});
+		if (approval.notFound) {
+			return { kind: "not_found" as const };
 		}
+
+		const updated = approval.updatedPlan;
+		const invoice = approval.createdInvoice;
 
 		const targetPatientId = planToLock.patientId;
 		onTenantTxCommit(() => {
@@ -342,23 +285,6 @@ export async function handleSignTreatmentPlanPep(
 				type: "TREATMENT_PLAN_PEP_SIGNED",
 				payload: { planId, patientId: targetPatientId, signature: pepRecord },
 			});
-			if (invoice) {
-				try {
-					wsBroker.broadcastToOrganization(organizationId, {
-						type: "INVOICE_CREATED",
-						payload: {
-							invoiceId: invoice.id,
-							invoiceNumber: invoice.invoiceNumber,
-							patientId: targetPatientId,
-							patientName: invoice.patientName,
-							totalAmountRub: invoice.totalAmountRub,
-							status: "draft",
-						},
-					});
-				} catch (wsErr) {
-					request.log.warn({ err: wsErr }, "WebSocket broadcast failed for INVOICE_CREATED from plan PEP signing");
-				}
-			}
 		});
 
 		return {

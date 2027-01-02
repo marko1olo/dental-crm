@@ -101,8 +101,16 @@ export async function guardAndRollbackApprovedPlanInTx(
 			),
 		)
 		.orderBy(asc(patientInvoices.id))
-		.limit(100)
+		.limit(101)
 		.for("update");
+
+	if (linkedInvoices.length > 100) {
+		throw new TreatmentPlanRouteError(
+			409,
+			"TooManyLinkedInvoices",
+			"У плана лечения более 100 связанных счетов — автоматический откат остановлен. Проверьте счета вручную.",
+		);
+	}
 
 	if (linkedInvoices.length > 0) {
 		const invoiceIds = linkedInvoices.map((inv) => inv.id);
@@ -276,7 +284,13 @@ export interface TransitionTreatmentPlanStatusParams {
 	expectedPatientId?: string | undefined;
 	selectedTier?: string | undefined;
 	curatorFunnelStage?: string | undefined;
-	auditAction?: "TREATMENT_PLAN_APPROVED" | "TREATMENT_PLAN_STATUS_CHANGED" | "TREATMENT_PLAN_STAGE_TRANSITION" | undefined;
+	patientSignature?: string | undefined;
+	auditAction?:
+		| "TREATMENT_PLAN_APPROVED"
+		| "TREATMENT_PLAN_STATUS_CHANGED"
+		| "TREATMENT_PLAN_STAGE_TRANSITION"
+		| "TREATMENT_PLAN_SIGNED_PEP"
+		| undefined;
 	auditReason?: string | undefined;
 	actorUserId?: string | null | undefined;
 	emitPlanUpdatedEvent?: boolean | undefined;
@@ -311,6 +325,7 @@ export async function transitionTreatmentPlanStatusTx(
 		expectedPatientId,
 		selectedTier,
 		curatorFunnelStage,
+		patientSignature,
 		auditAction,
 		auditReason,
 		actorUserId = null,
@@ -366,6 +381,7 @@ export async function transitionTreatmentPlanStatusTx(
 		...(isApproved ? { approvedAt: planToLock.approvedAt ?? now } : {}),
 		...(selectedTier ? { alternativeTier: selectedTier } : {}),
 		...(curatorFunnelStage ? { curatorFunnelStage } : {}),
+		...(patientSignature !== undefined ? { patientSignature } : {}),
 	};
 
 	const [updatedPlan] = await tx

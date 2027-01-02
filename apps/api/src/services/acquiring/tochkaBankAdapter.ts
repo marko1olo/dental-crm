@@ -56,6 +56,7 @@ export interface TochkaBankAdapterConfig {
 	readonly bearerToken: string;
 	readonly customerCode: string;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly merchantId?: string | undefined;
 	readonly accountId?: string | undefined;
 	readonly webhookSecret?: string | undefined;
@@ -261,7 +262,7 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 	): Promise<Record<string, unknown>> {
 		const res = await ssrfSafeAcquiringFetch(
 			"tochka",
-			`acquiring:${organizationId}:tochka`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:tochka`,
 			fullUrl,
 			{
 				method,
@@ -699,7 +700,7 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 		try {
 			const res = await ssrfSafeAcquiringFetch(
 				"tochka",
-				`acquiring:probe:${orgScope}:tochka`,
+				this.config.circuitKey?.trim() || `acquiring:probe:${orgScope}:tochka`,
 				`${this.baseUrl}/retailers`,
 				{
 					method: "GET",

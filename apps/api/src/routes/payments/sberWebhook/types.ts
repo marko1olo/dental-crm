@@ -33,6 +33,7 @@ export type InitiateSberPosPaymentInput = z.infer<
 export const executeSberPosTransactionSchema = z
 	.object({
 		terminalId: z.string().trim().min(1).optional(),
+		merchantId: z.string().trim().min(1).optional(),
 		operation: z.enum(["sale", "refund", "void"]).default("sale"),
 		amountKopecks: z.number().int().min(0).default(0),
 		orderId: z.string().trim().optional(),
@@ -43,6 +44,8 @@ export const executeSberPosTransactionSchema = z
 		invoiceId: z.string().uuid().optional(),
 		cardHash: z.string().trim().optional(),
 		cardIssuer: z.string().trim().optional(),
+		aid: z.string().trim().optional(),
+		tvr: z.string().trim().optional(),
 	})
 	.strict();
 

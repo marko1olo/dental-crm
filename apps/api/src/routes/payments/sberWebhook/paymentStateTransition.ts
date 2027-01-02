@@ -16,6 +16,7 @@ import {
 	visits,
 } from "../../../db/schema.js";
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { parseStrictKopecksBigInt } from "../../../lib/moneyBigint.js";
 import { PENDING_REFUND_SAGA_STATES } from "../../../services/acquiring/acquiringGatewayService.js";
 import { resolveDuplicatePaymentAlertInTx } from "../../../services/daemons/proactiveAlertsRepository.js";
 import {
@@ -71,6 +72,15 @@ export async function ensureSberAccountingPeriodOpenInTx(
 	}
 }
 
+/** SSOT lookup matching Sberbank POS, legacy Sberbank, and acquiring gateway payment rows. */
+export function buildSberPaymentLookupPredicates(orderId: string) {
+	return or(
+		eq(payments.clientMutationId, `sberpos:${orderId}`),
+		eq(payments.clientMutationId, `sberbank:${orderId}`),
+		eq(payments.clientMutationId, `acquiring:sberbank:${orderId}`),
+	);
+}
+
 export async function hasPendingSberRefundSagaInTx(
 	tx: TenantDb,
 	orgId: string,
@@ -81,6 +91,7 @@ export async function hasPendingSberRefundSagaInTx(
 	const predicates = [
 		eq(paymentExecutionSagas.providerOrderId, orderId),
 		sql`${paymentExecutionSagas.clientMutationId} LIKE ${`sberpos:${orderId}:refund%`}`,
+		sql`${paymentExecutionSagas.clientMutationId} LIKE ${`sberbank:${orderId}:refund%`}`,
 		sql`${paymentExecutionSagas.clientMutationId} LIKE ${`acquiring:sberbank:${orderId}:refund:%`}`,
 	];
 	if (origPaymentId) {
@@ -115,29 +126,24 @@ export async function sumSberPriorRefundsKopecksInTx(
 	if (origPaymentId) {
 		matchPredicates.unshift(eq(payments.parentPaymentId, origPaymentId));
 	}
-	const rows = await tx
+	const [sumRow] = await tx
 		.select({
-			amountKopecks: payments.amountKopecks,
-			status: payments.status,
+			totalRefundedKop: sql<string>`coalesce(sum(-${payments.amountKopecks}), 0)::text`,
 		})
 		.from(payments)
 		.where(
 			and(
 				eq(payments.organizationId, orgId),
 				sql`${payments.amountKopecks} < 0`,
+				inArray(payments.status, ["refunded", "paid"]),
 				or(...matchPredicates),
 			),
-		)
-		.limit(500);
-	let totalRefundedKop = 0n;
-	for (const row of rows) {
-		const statusLower = (row.status ?? "").trim().toLowerCase();
-		if (statusLower !== "refunded" && statusLower !== "paid") continue;
-		if (row.amountKopecks !== null && row.amountKopecks < 0n) {
-			totalRefundedKop += -row.amountKopecks;
-		}
-	}
-	return totalRefundedKop;
+		);
+	return parseStrictKopecksBigInt(
+		sumRow?.totalRefundedKop ?? "0",
+		"sberWebhook.priorRefundsKopecks",
+		{ allowNegative: false },
+	);
 }
 
 export async function validateSberInvoiceInTx(
@@ -150,13 +156,23 @@ export async function validateSberInvoiceInTx(
 	| { readonly ok: true }
 	| {
 			readonly ok: false;
-			readonly statusCode: 404 | 409;
+			readonly statusCode: 400 | 404 | 409;
 			readonly body: { readonly error: string; readonly message: string };
 	  }
 > {
 	const trimmed = invoiceId?.trim();
-	if (!trimmed || !isValidUuid(trimmed)) {
+	if (!trimmed) {
 		return { ok: true };
+	}
+	if (!isValidUuid(trimmed)) {
+		return {
+			ok: false,
+			statusCode: 400,
+			body: {
+				error: "InvalidInvoiceId",
+				message: `Некорректный формат идентификатора счёта '${trimmed}'. Ожидается UUID.`,
+			},
+		};
 	}
 	const [invoice] = await tx
 		.select({
@@ -338,7 +354,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 			}
 		}
 
-		// Pessimistically lock payments row for this order (both sberpos: and sberbank: prefixes)
+		// Pessimistically lock payments row for this order (sberpos:, sberbank:, acquiring:sberbank:)
 		const clientMutationId = `sberpos:${lockedTx.orderId}`;
 		const [lockedPayment] = await tx
 			.select()
@@ -346,10 +362,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 			.where(
 				and(
 					eq(payments.organizationId, orderOrgResolution.organizationId),
-					or(
-						eq(payments.clientMutationId, clientMutationId),
-						eq(payments.clientMutationId, `sberbank:${lockedTx.orderId}`),
-					),
+					buildSberPaymentLookupPredicates(lockedTx.orderId),
 				),
 			)
 			.orderBy(asc(payments.id))
@@ -461,11 +474,14 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 
 			if (nextStatus === "REFUNDED" || nextStatus === "REVERSED") {
 				const refundTargetPayment = lockedPayment;
+				const refundPaymentMethod: "card" | "online" =
+					refundTargetPayment?.method === "online" ? "online" : "card";
 				const refundKopecks = requireSafeKopecksNumber(
 					remainingRefundKop,
 					"sberWebhook.remainingRefundKopecks",
 				);
 				let refundLedgerPaymentId = refundTargetPayment?.id ?? null;
+				let insertedNewCounterRow = true;
 				const returnReceiptMutationId =
 					alreadyRefundedKop > 0n
 						? `${clientMutationId}:return:final`
@@ -485,7 +501,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 									lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
 										? lockedTx.invoiceId
 										: null,
-								method: "card",
+								method: refundPaymentMethod,
 								status: "refunded",
 								amountKopecks: -remainingRefundKop,
 								paidAt: new Date(),
@@ -502,6 +518,8 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 							.returning({ id: payments.id });
 						if (counterRow) {
 							refundLedgerPaymentId = counterRow.id;
+						} else {
+							insertedNewCounterRow = false;
 						}
 					}
 
@@ -544,12 +562,16 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 							: `Отмена POS подтверждена уведомлением терминала — задача закрыта (${lockedTx.orderId})`,
 				});
 
-				if (refundTargetPayment && refundTargetPayment.status === "paid") {
+				if (
+					refundTargetPayment &&
+					refundTargetPayment.status === "paid" &&
+					insertedNewCounterRow
+				) {
 					await applyAcquiringCashboxLedgerInTx(tx, {
 						organizationId: lockedTx.organizationId,
 						direction: "refund",
 						amountKopecks: refundKopecks,
-						paymentMethod: "card",
+						paymentMethod: refundPaymentMethod,
 						patientId: lockedTx.patientId,
 						paymentId: refundLedgerPaymentId ?? refundTargetPayment.id,
 						invoiceId: lockedTx.invoiceId,
@@ -576,7 +598,8 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 						cashierFullName: fiscalMeta.cashierFullName,
 						operationType: "income_return",
 						taxationSystem: fiscalMeta.taxationSystem,
-						electronicCardKopecks: refundKopecks,
+						electronicCardKopecks: refundPaymentMethod === "card" ? refundKopecks : 0,
+						sbpKopecks: refundPaymentMethod === "online" ? refundKopecks : 0,
 						totalKopecks: refundKopecks,
 						items: [
 							{

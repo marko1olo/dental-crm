@@ -24,13 +24,12 @@ export function normalizeSterilizationBody(raw: unknown): Record<string, unknown
 			const pt = body.packagingType.trim().toLowerCase();
 			if (pt === "") {
 				body.packagingType = null;
-			} else if (pt === "kraft_pouch" || pt === "kraft_bag" || pt === "kraft_heat_sealed") {
+			} else if (pt === "kraft_heat_sealed") {
 				body.packagingType = "kraft_heat_sealed";
-			} else if (pt === "kraft_self_seal" || pt === "kraft_self_adhesive") {
+			} else if (pt === "kraft_self_adhesive") {
 				body.packagingType = "kraft_self_adhesive";
 			} else if (
 				pt === "laminated_heat_sealed" ||
-				pt === "kraft_bag_combined" ||
 				pt.includes("laminat") ||
 				pt.includes("kombin")
 			) {

@@ -19,7 +19,7 @@ import {
 } from "../../db/schema.js";
 import { safeLogError } from "../../observability/logger.js";
 import { issuePepSmsOtpInTx } from "../documents/pepOtpCore.js";
-import { verifyOtpCode } from "../treatmentPlan/pep/pepOtpService.js";
+import { verifyOtpCode, verifyOtpCodeDetailed } from "../treatmentPlan/pep/pepOtpService.js";
 import { approveTreatmentPlanTx } from "../treatmentPlan/handlers/mutations/treatmentPlanStatusMachine.js";
 import { TreatmentPlanRouteError } from "../treatmentPlan/treatmentPlanRouteError.js";
 import { buildOfficialPepAttestationSvg } from "../../services/medlegal/signingEngine/signingEngine.js";
@@ -706,7 +706,7 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 				.limit(1);
 
 			const selectedTier =
-				readStringProp(patientRow?.administrativeProfile, "selectedTreatmentTier") || "standard";
+				readStringProp(patientRow?.administrativeProfile, "selectedTreatmentTier") || null;
 
 			if (dbPlans.length === 0) {
 				// [POR-06] Честный пустой стейт (Empty State): никаких хардкодов Straumann на 540 000 ₽!
@@ -884,13 +884,48 @@ export async function registerPortalDocumentsRoutes(server: FastifyInstance): Pr
 
 			const selectedTier =
 				parsedBody.data.selectedTier?.trim() || undefined;
-			const isCodeValid = await verifyOtpCode(
+
+			// Проверяем существование и публикацию плана ДО проверки OTP, чтобы не сжигать попытки кода на 404/Draft.
+			const precheckPlan = await withTenantReadCtx(auth.organizationId, async (tx) => {
+				const [row] = await tx
+					.select({ id: treatmentPlans.id, status: treatmentPlans.status })
+					.from(treatmentPlans)
+					.where(
+						and(
+							eq(treatmentPlans.id, planId),
+							eq(treatmentPlans.organizationId, auth.organizationId),
+							eq(treatmentPlans.patientId, auth.patientId),
+						),
+					)
+					.limit(1);
+				return row ?? null;
+			});
+			if (!precheckPlan) {
+				reply.status(404);
+				return { error: "PlanNotFound", message: "План лечения не найден." };
+			}
+			if (precheckPlan.status === "Draft") {
+				reply.status(409);
+				return {
+					error: "PlanNotPublished",
+					message: "План лечения ещё не опубликован врачом для подтверждения.",
+				};
+			}
+
+			const otpOutcome = await verifyOtpCodeDetailed(
 				planId,
 				pepCode,
 				auth.organizationId,
 				auth.patientId,
 			);
-			if (!isCodeValid) {
+			if (!otpOutcome.ok) {
+				if (otpOutcome.reason === "attempts_exceeded") {
+					reply.status(429);
+					return {
+						error: "OtpAttemptsExceeded",
+						message: "Превышено допустимое число попыток ввода SMS-кода. Запросите новый код.",
+					};
+				}
 				reply.status(400);
 				return {
 					error: "InvalidPepCode",

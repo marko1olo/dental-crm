@@ -75,7 +75,11 @@ export function decodeVatechTagBuffer(rawBytes: Buffer): string {
 	}
 	try {
 		return new TextDecoder("utf-8", { fatal: true }).decode(slice);
-	} catch {
+	} catch (err: unknown) {
+		dicomIngestLogger.info(
+			"Fallback decoding Vatech .tag file as windows-1251 after UTF-8 decode failure",
+			{ error: err instanceof Error ? err.message : String(err) },
+		);
 		return new TextDecoder("windows-1251", { fatal: false }).decode(slice);
 	}
 }

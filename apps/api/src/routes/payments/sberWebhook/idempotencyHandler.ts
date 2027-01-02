@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
@@ -34,6 +34,7 @@ import {
 import type { SberPosOperationType, SberPosTransactionResponse } from "@dental/shared";
 import { initiateSberPosPaymentSchema, executeSberPosTransactionSchema } from "./types.js";
 import {
+	buildSberPaymentLookupPredicates,
 	ensureSberAccountingPeriodOpenInTx,
 	hasPendingSberRefundSagaInTx,
 	reconcileInvoiceBalanceInDb,
@@ -396,10 +397,7 @@ export const voidSberPosHandler = async (
 			.where(
 				and(
 					eq(payments.organizationId, orgId),
-					or(
-						eq(payments.clientMutationId, `sberpos:${lockedTx.orderId}`),
-						eq(payments.clientMutationId, `sberbank:${lockedTx.orderId}`),
-					),
+					buildSberPaymentLookupPredicates(lockedTx.orderId),
 				),
 			)
 			.orderBy(asc(payments.id))
@@ -484,7 +482,10 @@ export const voidSberPosHandler = async (
 			);
 
 		if (lockedPayment) {
+			const voidPaymentMethod: "card" | "online" =
+				lockedPayment.method === "online" ? "online" : "card";
 			let refundLedgerPaymentId = lockedPayment.id;
+			let insertedNewCounterRow = true;
 			const returnReceiptMutationId =
 				alreadyRefundedKop > 0n
 					? `sberpos:${lockedTx.orderId}:return:final`
@@ -503,7 +504,7 @@ export const voidSberPosHandler = async (
 							lockedTx.invoiceId && isValidUuid(lockedTx.invoiceId)
 								? lockedTx.invoiceId
 								: null,
-						method: "card",
+						method: voidPaymentMethod,
 						status: "refunded",
 						amountKopecks: -remainingRefundKop,
 						paidAt: new Date(),
@@ -520,6 +521,8 @@ export const voidSberPosHandler = async (
 					.returning({ id: payments.id });
 				if (counterRow) {
 					refundLedgerPaymentId = counterRow.id;
+				} else {
+					insertedNewCounterRow = false;
 				}
 			}
 
@@ -537,14 +540,18 @@ export const voidSberPosHandler = async (
 					),
 				);
 
-			if (lockedPayment.status === "paid" && remainingRefundKop > 0n) {
+			if (
+				lockedPayment.status === "paid" &&
+				remainingRefundKop > 0n &&
+				insertedNewCounterRow
+			) {
 				const refundKopecks = Number(remainingRefundKop);
 
 				await applyAcquiringCashboxLedgerInTx(tx, {
 					organizationId: orgId,
 					direction: "refund",
 					amountKopecks: refundKopecks,
-					paymentMethod: "card",
+					paymentMethod: voidPaymentMethod,
 					patientId: lockedTx.patientId,
 					paymentId: refundLedgerPaymentId,
 					invoiceId: lockedTx.invoiceId,
@@ -567,7 +574,8 @@ export const voidSberPosHandler = async (
 					cashierFullName: fiscalMeta.cashierFullName,
 					operationType: "income_return",
 					taxationSystem: fiscalMeta.taxationSystem,
-					electronicCardKopecks: refundKopecks,
+					electronicCardKopecks: voidPaymentMethod === "card" ? refundKopecks : 0,
+					sbpKopecks: voidPaymentMethod === "online" ? refundKopecks : 0,
 					totalKopecks: refundKopecks,
 					items: [
 						{
@@ -711,10 +719,7 @@ export const sberPosTransactionHandler = async (
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
-						or(
-							eq(payments.clientMutationId, `sberpos:${orderId}`),
-							eq(payments.clientMutationId, `sberbank:${orderId}`),
-						),
+						buildSberPaymentLookupPredicates(orderId),
 					),
 				)
 				.orderBy(asc(payments.id))
@@ -830,10 +835,7 @@ export const sberPosTransactionHandler = async (
 							.where(
 								and(
 									eq(payments.organizationId, orgId),
-									or(
-										eq(payments.clientMutationId, `sberpos:${orderId}`),
-										eq(payments.clientMutationId, `sberbank:${orderId}`),
-									),
+									buildSberPaymentLookupPredicates(orderId),
 								),
 							)
 							.orderBy(asc(payments.id))
@@ -953,10 +955,7 @@ export const sberPosTransactionHandler = async (
 				.where(
 					and(
 						eq(payments.organizationId, orgId),
-						or(
-							eq(payments.clientMutationId, clientMutationId),
-							eq(payments.clientMutationId, `sberbank:${orderId}`),
-						),
+						buildSberPaymentLookupPredicates(orderId),
 					),
 				)
 				.orderBy(asc(payments.id))
@@ -1096,6 +1095,8 @@ export const sberPosTransactionHandler = async (
 			const partialRefundMutationId = `sberpos:${orderId}:refund:${refundKeyHash}`;
 
 			if (lockedPayment) {
+				const refundPaymentMethod: "card" | "online" =
+					lockedPayment.method === "online" ? "online" : "card";
 				if (lockedPayment.status === "paid" && refundRequestedKop > 0n) {
 					const refundKopecks = Number(refundRequestedKop);
 					const isInPlaceFullRefund = refundIsFull && refundAlreadyKop === 0n;
@@ -1132,7 +1133,7 @@ export const sberPosTransactionHandler = async (
 									effectiveInvoiceId && isValidUuid(effectiveInvoiceId)
 										? effectiveInvoiceId
 										: null,
-								method: "card",
+								method: refundPaymentMethod,
 								status: "refunded",
 								amountKopecks: -refundRequestedKop,
 								paidAt: new Date(),
@@ -1175,7 +1176,7 @@ export const sberPosTransactionHandler = async (
 							organizationId: orgId,
 							direction: "refund",
 							amountKopecks: refundKopecks,
-							paymentMethod: "card",
+							paymentMethod: refundPaymentMethod,
 							patientId,
 							paymentId: refundLedgerPaymentId,
 							invoiceId: effectiveInvoiceId,
@@ -1200,7 +1201,8 @@ export const sberPosTransactionHandler = async (
 							cashierFullName: refundFiscalMeta.cashierFullName,
 							operationType: "income_return",
 							taxationSystem: refundFiscalMeta.taxationSystem,
-							electronicCardKopecks: refundKopecks,
+							electronicCardKopecks: refundPaymentMethod === "card" ? refundKopecks : 0,
+							sbpKopecks: refundPaymentMethod === "online" ? refundKopecks : 0,
 							totalKopecks: refundKopecks,
 							items: [
 								{
@@ -1298,7 +1300,7 @@ export const sberPosTransactionHandler = async (
 
 		const config = {
 			terminalId: input.terminalId ?? "",
-			merchantId: process.env.SBER_MERCHANT_ID?.trim() || "",
+			merchantId: input.merchantId?.trim() || "",
 			hostIp: "127.0.0.1",
 			hostPort: 4190,
 			protocol: "pilot_nt" as const,
@@ -1310,8 +1312,11 @@ export const sberPosTransactionHandler = async (
 			clinicInn: org?.inn || "",
 		};
 
-		const resolvedCardHash = input.cardHash || "••••";
-		const resolvedCardIssuer = input.cardIssuer || "BANK_CARD";
+		// Zero fabricated EMV tags / card issuers / cross-tenant env merchantId: pass only terminal-provided fields.
+		const resolvedCardHash = input.cardHash?.trim() || "";
+		const resolvedCardIssuer = input.cardIssuer?.trim() || "";
+		const resolvedAid = input.aid?.trim() || "";
+		const resolvedTvr = input.tvr?.trim() || "";
 		const slipData = {
 			operation: op,
 			amountKop: input.amountKopecks,
@@ -1319,8 +1324,8 @@ export const sberPosTransactionHandler = async (
 			authCode,
 			cardHash: resolvedCardHash,
 			cardIssuer: resolvedCardIssuer,
-			aid: "A0000006581010",
-			tvr: "0000008000",
+			aid: resolvedAid,
+			tvr: resolvedTvr,
 			dateTime: nowIso.slice(0, 19).replace("T", " "),
 			responseCode: "00",
 			orderId,
@@ -1345,8 +1350,8 @@ export const sberPosTransactionHandler = async (
 			authCode,
 			cardHash: resolvedCardHash,
 			cardIssuer: resolvedCardIssuer,
-			aid: "A0000006581010",
-			tvr: "0000008000",
+			aid: resolvedAid,
+			tvr: resolvedTvr,
 			amountKop: input.amountKopecks,
 			transactionDateTime: nowIso,
 			operationType: op,

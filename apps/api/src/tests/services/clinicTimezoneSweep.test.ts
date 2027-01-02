@@ -18,7 +18,7 @@ describe("Clinic Timezone Sweep — Day Boundaries & Multi-TZ Formatting", () =>
 			id: "pack-unpacked-1",
 			organizationId: "00000000-0000-7000-8000-000000000001",
 			barcode: "UNP-001",
-			packagingType: "unpacked",
+			packagingType: null,
 			timestamp: moscowRolloverUtc,
 			status: "passed",
 		};

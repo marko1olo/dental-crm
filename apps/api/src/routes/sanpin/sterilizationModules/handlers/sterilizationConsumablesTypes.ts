@@ -43,8 +43,6 @@ function resolveDisposablePouchName(packagingType?: string | null): string | nul
 	if (
 		pt === "metal_cassette" ||
 		pt === "other" ||
-		pt === "unpacked" ||
-		pt.startsWith("bix") ||
 		pt.includes("casset") ||
 		pt.includes("kasset") ||
 		pt.includes("crepe") ||
@@ -54,10 +52,7 @@ function resolveDisposablePouchName(packagingType?: string | null): string | nul
 	}
 	if (
 		pt === "kraft_heat_sealed" ||
-		pt === "kraft_pouch" ||
-		pt === "kraft_bag" ||
 		pt === "laminated_heat_sealed" ||
-		pt === "kraft_bag_combined" ||
 		pt.includes("heat") ||
 		pt.includes("laminat") ||
 		pt.includes("kombin")
@@ -66,7 +61,6 @@ function resolveDisposablePouchName(packagingType?: string | null): string | nul
 	}
 	if (
 		pt === "kraft_self_adhesive" ||
-		pt === "kraft_self_seal" ||
 		pt.includes("adhesive")
 	) {
 		return "Пакеты самоклеящиеся (стерилизация)";

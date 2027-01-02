@@ -49,6 +49,7 @@ export interface TbankEacqAdapterConfig {
 	readonly terminalKey: string;
 	readonly password: string;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
 }
@@ -291,7 +292,7 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 
 		const res = await ssrfSafeAcquiringFetch(
 			"tbank",
-			`acquiring:${organizationId}:tbank`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:tbank`,
 			`${this.baseUrl}${endpoint}`,
 			{
 				method: "POST",
@@ -487,6 +488,9 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 			cancelPayload,
 		);
 		const rawStatus = (readStringProp(data, "Status") ?? "").trim().toUpperCase();
+		// Official T-Bank EACQ v2 status guide: REFUNDING / ASYNC_REFUNDING / REVERSING are
+		// non-final processing states (confirmed via WebTruth search_web) that must stay pending
+		// so cumulative refund guards block double refunds until REFUNDED/PARTIAL_REFUNDED/REJECTED.
 		const accepted =
 			data.Success !== false &&
 			(rawStatus === "REFUNDED" ||
@@ -494,6 +498,11 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 				rawStatus === "REVERSED" ||
 				rawStatus === "PARTIAL_REVERSED" ||
 				rawStatus === "CANCELED");
+		const pending =
+			data.Success !== false &&
+			(rawStatus === "REFUNDING" ||
+				rawStatus === "ASYNC_REFUNDING" ||
+				rawStatus === "REVERSING");
 		const providerRefundId =
 			readStringProp(data, "RefundId") ??
 			readStringProp(data, "refundId") ??
@@ -502,15 +511,17 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 		return {
 			providerCode: "tbank",
 			providerRefundId,
-			status: accepted ? "succeeded" : "rejected",
+			status: accepted ? "succeeded" : pending ? "pending" : "rejected",
 			refundKopecks: input.refundKopecks,
 			fiscalReceiptTransmittedToProvider: transmitReceipt,
 			message: accepted
 				? "Возврат в Т-Банк Эквайринге подтверждён."
-				: readStringProp(data, "Message") ??
-					(rawStatus
-						? `Т-Банк вернул нефинальный статус возврата: ${rawStatus}.`
-						: "Возврат отклонён шлюзом Т-Банка."),
+				: pending
+					? `Возврат в Т-Банк Эквайринге выполняется (${rawStatus}). Ожидаем финального статуса банка.`
+					: readStringProp(data, "Message") ??
+						(rawStatus
+							? `Т-Банк вернул нефинальный статус возврата: ${rawStatus}.`
+							: "Возврат отклонён шлюзом Т-Банка."),
 		};
 	}
 
@@ -627,7 +638,7 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 		try {
 			const res = await ssrfSafeAcquiringFetch(
 				"tbank",
-				`acquiring:probe:${orgScope}:tbank`,
+				this.config.circuitKey?.trim() || `acquiring:probe:${orgScope}:tbank`,
 				`${this.baseUrl}/GetState`,
 				{
 					method: "POST",

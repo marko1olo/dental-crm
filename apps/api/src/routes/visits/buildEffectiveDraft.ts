@@ -1,60 +1,52 @@
+function resolveDraftTextField(
+	rawDraft: Record<string, unknown>,
+	rawKeys: readonly string[],
+	existingVisit: Record<string, unknown>,
+	existingKey: string,
+): string | null {
+	for (const key of rawKeys) {
+		if (!Object.prototype.hasOwnProperty.call(rawDraft, key)) continue;
+		const val = Reflect.get(rawDraft, key);
+		if (val === undefined) continue;
+		if (val === null) return null;
+		if (typeof val === "string") {
+			const trimmed = val.trim();
+			return trimmed.length > 0 ? trimmed : null;
+		}
+	}
+	const existingVal = Reflect.get(existingVisit, existingKey);
+	if (typeof existingVal === "string") {
+		const trimmed = existingVal.trim();
+		return trimmed.length > 0 ? trimmed : null;
+	}
+	return null;
+}
+
 export function buildEffectiveDraft(
 	rawDraft: Record<string, unknown>,
 	existingVisit: Record<string, unknown>,
 ) {
-	const rawComplaint =
-		typeof rawDraft.complaint === "string" ? rawDraft.complaint.trim() : "";
-	const existingComplaint =
-		typeof existingVisit.complaint === "string"
-			? existingVisit.complaint.trim()
-			: "";
-
-	const rawAnamnesis =
-		typeof rawDraft.anamnesis === "string" ? rawDraft.anamnesis.trim() : "";
-	const existingAnamnesis =
-		typeof existingVisit.anamnesis === "string"
-			? existingVisit.anamnesis.trim()
-			: "";
-
-	const rawObjective =
-		typeof rawDraft.objectiveStatus === "string"
-			? rawDraft.objectiveStatus.trim()
-			: typeof rawDraft.statusLocalis === "string"
-				? rawDraft.statusLocalis.trim()
-				: "";
-	const existingObjective =
-		typeof existingVisit.objectiveStatus === "string"
-			? existingVisit.objectiveStatus.trim()
-			: "";
-
-	const rawDiagnosis =
-		typeof rawDraft.diagnosis === "string"
-			? rawDraft.diagnosis.trim()
-			: typeof rawDraft.diagnosisIcd10 === "string"
-				? rawDraft.diagnosisIcd10.trim()
-				: "";
-	const existingDiagnosis =
-		typeof existingVisit.diagnosis === "string"
-			? existingVisit.diagnosis.trim()
-			: "";
-
-	const rawPlan =
-		typeof rawDraft.treatmentPlan === "string"
-			? rawDraft.treatmentPlan.trim()
-			: typeof rawDraft.treatmentDescription === "string"
-				? rawDraft.treatmentDescription.trim()
-				: "";
-	const existingPlan =
-		typeof existingVisit.treatmentPlan === "string"
-			? existingVisit.treatmentPlan.trim()
-			: "";
-
 	return {
-		complaint: rawComplaint || existingComplaint || null,
-		anamnesis: rawAnamnesis || existingAnamnesis || null,
-		objectiveStatus: rawObjective || existingObjective || null,
-		diagnosis: rawDiagnosis || existingDiagnosis || null,
-		treatmentPlan: rawPlan || existingPlan || null,
+		complaint: resolveDraftTextField(rawDraft, ["complaint"], existingVisit, "complaint"),
+		anamnesis: resolveDraftTextField(rawDraft, ["anamnesis"], existingVisit, "anamnesis"),
+		objectiveStatus: resolveDraftTextField(
+			rawDraft,
+			["objectiveStatus", "statusLocalis"],
+			existingVisit,
+			"objectiveStatus",
+		),
+		diagnosis: resolveDraftTextField(
+			rawDraft,
+			["diagnosis", "diagnosisIcd10"],
+			existingVisit,
+			"diagnosis",
+		),
+		treatmentPlan: resolveDraftTextField(
+			rawDraft,
+			["treatmentPlan", "treatmentDescription"],
+			existingVisit,
+			"treatmentPlan",
+		),
 		warnings: Array.isArray(rawDraft.warnings)
 			? rawDraft.warnings.filter((w): w is string => typeof w === "string")
 			: [],

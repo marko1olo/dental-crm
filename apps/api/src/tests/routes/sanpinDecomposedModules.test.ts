@@ -96,18 +96,24 @@ describe("SanPiN 3.3686-21 & Class B Sterilization Decomposed Engine", () => {
 		});
 		assert.equal(validCycle.success, true);
 
-		const normalized = normalizeSterilizationBody({
+		const normalizedLegacy = normalizeSterilizationBody({
 			cycleNumber: 14,
 			autoclaveId: "auto-euronda-2",
 			actualTemperature: 134,
 			actualPressure: 2.1,
 			packagingType: "kraft_pouch",
 		});
-		assert.equal(normalized.cycleNumber, 14);
-		assert.equal(normalized.autoclaveId, "auto-euronda-2");
-		assert.equal(normalized.temperatureCelsius, 134);
-		assert.equal(normalized.pressureBar, 2.1);
-		assert.equal(normalized.packagingType, "kraft_heat_sealed");
+		assert.equal(normalizedLegacy.cycleNumber, 14);
+		assert.equal(normalizedLegacy.autoclaveId, "auto-euronda-2");
+		assert.equal(normalizedLegacy.temperatureCelsius, 134);
+		assert.equal(normalizedLegacy.pressureBar, 2.1);
+		assert.equal(normalizedLegacy.packagingType, "kraft_pouch");
+
+		const normalizedCanonical = normalizeSterilizationBody({
+			cycleNumber: 15,
+			packagingType: "kraft_heat_sealed",
+		});
+		assert.equal(normalizedCanonical.packagingType, "kraft_heat_sealed");
 
 		// Negative guard checks: non-plain-object payloads (array/string/null) must return empty {}
 		assert.deepEqual(normalizeSterilizationBody(null), {});

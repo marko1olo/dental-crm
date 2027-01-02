@@ -259,7 +259,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 			executeSterilizationConsumablesDeduction({
 				organizationId: ORG_ID,
 				count: 6,
-				packagingType: "kraft_bag",
+				packagingType: "kraft_heat_sealed",
 				indicatorType: "class_4",
 				cycleNumber: 1,
 				barcode: "BC-5A-1",
@@ -267,7 +267,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 			executeSterilizationConsumablesDeduction({
 				organizationId: ORG_ID,
 				count: 6,
-				packagingType: "kraft_bag",
+				packagingType: "kraft_heat_sealed",
 				indicatorType: "class_4",
 				cycleNumber: 2,
 				barcode: "BC-5A-2",

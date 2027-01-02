@@ -48,6 +48,7 @@ export interface ClickUzAdapterConfig {
 	readonly merchantUserId: string;
 	readonly secretKey: string;
 	readonly organizationId?: string | undefined;
+	readonly circuitKey?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly defaultPackageCode?: string | undefined;
 	readonly transport?: AcquiringHttpTransportOptions | undefined;
@@ -202,7 +203,7 @@ export class ClickUzAdapter implements AcquiringProviderAdapter {
 
 		const res = await ssrfSafeAcquiringFetch(
 			"click",
-			`acquiring:${organizationId}:click`,
+			this.config.circuitKey?.trim() || `acquiring:${organizationId}:click`,
 			`${this.baseUrl}${path}`,
 			{
 				method,
