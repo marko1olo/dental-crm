@@ -4,8 +4,9 @@
  * 54-FZ compliant: integer kopecks, idempotency, honest patient attribution.
  */
 
-import { isValidDateParts } from "@dental/shared";
-import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import { isValidDateParts, resolveClinicTimeZone } from "@dental/shared";
+import { and, desc, eq, gte, inArray, lt, lte, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -13,7 +14,6 @@ import {
 	CASHBOX_WRITE_PERMISSION,
 } from "../../security/cashboxAccessGuard.js";
 import {
-	requireResolvedOrganizationId,
 	requireResolvedStaffOrAdminOrganizationId,
 } from "../../security/tenantContext.js";
 import {
@@ -34,6 +34,7 @@ import {
 	ensureOrganizationExpenseReasons,
 } from "../../db/seeds/seed_cash_and_reasons.js";
 import { FiscalResilienceService } from "../../services/fiscalResilienceService.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { serializeBigIntsForJson } from "../../lib/moneyBigint.js";
 import { registerCashInstallmentsRoutes } from "./cashInstallmentsRoutes.js";
@@ -42,11 +43,29 @@ import { registerCashLabPaymentRoutes } from "../lab/index.js";
 import { processCashboxPayment } from "./cashboxPaymentProcessor.js";
 import { cashOperationListQuerySchema } from "./cashboxSchemas.js";
 
+const STRICT_YMD_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const STRICT_YMD_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/;
 
-function parseStrictCashboxFilterDate(raw: string): Date | null {
+function parseStrictCashboxFilterBound(
+	raw: string,
+	bound: "from" | "to",
+	clinicTz: string,
+): { date: Date; exclusive: boolean } | null {
 	const trimmed = raw.trim();
 	if (!trimmed) return null;
+	const dateOnlyMatch = STRICT_YMD_ONLY_RE.exec(trimmed);
+	if (dateOnlyMatch) {
+		const year = Number(dateOnlyMatch[1]);
+		const month = Number(dateOnlyMatch[2]);
+		const day = Number(dateOnlyMatch[3]);
+		if (!isValidDateParts(year, month, day)) {
+			return null;
+		}
+		const dayBounds = getClinicDayBoundsUtc(trimmed, clinicTz);
+		return bound === "from"
+			? { date: dayBounds.startUtc, exclusive: false }
+			: { date: dayBounds.endUtc, exclusive: true };
+	}
 	const ymdMatch = STRICT_YMD_PREFIX_RE.exec(trimmed);
 	if (ymdMatch) {
 		const year = Number(ymdMatch[1]);
@@ -57,7 +76,7 @@ function parseStrictCashboxFilterDate(raw: string): Date | null {
 		}
 	}
 	const parsed = new Date(trimmed);
-	return Number.isNaN(parsed.getTime()) ? null : parsed;
+	return Number.isNaN(parsed.getTime()) ? null : { date: parsed, exclusive: false };
 }
 
 const patchCashBoxParamsSchema = z
@@ -239,27 +258,31 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 				});
 			}
 			const filters = parsed.data;
-			let fromDate: Date | undefined;
-			let toDate: Date | undefined;
+			const resolvedTz =
+				filters.dateFrom || filters.dateTo
+					? resolveClinicTimeZone(await clinicTimeZone(orgId, tx))
+					: "";
+			let fromBound: { date: Date; exclusive: boolean } | undefined;
+			let toBound: { date: Date; exclusive: boolean } | undefined;
 			if (filters.dateFrom) {
-				const parsedFrom = parseStrictCashboxFilterDate(filters.dateFrom);
+				const parsedFrom = parseStrictCashboxFilterBound(filters.dateFrom, "from", resolvedTz);
 				if (!parsedFrom) {
 					return reply.code(400).send({
 						error: "ValidationError",
 						message: "Некорректный формат даты dateFrom.",
 					});
 				}
-				fromDate = parsedFrom;
+				fromBound = parsedFrom;
 			}
 			if (filters.dateTo) {
-				const parsedTo = parseStrictCashboxFilterDate(filters.dateTo);
+				const parsedTo = parseStrictCashboxFilterBound(filters.dateTo, "to", resolvedTz);
 				if (!parsedTo) {
 					return reply.code(400).send({
 						error: "ValidationError",
 						message: "Некорректный формат даты dateTo.",
 					});
 				}
-				toDate = parsedTo;
+				toBound = parsedTo;
 			}
 
 			const conditions = [eq(cashOperations.organizationId, orgId)];
@@ -270,11 +293,15 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			if (filters.operationType) {
 				conditions.push(eq(cashOperations.operationType, filters.operationType));
 			}
-			if (fromDate) {
-				conditions.push(gte(cashOperations.createdAt, fromDate));
+			if (fromBound) {
+				conditions.push(gte(cashOperations.createdAt, fromBound.date));
 			}
-			if (toDate) {
-				conditions.push(lte(cashOperations.createdAt, toDate));
+			if (toBound) {
+				conditions.push(
+					toBound.exclusive
+						? lt(cashOperations.createdAt, toBound.date)
+						: lte(cashOperations.createdAt, toBound.date),
+				);
 			}
 
 			const ops = await tx

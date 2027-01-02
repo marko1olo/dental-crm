@@ -21,7 +21,7 @@ export function findPotentialDuplicates(
 		if (patient.mergedIntoPatientId || patient.status === "archived") continue;
 
 		const nameRes = scoreNameDuplicate(patient.fullName, name);
-		const phoneScore = scorePhoneDuplicate(patient, phoneDigits, phone);
+		const phoneScore = scorePhoneDuplicate(patient, phoneDigits, phone, criteria.clinicCountryCode);
 		const dobMatched = isBirthDateMatch(patient.birthDate, birthDate);
 		const nameMatched = nameRes.score >= 35;
 		const phoneMatched = phoneScore >= 50;

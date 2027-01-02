@@ -49,13 +49,14 @@ export function evaluateKraftPackShelfLife(
 	}
 
 	const sterilizationDate = record.timestamp ?? record.createdAt ?? now;
-	const pkgStr = record.packagingType || "kraft_heat_sealed";
-	const rawPackagingType: SterilizationPackagingType =
-		isSterilizationPackagingType(pkgStr) ? pkgStr : "kraft_heat_sealed";
-	const packagingMeta = STERILIZATION_PACKAGING_TYPES[rawPackagingType];
+	const rawPkgStr = typeof record.packagingType === "string" ? record.packagingType.trim() : "";
+	const knownPackagingType: SterilizationPackagingType | null =
+		rawPkgStr && isSterilizationPackagingType(rawPkgStr) ? rawPkgStr : null;
+	const effectivePackagingKey: SterilizationPackagingType = knownPackagingType ?? "other";
+	const packagingMeta = STERILIZATION_PACKAGING_TYPES[effectivePackagingKey];
 
 	const calculatedExpiry = computePackagingExpirationDate(
-		pkgStr,
+		effectivePackagingKey,
 		sterilizationDate,
 	);
 	const expiryDate = record.expiresAt
@@ -69,34 +70,22 @@ export function evaluateKraftPackShelfLife(
 	const remainingDays = Math.ceil(remainingMs / (1000 * 60 * 60 * 24));
 
 	const packagingTypeRu =
-		PACKAGING_TYPE_RU_MAP[pkgStr] ??
-		(isSterilizationPackagingType(pkgStr)
+		(knownPackagingType ? PACKAGING_TYPE_RU_MAP[knownPackagingType] : undefined) ??
+		(knownPackagingType
 			? packagingMeta.label.replace(/крафт-пакет/gi, "Стерильная упаковка")
 			: "Стерильная упаковка");
-	const maxShelfLifeDays =
-		pkgStr === "bix_filter"
-			? 20
-			: rawPackagingType === "kraft_self_adhesive" || rawPackagingType === "metal_cassette"
-				? 30
-				: rawPackagingType === "laminated_heat_sealed"
-					? 180
-					: 50;
+	const maxShelfLifeDays = packagingMeta.shelfLifeDays;
 
-	// According to SanPiN 3.3686-21:
-	// - unpacked instrument: 0 days (valid strictly within current shift, expires if elapsedDays >= 1)
-	// - kraft_self_adhesive: 30 days hard-cap
-	// - kraft_heat_sealed: 50 days hard-cap
-	const isUnpacked = pkgStr === "unpacked" || pkgStr === "other";
+	// Use the 5-value PG18 CHECK SSOT (`STERILIZATION_PACKAGING_TYPES`):
+	// `other` carries no validated disposable pouch shelf life, so treat it strictly within shift window.
+	const isShortLivedOther = effectivePackagingKey === "other";
 	const hasExplicitExpiry = Boolean(record.expiresAt);
 	const isExpired =
-		(isUnpacked
+		(isShortLivedOther
 			? elapsedDays >= 1 || (hasExplicitExpiry && now.getTime() > expiryDate.getTime())
 			: now.getTime() > expiryDate.getTime()) ||
-		(rawPackagingType === "kraft_self_adhesive" && elapsedDays > 30) ||
-		(rawPackagingType === "kraft_heat_sealed" && elapsedDays > 50) ||
-		(pkgStr === "bix_filter" && elapsedDays > 20) ||
-		(rawPackagingType === "metal_cassette" && elapsedDays > 30);
-	const isExpiringSoon = !isExpired && remainingDays <= warningWindowDays && !isUnpacked;
+		elapsedDays > maxShelfLifeDays;
+	const isExpiringSoon = !isExpired && remainingDays <= warningWindowDays && !isShortLivedOther;
 
 	if (!isExpired && !isExpiringSoon) {
 		return null;
@@ -115,8 +104,8 @@ export function evaluateKraftPackShelfLife(
 	const expiryDateStr = formatShiftDateInClinicTz(expiryDate, clinicTz);
 
 	const message = isExpired
-		? isUnpacked
-			? `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности неупакованного инструмента${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, норматив 0 суток — только текущая смена). Стерильность утрачена, использование запрещено!`
+		? isShortLivedOther
+			? `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности партии с неуточнённым типом упаковки${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, норматив 0 суток — только текущая смена). Стерильность утрачена, использование запрещено!`
 			: `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности партии${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, лимит ${maxShelfLifeDays} суток). Истек ${expiryDateStr}. Стерильность утрачена, использование запрещено!`
 		: `ВНИМАНИЕ САНПИН 3.3686-21: Срок годности партии${barcodeInfo}${descInfo} истекает через ${remainingDays} дн. (${expiryDateStr}). Стерилизован ${sterilizationDateStr} в ${autoclaveInfo}. Приближение к нормативному лимиту ${maxShelfLifeDays} суток.`;
 
@@ -136,7 +125,7 @@ export function evaluateKraftPackShelfLife(
 		sterilizationDate: sterilizationDate.toISOString(),
 		expiryDate: expiryDate.toISOString(),
 		elapsedDays,
-		remainingDays: isUnpacked ? 0 : remainingDays,
+		remainingDays: isShortLivedOther ? 0 : remainingDays,
 		status,
 		severity,
 		message,
@@ -151,8 +140,8 @@ export function evaluateKraftPackShelfLife(
 				packagingType: record.packagingType ?? null,
 				itemsDescription: record.itemsDescription ?? null,
 				reason: isExpired
-					? isUnpacked
-						? `Превышение допустимого срока для неупакованного инструмента (норматив 0 суток — только текущая смена по СанПиН 3.3686-21)`
+					? isShortLivedOther
+						? `Превышение допустимого срока для неуточнённой упаковки (норматив 0 суток — только текущая смена по СанПиН 3.3686-21)`
 						: `Превышение допустимого срока хранения (${elapsedDays} сут. при нормативе ${maxShelfLifeDays} суток по СанПиН 3.3686-21)`
 					: `Приближение к предельному сроку хранения (осталось ${remainingDays} сут. до ${maxShelfLifeDays} суток)`,
 			},

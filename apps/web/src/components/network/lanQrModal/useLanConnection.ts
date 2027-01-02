@@ -176,8 +176,16 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 				}
 				const rawStatus: unknown = await statusRes.json();
 				const payload = unwrapApiEnvelope(rawStatus);
-				if (!cancelled && isPlainRecord(payload) && payload.ok && Array.isArray(payload.peers)) {
-					setConnectedPeersCount(payload.peers.length);
+				if (!cancelled && isPlainRecord(payload) && payload.ok) {
+					const nextPeersCount =
+						typeof payload.peersCount === "number" && Number.isFinite(payload.peersCount) && payload.peersCount >= 0
+							? payload.peersCount
+							: Array.isArray(payload.peers)
+								? payload.peers.length
+								: null;
+					if (nextPeersCount !== null) {
+						setConnectedPeersCount(nextPeersCount);
+					}
 				}
 			} catch (meshErr: unknown) {
 				logger.warn("[useLanConnection] LAN mesh status check failed", meshErr);

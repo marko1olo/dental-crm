@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import {
 	computePackagingExpirationDate,
 	parseStrictFiniteNumber,
+	STERILIZATION_PACKAGING_TYPES,
 	type SterilizationPackagingType,
 } from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
@@ -20,14 +21,20 @@ import {
 } from "../sterilizationModules/sterilizationCycleEngine.js";
 import { executeSterilizationConsumablesDeduction } from "../sterilizationModules/sterilizationStockDeduction.js";
 
-function resolvePackagingType(raw?: string): string {
-	const valid = ["kraft_heat_sealed", "kraft_self_adhesive", "laminated_heat_sealed", "metal_cassette", "other"];
-	if (raw && valid.includes(raw)) return raw;
-	if (raw && (raw.includes("laminat") || raw.includes("пакет"))) return "laminated_heat_sealed";
-	if (raw && (raw.includes("adhesive") || raw.includes("samokley"))) return "kraft_self_adhesive";
-	if (raw && (raw.includes("cassette") || raw.includes("kasseta"))) return "metal_cassette";
-	if (raw && raw.includes("kraft")) return "kraft_heat_sealed";
-	return "laminated_heat_sealed";
+function isValidPackagingTypeKey(raw: string): raw is SterilizationPackagingType {
+	return Object.hasOwn(STERILIZATION_PACKAGING_TYPES, raw);
+}
+
+function resolvePackagingType(raw?: string): SterilizationPackagingType | null {
+	if (!raw) return null;
+	const trimmed = raw.trim().toLowerCase();
+	if (!trimmed) return null;
+	if (isValidPackagingTypeKey(trimmed)) return trimmed;
+	if (trimmed.includes("laminat") || trimmed.includes("kombin")) return "laminated_heat_sealed";
+	if (trimmed.includes("adhesive") || trimmed.includes("samokley")) return "kraft_self_adhesive";
+	if (trimmed.includes("cassette") || trimmed.includes("kasset")) return "metal_cassette";
+	if (trimmed === "kraft_pouch" || trimmed === "kraft_bag") return "kraft_heat_sealed";
+	return null;
 }
 
 function resolveCycleMode(raw?: string): string {
@@ -100,8 +107,8 @@ export async function saveShiftAutoclaveRecords(
 		const explicitAutoclaveId =
 			String(f.sterilizerEquipmentId || f.sterilizerId || f.autoclaveId || "").trim() || null;
 		const expiresAt =
-			cycleStatus === "passed" && packagingType && packagingType !== "unpacked"
-				? computePackagingExpirationDate(packagingType as SterilizationPackagingType, now)
+			cycleStatus === "passed" && packagingType
+				? computePackagingExpirationDate(packagingType, now)
 				: null;
 
 		return {
@@ -151,7 +158,7 @@ export async function saveShiftAutoclaveRecords(
 	await tx.insert(sterilizationLogs).values(prepared.map((p) => p.insertRow));
 
 	for (const p of prepared) {
-		if (p.packsCount <= 0 || !p.packagingType || p.packagingType === "unpacked") {
+		if (p.packsCount <= 0 || !p.packagingType) {
 			continue;
 		}
 		const deduction = await executeSterilizationConsumablesDeduction({

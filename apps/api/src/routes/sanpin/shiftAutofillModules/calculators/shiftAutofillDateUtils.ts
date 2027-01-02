@@ -1,15 +1,19 @@
-import { resolveValidIanaTimeZone } from "@dental/shared";
+import {
+	resolveValidIanaTimeZone,
+	STERILIZATION_PACKAGING_TYPES,
+	type SterilizationPackagingType,
+} from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 
-export function normalizePackagingType(rawPackagingType?: string): string {
-	const pt = String(rawPackagingType || "").toLowerCase();
-	if (pt === "kraft_self_adhesive" || pt === "kraft_self_seal") return "kraft_self_adhesive";
-	if (pt === "laminated_heat_sealed" || pt.includes("kombin") || pt.includes("laminat")) {
-		return "laminated_heat_sealed";
-	}
-	if (pt === "metal_cassette" || pt.includes("kasset")) return "metal_cassette";
-	if (pt === "other") return "other";
-	return "kraft_heat_sealed";
+export function normalizePackagingType(rawPackagingType?: string): SterilizationPackagingType | null {
+	const pt = String(rawPackagingType || "").trim().toLowerCase();
+	if (!pt) return null;
+	if (Object.hasOwn(STERILIZATION_PACKAGING_TYPES, pt)) return pt as SterilizationPackagingType;
+	if (pt === "kraft_self_seal") return "kraft_self_adhesive";
+	if (pt.includes("kombin") || pt.includes("laminat")) return "laminated_heat_sealed";
+	if (pt.includes("kasset") || pt.includes("cassette")) return "metal_cassette";
+	if (pt === "kraft_pouch" || pt === "kraft_bag") return "kraft_heat_sealed";
+	return null;
 }
 
 export function calculateMonthWorkingDates(

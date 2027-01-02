@@ -348,7 +348,9 @@ function parseFirewallStatus(raw: unknown): WorkstationFirewallStatus | null {
 export async function upsertWorkstationHeartbeatOnServer(
 	passport: WorkstationPassportState,
 	fetchImpl: typeof fetch = fetch,
+	options?: { readonly includeProtectedFields?: boolean | undefined },
 ): Promise<WorkstationPassportState> {
+	const includeProtectedFields = options?.includeProtectedFields ?? Boolean(readDenteStaffToken());
 	const res = await fetchImpl("/api/settings/v2/workstations/heartbeat", {
 		method: "POST",
 		headers: {
@@ -361,8 +363,12 @@ export async function upsertWorkstationHeartbeatOnServer(
 			deviceFingerprint: passport.deviceFingerprint,
 			displayName: passport.displayName,
 			platform: passport.platform,
-			nodeRole: passport.nodeRole,
-			lowSpecOverride: passport.lowSpecOverride,
+			...(includeProtectedFields
+				? {
+						nodeRole: passport.nodeRole,
+						lowSpecOverride: passport.lowSpecOverride,
+					}
+				: {}),
 		}),
 	});
 	if (!res.ok) {
@@ -747,7 +753,11 @@ export function useHardwareSettings() {
 		try {
 			await persistWorkstationPassportLocally(updatedPassport);
 			if (hasRealClinicAuthSession()) {
-				const synced = await upsertWorkstationHeartbeatOnServer(updatedPassport);
+				const synced = await upsertWorkstationHeartbeatOnServer(
+					updatedPassport,
+					fetch,
+					{ includeProtectedFields: true },
+				);
 				setWorkstation(synced);
 				workstationRef.current = synced;
 				await persistWorkstationPassportLocally(synced);
@@ -783,7 +793,11 @@ export function useHardwareSettings() {
 		try {
 			await persistWorkstationPassportLocally(updatedPassport);
 			if (hasRealClinicAuthSession()) {
-				const synced = await upsertWorkstationHeartbeatOnServer(updatedPassport);
+				const synced = await upsertWorkstationHeartbeatOnServer(
+					updatedPassport,
+					fetch,
+					{ includeProtectedFields: true },
+				);
 				setWorkstation(synced);
 				workstationRef.current = synced;
 				await persistWorkstationPassportLocally(synced);

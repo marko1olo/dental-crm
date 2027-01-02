@@ -10,6 +10,7 @@ import {
 	computePackagingExpirationDate,
 	parseStrictFiniteNumber,
 	resolveValidIanaTimeZone,
+	STERILIZATION_PACKAGING_TYPES,
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 	type SterilizationPackagingType,
@@ -97,8 +98,18 @@ export async function handleQuickNormCycle({
 	const tempNum = parseStrictFiniteNumber(body.temperatureCelsius);
 	const pressNum = parseStrictFiniteNumber(body.pressureBar);
 	const durNum = parseStrictFiniteNumber(body.durationMin);
-	const rawPackagingType = typeof body.packagingType === "string" ? body.packagingType.trim() : "";
-	const packagingType = rawPackagingType || null;
+	const rawPackagingType = typeof body.packagingType === "string" ? body.packagingType.trim().toLowerCase() : "";
+	let packagingType: SterilizationPackagingType | null = null;
+	if (rawPackagingType) {
+		if (!Object.hasOwn(STERILIZATION_PACKAGING_TYPES, rawPackagingType)) {
+			return reply.code(400).send({
+				success: false,
+				error: "ValidationError",
+				message: "Укажите допустимый тип упаковки стерилизации.",
+			});
+		}
+		packagingType = rawPackagingType as SterilizationPackagingType;
+	}
 	const hasExplicitIndicator = typeof body.passedIndicator === "boolean";
 	const passedIndicator = hasExplicitIndicator ? body.passedIndicator === true : false;
 	const bioTestResult = typeof body.biologicalTestResult === "string" ? body.biologicalTestResult : undefined;
@@ -133,8 +144,8 @@ export async function handleQuickNormCycle({
 	const cycleNumber = (lastCycle?.cycleNumber ?? 0) + 1;
 	const barcode = String(body.barcode || "").trim() || `BATCH-C${String(cycleNumber).padStart(2, "0")}-${todayKey.replace(/-/g, "")}`;
 	const expiresAt =
-		cycleStatus === "passed" && packagingType && packagingType !== "unpacked"
-			? computePackagingExpirationDate(packagingType as SterilizationPackagingType, now)
+		cycleStatus === "passed" && packagingType
+			? computePackagingExpirationDate(packagingType, now)
 			: null;
 	const { hour: clinicHour } = getClinicWallClockParts(now, tz);
 	const cycleTimeLabel = String(body.cycleName || body.shiftCycleName || (clinicHour < 12 ? "Утренний цикл" : clinicHour < 17 ? "Дневной цикл" : "Вечерний цикл"));
@@ -167,7 +178,7 @@ export async function handleQuickNormCycle({
 		})
 		.returning();
 
-	const shouldDeductPackaging = batchSize > 0 && packagingType !== null && packagingType !== "unpacked";
+	const shouldDeductPackaging = batchSize > 0 && packagingType !== null;
 	const stockDeduction = shouldDeductPackaging
 		? await executeSterilizationConsumablesDeduction({
 			organizationId,
@@ -190,9 +201,7 @@ export async function handleQuickNormCycle({
 			? "Расходники со склада списаны."
 			: batchSize > 0 && packagingType === null
 				? "Упаковка не указана — списание пакетов со склада не выполнялось."
-				: batchSize > 0 && packagingType === "unpacked"
-					? "Цикл без упаковки — списание пакетов со склада не требовалось."
-					: "Списание расходников не требовалось.";
+				: "Списание расходников не требовалось.";
 
 	const statusMessage =
 		cycleStatus === "passed"

@@ -55,6 +55,8 @@ export const createSterilizationLogDtoSchema = z.object({
 	indicatorType: sterilizerIndicatorClassSchema.default("class5_integrating"),
 	passedIndicator: z.boolean().default(true),
 	biologicalTestResult: z.enum(["passed", "failed", "not_conducted"]).default("not_conducted"),
+	packagesCount: z.number().int().min(1, "Количество упаковок должно быть целым положительным числом").optional(),
+	batchSize: z.number().int().min(1, "Размер партии должен быть целым положительным числом").optional(),
 	operatorId: z.string().uuid().optional().nullable(),
 	notes: z.string().trim().max(500).optional().nullable(),
 }).strict();

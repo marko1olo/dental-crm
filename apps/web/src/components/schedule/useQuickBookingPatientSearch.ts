@@ -6,6 +6,7 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { useDebounce } from "../../hooks/useDebounce";
+import { activeStaffUiLocaleState } from "../../i18n/activeLocaleState";
 import {
   findPotentialDuplicates,
   searchPatientsQuick,
@@ -321,7 +322,11 @@ export function useQuickBookingPatientSearch({
     }
     const duplicates = findPotentialDuplicates(
       dashboard?.patients || [],
-      { fullName: qName, phone: qPhone },
+      {
+        fullName: qName,
+        phone: qPhone,
+        clinicCountryCode: activeStaffUiLocaleState.countryCode,
+      },
     );
     setPotentialDuplicates(duplicates);
   }, [showInlineNewPatient, newPatientFullName, newPatientPhone, dashboard?.patients]);

@@ -435,7 +435,3 @@ html.mobile-touch-shell .copilot-studio-panel .copilot-mode-segmented [role="tab
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
 }
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}

@@ -1,6 +1,7 @@
 import { calculateAge, type Patient } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
 import type { PatientAdministrativeProfileDraft } from "../../../AppConstants";
+import { activeStaffUiLocaleState } from "../../../i18n/activeLocaleState";
 import { findPotentialDuplicates, type PotentialDuplicateItem } from "../patientSearch";
 import { type PatientFieldRequirements, validatePatientDraftWithRequirements } from "../patientFieldRequirementsConfig";
 
@@ -43,6 +44,7 @@ export function usePatientCreationValidation({
 		return findPotentialDuplicates(patients, {
 			fullName: newPatientName,
 			phone: newPatientPhone,
+			clinicCountryCode: activeStaffUiLocaleState.countryCode,
 			thresholdScore: 35,
 			limit: 3,
 		});

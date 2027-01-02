@@ -45,7 +45,25 @@ export async function handleCreateSterilizationLog({
 		typeof req.body === "object" && req.body !== null && !Array.isArray(req.body)
 			? { ...req.body }
 			: {};
+	const rawBatchCount = rawBody.packagesCount ?? rawBody.batchSize;
+	let batchCount = 1;
+	if (rawBatchCount !== undefined && rawBatchCount !== null && rawBatchCount !== "") {
+		const parsedCount =
+			typeof rawBatchCount === "number" || typeof rawBatchCount === "string"
+				? Number(rawBatchCount)
+				: Number.NaN;
+		if (!Number.isFinite(parsedCount) || !Number.isInteger(parsedCount) || parsedCount < 1) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Количество упаковок (packagesCount) должно быть целым положительным числом.",
+			});
+		}
+		batchCount = parsedCount;
+	}
 	const normalizedBody = normalizeSterilizationBody(rawBody);
+	// Validate packagesCount/batchSize above and strip them so current @dental/shared dist .strict() accepts them cleanly until dist rebuild.
+	delete normalizedBody.packagesCount;
+	delete normalizedBody.batchSize;
 	const parsed = createSterilizationLogDtoSchema.safeParse(normalizedBody);
 	if (!parsed.success) {
 		return reply.code(400).send({
@@ -77,18 +95,6 @@ export async function handleCreateSterilizationLog({
 	const combinedItemsDesc = rawNotes ? `${data.itemsDescription} | ${rawNotes}` : data.itemsDescription;
 
 	const operatorId = data.operatorId ?? principal?.userId ?? null;
-	const rawBatchCount = rawBody.packagesCount ?? rawBody.batchSize;
-	let batchCount = 1;
-	if (rawBatchCount !== undefined && rawBatchCount !== null && rawBatchCount !== "") {
-		const parsedCount = Number(rawBatchCount);
-		if (!Number.isFinite(parsedCount) || !Number.isInteger(parsedCount) || parsedCount < 1) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Количество упаковок (packagesCount) должно быть целым положительным числом.",
-			});
-		}
-		batchCount = parsedCount;
-	}
 
 	const explicitAutoclaveId =
 		(data.autoclaveId?.trim() ||

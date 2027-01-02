@@ -1,5 +1,6 @@
 import type { Patient } from "@dental/shared";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { activeStaffUiLocaleState } from "../../../i18n/activeLocaleState";
 import {
 	findPotentialDuplicates,
 	parseSearchQueryForQuickPatient,
@@ -56,7 +57,13 @@ export function usePatientSearchAutocomplete({
 		const name = quickPrefill.fullName.trim();
 		const phone = quickPrefill.phone.trim();
 		if (name.length < 3 && phone.replace(/\D/g, "").length < 4) return null;
-		const dups = findPotentialDuplicates(patients, { fullName: name, phone, thresholdScore: 70, limit: 1 });
+		const dups = findPotentialDuplicates(patients, {
+			fullName: name,
+			phone,
+			clinicCountryCode: activeStaffUiLocaleState.countryCode,
+			thresholdScore: 70,
+			limit: 1,
+		});
 		return dups[0] ?? null;
 	}, [patients, canQuickCreate, quickPrefill]);
 

@@ -62,6 +62,7 @@ export interface FindPotentialDuplicatesCriteria {
 	readonly fullName?: string | null | undefined;
 	readonly phone?: string | null | undefined;
 	readonly birthDate?: string | null | undefined;
+	readonly clinicCountryCode?: string | null | undefined;
 	readonly thresholdScore?: number | undefined;
 	readonly limit?: number | undefined;
 }

@@ -444,7 +444,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						label: effectiveTooth ? `Протокол: кариес зуба ${effectiveTooth}` : "Протокол: кариес дентина",
 						prompt: effectiveTooth
 							? `Зафиксируй кариес дентина зуба ${effectiveTooth}, препарирование полости и светоотверждаемый нанокомпозит`
-							: "Клинический протокол СтАР: лечение кариеса дентина светоотверждаемым композитом",
+							: "Лечение кариеса дентина светоотверждаемым композитом",
 						icon: <Activity size={13} className="text-[var(--primary-text)] shrink-0" />,
 					},
 					{

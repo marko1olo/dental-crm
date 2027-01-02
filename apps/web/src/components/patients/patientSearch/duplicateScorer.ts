@@ -32,7 +32,10 @@ export function scoreNameDuplicate(patientName: string, queryName: string): Name
 	return { score: 0, reason: null, isFuzzy: false };
 }
 
-function normalizeComparableE164(raw: string | null | undefined): string {
+function normalizeComparableE164(
+	raw: string | null | undefined,
+	clinicCountryCode?: string | null | undefined,
+): string {
 	if (!raw) return "";
 	const trimmed = raw.trim();
 	const digits = trimmed.replace(/\D/g, "");
@@ -41,28 +44,34 @@ function normalizeComparableE164(raw: string | null | undefined): string {
 	if (!trimmed.startsWith("+") && digits.length < 10) {
 		return "";
 	}
-	return normalizePhoneE164(trimmed, "RU");
+	return normalizePhoneE164(trimmed, clinicCountryCode || "RU");
 }
 
 function compareFullPhoneE164(
 	candidateRaw: string | null | undefined,
 	queryRaw: string,
+	clinicCountryCode?: string | null | undefined,
 ): "match" | "country_mismatch" | "partial" {
-	const candidateE164 = normalizeComparableE164(candidateRaw);
-	const queryE164 = normalizeComparableE164(queryRaw);
+	const candidateE164 = normalizeComparableE164(candidateRaw, clinicCountryCode);
+	const queryE164 = normalizeComparableE164(queryRaw, clinicCountryCode);
 	if (candidateE164 && queryE164) {
 		return candidateE164 === queryE164 ? "match" : "country_mismatch";
 	}
 	return "partial";
 }
 
-export function scorePhoneDuplicate(patient: Patient, phoneDigits: string, queryPhone: string): number {
+export function scorePhoneDuplicate(
+	patient: Patient,
+	phoneDigits: string,
+	queryPhone: string,
+	clinicCountryCode?: string | null | undefined,
+): number {
 	if (phoneDigits.length < 4) return 0;
 	const patDigits = (patient.phone ?? "").replace(/\D/g, "");
 	const patNational = normalizePhoneToNational(patient.phone);
 	const queryNational = normalizePhoneToNational(queryPhone);
 
-	const primaryCmp = compareFullPhoneE164(patient.phone, queryPhone);
+	const primaryCmp = compareFullPhoneE164(patient.phone, queryPhone, clinicCountryCode);
 	if (primaryCmp === "match") {
 		return 100;
 	}
@@ -75,7 +84,7 @@ export function scorePhoneDuplicate(patient: Patient, phoneDigits: string, query
 	const repPhone = patient.administrativeProfile?.legalRepresentativePhone;
 	if (repPhone) {
 		const repDigits = repPhone.replace(/\D/g, "");
-		const repCmp = compareFullPhoneE164(repPhone, queryPhone);
+		const repCmp = compareFullPhoneE164(repPhone, queryPhone, clinicCountryCode);
 		if (repCmp === "match") return 90;
 		if (repCmp !== "country_mismatch" && (repDigits.endsWith(phoneDigits) || repDigits.includes(phoneDigits))) {
 			return 75;
