@@ -4,10 +4,19 @@
  */
 
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq, gte, lte } from "drizzle-orm";
-import { calculateDoctorPeriodPayroll, formatShortEntityCode, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { calculateDoctorPeriodPayroll, formatShortEntityCode, isValidUuid, kopecksToRubles, rublesToKopecks, type CashAdvanceAllocationPolicy, type IdentSalaryModel } from "@dental/shared";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
-import { doctorPayrollStatements, organizations, payments, users } from "../../db/schema.js";
+import {
+	appointments,
+	doctorPayrollStatements,
+	organizations,
+	patientInvoices,
+	payments,
+	treatmentPlans,
+	users,
+	visits,
+} from "../../db/schema.js";
 import {
 	isNonSoloDoctorInCashbox,
 	CASHBOX_TEAM_DOCTOR_REFUSAL_MESSAGE,
@@ -26,12 +35,16 @@ import {
 	fetchDoctorPayrollDataset,
 } from "../doctorPayrollDbQueries.js";
 import {
+	assertPayrollBatchWithinCap,
 	buildDoctorCommissionContextFromRows,
 	fetchDoctorPayrollDatasetBatch,
+	PAYROLL_BATCH_HARD_CAP,
 	PayrollDatasetTooLargeError,
 } from "./payrollDatasetBatchQuery.js";
 import {
 	computePayrollPeriodKey,
+	formatDateIsoInTimeZone,
+	normalizePayrollDateInputInTimeZone,
 	resolveClinicTimeZone,
 	resolveDoctorCommissionContext,
 	resolveDoctorPayrollSettings,
@@ -41,6 +54,267 @@ import {
 	closeSettlementSchema,
 	reopenSettlementSchema,
 } from "./payrollSchemas.js";
+
+export interface SingleDoctorSettlementExecutionParams {
+	readonly tx: TenantDb;
+	readonly organizationId: string;
+	readonly doctorId: string;
+	readonly periodStart: string;
+	readonly periodEnd: string;
+	readonly effectiveMarkPaid: boolean;
+	readonly isOwnDoctor?: boolean | undefined;
+	readonly payoutModel?: "percentage" | "chair_rental" | undefined;
+	readonly categoryPercent?: number | undefined;
+	readonly bonusesTotalKopecks?: number | undefined;
+	readonly advancePayoutKopecks?: number | undefined;
+	readonly advanceDebtDeductedKopecks?: number | undefined;
+	readonly identSalaryModel?: IdentSalaryModel | undefined;
+	readonly cashAdvancePolicy?: CashAdvanceAllocationPolicy | undefined;
+	readonly rkoNumber?: string | undefined;
+	readonly idempotencyKey?: string | undefined;
+	readonly actorUserId?: string | null | undefined;
+	readonly includeInactiveWithActivity?: boolean | undefined;
+}
+
+export interface SingleDoctorSettlementExecutionResult {
+	readonly clinicTimeZone: string;
+	readonly periodKey: string;
+	readonly periodEndMonth: string;
+	readonly doctorName: string;
+	readonly grossKop: number;
+	readonly payoutKop: number;
+	readonly advancePayoutKop: number;
+	readonly advanceDebtDeductedKop: number;
+	readonly pendingClawbackKop: number;
+	readonly cumulativeYtdGrossKop: number;
+	readonly closeResult: Awaited<ReturnType<typeof closeSettlementPeriodInDb>>;
+}
+
+/**
+ * Shared SSOT for single-doctor payroll closing used by BOTH REST (`closeSettlementHandler`)
+ * and AI agent tools (`manageStaffAnalyticsTool` `accrue_payroll` / `payout_payroll`).
+ * Enforces deterministic lock order: advisory lock -> users FOR NO KEY UPDATE ->
+ * doctor_payroll_statements FOR UPDATE -> payments FOR UPDATE.
+ */
+export async function executeSingleDoctorSettlementInTx(
+	params: SingleDoctorSettlementExecutionParams,
+): Promise<SingleDoctorSettlementExecutionResult | null> {
+	const {
+		tx,
+		organizationId: orgId,
+		doctorId: resolvedDocId,
+		effectiveMarkPaid,
+	} = params;
+	const isOwnDoctor = params.isOwnDoctor === true;
+	const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
+	const normalizedStart = normalizePayrollDateInputInTimeZone(params.periodStart, clinicTimeZone);
+	const normalizedEnd = normalizePayrollDateInputInTimeZone(params.periodEnd, clinicTimeZone);
+	const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
+		normalizedStart,
+		normalizedEnd,
+		clinicTimeZone,
+	);
+	const periodKey = computePayrollPeriodKey(normalizedStart, normalizedEnd);
+	const periodEndMonth = formatDateIsoInTimeZone(toDate, clinicTimeZone).slice(0, 7);
+
+	// Unified lock order (A61-01): advisory lock strictly BEFORE any row FOR UPDATE
+	await acquirePayrollStatementAdvisoryLock(tx, orgId, resolvedDocId, periodKey);
+
+	if (params.includeInactiveWithActivity !== undefined) {
+		const eligibleProfiles = params.includeInactiveWithActivity
+			? await fetchActiveDoctorProfiles(orgId, tx, {
+				includeInactiveWithActivity: true,
+				fromDate,
+				toDate,
+				periodMonth: periodEndMonth,
+				periodKey,
+			})
+			: await fetchActiveDoctorProfiles(orgId, tx);
+		if (!eligibleProfiles.some((d) => d.id === resolvedDocId)) {
+			return null;
+		}
+	}
+
+	const [docUser] = await tx
+		.select({
+			id: users.id,
+			fullName: users.fullName,
+			specialties: users.specialties,
+			uiPreferences: users.uiPreferences,
+		})
+		.from(users)
+		.where(and(eq(users.id, resolvedDocId), eq(users.organizationId, orgId)))
+		.orderBy(asc(users.id))
+		.for("no key update")
+		.limit(1);
+	if (!docUser) {
+		return null;
+	}
+
+	await tx
+		.select({ id: doctorPayrollStatements.id })
+		.from(doctorPayrollStatements)
+		.where(
+			and(
+				eq(doctorPayrollStatements.organizationId, orgId),
+				eq(doctorPayrollStatements.doctorId, resolvedDocId),
+			),
+		)
+		.orderBy(asc(doctorPayrollStatements.id))
+		.for("update");
+	const lockedPayments = await tx
+		.select({ id: payments.id })
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, orgId),
+				gte(payments.paidAt, fromDate),
+				lte(payments.paidAt, toDate),
+			),
+		)
+		.orderBy(asc(payments.id))
+		.limit(PAYROLL_BATCH_HARD_CAP + 1)
+		.for("update");
+	assertPayrollBatchWithinCap(lockedPayments, "payments");
+
+	const doctorName = docUser.fullName?.trim() || "";
+	const specId = Array.isArray(docUser.specialties) && docUser.specialties[0]
+		? String(docUser.specialties[0]).trim()
+		: "";
+	const doctorSettings = resolveDoctorPayrollSettings(docUser.uiPreferences);
+	const commCtx = await resolveDoctorCommissionContext(
+		tx,
+		orgId,
+		resolvedDocId,
+		isOwnDoctor ? undefined : params.categoryPercent,
+		{ effectiveAsOfDate: toDate },
+	);
+	const docPayoutModel = isOwnDoctor
+		? doctorSettings.payoutModel
+		: (params.payoutModel ?? doctorSettings.payoutModel);
+	const isRental = docPayoutModel === "chair_rental";
+	const resolvedPct = !isOwnDoctor && params.categoryPercent !== undefined
+		? params.categoryPercent
+		: commCtx.basePercent;
+
+	const {
+		shiftsCount,
+		completedServices,
+		refundDeductions,
+		unallocatedLabKop,
+		priorDebtCarryOverKop,
+		pendingClawbackKop,
+		pendingClawbackIds,
+		cumulativeYtdGrossKop,
+	} = await fetchDoctorPayrollDataset({
+		orgId,
+		resolvedDocId,
+		fromStr: normalizedStart,
+		toStr: normalizedEnd,
+		fromDate,
+		toDate,
+		tx,
+	});
+
+	const enrichedServices = completedServices.map((cs) => ({
+		...cs,
+		customCommissionPercent: commCtx.resolveServiceCommissionPercent(
+			cs.category,
+			cs.serviceNameRu,
+			cs.serviceCode,
+		),
+	}));
+
+	const manualBonusKop = !isOwnDoctor && params.bonusesTotalKopecks !== undefined
+		? params.bonusesTotalKopecks
+		: 0;
+	const advancePayoutKop = !isOwnDoctor && params.advancePayoutKopecks !== undefined
+		? params.advancePayoutKopecks
+		: 0;
+	const advanceDebtDeductedKop = !isOwnDoctor && params.advanceDebtDeductedKopecks !== undefined
+		? params.advanceDebtDeductedKopecks
+		: 0;
+
+	const payrollResult = calculateDoctorPeriodPayroll({
+		doctorId: resolvedDocId,
+		doctorName,
+		specialtyId: specId,
+		periodStartIso: normalizedStart,
+		periodEndIso: normalizedEnd,
+		clinicTimezone: clinicTimeZone,
+		services: enrichedServices,
+		customBasePercentage: resolvedPct,
+		...(isOwnDoctor || params.categoryPercent === undefined ? { categoryRates: commCtx.categoryRatesMap } : {}),
+		payoutModel: docPayoutModel,
+		chairRentalKop: isRental ? shiftsCount * doctorSettings.defaultShiftRateKop : 0,
+		advancePayoutKop,
+		...(advanceDebtDeductedKop > 0 ? { advanceDebtDeductedKop } : {}),
+		taxRegime: doctorSettings.taxRegime,
+		...(manualBonusKop > 0 ? { manualAdjustmentKop: manualBonusKop } : {}),
+		refundDeductions,
+		unallocatedLabKop,
+		identSalaryModel: isOwnDoctor ? undefined : params.identSalaryModel,
+		cashAdvancePolicy: isOwnDoctor ? undefined : params.cashAdvancePolicy,
+		priorDebtCarryOverKop: (priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0),
+		cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
+	});
+
+	const grossKop = payrollResult.totalGrossRevenueKop;
+	const labKop = payrollResult.totalLabDeductionsKop;
+	const matKop = payrollResult.totalMaterialDeductionsKop;
+	const netBaseKop = payrollResult.totalNetBaseKop;
+	const totalAccruedKop = payrollResult.grossPayoutBeforeTaxKop;
+	const totalBonusesKop = (payrollResult.kpiBonusEarnedKop ?? 0) + manualBonusKop;
+	const ndflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
+	const chairRentalKop = payrollResult.chairRentalKop || 0;
+	const serviceSalaryKop = payrollResult.serviceSalaryPriceKop ?? 0;
+	const priorDebtDeductedKop = payrollResult.priorDebtDeductedKop ?? 0;
+	const payoutKop = payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop;
+
+	const closeResult = await closeSettlementPeriodInDb({
+		organizationId: orgId,
+		doctorId: resolvedDocId,
+		periodKey,
+		periodEndMonth,
+		fromDate,
+		toDate,
+		payoutModel: docPayoutModel,
+		grossRevenueKopecks: grossKop,
+		labCostKopecks: labKop,
+		materialsCostKopecks: matKop,
+		netBaseRevenueKopecks: netBaseKop,
+		categoryPercent: resolvedPct,
+		calculatedPieceworkKopecks: totalAccruedKop,
+		fixedSalaryKopecks: chairRentalKop,
+		serviceSalaryPriceKopecks: serviceSalaryKop,
+		bonusesTotalKopecks: totalBonusesKop,
+		penaltiesTotalKopecks: priorDebtDeductedKop,
+		totalAccruedKopecks: totalAccruedKop,
+		ndfl13Kopecks: ndflKop,
+		netPayoutKopecks: payoutKop,
+		laborCode137DeferredKopecks: payrollResult.laborCode137DeferredKop ?? 0,
+		negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
+		includedClawbackIds: pendingClawbackIds ?? [],
+		rkoNumber: params.rkoNumber,
+		markPaid: payoutKop > 0 ? effectiveMarkPaid : false,
+		idempotencyKey: params.idempotencyKey,
+		actorUserId: params.actorUserId ?? null,
+	}, tx);
+
+	return {
+		clinicTimeZone,
+		periodKey,
+		periodEndMonth,
+		doctorName,
+		grossKop,
+		payoutKop,
+		advancePayoutKop,
+		advanceDebtDeductedKop: payrollResult.advanceDebtDeductedKop ?? 0,
+		pendingClawbackKop: pendingClawbackKop ?? 0,
+		cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
+		closeResult,
+	};
+}
 
 export async function closeSettlementHandler(
 	request: FastifyRequest,
@@ -179,8 +453,6 @@ export async function closeSettlementHandler(
 		reply.header("X-Idempotency-Key", idempotencyKey);
 	}
 
-	const periodKey = computePayrollPeriodKey(body.periodStart, body.periodEnd);
-
 	if (body.doctorId === "all") {
 		const batchStatements: (NonNullable<Awaited<ReturnType<typeof closeSettlementPeriodInDb>>["statement"]> & {
 			grossRevenueRub: number;
@@ -190,18 +462,88 @@ export async function closeSettlementHandler(
 
 		const runBatchClose = async (tx: TenantDb) => {
 			const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
+			const normalizedStart = normalizePayrollDateInputInTimeZone(body.periodStart, clinicTimeZone);
+			const normalizedEnd = normalizePayrollDateInputInTimeZone(body.periodEnd, clinicTimeZone);
 			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
-				body.periodStart,
-				body.periodEnd,
+				normalizedStart,
+				normalizedEnd,
 				clinicTimeZone,
 			);
+			const batchPeriodKey = computePayrollPeriodKey(normalizedStart, normalizedEnd);
+			const batchPeriodEndMonth = formatDateIsoInTimeZone(toDate, clinicTimeZone).slice(0, 7);
+
+			// A61-01: acquire ALL advisory locks in strictly sorted order BEFORE any FOR UPDATE
+			// on doctor_payroll_statements or payments so batch close, single close, and reopen
+			// share the exact same lock order (advisory -> statements -> payments) and cannot deadlock (40P01).
+			// Include UNION of active/activity doctors, existing statements' doctorIds, and doctors linked to
+			// payments inside [fromDate, toDate] so even a newly added doctor with no prior statement cannot bypass the lock barrier.
+			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx, {
+				includeInactiveWithActivity: true,
+				fromDate,
+				toDate,
+				periodMonth: batchPeriodEndMonth,
+				periodKey: batchPeriodKey,
+			});
+			const existingStatementDoctors = await tx
+				.select({ doctorId: doctorPayrollStatements.doctorId })
+				.from(doctorPayrollStatements)
+				.where(eq(doctorPayrollStatements.organizationId, orgId));
+			const periodPaymentDoctors = await tx
+				.select({
+					appointmentDoctorId: appointments.doctorUserId,
+					planDoctorId: treatmentPlans.doctorId,
+				})
+				.from(payments)
+				.leftJoin(
+					patientInvoices,
+					and(
+						sql`${patientInvoices.id} = coalesce(${payments.invoiceId}, ${payments.documentId})`,
+						eq(patientInvoices.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					visits,
+					and(
+						sql`${visits.id} = coalesce(${payments.visitId}, ${patientInvoices.visitId})`,
+						eq(visits.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					appointments,
+					and(eq(visits.appointmentId, appointments.id), eq(appointments.organizationId, orgId)),
+				)
+				.leftJoin(
+					treatmentPlans,
+					and(eq(patientInvoices.treatmentPlanId, treatmentPlans.id), eq(treatmentPlans.organizationId, orgId)),
+				)
+				.where(
+					and(
+						eq(payments.organizationId, orgId),
+						gte(payments.paidAt, fromDate),
+						lte(payments.paidAt, toDate),
+					),
+				)
+				.limit(PAYROLL_BATCH_HARD_CAP + 1);
+			assertPayrollBatchWithinCap(periodPaymentDoctors, "payments");
+			const lockDoctorIdSet = new Set<string>();
+			for (const doc of activeDoctors) lockDoctorIdSet.add(doc.id);
+			for (const row of existingStatementDoctors) lockDoctorIdSet.add(row.doctorId);
+			for (const row of periodPaymentDoctors) {
+				if (row.appointmentDoctorId) lockDoctorIdSet.add(row.appointmentDoctorId);
+				if (row.planDoctorId) lockDoctorIdSet.add(row.planDoctorId);
+			}
+			const lockDoctorIds = Array.from(lockDoctorIdSet).sort();
+			for (const docId of lockDoctorIds) {
+				await acquirePayrollStatementAdvisoryLock(tx, orgId, docId, batchPeriodKey);
+			}
+			const sortedDoctorIds = activeDoctors.map((doc) => doc.id).sort();
 			await tx
 				.select({ id: doctorPayrollStatements.id })
 				.from(doctorPayrollStatements)
 				.where(eq(doctorPayrollStatements.organizationId, orgId))
 				.orderBy(asc(doctorPayrollStatements.id))
 				.for("update");
-			await tx
+			const lockedBatchPayments = await tx
 				.select({ id: payments.id })
 				.from(payments)
 				.where(
@@ -212,24 +554,14 @@ export async function closeSettlementHandler(
 					),
 				)
 				.orderBy(asc(payments.id))
+				.limit(PAYROLL_BATCH_HARD_CAP + 1)
 				.for("update");
-			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx, {
-				includeInactiveWithActivity: true,
-				fromDate,
-				toDate,
-				periodMonth: body.periodEnd.slice(0, 7),
-				periodKey,
-			});
-			// F-01: deterministic sorted advisory locks before batch dataset reads prevent deadlock & duplicate statements
-			const sortedDoctorIds = activeDoctors.map((doc) => doc.id).sort();
-			for (const docId of sortedDoctorIds) {
-				await acquirePayrollStatementAdvisoryLock(tx, orgId, docId, periodKey);
-			}
+			assertPayrollBatchWithinCap(lockedBatchPayments, "payments");
 			const batch = await fetchDoctorPayrollDatasetBatch({
 				orgId,
 				doctorIds: sortedDoctorIds,
-				fromStr: body.periodStart,
-				toStr: body.periodEnd,
+				fromStr: normalizedStart,
+				toStr: normalizedEnd,
 				fromDate,
 				toDate,
 				tx,
@@ -243,7 +575,7 @@ export async function closeSettlementHandler(
 				.where(
 					and(
 						eq(doctorPayrollStatements.organizationId, orgId),
-						eq(doctorPayrollStatements.period, periodKey),
+						eq(doctorPayrollStatements.period, batchPeriodKey),
 					),
 				);
 			const alreadyFinalizedDocIds = new Set(
@@ -296,8 +628,8 @@ export async function closeSettlementHandler(
 					doctorId: doc.id,
 					doctorName: doc.name,
 					specialtyId: doc.specialtyId,
-					periodStartIso: body.periodStart.slice(0, 10),
-					periodEndIso: body.periodEnd.slice(0, 10),
+					periodStartIso: normalizedStart,
+					periodEndIso: normalizedEnd,
 					clinicTimezone: clinicTimeZone,
 					services: enrichedServices,
 					customBasePercentage: commCtx.basePercent ?? doc.commissionPercent,
@@ -317,13 +649,13 @@ export async function closeSettlementHandler(
 				const payoutKopecks = payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop;
 				const batchBonusesKop = payrollResult.kpiBonusEarnedKop ?? 0;
 				const batchNdflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
-				const rkoNumber = `РКО-${formatShortEntityCode(doc.id, 4)}-${periodKey}`;
+				const rkoNumber = `РКО-${formatShortEntityCode(doc.id, 4)}-${batchPeriodKey}`;
 
 				const res = await closeSettlementPeriodInDb({
 					organizationId: orgId,
 					doctorId: doc.id,
-					periodKey,
-					periodEndMonth: body.periodEnd.slice(0, 7),
+					periodKey: batchPeriodKey,
+					periodEndMonth: batchPeriodEndMonth,
 					fromDate,
 					toDate,
 					payoutModel: docPayoutModel,
@@ -422,140 +754,38 @@ export async function closeSettlementHandler(
 			: undefined;
 
 	const runSingleClose = async (tx: TenantDb) => {
-		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
-		const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(
-			body.periodStart,
-			body.periodEnd,
-			clinicTimeZone,
-		);
-		// F-01: acquire transaction-scoped advisory lock BEFORE dataset reads (serializes concurrent close on empty table)
-		await acquirePayrollStatementAdvisoryLock(tx, orgId, resolvedDocId, periodKey);
-		const [docUser] = await tx
-			.select({
-				id: users.id,
-				fullName: users.fullName,
-				specialties: users.specialties,
-				uiPreferences: users.uiPreferences,
-			})
-			.from(users)
-			.where(and(eq(users.id, resolvedDocId), eq(users.organizationId, orgId)))
-			.orderBy(asc(users.id))
-			.for("no key update")
-			.limit(1);
-
-		// Deterministic row locks against concurrent settlement/payment mutations (ORDER BY id ASC FOR UPDATE)
-		await tx
-			.select({ id: doctorPayrollStatements.id })
-			.from(doctorPayrollStatements)
-			.where(
-				and(
-					eq(doctorPayrollStatements.organizationId, orgId),
-					eq(doctorPayrollStatements.doctorId, resolvedDocId),
-				),
-			)
-			.orderBy(asc(doctorPayrollStatements.id))
-			.for("update");
-		await tx
-			.select({ id: payments.id })
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, orgId),
-					gte(payments.paidAt, fromDate),
-					lte(payments.paidAt, toDate),
-				),
-			)
-			.orderBy(asc(payments.id))
-			.for("update");
-
-		const doctorName = docUser?.fullName?.trim() || "";
-		const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]
-			? String(docUser.specialties[0]).trim()
-			: "";
-		const doctorSettings = resolveDoctorPayrollSettings(docUser?.uiPreferences);
-		const commCtx = await resolveDoctorCommissionContext(
+		const executed = await executeSingleDoctorSettlementInTx({
 			tx,
-			orgId,
-			resolvedDocId,
-			isOwnDoctor ? undefined : body.categoryPercent,
-			{ effectiveAsOfDate: toDate },
-		);
-		const docPayoutModel = isOwnDoctor ? doctorSettings.payoutModel : (body.payoutModel ?? doctorSettings.payoutModel);
-		const isRental = docPayoutModel === "chair_rental";
-		const resolvedPct = !isOwnDoctor && body.categoryPercent !== undefined
-			? body.categoryPercent
-			: commCtx.basePercent;
-
-		const {
-			shiftsCount,
-			completedServices,
-			refundDeductions,
-			unallocatedLabKop,
-			priorDebtCarryOverKop,
-			pendingClawbackKop,
-			pendingClawbackIds,
-			cumulativeYtdGrossKop,
-		} = await fetchDoctorPayrollDataset({
-			orgId,
-			resolvedDocId,
-			fromStr: body.periodStart,
-			toStr: body.periodEnd,
-			fromDate,
-			toDate,
-			tx,
-		});
-
-		const enrichedServices = completedServices.map((cs) => ({
-			...cs,
-			customCommissionPercent: commCtx.resolveServiceCommissionPercent(
-				cs.category,
-				cs.serviceNameRu,
-				cs.serviceCode,
-			),
-		}));
-
-		const manualBonusKop = !isOwnDoctor && body.bonusesTotalKopecks !== undefined
-			? body.bonusesTotalKopecks
-			: 0;
-		const advancePayoutKop = !isOwnDoctor && body.advancePayoutKopecks !== undefined
-			? body.advancePayoutKopecks
-			: 0;
-
-		const payrollResult = calculateDoctorPeriodPayroll({
+			organizationId: orgId,
 			doctorId: resolvedDocId,
-			doctorName,
-			specialtyId: specId,
-			periodStartIso: body.periodStart.slice(0, 10),
-			periodEndIso: body.periodEnd.slice(0, 10),
-			clinicTimezone: clinicTimeZone,
-			services: enrichedServices,
-			customBasePercentage: resolvedPct,
-			...(isOwnDoctor || body.categoryPercent === undefined ? { categoryRates: commCtx.categoryRatesMap } : {}),
-			payoutModel: docPayoutModel,
-			chairRentalKop: isRental ? shiftsCount * doctorSettings.defaultShiftRateKop : 0,
-			advancePayoutKop,
-			taxRegime: doctorSettings.taxRegime,
-			...(manualBonusKop > 0 ? { manualAdjustmentKop: manualBonusKop } : {}),
-			refundDeductions,
-			unallocatedLabKop,
-			identSalaryModel: isOwnDoctor ? undefined : body.identSalaryModel,
-			cashAdvancePolicy: isOwnDoctor ? undefined : body.cashAdvancePolicy,
-			priorDebtCarryOverKop: (priorDebtCarryOverKop ?? 0) + (pendingClawbackKop ?? 0),
-			cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
+			periodStart: body.periodStart,
+			periodEnd: body.periodEnd,
+			effectiveMarkPaid,
+			isOwnDoctor,
+			payoutModel: body.payoutModel,
+			categoryPercent: body.categoryPercent,
+			bonusesTotalKopecks: body.bonusesTotalKopecks,
+			advancePayoutKopecks: body.advancePayoutKopecks,
+			advanceDebtDeductedKopecks: body.advanceDebtDeductedKopecks,
+			identSalaryModel: body.identSalaryModel,
+			cashAdvancePolicy: body.cashAdvancePolicy,
+			rkoNumber: body.rkoNumber,
+			idempotencyKey,
+			actorUserId: payoutAccess.userId ?? null,
 		});
-
-		// Сервер никогда не принимает клиентские вычисленные суммы на веру — расчёт строго по БД в целых копейках.
-		const grossKop = payrollResult.totalGrossRevenueKop;
-		const labKop = payrollResult.totalLabDeductionsKop;
-		const matKop = payrollResult.totalMaterialDeductionsKop;
-		const netBaseKop = payrollResult.totalNetBaseKop;
-		const totalAccruedKop = payrollResult.grossPayoutBeforeTaxKop;
-		const totalBonusesKop = (payrollResult.kpiBonusEarnedKop ?? 0) + manualBonusKop;
-		const ndflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
-		const chairRentalKop = payrollResult.chairRentalKop || 0;
-		const serviceSalaryKop = payrollResult.serviceSalaryPriceKop ?? 0;
-		const priorDebtDeductedKop = payrollResult.priorDebtDeductedKop ?? 0;
-		const payoutKop = payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop;
+		if (!executed) {
+			return null;
+		}
+		const {
+			periodKey: effectivePeriodKey,
+			grossKop,
+			payoutKop,
+			advancePayoutKop,
+			advanceDebtDeductedKop,
+			pendingClawbackKop,
+			cumulativeYtdGrossKop,
+			closeResult: result,
+		} = executed;
 
 		const clientMismatchDetected =
 			(clientRequestedGrossKop !== undefined && clientRequestedGrossKop !== grossKop) ||
@@ -565,7 +795,7 @@ export async function closeSettlementHandler(
 				{
 					orgId,
 					doctorId: resolvedDocId,
-					periodKey,
+					periodKey: effectivePeriodKey,
 					clientRequestedGrossKop: clientRequestedGrossKop ?? null,
 					serverGrossKop: grossKop,
 					clientRequestedPayoutKop: clientRequestedPayoutKop ?? null,
@@ -574,38 +804,6 @@ export async function closeSettlementHandler(
 				"Client-submitted payroll totals differed from PG18 server calculation; enforced server-verified amounts",
 			);
 		}
-
-		const result = await closeSettlementPeriodInDb({
-			organizationId: orgId,
-			doctorId: resolvedDocId,
-			periodKey,
-			periodEndMonth: body.periodEnd.slice(0, 7),
-			fromDate,
-			toDate,
-			payoutModel: docPayoutModel,
-			grossRevenueKopecks: grossKop,
-			labCostKopecks: labKop,
-			materialsCostKopecks: matKop,
-			netBaseRevenueKopecks: netBaseKop,
-			categoryPercent: resolvedPct,
-			calculatedPieceworkKopecks: totalAccruedKop,
-			fixedSalaryKopecks: chairRentalKop,
-			serviceSalaryPriceKopecks: serviceSalaryKop,
-			bonusesTotalKopecks: totalBonusesKop,
-			penaltiesTotalKopecks: priorDebtDeductedKop,
-			totalAccruedKopecks: totalAccruedKop,
-			ndfl13Kopecks: ndflKop,
-			netPayoutKopecks: payoutKop,
-			// C3/S13-1: персистируем отложенный остаток долга ст. 137 ТК РФ,
-			// чтобы следующий период читал его вместо модуля signedNetBalance.
-			laborCode137DeferredKopecks: payrollResult.laborCode137DeferredKop ?? 0,
-			negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
-			includedClawbackIds: pendingClawbackIds ?? [],
-			rkoNumber: body.rkoNumber,
-			markPaid: payoutKop > 0 ? effectiveMarkPaid : false,
-			idempotencyKey,
-			actorUserId: payoutAccess.userId ?? null,
-		}, tx);
 
 		if (result.replayed) {
 			reply.header("idempotency-replayed", "true");
@@ -618,8 +816,9 @@ export async function closeSettlementHandler(
 			clientMismatchDetected,
 			statementId: result.statementId,
 			advancePayoutKopecks: advancePayoutKop,
-			pendingClawbackKopecks: pendingClawbackKop ?? 0,
-			cumulativeYtdGrossKopecks: cumulativeYtdGrossKop ?? 0,
+			advanceDebtDeductedKopecks: advanceDebtDeductedKop,
+			pendingClawbackKopecks: pendingClawbackKop,
+			cumulativeYtdGrossKopecks: cumulativeYtdGrossKop,
 			statement: result.statement
 				? {
 						...result.statement,
@@ -633,9 +832,28 @@ export async function closeSettlementHandler(
 				: "Расчётный период закрыт и записан в РКО",
 		};
 	};
-	const responsePayload = externalTx
-		? await runSingleClose(externalTx)
-		: await withTenantWriteCtx(orgId, runSingleClose);
+	const responsePayload = await (async () => {
+		try {
+			return externalTx
+				? await runSingleClose(externalTx)
+				: await withTenantWriteCtx(orgId, runSingleClose);
+		} catch (err) {
+			if (err instanceof PayrollDatasetTooLargeError) {
+				await reply.code(422).send({
+					error: err.code,
+					message: err.message,
+					table: err.tableLabel,
+					limit: err.limit,
+				});
+				return "__HANDLED__" as const;
+			}
+			throw err;
+		}
+	})();
+	if (responsePayload === "__HANDLED__") return;
+	if (!responsePayload) {
+		return reply.code(404).send({ error: "DoctorNotFoundError", message: "Врач не найден" });
+	}
 
 	return reply.send(responsePayload);
 }
@@ -699,12 +917,21 @@ export async function reopenSettlementHandler(
 	if (!resolvedDocId) {
 		return reply.code(404).send({ error: "DoctorNotFoundError", message: "Врач не найден" });
 	}
-	const periodKey = computePayrollPeriodKey(body.periodStart, body.periodEnd);
+	const reopenPeriodKey = await (async () => {
+		const computeKey = async (tx: TenantDb) => {
+			const tz = await resolveClinicTimeZone(tx, orgId);
+			return computePayrollPeriodKey(
+				normalizePayrollDateInputInTimeZone(body.periodStart, tz),
+				normalizePayrollDateInputInTimeZone(body.periodEnd, tz),
+			);
+		};
+		return externalTx ? computeKey(externalTx) : withTenantReadCtx(orgId, computeKey);
+	})();
 
 	const reopened = await reopenSettlementPeriodInDb(
 		orgId,
 		resolvedDocId,
-		periodKey,
+		reopenPeriodKey,
 		externalTx,
 		idempotencyKey ?? undefined,
 		{ userId: payoutAccess.userId ?? null },
@@ -712,7 +939,7 @@ export async function reopenSettlementHandler(
 	if (!reopened) {
 		return reply.code(404).send({
 			error: "SettlementNotFound",
-			message: `Расчетная ведомость за период ${periodKey} не найдена`,
+			message: `Расчетная ведомость за период ${reopenPeriodKey} не найдена`,
 		});
 	}
 	if (idempotencyKey) {

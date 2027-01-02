@@ -5,8 +5,12 @@
 
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { formatDateKeyInTimeZone, formatShortEntityCode, generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { formatShortEntityCode, generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	formatDateIsoInTimeZone,
+	parseClosedPeriodRange,
+	resolveClinicTimeZone,
+} from "./payrollModules/payrollTypesAndQueries.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import { isNotSandboxAppointmentSql } from "../services/finance/trainingSandboxIsolation.js";
 import {
@@ -15,7 +19,6 @@ import {
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
-	clinics,
 	doctorPayrollStatements,
 	payrollClawbackAdjustments,
 	users,
@@ -43,6 +46,18 @@ export class PayrollStatementConflictError extends Error {
 	constructor(periodKey: string) {
 		super(`Ведомость за период ${periodKey} уже утверждена. Переоткройте период или повторите запрос с исходным ключом операции.`);
 		this.name = "PayrollStatementConflictError";
+	}
+}
+
+export class LaterStatementExistsError extends Error {
+	readonly code = "LaterStatementExists";
+	readonly statusCode = 409;
+
+	constructor(periodKey: string, laterPeriodKey: string) {
+		super(
+			`Невозможно переоткрыть ведомость за период ${periodKey}: существует более поздняя утверждённая ведомость за период ${laterPeriodKey}. Сначала переоткройте более поздний период, чтобы избежать повторного удержания перенесённого долга.`,
+		);
+		this.name = "LaterStatementExistsError";
 	}
 }
 
@@ -153,15 +168,8 @@ async function resolveClawbackEndMonth(
 	if (trimmed && /^\d{4}-\d{2}$/.test(trimmed)) {
 		return trimmed;
 	}
-	const [clinicRow] = await tx
-		.select({ timezone: clinics.timezone })
-		.from(clinics)
-		.where(eq(clinics.organizationId, organizationId))
-		.orderBy(asc(clinics.createdAt), asc(clinics.id))
-		.limit(1);
-	const rawTz = clinicRow?.timezone?.trim();
-	const effectiveTz = rawTz && isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
-	const endMonth = formatDateKeyInTimeZone(toDate, effectiveTz).slice(0, 7);
+	const clinicTimeZone = await resolveClinicTimeZone(tx, organizationId);
+	const endMonth = formatDateIsoInTimeZone(toDate, clinicTimeZone).slice(0, 7);
 	return /^\d{4}-\d{2}$/.test(endMonth) ? endMonth : periodKey.slice(0, 7);
 }
 
@@ -734,6 +742,45 @@ export async function reopenSettlementPeriodInDb(
 		}
 		if (firstExisting && !hasFinalized) {
 			return firstExisting;
+		}
+
+		// A61-10: LIFO reopen guard — if any later period statement is finalized (periodEnd > reopened.periodEnd),
+		// resetting applied/applied_partial clawbacks back to 'pending' would double-deduct debt that the later
+		// statement already carried forward via negativeCarryOverKopecks.
+		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
+		const reopenedRange = parseClosedPeriodRange(periodKey, clinicTimeZone);
+		if (reopenedRange) {
+			const finalizedRows = await tx
+				.select({
+					id: doctorPayrollStatements.id,
+					period: doctorPayrollStatements.period,
+				})
+				.from(doctorPayrollStatements)
+				.where(
+					and(
+						eq(doctorPayrollStatements.organizationId, orgId),
+						eq(doctorPayrollStatements.doctorId, doctorId),
+						eq(doctorPayrollStatements.isFinalized, true),
+					),
+				)
+				.orderBy(asc(doctorPayrollStatements.id))
+				.for("update");
+			const reopenedEndMs = reopenedRange.end.getTime();
+			let latestConflict: { period: string; endMs: number } | null = null;
+			for (const row of finalizedRows) {
+				if (row.period === periodKey) continue;
+				const candidateRange = parseClosedPeriodRange(row.period, clinicTimeZone);
+				if (!candidateRange) continue;
+				const candEndMs = candidateRange.end.getTime();
+				if (candEndMs > reopenedEndMs) {
+					if (!latestConflict || candEndMs > latestConflict.endMs) {
+						latestConflict = { period: row.period, endMs: candEndMs };
+					}
+				}
+			}
+			if (latestConflict) {
+				throw new LaterStatementExistsError(periodKey, latestConflict.period);
+			}
 		}
 
 		const updated = await tx

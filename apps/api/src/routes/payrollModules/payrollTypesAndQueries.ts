@@ -739,6 +739,47 @@ export function formatDateIsoInTimeZone(
 	return formatDateKeyInTimeZone(moment, effectiveZone);
 }
 
+const PAYROLL_DATE_OR_ISO_REGEX =
+	/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2}))?$/i;
+
+export function isValidPayrollDateInput(raw: string): boolean {
+	const trimmed = raw.trim();
+	if (!PAYROLL_DATE_OR_ISO_REGEX.test(trimmed)) return false;
+	const ymd = trimmed.slice(0, 10);
+	const parts = ymd.split("-").map((v) => Number.parseInt(v, 10));
+	const [y, m, d] = parts;
+	if (!y || !m || !d) return false;
+	const calendarCheck = new Date(Date.UTC(y, m - 1, d));
+	if (
+		calendarCheck.getUTCFullYear() !== y ||
+		calendarCheck.getUTCMonth() + 1 !== m ||
+		calendarCheck.getUTCDate() !== d
+	) {
+		return false;
+	}
+	if (trimmed.length > 10) {
+		return !Number.isNaN(Date.parse(trimmed));
+	}
+	return true;
+}
+
+export function normalizePayrollDateInputInTimeZone(
+	raw: string,
+	timeZone: string | null | undefined,
+): string {
+	const trimmed = raw.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return trimmed;
+	}
+	if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed)) {
+		const parsed = new Date(trimmed);
+		if (!Number.isNaN(parsed.getTime())) {
+			return formatDateIsoInTimeZone(parsed, timeZone);
+		}
+	}
+	return trimmed.slice(0, 10);
+}
+
 function getTimeZoneOffsetMs(dateStr: string, timeZone: string): number {
 	const parts = dateStr.slice(0, 10).split("-").map((v) => Number.parseInt(v, 10));
 	const [year, month, day] = parts;
@@ -771,9 +812,9 @@ export function resolvePeriodDateBoundsInTimeZone(
 	toStr: string,
 	timeZone: string | null | undefined,
 ): { fromDate: Date; toDate: Date } {
-	const cleanFrom = fromStr.slice(0, 10);
-	const cleanTo = toStr.slice(0, 10);
 	const effectiveZone = resolveValidIanaTimeZone(timeZone, DEFAULT_PAYROLL_TIMEZONE);
+	const cleanFrom = normalizePayrollDateInputInTimeZone(fromStr, effectiveZone);
+	const cleanTo = normalizePayrollDateInputInTimeZone(toStr, effectiveZone);
 	try {
 		const [fy, fm, fd] = cleanFrom.split("-").map((v) => Number.parseInt(v, 10));
 		const [ty, tm, td] = cleanTo.split("-").map((v) => Number.parseInt(v, 10));

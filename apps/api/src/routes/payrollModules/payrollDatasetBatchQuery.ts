@@ -50,6 +50,7 @@ import {
 import {
 	type DoctorCommissionResolutionContext,
 	type DoctorPayrollDatasetResult,
+	formatDateIsoInTimeZone,
 	normalizeClinicalCategory,
 	PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT,
 	resolveClinicTimeZone,
@@ -142,6 +143,8 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 
 	const doctorIdSet = new Set(uniqueDoctorIds);
 	const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
+	const normalizedFromStr = formatDateIsoInTimeZone(fromDate, clinicTimeZone);
+	const normalizedToStr = formatDateIsoInTimeZone(toDate, clinicTimeZone);
 
 	// 1. Shifts (1 query instead of N)
 	const shiftRows = await tx
@@ -151,8 +154,8 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			and(
 				eq(doctorShiftRosters.organizationId, orgId),
 				inArray(doctorShiftRosters.doctorId, uniqueDoctorIds),
-				gte(doctorShiftRosters.dateIso, fromStr.slice(0, 10)),
-				lte(doctorShiftRosters.dateIso, toStr.slice(0, 10)),
+				gte(doctorShiftRosters.dateIso, normalizedFromStr),
+				lte(doctorShiftRosters.dateIso, normalizedToStr),
 			),
 		);
 	const shiftsCountByDoctor = new Map<string, number>();
@@ -554,6 +557,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 		)
 		.orderBy(sql`${doctorPayrollStatements.period} desc, ${doctorPayrollStatements.createdAt} desc`);
 
+	const pendingClawbackEndMonth = formatDateIsoInTimeZone(toDate, clinicTimeZone).slice(0, 7);
 	const clawbackRows = await tx
 		.select({
 			id: payrollClawbackAdjustments.id,
@@ -565,7 +569,7 @@ export async function fetchDoctorPayrollDatasetBatch(params: {
 			and(
 				eq(payrollClawbackAdjustments.organizationId, orgId),
 				inArray(payrollClawbackAdjustments.doctorId, uniqueDoctorIds),
-				lte(payrollClawbackAdjustments.targetPeriodMonth, toStr.slice(0, 7)),
+				lte(payrollClawbackAdjustments.targetPeriodMonth, pendingClawbackEndMonth),
 				eq(payrollClawbackAdjustments.status, "pending"),
 			),
 		)

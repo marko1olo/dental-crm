@@ -186,6 +186,7 @@ describe("Wave S2-A Sandbox Tails Isolation (PG18: managerReports, doctorPortal,
 				commissionPercent: "30",
 				commissionPct: "30",
 				isActive: true,
+				effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
 			});
 			await tx.insert(serviceCatalogItems).values({
 				id: SERVICE_ID,
@@ -600,11 +601,16 @@ describe("Wave S2-A Sandbox Tails Isolation (PG18: managerReports, doctorPortal,
 			}),
 		);
 
+		// A61-09: todaySummaryQuery runs through calculateDoctorPeriodPayroll (1:1 with doctorMyEarningsHandler).
+		// LIVE_VISIT_ID: billed 350_000 (250_000 + 100_000), paid 250_000 allocated proportionally across items
+		// (item 1 paid=178_571 -> mat=35_714 -> net=142_857; item 2 paid=71_429 -> mat=14_286 -> net=57_143),
+		// total netBase=200_000 (250_000 paid - 50_000 materials), 30% rounded per item = 42_857 + 17_142 = 59_999.
+		// Sandbox visit (999_000) and sandbox plan (888_000) are strictly excluded.
 		assert.equal(res.summary.grossTodayKopecks, 350_000);
-		assert.equal(res.summary.earnedTodayKopecks, 105_000);
+		assert.equal(res.summary.earnedTodayKopecks, 59_999);
 		assert.equal(res.summary.completedVisitsCount, 1);
 		assert.equal(res.summary.plannedEarningsKopecks, 150_000);
-		assert.equal(res.visitEarningsDeltaKopecks, 105_000);
+		assert.equal(res.visitEarningsDeltaKopecks, 59_999);
 	});
 
 	it("3. FiscalQueueRetryWorker ignores sandbox items in retrySingleReceipt and flushOrganizationQueue", async () => {

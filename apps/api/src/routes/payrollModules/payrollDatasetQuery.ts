@@ -38,6 +38,7 @@ import {
 import { assembleDoctorDataset } from "./payrollDatasetAssembly.js";
 import {
 	type DoctorPayrollDatasetResult,
+	formatDateIsoInTimeZone,
 	PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT,
 	resolveClinicTimeZone,
 } from "./payrollTypesAndQueries.js";
@@ -69,6 +70,8 @@ export async function fetchDoctorPayrollDataset(params: {
 
 	const run = async (dbClient: TenantDb): Promise<DoctorPayrollDatasetResult> => {
 		const clinicTimeZone = await resolveClinicTimeZone(dbClient, orgId);
+		const normalizedFromStr = formatDateIsoInTimeZone(fromDate, clinicTimeZone);
+		const normalizedToStr = formatDateIsoInTimeZone(toDate, clinicTimeZone);
 
 		// 1. Shifts count
 		const shifts = await dbClient
@@ -78,8 +81,8 @@ export async function fetchDoctorPayrollDataset(params: {
 				and(
 					eq(doctorShiftRosters.organizationId, orgId),
 					eq(doctorShiftRosters.doctorId, resolvedDocId),
-					gte(doctorShiftRosters.dateIso, fromStr.slice(0, 10)),
-					lte(doctorShiftRosters.dateIso, toStr.slice(0, 10)),
+					gte(doctorShiftRosters.dateIso, normalizedFromStr),
+					lte(doctorShiftRosters.dateIso, normalizedToStr),
 				),
 			);
 		const shiftsCount = shifts.length;
@@ -392,6 +395,7 @@ export async function fetchDoctorPayrollDataset(params: {
 			)
 			.orderBy(sql`${doctorPayrollStatements.period} desc, ${doctorPayrollStatements.createdAt} desc`);
 
+		const pendingClawbackEndMonth = formatDateIsoInTimeZone(toDate, clinicTimeZone).slice(0, 7);
 		const pendingClawbackRows = await dbClient
 			.select({
 				id: payrollClawbackAdjustments.id,
@@ -402,7 +406,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				and(
 					eq(payrollClawbackAdjustments.organizationId, orgId),
 					eq(payrollClawbackAdjustments.doctorId, resolvedDocId),
-					lte(payrollClawbackAdjustments.targetPeriodMonth, toStr.slice(0, 7)),
+					lte(payrollClawbackAdjustments.targetPeriodMonth, pendingClawbackEndMonth),
 					eq(payrollClawbackAdjustments.status, "pending"),
 				),
 			)

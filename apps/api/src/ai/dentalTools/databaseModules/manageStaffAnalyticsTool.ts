@@ -33,9 +33,8 @@ import {
 import { calculateNoShowHeatmap } from "../../../routes/analytics/noShowHeatmapCalculator.js";
 import { calculateChairUtilization } from "../../../routes/analytics/utilizationRoutes.js";
 import { fetchDoctorPayrollDataset } from "../../../routes/payrollModules/payrollDatasetQuery.js";
-import { closeSettlementPeriodInDb } from "../../../routes/payrollSettlementDbQueries.js";
+import { executeSingleDoctorSettlementInTx } from "../../../routes/payrollModules/payrollSettlementHandlers.js";
 import {
-	computePayrollPeriodKey,
 	fetchActiveDoctorProfiles,
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
@@ -138,6 +137,8 @@ export const manageStaffAnalyticsSchema = z.discriminatedUnion("action", [
 		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		advancePayoutKopecks: z.number().int().min(0).optional(),
+		advanceDebtDeductedKopecks: z.number().int().min(0).optional(),
+		bonusesTotalKopecks: z.number().int().min(0).optional(),
 		idempotencyKey: z.string().uuid().optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
@@ -147,6 +148,8 @@ export const manageStaffAnalyticsSchema = z.discriminatedUnion("action", [
 		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 		advancePayoutKopecks: z.number().int().min(0).optional(),
+		advanceDebtDeductedKopecks: z.number().int().min(0).optional(),
+		bonusesTotalKopecks: z.number().int().min(0).optional(),
 		idempotencyKey: z.string().uuid().optional(),
 		confirmed: z.boolean().optional(),
 	}).strict(),
@@ -615,98 +618,32 @@ export async function handleManageStaffAnalytics(
 				const tz = await resolveClinicTimeZone(tx, orgId);
 				const fromStr = args.fromDate ?? formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86_400_000), tz);
 				const toStr = args.toDate ?? formatDateIsoInTimeZone(new Date(), tz);
-				const periodKey = computePayrollPeriodKey(fromStr, toStr);
-				const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, tz);
-				const docs = await fetchActiveDoctorProfiles(orgId, tx);
-				const doc = docs.find((d) => d.id === args.doctorId);
-				if (!doc) {
-					return buildNotFoundOutcome("Врач не найден или неактивен в текущей клинике.");
+				// A61-12: delegate to the exact same SSOT executor as REST (advisory lock -> FOR UPDATE,
+				// includeInactiveWithActivity: true for offboarded doctors, kpiBonusEarnedKop, TZ periodEndMonth).
+				const executed = await executeSingleDoctorSettlementInTx({
+					tx,
+					organizationId: orgId,
+					doctorId: args.doctorId,
+					periodStart: fromStr,
+					periodEnd: toStr,
+					effectiveMarkPaid: isPayout,
+					isOwnDoctor: false,
+					advancePayoutKopecks: args.advancePayoutKopecks ?? 0,
+					advanceDebtDeductedKopecks: args.advanceDebtDeductedKopecks ?? 0,
+					bonusesTotalKopecks: args.bonusesTotalKopecks ?? 0,
+					idempotencyKey: idemKey,
+					actorUserId: context.userId ?? null,
+					includeInactiveWithActivity: true,
+				});
+				if (!executed) {
+					return buildNotFoundOutcome("Врач не найден или не имеет активности за выбранный период в текущей клинике.");
 				}
-				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id, undefined, {
-					effectiveAsOfDate: toDate,
-				});
-				const dataset = await fetchDoctorPayrollDataset({
-					orgId,
-					resolvedDocId: doc.id,
-					fromStr,
-					toStr,
-					fromDate,
-					toDate,
-					tx,
-				});
-				const enriched = dataset.completedServices.map((cs) => ({
-					...cs,
-					customCommissionPercent: commCtx.resolveServiceCommissionPercent(
-						cs.category,
-						cs.serviceNameRu,
-						cs.serviceCode,
-					),
-				}));
-				const isRental = doc.payoutModel === "chair_rental";
-				// В PG18 отсутствует отдельная таблица выданных авансов ЗП (см. staffOffboardingSummary.ts:12);
-				// учитывается явно переданный advancePayoutKopecks + реальный долг/pendingClawbackKop из БД.
-				const advancePayoutKop = args.advancePayoutKopecks ?? 0;
-				const calc = calculateDoctorPeriodPayroll({
-					doctorId: doc.id,
-					doctorName: doc.name,
-					specialtyId: doc.specialtyId,
-					periodStartIso: fromStr.slice(0, 10),
-					periodEndIso: toStr.slice(0, 10),
-					clinicTimezone: tz,
-					services: enriched,
-					customBasePercentage: commCtx.basePercent ?? doc.commissionPercent,
-					categoryRates: commCtx.categoryRatesMap,
-					payoutModel: isRental ? "chair_rental" : "percentage",
-					chairRentalKop: isRental ? dataset.shiftsCount * doc.defaultShiftRateKop : 0,
-					advancePayoutKop,
-					taxRegime: doc.taxRegime,
-					refundDeductions: dataset.refundDeductions,
-					unallocatedLabKop: dataset.unallocatedLabKop,
-					priorDebtCarryOverKop:
-						(dataset.priorDebtCarryOverKop ?? 0) + (dataset.pendingClawbackKop ?? 0),
-					cumulativeYtdGrossKop: dataset.cumulativeYtdGrossKop ?? 0,
-				});
-				const totalAccruedKop = calc.grossPayoutBeforeTaxKop;
-				const ndflKop = calc.ndflTaxKop ?? calc.ndfl13TaxKop ?? 0;
-				const chairRentalKop = calc.chairRentalKop || 0;
-				const serviceSalaryKop = calc.serviceSalaryPriceKop ?? 0;
-				const priorDebtDeductedKop = calc.priorDebtDeductedKop ?? 0;
-				const payoutKop = calc.mainPayoutKop ?? calc.netPayoutToDoctorKop;
-				const closed = await closeSettlementPeriodInDb(
-					{
-						organizationId: orgId,
-						doctorId: doc.id,
-						periodKey,
-						periodEndMonth: toStr.slice(0, 7),
-						fromDate,
-						toDate,
-						payoutModel: isRental ? "chair_rental" : "percentage",
-						grossRevenueKopecks: calc.totalGrossRevenueKop,
-						labCostKopecks: calc.totalLabDeductionsKop,
-						materialsCostKopecks: calc.totalMaterialDeductionsKop,
-						netBaseRevenueKopecks: calc.totalNetBaseKop,
-						categoryPercent: commCtx.basePercent ?? doc.commissionPercent,
-						calculatedPieceworkKopecks: totalAccruedKop,
-						fixedSalaryKopecks: chairRentalKop,
-						serviceSalaryPriceKopecks: serviceSalaryKop,
-						penaltiesTotalKopecks: priorDebtDeductedKop,
-						totalAccruedKopecks: totalAccruedKop,
-						ndfl13Kopecks: ndflKop,
-						netPayoutKopecks: payoutKop,
-						laborCode137DeferredKopecks: calc.laborCode137DeferredKop ?? 0,
-						negativeCarryOverKopecks: calc.negativeCarryOverKop ?? 0,
-						includedClawbackIds: dataset.pendingClawbackIds ?? [],
-						markPaid: payoutKop > 0 ? isPayout : false,
-						idempotencyKey: idemKey,
-						actorUserId: context.userId ?? null,
-					},
-					tx,
-				);
+				const { periodKey, doctorName, payoutKop, advancePayoutKop, closeResult: closed } = executed;
 				return {
 					success: true,
 					statementId: closed.statementId,
-					doctorId: doc.id,
-					doctorName: doc.name,
+					doctorId: args.doctorId,
+					doctorName,
 					periodKey,
 					markPaid: isPayout,
 					advancePayoutKopecks: advancePayoutKop,
@@ -714,8 +651,8 @@ export async function handleManageStaffAnalytics(
 					netPayoutFormatted: formatMoney(payoutKop).formatted,
 					replayed: closed.replayed === true,
 					message: isPayout
-						? `Зарплата врачу ${doc.name} за ${periodKey} выплачена: ${formatMoney(payoutKop).formatted}.`
-						: `Ведомость врачу ${doc.name} за ${periodKey} начислена: ${formatMoney(payoutKop).formatted}.`,
+						? `Зарплата врачу ${doctorName} за ${periodKey} выплачена: ${formatMoney(payoutKop).formatted}.`
+						: `Ведомость врачу ${doctorName} за ${periodKey} начислена: ${formatMoney(payoutKop).formatted}.`,
 				};
 			});
 		}

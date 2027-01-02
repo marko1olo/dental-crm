@@ -3,18 +3,26 @@
  */
 
 import { z } from "zod";
+import { isValidPayrollDateInput } from "./payrollTypesAndQueries.js";
 
 export const MAX_SETTLEMENT_BONUS_KOPECKS = 1_000_000_000; // 10 000 000 ₽ за расчётный период врача
+
+const payrollDateSchema = z
+	.string()
+	.min(1)
+	.refine(isValidPayrollDateInput, {
+		message: "Укажите дату в формате ГГГГ-ММ-ДД или ISO-время с часовым поясом (например, Z или +10:00).",
+	});
 
 export const payrollCalculationsQuerySchema = z
 	.object({
 		doctorId: z.string().optional(),
-		from: z.string().optional(),
-		to: z.string().optional(),
-		startDate: z.string().optional(),
-		endDate: z.string().optional(),
-		startDateIso: z.string().optional(),
-		endDateIso: z.string().optional(),
+		from: payrollDateSchema.optional(),
+		to: payrollDateSchema.optional(),
+		startDate: payrollDateSchema.optional(),
+		endDate: payrollDateSchema.optional(),
+		startDateIso: payrollDateSchema.optional(),
+		endDateIso: payrollDateSchema.optional(),
 		percent: z.union([z.string(), z.number()]).optional(),
 		commissionPercent: z.union([z.string(), z.number()]).optional(),
 		payoutModel: z.enum(["percentage", "chair_rental"]).optional(),
@@ -35,8 +43,8 @@ export const closeSettlementSchema = z
 	.object({
 		idempotencyKey: z.string().optional(),
 		doctorId: z.string().min(1),
-		periodStart: z.string().min(1),
-		periodEnd: z.string().min(1),
+		periodStart: payrollDateSchema,
+		periodEnd: payrollDateSchema,
 		grossRevenueKopecks: z.number().int().optional(),
 		grossRevenueKop: z.number().int().optional(),
 		grossRevenueRub: z.number().optional(),
@@ -83,6 +91,7 @@ export const closeSettlementSchema = z
 		cashAdvancePolicy: z.enum(["clinic_first", "doctor_first", "proportional"]).optional(),
 		carryOverDebtKopecks: z.number().int().min(0).optional(),
 		advancePayoutKopecks: z.number().int().min(0).optional(),
+		advanceDebtDeductedKopecks: z.number().int().min(0).optional(),
 		markPaid: z.boolean().optional().default(true),
 		doctorReconciled: z.boolean().optional(),
 		doctor_reconciled: z.boolean().optional(),
@@ -92,7 +101,7 @@ export const closeSettlementSchema = z
 export const reopenSettlementSchema = z
 	.object({
 		doctorId: z.string().min(1),
-		periodStart: z.string().min(1),
-		periodEnd: z.string().min(1),
+		periodStart: payrollDateSchema,
+		periodEnd: payrollDateSchema,
 	})
 	.strict();

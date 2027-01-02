@@ -24,6 +24,7 @@ import {
 	reopenSettlementHandler,
 } from "./payrollModules/payrollSettlementHandlers.js";
 import {
+	LaterStatementExistsError,
 	NoUnlockedCashBoxError,
 	PayrollStatementConflictError,
 } from "./payrollSettlementDbQueries.js";
@@ -83,7 +84,7 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
 		onHandlerError: async (err, reply) => {
-			if (err instanceof NoUnlockedCashBoxError) {
+			if (err instanceof NoUnlockedCashBoxError || err instanceof LaterStatementExistsError) {
 				await reply.code(409).send({
 					error: err.code,
 					message: err.message,

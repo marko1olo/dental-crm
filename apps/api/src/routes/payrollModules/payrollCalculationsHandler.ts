@@ -28,6 +28,7 @@ import {
 import {
 	computePayrollPeriodKey,
 	formatDateIsoInTimeZone,
+	normalizePayrollDateInputInTimeZone,
 	resolveClinicTimeZone,
 	resolveDoctorCommissionContext,
 	resolveDoctorPayrollSettings,
@@ -163,24 +164,29 @@ export async function getPayrollCalculationsHandler(
 	if (rawDocId === "all") {
 		const runAll = async (tx: TenantDb) => {
 			const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
-			const fromStr =
+			const fromStr = normalizePayrollDateInputInTimeZone(
 				q.from ||
-				q.startDate ||
-				q.startDateIso ||
-				formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86400000), clinicTimeZone);
-			const toStr =
+					q.startDate ||
+					q.startDateIso ||
+					formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86400000), clinicTimeZone),
+				clinicTimeZone,
+			);
+			const toStr = normalizePayrollDateInputInTimeZone(
 				q.to ||
-				q.endDate ||
-				q.endDateIso ||
-				formatDateIsoInTimeZone(new Date(), clinicTimeZone);
+					q.endDate ||
+					q.endDateIso ||
+					formatDateIsoInTimeZone(new Date(), clinicTimeZone),
+				clinicTimeZone,
+			);
 			const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, clinicTimeZone);
 
 			const periodKey = computePayrollPeriodKey(fromStr, toStr);
+			const periodEndMonth = formatDateIsoInTimeZone(toDate, clinicTimeZone).slice(0, 7);
 			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx, {
 				includeInactiveWithActivity: true,
 				fromDate,
 				toDate,
-				periodMonth: toStr.slice(0, 7),
+				periodMonth: periodEndMonth,
 				periodKey,
 			});
 			const allOrders: PayrollOrderDto[] = [];
@@ -198,7 +204,7 @@ export async function getPayrollCalculationsHandler(
 			let totalClinicPendingClawbackKop = 0;
 			let totalClinicPayoutKop = 0;
 
-			const doctorSummaries: Record<string, { payoutStatus: "paid_rko" | "accrued"; [key: string]: unknown }> = {};
+			const doctorSummaries: Record<string, { payoutStatus: "paid_rko" | "finalized_unpaid" | "accrued"; [key: string]: unknown }> = {};
 
 			const rawOverridePct =
 				q.commissionPercent !== undefined
@@ -330,7 +336,12 @@ export async function getPayrollCalculationsHandler(
 				totalClinicPendingClawbackKop += pendingClawbackKop ?? 0;
 				totalClinicPayoutKop += (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
 
-				const isDocPaidRko = Boolean(statements.length > 0 && statements[0]?.isFinalized);
+				// A61-05: match statement strictly to requested periodKey and distinguish paid_rko (paidAt set) vs finalized_unpaid
+				const periodStmt = statements.find((s) => s.period === periodKey);
+				const docPayoutStatus: "paid_rko" | "finalized_unpaid" | "accrued" = periodStmt?.isFinalized
+					? (periodStmt.paidAt ? "paid_rko" : "finalized_unpaid")
+					: "accrued";
+				const docRkoNumber = periodStmt?.isFinalized ? (periodStmt.rkoNumber || null) : null;
 				const docCommissionRateConfigured = overridePct !== undefined || commCtx.rateConfigured;
 				const docCommissionPercent = docCommissionRateConfigured
 					? (overridePct ?? commCtx.basePercent)
@@ -365,20 +376,28 @@ export async function getPayrollCalculationsHandler(
 					carryOverOverridden: manualCarryOverKop !== undefined,
 					signedNetBalanceKopecks: payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop),
 					payoutKopecks: payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop,
-					payoutStatus: isDocPaidRko ? "paid_rko" : "accrued",
-					rkoNumber: isDocPaidRko ? (statements[0]?.rkoNumber || null) : null,
+					payoutStatus: docPayoutStatus,
+					rkoNumber: docRkoNumber,
 					servicesCount: orders.length,
 					minimumGuaranteeApplied: payrollResult.minimumGuaranteeApplied,
 				};
 			}
 
-			const allFinalized =
+			const allPaidRko =
 				activeDoctors.length > 0 &&
 				activeDoctors.every((d) => doctorSummaries[d.id]?.payoutStatus === "paid_rko");
-			const someFinalized = Object.values(doctorSummaries).some(
-				(s) => s.payoutStatus === "paid_rko",
+			const allFinalized =
+				activeDoctors.length > 0 &&
+				activeDoctors.every((d) => {
+					const st = doctorSummaries[d.id]?.payoutStatus;
+					return st === "paid_rko" || st === "finalized_unpaid";
+				});
+			const somePaidOrFinalized = Object.values(doctorSummaries).some(
+				(s) => s.payoutStatus === "paid_rko" || s.payoutStatus === "finalized_unpaid",
 			);
-			const clinicPayoutStatus = allFinalized ? "paid_rko" : (someFinalized ? "partially_paid" : "accrued");
+			const clinicPayoutStatus = allPaidRko
+				? "paid_rko"
+				: (allFinalized ? "finalized_unpaid" : (somePaidOrFinalized ? "partially_paid" : "accrued"));
 
 			return {
 				ok: true,
@@ -444,17 +463,22 @@ export async function getPayrollCalculationsHandler(
 
 	const runSingle = async (tx: TenantDb) => {
 		const clinicTimeZone = await resolveClinicTimeZone(tx, orgId);
-		const fromStr =
+		const fromStr = normalizePayrollDateInputInTimeZone(
 			q.from ||
-			q.startDate ||
-			q.startDateIso ||
-			formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86400000), clinicTimeZone);
-		const toStr =
+				q.startDate ||
+				q.startDateIso ||
+				formatDateIsoInTimeZone(new Date(Date.now() - 30 * 86400000), clinicTimeZone),
+			clinicTimeZone,
+		);
+		const toStr = normalizePayrollDateInputInTimeZone(
 			q.to ||
-			q.endDate ||
-			q.endDateIso ||
-			formatDateIsoInTimeZone(new Date(), clinicTimeZone);
+				q.endDate ||
+				q.endDateIso ||
+				formatDateIsoInTimeZone(new Date(), clinicTimeZone),
+			clinicTimeZone,
+		);
 		const { fromDate, toDate } = resolvePeriodDateBoundsInTimeZone(fromStr, toStr, clinicTimeZone);
+		const periodKey = computePayrollPeriodKey(fromStr, toStr);
 
 		const [docUser] = await tx
 			.select({
@@ -555,6 +579,11 @@ export async function getPayrollCalculationsHandler(
 		});
 
 		const { closedPeriods, statements } = await fetchClosedPayrollStatements(orgId, resolvedDocId, doctorName, tx);
+		const periodStmt = statements.find((s) => s.period === periodKey);
+		const singlePayoutStatus: "paid_rko" | "finalized_unpaid" | "accrued" = periodStmt?.isFinalized
+			? (periodStmt.paidAt ? "paid_rko" : "finalized_unpaid")
+			: "accrued";
+		const singleRkoNumber = periodStmt?.isFinalized ? (periodStmt.rkoNumber || null) : null;
 		const docCommissionRateConfigured = validCustomRate !== undefined || commCtx.rateConfigured;
 		const docCommissionPercent = docCommissionRateConfigured
 			? (validCustomRate ?? commCtx.basePercent)
@@ -593,7 +622,8 @@ export async function getPayrollCalculationsHandler(
 				carryOverOverridden: manualCarryOverKop !== undefined,
 				signedNetBalanceKopecks: payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop),
 				payoutKopecks: payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop,
-				payoutStatus: statements[0]?.isFinalized ? "paid_rko" : "accrued",
+				payoutStatus: singlePayoutStatus,
+				rkoNumber: singleRkoNumber,
 				servicesCount: orders.length,
 				minimumGuaranteeApplied: payrollResult.minimumGuaranteeApplied,
 			},

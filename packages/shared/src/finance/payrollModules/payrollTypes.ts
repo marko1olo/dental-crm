@@ -83,6 +83,9 @@ export interface DoctorPayrollCalculationInput {
 	readonly chairRentalSplitDoctorPercent?: number | undefined;
 	readonly chairRentalKop?: number | undefined;
 	readonly advancePayoutKop?: number | undefined;
+	/** Debt already withheld during the advance payout of the same period (Art. 138 TK RF).
+	 * When omitted or 0, the 20% deduction cap applies to the remaining payout (netAfterTaxKop - advancePayoutKop). */
+	readonly advanceDebtDeductedKop?: number | undefined;
 	readonly applyMinimumGuarantee?: boolean | undefined;
 	readonly guaranteeDaysRatio?: number | undefined;
 	readonly unallocatedLabKop?: number | undefined;
@@ -112,6 +115,7 @@ export interface DoctorPayrollResult {
 	readonly chairRentalMode?: "fixed" | "split_70_30" | undefined;
 	readonly chairRentalKop?: number | undefined;
 	readonly advancePayoutKop?: number | undefined;
+	readonly advanceDebtDeductedKop?: number | undefined;
 	readonly mainPayoutKop?: number | undefined;
 	readonly npd6TaxKop?: number | undefined;
 	readonly totalGrossRevenueKop: number;

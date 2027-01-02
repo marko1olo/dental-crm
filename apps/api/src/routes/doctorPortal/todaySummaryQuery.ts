@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import {
 	basisPointsFromPercent,
+	calculateDoctorPeriodPayroll,
 	percentageOfKopecks,
 	rublesToKopecks,
 	type DoctorTodayEarningsSummary,
@@ -8,23 +9,21 @@ import {
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
-	doctorCommissions,
-	pricelistDoctorPayrolls,
 	treatmentPlans,
+	users,
 } from "../../db/schema.js";
 import {
 	isNotSandboxAppointmentSql,
 	isNotSandboxTreatmentPlanSql,
 } from "../../services/finance/trainingSandboxIsolation.js";
 import { fetchDoctorPayrollDataset } from "../doctorPayrollDbQueries.js";
+import { buildDoctorOrderEarningsBreakdown } from "../payrollModules/payrollDatasetAssembly.js";
 import {
-	PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT,
 	resolveClinicTimeZone,
+	resolveDoctorCommissionContext,
+	resolveDoctorPayrollSettings,
 	resolvePeriodDateBoundsInTimeZone,
 } from "../payrollModules/payrollTypesAndQueries.js";
-import { createApiLogger } from "../../observability/logger.js";
-
-const todaySummaryLog = createApiLogger("todaySummaryQuery");
 
 const PLANNED_APPOINTMENT_STATUSES = new Set([
 	"planned",
@@ -47,17 +46,6 @@ export interface ComputeDoctorTodayEarningsResult {
 	readonly summary: DoctorTodayEarningsSummary;
 	readonly visitEarningsDeltaKopecks: number;
 	readonly commissionRateConfigured: boolean;
-}
-
-function resolveNonNegativePercent(raw: unknown): number | null {
-	if (raw === null || raw === undefined) return null;
-	const text = typeof raw === "string" ? raw.trim() : String(raw);
-	if (!text) return null;
-	const num = Number(text);
-	if (!Number.isFinite(num) || num < 0 || num > 100) {
-		return null;
-	}
-	return num;
 }
 
 function resolveTreatmentPlanTotalKopecks(plan: {
@@ -91,47 +79,20 @@ export async function computeDoctorTodayEarningsInTx(
 		clinicTimeZone,
 	);
 
-	const commRecords = await tx
+	const [docUser] = await tx
 		.select({
-			serviceCategory: doctorCommissions.serviceCategory,
-			commissionPct: doctorCommissions.commissionPct,
-			commissionPercent: doctorCommissions.commissionPercent,
-			effectiveFrom: doctorCommissions.effectiveFrom,
+			id: users.id,
+			fullName: users.fullName,
+			specialties: users.specialties,
+			uiPreferences: users.uiPreferences,
 		})
-		.from(doctorCommissions)
-		.where(
-			and(
-				eq(doctorCommissions.organizationId, organizationId),
-				or(
-					eq(doctorCommissions.userId, doctorId),
-					eq(doctorCommissions.doctorId, doctorId),
-				),
-				eq(doctorCommissions.isActive, true),
-				lte(doctorCommissions.effectiveFrom, toDate),
-			),
-		)
-		.orderBy(
-			desc(doctorCommissions.effectiveFrom),
-			desc(doctorCommissions.createdAt),
-			desc(doctorCommissions.id),
-		);
+		.from(users)
+		.where(and(eq(users.id, doctorId), eq(users.organizationId, organizationId)))
+		.limit(1);
 
-	const pricelistRows = await tx
-		.select({
-			serviceCode: pricelistDoctorPayrolls.serviceCode,
-			serviceName: pricelistDoctorPayrolls.serviceName,
-			doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
-		})
-		.from(pricelistDoctorPayrolls)
-		.where(eq(pricelistDoctorPayrolls.organizationId, organizationId))
-		.orderBy(asc(pricelistDoctorPayrolls.id))
-		.limit(PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT);
-	if (pricelistRows.length === PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT) {
-		todaySummaryLog.warn(
-			{ organizationId, limit: PRICELIST_DOCTOR_PAYROLLS_SAFETY_LIMIT },
-			"pricelistDoctorPayrolls hit safety limit in computeDoctorTodayEarningsInTx",
-		);
-	}
+	const commCtx = await resolveDoctorCommissionContext(tx, organizationId, doctorId, undefined, {
+		effectiveAsOfDate: toDate,
+	});
 
 	const dataset = await fetchDoctorPayrollDataset({
 		orgId: organizationId,
@@ -160,91 +121,86 @@ export async function computeDoctorTodayEarningsInTx(
 			),
 		);
 
-	const categoryRatesMap = new Map<string, number>();
-	let baseCommissionPercent: number | null = null;
+	const doctorSettings = resolveDoctorPayrollSettings(docUser?.uiPreferences);
+	const specId = Array.isArray(docUser?.specialties) && docUser.specialties[0]
+		? String(docUser.specialties[0]).trim()
+		: "";
+	const baseCommissionPercent = commCtx.basePercent;
+	const commissionRateConfigured = commCtx.rateConfigured;
 
-	for (const comm of commRecords) {
-		const pct =
-			resolveNonNegativePercent(comm.commissionPercent) ??
-			resolveNonNegativePercent(comm.commissionPct);
-		if (pct === null) continue;
-		if (comm.serviceCategory) {
-			const key = comm.serviceCategory.toLowerCase();
-			if (!categoryRatesMap.has(key)) {
-				categoryRatesMap.set(key, pct);
-			}
-		} else if (baseCommissionPercent === null) {
-			baseCommissionPercent = pct;
-		}
-	}
+	const enrichedCompletedServices = dataset.completedServices.map((cs) => ({
+		...cs,
+		customCommissionPercent: commCtx.resolveServiceCommissionPercent(
+			cs.category,
+			cs.serviceNameRu,
+			cs.serviceCode,
+		),
+	}));
 
-	let commissionRateConfigured = baseCommissionPercent !== null || categoryRatesMap.size > 0;
-	if (baseCommissionPercent === null) {
-		const firstCategoryRate = categoryRatesMap.values().next().value;
-		baseCommissionPercent =
-			typeof firstCategoryRate === "number" ? firstCategoryRate : 0;
-	}
+	// A61-09: route shift summary through the exact same SSOT engine as doctorMyEarningsHandler
+	// so lab costs, materials, refunds/stornos, and IDENT salary model cannot diverge.
+	const identSalaryModel = "net_proportional_discount" as const;
+	const cashAdvancePolicy = "proportional" as const;
+	const resolvedPayoutModel = doctorSettings.payoutModel;
+	const resolvedChairRentalKop =
+		resolvedPayoutModel === "chair_rental"
+			? dataset.shiftsCount * doctorSettings.defaultShiftRateKop
+			: 0;
 
-	const pricelistPercentByCode = new Map<string, number>();
-	const pricelistPercentByName = new Map<string, number>();
-	for (const pr of pricelistRows) {
-		const pct = resolveNonNegativePercent(pr.doctorPayrollPercent);
-		if (pct === null) continue;
-		if (pr.serviceCode) {
-			pricelistPercentByCode.set(pr.serviceCode.trim().toLowerCase(), pct);
-		}
-		if (pr.serviceName) {
-			pricelistPercentByName.set(pr.serviceName.trim().toLowerCase(), pct);
-		}
-	}
+	const payrollResult = calculateDoctorPeriodPayroll({
+		doctorId,
+		doctorName: docUser?.fullName?.trim() || "",
+		specialtyId: specId,
+		periodStartIso: dayStr,
+		periodEndIso: dayStr,
+		clinicTimezone: clinicTimeZone,
+		services: enrichedCompletedServices,
+		customBasePercentage: baseCommissionPercent,
+		categoryRates: commCtx.categoryRatesMap,
+		payoutModel: resolvedPayoutModel,
+		chairRentalKop: resolvedChairRentalKop,
+		advancePayoutKop: 0,
+		taxRegime: doctorSettings.taxRegime,
+		refundDeductions: dataset.refundDeductions,
+		unallocatedLabKop: dataset.unallocatedLabKop,
+		identSalaryModel,
+		cashAdvancePolicy,
+		priorDebtCarryOverKop: 0,
+		cumulativeYtdGrossKop: dataset.cumulativeYtdGrossKop ?? 0,
+	});
 
-	const resolveItemCommissionPercent = (
-		category: string,
-		serviceName?: string,
-		serviceCode?: string,
-	): number => {
-		if (serviceCode) {
-			const codePct = pricelistPercentByCode.get(serviceCode.trim().toLowerCase());
-			if (codePct !== undefined) return codePct;
-		}
-		if (serviceName) {
-			const namePct = pricelistPercentByName.get(serviceName.trim().toLowerCase());
-			if (namePct !== undefined) return namePct;
-		}
-		const catPct = categoryRatesMap.get(category.toLowerCase());
-		if (catPct !== undefined) return catPct;
-		return baseCommissionPercent ?? 0;
-	};
+	const orderBreakdown = buildDoctorOrderEarningsBreakdown({
+		orders: dataset.orders,
+		stornoItems: payrollResult.stornoItems,
+		refundVisitIdByPaymentId: dataset.refundVisitIdByPaymentId,
+		identSalaryModel,
+		cashAdvancePolicy,
+		payoutModel: resolvedPayoutModel,
+		resolveCommissionPercent: commCtx.resolveServiceCommissionPercent,
+	});
 
-	let grossTodayKopecks = 0;
-	let earnedTodayKopecks = 0;
 	let visitEarningsDeltaKopecks = 0;
 	const completedVisitIds = new Set<string>();
-
 	for (const order of dataset.orders) {
-		const itemGross = Math.max(0, Math.round(order.grossKopecks));
-		const itemSalaryBasis = Math.max(
-			0,
-			Math.round(order.salaryPriceKopecks ?? order.grossKopecks),
-		);
-		const pct = resolveItemCommissionPercent(
-			order.category,
-			order.serviceNameRu,
-			order.serviceCode,
-		);
-		const itemEarned = percentageOfKopecks(
-			itemSalaryBasis,
-			basisPointsFromPercent(pct),
-		);
-		grossTodayKopecks += itemGross;
-		earnedTodayKopecks += itemEarned;
 		if (visitIdForDelta && order.visitId === visitIdForDelta) {
-			visitEarningsDeltaKopecks += itemEarned;
+			visitEarningsDeltaKopecks += orderBreakdown.byOrderId.get(order.id)?.earnedKop ?? 0;
 		}
 		if (order.visitId) {
 			completedVisitIds.add(order.visitId);
 		}
 	}
+
+	const visitGrossTodayKopecks = dataset.orders.reduce(
+		(sum, ord) => sum + Math.max(0, Math.round(ord.grossKopecks)),
+		0,
+	);
+	// grossTodayKopecks reflects patient gross billed/paid revenue (matching existing contract in doctorPayroll.test.ts:939),
+	// while earnedTodayKopecks comes 1:1 from calculateDoctorPeriodPayroll (after salaryPriceKopecks, ZTL, materials, and refunds).
+	const grossTodayKopecks =
+		visitGrossTodayKopecks > 0
+			? visitGrossTodayKopecks
+			: Math.max(0, Math.round(payrollResult.totalGrossRevenueKop));
+	const earnedTodayKopecks = Math.max(0, Math.round(payrollResult.grossPayoutBeforeTaxKop));
 
 	const completedAppointmentCount = todayAppointments.filter(
 		(a) => a.status === "completed",
