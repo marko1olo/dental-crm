@@ -1,5 +1,5 @@
 import React from "react";
-import { formatPhoneNumber } from "../../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, getSamplePhoneForCountry, useClinicLocale } from "../../../../i18n";
 import { DenteInput } from "../../../ui";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
@@ -16,6 +16,7 @@ export const RepresentativeFormInputs: React.FC<RepresentativeFormInputsProps> =
 	compact = false,
 	onUpdatePatient,
 }) => {
+	const { countryCode } = useClinicLocale();
 	return (
 		<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2 border-t border-[var(--glass-border)]">
 			<DenteInput
@@ -32,10 +33,16 @@ export const RepresentativeFormInputs: React.FC<RepresentativeFormInputsProps> =
 			<DenteInput
 				label="Телефон представителя"
 				type="tel"
+				dir="ltr"
 				className={compact ? "text-xs h-8" : "text-xs"}
-				value={patient?.representativePhone ?? ""}
-				onChange={(e) => onUpdatePatient?.("representativePhone", formatPhoneNumber(e.target.value))}
-				placeholder="+7 (___) ___-__-__"
+				value={patient?.representativePhone ? formatPhoneInputForLocale(patient.representativePhone, countryCode) : ""}
+				onChange={(e) =>
+					onUpdatePatient?.(
+						"representativePhone",
+						formatPhoneInputForLocale(e.target.value, countryCode),
+					)
+				}
+				placeholder={getSamplePhoneForCountry(countryCode)}
 				disabled={disabled}
 				data-testid="input-representative-phone"
 			/>

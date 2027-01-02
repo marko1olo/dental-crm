@@ -2,7 +2,7 @@ import React from "react";
 import { calculatePatientAgeNumber } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { Calendar, ChevronDown, ChevronRight, Phone, User } from "lucide-react";
-import { formatPhoneNumber } from "../../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, getSamplePhoneForCountry, useClinicLocale } from "../../../../i18n";
 import { DenteButton, DenteInput } from "../../../ui";
 import { PatientSafetyBanner } from "./PatientSafetyBanner";
 import { PatientRepresentativesSection } from "./PatientRepresentativesSection";
@@ -47,6 +47,7 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 		onApplySomaticNorm,
 		onUpdateSafetyProfile,
 	}) {
+		const { countryCode } = useClinicLocale();
 		const [birthDateInput, setBirthDateInput] = React.useState(() => isoDateToRu(patient?.birthDate));
 		React.useEffect(() => {
 			const incomingIso = (patient?.birthDate ?? "").trim().slice(0, 10);
@@ -113,10 +114,13 @@ export const PatientDemographicsBasicCard: React.FC<PatientDemographicsBasicCard
 						</label>
 						<DenteInput
 							type="tel"
+							dir="ltr"
 							className="text-xs sm:text-sm"
-							value={patient?.phone ? formatPhoneNumber(patient.phone) : ""}
-							onChange={(e) => onUpdatePatient?.("phone", formatPhoneNumber(e.target.value))}
-							placeholder="+7 (___) ___-__-__"
+							value={patient?.phone ? formatPhoneInputForLocale(patient.phone, countryCode) : ""}
+							onChange={(e) =>
+								onUpdatePatient?.("phone", formatPhoneInputForLocale(e.target.value, countryCode))
+							}
+							placeholder={getSamplePhoneForCountry(countryCode)}
 							disabled={disabled}
 							data-testid="input-patient-phone"
 						/>

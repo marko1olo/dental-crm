@@ -442,7 +442,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
   return (
     <aside
       className={`chairside-copilot-hud ${isDocked ? "chairside-copilot-hud--docked" : "chairside-copilot-hud--floating"} ${className}`}
-      aria-label="Клинический ассистент ДЕНТА"
+      aria-label="Клинический ассистент DENTE"
       data-testid="chairside-copilot-hud"
     >
       <div className={`chairside-hud-panel ${!isDrawerOpen ? "chairside-hud-panel--compact" : ""}`}>

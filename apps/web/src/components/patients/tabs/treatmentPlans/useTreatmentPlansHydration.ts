@@ -148,6 +148,11 @@ function parseFetchedPlansResponse(data: unknown): PatientTreatmentPlanDto[] {
 		.filter((p): p is PatientTreatmentPlanDto => p !== null);
 }
 
+function parseTierCategory(raw: string | null | undefined): TierCategory | null {
+	if (raw === "economy" || raw === "optimum" || raw === "premium") return raw;
+	return null;
+}
+
 export interface UseTreatmentPlansHydrationParams {
 	patient?: PatientGeneralInfo | null | undefined;
 	patientId?: string | undefined;
@@ -178,7 +183,10 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 	const [fetchError, setFetchError] = useState<string | null>(null);
 	const [reloadTrigger, setReloadTrigger] = useState<number>(0);
 
-	const [selectedTier, setSelectedTier] = useState<TierCategory>("optimum");
+	const [selectionState, setSelectionState] = useState<{
+		planId: string | null;
+		tier: TierCategory;
+	} | null>(null);
 	const [doctorDiscountPercent, setDoctorDiscountPercent] = useState<number>(0);
 	const [bonusPointsToUseRub] = useState<number>(0);
 	const fetchedPatientIdRef = useRef<string | null>(null);
@@ -243,6 +251,15 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 		if (loadedPlans.length === 0) return null;
 		return loadedPlans.find((p) => p.id === selectedPlanId) || loadedPlans[0] || null;
 	}, [loadedPlans, selectedPlanId]);
+
+	const activePlanId = activePlan?.id ?? null;
+	const selectedTier: TierCategory | null =
+		selectionState !== null && selectionState.planId === activePlanId
+			? selectionState.tier
+			: parseTierCategory(activePlan?.alternativeTier);
+	const setSelectedTier = (tier: TierCategory | null) => {
+		setSelectionState(tier === null ? null : { planId: activePlanId, tier });
+	};
 
 	// Динамические позиции плана лечения
 	const effectiveItems: TreatmentPlanItem[] = useMemo(() => {
@@ -558,22 +575,22 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 	const hasActivePlans = effectiveTiers.length > 0 || loadedPlans.length > 0;
 
 	const activeTierData = useMemo(() => {
-		if (effectiveTiers.length === 0) return null;
-		return effectiveTiers.find((t) => t.id === selectedTier) ?? effectiveTiers[0] ?? null;
+		if (effectiveTiers.length === 0 || !selectedTier) return null;
+		return effectiveTiers.find((t) => t.id === selectedTier) ?? null;
 	}, [effectiveTiers, selectedTier]);
 
 	const activeCanonicalTier: TreatmentPlanTier = useMemo(() => {
-		const found =
-			canonicalTiers.find((t) => t.tierId === selectedTier) ||
-			canonicalTiers.find((t) => t.tierId === "optimum") ||
-			canonicalTiers[0];
-		if (found) return found;
+		const found = selectedTier
+			? canonicalTiers.find((t) => t.tierId === selectedTier)
+			: undefined;
+		const resolvedFallback = found ?? canonicalTiers[0];
+		if (resolvedFallback) return resolvedFallback;
 		return {
-			tierId: selectedTier,
-			title: activeTierData?.title || "План лечения",
+			tierId: selectedTier ?? "economy",
+			title: activeTierData?.title || activePlan?.name || "План лечения",
 			subtitle: activeTierData?.tagline || "",
 			badge: activeTierData?.badgeText || "",
-			isRecommended: activeTierData?.isRecommended ?? true,
+			isRecommended: activeTierData?.isRecommended ?? false,
 			totalRub: activeTierData?.totalRub || 0,
 			totalKopecks: rublesToKopecks(activeTierData?.totalRub || 0),
 			amountKopecks: BigInt(rublesToKopecks(activeTierData?.totalRub || 0)),
@@ -581,7 +598,7 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 			keyAdvantages: [],
 			stages: planStages,
 		};
-	}, [canonicalTiers, selectedTier, activeTierData, planStages]);
+	}, [canonicalTiers, selectedTier, activeTierData, activePlan?.name, planStages]);
 
 	// Данные для печатного Акта выполненных работ и списания ТМЦ (Мандат 8aq)
 	const completedActData = useMemo(() => {

@@ -20,9 +20,9 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 	onSelectTier,
 	onApplyTier,
 }) => {
-	const defaultTier = data.selectedTier || activeTier || "optimum";
+	const defaultTier = data.selectedTier ?? activeTier ?? null;
 	const [currentTierKey, setCurrentTierKey] = useState<
-		"economy" | "optimum" | "premium"
+		"economy" | "optimum" | "premium" | null
 	>(defaultTier);
 	const [appliedTierKey, setAppliedTierKey] = useState<string | null>(null);
 
@@ -139,9 +139,8 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 	}, [data.tiers]);
 
 	const activeTierObj = useMemo(() => {
-		return (
-			tiers.find((t) => t.tierKey === currentTierKey) || tiers[1] || tiers[0]
-		);
+		if (!currentTierKey) return null;
+		return tiers.find((t) => t.tierKey === currentTierKey) ?? null;
 	}, [tiers, currentTierKey]);
 
 	const handleTierSwitch = (key: "economy" | "optimum" | "premium") => {
@@ -150,19 +149,21 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 	};
 
 	const handleApply = () => {
-		if (!activeTierObj) return;
+		if (!activeTierObj || !currentTierKey) return;
 		setAppliedTierKey(currentTierKey);
-		// Instant zero-reload state sync with useVisitStore
+		// Instant zero-reload state sync with useVisitStore (only when real teeth are provided)
 		try {
 			const teethList =
-				data.teeth && data.teeth.length > 0 ? data.teeth.map(String) : ["36"];
-			const plannedMap: Record<string, "planned"> = {};
-			teethList.forEach((t) => {
-				plannedMap[t] = "planned";
-			});
-			useVisitStore
-				.getState()
-				.applyAiToothCodes(teethList, "planned", plannedMap);
+				data.teeth && data.teeth.length > 0 ? data.teeth.map(String) : [];
+			if (teethList.length > 0) {
+				const plannedMap: Record<string, "planned"> = {};
+				teethList.forEach((t) => {
+					plannedMap[t] = "planned";
+				});
+				useVisitStore
+					.getState()
+					.applyAiToothCodes(teethList, "planned", plannedMap);
+			}
 		} catch (err) {
 			clientLogger.warn("Ошибка синхронизации тарифного плана лечения со стором визита", err, {
 				module: "EstimateTierCard",
@@ -180,13 +181,16 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 			<div className="copilot-et-header">
 				<div>
 					<h4 className="copilot-et-title">
-						ДЕНТА предлагает план лечения: 3 тарифных варианта
+						DENTE предлагает план лечения: 3 тарифных варианта
 					</h4>
 					<div className="copilot-et-subtitle">
 						{data.patientName && <span>Пациент: {data.patientName} • </span>}
-						{data.teeth && data.teeth.length > 0 && (
-							<span>Зубы: {data.teeth.join(", ")} • </span>
-						)}
+						<span>
+							{data.teeth && data.teeth.length > 0
+								? `Зубы: ${data.teeth.join(", ")}`
+								: "Зуб не указан"}
+							{" • "}
+						</span>
 						<span>Расчёт по прейскуранту (без НДС)</span>
 					</div>
 				</div>
@@ -200,7 +204,7 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 			/>
 
 			{/* Active Tier Presentation Body */}
-			{activeTierObj && (
+			{activeTierObj ? (
 				<div className={`copilot-et-tier-body ${activeTierObj.tierKey}`}>
 					{/* Price & Technology Row */}
 					<div className="copilot-et-price-row">
@@ -257,6 +261,13 @@ export const EstimateTierCard: React.FC<EstimateTierCardProps> = ({
 							? `Тариф «${activeTierObj.tierName}» утверждён в план лечения`
 							: "Выбрать вариант и применить тариф в план лечения"}
 					</DenteButton>
+				</div>
+			) : (
+				<div
+					className="px-4 py-3 text-xs text-[var(--muted)]"
+					data-testid="copilot-estimate-tier-unselected"
+				>
+					Выберите тариф выше, чтобы посмотреть состав этапов, сроки и расчёт.
 				</div>
 			)}
 		</div>

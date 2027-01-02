@@ -49,8 +49,17 @@ function hasExplicitForeignPhonePrefix(trimmed: string): boolean {
 	return (trimmed.startsWith("+") && !trimmed.startsWith("+7")) || trimmed.startsWith("00");
 }
 
+function hasPhoneMaskChars(trimmed: string): boolean {
+	return /[*•]/.test(trimmed);
+}
+
+function sanitizeMaskedPhone(raw: string): string {
+	return raw.replace(/[^\d+\s().\-*•]/g, "").trim();
+}
+
 /**
  * Formats live phone input without hijacking non-RU numbers with a `+7` mask.
+ * - Preserves already-masked numbers (`*` / `•`, 152-FZ) while stripping unsafe/non-phone characters.
  * - Uses smooth `+7 (XXX) ...` typing mask strictly for RU numbers without a foreign `+` or `00` prefix.
  * - Delegates all international prefixes (`+49`, `+998`, `+971`, `+1`, `0049`, etc.) and non-RU locales
  *   (including KZ `701...` / `8701...` mobile codes) to `@dental/shared/intl` `formatPhoneForLocale`,
@@ -63,6 +72,9 @@ export function formatPhoneInputForLocale(
 	if (!raw) return "";
 	const trimmed = raw.trim();
 	if (!trimmed) return "";
+	if (hasPhoneMaskChars(trimmed)) {
+		return sanitizeMaskedPhone(trimmed);
+	}
 	const resolvedCountry = resolveNormalizedCountryCode(countryCode);
 	if (!hasExplicitForeignPhonePrefix(trimmed) && resolvedCountry === "RU") {
 		return formatPhoneNumber(raw);

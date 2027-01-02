@@ -41,7 +41,7 @@ export type InstallmentTermMonths = 3 | 6 | 12 | 24;
 export interface ThreeTierComparisonPanelProps {
 	readonly data?: Synthesize3TierPlanResponse | null | undefined;
 	readonly tiers?: readonly TreatmentPlanTier[] | undefined;
-	readonly selectedTierId: TreatmentPlanTierId;
+	readonly selectedTierId: TreatmentPlanTierId | null;
 	readonly highlightedTooth?: number | null | undefined;
 	readonly onHighlightTooth?: ((toothNumber: number | null) => void) | undefined;
 	readonly onSelectTier: (tierId: TreatmentPlanTierId) => void;
@@ -144,10 +144,9 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 
 	const activeOption = useMemo(
 		() =>
-			normalizedTiers.find((t) => t.tierId === selectedTierId) ??
-			normalizedTiers.find((t) => t.tierId === "optimum") ??
-			normalizedTiers[0] ??
-			null,
+			selectedTierId === null
+				? null
+				: (normalizedTiers.find((t) => t.tierId === selectedTierId) ?? null),
 		[normalizedTiers, selectedTierId],
 	);
 
@@ -171,6 +170,12 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 			(t) => t.totalKopecks === first.totalKopecks && getSignature(t) === firstSignature,
 		);
 	}, [data, normalizedTiers]);
+
+	const singlePlanDisplayOption = useMemo(
+		() => (isSingleIdenticalPlan ? (activeOption ?? normalizedTiers[0] ?? null) : null),
+		[isSingleIdenticalPlan, activeOption, normalizedTiers],
+	);
+	const mobileDisplayOption = activeOption ?? singlePlanDisplayOption;
 
 	const mobileTierOptions = useMemo<readonly DenteSegmentedOption<TreatmentPlanTierId>[]>(
 		() =>
@@ -695,7 +700,7 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 						<DenteSegmented
 							size="sm"
 							options={mobileTierOptions}
-							value={activeOption?.tierId ?? "optimum"}
+							value={selectedTierId}
 							onChange={(nextId) => {
 								const match = normalizedTiers.find((t) => t.tierId === nextId);
 								if (match) handleSelectOption(match);
@@ -756,10 +761,18 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 						</DenteButton>
 					</div>
 				</div>
-				{activeOption &&
-					renderTierCard(activeOption, "tier-card-mobile", {
+				{mobileDisplayOption ? (
+					renderTierCard(mobileDisplayOption, "tier-card-mobile", {
 						singlePlanMode: isSingleIdenticalPlan,
-					})}
+					})
+				) : (
+					<div
+						className="rounded-xl bg-[var(--paper-soft)] px-3 py-2.5 text-xs text-[var(--ink-muted)]"
+						data-testid="three-tier-unselected-mobile"
+					>
+						Выберите вариант выше, чтобы посмотреть состав этапов и стоимость.
+					</div>
+				)}
 			</div>
 
 			{/* Десктоп: 3 варианта рядом либо честная 1 карточка при одном плане без tierPrices */}
@@ -773,8 +786,8 @@ export const ThreeTierComparisonPanel: React.FC<ThreeTierComparisonPanelProps> =
 				}
 				data-testid="three-tier-comparison-panel"
 			>
-				{isSingleIdenticalPlan && activeOption
-					? renderTierCard(activeOption, "tier-card", { singlePlanMode: true })
+				{singlePlanDisplayOption
+					? renderTierCard(singlePlanDisplayOption, "tier-card", { singlePlanMode: true })
 					: normalizedTiers.map((variant) => renderTierCard(variant, "tier-card"))}
 			</div>
 

@@ -17,7 +17,7 @@ describe('CopilotActionConfirm Specialized 1-Click Medical Buttons', () => {
         }}
       />
     );
-    assert.ok(htmlClean.includes('ДЕНТА сформировала дневник приёма'));
+    assert.ok(htmlClean.includes('DENTE сформировала дневник приёма'));
     assert.ok(htmlClean.includes('Внести в дневник приёма'));
 
     const htmlSemantic = renderToString(
@@ -31,7 +31,7 @@ describe('CopilotActionConfirm Specialized 1-Click Medical Buttons', () => {
         }}
       />
     );
-    assert.ok(htmlSemantic.includes('ДЕНТА сформировала дневник приёма'));
+    assert.ok(htmlSemantic.includes('DENTE сформировала дневник приёма'));
     assert.ok(htmlSemantic.includes('Внести в дневник приёма'));
 
     const html = renderToString(
@@ -45,7 +45,7 @@ describe('CopilotActionConfirm Specialized 1-Click Medical Buttons', () => {
         }}
       />
     );
-    assert.ok(html.includes('ДЕНТА сформировала дневник приёма'));
+    assert.ok(html.includes('DENTE сформировала дневник приёма'));
     assert.ok(html.includes('Внести в дневник приёма'));
     assert.ok(html.includes('Жалобы пациента'));
     assert.ok(html.includes('Лечение и процедуры'));
@@ -58,7 +58,7 @@ describe('CopilotActionConfirm Specialized 1-Click Medical Buttons', () => {
         args={{ teeth: ['36', '37'], tier_key: 'optimum', amount_rub: 84500 }}
       />
     );
-    assert.ok(html.includes('ДЕНТА предлагает план лечения'));
+    assert.ok(html.includes('DENTE предлагает план лечения'));
     assert.ok(html.includes('Утвердить план лечения'));
   });
 

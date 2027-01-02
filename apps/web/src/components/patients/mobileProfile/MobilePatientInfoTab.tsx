@@ -8,7 +8,7 @@ import { GitMerge } from "lucide-react";
 import React from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, useClinicLocale } from "../../../i18n";
 import { DenteButton, DenteTextarea } from "../../ui";
 import { PatientArchiveAndBlacklistWidget } from "../PatientArchiveAndBlacklistWidget";
 import { MobilePatientToothQuadrantSelector } from "./MobilePatientToothQuadrantSelector";
@@ -26,6 +26,7 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 	updatePatientCoreDraft,
 	onApplySomaticNorm,
 }) => {
+	const { countryCode } = useClinicLocale();
 	const phone = patient.phone || "";
 	const adminProfile = patient.administrativeProfile;
 	const address = adminProfile?.residentialAddress || adminProfile?.registrationAddress || "";
@@ -37,7 +38,7 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 				<div className="grid grid-cols-1 gap-2 text-xs">
 					<div className="flex justify-between items-center p-2 rounded-xl bg-[var(--paper-soft)]">
 						<span className="text-[var(--muted)] font-medium">Телефон:</span>
-						<span className="font-mono font-bold text-[var(--ink)]">{phone ? formatPhoneNumber(phone) : "Не указан"}</span>
+						<span className="font-mono font-bold text-[var(--ink)]"><bdi dir="ltr">{phone ? formatPhoneInputForLocale(phone, countryCode) : "Не указан"}</bdi></span>
 					</div>
 					<div className="flex justify-between items-center p-2 rounded-xl bg-[var(--paper-soft)]">
 						<span className="text-[var(--muted)] font-medium">Email:</span>

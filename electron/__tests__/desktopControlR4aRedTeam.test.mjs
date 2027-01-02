@@ -10,6 +10,7 @@
  */
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -83,17 +84,56 @@ test("RT-R2-24: Win32DesktopWorker launches via -ExecutionPolicy Bypass -File te
 		const stat = fs.statSync(ps1Path);
 		assert.equal(stat.size, Buffer.byteLength(WIN32_WORKER_SCRIPT, "utf8") + 3);
 
-		// Script itself uses UTF8Encoding($false) StreamReader/StreamWriter, Infinity/NaN guard, ROI monitor origin, and Clipboard::Clear()
+		// Script itself uses UTF8Encoding($false) StreamReader/StreamWriter, Infinity/NaN guard, int64-checked ROI monitor origin, and Clipboard::Clear()
 		const expectedTokens = [
 			"System.Text.UTF8Encoding($false)",
 			"System.IO.StreamReader",
 			"System.IO.StreamWriter",
 			"[double]::IsInfinity($r.X)",
-			"($b.X + [int]$p.roi.x)",
+			"([int64]$rx + [int64]$rw) -gt [int64]$b.Width",
+			"New-Object System.Drawing.Rectangle(($b.X + $rx), ($b.Y + $ry), $rw, $rh)",
 			"[System.Windows.Forms.Clipboard]::Clear()",
 		];
 		for (const token of expectedTokens) {
 			assert.notEqual(WIN32_WORKER_SCRIPT.indexOf(token), -1, `Missing expected worker primitive: ${token}`);
+		}
+
+		// Runtime check on Windows PowerShell 5.1: full worker script parses cleanly and ROI bounds math handles secondary monitor offset & rejects overflow
+		if (process.platform === "win32") {
+			const roiStart = WIN32_WORKER_SCRIPT.indexOf("if ($p.roi) {");
+			const roiEnd = WIN32_WORKER_SCRIPT.indexOf("} else { $rect = $b }", roiStart);
+			assert.ok(roiStart !== -1 && roiEnd !== -1, "Expected ROI block in WIN32_WORKER_SCRIPT");
+			const roiBlock = WIN32_WORKER_SCRIPT.slice(roiStart, roiEnd + "} else { $rect = $b }".length);
+			const psProbe = [
+				"$ErrorActionPreference = 'Stop'",
+				"$tokens = $null; $errors = $null",
+				`[void][System.Management.Automation.Language.Parser]::ParseFile('${ps1Path.replace(/'/g, "''")}', [ref]$tokens, [ref]$errors)`,
+				"if ($errors.Count -gt 0) { throw ('PS_PARSE_ERROR: ' + ($errors[0].Message)) }",
+				"Add-Type -AssemblyName System.Drawing",
+				"$b = New-Object System.Drawing.Rectangle(-1920, 100, 1920, 1080)",
+				"$p = @{ roi = @{ x = 50; y = 25; width = 300; height = 200 } }",
+				roiBlock,
+				"if ($rect.X -ne -1870 -or $rect.Y -ne 125 -or $rect.Width -ne 300 -or $rect.Height -ne 200) { throw ('ROI_OFFSET_BAD: ' + $rect.ToString()) }",
+				"$p = @{ roi = @{ x = 1800; y = 0; width = 200; height = 100 } }",
+				"$overflowCaught = $false",
+				`try { ${roiBlock} } catch { $overflowCaught = $_.Exception.Message.Contains('INVALID_ROI') }`,
+				"if (-not $overflowCaught) { throw 'ROI_OVERFLOW_NOT_REJECTED' }",
+				"$p = @{ roi = @{ x = -1; y = 0; width = 100; height = 100 } }",
+				"$negCaught = $false",
+				`try { ${roiBlock} } catch { $negCaught = $_.Exception.Message.Contains('INVALID_ROI') }`,
+				"if (-not $negCaught) { throw 'ROI_NEGATIVE_NOT_REJECTED' }",
+				"$p = @{ roi = @{ x = 0; y = 0; width = 0; height = 100 } }",
+				"$zeroCaught = $false",
+				`try { ${roiBlock} } catch { $zeroCaught = $_.Exception.Message.Contains('INVALID_ROI') }`,
+				"if (-not $zeroCaught) { throw 'ROI_ZERO_WIDTH_NOT_REJECTED' }",
+				"Write-Output 'ROI_OK'",
+			].join("\n");
+			const out = execFileSync(
+				"powershell.exe",
+				["-NoProfile", "-NonInteractive", "-Command", psProbe],
+				{ encoding: "utf8", timeout: 10_000 },
+			).trim();
+			assert.equal(out, "ROI_OK");
 		}
 
 		const spawns = [];

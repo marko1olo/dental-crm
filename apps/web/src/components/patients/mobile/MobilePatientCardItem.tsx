@@ -2,7 +2,9 @@ import type { Patient } from "@dental/shared";
 import { ChevronRight, MessageCircle, Phone } from "lucide-react";
 import React from "react";
 import { triggerHaptic } from "../../../native/mobileBridge";
-import { formatPhoneNumber, sanitizeTelHref } from "../../../utils/inputSanitation";
+import { normalizePhoneToE164 } from "@dental/shared/intl";
+import { formatPhoneInputForLocale, useClinicLocale } from "../../../i18n";
+import { sanitizeTelHref } from "../../../utils/inputSanitation";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { PatientAvatar } from "../../PatientAvatar";
 import { calculateAge, extractAllergy, extractSomaticNote, formatAgeRu } from "./patientFormatters";
@@ -23,6 +25,7 @@ export function MobilePatientCardItem({
 	money,
 	onSelectPatient,
 }: MobilePatientCardItemProps) {
+	const { countryCode } = useClinicLocale();
 	const clinicTimezone = useEffectiveClinicTimezone();
 	const age = calculateAge(patient.birthDate, clinicTimezone);
 	const allergen = extractAllergy(patient.notes);
@@ -34,8 +37,13 @@ export function MobilePatientCardItem({
 		onSelectPatient(patient.id);
 	};
 
+	const waE164 = normalizePhoneToE164(patient.phone, countryCode);
 	const digits = patient.phone?.replace(/\D/g, "") || "";
-	const waNumber = digits.startsWith("8") && digits.length === 11 ? `7${digits.slice(1)}` : digits;
+	const waNumber = waE164
+		? waE164.replace(/\D/g, "")
+		: digits.startsWith("8") && digits.length === 11 && (countryCode === "RU" || countryCode === "KZ")
+			? `7${digits.slice(1)}`
+			: digits;
 	const telHref = sanitizeTelHref(patient.phone);
 
 	return (
@@ -63,7 +71,7 @@ export function MobilePatientCardItem({
 					{age !== null && <span className="mobile-patient-age">{formatAgeRu(age)}</span>}
 					{age !== null && patient.phone && <span className="text-[var(--line-strong)]" aria-hidden="true">•</span>}
 					{patient.phone ? (
-						<span className="mobile-patient-phone">{formatPhoneNumber(patient.phone)}</span>
+						<span className="mobile-patient-phone"><bdi dir="ltr">{formatPhoneInputForLocale(patient.phone, countryCode)}</bdi></span>
 					) : (
 						<span className="text-[var(--muted)] opacity-75">Без телефона</span>
 					)}

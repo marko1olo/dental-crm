@@ -1,6 +1,6 @@
 import { Calendar, Copy, Phone } from "lucide-react";
 import React from "react";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, useClinicLocale } from "../../../i18n";
 import { showToast } from "../../GlobalToast";
 import { initiateOutboundCall } from "../../telephony/initiateOutboundCall";
 import { DenteButton } from "../../ui";
@@ -21,7 +21,8 @@ export const PatientHeaderContactRow: React.FC<PatientHeaderContactRowProps> = (
 	birthDateStr,
 	phone,
 }) => {
-	const formattedPhone = phone ? formatPhoneNumber(phone) : "";
+	const { countryCode } = useClinicLocale();
+	const formattedPhone = phone ? formatPhoneInputForLocale(phone, countryCode) : "";
 
 	const handleCopyPhone = async () => {
 		const ok = await copyToClinicClipboard(formattedPhone || phone);
@@ -54,7 +55,7 @@ export const PatientHeaderContactRow: React.FC<PatientHeaderContactRowProps> = (
 						data-testid="patient-header-phone-call-btn"
 						leftIcon={<Phone size={12} className="shrink-0 transition-transform group-hover:scale-110" />}
 					>
-						<span className="font-mono text-[var(--ink)] group-hover:text-[var(--primary-text)] transition-colors">{formattedPhone}</span>
+						<span className="font-mono text-[var(--ink)] group-hover:text-[var(--primary-text)] transition-colors"><bdi dir="ltr">{formattedPhone}</bdi></span>
 					</DenteButton>
 					<DenteButton
 						type="button"

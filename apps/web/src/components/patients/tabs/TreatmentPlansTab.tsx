@@ -336,12 +336,15 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 		}, [effectivePatientId, selectedPlanId, propTiers, propItems, hasActivePlans, tiersHaveIdenticalTotals, effectiveItems]);
 
 		const activeSynthVariant = useMemo(
-			() => synthesized3TierPlan?.tiers.find((t) => t.tierId === selectedTier) ?? null,
+			() =>
+				selectedTier
+					? (synthesized3TierPlan?.tiers.find((t) => t.tierId === selectedTier) ?? null)
+					: null,
 			[synthesized3TierPlan, selectedTier],
 		);
 		const displayPlanTitle = activeSynthVariant
 			? activeSynthVariant.labelRu.replace(/^★\s*/, "")
-			: (activeTierData?.title ?? "План лечения");
+			: (activeTierData?.title ?? activePlan?.name ?? "План лечения");
 		const displayTotalRub = useMemo(() => {
 			if (!activeSynthVariant || Number(activeSynthVariant.totalKopecks) <= 0) {
 				return discountedTotalRub;
@@ -354,9 +357,9 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 		}, [activeSynthVariant, discountedTotalRub, doctorDiscountPercent]);
 
 		const handleCopyTierSummary = useCallback(async () => {
-			if (!activeTierData) return;
 			const clinicLine = clinicDisplayName ? `\n${clinicDisplayName}` : "";
-			const text = `План лечения: «${displayPlanTitle}»\nСтоимость: ${displayTotalRub.toLocaleString("ru-RU")} ₽\nГарантия: ${activeTierData.warrantyYears} года${clinicLine}`;
+			const warrantyLine = activeTierData ? `\nГарантия: ${activeTierData.warrantyYears} года` : "";
+			const text = `План лечения: «${displayPlanTitle}»\nСтоимость: ${displayTotalRub.toLocaleString("ru-RU")} ₽${warrantyLine}${clinicLine}`;
 			const ok = await copyToClinicClipboard(text);
 			if (ok) {
 				setCopiedFeedback(true);
@@ -381,17 +384,17 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 		);
 
 		const handleOpenPresenter = useCallback(
-			(planId?: string, tier?: TierCategory) => {
+			(planId?: string, tier?: TierCategory | null) => {
+				const resolvedTier = tier ?? selectedTier ?? undefined;
 				if (onOpenPlanPresenter) {
-					onOpenPlanPresenter(planId ?? activePlan?.id, tier ?? selectedTier);
+					onOpenPlanPresenter(planId ?? activePlan?.id, resolvedTier);
 				} else if (typeof window !== "undefined") {
 					const targetId = planId ?? activePlan?.id;
-					const targetTier = tier ?? selectedTier;
 					emitClinicEvent("desktop:open-treatment-plan", {
 								planId: targetId,
 								patientId: effectivePatientId,
 								patientName: patient?.fullName,
-								tier: targetTier,
+								tier: resolvedTier,
 							});
 				}
 			},
@@ -468,7 +471,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 						type="button"
 						variant="primary"
 						size="md"
-						onClick={() => handleOpenPresenter(undefined, "optimum")}
+						onClick={() => handleOpenPresenter(undefined, undefined)}
 						className="max-sm:min-h-[44px] px-6 rounded-xl shadow-sm"
 						data-testid="btn-create-treatment-plan"
 						leftIcon={<Plus className="w-4 h-4 shrink-0" />}
@@ -493,7 +496,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 				/>
 
 				{/* 1. ВЕРХНИЙ БЛОК: ИТОГОВАЯ СМЕТА, ДЕЙСТВИЯ И 3-TIER АЛЬТЕРНАТИВЫ (без лишней внешней рамки) */}
-				{activeTierData && (
+				{hasActivePlans && (
 					<div className="space-y-1.5 sm:space-y-2">
 						<div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 min-w-0">
 							<div className="flex items-center gap-2 min-w-0 flex-1 lg:min-w-[200px]">
@@ -505,14 +508,20 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 										{effectiveTiers.length > 1 ? "Варианты плана лечения" : "План лечения пациента"}
 									</h3>
 									<p className="hidden sm:block text-xs text-[var(--muted)] m-0 break-words">
-										Итоговая смета («{displayPlanTitle}»):{" "}
-										<strong className="text-[var(--ink)] font-bold whitespace-nowrap">
-											{`${displayTotalRub.toLocaleString("ru-RU")}\u00A0₽`}
-										</strong>
-										{doctorDiscountPercent > 0 && (
-											<span className="ml-1.5 text-[11px] font-bold text-[var(--success)]">
-												(-{doctorDiscountPercent}%)
-											</span>
+										{activeTierData ? (
+											<>
+												Итоговая смета («{displayPlanTitle}»):{" "}
+												<strong className="text-[var(--ink)] font-bold whitespace-nowrap">
+													{`${displayTotalRub.toLocaleString("ru-RU")}\u00A0₽`}
+												</strong>
+												{doctorDiscountPercent > 0 && (
+													<span className="ml-1.5 text-[11px] font-bold text-[var(--success)]">
+														(-{doctorDiscountPercent}%)
+													</span>
+												)}
+											</>
+										) : (
+											"Выберите вариант тарифа ниже, чтобы зафиксировать итоговую смету"
 										)}
 									</p>
 								</div>
@@ -533,7 +542,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 											kind: "treatment_plan",
 											id: activePlan?.id ?? selectedPlanId ?? effectivePatientId ?? null,
 											label: displayPlanTitle,
-											summary: `Тариф: ${selectedTier}, сумма: ${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length}`,
+											summary: `${selectedTier ? `Тариф: ${selectedTier}, ` : ""}сумма: ${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length}`,
 										}}
 										data-testid="btn-treatment-plan-ask-copilot"
 									/>
@@ -587,7 +596,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 										type="button"
 										variant="secondary"
 										size="sm"
-										onClick={() => onSendToCheckout(selectedTier, displayTotalRub, rublesToKopecks(displayTotalRub))}
+										onClick={() => onSendToCheckout(selectedTier ?? "", displayTotalRub, rublesToKopecks(displayTotalRub))}
 										className="!hidden sm:!inline-flex rounded-xl"
 										data-testid="btn-send-to-checkout"
 										title="Передать смету в кассу для формирования чека"
@@ -640,7 +649,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 										onOpenDiscounts: () => setIsDiscountsModalOpen(true),
 										onPrintPlan: handlePrint,
 										onSendToCheckout: () => {
-											onSendToCheckout?.(selectedTier, displayTotalRub, rublesToKopecks(displayTotalRub));
+											onSendToCheckout?.(selectedTier ?? "", displayTotalRub, rublesToKopecks(displayTotalRub));
 										},
 										onOpenActPrint: () => setIsActPrintOpen(true),
 										onCopySummary: () => {

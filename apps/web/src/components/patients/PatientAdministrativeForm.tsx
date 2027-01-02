@@ -1,6 +1,6 @@
 import React, { type ChangeEvent } from "react";
 import { FileText } from "lucide-react";
-import { formatPhoneNumber } from "../../utils/inputSanitation";
+import { formatPhoneInputForLocale, useClinicLocale } from "../../i18n";
 import { DenteButton } from "../ui";
 import {
 	printBlankMedicalContract,
@@ -88,8 +88,12 @@ export function PatientAdministrativeForm({
 	weekdayOptions = [],
 	normalizeOptionalWorkingDaysDraft = (days: number[]) => days,
 }: PatientAdministrativeFormProps) {
+	const { countryCode } = useClinicLocale();
 	const onRepresentativePhoneChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-		updatePatientAdministrativeProfileDraft("legalRepresentativePhone", formatPhoneNumber(event.target.value));
+		updatePatientAdministrativeProfileDraft(
+			"legalRepresentativePhone",
+			formatPhoneInputForLocale(event.target.value, countryCode),
+		);
 	};
 
 	return (

@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import type { Dashboard, Patient } from "@dental/shared";
 import { Calendar, ChevronRight, Copy, FileText, MoreHorizontal, UserCheck, Wallet } from "lucide-react";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, useClinicLocale } from "../../../i18n";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
@@ -36,6 +36,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 	patientInsightRiskLabels, money, isRowMenuOpen, rowMenuRef,
 	onToggleRowMenu, onCloseRowMenu, onSelectPatient, onOpenVisit, onBookAppointment, onOpenPatientCard,
 }) => {
+	const { countryCode } = useClinicLocale();
 	const contextMenu = useContextMenuTrigger();
 
 	const contextItems = useMemo((): DenteContextMenuItem[] => {
@@ -87,13 +88,13 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 				dividerBefore: true,
 				onSelect: () => {
 					void copyToClinicClipboard(phoneRaw).then((ok) => {
-						if (ok) showToast(`Телефон скопирован: ${formatPhoneNumber(phoneRaw)}`, "success");
+						if (ok) showToast(`Телефон скопирован: ${formatPhoneInputForLocale(phoneRaw, countryCode)}`, "success");
 					});
 				},
 			});
 		}
 		return list;
-	}, [patient, onSelectPatient, onOpenVisit, onBookAppointment, onOpenPatientCard]);
+	}, [patient, countryCode, onSelectPatient, onOpenVisit, onBookAppointment, onOpenPatientCard]);
 
 	return (
 	<article
@@ -113,7 +114,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 			<h3 className="break-words line-clamp-2 leading-tight font-semibold text-sm" title={patient.fullName}>{patient.fullName}</h3>
 			{patient.phone ? (
 				<CopyableValue
-					value={formatPhoneNumber(patient.phone)}
+					value={formatPhoneInputForLocale(patient.phone, countryCode)}
 					copyText={patient.phone}
 					label="Телефон пациента"
 					className="text-xs font-mono tabular-nums text-[var(--muted)]"

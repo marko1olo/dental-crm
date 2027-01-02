@@ -14,7 +14,7 @@ describe('Copilot Examination & Clinical Protocol Cards', () => {
       objective: 'Глубокая кариозная полость MOD', treatment: 'Estelite Sigma Quick A2/OA2',
     };
     const html = renderToString(<CopilotExaminationProtocolCard data={diaryData} />);
-    assert.ok(html.includes('ДЕНТА сформировала дневник приёма') && html.includes('Барабаш'));
+    assert.ok(html.includes('DENTE сформировала дневник приёма') && html.includes('Барабаш'));
     assert.ok(html.includes('Зуб 36') && html.includes('Внести в дневник'));
   });
 

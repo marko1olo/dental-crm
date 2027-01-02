@@ -4,10 +4,10 @@
  * Dedicated Automated Test Suite for Mandate 8n (Scale Sovereignty & Small Clinic Presets).
  *
  * Requirements:
- * 1. 1-Click reactive switching between:
- *    - [ 🩺 Частный кабинет / Субаренда ] (solo_doctor)
- *    - [ 🏥 Клиника 1-3 кресла ] (standard_clinic / small_clinic)
- *    - [ 🌐 Сеть филиалов ] (network_center / network_clinic)
+ * 1. Reactive switching between:
+ *    - Личная практика (solo_doctor)
+ *    - Небольшая клиника (standard_clinic / small_clinic)
+ *    - Клиника или сеть (network_center / network_clinic)
  * 2. Real-time reactivity via useClinicCapabilities without manual F5 reloads.
  * 3. Autonomous doctor ergonomics: zero barriers, express cashier, 1-chair schedule.
  * 4. Zero cartoon emojis (Mandate 8d) and strictly <= 800 lines (Mandate 8b).
@@ -81,7 +81,7 @@ describe("Mandate 8n: Reactive Scale Switching (Zero-F5 Propagation)", () => {
 		useOnboardingStore.getState().setOperationalMode("small_clinic");
 	});
 
-	it("1-click switch to Solo Doctor (Частный кабинет / Субаренда)", () => {
+	it("switches reactively to Solo Doctor (Личная практика)", () => {
 		useSettingsStore.getState().setClinicMode("solo_doctor");
 		useOnboardingStore.getState().setOperationalMode("solo_doctor");
 		useOnboardingStore.getState().updateSchedule({

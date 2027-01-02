@@ -203,7 +203,7 @@ export class KnowledgeService {
 		steps.push({
 			targetSelector: mainSelector,
 			title: "Готово к работе!",
-			content: `Клинический сценарий: ${comp.clinicalWorkflow}. При возникновении вопросов вы всегда можете спросить ассистента ДЕНТА.`,
+			content: `Клинический сценарий: ${comp.clinicalWorkflow}. При возникновении вопросов вы всегда можете спросить ассистента DENTE.`,
 			placement: "center",
 			highlightType: "pill",
 			badgeText: "Успех",

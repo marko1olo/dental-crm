@@ -113,7 +113,7 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
         <div className="copilot-043-title-row">
           <div className="copilot-043-icon"><FileText size={18} /></div>
           <div>
-            <h4 className="copilot-043-title">ДЕНТА сформировала дневник приёма</h4>
+            <h4 className="copilot-043-title">DENTE сформировала дневник приёма</h4>
             <div className="copilot-043-meta">
               <span>
                 {[

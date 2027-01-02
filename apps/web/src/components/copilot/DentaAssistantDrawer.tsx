@@ -1,5 +1,5 @@
 /**
- * DentaAssistantDrawer.tsx — Канонический SSOT выдвижной кабинет ассистента ДЕНТА.
+ * DentaAssistantDrawer.tsx — Канонический SSOT выдвижной кабинет ассистента DENTE.
  * Объединяет основной автономный агентный режим («Агент» с ReAct-харнессом и тулами)
  * и второстепенный режим прямой консультации («Чат»), сквозной голос Gemini Live
  * и жёсткое разделение прав по 3 средам (web_browser / desktop_native / android_capacitor).
@@ -1058,7 +1058,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           "max-md:h-auto max-md:max-h-[88dvh] max-md:rounded-t-[24px] max-md:border-t md:h-dvh md:max-h-dvh md:inset-y-0 md:right-0 md:rounded-none md:border-l bg-[var(--paper)] text-[var(--ink)]",
           "border-[var(--line)] shadow-2xl overflow-x-clip max-w-[100vw]",
         ].join(" ")}
-        aria-label="Кабинет клинического ассистента ДЕНТА"
+        aria-label="Кабинет клинического ассистента DENTE"
         data-testid="copilot-workspace-panel"
         data-assistant-drawer="denta"
       >

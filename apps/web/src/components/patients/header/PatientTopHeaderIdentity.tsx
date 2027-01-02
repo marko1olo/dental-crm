@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Copy, Eye, EyeOff, ShieldAlert } from "lucide-react";
 import { revealPatientPhoneApi } from "../../../services/patientsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, useClinicLocale } from "../../../i18n";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
@@ -28,6 +28,7 @@ export function PatientTopHeaderIdentity({
 	allergyText,
 	isActiveVisit,
 }: PatientTopHeaderIdentityProps) {
+	const { countryCode } = useClinicLocale();
 	const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
 	const [isRevealingPhone, setIsRevealingPhone] = useState(false);
 	const revealReqIdRef = useRef(0);
@@ -39,7 +40,7 @@ export function PatientTopHeaderIdentity({
 	}, [patientId, phone]);
 
 	const activePhone = revealedPhone ?? phone;
-	const formattedPhone = activePhone ? formatPhoneNumber(activePhone) : "";
+	const formattedPhone = activePhone ? formatPhoneInputForLocale(activePhone, countryCode) : "";
 	const isMaskedPhone = /[*•]/.test(phone);
 	const canTogglePhoneReveal = Boolean(patientId) && (isMaskedPhone || Boolean(revealedPhone));
 
@@ -126,7 +127,7 @@ export function PatientTopHeaderIdentity({
 					{cardNumber && <span className="font-mono font-semibold whitespace-nowrap">{cardNumber}</span>}
 					{formattedPhone && (
 						<span className="inline-flex items-center gap-1 font-sans tabular-nums font-semibold text-[var(--ink)] whitespace-nowrap">
-							<span data-testid="patient-header-phone-value">{formattedPhone}</span>
+							<bdi dir="ltr" data-testid="patient-header-phone-value">{formattedPhone}</bdi>
 							{canTogglePhoneReveal && (
 								<DenteButton
 									type="button"

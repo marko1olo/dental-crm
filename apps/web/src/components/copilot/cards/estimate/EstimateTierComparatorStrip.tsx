@@ -5,7 +5,7 @@ import { DenteButton } from "../../../ui/index.js";
 
 export interface EstimateTierComparatorStripProps {
   tiers: EstimateTierOption[];
-  currentTierKey: "economy" | "optimum" | "premium";
+  currentTierKey: "economy" | "optimum" | "premium" | null;
   onSelectTier: (key: "economy" | "optimum" | "premium") => void;
 }
 
@@ -17,7 +17,7 @@ export const EstimateTierComparatorStrip: React.FC<EstimateTierComparatorStripPr
   return (
     <div className="copilot-et-segmented-control" role="tablist">
       {tiers.map((tier) => {
-        const isSelected = tier.tierKey === currentTierKey;
+        const isSelected = currentTierKey !== null && tier.tierKey === currentTierKey;
         const badgeText =
           tier.badge ||
           (tier.tierKey === "optimum"

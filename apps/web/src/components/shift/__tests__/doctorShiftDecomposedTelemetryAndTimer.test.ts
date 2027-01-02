@@ -127,7 +127,7 @@ describe("Doctor Shift Realtime Telemetry, Timer & Chair Status (LOW-SPEC CHAIRS
 		);
 
 		assert.strictEqual(html.includes("shift-mode-chair-rental"), false, "Must NOT render chair rental mode toggle buttons on shift control bar");
-		assert.ok(html.includes("Чистый доход (субаренда)"));
+		assert.ok(html.includes("Чистый доход (аренда)"));
 		assert.ok(html.includes("Условия аренды"));
 		assert.ok(html.includes("10\u00A0000") || html.includes("10 000"));
 		assert.ok(html.includes("35\u00A0000") || html.includes("35 000"));

@@ -647,7 +647,7 @@ export const AmbientVisitBar: React.FC<AmbientVisitBarProps> = ({
 					leftIcon={<Sparkles size={14} />}
 					data-testid="ambient-open-assistant-btn"
 				>
-					{compactMobile ? "Ассистент" : "Ассистент Дента"}
+					{compactMobile ? "Ассистент" : "Ассистент DENTE"}
 				</DenteButton>
 			</div>
 

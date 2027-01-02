@@ -1,5 +1,6 @@
 import React, { type ChangeEvent } from "react";
-import { formatPhoneNumber, formatRussianPassport } from "../../utils/inputSanitation";
+import { formatPhoneInputForLocale, getSamplePhoneForCountry, useClinicLocale } from "../../i18n";
+import { formatRussianPassport } from "../../utils/inputSanitation";
 import { DenteButton, DenteInput } from "../ui";
 import type { PatientAdministrativeProfileDraft } from "./patientsViewModules";
 
@@ -20,6 +21,7 @@ interface PatientRepresentativeFieldsProps {
 export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsProps> = ({
 	draft, updateDraft, onRepresentativePhoneChange,
 }) => {
+	const { countryCode } = useClinicLocale();
 	const handleSelectRelationship = (value: string, defaultRecipient: string) => {
 		updateDraft("legalRepresentativeRelationship", value);
 		if (!draft.preferredDocumentRecipient?.trim()) {
@@ -86,11 +88,19 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 				Телефон представителя
 				<DenteInput
 					type="tel"
+					dir="ltr"
 					inputMode="tel"
 					autoComplete="tel"
 					value={draft.legalRepresentativePhone}
-					onChange={onRepresentativePhoneChange || ((e: TextFieldChangeEvent) => updateDraft("legalRepresentativePhone", formatPhoneNumber(e.target.value)))}
-					placeholder="+7..."
+					onChange={
+						onRepresentativePhoneChange ||
+						((e: TextFieldChangeEvent) =>
+							updateDraft(
+								"legalRepresentativePhone",
+								formatPhoneInputForLocale(e.target.value, countryCode),
+							))
+					}
+					placeholder={getSamplePhoneForCountry(countryCode)}
 				/>
 			</label>
 			<label className="form-span-2">
