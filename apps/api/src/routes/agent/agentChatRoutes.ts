@@ -151,6 +151,16 @@ const uiContextSchema = z
 			.strict()
 			.nullable()
 			.optional(),
+		additionalContext: z
+			.object({
+				treatmentPlansCount: z.number().int().min(0).max(10_000).optional(),
+				openTasksCount: z.number().int().min(0).max(10_000).optional(),
+				openModalKind: z.string().max(80).optional(),
+				openModalSubTab: z.string().max(80).optional(),
+				modalStackDepth: z.number().int().min(0).max(20).optional(),
+			})
+			.passthrough()
+			.optional(),
 	})
 	.strict();
 

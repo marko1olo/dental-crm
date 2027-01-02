@@ -13,6 +13,7 @@ import {
 	permissionRefusalMessage,
 	roleHasPermission,
 	roleHasPermissionWithOverrides,
+	type ClinicalPermissionContext,
 	type Permission,
 } from "../../../security/permissions.js";
 import type { DentalToolContext } from "../types.js";
@@ -154,7 +155,10 @@ export function checkExecutivePnlPermission(
 export async function checkToolPermissionWithOverrides(
 	context: DentalToolContext,
 	permission: Permission,
-	options?: { readonly allowSoloDoctorOverride?: boolean | undefined },
+	options?: {
+		readonly allowSoloDoctorOverride?: boolean | undefined;
+		readonly clinicalContext?: ClinicalPermissionContext | null | undefined;
+	},
 ): Promise<ToolErrorOutcome | null> {
 	const role = effectiveUserRole(context);
 	if (!role) {
@@ -169,7 +173,14 @@ export async function checkToolPermissionWithOverrides(
 		return null;
 	}
 	const overrides = await fetchRoleMatrixOverrides(context.organizationId);
-	if (!roleHasPermissionWithOverrides(role, permission, overrides)) {
+	if (
+		!roleHasPermissionWithOverrides(
+			role,
+			permission,
+			overrides,
+			options?.clinicalContext ?? context.clinicalContext,
+		)
+	) {
 		return buildForbiddenOutcome(permissionRefusalMessage(role, permission));
 	}
 	return null;

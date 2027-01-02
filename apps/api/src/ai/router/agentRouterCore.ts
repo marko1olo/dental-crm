@@ -939,6 +939,8 @@ export class AgentRouterClient {
 						ok: true,
 						httpStatus: 200,
 						endpointUrl: effectiveBaseUrl,
+						orgScope: guard.organizationId ?? params.organizationId,
+						isByok: Boolean(guard.isByok || params.isByok || (params.apiKey && params.apiKey.trim().length > 0)),
 					});
 					return data;
 				}
@@ -966,6 +968,8 @@ export class AgentRouterClient {
 					...(isWorkspaceBudget403 ? { reason: "quota_exhausted_402" as const } : {}),
 					detail: sanitizedOutcomeDetail,
 					endpointUrl: effectiveBaseUrl,
+					orgScope: guard.organizationId ?? params.organizationId,
+					isByok: Boolean(guard.isByok || params.isByok || (params.apiKey && params.apiKey.trim().length > 0)),
 				});
 
 				// 400 Gemini "Penalty is not enabled": strip penalties and retry once immediately on the same key
@@ -1666,6 +1670,8 @@ export class AgentRouterClient {
 						...(isWorkspaceBudget403 ? { reason: "quota_exhausted_402" as const } : {}),
 						detail: sanitizedOutcomeDetail,
 						endpointUrl: effectiveBaseUrl,
+						orgScope: guard.organizationId ?? params.organizationId,
+						isByok: Boolean(guard.isByok || params.isByok || (params.apiKey && params.apiKey.trim().length > 0)),
 					});
 
 					// 400 Gemini "Penalty is not enabled": strip penalties and retry once immediately on the same key
@@ -1964,6 +1970,8 @@ export class AgentRouterClient {
 					ok: true,
 					httpStatus: 200,
 					endpointUrl: effectiveBaseUrl,
+					orgScope: guard.organizationId ?? params.organizationId,
+					isByok: Boolean(guard.isByok || params.isByok || (params.apiKey && params.apiKey.trim().length > 0)),
 				});
 				callbacks.onComplete?.(fullResponse);
 				return fullResponse;

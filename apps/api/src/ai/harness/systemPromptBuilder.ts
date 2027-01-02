@@ -385,11 +385,36 @@ export function buildAgentDynamicContext(
 		const emk = uiCtx.clinicalEmkContext;
 		const emkParts = [
 			emk.complaints ? `Жалобы: ${emk.complaints.slice(0, 220)}` : "",
+			emk.anamnesis ? `Анамнез: ${emk.anamnesis.slice(0, 240)}` : "",
+			emk.objectiveStatus ? `Объективный статус: ${emk.objectiveStatus.slice(0, 240)}` : "",
 			emk.diagnosis ? `Диагноз: ${emk.diagnosis.slice(0, 160)}` : "",
 			emk.treatmentPlan ? `План: ${emk.treatmentPlan.slice(0, 220)}` : "",
+			emk.recommendations ? `Рекомендации: ${emk.recommendations.slice(0, 220)}` : "",
 		].filter(Boolean);
 		if (emkParts.length > 0) {
 			uiLines.push(`Открытый черновик дневника: ${emkParts.join(" | ")}.`);
+		}
+	}
+	if (uiCtx?.additionalContext) {
+		const extra = uiCtx.additionalContext;
+		const extraParts: string[] = [];
+		if (typeof extra.treatmentPlansCount === "number" && Number.isFinite(extra.treatmentPlansCount)) {
+			extraParts.push(`планов лечения=${Math.max(0, Math.trunc(extra.treatmentPlansCount))}`);
+		}
+		if (typeof extra.openTasksCount === "number" && Number.isFinite(extra.openTasksCount)) {
+			extraParts.push(`открытых задач=${Math.max(0, Math.trunc(extra.openTasksCount))}`);
+		}
+		if (typeof extra.openModalKind === "string" && extra.openModalKind.trim()) {
+			extraParts.push(`модалка=${extra.openModalKind.trim().slice(0, 80)}`);
+		}
+		if (typeof extra.openModalSubTab === "string" && extra.openModalSubTab.trim()) {
+			extraParts.push(`раздел=${extra.openModalSubTab.trim().slice(0, 80)}`);
+		}
+		if (typeof extra.modalStackDepth === "number" && Number.isFinite(extra.modalStackDepth) && extra.modalStackDepth > 0) {
+			extraParts.push(`глубина окон=${Math.trunc(extra.modalStackDepth)}`);
+		}
+		if (extraParts.length > 0) {
+			uiLines.push(`Дополнительный контекст экрана: ${extraParts.join(", ")}.`);
 		}
 	}
 	if (uiCtx?.todayScheduleSummary) {

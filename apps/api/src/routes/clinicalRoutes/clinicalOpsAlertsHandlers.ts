@@ -25,6 +25,7 @@ import {
 } from "../../db/schema.js";
 import {
 	acknowledgeProactiveClinicalAlertInTx,
+	countProactiveClinicalAlertsInTx,
 	isAlertRowVisibleToPolicy,
 	listProactiveClinicalAlertsInTx,
 	PATIENT_REPLY_ALERT_DOMAINS,
@@ -115,10 +116,17 @@ const LEGACY_OPS_ALERT_TERM_MAP: ReadonlyMap<string, string> = new Map([
 const LEGACY_OPS_ALERT_TERM_RE =
 	/(?<![A-Za-zА-Яа-яЁё0-9_])(unmatched_imaging|emr_savior|ztl_lookahead|sanpin_inventory|duplicate_payment_conflict|weekly_retention|acknowledged?)(?![A-Za-zА-Яа-яЁё0-9_])/gi;
 
-function sanitizeLegacyOpsAlertText(raw: string): string {
+function sanitizeLegacyOpsAlertText(
+	raw: string,
+	taskCode?: string | null | undefined,
+): string {
 	return sanitizeClinicalAiOutput(raw)
 		.replace(LEGACY_OPS_ALERT_TERM_RE, (match) => {
-			return LEGACY_OPS_ALERT_TERM_MAP.get(match.toLowerCase()) ?? match;
+			const lower = match.toLowerCase();
+			if (lower === "emr_savior" && taskCode === "UNBILLED_COMPLETED_VISIT") {
+				return "завершённый приём без счёта";
+			}
+			return LEGACY_OPS_ALERT_TERM_MAP.get(lower) ?? match;
 		})
 		.replace(/\s{2,}/g, " ")
 		.trim();
@@ -126,17 +134,18 @@ function sanitizeLegacyOpsAlertText(raw: string): string {
 
 function serializeOpsAlertRow(row: ProactiveClinicalAlertRow) {
 	const payload = row.payloadJson;
+	const taskCode = readStringPayloadField(payload, "taskCode");
 	return {
 		id: row.id,
 		alertDomain: row.alertDomain,
 		severity: row.severity,
 		status: row.status,
-		title: sanitizeLegacyOpsAlertText(row.title),
-		message: sanitizeLegacyOpsAlertText(row.message),
+		title: sanitizeLegacyOpsAlertText(row.title, taskCode),
+		message: sanitizeLegacyOpsAlertText(row.message, taskCode),
 		patientId: row.patientId,
 		appointmentId: row.appointmentId,
 		visitId: row.visitId,
-		taskCode: readStringPayloadField(payload, "taskCode"),
+		taskCode,
 		actionKind: readStringPayloadField(payload, "actionKind"),
 		actionLabel: readStringPayloadField(payload, "actionLabel"),
 		studyId: readStringPayloadField(payload, "studyId"),
@@ -190,12 +199,21 @@ export async function registerClinicalOpsAlertsRoutes(
 			});
 
 			const items = rows.map(serializeOpsAlertRow);
-			const activeCount = items.filter((item) => item.status === "active").length;
+			const activeCount = await countProactiveClinicalAlertsInTx(tx, organizationId, {
+				status: "active",
+				visibility,
+				includeExpired: false,
+				now,
+				...(query.excludePatientReplies === "true"
+					? { excludeDomains: PATIENT_REPLY_ALERT_DOMAINS }
+					: {}),
+			});
 
 			return {
 				ok: true,
 				items,
 				activeCount,
+				totalActiveCount: activeCount,
 				clinicMode,
 			};
 		},

@@ -530,7 +530,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 	if (isVisionTask) {
 		const isBannedOrUnavailable = (m: string): boolean =>
 			Boolean(params.isModelBanned?.(m)) ||
-			isRecordedModelUnavailable("clinical_vision", m) ||
+			isRecordedModelUnavailable("clinical_vision", m, params.organizationId) ||
 			(activeManifest.slots.clinical_vision.deprecatedModels?.includes(m) ?? false);
 		const selected = resolveCascadeModel(
 			activeManifest.slots.clinical_vision.models,
@@ -557,7 +557,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 	if (isReasoningTask) {
 		const isBannedOrUnavailable = (m: string): boolean =>
 			Boolean(params.isModelBanned?.(m)) ||
-			isRecordedModelUnavailable("clinical_reasoning", m) ||
+			isRecordedModelUnavailable("clinical_reasoning", m, params.organizationId) ||
 			(activeManifest.slots.clinical_reasoning.deprecatedModels?.includes(m) ?? false);
 		const selected = resolveCascadeModel(
 			activeManifest.slots.clinical_reasoning.models,
@@ -580,7 +580,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 	// Tier C: Fast Chairside
 	const isBannedOrUnavailable = (m: string): boolean =>
 		Boolean(params.isModelBanned?.(m)) ||
-		isRecordedModelUnavailable("chairside_fast", m) ||
+		isRecordedModelUnavailable("chairside_fast", m, params.organizationId) ||
 		(activeManifest.slots.chairside_fast.deprecatedModels?.includes(m) ?? false);
 	const selected = resolveCascadeModel(
 		activeManifest.slots.chairside_fast.models,

@@ -164,6 +164,18 @@ export function resolveDefaultAlertTargetRoles(
 		return ["doctor"];
 	}
 	switch (domain) {
+		case "unmatched_imaging":
+			return [
+				"registrar",
+				"senior_admin",
+				"administrator",
+				"admin",
+				"doctor",
+				"head_doctor",
+				"assistant",
+				"senior_nurse",
+				"manager",
+			];
 		case "ztl_lookahead":
 			return [
 				"doctor",
@@ -723,6 +735,47 @@ export async function listProactiveClinicalAlertsInTx(
 		.where(and(...conditions))
 		.orderBy(...orderCols)
 		.limit(limit);
+}
+
+export async function countProactiveClinicalAlertsInTx(
+	tx: TenantDb,
+	organizationId: string,
+	options?: Omit<ListProactiveAlertsOptions, "limit" | "orderBySeverity"> | undefined,
+): Promise<number> {
+	if (!isUuid(organizationId)) return 0;
+	const now = options?.now ?? new Date();
+	const targetStatus = options?.status ?? "active";
+	const conditions: SQL[] = [eq(proactiveClinicalAlerts.organizationId, organizationId)];
+	if (targetStatus !== "all") {
+		conditions.push(eq(proactiveClinicalAlerts.status, targetStatus));
+	}
+	if (options?.domain) {
+		conditions.push(eq(proactiveClinicalAlerts.alertDomain, options.domain));
+	} else if (options?.domains && options.domains.length > 0) {
+		conditions.push(inArray(proactiveClinicalAlerts.alertDomain, [...options.domains]));
+	}
+	if (options?.excludeDomains && options.excludeDomains.length > 0) {
+		conditions.push(notInArray(proactiveClinicalAlerts.alertDomain, [...options.excludeDomains]));
+	}
+	if (options?.visibility !== undefined) {
+		const visibilitySql = buildAlertVisibilitySqlConditions(options.visibility);
+		if (visibilitySql.empty) {
+			return 0;
+		}
+		conditions.push(...visibilitySql.conditions);
+	}
+	if (!options?.includeExpired) {
+		const expiryCond = or(
+			isNull(proactiveClinicalAlerts.expiresAt),
+			gt(proactiveClinicalAlerts.expiresAt, now),
+		);
+		if (expiryCond) conditions.push(expiryCond);
+	}
+	const [row] = await tx
+		.select({ count: sql<number>`count(*)::int` })
+		.from(proactiveClinicalAlerts)
+		.where(and(...conditions));
+	return Number(row?.count ?? 0);
 }
 
 export async function listProactiveClinicalAlerts(

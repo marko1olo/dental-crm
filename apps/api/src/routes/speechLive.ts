@@ -105,7 +105,11 @@ const VALID_SAMPLE_RATE_MIN = 8_000;
 const VALID_SAMPLE_RATE_MAX = 48_000;
 const MAX_CUSTOM_TERMS_COUNT = 100;
 const MAX_CUSTOM_TERM_LENGTH = 80;
-const MAX_MEDIA_CHUNKS_PER_FRAME = 16;
+const MAX_MEDIA_CHUNKS_PER_FRAME = 8;
+const MAX_WS_BASE64_CHUNK_CHARS = 700_000;
+const MAX_WS_TOTAL_BASE64_CHARS = 768_000;
+const MAX_UPSTREAM_BUFFERED_AMOUNT_BYTES = 1024 * 1024;
+const BACKPRESSURE_WARN_THROTTLE_MS = 5_000;
 
 function normalizeSampleRate(raw: unknown): number | undefined {
 	const num = typeof raw === "string" ? Number(raw) : typeof raw === "number" ? raw : Number.NaN;
@@ -131,15 +135,15 @@ function normalizeCustomTerms(raw: unknown): string[] | undefined {
 const wsAudioFrameSchema = z
 	.object({
 		type: z.enum(["auth", "session_init", "audio", "audio_chunk", "stop", "turn_complete", "ping"]).optional(),
-		data: z.string().min(1).max(2_000_000).optional(),
-		audioBase64: z.string().min(1).max(2_000_000).optional(),
+		data: z.string().min(1).max(MAX_WS_BASE64_CHUNK_CHARS).optional(),
+		audioBase64: z.string().min(1).max(MAX_WS_BASE64_CHUNK_CHARS).optional(),
 		realtimeInput: z
 			.object({
 				mediaChunks: z
 					.array(
 						z
 							.object({
-								data: z.string().min(1).max(2_000_000),
+								data: z.string().min(1).max(MAX_WS_BASE64_CHUNK_CHARS),
 								mimeType: z.string().max(100).optional(),
 							})
 							.passthrough(),
@@ -150,7 +154,21 @@ const wsAudioFrameSchema = z
 			.passthrough()
 			.optional(),
 	})
-	.passthrough();
+	.passthrough()
+	.superRefine((frame, ctx) => {
+		let totalChars = (frame.data?.length ?? 0) + (frame.audioBase64?.length ?? 0);
+		if (frame.realtimeInput?.mediaChunks) {
+			for (const chunk of frame.realtimeInput.mediaChunks) {
+				totalChars += chunk.data.length;
+			}
+		}
+		if (totalChars > MAX_WS_TOTAL_BASE64_CHARS) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: `Audio frame exceeds ${MAX_WS_TOTAL_BASE64_CHARS} base64 chars limit`,
+			});
+		}
+	});
 
 interface SpeechLiveQueryParams {
 	readonly specialty?: DentalSpecialty | undefined;
@@ -199,6 +217,11 @@ const SPEECH_LIVE_REQUIRED_PERMISSIONS = [
 ] as const;
 
 const consumedSpeechWsTickets = new BoundedTtlMap<string, true>({
+	maxEntries: 10_000,
+	ttlMs: (WS_TICKET_TTL_SECONDS + 30) * 1000,
+});
+
+const inFlightSpeechWsTickets = new BoundedTtlMap<string, true>({
 	maxEntries: 10_000,
 	ttlMs: (WS_TICKET_TTL_SECONDS + 30) * 1000,
 });
@@ -519,6 +542,28 @@ export async function registerSpeechLiveRoutes(
 			let pendingPcmFrames: Array<Buffer | ArrayBuffer | string> = [];
 			let pendingPcmBytes = 0;
 			let pendingEndAudioStream = false;
+			let lastBackpressureWarnAtMs = 0;
+
+			const sendAudioWithBackpressure = (
+				targetBridge: GeminiBidiBridge,
+				payload: Buffer | ArrayBuffer | string,
+			): void => {
+				if (targetBridge.bufferedAmount >= MAX_UPSTREAM_BUFFERED_AMOUNT_BYTES) {
+					const now = Date.now();
+					if (now - lastBackpressureWarnAtMs >= BACKPRESSURE_WARN_THROTTLE_MS) {
+						lastBackpressureWarnAtMs = now;
+						request.log.warn(
+							{
+								bufferedAmount: targetBridge.bufferedAmount,
+								maxBufferedBytes: MAX_UPSTREAM_BUFFERED_AMOUNT_BYTES,
+							},
+							"[speechLive] Upstream Gemini BiDi socket backpressured; dropping excess audio frame",
+						);
+					}
+					return;
+				}
+				targetBridge.sendAudio(payload);
+			};
 
 			const clearPendingFrames = () => {
 				pendingPcmFrames = [];
@@ -630,6 +675,28 @@ export async function registerSpeechLiveRoutes(
 			) => {
 				if (bridge || bridgeStarting || clientClosed) return;
 				bridgeStarting = true;
+				let claimedInFlightTicketJti: string | null = null;
+				const releaseInFlightTicket = () => {
+					if (claimedInFlightTicketJti) {
+						inFlightSpeechWsTickets.delete(claimedInFlightTicketJti);
+						claimedInFlightTicketJti = null;
+					}
+				};
+				if (session.ticketJti) {
+					if (
+						consumedSpeechWsTickets.has(session.ticketJti) ||
+						inFlightSpeechWsTickets.has(session.ticketJti)
+					) {
+						bridgeStarting = false;
+						clearPendingFrames();
+						rejectUnauthorized("replayed_ws_ticket");
+						return;
+					}
+					// Atomically claim ticket before first await to eliminate TOCTOU replay window.
+					inFlightSpeechWsTickets.set(session.ticketJti, true);
+					claimedInFlightTicketJti = session.ticketJti;
+				}
+				try {
 				if (session.userId) {
 					const staffSessionActive = await isStaffSessionActive(
 						request,
@@ -810,6 +877,7 @@ export async function registerSpeechLiveRoutes(
 						return;
 					}
 					consumedSpeechWsTickets.set(session.ticketJti, true);
+					releaseInFlightTicket();
 				}
 
 				request.log.info(
@@ -842,7 +910,7 @@ export async function registerSpeechLiveRoutes(
 				const replayEndStream = pendingEndAudioStream;
 				clearPendingFrames();
 				for (const bufferedFrame of framesToReplay) {
-					activeBridge.sendAudio(bufferedFrame);
+					sendAudioWithBackpressure(activeBridge, bufferedFrame);
 				}
 				if (replayEndStream) {
 					activeBridge.endAudioStream();
@@ -994,10 +1062,17 @@ export async function registerSpeechLiveRoutes(
 						clientSocket.close(1011, "Bridge Connection Error");
 					}
 				});
+				} catch (startErr: unknown) {
+					bridgeStarting = false;
+					clearPendingFrames();
+					throw startErr;
+				} finally {
+					releaseInFlightTicket();
+				}
 			};
 
 			if (activeSession) {
-				void startBridge(activeSession);
+				void startBridge(activeSession, undefined, "session_ready");
 			} else {
 				authTimer = setTimeout(() => {
 					if (!activeSession) {
@@ -1149,8 +1224,13 @@ export async function registerSpeechLiveRoutes(
 								}
 							}
 						} catch (preParseErr: unknown) {
-							if (/^[A-Za-z0-9+/=]+$/.test(preText.trim())) {
-								enqueuePendingFrame(preText.trim());
+							const trimmedPre = preText.trim();
+							if (
+								trimmedPre.length > 0 &&
+								trimmedPre.length <= MAX_WS_TOTAL_BASE64_CHARS &&
+								/^[A-Za-z0-9+/=]+$/.test(trimmedPre)
+							) {
+								enqueuePendingFrame(trimmedPre);
 							} else {
 								request.log.debug(
 									{ err: safeLogError(preParseErr) },
@@ -1164,9 +1244,9 @@ export async function registerSpeechLiveRoutes(
 					if (treatAsBinary) {
 						// Binary audio frame (PCM)
 						if (Buffer.isBuffer(data) || data instanceof ArrayBuffer) {
-							activeBridge.sendAudio(data);
+							sendAudioWithBackpressure(activeBridge, data);
 						} else if (Array.isArray(data)) {
-							activeBridge.sendAudio(Buffer.concat(data));
+							sendAudioWithBackpressure(activeBridge, Buffer.concat(data));
 						}
 						return;
 					}
@@ -1192,7 +1272,7 @@ export async function registerSpeechLiveRoutes(
 							// Base64 PCM audio chunk
 							const chunkPayload = frame.data ?? frame.audioBase64;
 							if (chunkPayload) {
-								activeBridge.sendAudio(chunkPayload);
+								sendAudioWithBackpressure(activeBridge, chunkPayload);
 							}
 							return;
 						}
@@ -1218,15 +1298,20 @@ export async function registerSpeechLiveRoutes(
 							// Raw Gemini protocol forward
 							for (const chunk of frame.realtimeInput.mediaChunks) {
 								if (chunk.data) {
-									activeBridge.sendAudio(chunk.data);
+									sendAudioWithBackpressure(activeBridge, chunk.data);
 								}
 							}
 							return;
 						}
 					} catch (payloadErr: unknown) {
-						// Non-JSON text payload: if base64 encoded audio, attempt sending
-						if (/^[A-Za-z0-9+/=]+$/.test(text.trim())) {
-							activeBridge.sendAudio(text.trim());
+						// Non-JSON text payload: if bounded base64 encoded audio, attempt sending
+						const trimmedPost = text.trim();
+						if (
+							trimmedPost.length > 0 &&
+							trimmedPost.length <= MAX_WS_TOTAL_BASE64_CHARS &&
+							/^[A-Za-z0-9+/=]+$/.test(trimmedPost)
+						) {
+							sendAudioWithBackpressure(activeBridge, trimmedPost);
 						} else {
 							request.log.debug(
 								{ err: safeLogError(payloadErr) },

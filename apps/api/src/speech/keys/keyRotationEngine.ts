@@ -39,10 +39,30 @@ const logger = createApiLogger("speechKeyRotationEngine");
 const KEY_HEALTH_MAX_ENTRIES = 500;
 const MAX_KEY_HEALTH_FILE_BYTES = 1024 * 1024;
 const ROUND_ROBIN_PROVIDER_MAX_ENTRIES = 200;
+const SHARED_POOL_SCOPE = "shared_pool";
 const keyHealthByFingerprint = new BoundedTtlMap<string, KeyHealth>({
 	maxEntries: KEY_HEALTH_MAX_ENTRIES,
 	touchOnGet: true,
 });
+const modelRateLimitByKey = new BoundedTtlMap<string, KeyHealth>({
+	maxEntries: KEY_HEALTH_MAX_ENTRIES * 4,
+	touchOnGet: true,
+});
+
+export interface KeyHealthScopeOptions {
+	readonly model?: string | null | undefined;
+	readonly orgScope?: string | null | undefined;
+}
+
+function normalizeScopeToken(raw?: string | null | undefined): string {
+	const trimmed = raw?.trim();
+	return trimmed && trimmed.length > 0 ? trimmed : SHARED_POOL_SCOPE;
+}
+
+function normalizeModelScopeToken(raw?: string | null | undefined): string {
+	const trimmed = raw?.trim().toLowerCase();
+	return trimmed && trimmed.length > 0 ? trimmed : "*";
+}
 const persistedKeyHealthFileSchema = z
 	.object({
 		version: z.literal(1),
@@ -59,6 +79,7 @@ const KEY_HEALTH_PERSIST_DEBOUNCE_MS = 250;
 
 export function clearSpeechKeyHealthMemoryForTests(): void {
 	keyHealthByFingerprint.clear();
+	modelRateLimitByKey.clear();
 	roundRobinIndexByProvider.clear();
 	keyHealthLoadedFromDisk = true;
 	keyHealthLoadPromise = null;
@@ -334,6 +355,49 @@ function healthKey(
 	return `${canonicalHealthNamespace(providerId)}:${candidate.fingerprint}`;
 }
 
+function scopedRateLimitKey(
+	providerId: KeyPoolProviderId,
+	candidate: Pick<SpeechProviderKeyCandidate, "fingerprint">,
+	options?: KeyHealthScopeOptions,
+): string {
+	return `${normalizeScopeToken(options?.orgScope)}:${canonicalHealthNamespace(providerId)}:${candidate.fingerprint}:${normalizeModelScopeToken(options?.model)}`;
+}
+
+function hasActiveScopedRateLimit(
+	providerId: KeyPoolProviderId,
+	candidate: Pick<SpeechProviderKeyCandidate, "fingerprint">,
+	now: number,
+	options?: KeyHealthScopeOptions,
+): KeyHealth | null {
+	if (!options?.model?.trim() && !options?.orgScope?.trim()) return null;
+	const org = normalizeScopeToken(options?.orgScope);
+	const model = normalizeModelScopeToken(options?.model);
+	const keysToCheck: string[] = [];
+	if (model !== "*") {
+		keysToCheck.push(
+			`${org}:${canonicalHealthNamespace(providerId)}:${candidate.fingerprint}:${model}`,
+		);
+		if (org !== SHARED_POOL_SCOPE) {
+			keysToCheck.push(
+				`${SHARED_POOL_SCOPE}:${canonicalHealthNamespace(providerId)}:${candidate.fingerprint}:${model}`,
+			);
+		}
+	}
+	keysToCheck.push(
+		`${org}:${canonicalHealthNamespace(providerId)}:${candidate.fingerprint}:*`,
+	);
+	let latest: KeyHealth | null = null;
+	for (const k of keysToCheck) {
+		const entry = modelRateLimitByKey.get(k);
+		if (entry && entry.cooldownUntil > now) {
+			if (!latest || entry.cooldownUntil > latest.cooldownUntil) {
+				latest = entry;
+			}
+		}
+	}
+	return latest;
+}
+
 function healthFor(
 	providerId: KeyPoolProviderId,
 	candidate: Pick<SpeechProviderKeyCandidate, "fingerprint">,
@@ -350,6 +414,17 @@ function healthFor(
 			lastError: null,
 		}
 	);
+}
+
+function effectiveCooldownUntil(
+	providerId: KeyPoolProviderId,
+	candidate: Pick<SpeechProviderKeyCandidate, "fingerprint">,
+	now: number,
+	options?: KeyHealthScopeOptions,
+): number {
+	const base = healthFor(providerId, candidate).cooldownUntil;
+	const scoped = hasActiveScopedRateLimit(providerId, candidate, now, options);
+	return scoped ? Math.max(base, scoped.cooldownUntil) : base;
 }
 
 function isLikelyTransientProviderError(error: unknown): boolean {
@@ -438,6 +513,7 @@ export function keyRetryLimit(providerId: KeyPoolProviderId): number {
 
 export function getAvailableProviderKeys(
 	providerId: KeyPoolProviderId,
+	options?: KeyHealthScopeOptions,
 ): {
 	available: SpeechProviderKeyCandidate[];
 	coolingDown: SpeechProviderKeyCandidate[];
@@ -449,8 +525,8 @@ export function getAvailableProviderKeys(
 	const coolingDown: SpeechProviderKeyCandidate[] = [];
 
 	for (const candidate of candidates) {
-		const health = healthFor(providerId, candidate);
-		if (health.cooldownUntil <= now) {
+		const until = effectiveCooldownUntil(providerId, candidate, now, options);
+		if (until <= now) {
 			available.push(candidate);
 		} else {
 			coolingDown.push(candidate);
@@ -460,7 +536,7 @@ export function getAvailableProviderKeys(
 	let nearestCooldownWaitSeconds = 0;
 	if (coolingDown.length > 0) {
 		const minCooldown = Math.min(
-			...coolingDown.map((c) => healthFor(providerId, c).cooldownUntil),
+			...coolingDown.map((c) => effectiveCooldownUntil(providerId, c, now, options)),
 		);
 		nearestCooldownWaitSeconds = Math.max(
 			0,
@@ -473,11 +549,12 @@ export function getAvailableProviderKeys(
 
 export function getProviderKeyPoolSummary(
 	providerId: KeyPoolProviderId,
+	options?: KeyHealthScopeOptions,
 ): SpeechProviderKeyPoolSummary {
 	const candidates = getProviderKeyCandidates(providerId);
 	const now = Date.now();
 	const coolingDownKeyCount = candidates.filter(
-		(candidate) => healthFor(providerId, candidate).cooldownUntil > now,
+		(candidate) => effectiveCooldownUntil(providerId, candidate, now, options) > now,
 	).length;
 
 	return {
@@ -495,18 +572,20 @@ export function getProviderKeyPoolSummary(
 
 export function getProviderKeyHealthSnapshots(
 	providerId: KeyPoolProviderId,
+	options?: KeyHealthScopeOptions,
 ): SpeechProviderKeyHealthSnapshot[] {
 	const now = Date.now();
 	return getProviderKeyCandidates(providerId).map((candidate) => {
 		const health = healthFor(providerId, candidate);
-		const coolingDown = health.cooldownUntil > now;
+		const cooldownUntil = effectiveCooldownUntil(providerId, candidate, now, options);
+		const coolingDown = cooldownUntil > now;
 		return {
 			fingerprint: candidate.fingerprint,
 			source: candidate.source,
 			ordinal: candidate.ordinal,
 			available: !coolingDown,
 			coolingDownUntil: coolingDown
-				? new Date(health.cooldownUntil).toISOString()
+				? new Date(cooldownUntil).toISOString()
 				: null,
 			failures: health.failures,
 			consecutiveFailures: health.consecutiveFailures,
@@ -529,15 +608,15 @@ export function selectProviderKey(
 	providerId: KeyPoolProviderId,
 	triedFingerprints: Set<string> = new Set<string>(),
 	mode: KeySelectionMode = "round_robin",
+	options?: KeyHealthScopeOptions,
 ): SpeechProviderKeyCandidate | null {
 	const allCandidates = getProviderKeyCandidates(providerId);
 	if (!allCandidates.length) return null;
 
 	const now = Date.now();
 	const availableCandidates = allCandidates.filter((candidate) => {
-		const health = healthFor(providerId, candidate);
 		return (
-			health.cooldownUntil <= now &&
+			effectiveCooldownUntil(providerId, candidate, now, options) <= now &&
 			!triedFingerprints.has(candidate.fingerprint)
 		);
 	});
@@ -553,7 +632,7 @@ export function selectProviderKey(
 		const candidate = allCandidates[idx];
 		if (
 			candidate &&
-			healthFor(providerId, candidate).cooldownUntil <= now &&
+			effectiveCooldownUntil(providerId, candidate, now, options) <= now &&
 			!triedFingerprints.has(candidate.fingerprint)
 		) {
 			roundRobinIndexByProvider.set(
@@ -570,7 +649,11 @@ export function selectProviderKey(
 export function recordProviderKeySuccess(
 	providerId: KeyPoolProviderId,
 	candidate: SpeechProviderKeyCandidate,
+	options?: KeyHealthScopeOptions,
 ): void {
+	if (options?.model?.trim() || options?.orgScope?.trim()) {
+		modelRateLimitByKey.delete(scopedRateLimitKey(providerId, candidate, options));
+	}
 	const previous = healthFor(providerId, candidate);
 	keyHealthByFingerprint.set(healthKey(providerId, candidate), {
 		cooldownUntil: 0,
@@ -599,7 +682,9 @@ export function recordProviderKeyFailure(
 	providerId: KeyPoolProviderId,
 	candidate: SpeechProviderKeyCandidate,
 	error: unknown,
+	options?: KeyHealthScopeOptions,
 ): void {
+	const hasScopedBucket = Boolean(options?.model?.trim() || options?.orgScope?.trim());
 	const previous = healthFor(providerId, candidate);
 	const requestError =
 		error instanceof SpeechProviderRequestError ? error : null;
@@ -633,6 +718,41 @@ export function recordProviderKeyFailure(
 		requestError?.timedOut === true ||
 		(statusCode !== null && (statusCode >= 500 || statusCode === 408)) ||
 		/\b(500|502|503|504|408)\b|unavailable|overloaded|deadline|timeout/i.test(errLower);
+
+	// Isolate per-model / per-tenant 429 rate-limit cooldowns from shared key health
+	// (mirrors geminiTtsAdapter.ts cooldown scoping so 1 model/clinic never poisons google_family).
+	if (isRateLimit && hasScopedBucket) {
+		const bucketKey = scopedRateLimitKey(providerId, candidate, options);
+		const prevScoped = modelRateLimitByKey.get(bucketKey);
+		const scopedConsecutive = (prevScoped?.consecutiveFailures || 0) + 1;
+		const scopedCooldownMs =
+			rateLimitCooldownMs() * Math.min(2 ** Math.max(0, scopedConsecutive - 1), 16);
+		modelRateLimitByKey.set(
+			bucketKey,
+			{
+				cooldownUntil: Date.now() + scopedCooldownMs,
+				failures: (prevScoped?.failures ?? 0) + 1,
+				consecutiveFailures: scopedConsecutive,
+				successes: prevScoped?.successes ?? 0,
+				lastUsedAt: Date.now(),
+				lastStatusCode: statusCode ?? 429,
+				lastError: errorMessage,
+			},
+			Math.max(scopedCooldownMs, 15 * 60_000),
+		);
+		logger.warn(
+			{
+				providerId: String(providerId),
+				keyFingerprint: candidate.fingerprint || "unknown",
+				model: normalizeModelScopeToken(options?.model),
+				orgScope: normalizeScopeToken(options?.orgScope),
+				consecutiveFailures: scopedConsecutive,
+				cooldownSeconds: Math.round(scopedCooldownMs / 1000),
+			},
+			"Key rate limited (429/quota) in isolated model/tenant bucket",
+		);
+		return;
+	}
 
 	let baseCooldownMs = 0;
 	const consecutiveFailures = (previous.consecutiveFailures || 0) + 1;
@@ -692,10 +812,17 @@ export function recordProviderKeyFailure(
 
 export function resetProviderKeyCooldowns(providerId?: KeyPoolProviderId): void {
 	if (providerId) {
-		const prefix = `${canonicalHealthNamespace(providerId)}:`;
+		const ns = canonicalHealthNamespace(providerId);
+		const prefix = `${ns}:`;
 		for (const key of Array.from(keyHealthByFingerprint.keys())) {
 			if (key.startsWith(prefix)) {
 				keyHealthByFingerprint.delete(key);
+			}
+		}
+		const scopedNeedle = `:${ns}:`;
+		for (const key of Array.from(modelRateLimitByKey.keys())) {
+			if (key.includes(scopedNeedle)) {
+				modelRateLimitByKey.delete(key);
 			}
 		}
 		roundRobinIndexByProvider.delete(providerId);
@@ -706,6 +833,7 @@ export function resetProviderKeyCooldowns(providerId?: KeyPoolProviderId): void 
 		}
 	} else {
 		keyHealthByFingerprint.clear();
+		modelRateLimitByKey.clear();
 		roundRobinIndexByProvider.clear();
 	}
 	saveKeyHealthToDisk();

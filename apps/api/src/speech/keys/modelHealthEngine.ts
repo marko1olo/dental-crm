@@ -17,6 +17,35 @@ const logger = createApiLogger("speechModelHealthEngine");
 
 export const MODEL_HEALTH_MAX_ENTRIES = 500;
 const MAX_MODEL_HEALTH_FILE_BYTES = 1024 * 1024;
+const SHARED_MODEL_HEALTH_SCOPE = "shared_pool";
+const DEFAULT_MODEL_HEALTH_PROVIDER = "default";
+const DEFAULT_MODEL_HEALTH_PREFIX = `${SHARED_MODEL_HEALTH_SCOPE}::${DEFAULT_MODEL_HEALTH_PROVIDER}::`;
+
+export interface ModelHealthScopeOptions {
+	/** Tenant scope or "shared_pool" when omitted. */
+	readonly orgScope?: string | null | undefined;
+	/** Provider namespace (e.g. "gemini", "openai", "agentrouter"). */
+	readonly provider?: string | null | undefined;
+}
+
+function buildModelHealthScopeKey(
+	modelName: string,
+	options?: ModelHealthScopeOptions,
+): string {
+	const org = options?.orgScope?.trim() || SHARED_MODEL_HEALTH_SCOPE;
+	const provider = options?.provider?.trim().toLowerCase() || DEFAULT_MODEL_HEALTH_PROVIDER;
+	return `${org}::${provider}::${modelName}`;
+}
+
+function normalizePersistedModelKey(rawKey: string): string {
+	return rawKey.includes("::") ? rawKey : buildModelHealthScopeKey(rawKey);
+}
+
+function toExternalModelHealthKey(scopedKey: string): string {
+	return scopedKey.startsWith(DEFAULT_MODEL_HEALTH_PREFIX)
+		? scopedKey.slice(DEFAULT_MODEL_HEALTH_PREFIX.length)
+		: scopedKey;
+}
 const persistedModelHealthEntrySchema = z
 	.object({
 		bannedUntil: z.number().finite().nonnegative(),
@@ -97,9 +126,10 @@ export function ensureModelHealthLoaded(): Promise<void> {
 				if (!parsedEntry.success) continue;
 				const { bannedUntil, failures, lastFailureAt, lastSuccessAt, lastError } = parsedEntry.data;
 				if (!Number.isFinite(bannedUntil) || bannedUntil <= now) continue;
-				if (modelHealthByName.has(model)) continue;
+				const scopedModelKey = normalizePersistedModelKey(model);
+				if (modelHealthByName.has(scopedModelKey)) continue;
 				modelHealthByName.set(
-					model,
+					scopedModelKey,
 					{
 						bannedUntil,
 						failures: Math.max(1, Math.floor(failures ?? 1)),
@@ -147,7 +177,7 @@ async function flushModelHealthToDiskAsync(): Promise<void> {
 		const activeModels: Record<string, ModelHealthRecord> = {};
 		for (const [name, health] of modelHealthByName.entries()) {
 			if (Number.isFinite(health.bannedUntil) && health.bannedUntil > now) {
-				activeModels[name] = health;
+				activeModels[toExternalModelHealthKey(name)] = health;
 			}
 		}
 		const payload = {
@@ -197,27 +227,55 @@ function saveModelHealthToDisk(): void {
 	}
 }
 
-export function isModelBanned(modelName: string): boolean {
+export function isModelBanned(
+	modelName: string,
+	options?: ModelHealthScopeOptions,
+): boolean {
 	triggerModelHealthLoad();
-	const health = modelHealthByName.get(modelName);
-	if (!health) return false;
 	const now = Date.now();
-	if (!Number.isFinite(health.bannedUntil) || health.bannedUntil <= now) {
-		modelHealthByName.delete(modelName);
-		return false;
+	const scopedKey = buildModelHealthScopeKey(modelName, options);
+	const keysToCheck = [scopedKey];
+	const sharedKey = buildModelHealthScopeKey(modelName);
+	if (scopedKey !== sharedKey) {
+		keysToCheck.push(sharedKey);
 	}
-	return true;
+	for (const key of keysToCheck) {
+		const health = modelHealthByName.get(key);
+		if (!health) continue;
+		if (!Number.isFinite(health.bannedUntil) || health.bannedUntil <= now) {
+			modelHealthByName.delete(key);
+			continue;
+		}
+		return true;
+	}
+	return false;
 }
 
-export function getBannedModels(): Record<string, { bannedUntil: number; reason?: string | undefined }> {
+export function getBannedModels(
+	options?: ModelHealthScopeOptions,
+): Record<string, { bannedUntil: number; reason?: string | undefined }> {
 	triggerModelHealthLoad();
 	const now = Date.now();
 	sweepExpiredModelHealth(now);
 	const out: Record<string, { bannedUntil: number; reason?: string | undefined }> = {};
+	const scopePrefix =
+		options && (options.orgScope?.trim() || options.provider?.trim())
+			? `${options.orgScope?.trim() || SHARED_MODEL_HEALTH_SCOPE}::${options.provider?.trim().toLowerCase() || DEFAULT_MODEL_HEALTH_PROVIDER}::`
+			: null;
 	for (const [name, h] of modelHealthByName.entries()) {
-		if (Number.isFinite(h.bannedUntil) && h.bannedUntil > now) {
-			out[name] = { bannedUntil: h.bannedUntil, reason: h.lastError ?? undefined };
+		if (!Number.isFinite(h.bannedUntil) || h.bannedUntil <= now) continue;
+		if (scopePrefix !== null) {
+			if (!name.startsWith(scopePrefix)) continue;
+			out[name.slice(scopePrefix.length)] = {
+				bannedUntil: h.bannedUntil,
+				reason: h.lastError ?? undefined,
+			};
+			continue;
 		}
+		out[toExternalModelHealthKey(name)] = {
+			bannedUntil: h.bannedUntil,
+			reason: h.lastError ?? undefined,
+		};
 	}
 	return out;
 }
@@ -231,13 +289,15 @@ export function banModel(
 	modelName: string,
 	durationSeconds: number,
 	reason?: string,
+	options?: ModelHealthScopeOptions,
 ): void {
 	if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
 		logger.warn({ modelName, durationSeconds }, "Ignored non-finite or non-positive model ban duration");
 		return;
 	}
 	triggerModelHealthLoad();
-	const health = modelHealthByName.get(modelName) ?? {
+	const scopedKey = buildModelHealthScopeKey(modelName, options);
+	const health = modelHealthByName.get(scopedKey) ?? {
 		bannedUntil: 0,
 		failures: 0,
 		lastFailureAt: null,
@@ -249,18 +309,18 @@ export function banModel(
 	health.lastFailureAt = Date.now();
 	if (reason) health.lastError = sanitizeProviderErrorMessage(reason);
 	modelHealthByName.set(
-		modelName,
+		scopedKey,
 		health,
 		Math.max(durationSeconds * 1000, DISTINCT_KEY_CONFIRMATION_WINDOW_MS),
 	);
 	saveModelHealthToDisk();
 	logger.warn(
-		{ modelName, durationSeconds, reason: reason ?? "unknown" },
+		{ modelName, scopedKey, durationSeconds, reason: reason ?? "unknown" },
 		"Model banned",
 	);
 }
 
-export interface RecordModelFailureOptions {
+export interface RecordModelFailureOptions extends ModelHealthScopeOptions {
 	/** Optional API key or fingerprint that observed this error (hashed via SHA-256 internally). */
 	readonly keyFingerprint?: string | undefined;
 	/** Total configured keys in the provider pool (multi-key pools >= 2 require confirmation from >= 2 distinct keys). */
@@ -283,9 +343,9 @@ function recordDistinctErrorKey(
 	return existing.size;
 }
 
-function clearDistinctErrorKeysForModel(modelName: string): void {
-	distinctErrorKeysByModel.delete(`${modelName}:404`);
-	distinctErrorKeysByModel.delete(`${modelName}:503`);
+function clearDistinctErrorKeysForModel(scopedModelKey: string): void {
+	distinctErrorKeysByModel.delete(`${scopedModelKey}:404`);
+	distinctErrorKeysByModel.delete(`${scopedModelKey}:503`);
 }
 
 export function recordModelFailure(
@@ -299,6 +359,11 @@ export function recordModelFailure(
 	).toLowerCase();
 
 	const now = Date.now();
+	const scope: ModelHealthScopeOptions = {
+		orgScope: options?.orgScope,
+		provider: options?.provider,
+	};
+	const scopedKey = buildModelHealthScopeKey(modelName, scope);
 	const rawKeyRef = options?.keyFingerprint?.trim();
 	const keyHash = rawKeyRef ? fingerprintSecret(rawKeyRef) : null;
 	// Never assume poolSize=2 when omitted: single-key clinics must still cool/ban failing models.
@@ -311,7 +376,7 @@ export function recordModelFailure(
 	if (isNotFound) {
 		if (inferredPoolSize >= 2) {
 			const distinct404Count = recordDistinctErrorKey(
-				`${modelName}:404`,
+				`${scopedKey}:404`,
 				keyHash ?? `anon_404_${Math.floor(now / 1000)}`,
 				now,
 			);
@@ -319,6 +384,7 @@ export function recordModelFailure(
 				logger.warn(
 					{
 						modelName,
+						scopedKey,
 						distinct404Count,
 						poolSize: inferredPoolSize,
 					},
@@ -327,12 +393,12 @@ export function recordModelFailure(
 				return 0;
 			}
 			const banSec = 86400; // 24 hours only after >= 2 distinct keys confirmed 404
-			banModel(modelName, banSec, "Model not found (404 confirmed on >=2 keys)");
+			banModel(modelName, banSec, "Model not found (404 confirmed on >=2 keys)", scope);
 			return banSec;
 		}
 
 		// Single-key pool: use short bounded cooldown instead of 24h permanent ban
-		const prev = modelHealthByName.get(modelName);
+		const prev = modelHealthByName.get(scopedKey);
 		const isRepeat =
 			Boolean(prev?.lastFailureAt) &&
 			now - (prev?.lastFailureAt ?? 0) <= DISTINCT_KEY_CONFIRMATION_WINDOW_MS &&
@@ -340,14 +406,14 @@ export function recordModelFailure(
 		const shortCooldownSec = isRepeat
 			? SINGLE_KEY_404_REPEAT_COOLDOWN_SEC
 			: SINGLE_KEY_404_SHORT_COOLDOWN_SEC;
-		banModel(modelName, shortCooldownSec, "Model not found (404 single-key short cooldown)");
+		banModel(modelName, shortCooldownSec, "Model not found (404 single-key short cooldown)", scope);
 		return shortCooldownSec;
 	}
 
 	const isServiceUnavailable = /\b503\b|unavailable|overloaded/i.test(errLower);
 	if (isServiceUnavailable && inferredPoolSize >= 2 && keyHash) {
 		const distinct503Count = recordDistinctErrorKey(
-			`${modelName}:503`,
+			`${scopedKey}:503`,
 			keyHash,
 			now,
 		);
@@ -355,6 +421,7 @@ export function recordModelFailure(
 			logger.warn(
 				{
 					modelName,
+					scopedKey,
 					distinct503Count,
 					poolSize: inferredPoolSize,
 				},
@@ -364,7 +431,7 @@ export function recordModelFailure(
 		}
 	}
 
-	const health = modelHealthByName.get(modelName) ?? {
+	const health = modelHealthByName.get(scopedKey) ?? {
 		bannedUntil: 0,
 		failures: 0,
 		lastFailureAt: null,
@@ -388,30 +455,37 @@ export function recordModelFailure(
 	health.lastFailureAt = now;
 	health.lastError = sanitizeProviderErrorMessage(errLower);
 	modelHealthByName.set(
-		modelName,
+		scopedKey,
 		health,
 		Math.max(banSec * 1000, DISTINCT_KEY_CONFIRMATION_WINDOW_MS),
 	);
 	saveModelHealthToDisk();
 
 	logger.warn(
-		{ modelName, errorSample: errLower.slice(0, 100), failureCount: count, banSeconds: banSec },
+		{ modelName, scopedKey, errorSample: errLower.slice(0, 100), failureCount: count, banSeconds: banSec },
 		"Model failed and banned",
 	);
 	return banSec;
 }
 
-export function recordModelSuccess(modelName: string): void {
+export function recordModelSuccess(
+	modelName: string,
+	options?: ModelHealthScopeOptions,
+): void {
 	triggerModelHealthLoad();
-	clearDistinctErrorKeysForModel(modelName);
-	if (modelHealthByName.has(modelName)) {
-		modelHealthByName.delete(modelName);
+	const scopedKey = buildModelHealthScopeKey(modelName, options);
+	clearDistinctErrorKeysForModel(scopedKey);
+	if (modelHealthByName.has(scopedKey)) {
+		modelHealthByName.delete(scopedKey);
 		saveModelHealthToDisk();
-		logger.info({ modelName }, "Model answered successfully. Ban lifted.");
+		logger.info({ modelName, scopedKey }, "Model answered successfully. Ban lifted.");
 	}
 }
 
-export function filterActiveModelCascade(cascade: readonly string[]): string[] {
+export function filterActiveModelCascade(
+	cascade: readonly string[],
+	options?: ModelHealthScopeOptions,
+): string[] {
 	triggerModelHealthLoad();
 	const active: string[] = [];
 	const seen = new Set<string>();
@@ -419,7 +493,7 @@ export function filterActiveModelCascade(cascade: readonly string[]): string[] {
 	for (const m of cascade) {
 		if (seen.has(m)) continue;
 		seen.add(m);
-		if (!isModelBanned(m)) {
+		if (!isModelBanned(m, options)) {
 			active.push(m);
 		}
 	}

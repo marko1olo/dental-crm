@@ -653,6 +653,8 @@ export async function runCascade(
 						ok: true,
 						httpStatus: 200,
 						endpointUrl: slot.baseUrl,
+						orgScope: slot.organizationId,
+						isByok: Boolean(slot.isByok),
 					});
 					return { text, slotIdx };
 				}
@@ -683,6 +685,8 @@ export async function runCascade(
 					detail: err instanceof Error ? err.message : String(err),
 					fallbackModelId: statusCode === 429 ? null : nextSlot?.model ?? null,
 					endpointUrl: slot.baseUrl,
+					orgScope: slot.organizationId,
+					isByok: Boolean(slot.isByok),
 				});
 				if (
 					err instanceof AiPrivacyBlockedError ||
@@ -735,6 +739,8 @@ export async function runCascade(
 						ok: true,
 						httpStatus: 200,
 						endpointUrl: slot.baseUrl,
+						orgScope: slot.organizationId,
+						isByok: Boolean(slot.isByok),
 					});
 					return { text, slotIdx };
 				}
@@ -759,12 +765,17 @@ export async function runCascade(
 								: "quota_exhausted_402",
 						detail: err.message,
 						endpointUrl: slot.baseUrl,
+						orgScope: slot.organizationId,
+						isByok: Boolean(slot.isByok),
 					});
 					throw err;
 				}
 				const statusCode = err instanceof VisionHttpError ? err.statusCode : 0;
 				const nextSlot = slots[slotIdx + 1];
-				recordProviderKeyFailure(providerId, candidate, err);
+				recordProviderKeyFailure(providerId, candidate, err, {
+					model: slot.model,
+					orgScope: slot.organizationId,
+				});
 				recordModelCallOutcome({
 					slot: "clinical_vision",
 					modelId: slot.model,
@@ -774,6 +785,8 @@ export async function runCascade(
 					detail: err instanceof Error ? err.message : String(err),
 					fallbackModelId: nextSlot?.model ?? null,
 					endpointUrl: slot.baseUrl,
+					orgScope: slot.organizationId,
+					isByok: Boolean(slot.isByok),
 				});
 				triedFingerprints.add(candidate.fingerprint);
 

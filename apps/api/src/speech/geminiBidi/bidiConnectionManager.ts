@@ -775,10 +775,14 @@ export class GeminiBidiBridge extends EventEmitter {
 				}
 				this.currentInterimText = "";
 
-				if (this.currentKey) {
+				if (this.currentKey && !this.options.apiKey && !this.usingSealedGateway) {
 					recordProviderKeySuccess(
 						this.options.providerId || "google_speech",
 						this.currentKey,
+						{
+							model: this.activeModel,
+							orgScope: this.options.organizationId,
+						},
 					);
 				}
 			} else if (transcriptEvent.type === "interim") {
@@ -887,16 +891,19 @@ export class GeminiBidiBridge extends EventEmitter {
 		const provider = this.options.providerId || "google_speech";
 		const oldFingerprint = this.currentKey?.fingerprint;
 
-		if (this.currentKey) {
-			this.triedFingerprints.add(this.currentKey.fingerprint);
-			recordProviderKeyFailure(provider, this.currentKey, triggerError);
-		}
-
 		if (this.options.apiKey || this.usingSealedGateway) {
-			// Manual BYOK key or Sealed VPS Gateway — no local key pool rotation
+			// Manual BYOK key or Sealed VPS Gateway — no local key pool rotation or shared cooldown poisoning
 			void this.finalizeActiveGuard(this.guardConnectedAtMs !== null);
 			this.safeEmitError(triggerError);
 			return;
+		}
+
+		if (this.currentKey) {
+			this.triedFingerprints.add(this.currentKey.fingerprint);
+			recordProviderKeyFailure(provider, this.currentKey, triggerError, {
+				model: this.activeModel,
+				orgScope: this.options.organizationId,
+			});
 		}
 
 		if (this.reconnectAttempts >= this.maxRetries) {
@@ -1023,6 +1030,10 @@ export class GeminiBidiBridge extends EventEmitter {
 
 	public get queuedBytes(): number {
 		return this.streamer.queuedBytes;
+	}
+
+	public get bufferedAmount(): number {
+		return this.ws?.bufferedAmount ?? 0;
 	}
 
 	private flushQueuedAudio(): void {

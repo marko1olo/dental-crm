@@ -739,6 +739,8 @@ export async function runPhotoTriageVision(
 				httpStatus: 403,
 				reason: "rf_only_blocked",
 				detail: err.message,
+				orgScope: input.organizationId,
+				isByok: policy.routingMode === "custom_byok",
 			});
 		}
 		return {
@@ -839,6 +841,8 @@ export async function runPhotoTriageVision(
 				ok: true,
 				httpStatus: 200,
 				endpointUrl: slot.baseUrl,
+				orgScope: input.organizationId,
+				isByok: policy.routingMode === "custom_byok",
 			});
 			break;
 		} catch (err: unknown) {
@@ -852,6 +856,8 @@ export async function runPhotoTriageVision(
 				detail: err instanceof Error ? err.message : String(err),
 				fallbackModelId: nextSlot?.model ?? null,
 				endpointUrl: slot.baseUrl,
+				orgScope: input.organizationId,
+				isByok: policy.routingMode === "custom_byok",
 			});
 			warnings.push(
 				`Модель ${slot.model} не ответила при сортировке фото`,

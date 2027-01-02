@@ -634,10 +634,9 @@ async function executeManifestSync(
 			: headerDate
 				? Date.parse(headerDate)
 				: NaN;
-		const clockOffsetMs = Number.isFinite(serverNowMs)
+		const candidateClockOffsetMs = Number.isFinite(serverNowMs)
 			? Math.trunc(serverNowMs - Date.now())
 			: 0;
-		syncState.clockOffsetMs = clockOffsetMs;
 
 		const publicKeyPem =
 			options.publicKeyPem?.trim() ||
@@ -660,7 +659,7 @@ async function executeManifestSync(
 				onlineState: "online",
 				syncSource: syncState.syncSource,
 				lastSyncedAt: syncState.lastSyncedAt,
-				clockOffsetMs,
+				clockOffsetMs: syncState.clockOffsetMs,
 				signatureVerified: false,
 				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
 				warnings: syncState.warnings,
@@ -674,7 +673,7 @@ async function executeManifestSync(
 				previousSeq,
 				signatureVerified: false,
 				antiRollbackPassed: true,
-				clockOffsetMs,
+				clockOffsetMs: syncState.clockOffsetMs,
 				modelsUpdated: 0,
 				errorCode: "signature_invalid",
 				errorMessage,
@@ -687,7 +686,7 @@ async function executeManifestSync(
 			applied = applyModelManifestV2(parsedManifest.data, {
 				publicKeyPem,
 				requireSignature: mustRequireSignature,
-				clockOffsetMs,
+				clockOffsetMs: candidateClockOffsetMs,
 			});
 		} catch (applyErr: unknown) {
 			const msg = applyErr instanceof Error ? applyErr.message : String(applyErr);
@@ -704,7 +703,7 @@ async function executeManifestSync(
 				onlineState: "online",
 				syncSource: syncState.syncSource,
 				lastSyncedAt: syncState.lastSyncedAt,
-				clockOffsetMs,
+				clockOffsetMs: syncState.clockOffsetMs,
 				signatureVerified: Boolean(publicKeyPem && !isSig),
 				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
 				warnings: syncState.warnings,
@@ -718,13 +717,17 @@ async function executeManifestSync(
 				previousSeq,
 				signatureVerified: Boolean(publicKeyPem && !isSig),
 				antiRollbackPassed: !isRollback,
-				clockOffsetMs,
+				clockOffsetMs: syncState.clockOffsetMs,
 				modelsUpdated: 0,
 				errorCode,
 				errorMessage: msg,
 				summary,
 			};
 		}
+
+		// Persist clockOffsetMs strictly AFTER Ed25519 signature & anti-rollback verification succeed.
+		const clockOffsetMs = candidateClockOffsetMs;
+		syncState.clockOffsetMs = clockOffsetMs;
 
 		const verifiedWithPublicKey = Boolean(publicKeyPem);
 		try {
@@ -966,6 +969,7 @@ export async function getLiveModelAvailabilityReport(input?: {
 	const sttReady = input?.sttLocalReadyModels ?? [];
 
 	return buildModelAvailabilitySummary({
+		orgScope: input?.organizationId ?? null,
 		privacyMode: policy.privacyMode,
 		onlineState: syncState.onlineState,
 		syncSource: syncState.syncSource,

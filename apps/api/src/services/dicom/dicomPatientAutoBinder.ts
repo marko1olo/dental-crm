@@ -19,7 +19,10 @@ import {
 } from "../../routes/imaging/fioBinding/fioMatcher.js";
 import { matchPatientForDicom } from "../../routes/imaging/patientFioBindingEngine.js";
 import { resolveClinicTimeZone } from "../../routes/payrollModules/payrollTypesAndQueries.js";
-import { resolveUnmatchedImagingTaskInTx } from "../tasks/actionTaskMaterializer.js";
+import {
+	reactivateUnmatchedImagingTaskInTx,
+	resolveUnmatchedImagingTaskInTx,
+} from "../tasks/actionTaskMaterializer.js";
 import { classifyDicomModality } from "./dicomIngestMetadataParser.js";
 import {
 	formatStudyDimensions,
@@ -950,13 +953,29 @@ export async function unbindStudy(
 					eq(schema.imagingStudies.id, studyId),
 				),
 			)
-			.returning({ id: schema.imagingStudies.id });
+			.returning({
+				id: schema.imagingStudies.id,
+				title: schema.imagingStudies.title,
+				modality: schema.imagingStudies.modality,
+				kind: schema.imagingStudies.kind,
+				toothCode: schema.imagingStudies.toothCode,
+				dicomPatientName: schema.imagingStudies.dicomPatientName,
+				capturedAt: schema.imagingStudies.capturedAt,
+			});
 
 		if (!updatedStudy) {
 			throw new Error(`Исследование с ID ${studyId} не найдено в базе клиники.`);
 		}
 
-		await resolveUnmatchedImagingTaskInTx(tx, organizationId, studyId, "bound");
+		await reactivateUnmatchedImagingTaskInTx(tx, organizationId, {
+			id: updatedStudy.id,
+			title: updatedStudy.title,
+			modality: updatedStudy.modality,
+			kind: updatedStudy.kind,
+			toothCode: updatedStudy.toothCode,
+			dicomPatientName: updatedStudy.dicomPatientName,
+			capturedAt: updatedStudy.capturedAt,
+		});
 
 		return {
 			success: true,

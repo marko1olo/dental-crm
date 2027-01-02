@@ -11,6 +11,7 @@ import type { ToothNotation } from "@dental/shared/intl";
 import { z } from "zod";
 import type { db } from "../../db/client.js";
 import type { TenantDb } from "../../db/rls.js";
+import type { ClinicalPermissionContext } from "../../security/permissions.js";
 
 export type AgentRuntimeMode = "web_browser" | "desktop_native" | "android_capacitor";
 
@@ -67,6 +68,13 @@ export interface CopilotScreenContext {
 		recommendations?: string | undefined;
 	} | undefined;
 	focusedEntity?: CopilotFocusedEntityContext | null | undefined;
+	additionalContext?: {
+		treatmentPlansCount?: number | undefined;
+		openTasksCount?: number | undefined;
+		openModalKind?: string | undefined;
+		openModalSubTab?: string | undefined;
+		modalStackDepth?: number | undefined;
+	} | undefined;
 }
 
 export interface DentalToolContext {
@@ -100,6 +108,8 @@ export interface DentalToolContext {
 	responseLocale?: string | undefined;
 	/** Preferred patient output locale for estimates/memos/documents. */
 	patientOutputLocale?: string | undefined;
+	/** Optional clinical authority context passed to roleHasPermissionWithOverrides for admin doctors. */
+	clinicalContext?: ClinicalPermissionContext | null | undefined;
 }
 
 export type AnyDentalToolEntry = DentalToolEntry<z.ZodTypeAny, unknown>;

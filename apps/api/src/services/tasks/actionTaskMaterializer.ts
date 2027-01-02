@@ -48,6 +48,7 @@ import {
 	classifyZtlLookAheadUrgency,
 	LAB_ORDER_STATUS_RU_MAP,
 } from "../daemons/ztlLookAheadDaemon.js";
+import { resolveDefaultAlertTargetRoles } from "../daemons/proactiveAlertsRepository.js";
 
 const taskMaterializerLogger = createApiLogger("actionTaskMaterializer");
 
@@ -298,6 +299,74 @@ export async function resolveUnmatchedImagingTaskInTx(
 }
 
 /**
+ * Reactivates (or creates) an active `unmatched_imaging` task inside the caller's TX
+ * when a clinician manually unbinds a study from a patient.
+ */
+export async function reactivateUnmatchedImagingTaskInTx(
+	tx: TenantDb,
+	organizationId: string,
+	study: {
+		readonly id: string;
+		readonly title: string;
+		readonly modality?: string | null | undefined;
+		readonly kind: string;
+		readonly toothCode?: string | null | undefined;
+		readonly dicomPatientName?: string | null | undefined;
+		readonly capturedAt?: Date | null | undefined;
+	},
+	now = new Date(),
+): Promise<number> {
+	if (!isValidUuid(organizationId) || !isValidUuid(study.id)) return 0;
+	const [orgRow] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	const clinicMode = orgRow?.clinicMode ?? "one_chair";
+	const soloMode = isSoloMode(clinicMode);
+	const imagingRoles = [
+		...resolveDefaultAlertTargetRoles("unmatched_imaging", clinicMode),
+	];
+	const label = study.dicomPatientName?.trim() || study.title;
+	const modalityLabel = study.modality?.trim() || study.kind.toUpperCase();
+	const toothPart = study.toothCode ? `, зуб ${study.toothCode}` : "";
+	const capturedAtIso = (study.capturedAt ?? now).toISOString();
+	const expiresAt = new Date(now.getTime() + 72 * 60 * 60_000);
+	return upsertTaskAlertsBatchInTx(
+		tx,
+		organizationId,
+		[
+			{
+				alertDomain: "unmatched_imaging",
+				dedupeKey: `study:${study.id}`,
+				patientId: null,
+				appointmentId: null,
+				visitId: null,
+				severity: "info",
+				title: "Снимок ждёт привязки к пациенту",
+				message: `Исследование отвязано от карты (${modalityLabel}${toothPart}: ${label}) — выберите нужного пациента.`,
+				payloadJson: {
+					taskCode: "UNMATCHED_IMAGING" satisfies ActionTaskCode,
+					targetRoles: filterRolesForClinicMode(imagingRoles, soloMode),
+					studyId: study.id,
+					modality: modalityLabel,
+					bindingStatus: "unassigned",
+					bindingConfidence: 0,
+					toothCode: study.toothCode ?? null,
+					capturedAt: capturedAtIso,
+					unboundAt: now.toISOString(),
+					actionKind: "open_imaging_bind_drawer",
+					actionLabel: "Привязать к пациенту",
+					canCloseShiftWithoutBlocking: true,
+				},
+				expiresAt,
+			},
+		],
+		now,
+	);
+}
+
+/**
  * Auto-resolves `emr_savior` alerts whose underlying visits are now signed or
  * have a non-empty summary/diary entry inside the caller's TX.
  */
@@ -513,10 +582,9 @@ export async function materializeActionTasksInTx(
 
 	const activeImagingKeys = new Set<string>();
 	const imagingAlertRecords: TaskAlertRecord[] = [];
-	const imagingRoles = filterRolesForClinicMode(
-		["registrar", "senior_admin", "doctor"],
-		soloMode,
-	);
+	const imagingRoles = [
+		...resolveDefaultAlertTargetRoles("unmatched_imaging", clinicMode),
+	];
 	for (const study of pendingStudies) {
 		const dedupeKey = `study:${study.id}`;
 		activeImagingKeys.add(dedupeKey);
@@ -955,10 +1023,9 @@ export async function materializeActionTasksInTx(
 
 	const activeZtlKeys = new Set<string>();
 	const ztlAlertRecords: TaskAlertRecord[] = [];
-	const ztlRoles = filterRolesForClinicMode(
-		["senior_admin", "registrar", "assistant", "doctor"],
-		soloMode,
-	);
+	const ztlRoles = [
+		...resolveDefaultAlertTargetRoles("ztl_lookahead", clinicMode),
+	];
 
 	for (const appt of upcomingAppts) {
 		if (!appt.patientId) continue;

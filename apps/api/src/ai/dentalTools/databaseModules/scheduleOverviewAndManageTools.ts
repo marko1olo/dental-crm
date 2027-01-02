@@ -406,6 +406,11 @@ export const updateAppointmentTool: DentalToolEntry<typeof updateAppointmentSche
 		"Перенос времени, изменение статуса (подтверждён, в кресле, завершён, отменён, неявка) или комментария записи в расписании.",
 	schema: updateAppointmentSchema,
 	destructive: true,
+	isHardLockedForArgs: (raw) => {
+		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+		const status = Reflect.get(raw, "status");
+		return typeof status === "string" && status.trim().toLowerCase() === "cancelled";
+	},
 	titleRu: "Изменение или перенос записи в расписании",
 	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(

@@ -412,7 +412,15 @@ export function applyModelManifestV2(
 	return parsed;
 }
 
+export const SHARED_MODEL_POOL_SCOPE = "shared_pool";
+
+function normalizeOutcomeOrgScope(orgScope?: string | null | undefined): string {
+	const trimmed = orgScope?.trim();
+	return trimmed && trimmed.length > 0 ? trimmed : SHARED_MODEL_POOL_SCOPE;
+}
+
 interface RecordedModelOutcome {
+	readonly orgScope: string;
 	readonly slot: ModelRouteSlotKind;
 	readonly modelId: string;
 	readonly provider: string;
@@ -430,12 +438,30 @@ interface RecordedModelOutcome {
 }
 
 const modelOutcomesCache = new BoundedTtlMap<string, RecordedModelOutcome>({
-	maxEntries: 256,
+	maxEntries: 512,
 	ttlMs: 12 * 60 * 60_000,
 });
 
-function outcomeKey(slot: ModelRouteSlotKind, modelId: string): string {
-	return `${slot}::${modelId}`;
+function outcomeKey(
+	slot: ModelRouteSlotKind,
+	modelId: string,
+	orgScope?: string | null | undefined,
+): string {
+	return `${normalizeOutcomeOrgScope(orgScope)}::${slot}::${modelId}`;
+}
+
+function getScopedOutcome(
+	slot: ModelRouteSlotKind,
+	modelId: string,
+	orgScope?: string | null | undefined,
+): RecordedModelOutcome | undefined {
+	const scoped = normalizeOutcomeOrgScope(orgScope);
+	const exact = modelOutcomesCache.get(outcomeKey(slot, modelId, scoped));
+	if (exact) return exact;
+	if (scoped !== SHARED_MODEL_POOL_SCOPE) {
+		return modelOutcomesCache.get(outcomeKey(slot, modelId, SHARED_MODEL_POOL_SCOPE));
+	}
+	return undefined;
 }
 
 export function classifyHttpFailureReason(
@@ -507,14 +533,23 @@ export function recordModelCallOutcome(input: {
 	readonly fallbackModelId?: string | null | undefined;
 	readonly endpointUrl?: string | null | undefined;
 	readonly coolingDownUntilIso?: string | null | undefined;
+	readonly orgScope?: string | null | undefined;
+	readonly isByok?: boolean | undefined;
 }): void {
+	// Never write clinic BYOK failures/outcomes into the shared modelOutcomesCache
+	// (avoids poisoning server-managed routing and other clinics).
+	if (input.isByok === true) {
+		return;
+	}
 	const slot: ModelRouteSlotKind = input.slot ?? "clinical_vision";
-	const key = outcomeKey(slot, input.modelId);
+	const orgScope = normalizeOutcomeOrgScope(input.orgScope);
+	const key = outcomeKey(slot, input.modelId, orgScope);
 	const prev = modelOutcomesCache.get(key);
 	const nowIso = new Date().toISOString();
 
 	if (input.ok) {
 		modelOutcomesCache.set(key, {
+			orgScope,
 			slot,
 			modelId: input.modelId,
 			provider: input.provider,
@@ -553,6 +588,7 @@ export function recordModelCallOutcome(input: {
 			: null);
 
 	modelOutcomesCache.set(key, {
+		orgScope,
 		slot,
 		modelId: input.modelId,
 		provider: input.provider,
@@ -577,8 +613,9 @@ export function resetModelAvailabilityOutcomes(): void {
 export function isRecordedModelUnavailable(
 	slot: ModelRouteSlotKind,
 	modelId: string,
+	orgScope?: string | null | undefined,
 ): boolean {
-	const rec = modelOutcomesCache.get(outcomeKey(slot, modelId));
+	const rec = getScopedOutcome(slot, modelId, orgScope);
 	if (!rec) return false;
 	if (rec.reason === "deprecated_404_410" || rec.status === "unavailable") {
 		return true;
@@ -593,6 +630,7 @@ export function isRecordedModelUnavailable(
 }
 
 export function buildModelAvailabilitySummary(input: {
+	readonly orgScope?: string | null | undefined;
 	readonly privacyMode?: AiPrivacyMode | undefined;
 	readonly onlineState?: "online" | "offline" | "degraded" | undefined;
 	readonly syncSource?: ModelManifestSyncSource | undefined;
@@ -679,13 +717,13 @@ export function buildModelAvailabilitySummary(input: {
 			const modelId = item.def.models[idx];
 			if (!modelId) continue;
 
-			const recorded = modelOutcomesCache.get(outcomeKey(item.slot, modelId));
+			const recorded = getScopedOutcome(item.slot, modelId, input.orgScope);
 			const nextHealthyFallback =
 				item.def.models.find(
 					(candidate, cIdx) =>
 						cIdx !== idx &&
 						!deprecatedSet.has(candidate) &&
-						!isRecordedModelUnavailable(item.slot, candidate),
+						!isRecordedModelUnavailable(item.slot, candidate, input.orgScope),
 				) ?? null;
 
 			let status: ModelAvailabilityStatus = recorded?.status ?? "ready";
@@ -937,6 +975,7 @@ export interface SealedAiGatewayRouteInput {
 	readonly slot: ModelManifestSlotKey;
 	readonly privacyMode: AiPrivacyMode;
 	readonly routingMode: "server_managed" | "custom_byok";
+	readonly orgScope?: string | null | undefined;
 	readonly byokProvider?: string | undefined;
 	readonly byokApiKey?: string | undefined;
 	readonly byokModel?: string | undefined;
@@ -1010,7 +1049,7 @@ export function resolveSealedAiGatewaySlotChain(
 					(m) =>
 						!deprecatedSet.has(m) &&
 						!(input.isModelBanned?.(m) ?? false) &&
-						!isRecordedModelUnavailable(input.slot, m),
+						!isRecordedModelUnavailable(input.slot, m, input.orgScope),
 				);
 		return {
 			models,
@@ -1041,7 +1080,7 @@ export function resolveSealedAiGatewaySlotChain(
 			(m) =>
 				!deprecatedSet.has(m) &&
 				!(input.isModelBanned?.(m) ?? false) &&
-				!isRecordedModelUnavailable(rfSlotKey, m),
+				!isRecordedModelUnavailable(rfSlotKey, m, input.orgScope),
 		);
 		const provider = rfSlot?.provider ?? "";
 
@@ -1073,7 +1112,7 @@ export function resolveSealedAiGatewaySlotChain(
 		(m) =>
 			!deprecatedSet.has(m) &&
 			!(input.isModelBanned?.(m) ?? false) &&
-			!isRecordedModelUnavailable(input.slot, m),
+			!isRecordedModelUnavailable(input.slot, m, input.orgScope),
 	);
 	const configuredSealedRelay =
 		input.sealedGatewayUrlOverride?.trim() ||
@@ -1176,7 +1215,7 @@ export function resolveSealedAiGatewayRoute(
 				(m) =>
 					!deprecatedSet.has(m) &&
 					!(input.isModelBanned?.(m) ?? false) &&
-					!isRecordedModelUnavailable(rfSlotKey, m),
+					!isRecordedModelUnavailable(rfSlotKey, m, input.orgScope),
 			) ?? "";
 
 		return {
@@ -1196,7 +1235,7 @@ export function resolveSealedAiGatewayRoute(
 			(m) =>
 				!deprecatedSet.has(m) &&
 				!(input.isModelBanned?.(m) ?? false) &&
-				!isRecordedModelUnavailable(input.slot, m),
+				!isRecordedModelUnavailable(input.slot, m, input.orgScope),
 		) ?? "";
 	const configuredSealedRelay =
 		input.sealedGatewayUrlOverride?.trim() ||

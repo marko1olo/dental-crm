@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	fetchRoleMatrixOverrides,
 	PERMISSIONS,
@@ -54,6 +55,8 @@ type MetaToolExecutor = (
 ) => Promise<unknown>;
 
 type MetaToolEntryResolver = (toolName: string) => AnyDentalToolEntry | undefined;
+
+const crmMetaLogger = createApiLogger("crmCoreMetaTools");
 
 let boundToolExecutor: MetaToolExecutor | null = null;
 let boundToolEntryResolver: MetaToolEntryResolver | null = null;
@@ -282,7 +285,7 @@ async function resolveGrantedPermissions(context: DentalToolContext): Promise<re
 	return PERMISSIONS.filter((perm) =>
 		perm === "analytics.pnl"
 			? resolveExecutivePnlWithOverrides(role, overrides)
-			: roleHasPermissionWithOverrides(role, perm, overrides),
+			: roleHasPermissionWithOverrides(role, perm, overrides, context.clinicalContext),
 	);
 }
 
@@ -362,7 +365,8 @@ export function isHardLockedCrmCallArgs(raw: unknown): boolean {
 		if (
 			normDomain === "patients" &&
 			normAction === "update" &&
-			Reflect.get(nestedArgs, "status") === "archived"
+			typeof Reflect.get(nestedArgs, "status") === "string" &&
+			String(Reflect.get(nestedArgs, "status")).trim().toLowerCase() === "archived"
 		) {
 			return true;
 		}
@@ -683,37 +687,8 @@ export async function handleCrmCallBatch(args: CrmCallBatchInput, context: Denta
 				error: `В пакетном чтении запрещена изменяющая операция «${item.domain}.${item.action}» (${spec.riskLevel}). Вызывайте её отдельно.`,
 			};
 		}
-		const domainMeta = CRM_DOMAIN_META_BY_ID[spec.domain];
-		if (isSoloDoctorMode(context) && (!domainMeta.soloDoctorVisible || !spec.soloDoctorVisible)) {
-			const denied = buildSoloHiddenOutcome(domainMeta.titleRu);
-			return {
-				index,
-				domain: item.domain,
-				action: item.action,
-				ok: false,
-				...denied,
-			};
-		}
-		if (spec.domain === "cashbox") {
-			const cashboxDenied = checkCashboxStaffAllowed(context, spec.summaryRu);
-			if (cashboxDenied) {
-				return { index, domain: item.domain, action: item.action, ok: false, ...cashboxDenied };
-			}
-		}
-		if (spec.permission === "analytics.pnl") {
-			const pnlDenied = await checkExecutivePnlPermissionWithOverrides(context);
-			if (pnlDenied) {
-				return { index, domain: item.domain, action: item.action, ok: false, ...pnlDenied };
-			}
-		} else if (spec.permission !== null) {
-			const permDenied = await checkToolPermissionWithOverrides(context, spec.permission, {
-				allowSoloDoctorOverride: isSoloDoctorMode(context),
-			});
-			if (permDenied) {
-				return { index, domain: item.domain, action: item.action, ok: false, ...permDenied };
-			}
-		}
 		try {
+			// Delegate RBAC, solo_doctor, cashbox, and tool execution once to handleCrmCall (avoids double DB override fetch).
 			const outcome = await handleCrmCall(
 				{
 					domain: item.domain,
@@ -735,14 +710,23 @@ export async function handleCrmCallBatch(args: CrmCallBatchInput, context: Denta
 				ok: !failed,
 				result: outcome,
 			};
-		} catch (err) {
+		} catch (err: unknown) {
+			crmMetaLogger.warn(
+				{
+					err: safeLogError(err),
+					domain: item.domain,
+					action: item.action,
+					orgId: context.organizationId,
+				},
+				"[crmCoreMetaTools] Batch CRM read item failed",
+			);
 			return {
 				index,
 				domain: item.domain,
 				action: item.action,
 				ok: false,
 				code: "TOOL_EXECUTION_FAILED",
-				error: err instanceof Error ? err.message : String(err),
+				error: "Не удалось выполнить запрос раздела CRM. Повторите попытку.",
 			};
 		}
 	};
