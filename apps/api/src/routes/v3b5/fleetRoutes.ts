@@ -5,7 +5,7 @@ import {
 	registerFleetNodeSchema,
 	triggerRestoreDrillBodySchema,
 } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -14,7 +14,8 @@ import {
 	defineTenantQuery,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
-import { fleetNodes } from "../../db/schema.js";
+import { clinics, fleetNodes } from "../../db/schema.js";
+import { authTokenSecret } from "../../security/authSecret.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
 import {
 	evaluateFleetReleaseCheckInTx,
@@ -26,10 +27,21 @@ import {
 	runRestoreDrillForOrganization,
 	verifyFleetHeartbeatEd25519,
 } from "../../services/fleet/index.js";
+import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
+import { signToken } from "../../utils/cryptoHelper.js";
 
 const listRunsQuerySchema = z
 	.object({
 		limit: z.coerce.number().int().min(1).max(100).default(20),
+	})
+	.strict();
+
+const SYNC_REPLICATION_TOKEN_TTL_SECONDS = 60 * 60 * 24; // 24h short-lived branch replication token
+
+const issueBranchSyncReplicationTokenBodySchema = z
+	.object({
+		nodeFingerprint: z.string().trim().min(8).max(200),
+		clinicId: z.string().uuid().optional(),
 	})
 	.strict();
 
@@ -75,6 +87,119 @@ export async function registerV3B5FleetRoutes(
 				body,
 			);
 			return { node };
+		},
+	});
+
+	/**
+	 * Issues a short-lived signed `tokenScope: "sync_replicate"` token strictly bound to
+	 * a registered `fleet_nodes` entry in the caller's organization (and matching `clinicId` when set).
+	 * Fails closed if the node is missing, belongs to another org, or `DENTE_SYNC_REPLICATION_SECRET`
+	 * is configured without matching `x-dente-sync-replication-secret`.
+	 */
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/sync/replication-token/issue",
+		permission: "system.it_admin",
+		authOptions: {
+			requireStaffToken: true,
+			allowClinicTokenWithoutStaff: false,
+		},
+		idempotency: "optional_header",
+		bodySchema: issueBranchSyncReplicationTokenBodySchema,
+		onHandlerError: (err, reply) => {
+			if (err instanceof FleetAuthError) {
+				reply.code(err.statusCode).send({
+					error: err.errorCode,
+					message: err.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ tx, organizationId, body, request, reply }) => {
+			const configuredSecret = process.env.DENTE_SYNC_REPLICATION_SECRET?.trim();
+			if (configuredSecret && configuredSecret.length > 0) {
+				const rawHeader = request.headers["x-dente-sync-replication-secret"];
+				const providedSecret = typeof rawHeader === "string" ? rawHeader.trim() : "";
+				if (!timingSafeSecretEqual(providedSecret, configuredSecret)) {
+					throw new FleetAuthError(
+						401,
+						"SyncReplicationSecretRequired",
+						"Для выпуска токена репликации требуется корректный ключ межсерверного шлюза.",
+					);
+				}
+			}
+
+			const [node] = await tx
+				.select({
+					id: fleetNodes.id,
+					organizationId: fleetNodes.organizationId,
+					clinicId: fleetNodes.clinicId,
+					nodeFingerprint: fleetNodes.nodeFingerprint,
+				})
+				.from(fleetNodes)
+				.where(eq(fleetNodes.nodeFingerprint, body.nodeFingerprint))
+				.limit(1);
+
+			if (!node || node.organizationId !== organizationId) {
+				throw new FleetAuthError(
+					404,
+					"FleetNodeNotFound",
+					"Узел филиала не зарегистрирован в текущей клинике.",
+				);
+			}
+
+			const effectiveClinicId = body.clinicId ?? node.clinicId ?? null;
+			if (effectiveClinicId) {
+				if (node.clinicId && node.clinicId !== effectiveClinicId) {
+					throw new FleetAuthError(
+						403,
+						"FleetNodeClinicMismatch",
+						"Указанный филиал не совпадает с привязкой узла.",
+					);
+				}
+				const [clinicRow] = await tx
+					.select({ id: clinics.id })
+					.from(clinics)
+					.where(
+						and(
+							eq(clinics.id, effectiveClinicId),
+							eq(clinics.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+				if (!clinicRow) {
+					throw new FleetAuthError(
+						404,
+						"ClinicNotFound",
+						"Филиал не найден в текущей клинике.",
+					);
+				}
+			}
+
+			const expiresInSeconds = SYNC_REPLICATION_TOKEN_TTL_SECONDS;
+			const expiresAt = new Date(Date.now() + expiresInSeconds * 1000).toISOString();
+			const replicationToken = signToken(
+				{
+					organizationId,
+					role: "clinic",
+					tokenScope: "sync_replicate",
+					nodeId: node.nodeFingerprint,
+					...(effectiveClinicId ? { clinicId: effectiveClinicId } : {}),
+				},
+				authTokenSecret(),
+				expiresInSeconds,
+			);
+
+			return reply.code(200).send({
+				ok: true,
+				replicationToken,
+				tokenScope: "sync_replicate",
+				nodeId: node.nodeFingerprint,
+				clinicId: effectiveClinicId,
+				expiresInSeconds,
+				expiresAt,
+			});
 		},
 	});
 

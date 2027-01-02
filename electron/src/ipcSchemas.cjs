@@ -689,6 +689,7 @@ const ipcSchemas = {
 			deviceId: stringy.optional(),
 			legalInn: z.string().max(64).optional(),
 			authToken: z.string().max(4096).optional(),
+			syncReplicationSecret: z.string().max(1024).optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
 		})
 		.passthrough()
@@ -697,6 +698,7 @@ const ipcSchemas = {
 		.object({
 			cloudApiBaseUrl: httpsOrStrictLoopbackUrl.optional(),
 			authToken: z.string().max(4096).optional(),
+			syncReplicationSecret: z.string().max(1024).optional(),
 		})
 		.passthrough()
 		.optional(),

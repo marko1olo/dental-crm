@@ -372,7 +372,16 @@ function startRoleBasedBackgroundServices({
 			cloudApiBaseUrl: () => wsIdentity.clinicServerUrl || env.DENTE_CLOUD_API_URL || "",
 			clinicId: wsIdentity.clinicId,
 			deviceId: wsIdentity.deviceFingerprint,
-			authToken: () => env.DENTE_STAFF_TOKEN || "",
+			authToken: () =>
+				env.DENTE_SYNC_REPLICATION_TOKEN?.trim() ||
+				env.DENTE_STAFF_TOKEN?.trim() ||
+				getCachedSecretsFn(userDataDir)?.syncReplicationToken ||
+				getCachedSecretsFn(userDataDir)?.vaultServiceToken ||
+				"",
+			syncReplicationSecret: () =>
+				env.DENTE_SYNC_REPLICATION_SECRET?.trim() ||
+				getCachedSecretsFn(userDataDir)?.syncReplicationSecret ||
+				"",
 			...(leasePublicKeyPem ? { leasePublicKeyPem } : {}),
 		});
 		branchNode.start();

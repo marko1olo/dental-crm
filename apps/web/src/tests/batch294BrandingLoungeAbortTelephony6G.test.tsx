@@ -21,6 +21,7 @@ import {
 	type PatientFinancialSummary,
 } from "@dental/shared";
 import { useLoungeQueueState } from "../components/lounge/useLoungeQueueState";
+import { useClinicShellStore } from "../store/useClinicShellStore";
 import { IncomingCallerCardCompact } from "../components/telephony/incomingCallerCard/IncomingCallerCardCompact";
 import { setRuntimeDemoMode } from "../lib/demoMode";
 import {
@@ -391,5 +392,43 @@ describe("Batch294: Doctor payslip branding, DocumentBrandingStore, Lounge Abort
 		assert.equal(html.includes("(Cito)"), false);
 		assert.equal(html.includes("пациента!"), false);
 		assert.equal(html.includes("Острая боль!"), false);
+	});
+
+	it("6. useLoungeQueueState appends ?clinicId=<activeBranchUuid> and ignores 'all'/non-UUID values", async () => {
+		const env = installLoungeBrowserEnv();
+		const prevShellBranch = useClinicShellStore.getState().activeBranchId;
+		const requestedUrls: string[] = [];
+		globalThis.fetch = (async (input: RequestInfo | URL) => {
+			requestedUrls.push(String(input));
+			return new Response(
+				JSON.stringify({ data: { clinic: { name: "Филиал 2", phone: null, guestWifiSsid: null }, items: [] } }),
+				{ status: 200 },
+			);
+		}) as typeof fetch;
+
+		const branchUuid = "11111111-2222-4333-8444-555555555555";
+		const runner = createHookRunner(() => useLoungeQueueState());
+		try {
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "tok-branch-check");
+			useClinicShellStore.setState({ activeBranchId: branchUuid });
+			runner.render(undefined);
+			await runner.flushAll();
+			assert.equal(requestedUrls.at(-1), `/api/dashboard/lounge-queue?clinicId=${branchUuid}`);
+
+			// Non-UUID or "all" must NOT send garbage query string
+			useClinicShellStore.setState({ activeBranchId: "all" });
+			runner.rerender();
+			await runner.flushAll();
+			assert.equal(requestedUrls.at(-1), "/api/dashboard/lounge-queue");
+
+			useClinicShellStore.setState({ activeBranchId: "not-a-uuid" });
+			runner.rerender();
+			await runner.flushAll();
+			assert.equal(requestedUrls.at(-1), "/api/dashboard/lounge-queue");
+			assert.ok(env.getPoll() !== null);
+		} finally {
+			runner.unmount();
+			useClinicShellStore.setState({ activeBranchId: prevShellBranch });
+		}
 	});
 });

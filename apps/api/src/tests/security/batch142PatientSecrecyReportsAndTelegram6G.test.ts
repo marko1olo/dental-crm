@@ -690,13 +690,14 @@ describe("Batch142: 152-FZ patient secrecy, executive reports PnL & Telegram con
 			assert.equal(archErr.permission, "patients.archived.portal");
 		}
 
-		// Bare clinic_token on archived patient -> 403
+		// Bare clinic_token on archived patient -> 401 StaffAuthRequired (hardened by Batch448 da5cd24a94)
 		const bareArchRes = await app.inject({
 			method: "GET",
 			url: `/api/patients/${ARCHIVED_PATIENT_ID}/portal`,
 			headers: { [CLINIC_TOKEN_HEADER]: clinicTeamToken },
 		});
-		assert.equal(bareArchRes.statusCode, 403);
+		assert.equal(bareArchRes.statusCode, 401);
+		assert.equal(parseJsonSafe(bareArchRes.body, errorBodySchema).error, "StaffAuthRequired");
 
 		// Clinical roles see full portal data
 		for (const [roleLabel, token] of [
@@ -717,24 +718,25 @@ describe("Batch142: 152-FZ patient secrecy, executive reports PnL & Telegram con
 		}
 	});
 
-	test("3. photos and photo-protocol routes return 403 for non-clinical roles and bare clinic_token, 200 for clinical roles", async () => {
-		const nonClinicalCases: ReadonlyArray<readonly [string, Record<string, string>]> = [
-			["marketer", staffHeaders(clinicTeamToken, marketerToken)],
-			["call_center_operator", staffHeaders(clinicTeamToken, callCenterToken)],
-			["network_callcenter", staffHeaders(clinicTeamToken, networkCallCenterToken)],
-			["accountant", staffHeaders(clinicTeamToken, accountantToken)],
-			["curator", staffHeaders(clinicTeamToken, curatorToken)],
-			["bare clinic_token", { [CLINIC_TOKEN_HEADER]: clinicTeamToken, "idempotency-key": generateUuidV7() }],
+	test("3. photos and photo-protocol routes return 403 for non-clinical roles, 401 StaffAuthRequired for bare clinic_token, 200 for clinical roles", async () => {
+		const nonClinicalCases: ReadonlyArray<readonly [string, Record<string, string>, number, string]> = [
+			["marketer", staffHeaders(clinicTeamToken, marketerToken), 403, "PermissionDenied"],
+			["call_center_operator", staffHeaders(clinicTeamToken, callCenterToken), 403, "PermissionDenied"],
+			["network_callcenter", staffHeaders(clinicTeamToken, networkCallCenterToken), 403, "PermissionDenied"],
+			["accountant", staffHeaders(clinicTeamToken, accountantToken), 403, "PermissionDenied"],
+			["curator", staffHeaders(clinicTeamToken, curatorToken), 403, "PermissionDenied"],
+			// Bare clinic_token rejected earlier by requireStaffToken: true (Batch448 da5cd24a94)
+			["bare clinic_token", { [CLINIC_TOKEN_HEADER]: clinicTeamToken, "idempotency-key": generateUuidV7() }, 401, "StaffAuthRequired"],
 		];
 
-		for (const [label, headers] of nonClinicalCases) {
+		for (const [label, headers, expectedStatus, expectedError] of nonClinicalCases) {
 			for (const url of [
 				`/api/patients/${ACTIVE_PATIENT_ID}/photos`,
 				`/api/patients/${ACTIVE_PATIENT_ID}/photo-protocol`,
 			]) {
 				const res = await app.inject({ method: "GET", url, headers });
-				assert.equal(res.statusCode, 403, `${label} GET ${url}: expected 403, got ${res.statusCode} ${res.body}`);
-				assert.equal(parseJsonSafe(res.body, errorBodySchema).error, "PermissionDenied");
+				assert.equal(res.statusCode, expectedStatus, `${label} GET ${url}: expected ${expectedStatus}, got ${res.statusCode} ${res.body}`);
+				assert.equal(parseJsonSafe(res.body, errorBodySchema).error, expectedError);
 			}
 			const postRes = await app.inject({
 				method: "POST",
@@ -742,10 +744,11 @@ describe("Batch142: 152-FZ patient secrecy, executive reports PnL & Telegram con
 				headers,
 				payload: { presetId: "express_6_slots", slots: {} },
 			});
-			assert.equal(postRes.statusCode, 403, `${label} POST photo-protocol: expected 403`);
+			assert.equal(postRes.statusCode, expectedStatus, `${label} POST photo-protocol: expected ${expectedStatus}`);
+			assert.equal(parseJsonSafe(postRes.body, errorBodySchema).error, expectedError);
 		}
 
-		// Also non-clinical curator blocked on visit photo-protocol GET and POST
+		// Also non-clinical curator blocked on visit photo-protocol GET and POST (403); bare clinic_token blocked with 401 StaffAuthRequired
 		const visitGetDenied = await app.inject({
 			method: "GET",
 			url: `/api/visits/${VISIT_ID}/photo-protocol`,
@@ -764,7 +767,8 @@ describe("Batch142: 152-FZ patient secrecy, executive reports PnL & Telegram con
 			url: `/api/visits/${VISIT_ID}/photo-protocol`,
 			headers: { [CLINIC_TOKEN_HEADER]: clinicTeamToken },
 		});
-		assert.equal(visitBareGetDenied.statusCode, 403);
+		assert.equal(visitBareGetDenied.statusCode, 401);
+		assert.equal(parseJsonSafe(visitBareGetDenied.body, errorBodySchema).error, "StaffAuthRequired");
 		const visitBarePostDenied = await app.inject({
 			method: "POST",
 			url: `/api/visits/${VISIT_ID}/photo-protocol`,
@@ -774,7 +778,8 @@ describe("Batch142: 152-FZ patient secrecy, executive reports PnL & Telegram con
 			},
 			payload: { presetId: "express_6_slots", slots: {} },
 		});
-		assert.equal(visitBarePostDenied.statusCode, 403);
+		assert.equal(visitBarePostDenied.statusCode, 401);
+		assert.equal(parseJsonSafe(visitBarePostDenied.body, errorBodySchema).error, "StaffAuthRequired");
 
 		// Clinical roles allowed
 		for (const [label, token] of [
@@ -790,14 +795,13 @@ describe("Batch142: 152-FZ patient secrecy, executive reports PnL & Telegram con
 		}
 	});
 
-	test("4. GET /api/patients/:patientId/reclamations blocks marketer/call_center/accountant/curator on active+archived and sanitizes ops roles", async () => {
+	test("4. GET /api/patients/:patientId/reclamations blocks marketer/call_center/accountant/curator with 403, bare clinic_token with 401 StaffAuthRequired, and sanitizes ops roles", async () => {
 		for (const [label, headers] of [
 			["marketer", staffHeaders(clinicTeamToken, marketerToken)],
 			["call_center_operator", staffHeaders(clinicTeamToken, callCenterToken)],
 			["network_callcenter", staffHeaders(clinicTeamToken, networkCallCenterToken)],
 			["accountant", staffHeaders(clinicTeamToken, accountantToken)],
 			["curator", staffHeaders(clinicTeamToken, curatorToken)],
-			["bare clinic_token", { [CLINIC_TOKEN_HEADER]: clinicTeamToken }],
 		] as const) {
 			const activeRes = await app.inject({
 				method: "GET",
@@ -814,6 +818,20 @@ describe("Batch142: 152-FZ patient secrecy, executive reports PnL & Telegram con
 			});
 			assert.equal(archRes.statusCode, 403, `${label}: archived reclamations must return 403`);
 			assert.equal(parseJsonSafe(archRes.body, errorBodySchema).permission, "patients.archived.reclamations");
+		}
+
+		// Bare clinic_token rejected earlier by requireStaffToken: true (Batch448 da5cd24a94)
+		for (const url of [
+			`/api/patients/${ACTIVE_PATIENT_ID}/reclamations`,
+			`/api/patients/${ARCHIVED_PATIENT_ID}/reclamations`,
+		]) {
+			const bareRes = await app.inject({
+				method: "GET",
+				url,
+				headers: { [CLINIC_TOKEN_HEADER]: clinicTeamToken },
+			});
+			assert.equal(bareRes.statusCode, 401, `bare clinic_token GET ${url}: expected 401 StaffAuthRequired`);
+			assert.equal(parseJsonSafe(bareRes.body, errorBodySchema).error, "StaffAuthRequired");
 		}
 
 		// Non-clinical ops role (administrator) reads active reclamations sanitized, blocked on archived

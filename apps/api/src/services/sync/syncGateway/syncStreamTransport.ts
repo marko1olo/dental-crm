@@ -439,6 +439,348 @@ export class SyncStreamTransport {
 			.limit(limitCount);
 	}
 
+	private static selectSafeVisitsProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "updated_at_id",
+	) {
+		const visitColumns = {
+			id: visits.id,
+			organizationId: visits.organizationId,
+			patientId: visits.patientId,
+			appointmentId: visits.appointmentId,
+			status: visits.status,
+			qualityControlStatus: visits.qualityControlStatus,
+			revision: visits.revision,
+			complaint: visits.complaint,
+			anamnesis: visits.anamnesis,
+			objectiveStatus: visits.objectiveStatus,
+			diagnosis: visits.diagnosis,
+			treatmentPlan: visits.treatmentPlan,
+			doctorSummary: visits.doctorSummary,
+			hygieneIndices: visits.hygieneIndices,
+			signedAt: visits.signedAt,
+			isTrainingSandbox: visits.isTrainingSandbox,
+			createdAt: visits.createdAt,
+			updatedAt: visits.updatedAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(visits.organizationId, organizationId), whereExpr)
+			: eq(visits.organizationId, organizationId);
+		return orderByMode === "updated_at_id"
+			? tx
+					.select(visitColumns)
+					.from(visits)
+					.where(whereClause)
+					.orderBy(asc(visits.updatedAt), asc(visits.id))
+					.limit(limitCount)
+			: tx
+					.select(visitColumns)
+					.from(visits)
+					.where(whereClause)
+					.orderBy(asc(visits.id))
+					.limit(limitCount);
+	}
+
+	private static selectSafeVisitDiariesProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "updated_at_id",
+	) {
+		const diaryColumns = {
+			id: visitDiaries.id,
+			organizationId: visitDiaries.organizationId,
+			visitId: visitDiaries.visitId,
+			patientId: visitDiaries.patientId,
+			draftAuthorId: visitDiaries.draftAuthorId,
+			authorId: visitDiaries.authorId,
+			doctorId: visitDiaries.doctorId,
+			complaint: visitDiaries.complaint,
+			anamnesis: visitDiaries.anamnesis,
+			statusLocalis: visitDiaries.statusLocalis,
+			diagnosisIcd10: visitDiaries.diagnosisIcd10,
+			diagnosisTooth: visitDiaries.diagnosisTooth,
+			treatmentDescription: visitDiaries.treatmentDescription,
+			complications: visitDiaries.complications,
+			comorbidities: visitDiaries.comorbidities,
+			content: visitDiaries.content,
+			isLocked: visitDiaries.isLocked,
+			lockedAt: visitDiaries.lockedAt,
+			lockedByUserId: visitDiaries.lockedByUserId,
+			coSignedByUserId: visitDiaries.coSignedByUserId,
+			diaryHash: visitDiaries.diaryHash,
+			instrumentTrayBarcode: visitDiaries.instrumentTrayBarcode,
+			version: visitDiaries.version,
+			isSynced: visitDiaries.isSynced,
+			updatedAt: visitDiaries.updatedAt,
+			createdAt: visitDiaries.createdAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(visitDiaries.organizationId, organizationId), whereExpr)
+			: eq(visitDiaries.organizationId, organizationId);
+		return orderByMode === "updated_at_id"
+			? tx
+					.select(diaryColumns)
+					.from(visitDiaries)
+					.where(whereClause)
+					.orderBy(asc(visitDiaries.updatedAt), asc(visitDiaries.id))
+					.limit(limitCount)
+			: tx
+					.select(diaryColumns)
+					.from(visitDiaries)
+					.where(whereClause)
+					.orderBy(asc(visitDiaries.id))
+					.limit(limitCount);
+	}
+
+	private static selectSafePaymentsProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "updated_at_id",
+	) {
+		const paymentColumns = {
+			id: payments.id,
+			organizationId: payments.organizationId,
+			clinicId: payments.clinicId,
+			patientId: payments.patientId,
+			visitId: payments.visitId,
+			documentId: payments.documentId,
+			parentPaymentId: payments.parentPaymentId,
+			invoiceId: payments.invoiceId,
+			installmentContractId: payments.installmentContractId,
+			clientMutationId: payments.clientMutationId,
+			amountKopecks: payments.amountKopecks,
+			method: payments.method,
+			status: payments.status,
+			paidAt: payments.paidAt,
+			fiscalReceiptNumber: payments.fiscalReceiptNumber,
+			fiscalReceiptIssuedAt: payments.fiscalReceiptIssuedAt,
+			fiscalReceiptUrl: payments.fiscalReceiptUrl,
+			legacyAdvanceAlreadyFiscalized: payments.legacyAdvanceAlreadyFiscalized,
+			legacyFiscalDocNumber: payments.legacyFiscalDocNumber,
+			legacyFiscalReceiptDate: payments.legacyFiscalReceiptDate,
+			legacyAdvanceRemainingKopecks: payments.legacyAdvanceRemainingKopecks,
+			note: payments.note,
+			createdAt: payments.createdAt,
+			updatedAt: payments.updatedAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(payments.organizationId, organizationId), whereExpr)
+			: eq(payments.organizationId, organizationId);
+		return orderByMode === "updated_at_id"
+			? tx
+					.select(paymentColumns)
+					.from(payments)
+					.where(whereClause)
+					.orderBy(asc(payments.updatedAt), asc(payments.id))
+					.limit(limitCount)
+			: tx
+					.select(paymentColumns)
+					.from(payments)
+					.where(whereClause)
+					.orderBy(asc(payments.id))
+					.limit(limitCount);
+	}
+
+	private static selectSafePatientInvoicesProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "updated_at_id",
+	) {
+		const invoiceColumns = {
+			id: patientInvoices.id,
+			organizationId: patientInvoices.organizationId,
+			clinicId: patientInvoices.clinicId,
+			patientId: patientInvoices.patientId,
+			treatmentPlanId: patientInvoices.treatmentPlanId,
+			visitId: patientInvoices.visitId,
+			totalPriceKopecks: patientInvoices.totalPriceKopecks,
+			status: patientInvoices.status,
+			issuedAt: patientInvoices.issuedAt,
+			paidAt: patientInvoices.paidAt,
+			isSynced: patientInvoices.isSynced,
+			isTrainingSandbox: patientInvoices.isTrainingSandbox,
+			version: patientInvoices.version,
+			updatedAt: patientInvoices.updatedAt,
+			createdAt: patientInvoices.createdAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(patientInvoices.organizationId, organizationId), whereExpr)
+			: eq(patientInvoices.organizationId, organizationId);
+		return orderByMode === "updated_at_id"
+			? tx
+					.select(invoiceColumns)
+					.from(patientInvoices)
+					.where(whereClause)
+					.orderBy(asc(patientInvoices.updatedAt), asc(patientInvoices.id))
+					.limit(limitCount)
+			: tx
+					.select(invoiceColumns)
+					.from(patientInvoices)
+					.where(whereClause)
+					.orderBy(asc(patientInvoices.id))
+					.limit(limitCount);
+	}
+
+	private static selectSafeTreatmentPlansProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "updated_at_id",
+	) {
+		const planColumns = {
+			id: treatmentPlans.id,
+			organizationId: treatmentPlans.organizationId,
+			patientId: treatmentPlans.patientId,
+			doctorId: treatmentPlans.doctorId,
+			title: treatmentPlans.title,
+			name: treatmentPlans.name,
+			diagnosisIcd10: treatmentPlans.diagnosisIcd10,
+			diagnosisTitle: treatmentPlans.diagnosisTitle,
+			status: treatmentPlans.status,
+			totalPriceKopecks: treatmentPlans.totalPriceKopecks,
+			isSynced: treatmentPlans.isSynced,
+			version: treatmentPlans.version,
+			approvedAt: treatmentPlans.approvedAt,
+			planGroupId: treatmentPlans.planGroupId,
+			groupName: treatmentPlans.groupName,
+			isAlternative: treatmentPlans.isAlternative,
+			alternativeTier: treatmentPlans.alternativeTier,
+			alternativeStatus: treatmentPlans.alternativeStatus,
+			declinedReason: treatmentPlans.declinedReason,
+			activePriceFreezeTokenId: treatmentPlans.activePriceFreezeTokenId,
+			priceFreezePolicy: treatmentPlans.priceFreezePolicy,
+			priceFrozenUntil: treatmentPlans.priceFrozenUntil,
+			discountMode: treatmentPlans.discountMode,
+			planDiscountPercent: treatmentPlans.planDiscountPercent,
+			planDiscountKopecks: treatmentPlans.planDiscountKopecks,
+			isInstallment: treatmentPlans.isInstallment,
+			installmentMonths: treatmentPlans.installmentMonths,
+			downPaymentKopecks: treatmentPlans.downPaymentKopecks,
+			monthlyPaymentKopecks: treatmentPlans.monthlyPaymentKopecks,
+			curatorId: treatmentPlans.curatorId,
+			curatorName: treatmentPlans.curatorName,
+			curatorFunnelStage: treatmentPlans.curatorFunnelStage,
+			curatorNextContactDate: treatmentPlans.curatorNextContactDate,
+			updatedAt: treatmentPlans.updatedAt,
+			createdAt: treatmentPlans.createdAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(treatmentPlans.organizationId, organizationId), whereExpr)
+			: eq(treatmentPlans.organizationId, organizationId);
+		return orderByMode === "updated_at_id"
+			? tx
+					.select(planColumns)
+					.from(treatmentPlans)
+					.where(whereClause)
+					.orderBy(asc(treatmentPlans.updatedAt), asc(treatmentPlans.id))
+					.limit(limitCount)
+			: tx
+					.select(planColumns)
+					.from(treatmentPlans)
+					.where(whereClause)
+					.orderBy(asc(treatmentPlans.id))
+					.limit(limitCount);
+	}
+
+	private static selectSafeFamilyGroupsProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "ts_id",
+		familyGroupsTsExpr?: SQL,
+	) {
+		const groupColumns = {
+			id: familyGroups.id,
+			organizationId: familyGroups.organizationId,
+			name: familyGroups.name,
+			groupName: familyGroups.groupName,
+			headPatientId: familyGroups.headPatientId,
+			primaryPatientId: familyGroups.primaryPatientId,
+			balanceKopecks: familyGroups.balanceKopecks,
+			createdAt: familyGroups.createdAt,
+			updatedAt: familyGroups.updatedAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(familyGroups.organizationId, organizationId), whereExpr)
+			: eq(familyGroups.organizationId, organizationId);
+		return orderByMode === "ts_id" && familyGroupsTsExpr
+			? tx
+					.select(groupColumns)
+					.from(familyGroups)
+					.where(whereClause)
+					.orderBy(asc(familyGroupsTsExpr), asc(familyGroups.id))
+					.limit(limitCount)
+			: tx
+					.select(groupColumns)
+					.from(familyGroups)
+					.where(whereClause)
+					.orderBy(asc(familyGroups.id))
+					.limit(limitCount);
+	}
+
+	private static selectSafeDmsLettersProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "updated_at_id",
+	) {
+		const dmsColumns = {
+			id: dmsGuaranteeLetters.id,
+			organizationId: dmsGuaranteeLetters.organizationId,
+			contractId: dmsGuaranteeLetters.contractId,
+			patientId: dmsGuaranteeLetters.patientId,
+			patientFullName: dmsGuaranteeLetters.patientFullName,
+			patientBirthDate: dmsGuaranteeLetters.patientBirthDate,
+			policyNumber: dmsGuaranteeLetters.policyNumber,
+			insurerKey: dmsGuaranteeLetters.insurerKey,
+			insurerName: dmsGuaranteeLetters.insurerName,
+			letterNumber: dmsGuaranteeLetters.letterNumber,
+			issueDate: dmsGuaranteeLetters.issueDate,
+			validFrom: dmsGuaranteeLetters.validFrom,
+			validUntil: dmsGuaranteeLetters.validUntil,
+			maxCoverageKopecks: dmsGuaranteeLetters.maxCoverageKopecks,
+			usedAmountKopecks: dmsGuaranteeLetters.usedAmountKopecks,
+			franchisePct: dmsGuaranteeLetters.franchisePct,
+			franchiseType: dmsGuaranteeLetters.franchiseType,
+			franchiseFixedKopecks: dmsGuaranteeLetters.franchiseFixedKopecks,
+			programExclusions: dmsGuaranteeLetters.programExclusions,
+			approvedServiceCodes: dmsGuaranteeLetters.approvedServiceCodes,
+			approvedTeethFdi: dmsGuaranteeLetters.approvedTeethFdi,
+			approvedDiagnosisCodes: dmsGuaranteeLetters.approvedDiagnosisCodes,
+			status: dmsGuaranteeLetters.status,
+			createdAt: dmsGuaranteeLetters.createdAt,
+			updatedAt: dmsGuaranteeLetters.updatedAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(dmsGuaranteeLetters.organizationId, organizationId), whereExpr)
+			: eq(dmsGuaranteeLetters.organizationId, organizationId);
+		return orderByMode === "updated_at_id"
+			? tx
+					.select(dmsColumns)
+					.from(dmsGuaranteeLetters)
+					.where(whereClause)
+					.orderBy(asc(dmsGuaranteeLetters.updatedAt), asc(dmsGuaranteeLetters.id))
+					.limit(limitCount)
+			: tx
+					.select(dmsColumns)
+					.from(dmsGuaranteeLetters)
+					.where(whereClause)
+					.orderBy(asc(dmsGuaranteeLetters.id))
+					.limit(limitCount);
+	}
+
 	/**
 	 * Pulls changed clinical & financial entities via READ ONLY transaction (`withTenantReadCtx`)
 	 * backed by the monotonic `sync_change_log.seq_id` keyset (SYNC-3), covering all 15 entities,
@@ -627,27 +969,33 @@ export class SyncStreamTransport {
 						: [];
 				const changedVisits =
 					visitIds.length > 0
-						? await tx
-								.select()
-								.from(visits)
-								.where(and(eq(visits.organizationId, organizationId), inArray(visits.id, visitIds)))
-								.orderBy(asc(visits.id))
+						? await this.selectSafeVisitsProjection(
+								tx,
+								organizationId,
+								inArray(visits.id, visitIds),
+								visitIds.length,
+								"id",
+							)
 						: [];
 				const changedDiaries =
 					diaryIds.length > 0
-						? await tx
-								.select()
-								.from(visitDiaries)
-								.where(and(eq(visitDiaries.organizationId, organizationId), inArray(visitDiaries.id, diaryIds)))
-								.orderBy(asc(visitDiaries.id))
+						? await this.selectSafeVisitDiariesProjection(
+								tx,
+								organizationId,
+								inArray(visitDiaries.id, diaryIds),
+								diaryIds.length,
+								"id",
+							)
 						: [];
 				const changedPayments =
 					paymentIds.length > 0
-						? await tx
-								.select()
-								.from(payments)
-								.where(and(eq(payments.organizationId, organizationId), inArray(payments.id, paymentIds)))
-								.orderBy(asc(payments.id))
+						? await this.selectSafePaymentsProjection(
+								tx,
+								organizationId,
+								inArray(payments.id, paymentIds),
+								paymentIds.length,
+								"id",
+							)
 						: [];
 				const changedAppointments =
 					apptIds.length > 0
@@ -667,19 +1015,23 @@ export class SyncStreamTransport {
 						: [];
 				const changedInvoices =
 					invoiceIds.length > 0
-						? await tx
-								.select()
-								.from(patientInvoices)
-								.where(and(eq(patientInvoices.organizationId, organizationId), inArray(patientInvoices.id, invoiceIds)))
-								.orderBy(asc(patientInvoices.id))
+						? await this.selectSafePatientInvoicesProjection(
+								tx,
+								organizationId,
+								inArray(patientInvoices.id, invoiceIds),
+								invoiceIds.length,
+								"id",
+							)
 						: [];
 				const changedPlans =
 					planIds.length > 0
-						? await tx
-								.select()
-								.from(treatmentPlans)
-								.where(and(eq(treatmentPlans.organizationId, organizationId), inArray(treatmentPlans.id, planIds)))
-								.orderBy(asc(treatmentPlans.id))
+						? await this.selectSafeTreatmentPlansProjection(
+								tx,
+								organizationId,
+								inArray(treatmentPlans.id, planIds),
+								planIds.length,
+								"id",
+							)
 						: [];
 				const changedItems =
 					itemIds.length > 0
@@ -733,19 +1085,23 @@ export class SyncStreamTransport {
 						: [];
 				const changedFamilyGroups =
 					familyIds.length > 0
-						? await tx
-								.select()
-								.from(familyGroups)
-								.where(and(eq(familyGroups.organizationId, organizationId), inArray(familyGroups.id, familyIds)))
-								.orderBy(asc(familyGroups.id))
+						? await this.selectSafeFamilyGroupsProjection(
+								tx,
+								organizationId,
+								inArray(familyGroups.id, familyIds),
+								familyIds.length,
+								"id",
+							)
 						: [];
 				const changedDmsLetters =
 					dmsIds.length > 0
-						? await tx
-								.select()
-								.from(dmsGuaranteeLetters)
-								.where(and(eq(dmsGuaranteeLetters.organizationId, organizationId), inArray(dmsGuaranteeLetters.id, dmsIds)))
-								.orderBy(asc(dmsGuaranteeLetters.id))
+						? await this.selectSafeDmsLettersProjection(
+								tx,
+								organizationId,
+								inArray(dmsGuaranteeLetters.id, dmsIds),
+								dmsIds.length,
+								"id",
+							)
 						: [];
 				const legacyNullSeqCutoff =
 					explicitSinceSeq !== undefined
@@ -1159,14 +1515,44 @@ export class SyncStreamTransport {
 				queryLimit,
 				"updated_at_id",
 			);
-			const rawVisits = await tx.select().from(visits).where(visitsKeyset ? and(eq(visits.organizationId, organizationId), visitsKeyset) : eq(visits.organizationId, organizationId)).orderBy(asc(visits.updatedAt), asc(visits.id)).limit(queryLimit);
-			const rawDiaries = await tx.select().from(visitDiaries).where(diariesKeyset ? and(eq(visitDiaries.organizationId, organizationId), diariesKeyset) : eq(visitDiaries.organizationId, organizationId)).orderBy(asc(visitDiaries.updatedAt), asc(visitDiaries.id)).limit(queryLimit);
-			const rawPayments = await tx.select().from(payments).where(paymentsKeyset ? and(eq(payments.organizationId, organizationId), paymentsKeyset) : eq(payments.organizationId, organizationId)).orderBy(asc(payments.updatedAt), asc(payments.id)).limit(queryLimit);
+			const rawVisits = await this.selectSafeVisitsProjection(
+				tx,
+				organizationId,
+				visitsKeyset,
+				queryLimit,
+				"updated_at_id",
+			);
+			const rawDiaries = await this.selectSafeVisitDiariesProjection(
+				tx,
+				organizationId,
+				diariesKeyset,
+				queryLimit,
+				"updated_at_id",
+			);
+			const rawPayments = await this.selectSafePaymentsProjection(
+				tx,
+				organizationId,
+				paymentsKeyset,
+				queryLimit,
+				"updated_at_id",
+			);
 			const rawAppointments = await tx.select().from(appointments).where(apptKeyset ? and(eq(appointments.organizationId, organizationId), apptKeyset) : eq(appointments.organizationId, organizationId)).orderBy(asc(appointments.updatedAt), asc(appointments.id)).limit(queryLimit);
 			const rawToothStates = await tx.select().from(toothStates).where(toothKeyset ? and(eq(toothStates.organizationId, organizationId), toothKeyset) : eq(toothStates.organizationId, organizationId)).orderBy(asc(toothStates.updatedAt), asc(toothStates.id)).limit(queryLimit);
-			const rawInvoices = await tx.select().from(patientInvoices).where(invoiceKeyset ? and(eq(patientInvoices.organizationId, organizationId), invoiceKeyset) : eq(patientInvoices.organizationId, organizationId)).orderBy(asc(patientInvoices.updatedAt), asc(patientInvoices.id)).limit(queryLimit);
+			const rawInvoices = await this.selectSafePatientInvoicesProjection(
+				tx,
+				organizationId,
+				invoiceKeyset,
+				queryLimit,
+				"updated_at_id",
+			);
 			const rawTombstones = await tx.select().from(syncTombstones).where(tombstonesKeyset ? and(eq(syncTombstones.organizationId, organizationId), tombstonesKeyset) : eq(syncTombstones.organizationId, organizationId)).orderBy(asc(syncTombstones.deletedAt), asc(syncTombstones.id)).limit(queryLimit);
-			const rawPlans = await tx.select().from(treatmentPlans).where(plansKeyset ? and(eq(treatmentPlans.organizationId, organizationId), plansKeyset) : eq(treatmentPlans.organizationId, organizationId)).orderBy(asc(treatmentPlans.updatedAt), asc(treatmentPlans.id)).limit(queryLimit);
+			const rawPlans = await this.selectSafeTreatmentPlansProjection(
+				tx,
+				organizationId,
+				plansKeyset,
+				queryLimit,
+				"updated_at_id",
+			);
 			const rawItems = await tx.select().from(treatmentItems).where(itemsKeyset ? and(eq(treatmentItems.organizationId, organizationId), itemsKeyset) : eq(treatmentItems.organizationId, organizationId)).orderBy(asc(treatmentItems.id)).limit(queryLimit);
 			const rawTasks = await tx
 				.select({
@@ -1191,8 +1577,21 @@ export class SyncStreamTransport {
 			const rawCatalog = await tx.select().from(serviceCatalogItems).where(catalogKeyset ? and(eq(serviceCatalogItems.organizationId, organizationId), catalogKeyset) : eq(serviceCatalogItems.organizationId, organizationId)).orderBy(asc(serviceCatalogItems.id)).limit(queryLimit);
 			const rawChairs = await tx.select().from(chairs).where(chairsKeyset ? and(eq(chairs.organizationId, organizationId), chairsKeyset) : eq(chairs.organizationId, organizationId)).orderBy(asc(chairs.id)).limit(queryLimit);
 			const rawUsers = await this.selectSafeUsersProjection(tx, organizationId, usersKeyset, queryLimit);
-			const rawFamilyGroups = await tx.select().from(familyGroups).where(familyGroupsKeyset ? and(eq(familyGroups.organizationId, organizationId), familyGroupsKeyset) : eq(familyGroups.organizationId, organizationId)).orderBy(asc(familyGroupsTsExpr), asc(familyGroups.id)).limit(queryLimit);
-			const rawDmsLetters = await tx.select().from(dmsGuaranteeLetters).where(dmsLettersKeyset ? and(eq(dmsGuaranteeLetters.organizationId, organizationId), dmsLettersKeyset) : eq(dmsGuaranteeLetters.organizationId, organizationId)).orderBy(asc(dmsGuaranteeLetters.updatedAt), asc(dmsGuaranteeLetters.id)).limit(queryLimit);
+			const rawFamilyGroups = await this.selectSafeFamilyGroupsProjection(
+				tx,
+				organizationId,
+				familyGroupsKeyset,
+				queryLimit,
+				"ts_id",
+				familyGroupsTsExpr,
+			);
+			const rawDmsLetters = await this.selectSafeDmsLettersProjection(
+				tx,
+				organizationId,
+				dmsLettersKeyset,
+				queryLimit,
+				"updated_at_id",
+			);
 
 			const changedPatients = rawPatients.slice(0, limit);
 			const changedVisits = rawVisits.slice(0, limit);

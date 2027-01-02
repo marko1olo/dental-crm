@@ -263,15 +263,30 @@ function registerIpcHandlers({
 		const injected = typeof getBranchLeaseDaemon === "function" ? getBranchLeaseDaemon() : null;
 		if (injected) return injected;
 		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : process.cwd();
-		if (!fallbackBranchLeaseDaemon || overrides.cloudApiBaseUrl) {
+		const hasExplicitOverride = Boolean(
+			overrides.cloudApiBaseUrl ||
+				overrides.clinicId ||
+				overrides.deviceId ||
+				overrides.authToken ||
+				overrides.syncReplicationSecret,
+		);
+		if (!fallbackBranchLeaseDaemon || hasExplicitOverride) {
 			const leasePublicKeyPem = process.env.DENTE_LEASE_SIGNING_PUBLIC_KEY_PEM?.trim() || undefined;
+			const resolveBranchAuthToken = () =>
+				readTrimmedString(overrides.authToken) ||
+				readTrimmedString(process.env.DENTE_SYNC_REPLICATION_TOKEN) ||
+				readTrimmedString(process.env.DENTE_STAFF_TOKEN);
+			const resolveBranchReplicationSecret = () =>
+				readTrimmedString(overrides.syncReplicationSecret) ||
+				readTrimmedString(process.env.DENTE_SYNC_REPLICATION_SECRET);
 			fallbackBranchLeaseDaemon = createBranchCacheNodeDaemon({
 				userDataDir,
 				cloudApiBaseUrl: overrides.cloudApiBaseUrl || "",
 				clinicId: overrides.clinicId || null,
 				deviceId: overrides.deviceId || null,
 				legalInn: overrides.legalInn || "",
-				authToken: overrides.authToken || "",
+				authToken: resolveBranchAuthToken,
+				syncReplicationSecret: resolveBranchReplicationSecret,
 				...(leasePublicKeyPem ? { leasePublicKeyPem } : {}),
 			});
 		}

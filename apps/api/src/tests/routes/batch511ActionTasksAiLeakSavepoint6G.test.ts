@@ -113,6 +113,7 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		teamDupPayment: fixtureUuid(NS, 105),
 		teamPatientOptOut: fixtureUuid(NS, 106),
 		teamSanpinNoRoles: fixtureUuid(NS, 107),
+		teamPatientOptOutRegistrar: fixtureUuid(NS, 108),
 		soloDoctorOk: fixtureUuid(NS, 111),
 		soloWeeklyRetention: fixtureUuid(NS, 112),
 		soloForeignRoles: fixtureUuid(NS, 113),
@@ -371,12 +372,25 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 					alertDomain: "patient_reply_opt_out",
 					dedupeKey: "b511-opt-out",
 					severity: "info",
-					title: "Отписка пациента Б511",
-					message: "Только администраторам",
+					title: "Отписка пациента Б511 (пустые targetRoles)",
+					message: "Скрыта для не-owner ролей по fail-closed B548",
 					payloadJson: {},
 					status: "active",
 					expiresAt: futureExpiry,
 					createdAt: new Date(nowAlerts.getTime() - 2_000),
+				},
+				{
+					id: alertIds.teamPatientOptOutRegistrar,
+					organizationId: ORG_TEAM,
+					alertDomain: "patient_reply_opt_out",
+					dedupeKey: "b511-opt-out-registrar",
+					severity: "info",
+					title: "Отписка пациента Б511 (регистратор)",
+					message: "Только администраторам и регистраторам",
+					payloadJson: { targetRoles: ["registrar", "senior_admin", "manager"] },
+					status: "active",
+					expiresAt: futureExpiry,
+					createdAt: new Date(nowAlerts.getTime() - 1_800),
 				},
 				{
 					id: alertIds.teamSanpinNoRoles,
@@ -384,8 +398,8 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 					alertDomain: "sanpin_inventory",
 					dedupeKey: "b511-sanpin-empty",
 					severity: "warning",
-					title: "Сверка склада Б511",
-					message: "Без targetRoles",
+					title: "Сверка склада Б511 (пустые targetRoles)",
+					message: "Скрыта для не-owner ролей по fail-closed B548",
 					payloadJson: {},
 					status: "active",
 					expiresAt: futureExpiry,
@@ -399,7 +413,7 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 					severity: "info",
 					title: "Воронка удержания Б511",
 					message: "Маркетинговый алерт",
-					payloadJson: {},
+					payloadJson: { targetRoles: ["manager", "marketer", "owner"] },
 					status: "active",
 					expiresAt: futureExpiry,
 					createdAt: new Date(nowAlerts.getTime() - 1_000),
@@ -453,8 +467,8 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 					alertDomain: "sanpin_inventory",
 					dedupeKey: "b511-solo-sanpin",
 					severity: "warning",
-					title: "Соло склад Б511",
-					message: "Виден соло-врачу без targetRoles",
+					title: "Соло склад Б511 (пустые targetRoles)",
+					message: "Скрыт для doctor по fail-closed B548, виден owner",
 					payloadJson: {},
 					status: "active",
 					expiresAt: futureExpiry,
@@ -465,9 +479,9 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 					alertDomain: "weekly_retention",
 					dedupeKey: "b511-solo-ret",
 					severity: "info",
-					title: "Чужой маркетинг соло Б511",
-					message: "Скрыт в solo_doctor",
-					payloadJson: {},
+					title: "Воронка удержания соло Б511",
+					message: "Доступна соло-врачу",
+					payloadJson: { targetRoles: ["doctor", "owner"] },
 					status: "active",
 					expiresAt: futureExpiry,
 				},
@@ -797,7 +811,7 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		if (!docLimited.success) return;
 		assert.deepEqual(docLimited.activeAlerts.map((a) => a.id), [alertIds.teamDoctorOk]);
 
-		// Owner sees all non-expired alerts (6 of 7; teamExpired excluded)
+		// Owner sees all non-expired alerts (7 of 8; teamExpired excluded)
 		const ownerRes = await handleGetClinicOpsSnapshot(
 			{ sections: ["alerts"], limitPerSection: 20 },
 			{ organizationId: ORG_TEAM, userId: OWNER_TEAM, userRole: "owner", clinicMode: "small_clinic" },
@@ -806,9 +820,10 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		if (!ownerRes.success) return;
 		const ownerIds = new Set(ownerRes.activeAlerts.map((a) => a.id));
 		assert.equal(ownerIds.has(alertIds.teamExpired), false);
-		assert.equal(ownerIds.size, 6);
+		assert.equal(ownerIds.size, 7);
 
-		// Registrar sees unbilled admin alert + duplicate_payment + patient_reply_opt_out, NOT doctor-only / weekly_retention / sanpin
+		// Registrar sees unbilled admin alert + duplicate_payment + explicitly targeted patient_reply_opt_out,
+		// NOT doctor-only / weekly_retention / sanpin / fail-closed empty-targetRoles opt-out (Batch548 ELSE false)
 		const regRes = await handleGetClinicOpsSnapshot(
 			{ sections: ["alerts"], limitPerSection: 20 },
 			{ organizationId: ORG_TEAM, userId: REG_TEAM, userRole: "registrar", clinicMode: "small_clinic" },
@@ -818,21 +833,22 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		const regIds = new Set(regRes.activeAlerts.map((a) => a.id));
 		assert.equal(regIds.has(alertIds.teamUnbilledAdmin), true);
 		assert.equal(regIds.has(alertIds.teamDupPayment), true);
-		assert.equal(regIds.has(alertIds.teamPatientOptOut), true);
+		assert.equal(regIds.has(alertIds.teamPatientOptOutRegistrar), true);
+		assert.equal(regIds.has(alertIds.teamPatientOptOut), false, "Fail-closed B548: empty targetRoles must be hidden from registrar");
 		assert.equal(regIds.has(alertIds.teamDoctorOk), false);
 		assert.equal(regIds.has(alertIds.teamWeeklyRetention), false);
 		assert.equal(regIds.has(alertIds.teamSanpinNoRoles), false);
 
-		// Assistant sees sanpin_inventory with empty payloadJson (verifies NULL-safe CASE WHEN)
+		// Assistant does NOT see sanpin_inventory with empty payloadJson (fail-closed B548 ELSE false)
 		const asstRes = await handleGetClinicOpsSnapshot(
 			{ sections: ["alerts"], limitPerSection: 20 },
 			{ organizationId: ORG_TEAM, userId: ASST_TEAM, userRole: "assistant", clinicMode: "small_clinic" },
 		);
 		assert.equal(asstRes.success, true);
 		if (!asstRes.success) return;
-		assert.deepEqual(asstRes.activeAlerts.map((a) => a.id), [alertIds.teamSanpinNoRoles]);
+		assert.deepEqual(asstRes.activeAlerts.map((a) => a.id), []);
 
-		// Manager sees weekly_retention and patient_reply_opt_out (Batch534), NOT doctor-only
+		// Manager sees weekly_retention and explicitly targeted patient_reply_opt_out, NOT empty targetRoles or doctor-only
 		const mgrRes = await handleGetClinicOpsSnapshot(
 			{ sections: ["alerts"], limitPerSection: 20 },
 			{ organizationId: ORG_TEAM, userId: MGR_TEAM, userRole: "manager", clinicMode: "small_clinic" },
@@ -841,10 +857,12 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		if (!mgrRes.success) return;
 		const mgrIds = new Set(mgrRes.activeAlerts.map((a) => a.id));
 		assert.equal(mgrIds.has(alertIds.teamWeeklyRetention), true);
-		assert.equal(mgrIds.has(alertIds.teamPatientOptOut), true);
+		assert.equal(mgrIds.has(alertIds.teamPatientOptOutRegistrar), true);
+		assert.equal(mgrIds.has(alertIds.teamPatientOptOut), false);
 		assert.equal(mgrIds.has(alertIds.teamDoctorOk), false);
 
-		// Solo doctor (passing stale clinicMode="small_clinic" to prove DB organizations.clinicMode wins)
+		// Solo doctor (passing stale clinicMode="small_clinic" to prove DB organizations.clinicMode wins):
+		// empty targetRoles stay hidden under fail-closed B548 ELSE false
 		const soloRes = await handleGetClinicOpsSnapshot(
 			{ sections: ["alerts"], limitPerSection: 20 },
 			{ organizationId: ORG_SOLO, userId: DOC_SOLO, userRole: "doctor", clinicMode: "small_clinic" },
@@ -853,11 +871,11 @@ describe("Batch511 Backend P0 (Audit34-RO #1b, #2, #5, #6)", () => {
 		if (!soloRes.success) return;
 		const soloIds = new Set(soloRes.activeAlerts.map((a) => a.id));
 		assert.equal(soloIds.has(alertIds.soloDoctorOk), true);
-		assert.equal(soloIds.has(alertIds.soloSanpinNoRoles), true);
+		assert.equal(soloIds.has(alertIds.soloSanpinNoRoles), false, "Fail-closed B548: empty targetRoles must stay hidden even in solo_doctor");
 		assert.equal(soloIds.has(alertIds.soloWeeklyRetention), true);
 		assert.equal(soloIds.has(alertIds.soloForeignRoles), false);
 		assert.equal(soloIds.has(alertIds.soloExpired), false);
-		assert.equal(soloIds.size, 3);
+		assert.equal(soloIds.size, 2);
 
 		// Solo owner also sees solo weekly_retention (Batch534)
 		const soloOwnerRes = await handleGetClinicOpsSnapshot(

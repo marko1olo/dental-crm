@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { logger } from "../../utils/logger.js";
 import { playCallingChime } from "./loungeChimeAudio";
@@ -77,7 +78,24 @@ function parseLoungeQueuePayload(raw: unknown): ParsedLoungeQueuePayload | null 
 	};
 }
 
+const LOUNGE_CLINIC_UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeLoungeClinicId(raw: string | null | undefined): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed === "all") return null;
+	return LOUNGE_CLINIC_UUID_RE.test(trimmed) ? trimmed : null;
+}
+
+function buildLoungeQueueUrl(clinicId: string | null): string {
+	if (!clinicId) return "/api/dashboard/lounge-queue";
+	return `/api/dashboard/lounge-queue?clinicId=${encodeURIComponent(clinicId)}`;
+}
+
 export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueItem[]) {
+	const shellBranchId = useClinicShellStore((s) => s.activeBranchId);
+	const activeClinicId = normalizeLoungeClinicId(shellBranchId);
 	const [currentTime, setCurrentTime] = useState<Date>(() => new Date());
 	const [isFullscreen, setIsFullscreen] = useState(false);
 	const [isSoundEnabled, setIsSoundEnabled] = useState(false);
@@ -171,7 +189,8 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 					}
 					return;
 				}
-				const res = await fetch("/api/dashboard/lounge-queue", {
+				const requestUrl = buildLoungeQueueUrl(activeClinicId);
+				const res = await fetch(requestUrl, {
 					headers,
 					signal: controller.signal,
 				});
@@ -235,7 +254,7 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 			activeControllerRef.current = null;
 			clearInterval(interval);
 		};
-	}, []);
+	}, [activeClinicId]);
 
 	return {
 		currentTime, isFullscreen, isSoundEnabled,

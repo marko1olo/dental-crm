@@ -100,6 +100,8 @@ const DEFAULT_MAX_CACHED_ENTITIES = 5_000;
 const DEFAULT_MAX_CACHE_FILE_BYTES = 32 * 1024 * 1024;
 const DEFAULT_PERSIST_DEBOUNCE_MS = 250;
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
+const SYNC_REPLICATION_SECRET_HEADER = "x-dente-sync-replication-secret";
+const SYNC_REPLICATION_TOKEN_ISSUE_PATH = "/api/sync/replication-token/issue";
 
 const ACTIVE_CLINICAL_ENTITY_KINDS = new Set([
 	"appointment",
@@ -245,6 +247,12 @@ function createBranchCacheNodeDaemon(options = {}) {
 		const raw = resolveOptionalValue(options.authToken);
 		return typeof raw === "string" ? raw.trim() : "";
 	};
+	const getSyncReplicationSecret = () => {
+		const raw = resolveOptionalValue(options.syncReplicationSecret);
+		return typeof raw === "string" ? raw.trim() : "";
+	};
+	const getSyncReplicationTokenUrl = (baseUrl) =>
+		`${baseUrl}${SYNC_REPLICATION_TOKEN_ISSUE_PATH}`;
 
 	function resolveCacheAesKey() {
 		const injected = resolveOptionalValue(options.cacheEncryptionKey);
@@ -653,6 +661,79 @@ function createBranchCacheNodeDaemon(options = {}) {
 	}
 
 	/**
+	 * Requests a short-lived `tokenScope: "sync_replicate"` token bound to this registered
+	 * fleet node via `POST /api/sync/replication-token/issue` when no explicit replication
+	 * token is already configured.
+	 */
+	async function issueReplicationToken(overrides = {}) {
+		const baseUrl = String(overrides.cloudApiBaseUrl || getCloudApiBaseUrl()).replace(/\/+$/, "");
+		if (!baseUrl) {
+			return { ok: false, reason: "cloud_api_url_missing" };
+		}
+		const nodeFingerprint = String(
+			overrides.nodeFingerprint || resolveOptionalValue(options.deviceId) || "",
+		).trim();
+		if (!nodeFingerprint) {
+			return { ok: false, reason: "device_id_missing" };
+		}
+		const clinicId = String(
+			overrides.clinicId || resolveOptionalValue(options.clinicId) || "",
+		).trim();
+		const headers = {
+			Accept: "application/json",
+			"Content-Type": "application/json",
+		};
+		const staffToken =
+			typeof overrides.authToken === "string" && overrides.authToken.trim()
+				? overrides.authToken.trim()
+				: getAuthToken();
+		if (staffToken) headers.Authorization = `Bearer ${staffToken}`;
+		const replicationSecret =
+			typeof overrides.syncReplicationSecret === "string" && overrides.syncReplicationSecret.trim()
+				? overrides.syncReplicationSecret.trim()
+				: getSyncReplicationSecret();
+		if (replicationSecret) {
+			headers[SYNC_REPLICATION_SECRET_HEADER] = replicationSecret;
+		}
+		const controller = new AbortController();
+		const timeout = setTimeout(
+			() => controller.abort(new Error("ISSUE_REPLICATION_TOKEN_TIMEOUT")),
+			Number(overrides.timeoutMs) || DEFAULT_HTTP_TIMEOUT_MS,
+		);
+		if (typeof timeout.unref === "function") timeout.unref();
+		try {
+			const res = await fetchFn(getSyncReplicationTokenUrl(baseUrl), {
+				method: "POST",
+				headers,
+				body: JSON.stringify({
+					nodeFingerprint,
+					...(clinicId ? { clinicId } : {}),
+				}),
+				signal: controller.signal,
+			});
+			if (!res.ok) {
+				return { ok: false, statusCode: res.status, error: `HTTP_${res.status}` };
+			}
+			const payload = await res.json();
+			const replicationToken =
+				typeof payload?.replicationToken === "string" ? payload.replicationToken.trim() : "";
+			if (!replicationToken) {
+				return { ok: false, error: "REPLICATION_TOKEN_MISSING" };
+			}
+			return {
+				ok: true,
+				replicationToken,
+				tokenScope: payload.tokenScope || "sync_replicate",
+				nodeId: payload.nodeId || nodeFingerprint,
+				clinicId: payload.clinicId || clinicId || null,
+				expiresAt: payload.expiresAt || null,
+			};
+		} finally {
+			clearTimeout(timeout);
+		}
+	}
+
+	/**
 	 * Replicates `sync_change_log` deltas via `GET /api/sync/pull?sinceSeq=...` with keyset cursor paging.
 	 */
 	async function pullDeltaOnce(overrides = {}) {
@@ -718,8 +799,18 @@ function createBranchCacheNodeDaemon(options = {}) {
 				}
 
 				const headers = { Accept: "application/json" };
-				const token = overrides.authToken || getAuthToken();
+				const token =
+					typeof overrides.authToken === "string" && overrides.authToken.trim()
+						? overrides.authToken.trim()
+						: getAuthToken();
 				if (token) headers.Authorization = `Bearer ${token}`;
+				const replicationSecret =
+					typeof overrides.syncReplicationSecret === "string" && overrides.syncReplicationSecret.trim()
+						? overrides.syncReplicationSecret.trim()
+						: getSyncReplicationSecret();
+				if (replicationSecret) {
+					headers[SYNC_REPLICATION_SECRET_HEADER] = replicationSecret;
+				}
 
 				const reqController = new AbortController();
 				const onOuterAbort = () => reqController.abort(controller.signal.reason);
@@ -1018,6 +1109,7 @@ function createBranchCacheNodeDaemon(options = {}) {
 		start,
 		stop,
 		syncTick,
+		issueReplicationToken,
 		pullDeltaOnce,
 		monitorLeaseTtl,
 		flushEntitiesCacheNow,
@@ -1033,6 +1125,8 @@ function createBranchCacheNodeDaemon(options = {}) {
 
 module.exports = {
 	ENTITIES_CACHE_MAGIC,
+	SYNC_REPLICATION_SECRET_HEADER,
+	SYNC_REPLICATION_TOKEN_ISSUE_PATH,
 	ACTIVE_CLINICAL_ENTITY_KINDS,
 	DEFAULT_PULL_INTERVAL_MS,
 	DEFAULT_PULL_PAGE_LIMIT,
