@@ -13,6 +13,7 @@
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { sql } from "drizzle-orm";
@@ -298,14 +299,17 @@ describe("Settings & Branch Hardening Integration Suite", () => {
 			const backupBody = JSON.parse(backupRes.payload) as {
 				success: boolean;
 				filename: string;
-				filePath: string;
 				sizeBytes: number;
 			};
 			assert.equal(backupBody.success, true);
+			assert.equal("filePath" in backupBody, false);
 			assert.ok(backupBody.filename.startsWith(`org_${ORG_ID}_backup_`));
 			assert.ok(backupBody.filename.endsWith(".dentalbackup"));
 			assert.ok(backupBody.sizeBytes > 0);
-			createdFilePath = backupBody.filePath;
+			createdFilePath = path.join(
+				process.env.DENTE_BACKUP_DIR?.trim() || path.resolve(process.cwd(), "../../backups"),
+				backupBody.filename,
+			);
 		} finally {
 			if (createdFilePath && fs.existsSync(createdFilePath)) {
 				fs.unlinkSync(createdFilePath);

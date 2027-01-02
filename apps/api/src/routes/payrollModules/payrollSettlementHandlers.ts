@@ -279,7 +279,7 @@ export async function closeSettlementHandler(
 					cumulativeYtdGrossKop: cumulativeYtdGrossKop ?? 0,
 				});
 
-				const signedPayoutKopecks = payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
+				const payoutKopecks = payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop;
 				const batchBonusesKop = payrollResult.kpiBonusEarnedKop ?? 0;
 				const batchNdflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
 				const rkoNumber = body.rkoNumber || `РКО-${formatShortEntityCode(doc.id, 4)}-${periodKey}`;
@@ -288,6 +288,7 @@ export async function closeSettlementHandler(
 					organizationId: orgId,
 					doctorId: doc.id,
 					periodKey,
+					periodEndMonth: body.periodEnd.slice(0, 7),
 					fromDate,
 					toDate,
 					payoutModel: docPayoutModel,
@@ -295,7 +296,7 @@ export async function closeSettlementHandler(
 					labCostKopecks: payrollResult.totalLabDeductionsKop,
 					materialsCostKopecks: payrollResult.totalMaterialDeductionsKop,
 					netBaseRevenueKopecks: payrollResult.totalNetBaseKop,
-					categoryPercent: doc.commissionPercent,
+					categoryPercent: commCtx.basePercent ?? doc.commissionPercent,
 					// calculatedPieceworkKopecks отражает полное начисление до налогов для отчёта рентабельности врачей
 					calculatedPieceworkKopecks: payrollResult.grossPayoutBeforeTaxKop,
 					fixedSalaryKopecks: payrollResult.chairRentalKop || 0,
@@ -304,11 +305,11 @@ export async function closeSettlementHandler(
 					penaltiesTotalKopecks: payrollResult.priorDebtDeductedKop ?? 0,
 					totalAccruedKopecks: payrollResult.grossPayoutBeforeTaxKop,
 					ndfl13Kopecks: batchNdflKop,
-					netPayoutKopecks: signedPayoutKopecks,
+					netPayoutKopecks: payoutKopecks,
 					laborCode137DeferredKopecks: payrollResult.laborCode137DeferredKop ?? 0,
 					negativeCarryOverKopecks: payrollResult.negativeCarryOverKop ?? 0,
 					rkoNumber,
-					markPaid: signedPayoutKopecks > 0 ? effectiveMarkPaid : false,
+					markPaid: payoutKopecks > 0 ? effectiveMarkPaid : false,
 					idempotencyKey: idempotencyKey ? `${idempotencyKey}:${doc.id}` : undefined,
 					actorUserId: payoutAccess.userId ?? null,
 				}, tx);
@@ -514,9 +515,7 @@ export async function closeSettlementHandler(
 		const chairRentalKop = payrollResult.chairRentalKop || 0;
 		const serviceSalaryKop = payrollResult.serviceSalaryPriceKop ?? 0;
 		const priorDebtDeductedKop = payrollResult.priorDebtDeductedKop ?? 0;
-		const payoutKop =
-			payrollResult.signedNetBalanceKop ??
-			(payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
+		const payoutKop = payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop;
 
 		const clientMismatchDetected =
 			(clientRequestedGrossKop !== undefined && clientRequestedGrossKop !== grossKop) ||
@@ -540,6 +539,7 @@ export async function closeSettlementHandler(
 			organizationId: orgId,
 			doctorId: resolvedDocId,
 			periodKey,
+			periodEndMonth: body.periodEnd.slice(0, 7),
 			fromDate,
 			toDate,
 			payoutModel: docPayoutModel,

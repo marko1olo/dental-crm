@@ -5,7 +5,8 @@
 
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { formatShortEntityCode, generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { formatDateKeyInTimeZone, formatShortEntityCode, generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import { isNotSandboxAppointmentSql } from "../services/finance/trainingSandboxIsolation.js";
 import {
@@ -14,6 +15,7 @@ import {
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
+	clinics,
 	doctorPayrollStatements,
 	payrollClawbackAdjustments,
 	users,
@@ -38,6 +40,7 @@ export interface SettlementPeriodCloseParams {
 	readonly organizationId: string;
 	readonly doctorId: string;
 	readonly periodKey: string;
+	readonly periodEndMonth?: string | undefined;
 	readonly fromDate: Date;
 	readonly toDate: Date;
 	readonly payoutModel: "percentage" | "chair_rental";
@@ -85,6 +88,49 @@ function resolveShiftExpenseKopecks(shift: {
 	expenseTotalKopecks: number | bigint | null | undefined;
 }): bigint {
 	return shift.expenseTotalKopecks != null ? BigInt(shift.expenseTotalKopecks) : 0n;
+}
+
+async function resolveActorOperatorName(
+	tx: TenantDb,
+	organizationId: string,
+	actorUserId?: string | null | undefined,
+	explicitActorName?: string | null | undefined,
+): Promise<string> {
+	const trimmedExplicit = explicitActorName?.trim();
+	if (trimmedExplicit) return trimmedExplicit;
+	if (actorUserId) {
+		const [actorRow] = await tx
+			.select({ fullName: users.fullName })
+			.from(users)
+			.where(and(eq(users.id, actorUserId), eq(users.organizationId, organizationId)))
+			.limit(1);
+		const actorFullName = actorRow?.fullName?.trim();
+		if (actorFullName) return actorFullName;
+	}
+	return "Бухгалтерия клиники";
+}
+
+async function resolveClawbackEndMonth(
+	tx: TenantDb,
+	organizationId: string,
+	toDate: Date,
+	periodKey: string,
+	explicitPeriodEndMonth?: string | undefined,
+): Promise<string> {
+	const trimmed = explicitPeriodEndMonth?.trim().slice(0, 7);
+	if (trimmed && /^\d{4}-\d{2}$/.test(trimmed)) {
+		return trimmed;
+	}
+	const [clinicRow] = await tx
+		.select({ timezone: clinics.timezone })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
+		.limit(1);
+	const rawTz = clinicRow?.timezone?.trim();
+	const effectiveTz = rawTz && isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
+	const endMonth = formatDateKeyInTimeZone(toDate, effectiveTz).slice(0, 7);
+	return /^\d{4}-\d{2}$/.test(endMonth) ? endMonth : periodKey.slice(0, 7);
 }
 
 function notStornoedPayrollOpCondition(organizationId: string) {
@@ -353,6 +399,13 @@ export async function closeSettlementPeriodInDb(
 		// если сработал лимит 20% ст. 137 ТК РФ (laborCode137DeferredKop > 0n), ставим "applied_partial"
 		// (остаток хранится в doctorPayrollStatements.negativeCarryOverKopecks без двойного учёта в следующем месяце).
 		const nextClawbackStatus = laborCode137DeferredKop > 0n ? "applied_partial" : "applied";
+		const clawbackEndMonth = await resolveClawbackEndMonth(
+			tx,
+			organizationId,
+			toDate,
+			periodKey,
+			params.periodEndMonth,
+		);
 		await tx
 			.update(payrollClawbackAdjustments)
 			.set({
@@ -363,7 +416,7 @@ export async function closeSettlementPeriodInDb(
 			.where(
 				and(
 					eq(payrollClawbackAdjustments.organizationId, organizationId),
-					lte(payrollClawbackAdjustments.targetPeriodMonth, periodKey.slice(0, 7)),
+					lte(payrollClawbackAdjustments.targetPeriodMonth, clawbackEndMonth),
 					eq(payrollClawbackAdjustments.doctorId, doctorId),
 					eq(payrollClawbackAdjustments.status, "pending"),
 				),
@@ -477,6 +530,12 @@ export async function closeSettlementPeriodInDb(
 				}
 
 				const isStorno = deltaKop < 0n;
+				const operatorName = await resolveActorOperatorName(
+					tx,
+					organizationId,
+					params.actorUserId,
+					params.actorName,
+				);
 				await tx.insert(cashOperations).values({
 					organizationId,
 					cashBoxId: box.id,
@@ -490,7 +549,7 @@ export async function closeSettlementPeriodInDb(
 						? `Сторно корректировки зарплаты по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`
 						: `Выплата заработной платы по ведомости ${statementRow.period || periodKey} (${effectiveRkoNumber})`,
 					operatorId: params.actorUserId ?? null,
-					operatorName: params.actorName?.trim() || "Бухгалтерия клиники",
+					operatorName,
 					metadata: {
 						category: isStorno ? "payroll_storno" : "payroll",
 						...(isStorno ? { isStorno: true } : {}),
@@ -734,6 +793,12 @@ export async function reopenSettlementPeriodInDb(
 					}
 				}
 
+				const operatorName = await resolveActorOperatorName(
+					tx,
+					orgId,
+					actor?.userId,
+					actor?.fullName,
+				);
 				await tx.insert(cashOperations).values({
 					organizationId: orgId,
 					cashBoxId: box.id,
@@ -745,7 +810,7 @@ export async function reopenSettlementPeriodInDb(
 					reasonCode: 1,
 					reasonText: `Сторно выплаты по ведомости ${statement.period || periodKey} (${statement.rkoNumber || formatShortEntityCode(lastExpenseOp.id, 8)})`,
 					operatorId: actor?.userId ?? null,
-					operatorName: actor?.fullName?.trim() || "Бухгалтерия клиники",
+					operatorName,
 					metadata: {
 						category: "payroll_storno",
 						isStorno: true,

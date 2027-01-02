@@ -16,8 +16,9 @@ import {
 	upsertClinicPriceOverridesInTx,
 } from "../../services/network/index.js";
 import { handleNetworkRouteError } from "./networkRouteErrors.js";
+import { resolveExecutivePnlWithOverrides } from "../../ai/dentalTools/databaseModules/domainToolGuards.js";
 import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../../security/financeWriteGuard.js";
-import { isExecutiveRole } from "../../security/permissionsModules/permissionChecks.js";
+import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 
 /*
  * S14-2: executive-роль определяется из SSOT-матрицы прав (isExecutiveRole:
@@ -36,10 +37,8 @@ export async function registerNetworkPnlAndClearingRoutes(
 		querySchema: networkConsolidatedPnlQuerySchema,
 		handler: async ({ tx, principal, organizationId, query, reply }) => {
 			const normalizedRole = principal.role.trim().toLowerCase();
-			if (
-				principal.authMode !== "admin_secret" &&
-				!isExecutiveRole(normalizedRole)
-			) {
+			const roleMatrixOverrides = await fetchRoleMatrixOverrides(organizationId, tx);
+			if (!resolveExecutivePnlWithOverrides(normalizedRole, roleMatrixOverrides)) {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					message:

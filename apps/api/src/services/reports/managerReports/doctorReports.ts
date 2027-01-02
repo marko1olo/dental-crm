@@ -170,6 +170,7 @@ export async function doctorPerformance(
 			);
 		}
 		const unattributedRevenueRub = Math.max(0, rawUnattributedRevenueRub);
+		const unattributedRevenueKopecks = Math.max(0, rawUnattributedRevenueKopecks);
 
 		for (const row of appointmentRows) {
 			if (!row.doctorUserId) continue;
@@ -215,7 +216,7 @@ export async function doctorPerformance(
 		return {
 			rows,
 			unattributedRevenueRub,
-			unattributedRevenueKopecks: rawUnattributedRevenueKopecks,
+			unattributedRevenueKopecks,
 			attributionNote:
 				hasNegativeUnattributed
 					? `Обнаружены не привязанные к приёмам возвраты на сумму ${Math.round(unlinkedRefundsSumRub).toLocaleString("ru-RU")} ₽. Нераспределённая выручка скорректирована до 0 ₽.`

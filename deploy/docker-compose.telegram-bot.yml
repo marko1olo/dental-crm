@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   telegram-bot-api:
     build:
@@ -12,13 +10,20 @@ services:
       - PORT=4000
       - HOST=0.0.0.0
       - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required in .env}
+      - AUTH_TOKEN_SECRET=${AUTH_TOKEN_SECRET:?AUTH_TOKEN_SECRET is required in .env}
+      - DENTE_SETTINGS_ADMIN_SECRET=${DENTE_SETTINGS_ADMIN_SECRET:?DENTE_SETTINGS_ADMIN_SECRET is required in .env}
+      - DENTE_SCHEDULE_ADMIN_SECRET=${DENTE_SCHEDULE_ADMIN_SECRET:?DENTE_SCHEDULE_ADMIN_SECRET is required in .env}
+      - DENTE_CLINICAL_ADMIN_SECRET=${DENTE_CLINICAL_ADMIN_SECRET:?DENTE_CLINICAL_ADMIN_SECRET is required in .env}
+      - DENTE_COMMUNICATION_RECEIPT_SECRET=${DENTE_COMMUNICATION_RECEIPT_SECRET:?DENTE_COMMUNICATION_RECEIPT_SECRET is required in .env}
+      - CLINIC_ENCRYPTION_KEY=${CLINIC_ENCRYPTION_KEY:?CLINIC_ENCRYPTION_KEY is required in .env}
+      - DENTE_WEBHOOK_SECRET=${DENTE_WEBHOOK_SECRET:?DENTE_WEBHOOK_SECRET is required in .env}
       - DENTE_TELEGRAM_BOT_TOKEN=${DENTE_TELEGRAM_BOT_TOKEN:?DENTE_TELEGRAM_BOT_TOKEN is required in .env}
       - DENTE_TELEGRAM_WEBHOOK_SECRET=${DENTE_TELEGRAM_WEBHOOK_SECRET:?DENTE_TELEGRAM_WEBHOOK_SECRET is required in .env}
       - DENTE_TELEGRAM_CALLBACK_SECRET=${DENTE_TELEGRAM_CALLBACK_SECRET:?DENTE_TELEGRAM_CALLBACK_SECRET is required in .env}
       - DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY=${DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY:?DENTE_TELEGRAM_CHAT_ENCRYPTION_KEY is required in .env}
       - DENTE_TELEGRAM_BOT_MODE=clinic_owned_bot
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:4000/api/telegram/health || exit 1"]
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/api/telegram/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 15s
       timeout: 5s
       retries: 3

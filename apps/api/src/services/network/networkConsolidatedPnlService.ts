@@ -1,11 +1,16 @@
 import {
 	classifyPaymentFlowRecord,
+	shiftCalendarDay,
 	type NetworkBranchPnlBreakdown,
 	type NetworkConsolidatedPnlQuery,
 	type NetworkConsolidatedPnlResponse,
 } from "@dental/shared";
 import { and, asc, eq, gt, gte, inArray, lte, ne, notInArray, sql } from "drizzle-orm";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
+import {
+	calculateWorkingMinutesInPeriod,
+	resolveClinicScheduleWorkHours,
+} from "../../routes/analytics/executiveKpiDateUtils.js";
 import {
 	findIssuedRefundDocumentPaymentIds,
 	findPairedRefundOriginalPaymentIds,
@@ -38,6 +43,7 @@ import {
 } from "../finance/trainingSandboxIsolation.js";
 import {
 	DEFAULT_CLINIC_TIME_ZONE,
+	expenseDateInClinicTzSql,
 	resolveExpenseDateInClinicTz,
 } from "../reports/managerReports/timezone.js";
 import {
@@ -106,7 +112,10 @@ export async function getNetworkConsolidatedPnlInTx(
 	},
 ): Promise<NetworkConsolidatedPnlResponse> {
 	const [orgRow] = await tx
-		.select({ inn: organizations.inn })
+		.select({
+			inn: organizations.inn,
+			clinicSchedule: organizations.clinicSchedule,
+		})
 		.from(organizations)
 		.where(eq(organizations.id, params.organizationId))
 		.limit(1);
@@ -179,6 +188,8 @@ export async function getNetworkConsolidatedPnlInTx(
 	const branchMap = new Map<string, BranchMutableAccumulator>();
 	let unionMinFromMs = Number.POSITIVE_INFINITY;
 	let unionMaxToMs = Number.NEGATIVE_INFINITY;
+	let minCalendarDate = "9999-12-31";
+	let maxCalendarDate = "0001-01-01";
 
 	for (const clinic of selectedClinics) {
 		const branchTz = resolveSafeTimeZone(clinic.timezone, hqTimezone);
@@ -199,6 +210,12 @@ export async function getNetworkConsolidatedPnlInTx(
 		}
 		if (branchWindow.toDate.getTime() > unionMaxToMs) {
 			unionMaxToMs = branchWindow.toDate.getTime();
+		}
+		if (branchWindow.fromCalendarDate < minCalendarDate) {
+			minCalendarDate = branchWindow.fromCalendarDate;
+		}
+		if (branchWindow.toCalendarDate > maxCalendarDate) {
+			maxCalendarDate = branchWindow.toCalendarDate;
 		}
 		branchMap.set(clinic.id, {
 			clinicId: clinic.id,
@@ -327,8 +344,16 @@ export async function getNetworkConsolidatedPnlInTx(
 		if (lastPaymentId === null) break;
 	}
 
-	// 2. Кассовые расходы (keyset-батчи по 500, исключая возвраты, аннулирования, сторно и песочницу)
+	// 2. Кассовые расходы (SQL-фильтр expenseDate с буфером ±2 дня под все IANA-пояса + keyset-батчи по 500)
 	const EXPENSE_BATCH_SIZE = 500;
+	const sqlExpenseFrom = shiftCalendarDay(minCalendarDate, -2);
+	const sqlExpenseTo = shiftCalendarDay(maxCalendarDate, 2);
+	const expenseDateSql = expenseDateInClinicTzSql(
+		cashOperations.metadata,
+		cashOperations.createdAt,
+		hqTimezone,
+	);
+	const cashMaterialsByClinicBig = new Map<string, bigint>();
 	let lastExpenseId: string | null = null;
 	while (true) {
 		const expenseRows = await tx
@@ -336,6 +361,7 @@ export async function getNetworkConsolidatedPnlInTx(
 				id: cashOperations.id,
 				clinicId: cashOperations.clinicId,
 				amountKopecks: cashOperations.amountKopecks,
+				reasonCode: cashOperations.reasonCode,
 				metadata: cashOperations.metadata,
 				createdAt: cashOperations.createdAt,
 			})
@@ -359,6 +385,8 @@ export async function getNetworkConsolidatedPnlInTx(
 								OR (st.metadata->>'annulledCashOperationId') = "cash_operations"."id"::text
 							)
 					)`,
+					sql`${expenseDateSql} >= ${sqlExpenseFrom}::date`,
+					sql`${expenseDateSql} <= ${sqlExpenseTo}::date`,
 					...(lastExpenseId !== null ? [gt(cashOperations.id, lastExpenseId)] : []),
 				),
 			)
@@ -375,7 +403,15 @@ export async function getNetworkConsolidatedPnlInTx(
 			if (dateIso < acc.periodStartDate || dateIso > acc.periodEndDate) {
 				continue;
 			}
-			acc.operatingExpensesKopecks += toExactIntKopecks(op.amountKopecks);
+			const amountKop = toExactIntKopecks(op.amountKopecks);
+			acc.operatingExpensesKopecks += amountKop;
+			// Исключаем двойной учёт ТОЛЬКО материалов (reasonCode=4), не лизинга оборудования (reasonCode=5)
+			if (op.reasonCode === 4 && amountKop > 0) {
+				cashMaterialsByClinicBig.set(
+					targetClinicId,
+					(cashMaterialsByClinicBig.get(targetClinicId) ?? 0n) + BigInt(amountKop),
+				);
+			}
 		}
 
 		if (expenseRows.length < EXPENSE_BATCH_SIZE) break;
@@ -455,14 +491,17 @@ export async function getNetworkConsolidatedPnlInTx(
 		const acc = branchMap.get(clinicIdKey);
 		if (!acc) continue;
 		const nonNegBig = totalBig > 0n ? totalBig : 0n;
-		acc.materialsCostKopecks += requireSafeKopecksNumber(nonNegBig, "networkPnl.materialsCostKopecks");
+		const cashMatBig = cashMaterialsByClinicBig.get(clinicIdKey) ?? 0n;
+		const deltaMaterialsBig = nonNegBig > cashMatBig ? nonNegBig - cashMatBig : 0n;
+		acc.materialsCostKopecks += requireSafeKopecksNumber(deltaMaterialsBig, "networkPnl.materialsCostKopecks");
 	}
 
-	// 4. Неоплаченные через кассу заказы ЗТЛ (распределяем по appointments.chairId -> chairs.clinicId, fallback -> primaryClinicId)
+	// 4. Неоплаченные через кассу заказы ЗТЛ (распределяем по appointments.chairId -> chairs.clinicId, fallback -> primaryClinicId; дата по coalesce(completedAt, createdAt))
+	const effectiveLabDateSql = sql<Date | string>`coalesce(${labOrders.completedAt}, ${labOrders.createdAt})`;
 	const unpaidLabs = await tx
 		.select({
 			labCostKopecks: labOrders.labCostKopecks,
-			createdAt: labOrders.createdAt,
+			effectiveLabDate: effectiveLabDateSql,
 			chairClinicId: chairs.clinicId,
 		})
 		.from(labOrders)
@@ -487,16 +526,22 @@ export async function getNetworkConsolidatedPnlInTx(
 				eq(labOrders.isWarranty, false),
 				isNotSandboxLabOrderSql(),
 				sql`${labOrders.paidFromCashOperationId} IS NULL`,
-				gte(labOrders.createdAt, unionFrom),
-				lte(labOrders.createdAt, unionTo),
+				gte(effectiveLabDateSql, unionFrom),
+				lte(effectiveLabDateSql, unionTo),
 			),
 		);
 	for (const lab of unpaidLabs) {
 		const targetClinicId = lab.chairClinicId ?? primaryClinicId;
 		const targetAcc = branchMap.get(targetClinicId) ?? branchMap.get(primaryClinicId);
 		if (!targetAcc) continue;
-		const labMs = lab.createdAt.getTime();
-		if (labMs >= targetAcc.fromDate.getTime() && labMs <= targetAcc.toDate.getTime()) {
+		const rawLabDate = lab.effectiveLabDate;
+		const labMs =
+			rawLabDate instanceof Date ? rawLabDate.getTime() : new Date(String(rawLabDate)).getTime();
+		if (
+			Number.isFinite(labMs) &&
+			labMs >= targetAcc.fromDate.getTime() &&
+			labMs <= targetAcc.toDate.getTime()
+		) {
 			targetAcc.labCostKopecks += toExactIntKopecks(lab.labCostKopecks);
 		}
 	}
@@ -619,6 +664,7 @@ export async function getNetworkConsolidatedPnlInTx(
 			acc.clearingInflowKopecks - acc.clearingOutflowKopecks;
 	}
 
+	const clinicScheduleSpec = resolveClinicScheduleWorkHours(orgRow?.clinicSchedule);
 	const branches: NetworkBranchPnlBreakdown[] = rawBranches.map((acc) => {
 		const netRevenueKopecks = acc.grossInflowKopecks - acc.refundTotalKopecks;
 		const netClearingKopecks =
@@ -628,13 +674,13 @@ export async function getNetworkConsolidatedPnlInTx(
 			acc.operatingExpensesKopecks -
 			acc.materialsCostKopecks -
 			acc.labCostKopecks;
-		const periodDays = Math.max(
-			1,
-			Math.ceil(
-				(acc.toDate.getTime() - acc.fromDate.getTime() + 1) / 86_400_000,
-			),
+		const { availableMinutesPerChair } = calculateWorkingMinutesInPeriod(
+			acc.fromDate,
+			acc.toDate,
+			clinicScheduleSpec,
+			acc.timezone,
 		);
-		const capacityMinutes = acc.activeChairsCount * periodDays * 12 * 60;
+		const capacityMinutes = acc.activeChairsCount * availableMinutesPerChair;
 		return {
 			clinicId: acc.clinicId,
 			clinicName: acc.clinicName,

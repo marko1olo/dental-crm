@@ -197,7 +197,26 @@ export function registerBackupRoutes(
 				const backups = (
 					await mapWithConcurrency(matchingFiles, 1, async (filename) => {
 						const fullPath = path.join(dir, filename);
-						const stat = await fsPromises.stat(fullPath);
+						let stat: fs.Stats;
+						try {
+							stat = await fsPromises.lstat(fullPath);
+						} catch (statErr: unknown) {
+							if (
+								typeof statErr === "object" &&
+								statErr !== null &&
+								Reflect.get(statErr, "code") === "ENOENT"
+							) {
+								return null;
+							}
+							throw statErr;
+						}
+						if (stat.isSymbolicLink() || !stat.isFile()) {
+							request.log.warn(
+								{ filename },
+								"[backup] Skipped symlink or non-regular backup entry",
+							);
+							return null;
+						}
 						const cached = backupFileMetaCache.get(fullPath);
 						let sha256 = "";
 						let format = "legacy";
@@ -232,7 +251,9 @@ export function registerBackupRoutes(
 							sha256,
 						};
 					})
-				).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+				)
+					.filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+					.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
 				return { backups };
 			} catch (err: unknown) {
@@ -357,6 +378,8 @@ export function registerBackupRoutes(
 			let mediaVault:
 				| Awaited<ReturnType<typeof createTenantMediaVaultBackup>>
 				| undefined;
+			let mediaVaultStatus: "ok" | "degraded" | "skipped" = "skipped";
+			let mediaVaultWarning: string | undefined;
 			const shouldIncludeMedia =
 				bodyParsed.data?.includeMedia !== false &&
 				bodyParsed.data?.sanitizeForSupport !== true;
@@ -365,7 +388,11 @@ export function registerBackupRoutes(
 					mediaVault = await createTenantMediaVaultBackup(orgId, {
 						archivePath: finalPath,
 					});
+					mediaVaultStatus = "ok";
 				} catch (mediaErr: unknown) {
+					mediaVaultStatus = "degraded";
+					mediaVaultWarning =
+						"База данных сохранена, но синхронизация медиа-файлов не выполнена. Проверьте свободное место на диске и повторите резервное копирование.";
 					request.log.warn(
 						{
 							err: safeLogError(mediaErr),
@@ -386,7 +413,7 @@ export function registerBackupRoutes(
 							entityId: finalFilename,
 							action: "BACKUP_CREATED",
 							actorUserId,
-							reason: `${isVaultLoopback ? `scope=${VAULT_LOOPBACK_SCOPE}, ` : ""}sizeBytes=${stat.size}, sha256=${sha256.slice(0, 16)}${
+							reason: `${isVaultLoopback ? `scope=${VAULT_LOOPBACK_SCOPE}, ` : ""}sizeBytes=${stat.size}, sha256=${sha256.slice(0, 16)}, mediaVaultStatus=${mediaVaultStatus}${
 								mediaVault
 									? `, mediaFiles=${mediaVault.totalFiles}, mediaDedup=${mediaVault.deduplicatedFiles}`
 									: ""
@@ -408,12 +435,13 @@ export function registerBackupRoutes(
 
 			return {
 				success: true,
-				filePath: finalPath,
 				filename: finalFilename,
 				format: "DENTETB2",
 				sizeBytes: stat.size,
 				createdAt: stat.mtime.toISOString(),
 				sha256,
+				mediaVaultStatus,
+				...(mediaVaultWarning ? { warning: mediaVaultWarning } : {}),
 				...(mediaVault ? { mediaVault } : {}),
 			};
 		},
@@ -486,10 +514,26 @@ export function registerBackupRoutes(
 				});
 			}
 
-			if (!(await pathExists(resolvedPath))) {
-				return reply.code(404).send({
-					error: "BackupNotFound",
-					message: "Файл резервной копии не найден.",
+			let resolvedStat: fs.Stats;
+			try {
+				resolvedStat = await fsPromises.lstat(resolvedPath);
+			} catch (statErr: unknown) {
+				if (
+					typeof statErr === "object" &&
+					statErr !== null &&
+					Reflect.get(statErr, "code") === "ENOENT"
+				) {
+					return reply.code(404).send({
+						error: "BackupNotFound",
+						message: "Файл резервной копии не найден.",
+					});
+				}
+				throw statErr;
+			}
+			if (resolvedStat.isSymbolicLink() || !resolvedStat.isFile()) {
+				return reply.code(400).send({
+					error: "InvalidBackupPath",
+					message: "Символические ссылки и нестандартные файлы резервных копий отклонены.",
 				});
 			}
 
@@ -497,6 +541,7 @@ export function registerBackupRoutes(
 			const pgClient = new pg.Client({
 				connectionString: resolveDirectDatabaseUrl() ?? requireDatabaseUrl(),
 			});
+			let dbRestored = false;
 			try {
 				await pgClient.connect();
 				const result = await restoreTenantSnapshotStreaming({
@@ -506,6 +551,7 @@ export function registerBackupRoutes(
 					expectedOrganizationId: orgId,
 					pgClient,
 				});
+				dbRestored = true;
 
 				const mediaVault =
 					includeMedia !== false
@@ -553,9 +599,19 @@ export function registerBackupRoutes(
 			} catch (err: unknown) {
 				const msg = err instanceof Error ? err.message : String(err);
 				request.log.error(
-					{ err: safeLogError(err), organizationId: orgId, filename },
+					{ err: safeLogError(err), organizationId: orgId, filename, dbRestored },
 					"[backup] Failed to restore tenant backup",
 				);
+				if (dbRestored) {
+					return reply.code(500).send({
+						success: false,
+						dbRestored: true,
+						mediaVaultStatus: "degraded",
+						error: "BackupMediaRestoreFailed",
+						message:
+							"База данных уже восстановлена, но восстановление медиа-файлов завершилось ошибкой. Повторите восстановление медиа-хранилища.",
+					});
+				}
 				const isIncompatibleSchemaErr = /Incompatible backup archive/i.test(msg);
 				if (isIncompatibleSchemaErr) {
 					return reply.code(409).send({

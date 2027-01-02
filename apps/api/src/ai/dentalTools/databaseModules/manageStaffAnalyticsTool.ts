@@ -667,14 +667,13 @@ export async function handleManageStaffAnalytics(
 				const chairRentalKop = calc.chairRentalKop || 0;
 				const serviceSalaryKop = calc.serviceSalaryPriceKop ?? 0;
 				const priorDebtDeductedKop = calc.priorDebtDeductedKop ?? 0;
-				const payoutKop =
-					calc.signedNetBalanceKop ??
-					(calc.mainPayoutKop ?? calc.netPayoutToDoctorKop);
+				const payoutKop = calc.mainPayoutKop ?? calc.netPayoutToDoctorKop;
 				const closed = await closeSettlementPeriodInDb(
 					{
 						organizationId: orgId,
 						doctorId: doc.id,
 						periodKey,
+						periodEndMonth: toStr.slice(0, 7),
 						fromDate,
 						toDate,
 						payoutModel: isRental ? "chair_rental" : "percentage",
@@ -692,8 +691,9 @@ export async function handleManageStaffAnalytics(
 						netPayoutKopecks: payoutKop,
 						laborCode137DeferredKopecks: calc.laborCode137DeferredKop ?? 0,
 						negativeCarryOverKopecks: calc.negativeCarryOverKop ?? 0,
-						markPaid: isPayout,
+						markPaid: payoutKop > 0 ? isPayout : false,
 						idempotencyKey: idemKey,
+						actorUserId: context.userId ?? null,
 					},
 					tx,
 				);

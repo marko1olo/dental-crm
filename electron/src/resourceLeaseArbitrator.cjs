@@ -146,6 +146,7 @@ function resolveMemoryGovernorProfile({
 		lowSpecMode: spec.lowSpecMode,
 		env: {
 			DENTE_MEMORY_TIER: spec.tier,
+			DENTE_LOW_SPEC: spec.lowSpecMode ? "1" : "0",
 			DENTE_LOW_SPEC_MODE: spec.lowSpecMode ? "1" : "0",
 			DENTE_PG_POOL_MAX: String(spec.pg.poolMax),
 			DENTE_ML_IDLE_UNLOAD_MS: String(spec.mlIdleUnloadMs),

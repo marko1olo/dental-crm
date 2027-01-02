@@ -38,6 +38,7 @@ describe("MINE-15: Hardware-Aware Memory Governor, PG18 Tiering & Zero-Brick Int
 		assert.equal(potato4g.allowResidentMlWorkers, false);
 		assert.equal(potato4g.cbctMaxVolumeDim, 256);
 		assert.equal(potato4g.env.DENTE_MEMORY_TIER, "potato");
+		assert.equal(potato4g.env.DENTE_LOW_SPEC, "1");
 		assert.equal(potato4g.env.DENTE_LOW_SPEC_MODE, "1");
 		assert.equal(potato4g.env.DENTE_PG_POOL_MAX, "5");
 
@@ -69,6 +70,8 @@ describe("MINE-15: Hardware-Aware Memory Governor, PG18 Tiering & Zero-Brick Int
 		assert.equal(pro16g.allowResidentMlWorkers, true);
 		assert.equal(pro16g.cbctMaxVolumeDim, 512);
 		assert.equal(pro16g.env.DENTE_MEMORY_TIER, "pro");
+		assert.equal(pro16g.env.DENTE_LOW_SPEC, "0");
+		assert.equal(pro16g.env.DENTE_LOW_SPEC_MODE, "0");
 
 		const envOverride = supervisor.resolveMemoryGovernorProfile({
 			totalMemoryBytes: 16 * GIB,
@@ -155,6 +158,7 @@ describe("MINE-15: Hardware-Aware Memory Governor, PG18 Tiering & Zero-Brick Int
 		assert.equal(capturedSpawns[0]?.args[1], fakeEntry);
 		assert.equal(capturedSpawns[0]?.env.DENTE_MEMORY_TIER, "potato");
 		assert.equal(capturedSpawns[0]?.env.DENTE_PG_POOL_MAX, "5");
+		assert.equal(capturedSpawns[0]?.env.DENTE_LOW_SPEC, "1");
 		assert.equal(capturedSpawns[0]?.env.DENTE_LOW_SPEC_MODE, "1");
 		assert.equal(capturedSpawns[0]?.env.DENTE_AI_ALLOW_DIRECT_FALLBACK, "0");
 

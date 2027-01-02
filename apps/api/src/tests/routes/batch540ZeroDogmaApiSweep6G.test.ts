@@ -291,6 +291,29 @@ describe("Batch540 Zero-Dogma API Sweep (6G PG18 + pure modules)", () => {
 			});
 		});
 		try {
+			// Without explicit clinicSchedule -> utilizationBps stays null (no fabricated 12h/day dogma)
+			const netOneNoSchedule = await withTenantReadCtx(ORG_ZERO_CHAIRS, (tx) =>
+				getNetworkConsolidatedPnlInTx(tx, {
+					organizationId: ORG_ZERO_CHAIRS,
+					query: { from: "2026-08-01", to: "2026-08-31" },
+				}),
+			);
+			assert.equal(netOneNoSchedule.branches[0]?.activeChairsCount, 1);
+			assert.equal(netOneNoSchedule.branches[0]?.utilizationBps, null);
+
+			// With explicit clinicSchedule -> numeric utilizationBps computed from working hours
+			await withFixtureTenant(ORG_ZERO_CHAIRS, async (tx) => {
+				await tx
+					.update(organizations)
+					.set({
+						clinicSchedule: {
+							workdayStart: "09:00",
+							workdayEnd: "21:00",
+							workingDays: [1, 2, 3, 4, 5, 6],
+						},
+					})
+					.where(eq(organizations.id, ORG_ZERO_CHAIRS));
+			});
 			const netOne = await withTenantReadCtx(ORG_ZERO_CHAIRS, (tx) =>
 				getNetworkConsolidatedPnlInTx(tx, {
 					organizationId: ORG_ZERO_CHAIRS,
@@ -302,6 +325,10 @@ describe("Batch540 Zero-Dogma API Sweep (6G PG18 + pure modules)", () => {
 		} finally {
 			await withFixtureTenant(ORG_ZERO_CHAIRS, async (tx) => {
 				await tx.delete(chairs).where(eq(chairs.id, tempChairId));
+				await tx
+					.update(organizations)
+					.set({ clinicSchedule: null })
+					.where(eq(organizations.id, ORG_ZERO_CHAIRS));
 			});
 		}
 

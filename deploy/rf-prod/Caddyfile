@@ -27,6 +27,19 @@
 	}
 }
 
+# Narrow security headers for public patient portal (no Electron loopback 127.0.0.1:4190, no mic/camera)
+(dente_portal_security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://portal.dentecrm.ru wss://portal.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "microphone=(), camera=(), geolocation=(), payment=()"
+		-Server
+	}
+}
+
 # Cross-Origin Isolation headers required by SharedArrayBuffer (3D CBCT Darkroom / WASM workers).
 # Uses COEP "credentialless" scoped STRICTLY to the clinical SPA handler (NOT /api/*, NOT portal.*)
 # so payment acquiring redirects/callbacks (SBP/YooKassa/Sber), Telegram WebApp, and Electron loopback
@@ -376,7 +389,7 @@ updates.dentecrm.ru {
 # 4. PATIENT PORTAL, PRE-VISIT INTAKE & TELEGRAM MINI APP (portal.dentecrm.ru)
 # ------------------------------------------------------------------------------
 portal.dentecrm.ru {
-	import dente_security_headers
+	import dente_portal_security_headers
 
 	handle /api/events/sse* {
 		reverse_proxy dente-api-1:4100 dente-api-2:4100 {
@@ -519,12 +532,6 @@ dentecrm.ru {
 		~^\|0\|([abcd])\|   ${1}
 		~^\|0\|\|([abcd])$  ${1}
 		default             a
-	}
-
-	map "{ab_query}|{ab_is_bot}|{ab_cookie}" {ab_should_set_cookie} {
-		~^[abcd]\|0\|  1
-		~^\|0\|$       1
-		default        0
 	}
 
 	# Admin-only and fleet/release control-plane routes are blocked at the public website edge

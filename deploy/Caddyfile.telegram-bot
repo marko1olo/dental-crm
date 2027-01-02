@@ -1,5 +1,14 @@
 {$DOMAIN_NAME:bot.dentecrm.ru} {
 	# Automatic HTTPS via Let's Encrypt / ZeroSSL
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "microphone=(), camera=(), geolocation=(), payment=()"
+		-Server
+	}
 	encode zstd gzip
 
 	# Telegram Bot Webhook endpoint proxy

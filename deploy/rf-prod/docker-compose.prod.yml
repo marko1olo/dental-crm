@@ -54,6 +54,7 @@ services:
       - STATUS_UPSTREAM=${STATUS_UPSTREAM:-uptime-kuma:3001}
       - RU_DNS_PROVIDER=${RU_DNS_PROVIDER:-selectel}
       - RU_DNS_API_TOKEN=${RU_DNS_API_TOKEN:-}
+      - DENTE_EMBED_FRAME_ANCESTORS=${DENTE_EMBED_FRAME_ANCESTORS:-}
     depends_on:
       dente-api-1:
         condition: service_healthy
@@ -147,6 +148,8 @@ services:
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
       - DENTE_DEPLOYMENT_MODE=cloud_saas
+      # Read-only HA replicas delegate cluster backups to wal-g sidecar.
+      - DENTE_BACKUP_MODE=off
       - DENTE_PROCESS_ROLE=${DENTE_PROCESS_ROLE:-all}
       - DENTE_DISABLE_MDNS=${DENTE_DISABLE_MDNS:-1}
       - DENTE_DISABLE_LAN_DISCOVERY=${DENTE_DISABLE_LAN_DISCOVERY:-1}
@@ -232,6 +235,8 @@ services:
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
       - DENTE_DEPLOYMENT_MODE=cloud_saas
+      # Read-only HA replicas delegate cluster backups to wal-g sidecar.
+      - DENTE_BACKUP_MODE=off
       - DENTE_PROCESS_ROLE=${DENTE_PROCESS_ROLE:-all}
       - DENTE_DISABLE_MDNS=${DENTE_DISABLE_MDNS:-1}
       - DENTE_DISABLE_LAN_DISCOVERY=${DENTE_DISABLE_LAN_DISCOVERY:-1}

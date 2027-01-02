@@ -274,9 +274,10 @@ async function pruneDirectoryEntries(
 
 export async function pruneOldBackups(
 	retentionDays = Number(process.env.DENTE_BACKUP_RETENTION_DAYS ?? 30),
+	backupDir?: string | undefined,
 ): Promise<void> {
 	if (!Number.isFinite(retentionDays) || retentionDays <= 0) return;
-	const resolvedDir = path.resolve(backupsDirectory());
+	const resolvedDir = path.resolve(backupDir?.trim() || backupsDirectory());
 	const nowMs = Date.now();
 	const cutoffBackupMs = nowMs - retentionDays * 24 * 60 * 60 * 1000;
 	const cutoffPartMs = nowMs - ORPHAN_PART_RETENTION_MS;

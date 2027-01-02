@@ -312,15 +312,6 @@ export function registerBackupSnapshotRoutes(
 				});
 			}
 
-			const result = await createTenantEncryptedBackup(organizationId);
-			if (!result.success || !result.filePath) {
-				return reply.code(500).send({
-					ok: false,
-					error: "SNAPSHOT_CREATION_FAILED",
-					message: result.error ?? "Не удалось создать DENTETB2-снимок.",
-				});
-			}
-
 			const clusterMeta = await readStandbyClusterSnapshotMeta(organizationId);
 			if (!clusterMeta.ok) {
 				return reply.code(503).send({
@@ -330,26 +321,60 @@ export function registerBackupSnapshotRoutes(
 				});
 			}
 
-			const snapshotSha256 = result.sha256 ?? (await sha256FileStreaming(result.filePath));
-			reply.header("content-type", "application/octet-stream");
-			reply.header("x-dente-snapshot-sha256", snapshotSha256);
-			reply.header("x-dente-fencing-epoch", String(clusterMeta.fencingEpoch));
-			reply.header("x-dente-db-change-log-seq-id", String(clusterMeta.dbChangeLogSeqId));
-
-			if (signingKeyResult.status === "ready") {
-				// Клиент (warmLanStandbyDaemon.cjs) проверяет Ed25519-подпись
-				// над hex-строкой sha256-дайджеста снапшота.
-				const signature = crypto.sign(
-					null,
-					Buffer.from(snapshotSha256, "utf8"),
-					signingKeyResult.key,
-				);
-				reply.header("x-dente-snapshot-signature", signature.toString("base64"));
+			const result = await createTenantEncryptedBackup(organizationId, {
+				skipPrune: true,
+			});
+			if (!result.success || !result.filePath) {
+				return reply.code(500).send({
+					ok: false,
+					error: "SNAPSHOT_CREATION_FAILED",
+					message: result.error ?? "Не удалось создать DENTETB2-снимок.",
+				});
 			}
 
-			const contentLength = result.sizeBytes ?? (await fsp.stat(result.filePath)).size;
-			reply.header("content-length", String(contentLength));
-			return reply.send(fs.createReadStream(result.filePath));
+			const snapshotPath = result.filePath;
+			let snapshotCleaned = false;
+			const cleanupSnapshotFile = (): void => {
+				if (snapshotCleaned) return;
+				snapshotCleaned = true;
+				void fsp.unlink(snapshotPath).catch((unlinkErr: unknown) => {
+					if (!isEnoentError(unlinkErr)) {
+						logger.warn(
+							{ err: safeLogError(unlinkErr), organizationId, snapshotPath },
+							"Не удалось удалить временный файл снапшота после выдачи",
+						);
+					}
+				});
+			};
+
+			try {
+				const snapshotSha256 = result.sha256 ?? (await sha256FileStreaming(snapshotPath));
+				reply.header("content-type", "application/octet-stream");
+				reply.header("x-dente-snapshot-sha256", snapshotSha256);
+				reply.header("x-dente-fencing-epoch", String(clusterMeta.fencingEpoch));
+				reply.header("x-dente-db-change-log-seq-id", String(clusterMeta.dbChangeLogSeqId));
+
+				if (signingKeyResult.status === "ready") {
+					// Клиент (warmLanStandbyDaemon.cjs) проверяет Ed25519-подпись
+					// над hex-строкой sha256-дайджеста снапшота.
+					const signature = crypto.sign(
+						null,
+						Buffer.from(snapshotSha256, "utf8"),
+						signingKeyResult.key,
+					);
+					reply.header("x-dente-snapshot-signature", signature.toString("base64"));
+				}
+
+				const contentLength = result.sizeBytes ?? (await fsp.stat(snapshotPath)).size;
+				reply.header("content-length", String(contentLength));
+				const stream = fs.createReadStream(snapshotPath);
+				stream.once("close", cleanupSnapshotFile);
+				stream.once("error", cleanupSnapshotFile);
+				return reply.send(stream);
+			} catch (streamPrepErr) {
+				cleanupSnapshotFile();
+				throw streamPrepErr;
+			}
 		},
 	});
 

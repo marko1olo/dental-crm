@@ -294,14 +294,56 @@ export function computeShareBps(
 }
 
 export function toExactIntKopecks(value: unknown): number {
+	if (value === null || value === undefined) {
+		return 0;
+	}
 	if (typeof value === "number") {
-		return Number.isFinite(value) ? Math.trunc(value) : 0;
+		if (!Number.isFinite(value)) {
+			throw new NetworkDomainError(
+				400,
+				"InvalidKopecksValue",
+				`Некорректное денежное значение: ${String(value)}`,
+			);
+		}
+		const truncated = Math.trunc(value);
+		if (!Number.isSafeInteger(truncated)) {
+			throw new NetworkDomainError(
+				400,
+				"InvalidKopecksValue",
+				`Денежное значение выходит за безопасный целочисленный диапазон: ${String(value)}`,
+			);
+		}
+		return truncated;
 	}
 	if (typeof value === "bigint") {
+		if (
+			value > BigInt(Number.MAX_SAFE_INTEGER) ||
+			value < BigInt(Number.MIN_SAFE_INTEGER)
+		) {
+			throw new NetworkDomainError(
+				400,
+				"InvalidKopecksValue",
+				`Денежное значение выходит за безопасный целочисленный диапазон: ${value.toString()}`,
+			);
+		}
 		return Number(value);
 	}
-	if (typeof value === "string" && value.trim().length > 0) {
-		return parseStrictInteger(value, 10) ?? 0;
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (trimmed.length === 0) return 0;
+		const parsed = parseStrictInteger(trimmed, 10);
+		if (parsed === null || !Number.isSafeInteger(parsed)) {
+			throw new NetworkDomainError(
+				400,
+				"InvalidKopecksValue",
+				`Некорректное денежное значение: ${trimmed}`,
+			);
+		}
+		return parsed;
 	}
-	return 0;
+	throw new NetworkDomainError(
+		400,
+		"InvalidKopecksValue",
+		`Некорректный тип денежного значения: ${typeof value}`,
+	);
 }

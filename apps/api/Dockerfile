@@ -37,8 +37,10 @@ FROM node:22-alpine AS runner
 RUN apk add --no-cache libc6-compat ca-certificates
 WORKDIR /app
 
-# Copy the built output and dependencies
-COPY --from=installer /app .
+# Copy the built output and dependencies owned by unprivileged node user (uid/gid 1000)
+COPY --from=installer --chown=node:node /app .
+
+USER node
 
 # Expose API port
 EXPOSE 4100

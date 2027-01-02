@@ -121,8 +121,22 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 					name: "ООО Дента Сеть",
 					inn: "7701123456",
 					clinicMode: "network_clinic",
+					clinicSchedule: {
+						workdayStart: "09:00",
+						workdayEnd: "21:00",
+						workingDays: [1, 2, 3, 4, 5, 6],
+					},
 				})
-				.onConflictDoNothing();
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: {
+						clinicSchedule: {
+							workdayStart: "09:00",
+							workdayEnd: "21:00",
+							workingDays: [1, 2, 3, 4, 5, 6],
+						},
+					},
+				});
 
 			await tx
 				.insert(clinics)

@@ -10,6 +10,7 @@
 # ==============================================================================
 
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
@@ -26,10 +27,15 @@ source "$ENV_FILE"
 set +a
 
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
-BACKUP_DIR="/tmp/dente_backup_${TIMESTAMP}"
+BACKUP_DIR="$(mktemp -d "/tmp/dente_backup_${TIMESTAMP}.XXXXXX")"
 BACKUP_ARCHIVE="${SCRIPT_DIR}/logs/dente_vps_backup_${TIMESTAMP}.tar.gz"
+CADDY_VOLUME="${COMPOSE_PROJECT_NAME:-deploy}_caddy_data"
 
-mkdir -p "$BACKUP_DIR"
+cleanup_backup_dir() {
+    rm -rf "$BACKUP_DIR"
+}
+trap cleanup_backup_dir EXIT
+
 mkdir -p "${SCRIPT_DIR}/logs"
 
 echo "[Backup] Starting backup at $(date)..."
@@ -38,12 +44,29 @@ echo "[Backup] Starting backup at $(date)..."
 BACKUP_ERRORS=0
 if docker compose -f docker-compose.prod.yml ps redis | grep -q "Up"; then
     echo "[Backup] Triggering Redis BGSAVE..."
+    PREV_LASTSAVE="$(docker compose -f docker-compose.prod.yml exec -T -e REDISCLI_AUTH="${REDIS_PASSWORD}" redis redis-cli LASTSAVE 2>/dev/null || echo "")"
     if ! docker compose -f docker-compose.prod.yml exec -T -e REDISCLI_AUTH="${REDIS_PASSWORD}" redis redis-cli BGSAVE; then
         echo "[Backup] ERROR: Redis BGSAVE failed!" >&2
         BACKUP_ERRORS=$((BACKUP_ERRORS + 1))
     else
-        sleep 3
-        if ! docker compose -f docker-compose.prod.yml cp redis:/data/dump.rdb "${BACKUP_DIR}/dump.rdb"; then
+        BGSAVE_DONE=0
+        for _ in $(seq 1 30); do
+            CUR_LASTSAVE="$(docker compose -f docker-compose.prod.yml exec -T -e REDISCLI_AUTH="${REDIS_PASSWORD}" redis redis-cli LASTSAVE 2>/dev/null || echo "")"
+            INFO_PERSIST="$(docker compose -f docker-compose.prod.yml exec -T -e REDISCLI_AUTH="${REDIS_PASSWORD}" redis redis-cli INFO persistence 2>/dev/null || echo "")"
+            if [ -n "$CUR_LASTSAVE" ] && [ "$CUR_LASTSAVE" != "$PREV_LASTSAVE" ]; then
+                BGSAVE_DONE=1
+                break
+            fi
+            if printf '%s\n' "$INFO_PERSIST" | tr -d '\r' | grep -qx 'rdb_bgsave_in_progress:0' && printf '%s\n' "$INFO_PERSIST" | tr -d '\r' | grep -qx 'rdb_last_bgsave_status:ok'; then
+                BGSAVE_DONE=1
+                break
+            fi
+            sleep 1
+        done
+        if [ "$BGSAVE_DONE" -ne 1 ]; then
+            echo "[Backup] ERROR: Redis BGSAVE timed out waiting for LASTSAVE!" >&2
+            BACKUP_ERRORS=$((BACKUP_ERRORS + 1))
+        elif ! docker compose -f docker-compose.prod.yml cp redis:/data/dump.rdb "${BACKUP_DIR}/dump.rdb"; then
             echo "[Backup] ERROR: Failed to copy Redis dump.rdb!" >&2
             BACKUP_ERRORS=$((BACKUP_ERRORS + 1))
         fi
@@ -56,8 +79,8 @@ if [ -d "services/booking-server/data" ]; then
 fi
 
 # 3. Copy Caddy data (certificates)
-if docker volume inspect deploy_caddy_data &>/dev/null; then
-    if ! docker run --rm -v deploy_caddy_data:/data -v "${BACKUP_DIR}:/backup" alpine tar czf /backup/caddy_certs.tar.gz -C /data .; then
+if docker volume inspect "$CADDY_VOLUME" &>/dev/null; then
+    if ! docker run --rm -v "${CADDY_VOLUME}:/data:ro" -v "${BACKUP_DIR}:/backup" alpine tar czf /backup/caddy_certs.tar.gz -C /data .; then
         echo "[Backup] ERROR: Failed to archive Caddy TLS data!" >&2
         BACKUP_ERRORS=$((BACKUP_ERRORS + 1))
     fi
@@ -86,7 +109,8 @@ if [ -n "${S3_ENDPOINT:-}" ] && [ -n "${S3_BUCKET:-}" ] && [ -n "${S3_ACCESS_KEY
         aws --endpoint-url="$S3_ENDPOINT" s3 cp "$BACKUP_ARCHIVE" "s3://${S3_BUCKET}/$(basename "$BACKUP_ARCHIVE")"
         echo "[Backup] Successfully uploaded to S3 via aws-cli."
     else
-        echo "[Backup] aws-cli not installed. Saved locally in ${BACKUP_ARCHIVE}."
+        echo "[Backup] ERROR: S3 is configured in .env, but aws-cli is not installed!" >&2
+        exit 1
     fi
 else
     echo "[Backup] S3 not configured in .env. Backup saved locally in ${BACKUP_ARCHIVE}."

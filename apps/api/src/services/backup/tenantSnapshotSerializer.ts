@@ -408,7 +408,7 @@ async function executeTenantEncryptedBackup(
 			"Потоковая резервная копия клиники DENTETB2 создана и зашифрована",
 		);
 		if (!options?.skipPrune) {
-			await pruneOldBackups();
+			await pruneOldBackups(undefined, targetDir);
 		}
 		return {
 			success: true,
