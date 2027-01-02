@@ -1,5 +1,14 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
+> **Срез `2027-01-02` (`HEAD = 3d9be9f536`, `DocsSync-Wave60` — `Audit59-RO A59-10..14,20,26,28,29`):**
+> - **🔴 Открыто (`Audit59-RO` CBCT/DICOM):**
+>   * **`A59-10` [Critical]** (`ingestPipeline.ts:389-405+`): гонка промоушена `storagePath` (`auto-bound` до завершения копирования / перезаписи).
+>   * **`A59-11` [Major]** (`studyIngestCore.ts`): `ingestBatch(Buffer[])` держит все срезы в RAM → OOM на 4 ГБ ПК.
+>   * **`A59-12` [Major]** (`UnifiedCbctSharedGlEngine.ts`): нет `isContextLost`, утечка VRAM, `preserveDrawingBuffer: true`.
+>   * **`A59-13` [Minor]** (`cbctAutoArchEngine.ts`): хардкод HU/Z; **`A59-14` [Minor]**: rollover дат, lock, single-hop merge, синхронный `readdirSync`.
+>   * **`A59-20` [Major]** (`dicomRoutes.ts:270-325,415-465,573-616`): `GET /pending` жёсткий `.limit(100)`, `POST /dismiss` и `POST /scan-now` без `ensureClinicalImagingAccess`/`rejectDoctorImagingAction`, утечка дозы при перепривязке исследования.
+>   * **`A59-26` [Minor]**: `UnifiedCbctSharedGlEngine` не подключён и отсутствует в `cbctMemoryPurge`; **`A59-28` [UX]** (`imagingApi.ts`): `?? true`, фейк `new Date()`, потеря `bigint` string; **`A59-29` [UX]** (`useDicomImportManager`/`useDicomDaemonStatus`): глотают `rejected`, 30с-поллинг при `401/403`.
+>
 > **Срез `2027-01-02` (`HEAD = 01cd9c9e81`, `DocsSync-Wave58` — `B588/B591/B594` ✅ + `Audit56-RO`):**
 > - **✅ В `HEAD = 01cd9c9e81` (`Wave58`):** `B588` (`630a49ca08`) — `unbindStudy` переведён на `reactivateUnmatchedImagingTaskInTx` + SQL `activeCount`; `B591` (`daae9cfceb`) — `7za` timeout/RAR/part cleanup, post-success vatech, `BoundedTtlMap` + ограниченный список ошибок в `crawlerDaemon.ts`; `B594` (`bac0efe061`) — `duplicateScorer countryCode`.
 > - **🔴 Открыто (`Audit56-RO` + `DDL 0365+`):** ревизия голого `} catch {` в `vatechDirectBridgeService.ts:78`; `imaging_studies (organization_id, binding_status, created_at DESC, id DESC)` + дроп дублей (`:8437/8455`, `:8439/8457`, `:8441/8463`), `proactive_clinical_alerts` GIN/`text_pattern_ops`/severity idx, `unmatched_imaging_inbox` & `clinical_ops_tasks`.
