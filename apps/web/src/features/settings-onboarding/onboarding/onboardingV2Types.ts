@@ -89,15 +89,35 @@ export const onboardingV2AiPreviewResponseSchema = z
 
 export type OnboardingV2AiPreviewResponse = z.infer<typeof onboardingV2AiPreviewResponseSchema>;
 
+export const onboardingV2PendingInviteSchema = z
+	.object({
+		email: z.string(),
+		role: z.string(),
+		inviteLink: z.string(),
+		expiresAt: z.string(),
+	})
+	.strict();
+
+export const onboardingV2PendingCredentialSchema = z
+	.object({
+		fullName: z.string(),
+		role: z.string(),
+		tempPin: z.string(),
+		note: z.string(),
+	})
+	.strict();
+
 export const onboardingV2CompleteResponseSchema = z
 	.object({
 		success: z.boolean(),
 		clinicId: z.string().uuid(),
-		mode: z.enum(["solo_doctor", "small_clinic", "network_clinic"]),
+		mode: z.enum(["solo_doctor", "one_chair", "small_clinic", "network_clinic"]),
 		timezone: z.string(),
 		chairsCount: z.number().int().nonnegative(),
 		servicesCreatedCount: z.number().int().nonnegative(),
 		staffCreatedCount: z.number().int().nonnegative(),
+		pendingInvites: z.array(onboardingV2PendingInviteSchema).optional(),
+		pendingCredentials: z.array(onboardingV2PendingCredentialSchema).optional(),
 		onboardingCompleted: z.boolean(),
 	})
 	.strict();

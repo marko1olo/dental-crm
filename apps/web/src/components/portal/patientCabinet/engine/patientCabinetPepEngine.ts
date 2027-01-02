@@ -52,7 +52,12 @@ export async function signConsentViaServerApi(
 	pepCode: string,
 	token?: string,
 	signatureSvg?: string,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+	success: boolean;
+	error?: string | undefined;
+	snapshotStatus?: "saved" | "pending_retry" | undefined;
+	snapshotWarning?: string | undefined;
+}> {
 	try {
 		return await signPortalConsentViaOtpApi(consentId, pepCode, token, signatureSvg);
 	} catch (err) {

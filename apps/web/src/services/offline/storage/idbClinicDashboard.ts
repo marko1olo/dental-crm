@@ -257,15 +257,23 @@ export function createOfflineFallbackDashboard(
 		"";
 	const clinicName =
 		rawProfileName || (allowDemoFixtures ? "Демо-кабинет" : "Рабочий кабинет (без связи)");
+	const isOneChair = profile?.mode === "one_chair";
 	const isSolo =
-		profile?.scale === "solo" ||
-		profile?.mode === "solo_doctor" ||
-		profile?.mode === "single_doctor" ||
-		profile?.mode === "solo" ||
-		profile?.mode === "one_chair";
+		!isOneChair &&
+		(profile?.scale === "solo" ||
+			profile?.mode === "solo_doctor" ||
+			profile?.mode === "single_doctor" ||
+			profile?.mode === "solo");
+	const resolvedMode: ClinicMode = isSolo
+		? "solo_doctor"
+		: isOneChair
+			? "one_chair"
+			: profile?.mode === "network_clinic"
+				? "network_clinic"
+				: "small_clinic";
 
 	const chairsList: Chair[] = allowDemoFixtures
-		? isSolo
+		? isSolo || isOneChair
 			? [
 					{
 						id: DEMO_CHAIR_1_ID,
@@ -398,7 +406,7 @@ export function createOfflineFallbackDashboard(
 				inn: null,
 				address: null,
 				phone: null,
-				mode: (isSolo ? "solo_doctor" : profile?.mode === "solo_doctor" ? "solo_doctor" : "small_clinic") as ClinicMode,
+				mode: resolvedMode,
 				timezone: clinicTz,
 				defaultVisitMinutes: 30,
 				scheduleDefaults: {
@@ -422,8 +430,8 @@ export function createOfflineFallbackDashboard(
 		patients: starterPatients,
 		shiftIntelligence: {
 			modeFit: {
-				title: isSolo ? "Один кабинет" : "Клиника",
-				mode: (isSolo ? "solo_doctor" : "small_clinic"),
+				title: isSolo ? "Личная практика" : isOneChair ? "Один кабинет" : "Клиника",
+				mode: resolvedMode,
 				fitScore: shouldSeedDemo ? 100 : 0,
 				blockers: [],
 				upgrades: [],

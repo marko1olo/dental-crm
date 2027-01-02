@@ -44,6 +44,10 @@ export async function seedDemoDataForPreset(
 	preset: PresetName,
 	numberOfChairs?: number,
 ): Promise<void> {
+	if (!isDemoShowcaseMode() || !isDemoOrganizationId(organizationId)) {
+		return;
+	}
+
 	await withTenantWriteCtx(organizationId, async (tx) => {
 		// Safety: only seed if no patients exist yet for this org
 		const existing = await tx
@@ -82,10 +86,6 @@ export async function seedDemoDataForPreset(
 					await tx.insert(schema.chairs).values(chairsToInsert);
 				}
 			}
-		}
-
-		if (!isDemoShowcaseMode() || !isDemoOrganizationId(organizationId)) {
-			return;
 		}
 
 		if (preset === "solo_therapist") {
@@ -418,10 +418,53 @@ export async function executeWorkspacePresetApplyTx(
 		});
 	}
 	const existingRaw = isPlainRecord(existing.flags) ? existing.flags : {};
+	const currentFlags = workspaceFlagsFromStorage(existing.flags);
+	const isAlreadyOnboarded = existingRaw.onboardingCompleted === true;
+	const hideUnlistedModules = parsedBody.data.hideUnlistedModules === true;
+	const confirmOverwrite = parsedBody.data.confirmOverwrite === true;
+	const applyRecommendedDefaults = parsedBody.data.applyRecommendedDefaults === true;
+
+	if (isAlreadyOnboarded && hideUnlistedModules && !confirmOverwrite) {
+		return reply.code(409).send({
+			error: "PresetOverwriteConfirmRequired",
+			reason: "preset_overwrite_confirm_required",
+			message:
+				"Подтвердите скрытие уже включённых разделов перед сменой профиля. Данные в базе при этом сохранятся.",
+		});
+	}
+
+	const nextPresetPatch: Partial<WorkspaceFeatureFlags> = {};
+	if (isAlreadyOnboarded && !hideUnlistedModules) {
+		if (applyRecommendedDefaults) {
+			if (finalFlags.hasAssistants) nextPresetPatch.hasAssistants = true;
+			if (finalFlags.hasMultipleChairs) nextPresetPatch.hasMultipleChairs = true;
+			if (finalFlags.hasDentalLab) nextPresetPatch.hasDentalLab = true;
+			if (finalFlags.hasInsuranceCoPay) nextPresetPatch.hasInsuranceCoPay = true;
+			if (finalFlags.hasInstallments) nextPresetPatch.hasInstallments = true;
+			if (finalFlags.hasOrthodontics) nextPresetPatch.hasOrthodontics = true;
+			if (finalFlags.hasTasks) nextPresetPatch.hasTasks = true;
+			if (finalFlags.hasReclamations) nextPresetPatch.hasReclamations = true;
+			if (finalFlags.hasPediatricMode) nextPresetPatch.hasPediatricMode = true;
+			if (finalFlags.isOmniRole) nextPresetPatch.isOmniRole = true;
+			if (finalFlags.hasPayrollModule) nextPresetPatch.hasPayrollModule = true;
+			if (finalFlags.hasMarketingModule) nextPresetPatch.hasMarketingModule = true;
+			if (finalFlags.hasAnalyticsModule) nextPresetPatch.hasAnalyticsModule = true;
+			if (finalFlags.hasInventoryModule) nextPresetPatch.hasInventoryModule = true;
+			if (finalFlags.aiEnableTreatmentPlan) nextPresetPatch.aiEnableTreatmentPlan = true;
+			if (finalFlags.aiEnableRecommendations) nextPresetPatch.aiEnableRecommendations = true;
+			if (finalFlags.aiEnableDocuments) nextPresetPatch.aiEnableDocuments = true;
+		}
+		if (parsedBody.data.hasPediatricMode !== undefined) {
+			nextPresetPatch.hasPediatricMode = parsedBody.data.hasPediatricMode;
+		}
+	} else {
+		Object.assign(nextPresetPatch, finalFlags);
+	}
+
 	const savedFlags = workspaceFlagsFromStorage({
-		...workspaceFlagsFromStorage(existing.flags),
-		...finalFlags,
-		workspacePreset: presetName,
+		...currentFlags,
+		...nextPresetPatch,
+		workspacePreset: validPresetName,
 	});
 
 	await tx
@@ -436,17 +479,19 @@ export async function executeWorkspacePresetApplyTx(
 		.where(eq(schema.organizations.id, organizationId));
 
 	const numberOfChairs = parsedBody.data.numberOfChairs;
-	onTenantTxCommit(() => {
-		void runDetachedInTenantCtx(organizationId, async () => {
-			await seedDemoDataForPreset(
-				organizationId,
-				validPresetName,
-				numberOfChairs,
+	if (isDemoShowcaseMode() && isDemoOrganizationId(organizationId)) {
+		onTenantTxCommit(() => {
+			void runDetachedInTenantCtx(organizationId, async () => {
+				await seedDemoDataForPreset(
+					organizationId,
+					validPresetName,
+					numberOfChairs,
+				);
+			}).catch((e: unknown) =>
+				req.log.error({ err: e }, "Workspace preset demo seeding failed"),
 			);
-		}).catch((e: unknown) =>
-			req.log.error({ err: e }, "Workspace preset demo seeding failed"),
-		);
-	});
+		});
+	}
 
 	return { ok: true, preset: validPresetName, flags: savedFlags };
 }

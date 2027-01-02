@@ -210,7 +210,12 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 				if (isStale()) return;
 				const unwrapped = unwrapApiEnvelope(json);
 				const parsed = parseLoungeQueuePayload(unwrapped);
-				if (isStale() || !parsed) return;
+				if (isStale()) return;
+				if (!parsed) {
+					setRequiresAuth(false);
+					setConnectionError("Не удалось обновить очередь: сервер вернул некорректный ответ");
+					return;
+				}
 
 				setRequiresAuth(false);
 				setConnectionError(null);

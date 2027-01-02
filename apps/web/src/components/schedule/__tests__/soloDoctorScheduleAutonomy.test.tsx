@@ -24,7 +24,7 @@ describe("Solo Doctor Schedule Autonomy (Mandates 8e, 8n)", () => {
 		assert.equal(DEFAULT_SOLO_CHAIR.isActive, true);
 	});
 
-	it("renders ScheduleGrid with DEFAULT_SOLO_CHAIR when chairs array is completely empty", () => {
+	it("renders ScheduleZeroChairsEmptyState when chairs array is explicitly empty (Batch612 F-20)", () => {
 		const emptyChairsDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
 				profile: {
@@ -72,14 +72,12 @@ describe("Solo Doctor Schedule Autonomy (Mandates 8e, 8n)", () => {
 			})
 		);
 
-		assert.match(html, /Кресло 1 \(Основное\)/);
-		assert.match(html, /repeat\(1, minmax\((180|200)px, 1fr\)\)/);
-		assert.match(html, /09:00/);
-		assert.match(html, /18:00/);
+		assert.match(html, /schedule-zero-chairs-empty-state/);
+		assert.equal(html.includes("Кресло 1 (Основное)"), false);
 	});
 
 	it("renders ScheduleGrid with DEFAULT_SOLO_CHAIR when clinicSettings has undefined chairs", () => {
-		const undefinedChairsDashboard: Dashboard = createTestDashboard({
+		const baseDashboard: Dashboard = createTestDashboard({
 			clinicSettings: {
 				profile: {
 					timezone: "Europe/Moscow",
@@ -89,6 +87,10 @@ describe("Solo Doctor Schedule Autonomy (Mandates 8e, 8n)", () => {
 			appointments: [],
 			patients: [],
 		});
+		const undefinedChairsDashboard: Dashboard = {
+			...baseDashboard,
+			clinicSettings: Object.assign({}, baseDashboard.clinicSettings, { chairs: undefined }),
+		};
 
 		const html = renderToString(
 			React.createElement(ScheduleGrid, {

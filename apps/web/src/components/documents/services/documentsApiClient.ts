@@ -48,6 +48,40 @@ export interface JsonMutationResult {
 	readonly errorMessage: string | null;
 }
 
+export interface DocumentSnapshotOutcome {
+	readonly status: "saved" | "pending_retry" | "skipped" | null;
+	readonly warning: string | null;
+}
+
+const DEFAULT_SNAPSHOT_PENDING_RETRY_WARNING =
+	"Документ подписан, но архивная копия для печати временно не записалась на диск. Повторите выгрузку позже.";
+
+export function readDocumentSnapshotOutcome(payload: unknown): DocumentSnapshotOutcome {
+	const unwrapped = unwrapApiEnvelope(payload);
+	const record =
+		toPlainRecordOrNull(unwrapped) ??
+		toPlainRecordOrNull(payload);
+	if (!record) {
+		return { status: null, warning: null };
+	}
+	const rawStatus = record.snapshotStatus;
+	const status: DocumentSnapshotOutcome["status"] =
+		rawStatus === "saved" || rawStatus === "pending_retry" || rawStatus === "skipped"
+			? rawStatus
+			: null;
+	const rawWarning =
+		typeof record.snapshotWarning === "string" && record.snapshotWarning.trim().length > 0
+			? record.snapshotWarning.trim()
+			: null;
+	if (status === "pending_retry") {
+		return {
+			status,
+			warning: rawWarning ?? DEFAULT_SNAPSHOT_PENDING_RETRY_WARNING,
+		};
+	}
+	return { status, warning: rawWarning };
+}
+
 function isPatientPayload(value: unknown): value is Patient {
 	if (!isPlainRecord(value)) return false;
 	return typeof value.id === "string" && typeof value.fullName === "string";

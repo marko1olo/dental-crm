@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { showToast } from "../../../../GlobalToast";
 import { resolvePortalToken } from "../../../../../services/portalApi.js";
 import {
 	sendPortalSmsOtp,
@@ -126,6 +127,14 @@ export function useCabinetConsentSigning(
 			if (!serverValidation.success) {
 				setOtpError(serverValidation.error || "Неверный код подтверждения из SMS.");
 				return;
+			}
+			if (serverValidation.snapshotStatus === "pending_retry") {
+				showToast(
+					serverValidation.snapshotWarning ||
+						"Согласие подписано, но архивная копия для печати временно не записалась на диск. Повторите выгрузку позже.",
+					"warning",
+					8000,
+				);
 			}
 
 			const baseSigned = signConsentWithPep(consentSnapshot, data.phone, code, data.fullName);

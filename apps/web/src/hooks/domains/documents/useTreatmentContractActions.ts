@@ -10,8 +10,11 @@ import {
 	saveDocumentIssueSignatureDraft,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
-import { postUkepDocumentSignature } from "../../../components/documents/services/documentsApiClient";
-import { getErrorStatus } from "../../../lib/apiResponseHandler";
+import {
+	postUkepDocumentSignature,
+	readDocumentSnapshotOutcome,
+} from "../../../components/documents/services/documentsApiClient";
+import { getErrorStatus, safeReadJsonRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import {
 	resolveActiveClinicQueryOrgId,
@@ -265,7 +268,13 @@ export function useTreatmentContractActions(
 				showToast(msg, "error");
 				return false;
 			}
-			showToast("Подпись пациента сохранена", "success");
+			const responsePayload = await safeReadJsonRecord(response, "useTreatmentContractActions");
+			const snapshotOutcome = readDocumentSnapshotOutcome(responsePayload);
+			if (snapshotOutcome.status === "pending_retry" && snapshotOutcome.warning) {
+				showToast(snapshotOutcome.warning, "warning", 8000);
+			} else {
+				showToast("Подпись пациента сохранена", "success");
+			}
 			await invalidateDomains(["documents", "patients"]);
 			setError(null);
 			return true;
@@ -310,7 +319,13 @@ export function useTreatmentContractActions(
 				showToast(msg, "error");
 				return false;
 			}
-			showToast("Документ подписан электронной подписью", "success");
+			const ukepPayload = await safeReadJsonRecord(response, "useTreatmentContractActions");
+			const snapshotOutcome = readDocumentSnapshotOutcome(ukepPayload);
+			if (snapshotOutcome.status === "pending_retry" && snapshotOutcome.warning) {
+				showToast(snapshotOutcome.warning, "warning", 8000);
+			} else {
+				showToast("Документ подписан электронной подписью", "success");
+			}
 			await invalidateDomains(["documents", "patients"]);
 			setError(null);
 			return true;

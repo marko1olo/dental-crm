@@ -77,12 +77,26 @@ const ADDRESS_TIMEZONE_HINTS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/казан|татарстан|набережные челны|чебоксар|йошкар-ол|москв|петербург|спб|питер|сочи|краснодар|ростов|воронеж|нижний новгород|ярославл|тула|рязан|калуга|твер|смоленск|брянск|курск|белгород|орел|орёл|липецк|тамбов|архангельск|мурманск|петрозаводск|великий новгород|псков|вологда|кострома|иванов|владимир|ставропол|махачкал|грозн|владикавказ|нальчик|симферопол|севастопол/i, "Europe/Moscow"],
 ];
 
+const NON_RU_ADDRESS_HINT_RE =
+	/(?<![а-яёa-z])(казахстан|алматы|астана|шымкент|караганд|актобе|узбекистан|ташкент|самарканд|бухара|германи|берлин|мюнхен|франкфурт|гамбург|дубай|абу-даби|оаэ|беларусь|минск|грузи|тбилиси|армени|ереван|кыргызстан|бишкек|турци|стамбул|анталия|kazakhstan|almaty|astana|shymkent|uzbekistan|tashkent|germany|berlin|munich|dubai|uae|belarus|minsk|georgia|tbilisi|armenia|yerevan|kyrgyzstan|bishkek|turkey|istanbul)(?![а-яёa-z])/i;
+
 export function inferRussianTimezoneFromClinicRequisites(
 	inn?: string | null,
 	address?: string | null,
 	fallback: string = DEFAULT_CLINIC_TIMEZONE,
+	countryCode?: string | null,
 ): string {
+	const normalizedCountry =
+		typeof countryCode === "string" && countryCode.trim().length > 0
+			? countryCode.trim().toUpperCase()
+			: null;
+	if (normalizedCountry && normalizedCountry !== "RU") {
+		return fallback;
+	}
 	const normalizedAddress = typeof address === "string" ? address.trim() : "";
+	if (!normalizedCountry && NON_RU_ADDRESS_HINT_RE.test(normalizedAddress)) {
+		return fallback;
+	}
 	for (const [pattern, tz] of ADDRESS_TIMEZONE_HINTS) {
 		if (pattern.test(normalizedAddress)) {
 			return tz;

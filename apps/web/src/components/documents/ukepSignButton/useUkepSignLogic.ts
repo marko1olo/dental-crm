@@ -9,7 +9,9 @@ import {
 	signBase64WithCertificate,
 } from "../../../utils/cryptoPro";
 import { responseErrorMessage } from "../../../AppHelpers";
+import { safeReadJsonRecord } from "../../../lib/apiResponseHandler";
 import { showToast } from "../../GlobalToast";
+import { readDocumentSnapshotOutcome } from "../services/documentsApiClient";
 import type { CertificatesState } from "./types";
 import { SIGN_FAILURE_TAIL } from "./types";
 import { loadIssuedPdfBase64 } from "./loadIssuedPdf";
@@ -91,7 +93,13 @@ export function useUkepSignLogic(documentId: string, onSuccess?: () => void) {
 				failSigning(`${reason}. ${SIGN_FAILURE_TAIL}`);
 				return;
 			}
-			showToast("Документ подписан УКЭП", "success");
+			const responsePayload = await safeReadJsonRecord(response, "useUkepSignLogic");
+			const snapshotOutcome = readDocumentSnapshotOutcome(responsePayload);
+			if (snapshotOutcome.status === "pending_retry" && snapshotOutcome.warning) {
+				showToast(snapshotOutcome.warning, "warning", 8000);
+			} else {
+				showToast("Документ подписан УКЭП", "success");
+			}
 			onSuccess?.();
 		} catch (error) {
 			const parsed = parseCryptoProError(error);

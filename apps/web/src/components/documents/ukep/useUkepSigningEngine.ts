@@ -6,15 +6,17 @@
 import { useState, useEffect, useCallback } from "react";
 import { formatShortEntityCode } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
+import { readApiErrorMessage, safeReadJsonRecord } from "../../../lib/apiResponseHandler";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { getCachedActiveStaffUser } from "../../../services/offline/offlineStorage";
+import { showToast } from "../../GlobalToast";
 import {
 	fetchUkepDocumentsList,
 	postPepDocumentSignature,
 	postUkepDocumentSignature,
+	readDocumentSnapshotOutcome,
 	type UkepApiDocumentItem,
 } from "../services/documentsApiClient";
 import {
@@ -205,6 +207,8 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 				throw new Error(msg);
 			}
 
+			const ukepPayload = await safeReadJsonRecord(res, "useUkepSigningEngine");
+			const snapshotOutcome = readDocumentSnapshotOutcome(ukepPayload);
 			setDocuments((prev) =>
 				prev.map((doc) =>
 					doc.id === selectedDoc.id
@@ -219,7 +223,12 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 						: doc,
 				),
 			);
-			setStatusMessage(`Документ «${selectedDoc.title}» подписан УКЭП`);
+			if (snapshotOutcome.status === "pending_retry" && snapshotOutcome.warning) {
+				setStatusMessage(snapshotOutcome.warning);
+				showToast(snapshotOutcome.warning, "warning", 8000);
+			} else {
+				setStatusMessage(`Документ «${selectedDoc.title}» подписан УКЭП`);
+			}
 		} catch (err) {
 			const parsed = parseCryptoProError(err);
 			const fallbackMsg = err instanceof Error ? err.message : String(err);
@@ -250,7 +259,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 			const signatureLabel = staffName ? `ПЭП сотрудника: ${staffName}` : "ПЭП сотрудника";
 			const signatureSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='280' height='60'><text x='10' y='35' font-family='sans-serif' font-size='14' fill='%230d9488'>${encodeURIComponent(signatureLabel)}</text></svg>`;
 
-			await postPepDocumentSignature(selectedDoc.id, {
+			const pepPayload = await postPepDocumentSignature(selectedDoc.id, {
 				signatureSvg,
 				mode: "simple_electronic_signature",
 				signedAt,
@@ -259,6 +268,7 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 				staffFullName: staffName,
 				...(cachedStaffRole ? { staffRole: cachedStaffRole } : {}),
 			});
+			const pepSnapshotOutcome = readDocumentSnapshotOutcome(pepPayload);
 
 			setDocuments((prev) =>
 				prev.map((doc) =>
@@ -272,7 +282,12 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 						: doc,
 				),
 			);
-			setStatusMessage(`Документ «${selectedDoc.title}» заверен простой электронной подписью (ПЭП)`);
+			if (pepSnapshotOutcome.status === "pending_retry" && pepSnapshotOutcome.warning) {
+				setStatusMessage(pepSnapshotOutcome.warning);
+				showToast(pepSnapshotOutcome.warning, "warning", 8000);
+			} else {
+				setStatusMessage(`Документ «${selectedDoc.title}» заверен простой электронной подписью (ПЭП)`);
+			}
 		} catch (err) {
 			const fallbackMsg = err instanceof Error ? err.message : String(err);
 			setErrorMessage(fallbackMsg || "Ошибка подписания документа ПЭП");

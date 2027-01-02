@@ -145,8 +145,7 @@ export function buildScheduleComponentProps(input: SchedulePropsAssemblerInput):
     Boolean(auth && "isSoloDoctor" in auth && auth.isSoloDoctor) ||
     clinicMode === "solo_doctor" ||
     clinicMode === "one_chair" ||
-    clinicMode === "small_clinic" ||
-    !clinicMode;
+    clinicMode === "small_clinic";
 
   const adminSecretDraft = settingsStore.scheduleAdminSecretDraft ?? "";
   const adminSecretReady = adminSecretDraft.trim().length > 0;

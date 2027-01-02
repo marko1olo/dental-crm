@@ -158,7 +158,7 @@ export const settingsTabs = [
 	{ id: "rules", title: "Правила", group: "clinical" },
 	{ id: "procedure-boms", title: "Технологические карты", group: "clinical" },
 	{ id: "ai", title: "ИИ", group: "clinical" },
-	{ id: "insurance", title: "Страховые", group: "stock" },
+	{ id: "insurance", title: "Страховые компании", group: "main" },
 	{ id: "marketing", title: "Отзывы и NPS", group: "marketing" },
 	{ id: "bpmn", title: "Сценарии", group: "marketing" },
 	{ id: "sources", title: "Источники", group: "system" },

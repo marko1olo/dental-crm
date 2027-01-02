@@ -143,7 +143,10 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				.where(eq(clinics.organizationId, organizationId))
 				.limit(1);
 			const [org] = await tx
-				.select({ name: organizations.name })
+				.select({
+					name: organizations.name,
+					clinicSchedule: organizations.clinicSchedule,
+				})
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
 				.limit(1);
@@ -166,10 +169,20 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 			const explicitChairs = body.chairs?.map((c) => c.name) ?? [];
 			const effectiveChairCount = body.chairs !== undefined ? body.chairs.length : body.chairsCount;
 			const plannedChairNames = buildPlannedChairNames(effectiveChairCount, explicitChairs);
+			const orgSchedule = toFlagsRecord(org?.clinicSchedule);
+			const configuredWorkDays =
+				Array.isArray(orgSchedule.workingDays) &&
+				orgSchedule.workingDays.length > 0 &&
+				orgSchedule.workingDays.every(
+					(day): day is number =>
+						typeof day === "number" && Number.isInteger(day) && day >= 1 && day <= 7,
+				)
+					? orgSchedule.workingDays
+					: [1, 2, 3, 4, 5];
 			const plannedShiftDates = countPlannedShiftDates({
 				startHour: body.workStartHour,
 				endHour: body.workEndHour,
-				workDays: [1, 2, 3, 4, 5, 6],
+				workDays: configuredWorkDays,
 				timezone: resolvedTimezone,
 			});
 
@@ -229,9 +242,10 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 			const body = parsed.data;
 			const now = new Date();
 
-			// Pre-hash PINs strictly outside PostgreSQL transaction / FOR UPDATE locks
+			// Pre-hash temporary 6-digit PINs strictly outside PostgreSQL transaction / FOR UPDATE locks
+			const precomputedTempPins = body.staff.map(() => String(randomInt(100000, 1000000)));
 			const precomputedPinHashes = await Promise.all(
-				body.staff.map(async () => hashCredential(String(randomInt(1000, 10000)))),
+				precomputedTempPins.map(async (tempPin) => hashCredential(tempPin)),
 			);
 
 			return executeIdempotentMutationTx({
@@ -386,6 +400,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					existingItems.map((row) => row.code.trim().toUpperCase()),
 				);
 
+				const isRussianClinic = (org?.countryCode ?? "RU").trim().toUpperCase() === "RU";
 				const serviceRowsToInsert: Array<typeof serviceCatalogItems.$inferInsert> = [];
 				for (const svc of body.selectedServices) {
 					const normalizedCode = svc.code.trim().toUpperCase();
@@ -404,8 +419,8 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 								? BigInt(svc.salaryPriceKopecks)
 								: null,
 						durationMinutes: svc.durationMinutes,
-						order804nCode: svc.code,
-						taxDeductible: true,
+						order804nCode: isRussianClinic ? svc.code : null,
+						taxDeductible: isRussianClinic,
 						isActive: true,
 					});
 				}
@@ -429,6 +444,12 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				inviteLink: string;
 				expiresAt: string;
 			}> = [];
+			const pendingCredentials: Array<{
+				fullName: string;
+				role: string;
+				tempPin: string;
+				note: string;
+			}> = [];
 			if (body.staff.length > 0) {
 				const existingStaff = await tx
 					.select({ id: users.id, fullName: users.fullName, email: users.email })
@@ -444,8 +465,9 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 
 				for (let idx = 0; idx < body.staff.length; idx++) {
 					const member = body.staff[idx];
+					const tempPin = precomputedTempPins[idx];
 					const pinCodeHash = precomputedPinHashes[idx];
-					if (!member || !pinCodeHash) continue;
+					if (!member || !tempPin || !pinCodeHash) continue;
 					const normName = member.fullName.trim().toLowerCase();
 					const normEmail = member.email?.trim().toLowerCase();
 					if (staffByName.has(normName) || (normEmail && staffByEmail.has(normEmail))) {
@@ -477,6 +499,13 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 							role: member.role,
 							inviteLink: `/#/auth/accept-invite?token=${rawInviteToken}`,
 							expiresAt: inviteExpiry.toISOString(),
+						});
+					} else {
+						pendingCredentials.push({
+							fullName: member.fullName.trim(),
+							role: member.role,
+							tempPin,
+							note: "Временный PIN показывается один раз — передайте его сотруднику и попросите сменить после входа.",
 						});
 					}
 				}
@@ -532,6 +561,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				servicesCreatedCount,
 				staffCreatedCount,
 				...(pendingInvites.length > 0 ? { pendingInvites } : {}),
+				...(pendingCredentials.length > 0 ? { pendingCredentials } : {}),
 				onboardingCompleted: true,
 			};
 				},
@@ -603,14 +633,14 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					key: "chairs_schedule",
 					title: isSolo ? "График работы кабинета" : "Кабинеты, кресла и график",
 					completed: Number(chairsAgg?.count ?? 0) > 0,
-					href: "/settings/chairs",
+					href: "/settings/clinic",
 					required: true,
 				},
 				{
 					key: "pricelist",
 					title: "Базовый прейскурант услуг",
 					completed: Number(servicesAgg?.count ?? 0) > 0,
-					href: "/settings/pricelist",
+					href: "/settings/prices",
 					required: true,
 				},
 				...(!isSolo
@@ -635,7 +665,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					key: "cashbox_kkm",
 					title: "Подключение кассы и приёма оплат",
 					completed: Boolean(kkmRow?.kkmActive),
-					href: "/settings/cashbox",
+					href: "/settings/hardware",
 					required: false,
 				},
 			];

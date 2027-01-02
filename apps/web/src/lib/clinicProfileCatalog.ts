@@ -244,9 +244,11 @@ export function getClinicProfileLabelByScaleId(
 export function getClinicProfileLabelByMode(
 	mode: string | null | undefined,
 ): string {
+	if (mode === "one_chair") {
+		return "Один кабинет";
+	}
 	if (
 		mode === "solo_doctor" ||
-		mode === "one_chair" ||
 		mode === "solo" ||
 		mode === "solo_therapist"
 	) {

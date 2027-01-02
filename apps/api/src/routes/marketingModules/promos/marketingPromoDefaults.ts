@@ -3,6 +3,7 @@
  */
 
 import { isDemoOrganizationId } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { eq } from "drizzle-orm";
 import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
@@ -13,7 +14,15 @@ import {
 	type StoredMarketingPromo,
 } from "./marketingPromoSchemas.js";
 
-export const DEFAULT_SERVER_MARKETING_PROMOS: StoredMarketingPromo[] = [
+function formatRelativePromoDate(daysFromNow: number, now: Date = new Date()): string {
+	const future = new Date(now.getTime() + daysFromNow * 24 * 60 * 60 * 1000);
+	return formatInClinicTz(future, DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
+}
+
+export function buildDefaultServerMarketingPromos(now: Date = new Date()): StoredMarketingPromo[] {
+	const hygieneValidUntil = formatRelativePromoDate(30, now);
+	const familyValidUntil = formatRelativePromoDate(45, now);
+	return [
 	{
 		id: "promo-hygiene-3500",
 		title: "Комплексная профгигиена полости рта",
@@ -22,7 +31,7 @@ export const DEFAULT_SERVER_MARKETING_PROMOS: StoredMarketingPromo[] = [
 		category: "Профилактика и гигиена",
 		discountText: "3 500 ₽ (вместо 5 000 ₽)",
 		promoCode: "HYGIENE3500",
-		validUntil: "31.10.2026",
+		validUntil: hygieneValidUntil,
 		minInvoiceRub: 3500,
 		minInvoiceKopecks: 350000,
 		description:
@@ -101,7 +110,7 @@ export const DEFAULT_SERVER_MARKETING_PROMOS: StoredMarketingPromo[] = [
 		category: "Семейная стоматология",
 		discountText: "Сертификат 5 000 ₽ на семью",
 		promoCode: "FAMILY5000",
-		validUntil: "15.12.2026",
+		validUntil: familyValidUntil,
 		minInvoiceRub: 15000,
 		minInvoiceKopecks: 1500000,
 		description:
@@ -172,6 +181,10 @@ export const DEFAULT_SERVER_MARKETING_PROMOS: StoredMarketingPromo[] = [
 		createdAt: "2026-07-20T11:00:00.000Z",
 	},
 ];
+}
+
+export const DEFAULT_SERVER_MARKETING_PROMOS: StoredMarketingPromo[] =
+	buildDefaultServerMarketingPromos();
 
 export async function readOrSeedOrganizationPromos(
 	orgId: string,
@@ -210,7 +223,7 @@ export async function readOrSeedOrganizationPromos(
 			flags: existingFlags,
 			promos:
 				isDemoShowcaseMode() && isDemoOrganizationId(orgId)
-					? [...DEFAULT_SERVER_MARKETING_PROMOS]
+					? buildDefaultServerMarketingPromos()
 					: [],
 		};
 	};

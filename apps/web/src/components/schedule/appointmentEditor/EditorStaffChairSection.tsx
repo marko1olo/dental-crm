@@ -20,7 +20,6 @@ export function EditorStaffChairSection({
 >) {
 	const clinicMode = dashboard?.clinicSettings?.profile?.mode;
 	const showAssistant =
-		clinicMode !== "one_chair" &&
 		clinicMode !== "solo_doctor" &&
 		activeAssistants.length > 0;
 
@@ -44,7 +43,7 @@ export function EditorStaffChairSection({
 									)
 								}
 							>
-								<span className="truncate">{member.fullName}</span>
+								<span>{member.fullName}</span>
 							</DenteButton>
 						))}
 					</div>
@@ -62,7 +61,7 @@ export function EditorStaffChairSection({
 							title={chair.name}
 							onClick={() => updateAppointmentScheduleDraft(appointment.id, "chairId", chair.id)}
 						>
-							<span className="truncate">{chair.name}</span>
+							<span>{chair.name}</span>
 						</DenteButton>
 					))}
 				</div>

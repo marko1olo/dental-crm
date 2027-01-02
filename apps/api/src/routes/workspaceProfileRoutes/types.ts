@@ -15,6 +15,9 @@ export const workspacePresetBodySchema = z
 	.object({
 		numberOfChairs: z.number().int().positive().optional(),
 		hasPediatricMode: z.boolean().optional(),
+		hideUnlistedModules: z.boolean().optional(),
+		confirmOverwrite: z.boolean().optional(),
+		applyRecommendedDefaults: z.boolean().optional(),
 	})
 	.strict();
 

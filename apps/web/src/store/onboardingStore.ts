@@ -233,48 +233,20 @@ export const useOnboardingStore = create<OnboardingState>()(
 
 			setOperationalMode: (mode: ClinicOperationalMode) => {
 				set((state) => {
-					let newChairs = [...state.chairs];
-					const newSchedule = { ...state.schedule };
-					// Adapt default chairs if user hasn't heavily modified them
-					if (mode === "solo_doctor") {
-						if (newChairs.length > 1 && newChairs[0]) {
-							newChairs = [{ ...newChairs[0], name: "Кресло 1 (Терапия)", isDefault: true }];
-						} else if (newChairs.length === 0) {
-							newChairs = [{ id: "chair-1", name: "Кресло 1 (Терапия)", specialty: "therapist", isDefault: true }];
-						}
-						newSchedule.workdayStart = "09:00";
-						newSchedule.workdayEnd = "18:00";
-					} else if (mode === "one_chair") {
-						if (newChairs.length > 1 && newChairs[0]) {
-							newChairs = [{ ...newChairs[0], name: "Кабинет 1", isDefault: true }];
-						} else if (newChairs.length === 0) {
-							newChairs = [{ id: "chair-1", name: "Кабинет 1", specialty: "therapist", isDefault: true }];
-						}
-					} else if (mode === "small_clinic") {
-						if (newChairs.length < 2) {
-							newChairs = [
-								{ id: "chair-1", name: "Кресло 1 (Терапия)", specialty: "therapist", isDefault: true },
-								{ id: "chair-2", name: "Кресло 2 (Хирургия)", specialty: "surgeon", isDefault: false },
-							];
-						}
-						newSchedule.workdayStart = "09:00";
-						newSchedule.workdayEnd = "20:00";
-					} else if (mode === "network_clinic") {
-						if (newChairs.length < 4) {
-							newChairs = [
-								{ id: "chair-1", name: "Кресло 1 (Терапия)", specialty: "therapist", isDefault: true },
-								{ id: "chair-2", name: "Кресло 2 (Хирургия)", specialty: "surgeon", isDefault: false },
-								{ id: "chair-3", name: "Кресло 3 (Ортопедия)", specialty: "orthopedist", isDefault: false },
-								{ id: "chair-4", name: "Кресло 4 (Ортодонтия)", specialty: "orthodontist", isDefault: false },
-							];
-						}
-						newSchedule.workdayStart = "08:00";
-						newSchedule.workdayEnd = "21:00";
-					}
+					const newChairs =
+						state.chairs.length > 0
+							? [...state.chairs]
+							: [
+									{
+										id: "chair-1",
+										name: "Кабинет 1",
+										specialty: "therapist",
+										isDefault: true,
+									},
+								];
 					return {
 						profile: { ...state.profile, mode },
 						chairs: newChairs,
-						schedule: newSchedule,
 					};
 				});
 			},
@@ -397,14 +369,14 @@ export const useOnboardingStore = create<OnboardingState>()(
 				};
 
 				try {
-					let res = await requestSeed("/api/pricelist/seed-baseline-804n");
+					let res = await requestSeed("/api/pricelist/seed-standard-catalog");
 
 					if (res.ok) {
 						return await applySeedSuccess(res);
 					}
 
 					if (res.status === 404) {
-						res = await requestSeed("/api/pricelist/seed");
+						res = await requestSeed("/api/pricelist/seed-baseline-804n");
 						if (res.ok) {
 							return await applySeedSuccess(res);
 						}
@@ -451,8 +423,8 @@ export const useOnboardingStore = create<OnboardingState>()(
 				set({ isSubmitting: true, submitError: null });
 
 				try {
-					// 1. Seed pricelist if not already seeded
-					await seedStarterPricelist();
+					// 1. Seed pricelist and surface any partial failure honestly
+					const seedResult = await seedStarterPricelist();
 
 					// 2. Commit full onboarding payload to PostgreSQL via single atomic /api/onboarding/complete
 					const completeRes = await fetch("/api/onboarding/complete", {
@@ -492,13 +464,12 @@ export const useOnboardingStore = create<OnboardingState>()(
 
 					// 3. Synchronize local workspace profile store without duplicate HTTP request
 					const isSolo = profile.mode === "solo_doctor";
-					const isOneChair = profile.mode === "one_chair";
 					const wsStore = useWorkspaceProfileStore.getState();
 					wsStore.setFlag("onboardingCompleted", true);
 					wsStore.setFlag("workspacePreset", profile.mode);
 					wsStore.setFlag("hasMultipleChairs", chairs.length > 1);
 					wsStore.setFlag("hasAssistants", !isSolo);
-					wsStore.setFlag("hasDentalLab", !isSolo && !isOneChair);
+					wsStore.setFlag("hasDentalLab", !isSolo);
 					wsStore.setFlag("hasInsuranceCoPay", !isSolo);
 					wsStore.setFlag("hasPayrollModule", !isSolo);
 					wsStore.setFlag("hasMarketingModule", !isSolo);
@@ -507,15 +478,22 @@ export const useOnboardingStore = create<OnboardingState>()(
 
 					// 4. Mark completed only after server persistence succeeded
 					const nowIso = new Date().toISOString();
+					const seedWarning = !seedResult.success
+						? "Клиника настроена, но базовый прайс-лист не загрузился. Откройте «Настройки → Прайс-лист» и нажмите «Повторить»."
+						: null;
 					set({
 						isCompleted: true,
 						isSkipped: false,
 						completedAt: nowIso,
 						isSubmitting: false,
-						submitError: null,
+						submitError: seedWarning,
 					});
 
-					showToast("Клиника настроена и готова к работе.", "success", 4000);
+					if (seedWarning) {
+						showToast(seedWarning, "warning", 7000);
+					} else {
+						showToast("Клиника настроена и готова к работе.", "success", 4000);
+					}
 					return true;
 				} catch (error) {
 					const errorMsg = error instanceof Error ? error.message : "Не удалось сохранить настройки";

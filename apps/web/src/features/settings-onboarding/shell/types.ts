@@ -285,11 +285,7 @@ export function canRoleUseItAdminMode(rawRole?: string | null): boolean {
 }
 
 export function isSoloClinicContext(ctx: SettingsVisibilityContext): boolean {
-	return Boolean(
-		ctx.isSoloDoctor ||
-			ctx.clinicMode === "solo_doctor" ||
-			ctx.clinicMode === "one_chair",
-	);
+	return Boolean(ctx.isSoloDoctor || ctx.clinicMode === "solo_doctor");
 }
 
 export function getVisibleSettingsSections(

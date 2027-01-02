@@ -250,7 +250,12 @@ export async function signPortalConsentViaOtpApi(
 	pepCode: string,
 	tokenOverride?: string | null | undefined,
 	signatureSvg?: string | undefined,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+	success: boolean;
+	error?: string | undefined;
+	snapshotStatus?: "saved" | "pending_retry" | undefined;
+	snapshotWarning?: string | undefined;
+}> {
 	const cleanSvg = signatureSvg?.trim();
 	const res = await fetch(
 		apiPath(`/api/portal/consents/${encodeURIComponent(consentId)}/sign`),
@@ -269,7 +274,31 @@ export async function signPortalConsentViaOtpApi(
 		const msg = await readPortalErrorMessage(res, "Неверный код подтверждения из SMS.");
 		return { success: false, error: msg };
 	}
-	return { success: true };
+	let snapshotStatus: "saved" | "pending_retry" | undefined;
+	let snapshotWarning: string | undefined;
+	if (typeof res.json === "function") {
+		try {
+			const raw: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(raw);
+			const record = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+			if (record?.snapshotStatus === "pending_retry" || record?.snapshotStatus === "saved") {
+				snapshotStatus = record.snapshotStatus;
+			}
+			if (typeof record?.snapshotWarning === "string" && record.snapshotWarning.trim().length > 0) {
+				snapshotWarning = record.snapshotWarning.trim();
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[portalApi] Failed to parse consent sign response body", {
+				consentId,
+				error: String(err),
+			});
+		}
+	}
+	return {
+		success: true,
+		...(snapshotStatus !== undefined ? { snapshotStatus } : {}),
+		...(snapshotWarning !== undefined ? { snapshotWarning } : {}),
+	};
 }
 
 export async function reschedulePortalAppointmentApi(
@@ -502,7 +531,7 @@ export async function requestPortalTreatmentPlanPepApi(
 
 export async function approvePortalTreatmentPlanApi(
 	planId: string,
-	payload: { readonly pepCode: string; readonly selectedTier: string },
+	payload: { readonly pepCode: string; readonly selectedTier?: string | undefined },
 	token: string,
 ): Promise<void> {
 	const res = await fetch(

@@ -752,7 +752,8 @@ export function useHardwareSettings() {
 
 		try {
 			await persistWorkstationPassportLocally(updatedPassport);
-			if (hasRealClinicAuthSession()) {
+			const hasStaffSession = Boolean(readDenteStaffToken());
+			if (hasRealClinicAuthSession() && hasStaffSession) {
 				const synced = await upsertWorkstationHeartbeatOnServer(
 					updatedPassport,
 					fetch,
@@ -761,9 +762,19 @@ export function useHardwareSettings() {
 				setWorkstation(synced);
 				workstationRef.current = synced;
 				await persistWorkstationPassportLocally(synced);
+				setSyncStatus("synced");
+				setSyncError(null);
+			} else if (hasRealClinicAuthSession()) {
+				setSyncStatus("idle");
+				setSyncError(null);
+				emitClinicEvent("toast:show", {
+					type: "info",
+					text: "Сохранено на этом устройстве. Войдите по личному PIN сотрудника, чтобы применить режим для клиники.",
+				});
+			} else {
+				setSyncStatus("synced");
+				setSyncError(null);
 			}
-			setSyncStatus("synced");
-			setSyncError(null);
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error
@@ -792,7 +803,8 @@ export function useHardwareSettings() {
 
 		try {
 			await persistWorkstationPassportLocally(updatedPassport);
-			if (hasRealClinicAuthSession()) {
+			const hasStaffSession = Boolean(readDenteStaffToken());
+			if (hasRealClinicAuthSession() && hasStaffSession) {
 				const synced = await upsertWorkstationHeartbeatOnServer(
 					updatedPassport,
 					fetch,
@@ -801,9 +813,19 @@ export function useHardwareSettings() {
 				setWorkstation(synced);
 				workstationRef.current = synced;
 				await persistWorkstationPassportLocally(synced);
+				setSyncStatus("synced");
+				setSyncError(null);
+			} else if (hasRealClinicAuthSession()) {
+				setSyncStatus("idle");
+				setSyncError(null);
+				emitClinicEvent("toast:show", {
+					type: "info",
+					text: "Сохранено на этом устройстве. Войдите по личному PIN сотрудника, чтобы применить роль рабочего места для клиники.",
+				});
+			} else {
+				setSyncStatus("synced");
+				setSyncError(null);
 			}
-			setSyncStatus("synced");
-			setSyncError(null);
 		} catch (err: unknown) {
 			const msg =
 				err instanceof Error

@@ -455,6 +455,56 @@ export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps>
 
 			<DenteStatusBanner tone="warning" message={sandboxError} />
 
+			{result.pendingCredentials && result.pendingCredentials.length > 0 ? (
+				<DenteCard
+					padding="md"
+					title="Временные PIN-коды для сотрудников"
+					subtitle="Показываются один раз — передайте их лично и попросите сменить после первого входа."
+					data-testid="clinic-launch-pending-credentials-card"
+				>
+					<div className="space-y-2">
+						{result.pendingCredentials.map((cred) => (
+							<div
+								key={`${cred.fullName}-${cred.role}`}
+								className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs"
+							>
+								<span className="font-medium text-[var(--ink)]">
+									{cred.fullName} · {staffRoleLabels[cred.role as StaffRole] || cred.role}
+								</span>
+								<span className="dente-money font-semibold text-[var(--ink)] select-all">
+									PIN: {cred.tempPin}
+								</span>
+							</div>
+						))}
+					</div>
+				</DenteCard>
+			) : null}
+
+			{result.pendingInvites && result.pendingInvites.length > 0 ? (
+				<DenteCard
+					padding="md"
+					title="Приглашения для сотрудников по почте"
+					subtitle="Ссылки действуют 7 дней — их можно скопировать и отправить коллегам."
+					data-testid="clinic-launch-pending-invites-card"
+				>
+					<div className="space-y-2">
+						{result.pendingInvites.map((invite) => (
+							<div
+								key={invite.email}
+								className="flex flex-col gap-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs"
+							>
+								<span className="font-medium text-[var(--ink)]">
+									{invite.email} · {staffRoleLabels[invite.role as StaffRole] || invite.role}
+								</span>
+								<span className="break-all text-[var(--ink-muted)] select-all">
+									{invite.inviteLink}
+								</span>
+							</div>
+						))}
+					</div>
+				</DenteCard>
+			) : null}
+
 			<StarterDocumentsPackageCard
 				result={result}
 				clinicProfile={clinicProfile}

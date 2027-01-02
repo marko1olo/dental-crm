@@ -121,7 +121,7 @@ describe("Batch303: Shared defaults, OnboardingStore, Branding, Payroll, Telepho
 			const url = String(input);
 			const body = typeof init?.body === "string" ? init.body : "";
 			capturedBodies.push({ url, body });
-			if (url === "/api/pricelist/seed-baseline-804n") {
+			if (url === "/api/pricelist/seed-standard-catalog") {
 				return new Response(JSON.stringify({ success: true, data: { createdCount: 0 } }), { status: 200 });
 			}
 			if (url === "/api/onboarding/complete") {

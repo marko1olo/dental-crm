@@ -166,7 +166,8 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				.where(eq(clinics.organizationId, organizationId))
 				.limit(1);
 
-			const phone = body.profile?.phone?.trim() || "";
+			const hasExplicitPhone = body.profile?.phone !== undefined;
+			const phone = hasExplicitPhone ? (body.profile?.phone?.trim() ?? "") : undefined;
 			const timezone = body.profile?.timezone?.trim() || existingClinic?.timezone || DEFAULT_CLINIC_TIMEZONE;
 			const mode = body.preset || body.profile?.mode || "solo_doctor";
 			const now = new Date();
@@ -297,7 +298,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 					.update(clinics)
 					.set({
 						...(hasExplicitClinicName ? { name: clinicName } : {}),
-						phone: phone || null,
+						...(hasExplicitPhone ? { phone: phone || null } : {}),
 						timezone,
 					})
 					.where(eq(clinics.id, existingClinic.id));

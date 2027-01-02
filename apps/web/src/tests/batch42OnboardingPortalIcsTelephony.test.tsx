@@ -3,8 +3,8 @@
  *
  * Contract, edge-case & mutation-proof tests for Batch 42:
  * 1. onboardingStore.seedStarterPricelist:
- *    - HTTP 503/403/500/network NEVER fall back to /api/pricelist/seed.
- *    - HTTP 404 falls back strictly to /api/pricelist/seed.
+ *    - HTTP 503/403/500/network NEVER fall back to /api/pricelist/seed-baseline-804n.
+ *    - HTTP 404 falls back strictly to /api/pricelist/seed-baseline-804n.
  *    - Missing/non-finite createdCount fails honestly (never substitutes selectedServiceCodes.length).
  *    - Retry after seedStatus="error" works cleanly and clears submitError.
  * 2. Portal ICS exports (patientCabinetAppointments, OverviewCalendarButtons, AppointmentsTab):
@@ -56,7 +56,7 @@ const sampleAppt: PatientAppointment = {
 };
 
 describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timezone", () => {
-	it("1. onboardingStore: 503/403/500/network NEVER fall back to /api/pricelist/seed and retry works", async () => {
+	it("1. onboardingStore: 503/403/500/network NEVER fall back to /api/pricelist/seed-baseline-804n and retry works", async () => {
 		const origFetch = globalThis.fetch;
 		try {
 			for (const status of [503, 403, 500]) {
@@ -75,8 +75,8 @@ describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timez
 				assert.equal(res.count, 0, `HTTP ${status} must return count=0`);
 				assert.deepEqual(
 					calledUrls,
-					["/api/pricelist/seed-baseline-804n"],
-					`HTTP ${status} must NOT fall back to /api/pricelist/seed`,
+					["/api/pricelist/seed-standard-catalog"],
+					`HTTP ${status} must NOT fall back to /api/pricelist/seed-baseline-804n`,
 				);
 				const st = useOnboardingStore.getState();
 				assert.equal(st.seedStatus, "error");
@@ -92,7 +92,7 @@ describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timez
 			}) as typeof fetch;
 			const netRes = await useOnboardingStore.getState().seedStarterPricelist();
 			assert.equal(netRes.success, false);
-			assert.deepEqual(netUrls, ["/api/pricelist/seed-baseline-804n"]);
+			assert.deepEqual(netUrls, ["/api/pricelist/seed-standard-catalog"]);
 			assert.equal(useOnboardingStore.getState().seedStatus, "error");
 
 			// Retry after error succeeds with real server count
@@ -105,7 +105,7 @@ describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timez
 				);
 			}) as typeof fetch;
 			const retryRes = await useOnboardingStore.getState().seedStarterPricelist();
-			assert.deepEqual(retryUrls, ["/api/pricelist/seed-baseline-804n"]);
+			assert.deepEqual(retryUrls, ["/api/pricelist/seed-standard-catalog"]);
 			assert.deepEqual(retryRes, { success: true, count: 3 });
 			assert.equal(useOnboardingStore.getState().seedStatus, "seeded");
 			assert.equal(useOnboardingStore.getState().seedCount, 3);
@@ -115,7 +115,7 @@ describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timez
 		}
 	});
 
-	it("2. onboardingStore: HTTP 404 falls back to /api/pricelist/seed and rejects missing createdCount", async () => {
+	it("2. onboardingStore: HTTP 404 falls back to /api/pricelist/seed-baseline-804n and rejects missing createdCount", async () => {
 		const origFetch = globalThis.fetch;
 		try {
 			const fallbackUrls: string[] = [];
@@ -123,7 +123,7 @@ describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timez
 			globalThis.fetch = (async (input) => {
 				const url = String(input);
 				fallbackUrls.push(url);
-				if (url === "/api/pricelist/seed-baseline-804n") {
+				if (url === "/api/pricelist/seed-standard-catalog") {
 					return new Response(JSON.stringify({ error: "Not Found" }), {
 						status: 404,
 						headers: { "Content-Type": "application/json" },
@@ -136,7 +136,7 @@ describe("Batch 42: Onboarding 503, Portal ICS, Booking Export & Telephony Timez
 			}) as typeof fetch;
 
 			const fbRes = await useOnboardingStore.getState().seedStarterPricelist();
-			assert.deepEqual(fallbackUrls, ["/api/pricelist/seed-baseline-804n", "/api/pricelist/seed"]);
+			assert.deepEqual(fallbackUrls, ["/api/pricelist/seed-standard-catalog", "/api/pricelist/seed-baseline-804n"]);
 			assert.deepEqual(fbRes, { success: true, count: 2 });
 
 			// Missing createdCount must NOT substitute selectedServiceCodes.length (15)
