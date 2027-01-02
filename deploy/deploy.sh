@@ -89,7 +89,11 @@ case "$COMMAND" in
     logs)
         SERVICE="${2:-}"
         info "Подключение к логам ${SERVICE:-всех контейнеров} (Ctrl+C для выхода)..."
-        docker compose -f "$COMPOSE_FILE" logs -f ${SERVICE}
+        if [ -n "$SERVICE" ]; then
+            docker compose -f "$COMPOSE_FILE" logs -f "${SERVICE}"
+        else
+            docker compose -f "$COMPOSE_FILE" logs -f
+        fi
         exit 0
         ;;
     test)
@@ -150,19 +154,42 @@ if [ ${#MISSING_VARS[@]} -gt 0 ]; then
     exit 1
 fi
 
-# Проверка дефолтных паролей-заглушек
-if [[ "${RELAY_SECRET}" == *"change_me"* ]] || [[ "${JWT_SECRET}" == *"change_me"* ]] || [[ "${REDIS_PASSWORD}" == *"change_me"* ]]; then
-    warn "ВНИМАНИЕ: В .env обнаружены стандартные секреты с 'change_me'!"
-    warn "Для безопасности в продакшене сгенерируйте уникальные ключи:"
-    echo "  RELAY_SECRET=\$(openssl rand -hex 32)"
-    echo "  JWT_SECRET=\$(openssl rand -hex 32)"
-    echo "  REDIS_PASSWORD=\$(openssl rand -hex 24)"
-    echo ""
-    read -r -p "Продолжить развертывание несмотря на предупреждение? [y/N] " response
-    if [[ ! "$response" =~ ^([yY][eE][sS]|[yY])$ ]]; then
-        info "Развертывание отменено пользователем."
-        exit 1
+# Проверка дефолтных паролей-заглушек (fail-closed в продакшене)
+PLACEHOLDER_VARS=()
+for SECRET_VAR in \
+    RELAY_SECRET \
+    JWT_SECRET \
+    REDIS_PASSWORD \
+    DATABASE_URL \
+    AUTH_TOKEN_SECRET \
+    DENTE_SETTINGS_ADMIN_SECRET \
+    DENTE_SCHEDULE_ADMIN_SECRET \
+    DENTE_CLINICAL_ADMIN_SECRET \
+    DENTE_COMMUNICATION_RECEIPT_SECRET \
+    CLINIC_ENCRYPTION_KEY \
+    DENTE_WEBHOOK_SECRET \
+    LAB_API_TOKEN \
+    CLOUD_RELAY_OFFSITE_VAULT_TOKEN \
+    DENTE_OFFSITE_BACKUP_TOKEN \
+    DENTE_LAN_MESH_SECRET \
+    DENTE_SYNC_REPLICATION_SECRET \
+    DENTE_MOBILE_COMPANION_SECRET \
+    DENTE_PBX_BRIDGE_SECRET \
+    CONTROL_PLANE_ORDER_TOKEN_SECRET \
+    CONTROL_PLANE_IP_HASH_SALT \
+    DENTE_WARM_STANDBY_HMAC_SECRET \
+    DENTE_WARM_STANDBY_PULL_TOKEN; do
+    SECRET_VAL="${!SECRET_VAR:-}"
+    if [[ -n "$SECRET_VAL" ]] && [[ "$SECRET_VAL" == *"change_me"* ]]; then
+        PLACEHOLDER_VARS+=("$SECRET_VAR")
     fi
+done
+
+if [ ${#PLACEHOLDER_VARS[@]} -gt 0 ]; then
+    error "В .env обнаружены небезопасные значения-заглушки 'change_me': ${PLACEHOLDER_VARS[*]}"
+    error "Развертывание остановлено (fail-closed). Сгенерируйте уникальные секреты:"
+    echo "  openssl rand -hex 32" >&2
+    exit 1
 fi
 
 success "Файл .env проверен и корректен (Домен: ${DOMAIN})."

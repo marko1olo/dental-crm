@@ -311,15 +311,17 @@ describe("Red Team Fixer Surgeon 1: Cashbox 54-FZ & Billing Defect Verification"
 				},
 			});
 
-			assert.equal(res.statusCode, 400);
-			const json: unknown = res.json();
-			assert.ok(isPlainRecord(json));
-			assert.equal(json.error, "IdempotencyKeyRequired");
-			assert.ok(
-				typeof json.message === "string" &&
-					json.message.includes("Idempotency-Key"),
-				"Must inform caller that idempotency key is required",
-			);
+		assert.equal(res.statusCode, 400);
+		const json: unknown = res.json();
+		assert.ok(isPlainRecord(json));
+		assert.equal(json.error, "IdempotencyKeyRequired");
+		assert.ok(
+			typeof json.message === "string" &&
+				json.message.length > 0 &&
+				(json.message.includes("Idempotency-Key") ||
+					json.message.includes("уникальность операции")),
+			`Must inform caller that idempotency key is required, got: ${String(json.message)}`,
+		);
 		} finally {
 			await app.close();
 			await purgeFixtureOrganizations([orgId]);

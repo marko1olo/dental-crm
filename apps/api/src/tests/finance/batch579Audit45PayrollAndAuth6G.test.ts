@@ -1293,7 +1293,7 @@ describe("Batch579: Audit45 Payroll 2x Refund, rkoNumber, Overrides & Auth Harde
 			categoryPercent: 30,
 			totalAccruedKopecks: calc1.grossPayoutBeforeTaxKop,
 			ndfl13Kopecks: calc1.ndflTaxKop ?? 0,
-			netPayoutKopecks: calc1.signedNetBalanceKop ?? 0,
+			netPayoutKopecks: calc1.mainPayoutKop ?? calc1.netPayoutToDoctorKop,
 			negativeCarryOverKopecks: calc1.negativeCarryOverKop ?? 0,
 			markPaid: true,
 			idempotencyKey: fixtureUuid(NS, 810),
@@ -1339,12 +1339,13 @@ describe("Batch579: Audit45 Payroll 2x Refund, rkoNumber, Overrides & Auth Harde
 			categoryPercent: 30,
 			totalAccruedKopecks: calc2.grossPayoutBeforeTaxKop,
 			ndfl13Kopecks: calc2.ndflTaxKop ?? 0,
-			netPayoutKopecks: calc2.signedNetBalanceKop ?? 0,
+			netPayoutKopecks: calc2.mainPayoutKop ?? calc2.netPayoutToDoctorKop,
 			negativeCarryOverKopecks: calc2.negativeCarryOverKop ?? 0,
 			markPaid: true,
 			idempotencyKey: fixtureUuid(NS, 811),
 		});
-		assert.equal(close2.statement.paidAt, null, "negative payout settlement must keep paidAt === null even if markPaid:true");
+		assert.equal(close2.statement.netPayoutKopecks, 0n, "0 accrued period must persist mainPayoutKop=0n (not negative signedNetBalanceKop)");
+		assert.equal(close2.statement.paidAt, null, "zero payout settlement must keep paidAt === null even if markPaid:true");
 
 		// Period 3 (October): P2 refund had updatedAt in October! Must NOT drift into Oct & debt carried over strictly ONCE (300_000).
 		const ds3 = await fetchDoctorPayrollDataset({

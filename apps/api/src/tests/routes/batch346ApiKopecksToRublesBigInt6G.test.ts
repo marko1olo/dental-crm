@@ -1002,7 +1002,15 @@ describe("Batch346: Top-8 API modules safe BigInt kopecks conversions", { concur
 					),
 				),
 		);
-		assert.ok(approveAudit?.reason?.includes("12000 ₽"));
+		assert.ok(
+			approveAudit?.reason?.includes("12000.00"),
+			`Expected currency-neutral sum "12000.00" in audit reason (batch537), got: ${String(approveAudit?.reason)}`,
+		);
+		assert.equal(
+			approveAudit?.reason?.includes("₽") ?? false,
+			false,
+			"Audit reason must stay currency-neutral without hardcoded ₽",
+		);
 
 		const statusOkRes = await app.inject({
 			method: "PATCH",

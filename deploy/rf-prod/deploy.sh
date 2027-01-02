@@ -171,42 +171,44 @@ check_wal_freshness() {
   fi
 
   log_info "Checking WAL archiving freshness in $PG_CONTAINER (< ${WALG_PUSH_MAX_AGE_SECONDS}s)..."
-  if ! docker exec "$PG_CONTAINER" sh -c "
+  if ! docker exec "$PG_CONTAINER" sh -c '
+    max_age="$1"
     if [ -f /tmp/walg-last-successful-push ]; then
-      ts=\$(cat /tmp/walg-last-successful-push)
-      now=\$(date -u +%s)
-      case \"\$ts\" in
-        ''|*[!0-9]*) echo 'walg-last-successful-push is non-numeric' >&2; exit 1 ;;
+      ts=$(cat /tmp/walg-last-successful-push)
+      now=$(date -u +%s)
+      case "$ts" in
+        ""|*[!0-9]*) echo "walg-last-successful-push is non-numeric" >&2; exit 1 ;;
       esac
-      age=\$((now - ts))
-      if [ \"\$age\" -lt 0 ] || [ \"\$age\" -ge ${WALG_PUSH_MAX_AGE_SECONDS} ]; then
-        echo \"walg-last-successful-push is stale (\${age}s >= ${WALG_PUSH_MAX_AGE_SECONDS}s)\" >&2
+      age=$((now - ts))
+      if [ "$age" -lt 0 ] || [ "$age" -ge "$max_age" ]; then
+        echo "walg-last-successful-push is stale (${age}s >= ${max_age}s)" >&2
         exit 1
       fi
     else
-      echo 'INFO: /tmp/walg-last-successful-push absent (idle DB).' >&2
+      echo "INFO: /tmp/walg-last-successful-push absent (idle DB)." >&2
     fi
-  "; then
+  ' -- "$WALG_PUSH_MAX_AGE_SECONDS"; then
     echo "ERROR: WAL push freshness gate failed on $PG_CONTAINER; aborting deploy before migrations." >&2
     exit 1
   fi
 
   log_info "Checking WAL-G sidecar heartbeat in $WALG_CONTAINER (< ${WALG_HEARTBEAT_MAX_AGE_SECONDS}s)..."
-  if ! docker exec "$WALG_CONTAINER" sh -c "
+  if ! docker exec "$WALG_CONTAINER" sh -c '
+    max_age="$1"
     hb=/tmp/walg-heartbeat.json
-    [ -f \"\$hb\" ] || { echo 'walg-heartbeat.json missing' >&2; exit 1; }
-    grep -q '\"status\":\"ok\"' \"\$hb\" || { echo 'walg-heartbeat.json status is not ok' >&2; exit 1; }
-    ts=\$(grep -o '\"timestampEpoch\":[0-9]*' \"\$hb\" | head -n 1 | cut -d: -f2)
-    case \"\$ts\" in
-      ''|*[!0-9]*) echo 'walg-heartbeat.json timestampEpoch missing' >&2; exit 1 ;;
+    [ -f "$hb" ] || { echo "walg-heartbeat.json missing" >&2; exit 1; }
+    grep -q "\"status\":\"ok\"" "$hb" || { echo "walg-heartbeat.json status is not ok" >&2; exit 1; }
+    ts=$(grep -o "\"timestampEpoch\":[0-9]*" "$hb" | head -n 1 | cut -d: -f2)
+    case "$ts" in
+      ""|*[!0-9]*) echo "walg-heartbeat.json timestampEpoch missing" >&2; exit 1 ;;
     esac
-    now=\$(date -u +%s)
-    age=\$((now - ts))
-    if [ \"\$age\" -lt 0 ] || [ \"\$age\" -ge ${WALG_HEARTBEAT_MAX_AGE_SECONDS} ]; then
-      echo \"walg-heartbeat.json is stale (\${age}s >= ${WALG_HEARTBEAT_MAX_AGE_SECONDS}s)\" >&2
+    now=$(date -u +%s)
+    age=$((now - ts))
+    if [ "$age" -lt 0 ] || [ "$age" -ge "$max_age" ]; then
+      echo "walg-heartbeat.json is stale (${age}s >= ${max_age}s)" >&2
       exit 1
     fi
-  "; then
+  ' -- "$WALG_HEARTBEAT_MAX_AGE_SECONDS"; then
     echo "ERROR: WAL-G sidecar heartbeat gate failed on $WALG_CONTAINER; aborting deploy before migrations." >&2
     exit 1
   fi
@@ -255,9 +257,13 @@ archive_web_assets_for_retention() {
   fi
   mkdir -p "$WEB_ASSETS_ARCHIVE_DIR"
   if docker inspect --format '{{.State.Running}}' "$WEB_CONTAINER" >/dev/null 2>&1; then
-    docker cp "${WEB_CONTAINER}:/usr/share/nginx/html/assets/." "$WEB_ASSETS_ARCHIVE_DIR/" || true
+    if ! docker cp "${WEB_CONTAINER}:/usr/share/nginx/html/assets/." "$WEB_ASSETS_ARCHIVE_DIR/"; then
+      log_info "WARNING: Failed to archive previous web /assets/* chunks from $WEB_CONTAINER into $WEB_ASSETS_ARCHIVE_DIR."
+    fi
   fi
-  find "$WEB_ASSETS_ARCHIVE_DIR" -type f -mtime "+${WEB_ASSETS_RETAIN_DAYS}" -delete || true
+  if ! find "$WEB_ASSETS_ARCHIVE_DIR" -type f -mtime "+${WEB_ASSETS_RETAIN_DAYS}" -delete; then
+    log_info "WARNING: Failed to prune web /assets/* chunks older than ${WEB_ASSETS_RETAIN_DAYS} days in $WEB_ASSETS_ARCHIVE_DIR."
+  fi
   log_info "Archived previous web /assets/* in $WEB_ASSETS_ARCHIVE_DIR (retention ${WEB_ASSETS_RETAIN_DAYS} days)."
 }
 

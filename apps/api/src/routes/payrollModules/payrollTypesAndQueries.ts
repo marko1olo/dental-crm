@@ -517,7 +517,7 @@ export async function fetchActiveDoctorProfiles(
 				? sql`and ${patientAbonementUsages.redeemedAt} >= ${fromDate} and ${patientAbonementUsages.redeemedAt} <= ${toDate}`
 				: sql``;
 		const clawbackPeriodFilter = periodMonth
-			? sql`and ${payrollClawbackAdjustments.targetPeriodMonth} = ${periodMonth}`
+			? sql`and ${payrollClawbackAdjustments.targetPeriodMonth} <= ${periodMonth}`
 			: sql``;
 		const statementPeriodFilter = periodMonth
 			? sql`or ${doctorPayrollStatements.period} = ${periodMonth}`
