@@ -10,7 +10,7 @@
  *    honest status/logs/send HTTP wrappers, Idempotency-Key UUIDv7.
  * 4. DenteDropdownMenu: isDropdownKeyEventInScope capture keydown guard.
  * 5. hardwareDrawerBackdrops.css: low-spec scoping of payment/shift backdrops.
- * 6. doctorShiftClose/*: exact sumKopecks total, non-RU currency rendering, zero "Соло"/"Отправка..."/"main_cashier"/"today"/"ПЭП".
+ * 6. Extracted doctorShiftPayout & renderDoctorShiftStatementHtml: exact kopecks, clean copy, zero "ПЭП".
  */
 
 import "../../testCssStub.mjs";
@@ -36,7 +36,6 @@ import {
 	fetchEgiszPatientLogsRawApi,
 	sendEgiszVisitRawApi,
 } from "../services/egiszApi";
-import { StaffActionAuditService } from "../services/audit/staffActionAuditService";
 import { EgiszMonitor } from "../components/EgiszMonitor";
 import { isDropdownKeyEventInScope } from "../components/ui/DenteDropdownMenu";
 import {
@@ -54,12 +53,8 @@ import { MobileShiftCashInSheet } from "../components/shift/mobileCockpit/Mobile
 import { MobileShiftCashOutSheet } from "../components/shift/mobileCockpit/MobileShiftCashOutSheet";
 import { MobileShiftConsumablesSheet } from "../components/shift/mobileCockpit/MobileShiftConsumablesSheet";
 import { MobileInventoryInboundDrawer } from "../components/inventory/MobileInventoryInboundDrawer";
-import { DoctorShiftCloseBreakdownCard } from "../components/shift/doctorShiftClose/DoctorShiftCloseBreakdownCard";
-import { DoctorShiftCloseCompensationModel } from "../components/shift/doctorShiftClose/DoctorShiftCloseCompensationModel";
-import { DoctorShiftCloseFooter } from "../components/shift/doctorShiftClose/DoctorShiftCloseFooter";
-import { DoctorShiftCloseReconciliationCard } from "../components/shift/doctorShiftClose/DoctorShiftCloseReconciliationCard";
-import { DoctorShiftCloseVisitsSection } from "../components/shift/doctorShiftClose/DoctorShiftCloseVisitsSection";
-import { useDoctorShiftCloseModalLogic } from "../components/shift/doctorShiftClose/useDoctorShiftCloseModalLogic";
+import { calculateDoctorShiftPayoutKopecks } from "../components/shift/doctorShiftPayout";
+import { renderDoctorShiftStatementHtml } from "../components/shift/renderDoctorShiftStatementHtml";
 
 const WEB_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SURGERY_CSS = readFileSync(path.join(WEB_SRC, "components/surgery/surgeryHub.css"), "utf8");
@@ -71,19 +66,6 @@ const INDEX_CSS = readFileSync(path.join(WEB_SRC, "styles/index.css"), "utf8");
 
 function cleanHtml(raw: string): string {
 	return raw.replace(/<!--.*?-->/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ");
-}
-
-function captureHook<T>(hookFn: () => T): T {
-	let captured: T | undefined;
-	const Harness: React.FC = () => {
-		captured = hookFn();
-		return null;
-	};
-	renderToStaticMarkup(React.createElement(Harness));
-	if (captured === undefined) {
-		throw new Error("Hook did not run");
-	}
-	return captured;
 }
 
 async function makeLocaleStore(
@@ -443,156 +425,51 @@ describe("Batch600 — Audit54 Surgery, MobileShift, EgiszMonitor, Dropdown, Bac
 		assert.equal(checked.length, 12);
 	});
 
-	it("6. doctorShiftClose/* uses exact sumKopecks, non-RU currency, clean copy, and zero 'main_cashier'/'today' stubs", () => {
-		const origLogShiftClose = StaffActionAuditService.logShiftClose;
-		const loggedCalls: Array<Record<string, unknown>> = [];
-		StaffActionAuditService.logShiftClose = (params) => {
-			loggedCalls.push({ ...params });
-			return null;
-		};
-		try {
-			const stateNoCashbox = captureHook(() =>
-				useDoctorShiftCloseModalLogic({
-					shiftStats: {
-						totalAppointments: 2,
-						completedCount: 2,
-						inProgressCount: 0,
-						totalRevenueRub: 0,
-						doctorCommissionPct: 20,
-						estimatedDoctorPayoutRub: 0,
-						hasActiveOvertime: false,
-						cashBreakdown: { cashRub: 0.1, cardRub: 0.2, sbpRub: 0, depositRub: 0 },
-					},
-					onConfirmClose: () => {},
-				}),
-			);
-			assert.equal(stateNoCashbox.effectiveTotalCashRub, 0.3, "sumKopecks avoids 0.30000000000000004 float drift");
-			stateNoCashbox.handleConfirm();
-			assert.equal(loggedCalls.length, 0, "Must not fabricate main_cashier when cashboxName/cashRegisterId missing");
+	it("6. Extracted doctorShiftPayout and renderDoctorShiftStatementHtml preserve exact kopecks and clean copy", () => {
+		const payoutKop = calculateDoctorShiftPayoutKopecks({
+			compensationModel: "chair_rental",
+			totalRevenueRub: 1000.3,
+			doctorCommissionPct: 25,
+			estimatedDoctorPayoutRub: 0,
+			commissionPct: 25,
+			labDeductionsRub: 200.1,
+			fixedRentRub: 800.2,
+			baseSalaryRub: 0,
+		});
+		assert.equal(payoutKop, 0);
 
-			const stateWithCashbox = captureHook(() =>
-				useDoctorShiftCloseModalLogic({
-					cashRegisterId: "kkt-07",
-					shiftNumber: 12,
-					shiftStats: {
-						totalAppointments: 1,
-						completedCount: 1,
-						inProgressCount: 0,
-						totalRevenueRub: 1000,
-						doctorCommissionPct: 25,
-						estimatedDoctorPayoutRub: 250,
-						hasActiveOvertime: false,
-					},
-					onConfirmClose: () => {},
-				}),
-			);
-			stateWithCashbox.handleConfirm();
-			assert.equal(loggedCalls.length, 1);
-			assert.equal(loggedCalls[0]?.cashRegisterId, "kkt-07");
-			assert.equal(loggedCalls[0]?.shiftNumber, 12);
-		} finally {
-			StaffActionAuditService.logShiftClose = origLogShiftClose;
-		}
-
-		const compHtml = cleanHtml(
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCloseCompensationModel, {
-					shiftStats: {
-						totalAppointments: 1,
-						completedCount: 1,
-						inProgressCount: 0,
-						totalRevenueRub: 1000,
-						doctorCommissionPct: 0,
-						estimatedDoctorPayoutRub: 0,
-						hasActiveOvertime: false,
-					},
-					compensationModel: "chair_rental",
-					onSetCompensationModel: () => {},
-					commissionPct: 0,
-					onSetCommissionPct: () => {},
-					labDeductionsRub: 100,
-					onSetLabDeductionsRub: () => {},
-					fixedRentRub: 200,
-					onSetFixedRentRub: () => {},
-					baseSalaryRub: 0,
-					onSetBaseSalaryRub: () => {},
-					calculatedPayoutRub: 700,
-					currencyCode: "USD",
-					locale: "en-US",
-				}),
-			),
-		);
-		assert.ok(compHtml.includes("Аренда кресла (фикс)"));
-		assert.equal(compHtml.includes("Соло"), false);
-		assert.ok(compHtml.includes("$700"));
-		assert.equal(compHtml.replace(/<[^>]+>/g, " ").includes("₽"), false);
-
-		const breakdownHtml = cleanHtml(
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCloseBreakdownCard, {
-					cashRub: 1000,
-					cardRub: 2000,
-					sbpRub: 0,
-					depositRub: 500,
-					effectiveTotalCashRub: 3500,
-					currencyCode: "KZT",
-				}),
-			),
-		);
-		assert.ok(breakdownHtml.includes("Зачёт депозитов"));
-		assert.equal(breakdownHtml.includes("₽"), false);
-
-		const footerHtml = cleanHtml(
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCloseFooter, {
-					onPrintShiftStatement: () => {},
-					onSendTelegramSummary: () => {},
-					isSendingTelegram: true,
-					onClose: () => {},
-					onConfirmClose: () => {},
-				}),
-			),
-		);
-		assert.ok(footerHtml.includes("Отправляем"));
-		assert.equal(footerHtml.includes("Отправка..."), false);
-
-		const recHtml = cleanHtml(
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCloseReconciliationCard, {
-					cashRub: 1000,
-					countedCashRub: 900,
-					onSetCountedCashRub: () => {},
-					cashboxName: "Касса 1",
-					printZReport: true,
-					onSetPrintZReport: () => {},
-					printShiftSummary: true,
-					onSetPrintShiftSummary: () => {},
-				}),
-			),
-		);
-		assert.ok(recHtml.includes("пересчёт"));
-		assert.ok(recHtml.includes("Z-отчёт"));
-		assert.equal(recHtml.includes("Мягкая толерантность"), false);
-
-		const visitsHtml = cleanHtml(
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCloseVisitsSection, {
-					shiftStats: {
-						totalAppointments: 3,
-						completedCount: 2,
-						inProgressCount: 1,
-						totalRevenueRub: 0,
-						doctorCommissionPct: null,
-						estimatedDoctorPayoutRub: 0,
-						hasActiveOvertime: false,
-					},
-					emrSigned: 1,
-					emrPending: 1,
-				}),
-			),
-		);
-		assert.ok(visitsHtml.includes("Приём пациентов"));
-		assert.ok(visitsHtml.includes("Подписано"));
-		assert.equal(visitsHtml.includes("ПЭП"), false);
+		const html = renderDoctorShiftStatementHtml({
+			doctorFullName: "Орлов А.",
+			doctorSpecialtyRu: "Терапевт",
+			clinicName: "Клиника",
+			todayLabel: "02 января 2027",
+			shiftStats: {
+				totalAppointments: 3,
+				completedCount: 2,
+				inProgressCount: 1,
+				totalRevenueRub: 1000,
+				doctorCommissionPct: null,
+				estimatedDoctorPayoutRub: 0,
+				hasActiveOvertime: false,
+			},
+			cashRub: 1000,
+			cardRub: 0,
+			sbpRub: 0,
+			depositRub: 0,
+			effectiveTotalCashRub: 1000,
+			emrSigned: 2,
+			countedCashRub: 1000,
+			cashDifferenceRub: 0,
+			isCashBalanced: true,
+			cashboxName: "Касса 1",
+			fiscalDocNumber: "Без фискализации",
+			compensationModel: "piece_rate",
+			calculatedPayoutRub: 0,
+			labDeductionsRub: 0,
+			commissionPct: null,
+		});
+		assert.ok(html.includes("Подписано медкарт"));
+		assert.equal(html.includes("ПЭП"), false);
+		assert.ok(html.includes("Ставка не задана"));
 	});
 });

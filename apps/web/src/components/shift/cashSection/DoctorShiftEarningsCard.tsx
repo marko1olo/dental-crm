@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { Award, FileText, RefreshCw, TrendingUp } from "lucide-react";
+import { Award, FileText, RefreshCw, Send, TrendingUp } from "lucide-react";
 import { basisPointsFromPercent, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n";
+import { dispatchDoctorShiftSummary } from "../../../services/shiftsApi";
 import { useSettingsStore } from "../../../store/settingsStore";
+import { showToast } from "../../GlobalToast";
 import { DenteBadge, DenteButton, DenteCard, DenteMoney, DenteRingGauge } from "../../ui";
 import { DenteSparkline, type DenteSparklineHoverPoint } from "../../ui/charts";
 import {
@@ -68,8 +70,31 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 	const isVisible = isDoctorEarningsRoleVisible(userRole);
 	const isSoloDoctor = effectiveClinicMode === "solo_doctor" || userRole === "solo_doctor";
 	const [hoveredDay, setHoveredDay] = useState<DenteSparklineHoverPoint | null>(null);
+	const [isSendingSummary, setIsSendingSummary] = useState<boolean>(false);
+	const [summarySendError, setSummarySendError] = useState<string | null>(null);
 	const trimmedDoc = doctorFullName.trim();
 	const strippedDoc = trimmedDoc.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim();
+
+	const handleSendShiftSummary = async () => {
+		if (isSendingSummary) return;
+		setIsSendingSummary(true);
+		setSummarySendError(null);
+		try {
+			const res = await dispatchDoctorShiftSummary({
+				doctorFullName: trimmedDoc || undefined,
+				channel: "telegram",
+			});
+			if (res.ok) {
+				setSummarySendError(null);
+				showToast(res.message, "success");
+			} else {
+				setSummarySendError(res.message);
+				showToast(res.message, res.toastLevel);
+			}
+		} finally {
+			setIsSendingSummary(false);
+		}
+	};
 
 	const { stats, isLoading, error, refetch } = useDoctorShiftEarnings30d({
 		doctorId,
@@ -323,20 +348,52 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 							? t("nav.shiftEarningsSoloPriceHint")
 							: t("nav.shiftEarningsPriceHint")}
 					</span>
-					{onPrintStatement ? (
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							onClick={onPrintStatement}
-							data-testid="btn-doctor-statement"
-							title={t("nav.shiftEarningsPrintTitle")}
-							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-						>
-							<span>{t("nav.shiftCashStatementBtn")}</span>
-						</DenteButton>
-					) : null}
+					<div className="flex flex-wrap items-center gap-2">
+						{!isSoloDoctor ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isSendingSummary}
+								aria-busy={isSendingSummary}
+								onClick={() => void handleSendShiftSummary()}
+								data-testid="btn-send-shift-summary"
+								title="Отправить сводку смены руководству в Telegram"
+								leftIcon={<Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							>
+								<span>
+									{isSendingSummary
+										? "Отправляем"
+										: summarySendError
+											? "Повторить отправку"
+											: "Отправить сводку"}
+								</span>
+							</DenteButton>
+						) : null}
+						{onPrintStatement ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onPrintStatement}
+								data-testid="btn-doctor-statement"
+								title={t("nav.shiftEarningsPrintTitle")}
+								leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							>
+								<span>{t("nav.shiftCashStatementBtn")}</span>
+							</DenteButton>
+						) : null}
+					</div>
 				</div>
+				{summarySendError && !isSoloDoctor ? (
+					<p
+						className="m-0 text-xs text-[var(--bad-fg)]"
+						role="alert"
+						data-testid="shift-summary-send-error"
+					>
+						{summarySendError}
+					</p>
+				) : null}
 			</div>
 		</DenteCard>
 	);

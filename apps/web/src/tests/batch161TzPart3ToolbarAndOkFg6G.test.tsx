@@ -60,7 +60,6 @@ import type { FiscalReceiptResult } from "../components/finance/fiscalReceiptEng
 import { contrastRatio, parseColor } from "./helpers/cssTokenContrast";
 import { ChairStatusQuickToggle } from "../components/shift/controlBarModules/ChairStatusQuickToggle";
 import { DoctorShiftControlLeft } from "../components/shift/controlBarModules/DoctorShiftControlLeft";
-import { DoctorShiftCloseVisitsSection } from "../components/shift/doctorShiftClose/DoctorShiftCloseVisitsSection";
 import { WarrantyItemsStep } from "../components/warranty/warrantyPassport/WarrantyItemsStep";
 import { TreatmentPlanCardItem } from "../components/patients/TreatmentPlanCardItem";
 import { PatientMasterRow } from "../components/patients/masterListModules/PatientMasterRow";
@@ -754,20 +753,6 @@ describe("Batch 161 — effectiveClinicTimezone Part 3, ScheduleUnifiedToolbar -
 							shiftDurationSeconds: 600,
 						},
 						isOffline: false,
-					}),
-				),
-			],
-			[
-				"DoctorShiftCloseVisitsSection",
-				renderToStaticMarkup(
-					React.createElement(DoctorShiftCloseVisitsSection, {
-						shiftStats: {
-							totalAppointments: 2,
-							completedCount: 1,
-							inProgressCount: 1,
-						},
-						emrSigned: 1,
-						emrPending: 0,
 					}),
 				),
 			],

@@ -15,7 +15,6 @@ import { renderToString } from "react-dom/server";
 import { StaffProfileCard } from "../StaffProfileCard";
 import { DoctorShiftSummaryCard } from "../../shift/DoctorShiftSummaryCard";
 import { DoctorMobileShiftModal } from "../../doctor-portal/DoctorMobileShiftModal";
-import { DoctorShiftCloseFooter } from "../../shift/doctorShiftClose/DoctorShiftCloseFooter";
 import type { StaffProfileExtended } from "@dental/shared";
 
 function cleanSsrHtml(html: string): string {
@@ -146,21 +145,35 @@ describe("Red Team: Staff Profile & Doctor Shift Autonomy", () => {
 		assert.ok(html.includes("На сегодня приемов не запланировано"), "Must show Russian empty state text");
 	});
 
-	it("DoctorShiftCloseFooter renders 1-click Telegram handover and print statement", () => {
-		const rawHtml = renderToString(
-			<DoctorShiftCloseFooter
-				onPrintShiftStatement={() => {}}
-				onSendTelegramSummary={() => {}}
-				onClose={() => {}}
-				onConfirmClose={() => {}}
-			/>,
+	it("DoctorShiftSummaryCard renders live send-summary button for non-solo roles and hides it in solo mode", () => {
+		const clinicHtml = cleanSsrHtml(
+			renderToString(
+				<DoctorShiftSummaryCard
+					totalRevenueRub={120000}
+					doctorCommissionPct={35}
+					estimatedDoctorPayoutRub={42000}
+					doctorFullName="Д-р Смирнова Е.В."
+					clinicMode="small_clinic"
+					onPrintStatement={() => {}}
+				/>,
+			),
 		);
-		const html = cleanSsrHtml(rawHtml);
+		assert.ok(clinicHtml.includes("btn-send-shift-summary"), "Must render Telegram summary button");
+		assert.ok(clinicHtml.includes("Отправить сводку"), "Must render clean Russian label");
+		assert.ok(clinicHtml.includes("btn-doctor-statement"), "Must render print statement button");
 
-		assert.ok(html.includes("Печать сводки смены"), "Must render print button");
-		assert.ok(html.includes("Отправить в Telegram"), "Must render Telegram summary button");
-		assert.ok(html.includes("Завершить смену и рассчитать"), "Must render close button");
-		assert.ok(html.includes("btn-send-telegram-shift-summary"), "Must have telegram testid");
-		assert.ok(html.includes("btn-confirm-close-shift-1click"), "Must have 1-click confirm testid");
+		const soloHtml = cleanSsrHtml(
+			renderToString(
+				<DoctorShiftSummaryCard
+					totalRevenueRub={120000}
+					doctorCommissionPct={35}
+					estimatedDoctorPayoutRub={42000}
+					doctorFullName="Д-р Смирнова Е.В."
+					clinicMode="solo_doctor"
+					onPrintStatement={() => {}}
+				/>,
+			),
+		);
+		assert.equal(soloHtml.includes("btn-send-shift-summary"), false, "Solo doctor must not see management Telegram button");
 	});
 });

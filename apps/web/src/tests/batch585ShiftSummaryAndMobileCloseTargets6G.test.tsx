@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import postcss from "postcss";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { dispatchDoctorShiftSummary } from "../components/shift/doctorShiftClose/useDoctorShiftCloseModalLogic";
+import { dispatchDoctorShiftSummary } from "../services/shiftsApi";
 import { DentePopover } from "../components/ui";
 import { PatientSentimentBadge } from "../components/patients/PatientSentimentBadge";
 import { FamilyMemberAddSection } from "../components/patients/family/familyWalletModal/FamilyMemberAddSection";

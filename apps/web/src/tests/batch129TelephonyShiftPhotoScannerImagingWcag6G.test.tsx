@@ -62,12 +62,9 @@ import { PresentationBlendViewport } from "../components/photography/presentatio
 import { PresentationHeader } from "../components/photography/presentation/PresentationHeader.js";
 import { generateBeforeAfterPrintableHtml } from "../components/photography/collage/printableHtmlTemplate.js";
 import { CashShiftJournalView } from "../components/shift/CashShiftJournalView.js";
-import { DoctorShiftCloseBreakdownCard } from "../components/shift/doctorShiftClose/DoctorShiftCloseBreakdownCard.js";
-import { DoctorShiftCloseCompensationModel } from "../components/shift/doctorShiftClose/DoctorShiftCloseCompensationModel.js";
-import { DoctorShiftCloseHeader } from "../components/shift/doctorShiftClose/DoctorShiftCloseHeader.js";
 import { ShiftDrawerActions } from "../components/shift/studio/ShiftDrawerActions.js";
 import { ShiftStudioModal } from "../components/shift/ShiftStudioModal.js";
-import { renderDoctorShiftStatementHtml } from "../components/shift/doctorShiftClose/renderDoctorShiftStatementHtml.js";
+import { renderDoctorShiftStatementHtml } from "../components/shift/renderDoctorShiftStatementHtml.js";
 import { renderEncashmentStatementHtml } from "../components/shift/renderEncashmentStatementHtml.js";
 import { TelephonyStudioHeader } from "../components/telephony/TelephonyStudioModal.js";
 import { TelephonyCallLogItemActions } from "../components/telephony/drawerModules/TelephonyCallLogItemActions.js";
@@ -488,54 +485,6 @@ describe("Batch129 WCAG 11 Themes + OLED + A4 Print + Honesty", () => {
 			}),
 		);
 		assert.ok(journalHtml.includes("bg-[var(--teal-soft)] text-[var(--primary-text)]"));
-
-		const breakdownHtml = renderToStaticMarkup(
-			React.createElement(DoctorShiftCloseBreakdownCard, {
-				cashRub: 1000,
-				cardRub: 2000,
-				sbpRub: 500,
-				depositRub: 0,
-				effectiveTotalCashRub: 3500,
-			}),
-		);
-		assert.ok(breakdownHtml.includes("dente-money font-sans tabular-nums text-right"));
-		assert.equal(breakdownHtml.includes("#0f172a"), false);
-
-		const compHtml = renderToStaticMarkup(
-			React.createElement(DoctorShiftCloseCompensationModel, {
-				shiftStats: {
-					totalAppointments: 1,
-					completedCount: 1,
-					inProgressCount: 0,
-					totalRevenueRub: 10000,
-					doctorCommissionPct: 30,
-				},
-				compensationModel: "piece_rate",
-				onSetCompensationModel: () => {},
-				commissionPct: 30,
-				onSetCommissionPct: () => {},
-				labDeductionsRub: 0,
-				onSetLabDeductionsRub: () => {},
-				fixedRentRub: 0,
-				onSetFixedRentRub: () => {},
-				baseSalaryRub: 0,
-				onSetBaseSalaryRub: () => {},
-				calculatedPayoutRub: 3000,
-			}),
-		);
-		assert.ok(compHtml.includes("dente-money font-sans tabular-nums text-right"));
-		assert.ok(compHtml.includes("text-[var(--primary-text)]"));
-
-		const closeHeaderHtml = renderToStaticMarkup(
-			React.createElement(DoctorShiftCloseHeader, {
-				doctorFullName: "Врач",
-				doctorSpecialtyRu: "Терапевт",
-				todayLabel: "30.12.2026",
-				onClose: () => {},
-			}),
-		);
-		assert.ok(closeHeaderHtml.includes("bg-[var(--teal-soft)] text-[var(--primary-text)]"));
-		assert.equal(closeHeaderHtml.includes("#0d9488"), false);
 
 		const drawerHtml = renderToStaticMarkup(
 			React.createElement(ShiftDrawerActions, {

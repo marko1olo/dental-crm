@@ -15,23 +15,3 @@ export interface DoctorShiftEmrSummary {
 	readonly pendingSignatureCount: number;
 	readonly draftCount: number;
 }
-
-export interface DoctorShiftCloseModalProps {
-	readonly isOpen: boolean;
-	readonly onClose: () => void;
-	readonly onConfirmClose: (data?: {
-		countedCashRub?: number;
-		printZReport?: boolean;
-		fiscalDocNumber?: string;
-		compensationModel?: DoctorShiftCompensationModel;
-		calculatedPayoutRub?: number;
-	}) => void | Promise<void>;
-	readonly doctorFullName?: string | undefined;
-	readonly doctorSpecialtyRu?: string | undefined;
-	readonly shiftDateLabel?: string | undefined;
-	readonly shiftStats: DoctorShiftStats;
-	readonly cashSummary?: DoctorShiftCashSummary | undefined;
-	readonly emrSummary?: DoctorShiftEmrSummary | undefined;
-	readonly clinicName?: string | undefined;
-	readonly cashboxName?: string | undefined;
-}

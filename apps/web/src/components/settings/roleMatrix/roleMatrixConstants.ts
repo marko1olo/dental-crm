@@ -163,6 +163,18 @@ export const HUMAN_PERM_TITLES: Readonly<
 		title: "Настройки клиники и безопасности",
 		desc: "Изменение реквизитов, интеграций, прав доступа и журналов аудита.",
 	},
+	"system.it_admin": {
+		title: "Системное администрирование",
+		desc: "Диагностика узлов, станции, очереди и резервные копии базы данных.",
+	},
+	"system.secrets.read": {
+		title: "Просмотр статуса ключей",
+		desc: "Отображение метаданных ключей интеграций без показа их значений.",
+	},
+	"system.secrets.write": {
+		title: "Управление ключами интеграций",
+		desc: "Сохранение и ротация зашифрованных ключей внешних сервисов и моделей.",
+	},
 };
 
 export const SUPER_PERMISSIONS_MAP: Record<string, SuperPermissionInfo> = {
@@ -196,6 +208,21 @@ export const SUPER_PERMISSIONS_MAP: Record<string, SuperPermissionInfo> = {
 		hint: "Изменение реквизитов, прав доступа и журналов аудита.",
 		isCritical: true,
 	},
+	"system.it_admin": {
+		badge: "Системное администрирование",
+		hint: "Резервные копии базы, станции и очереди интеграций (владелец / главврач / ИТ-администратор).",
+		isCritical: true,
+	},
+	"system.secrets.read": {
+		badge: "Статус ключей интеграций",
+		hint: "Доступ только владельцу и системному администратору.",
+		isCritical: true,
+	},
+	"system.secrets.write": {
+		badge: "Ключи и секреты",
+		hint: "Сохранение и ротация ключей шифрования (только владелец и системный администратор).",
+		isCritical: true,
+	},
 };
 
 const EXTENDED_DEFAULT_MATRICES: Readonly<
@@ -217,6 +244,9 @@ const EXTENDED_DEFAULT_MATRICES: Readonly<
 		"payroll.view_all_staff": "none",
 		"payroll.manage_rates": "none",
 		"settings.clinic_manage": "none",
+		"system.it_admin": "none",
+		"system.secrets.read": "none",
+		"system.secrets.write": "none",
 	},
 	lab_technician: {
 		"clinical.records.view": "own",
@@ -234,6 +264,9 @@ const EXTENDED_DEFAULT_MATRICES: Readonly<
 		"payroll.view_all_staff": "none",
 		"payroll.manage_rates": "none",
 		"settings.clinic_manage": "none",
+		"system.it_admin": "none",
+		"system.secrets.read": "none",
+		"system.secrets.write": "none",
 	},
 	system_admin: {
 		"clinical.records.view": "none",
@@ -251,6 +284,9 @@ const EXTENDED_DEFAULT_MATRICES: Readonly<
 		"payroll.view_all_staff": "none",
 		"payroll.manage_rates": "none",
 		"settings.clinic_manage": "full",
+		"system.it_admin": "full",
+		"system.secrets.read": "full",
+		"system.secrets.write": "full",
 	},
 };
 

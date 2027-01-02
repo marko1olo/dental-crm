@@ -1,26 +1,10 @@
 import assert from "node:assert/strict";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
 import { kopecksToRubles } from "@dental/shared";
-import { DoctorShiftCloseCompensationModel } from "../doctorShiftClose/DoctorShiftCloseCompensationModel";
 import {
 	calculateDoctorShiftPayoutKopecks,
-	useDoctorShiftCloseModalLogic,
-} from "../doctorShiftClose/useDoctorShiftCloseModalLogic";
-
-function captureHook<T>(hookFn: () => T): T {
-	let captured: T | undefined;
-	const Harness: React.FC = () => {
-		captured = hookFn();
-		return null;
-	};
-	renderToStaticMarkup(React.createElement(Harness));
-	if (captured === undefined) {
-		throw new Error("Hook did not execute during SSR harness render");
-	}
-	return captured;
-}
+	resolveConfiguredCommissionPct,
+} from "../doctorShiftPayout";
 
 describe("D-19 calculateDoctorShiftPayoutKopecks: целочисленные копейки без округления до рубля", () => {
 	it("piece_rate сохраняет копейки при 1 234.55 ₽ × 33.3%", () => {
@@ -161,118 +145,16 @@ describe("D-19 calculateDoctorShiftPayoutKopecks: целочисленные к�
 		});
 		assert.equal(salaryBonusKop, 0);
 	});
-});
 
-describe("useDoctorShiftCloseModalLogic & UI: no phantom 25% / 2500 ₽ / 3500 ₽ defaults", () => {
-	const baseStats = {
-		totalAppointments: 4,
-		completedCount: 4,
-		inProgressCount: 0,
-		totalRevenueRub: 10_000,
-		estimatedDoctorPayoutRub: 0,
-		hasActiveOvertime: false,
-	};
-
-	it("keeps explicit 0% rate and initializes rent/base salary to 0 ₽", () => {
-		const state = captureHook(() =>
-			useDoctorShiftCloseModalLogic({
-				shiftStats: { ...baseStats, doctorCommissionPct: 0 },
-				onConfirmClose: () => {},
-			}),
-		);
-		assert.equal(state.commissionPct, 0);
-		assert.equal(state.commissionRateConfigured, true);
-		assert.equal(state.fixedRentRub, 0);
-		assert.equal(state.baseSalaryRub, 0);
-		assert.equal(state.calculatedPayoutRub, 0);
-
-		const html = renderToStaticMarkup(
-			React.createElement(DoctorShiftCloseCompensationModel, {
-				shiftStats: { ...baseStats, doctorCommissionPct: 0 },
-				compensationModel: "piece_rate",
-				onSetCompensationModel: () => {},
-				commissionPct: state.commissionPct,
-				onSetCommissionPct: () => {},
-				commissionRateConfigured: state.commissionRateConfigured,
-				labDeductionsRub: state.labDeductionsRub,
-				onSetLabDeductionsRub: () => {},
-				fixedRentRub: state.fixedRentRub,
-				onSetFixedRentRub: () => {},
-				baseSalaryRub: state.baseSalaryRub,
-				onSetBaseSalaryRub: () => {},
-				calculatedPayoutRub: state.calculatedPayoutRub,
-			}),
-		);
-		assert.ok(html.includes("Ставка 0%"));
-		assert.ok(html.includes('value="0"'));
-		assert.equal(html.includes("25%"), false);
-		assert.equal(html.includes("Ставка не задана"), false);
-	});
-
-	it("marks null or undefined rate as unconfigured without inventing 25%, 2500 ₽, or 3500 ₽", () => {
-		const rawRates: ReadonlyArray<number | null> = [null];
-		// Simulate untyped legacy JSON where doctorCommissionPct arrives omitted (undefined)
-		const parsedUndefinedStats = JSON.parse(JSON.stringify(baseStats));
-		const cases: ReadonlyArray<typeof baseStats & { doctorCommissionPct: number | null }> = [
-			...rawRates.map((pct) => ({ ...baseStats, doctorCommissionPct: pct })),
-			parsedUndefinedStats,
-		];
-		for (const stats of cases) {
-			const state = captureHook(() =>
-				useDoctorShiftCloseModalLogic({
-					shiftStats: stats,
-					onConfirmClose: () => {},
-				}),
-			);
-			assert.equal(state.commissionPct, null);
-			assert.equal(state.commissionRateConfigured, false);
-			assert.equal(state.fixedRentRub, 0);
-			assert.equal(state.baseSalaryRub, 0);
-			assert.equal(state.calculatedPayoutRub, 0);
-		}
-
-		const htmlPieceRate = renderToStaticMarkup(
-			React.createElement(DoctorShiftCloseCompensationModel, {
-				shiftStats: { ...baseStats, doctorCommissionPct: null },
-				compensationModel: "piece_rate",
-				onSetCompensationModel: () => {},
-				commissionPct: null,
-				onSetCommissionPct: () => {},
-				commissionRateConfigured: false,
-				labDeductionsRub: 0,
-				onSetLabDeductionsRub: () => {},
-				fixedRentRub: 0,
-				onSetFixedRentRub: () => {},
-				baseSalaryRub: 0,
-				onSetBaseSalaryRub: () => {},
-				calculatedPayoutRub: 0,
-			}),
-		);
-		assert.ok(htmlPieceRate.includes("Ставка не задана"));
-		assert.ok(htmlPieceRate.includes('placeholder="Не задана"'));
-		assert.ok(htmlPieceRate.includes('value=""'));
-		assert.equal(htmlPieceRate.includes("25%"), false);
-
-		const htmlSalaryBonus = renderToStaticMarkup(
-			React.createElement(DoctorShiftCloseCompensationModel, {
-				shiftStats: { ...baseStats, doctorCommissionPct: null },
-				compensationModel: "salary_plus_bonus",
-				onSetCompensationModel: () => {},
-				commissionPct: null,
-				onSetCommissionPct: () => {},
-				commissionRateConfigured: false,
-				labDeductionsRub: 0,
-				onSetLabDeductionsRub: () => {},
-				fixedRentRub: 0,
-				onSetFixedRentRub: () => {},
-				baseSalaryRub: 0,
-				onSetBaseSalaryRub: () => {},
-				calculatedPayoutRub: 0,
-			}),
-		);
-		assert.ok(htmlSalaryBonus.includes("ставка не задана"));
-		assert.equal(htmlSalaryBonus.includes("25%"), false);
-		assert.equal(htmlSalaryBonus.includes("2 500"), false);
-		assert.equal(htmlSalaryBonus.includes("2500"), false);
+	it("resolveConfiguredCommissionPct accepts 0..100 and rejects out-of-range/non-finite", () => {
+		assert.equal(resolveConfiguredCommissionPct(0), 0);
+		assert.equal(resolveConfiguredCommissionPct(33.5), 33.5);
+		assert.equal(resolveConfiguredCommissionPct(100), 100);
+		assert.equal(resolveConfiguredCommissionPct(-1), null);
+		assert.equal(resolveConfiguredCommissionPct(101), null);
+		assert.equal(resolveConfiguredCommissionPct(Number.NaN), null);
+		assert.equal(resolveConfiguredCommissionPct(Number.POSITIVE_INFINITY), null);
+		assert.equal(resolveConfiguredCommissionPct(null), null);
+		assert.equal(resolveConfiguredCommissionPct(undefined), null);
 	});
 });

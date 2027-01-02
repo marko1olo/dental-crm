@@ -244,6 +244,40 @@ describe("Enterprise RBAC & Granular Access Matrix", () => {
 			assert.strictEqual(canEditManagementNotes(denied), false);
 		}
 	});
+
+	it("isolates system.secrets.read/write and system.it_admin even when isSoloDoctor is true", () => {
+		assert.strictEqual(hasPermission("owner", "system.secrets.read", "full"), true);
+		assert.strictEqual(hasPermission("owner", "system.secrets.write", "full"), true);
+		assert.strictEqual(hasPermission("owner", "system.it_admin", "full"), true);
+		assert.strictEqual(hasPermission("director", "system.secrets.write", "full"), true);
+		assert.strictEqual(hasPermission("head_doctor", "system.it_admin", "full"), true);
+		assert.strictEqual(hasPermission("head_doctor", "system.secrets.read", "read"), false);
+		assert.strictEqual(hasPermission("head_doctor", "system.secrets.write", "read"), false);
+
+		for (const deniedRole of [
+			"doctor",
+			"registrar",
+			"admin",
+			"accountant",
+			"senior_admin",
+			"assistant",
+			"senior_nurse",
+			"curator",
+			"call_center_operator",
+			"marketer",
+			"dental_technician",
+		]) {
+			assert.strictEqual(hasPermission(deniedRole, "system.secrets.read", "read"), false, `${deniedRole} must not read secrets`);
+			assert.strictEqual(hasPermission(deniedRole, "system.secrets.write", "read"), false, `${deniedRole} must not write secrets`);
+			assert.strictEqual(hasPermission(deniedRole, "system.it_admin", "read"), false, `${deniedRole} must not hold system.it_admin`);
+		}
+
+		// Solo doctor autonomy must NOT bypass secrets vault / IT admin boundaries
+		assert.strictEqual(hasPermission("doctor", "system.secrets.write", "read", { isSoloDoctor: true }), false);
+		assert.strictEqual(hasPermission("doctor", "system.secrets.read", "read", { isSoloDoctor: true }), false);
+		assert.strictEqual(hasPermission("doctor", "system.it_admin", "read", { isSoloDoctor: true }), false);
+		assert.strictEqual(hasPermission("owner", "system.secrets.write", "full", { isSoloDoctor: true }), true);
+	});
 });
 
 describe("152-ФЗ Personal Data Masking Engine", () => {

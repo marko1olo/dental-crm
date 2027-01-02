@@ -63,6 +63,35 @@ describe("RBAC 12-Role Permission Matrix & Runtime .own Guard (6Г)", () => {
 		assert.equal(permissionsForRole("unknown_role_xyz").length, 0);
 	});
 
+	it("isolates system.secrets.read/write and system.it_admin across roles and respects explicit false override", () => {
+		for (const denied of ["doctor", "registrar", "admin", "accountant", "senior_admin"]) {
+			assert.equal(roleHasPermission(denied, "system.secrets.write"), false, `${denied} must not write secrets`);
+			assert.equal(roleHasPermission(denied, "system.secrets.read"), false, `${denied} must not read secrets`);
+			assert.equal(roleHasPermission(denied, "system.it_admin"), false, `${denied} must not hold system.it_admin`);
+		}
+		assert.equal(roleHasPermission("owner", "system.secrets.write"), true);
+		assert.equal(roleHasPermission("director", "system.secrets.write"), true);
+		assert.equal(roleHasPermission("system_admin", "system.secrets.write"), true);
+		assert.equal(roleHasPermission("system_admin", "system.secrets.read"), true);
+		assert.equal(roleHasPermission("system_admin", "system.it_admin"), true);
+		assert.equal(roleHasPermission("head_doctor", "system.it_admin"), true);
+		assert.equal(roleHasPermission("head_doctor", "system.secrets.write"), false);
+
+		// Explicit false / "none" override must defeat default allow for non-owner roles
+		assert.equal(
+			roleHasPermissionWithOverrides("system_admin", "system.secrets.write", {
+				system_admin: { "system.secrets.write": false },
+			}),
+			false,
+		);
+		assert.equal(
+			roleHasPermissionWithOverrides("head_doctor", "system.it_admin", {
+				head_doctor: { "system.it_admin": "none" },
+			}),
+			false,
+		);
+	});
+
 	it("runtime route guard blocks unauthenticated or clinic-token-only requests on .own routes even with bypass flag", async () => {
 		const prevBypass = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 		const prevNodeEnv = process.env.NODE_ENV;

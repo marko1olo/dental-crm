@@ -10,8 +10,7 @@ import {
 	localCalendarDateString,
 } from "../shiftDateHelpers";
 import { renderEncashmentStatementHtml } from "../renderEncashmentStatementHtml";
-import { renderDoctorShiftStatementHtml } from "../doctorShiftClose/renderDoctorShiftStatementHtml";
-import { useDoctorShiftCloseModalLogic } from "../doctorShiftClose/useDoctorShiftCloseModalLogic";
+import { renderDoctorShiftStatementHtml } from "../renderDoctorShiftStatementHtml";
 import { ShiftJournalList } from "../studio/ShiftJournalList";
 import type { CashShiftRecord } from "../shiftCatalogData";
 import { PatientRecallsKanbanCard } from "../../recalls/PatientRecallsKanbanCard";
@@ -29,19 +28,6 @@ import { LeadFormContactBar } from "../../leads/leadForm/LeadFormContactBar";
 import { LeadMobileCardActionButtons } from "../../leads/mobile/LeadMobileCardActionButtons";
 import { LeadMobileSheetContactCard } from "../../leads/mobile/LeadMobileSheetContactCard";
 import type { Lead } from "../../../store/leadsStore";
-
-function captureHook<T>(hookFn: () => T): T {
-	let captured: T | undefined;
-	const Harness: React.FC = () => {
-		captured = hookFn();
-		return null;
-	};
-	renderToStaticMarkup(React.createElement(Harness));
-	if (captured === undefined) {
-		throw new Error("Hook did not execute during SSR harness render");
-	}
-	return captured;
-}
 
 const BASE_SHIFT_STATS = {
 	totalAppointments: 2,
@@ -126,54 +112,12 @@ describe("ROT-046.6: shift clinicTimezone across 3 timezones around midnight", (
 		assert.equal(calendarDateOfInstant(yearEdge, "Asia/Vladivostok"), "2027-01-01");
 	});
 
-	it("useDoctorShiftCloseModalLogic computes todayLabel in clinicTimezone and respects explicit shiftDateLabel", (t) => {
-		t.mock.timers.enable({
-			apis: ["Date"],
-			now: new Date("2026-12-31T20:30:00.000Z").getTime(),
-		});
-
-		const msk = captureHook(() =>
-			useDoctorShiftCloseModalLogic({
-				shiftStats: BASE_SHIFT_STATS,
-				clinicTimezone: "Europe/Moscow",
-				onConfirmClose: () => {},
-			}),
-		);
-		const samara = captureHook(() =>
-			useDoctorShiftCloseModalLogic({
-				shiftStats: BASE_SHIFT_STATS,
-				clinicTimezone: "Europe/Samara",
-				onConfirmClose: () => {},
-			}),
-		);
-		const vlad = captureHook(() =>
-			useDoctorShiftCloseModalLogic({
-				shiftStats: BASE_SHIFT_STATS,
-				clinicTimezone: "Asia/Vladivostok",
-				onConfirmClose: () => {},
-			}),
-		);
-		const invalid = captureHook(() =>
-			useDoctorShiftCloseModalLogic({
-				shiftStats: BASE_SHIFT_STATS,
-				clinicTimezone: "Invalid/Zone",
-				onConfirmClose: () => {},
-			}),
-		);
-		const explicit = captureHook(() =>
-			useDoctorShiftCloseModalLogic({
-				shiftStats: BASE_SHIFT_STATS,
-				clinicTimezone: "Asia/Vladivostok",
-				shiftDateLabel: "Особая смена",
-				onConfirmClose: () => {},
-			}),
-		);
-
-		assert.match(msk.todayLabel, /31\s+декабря\s+2026/);
-		assert.match(samara.todayLabel, /01\s+января\s+2027/);
-		assert.match(vlad.todayLabel, /01\s+января\s+2027/);
-		assert.equal(invalid.todayLabel, msk.todayLabel);
-		assert.equal(explicit.todayLabel, "Особая смена");
+	it("localCalendarDateString computes shift date in clinicTimezone around year rollover", () => {
+		const yearEdge = new Date("2026-12-31T20:30:00.000Z");
+		assert.equal(localCalendarDateString(yearEdge, "Europe/Moscow"), "2026-12-31");
+		assert.equal(localCalendarDateString(yearEdge, "Europe/Samara"), "2027-01-01");
+		assert.equal(localCalendarDateString(yearEdge, "Asia/Vladivostok"), "2027-01-01");
+		assert.equal(localCalendarDateString(yearEdge, "Invalid/Zone"), "2026-12-31");
 	});
 
 	it("renderEncashmentStatementHtml renders statement date in clinicTimezone around midnight", (t) => {

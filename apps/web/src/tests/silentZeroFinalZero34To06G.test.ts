@@ -24,8 +24,6 @@ import {
 	type ShiftRealtimeTelemetry,
 } from "../components/shift/useShiftRealtimeTelemetry";
 import { CashShiftRevenueAndCashPanel } from "../components/shift/cashShiftClosing/CashShiftRevenueAndCashPanel";
-import { DoctorShiftCloseReconciliationCard } from "../components/shift/doctorShiftClose/DoctorShiftCloseReconciliationCard";
-import { DoctorShiftCompensationInputs } from "../components/shift/doctorShiftClose/DoctorShiftCompensationInputs";
 import { MobileShiftCashInSheet } from "../components/shift/mobileCockpit/MobileShiftCashInSheet";
 import { ShiftDrawerActions } from "../components/shift/studio/ShiftDrawerActions";
 import { ChairsidePriceEditor } from "../components/visit/ChairsidePriceEditor";
@@ -452,31 +450,6 @@ describe("6G Final Zero: silent-number-zero-fallback (34 → 0)", () => {
 					onChangeFundRetainChange: noop,
 					printZReport: true,
 					onPrintZReportChange: noop,
-				}),
-			),
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCloseReconciliationCard, {
-					cashRub: 5000,
-					countedCashRub: 5000,
-					onSetCountedCashRub: noop,
-					cashboxName: "Касса 1",
-					printZReport: true,
-					onSetPrintZReport: noop,
-					printShiftSummary: true,
-					onSetPrintShiftSummary: noop,
-				}),
-			),
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCompensationInputs, {
-					compensationModel: "piece_rate",
-					commissionPct: 30,
-					onSetCommissionPct: noop,
-					labDeductionsRub: 1000,
-					onSetLabDeductionsRub: noop,
-					fixedRentRub: 5000,
-					onSetFixedRentRub: noop,
-					baseSalaryRub: 2000,
-					onSetBaseSalaryRub: noop,
 				}),
 			),
 			renderToStaticMarkup(

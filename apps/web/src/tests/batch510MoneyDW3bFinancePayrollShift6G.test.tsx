@@ -37,8 +37,6 @@ import {
 } from "../components/shift/acquiringReconciliation";
 import { CashShiftRevenueAndCashPanel } from "../components/shift/cashShiftClosing/CashShiftRevenueAndCashPanel";
 import { PaymentSagaAndMarkingPanel } from "../components/shift/cashShiftClosing/PaymentSagaAndMarkingPanel";
-import { DoctorShiftCloseReconciliationCard } from "../components/shift/doctorShiftClose/DoctorShiftCloseReconciliationCard";
-import { DoctorShiftCompensationInputs } from "../components/shift/doctorShiftClose/DoctorShiftCompensationInputs";
 import { ShiftDrawerActions } from "../components/shift/studio/ShiftDrawerActions";
 
 const CURRENCIES: readonly {
@@ -526,29 +524,7 @@ describe("Batch510 — D-W3b Multi-currency Finance / Payroll / Shift 6G Suite",
 		}
 	});
 
-	it("5. Shift panels enforce KWD 0.005 discrepancy precision, RU_MONEY_MINUS, step/inputMode/placeholder and zero ₽ leak", () => {
-		// KWD 0.005 difference MUST NOT be swallowed as balanced by old < 0.01 check
-		const kwdMismatchCard = normSpaces(
-			renderToStaticMarkup(
-				React.createElement(DoctorShiftCloseReconciliationCard, {
-					cashRub: 10,
-					countedCashRub: 10.005,
-					onSetCountedCashRub: () => {},
-					cashboxName: "Main KWD",
-					printZReport: true,
-					onSetPrintZReport: () => {},
-					printShiftSummary: true,
-					onSetPrintShiftSummary: () => {},
-					currencyCode: "KWD",
-					locale: "en-KW",
-				}),
-			),
-		);
-		assert.equal(kwdMismatchCard.includes("Касса сходится"), false, "KWD 0.005 diff must be flagged as mismatch");
-		assert.ok(kwdMismatchCard.includes("0.005"));
-		assert.ok(kwdMismatchCard.includes("излишек"));
-		assert.equal(kwdMismatchCard.includes("₽"), false);
-
+	it("5. Shift panels enforce RU_MONEY_MINUS, step/inputMode/placeholder and zero ₽ leak", () => {
 		for (const cur of CURRENCIES) {
 			const revPanel = normSpaces(
 				renderToStaticMarkup(
@@ -630,31 +606,6 @@ describe("Batch510 — D-W3b Multi-currency Finance / Payroll / Shift 6G Suite",
 			assert.ok(drawerHtml.includes(`placeholder="${cur.placeholder}"`));
 			assert.ok(drawerHtml.includes(`inputMode="${cur.inputMode}"`));
 			assert.ok(drawerHtml.includes(RU_MONEY_MINUS), `${cur.code}: ShiftDrawerActions must preserve RU_MONEY_MINUS`);
-
-			for (const model of ["piece_rate", "chair_rental", "salary_plus_bonus"] as const) {
-				const compHtml = normSpaces(
-					renderToStaticMarkup(
-						React.createElement(DoctorShiftCompensationInputs, {
-							compensationModel: model,
-							commissionPct: 25,
-							onSetCommissionPct: () => {},
-							labDeductionsRub: 100,
-							onSetLabDeductionsRub: () => {},
-							fixedRentRub: 200,
-							onSetFixedRentRub: () => {},
-							baseSalaryRub: 300,
-							onSetBaseSalaryRub: () => {},
-							currencyCode: cur.code,
-							locale: cur.locale,
-						}),
-					),
-				);
-				assert.ok(compHtml.includes(`placeholder="${cur.placeholder}"`));
-				assert.ok(compHtml.includes(`inputMode="${cur.inputMode}"`));
-				if (cur.code !== "RUB") {
-					assert.equal(compHtml.includes("₽"), false);
-				}
-			}
 
 			if (cur.code !== "RUB") {
 				assert.equal(revPanel.includes("₽"), false, `${cur.code}: unexpected ₽ in CashShiftRevenueAndCashPanel`);

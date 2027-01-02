@@ -1,13 +1,14 @@
 /* ==========================================================================
-   DENTE CRM — CANONICAL 6-LAYER CSS DAG ENTRY (apps/web/src/styles/index.css)
+   DENTE CRM — CANONICAL 7-LAYER CSS DAG ENTRY (apps/web/src/styles/index.css)
    Compliance: Wave F2-A, Design System 1.0, Mandates 8am, 8ze, 8al, 8t
    Cascade priority (lowest -> highest):
      1. tokens      — Single SSOT color/spacing/z-index tokens & 10 themes
-     2. base        — Resets, box-sizing, typography, reduced-motion, low-spec
-     3. legacy      — Remaining transitional domain & view stylesheets
-     4. components  — UI Kit primitives & DataViz Chart System 1.0 tokens
-     5. utilities   — Tailwind v4 utility classes (strictly above legacy)
-     6. overrides   — Contrast, overflow, touch (<=768px), dark/print/low-spec
+     2. theme       — Semantic theme layer hook (reserved above tokens)
+     3. base        — Resets, box-sizing, typography, reduced-motion, low-spec
+     4. legacy      — Remaining transitional domain & view stylesheets
+     5. components  — UI Kit primitives & DataViz Chart System 1.0 tokens
+     6. utilities   — Tailwind v4 utility classes (strictly above legacy)
+     7. overrides   — Contrast, overflow, touch (<=768px), dark/print/low-spec
    ========================================================================== */
 
 @layer tokens, theme, base, legacy, components, utilities, overrides;
@@ -15,10 +16,12 @@
 /* ── 1. TOKENS ────────────────────────────────────────────────────────────── */
 @import "./layers/01-tokens.css" layer(tokens);
 
-/* ── 2. BASE ──────────────────────────────────────────────────────────────── */
+/* ── 2. THEME (declared above in @layer order) ───────────────────────────── */
+
+/* ── 3. BASE ──────────────────────────────────────────────────────────────── */
 @import "./layers/02-base.css";
 
-/* ── 3. LEGACY TRANSITIONAL STYLESHEETS ──────────────────────────────────── */
+/* ── 4. LEGACY TRANSITIONAL STYLESHEETS ──────────────────────────────────── */
 @import "./main.css" layer(legacy);
 @import "./shadow-analyst.css" layer(legacy);
 @import "./modules/patients.css" layer(legacy);
@@ -37,7 +40,7 @@
 @import "./onboarding-wizard.css" layer(legacy);
 @import "./guided-tour.css" layer(legacy);
 
-/* ── 4. COMPONENTS (UI KIT & DATAVIZ) ─────────────────────────────────────── */
+/* ── 5. COMPONENTS (UI KIT & DATAVIZ) ─────────────────────────────────────── */
 @import "../components/ui/uiPrimitives.css" layer(components);
 @import "../components/ui/charts/chartsTokens.css" layer(components);
 @import "../i18n/rtlLogical.css" layer(components);
@@ -46,10 +49,10 @@
 @import "../components/catalog/pricelist/servicePricelist.css" layer(components);
 @import "../components/copilot/styles/copilotLiveAgent.css" layer(components);
 
-/* ── 5. UTILITIES (TAILWIND v4) ───────────────────────────────────────────── */
+/* ── 6. UTILITIES (TAILWIND v4) ───────────────────────────────────────────── */
 @import "./tailwind.css";
 
-/* ── 6. OVERRIDES (CONTRAST, OVERFLOW, TOUCH, LOW-SPEC, PRINT IMMUNITY) ─── */
+/* ── 7. OVERRIDES (CONTRAST, OVERFLOW, TOUCH, LOW-SPEC, PRINT IMMUNITY) ─── */
 @import "./modules/components/segmented-controls.css" layer(overrides);
 @import "./modules/components/emk-tactile.css" layer(overrides);
 @import "./modules/components/clinical-presets.css" layer(overrides);

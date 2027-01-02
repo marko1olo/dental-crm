@@ -1,9 +1,9 @@
-import { stripExecutablePrintScripts } from "../../../native/desktop/fiscalPrintingBridge";
-import { clientLogger } from "../../../services/logging/clientLogger";
-import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
-import { DentePrintEngine } from "../../print/DentePrintEngine";
-import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
-import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
+import { stripExecutablePrintScripts } from "../../native/desktop/fiscalPrintingBridge";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { StaffActionAuditService } from "../../services/audit/staffActionAuditService";
+import { DentePrintEngine } from "../print/DentePrintEngine";
+import type { DoctorShiftStats } from "./controlBarModules/shiftControlBarTypes";
+import type { DoctorShiftCompensationModel } from "./doctorShiftClose/doctorShiftCloseTypes";
 import { renderDoctorShiftStatementHtml } from "./renderDoctorShiftStatementHtml";
 
 export interface PrintDoctorShiftStatementParams {

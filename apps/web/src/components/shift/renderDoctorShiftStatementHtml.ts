@@ -1,6 +1,6 @@
 import { escapeHtml, formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
-import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
-import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
+import type { DoctorShiftStats } from "./controlBarModules/shiftControlBarTypes";
+import type { DoctorShiftCompensationModel } from "./doctorShiftClose/doctorShiftCloseTypes";
 
 export interface DoctorShiftStatementHtmlParams {
 	doctorFullName: string;
@@ -70,7 +70,7 @@ export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlP
 		: compensationModel === "salary_plus_bonus" ? "Оклад за смену + % от услуг"
 		: "Сдельщина (% от услуг за вычетом ЗТЛ)";
 
-const fmtRub = (value: number): string => escapeHtml(formatKopecksHumanRu(rublesToKopecks(value)));
+	const fmtRub = (value: number): string => escapeHtml(formatKopecksHumanRu(rublesToKopecks(value)));
 	const fmtSignedRub = (value: number, prefix: "+" | "-"): string =>
 		value > 0 ? `${prefix}${fmtRub(value)}` : fmtRub(0);
 
@@ -98,7 +98,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <tr><td>Всего запланировано визитов</td><td class="num">${escapeHtml(shiftStats.totalAppointments)}</td></tr>
 <tr><td>Принято и завершено</td><td class="num">${escapeHtml(shiftStats.completedCount)}</td></tr>
 <tr><td>Пациентов в кресле на момент закрытия</td><td class="num">${escapeHtml(shiftStats.inProgressCount)}</td></tr>
-<tr><td>Электронных карт заверено ПЭП</td><td class="num">${escapeHtml(emrSigned)}</td></tr>
+<tr><td>Подписано медкарт</td><td class="num">${escapeHtml(emrSigned)}</td></tr>
 </tbody></table>
 <h3>2. Сданная выручка и касса по видам оплат</h3>
 <table class="table"><thead><tr><th>Вид оплаты</th><th style="width: 140px; text-align: right;">Сумма (руб.)</th></tr></thead><tbody>

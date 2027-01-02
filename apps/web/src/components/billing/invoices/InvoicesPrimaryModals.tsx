@@ -49,6 +49,7 @@ export const InvoicesPrimaryModals: React.FC<InvoicesPrimaryModalsProps> = (prop
 	return (
 		<>
 			<QuickCreateInvoiceModal
+				key={`quick-create:${patientId || "no-patient"}`}
 				isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)}
 				patientName={patientName} currentDoctorName={currentDoctorName}
 				catalogServices={catalogServices} onCreateInvoice={handleCreateInvoice}

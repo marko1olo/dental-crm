@@ -68,6 +68,7 @@ export const InvoicesModalsLayer: React.FC<InvoicesModalsLayerProps> = (props) =
 	return (
 		<>
 			<InvoicesPrimaryModals
+				key={`primary:${patientId || "no-patient"}`}
 				isCreateModalOpen={isCreateModalOpen} setIsCreateModalOpen={setIsCreateModalOpen}
 				patientId={patientId} patientName={patientName} currentDoctorName={currentDoctorName}
 				clinicLegalName={clinicLegalName} catalogServices={catalogServices} invoices={invoices} activePaymentInvoice={activePaymentInvoice} handleCreateInvoice={handleCreateInvoice}

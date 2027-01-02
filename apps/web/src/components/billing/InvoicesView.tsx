@@ -339,7 +339,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 				receiptToPrint={receiptToPrint} setReceiptToPrint={setReceiptToPrint}
 				refundInvoice={refundInvoice} setRefundInvoice={setRefundInvoice}
 				bankInstallmentInvoice={bankInstallmentInvoice} setBankInstallmentInvoice={setBankInstallmentInvoice}
-				patientName={patientName} currentDoctorName={currentDoctorName} clinicLegalName={clinicLegalName}
+				patientId={patientId} patientName={patientName} currentDoctorName={currentDoctorName} clinicLegalName={clinicLegalName}
 				catalogServices={catalogServices}
 				invoices={invoices} handleCreateInvoice={handleCreateInvoice}
 				onUpdateInvoice={(updatedInv) => {

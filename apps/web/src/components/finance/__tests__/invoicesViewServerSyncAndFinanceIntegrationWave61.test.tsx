@@ -17,6 +17,7 @@ import { FinanceToolbarActions } from "../toolbar/FinanceToolbarActions.js";
 import { FinanceToolbarMenu } from "../toolbar/FinanceToolbarMenu.js";
 import { CashFlowModal } from "../CashFlowModal.js";
 import { InvoiceCardIdentity } from "../../billing/invoices/InvoiceCardIdentity.js";
+import { InvoicesModalsLayer } from "../../billing/InvoicesModalsLayer.js";
 
 describe("Wave 61 (Feature 250): Invoices Server Sync, FinanceView Mounting & Zero Mocks", () => {
 	const sampleInvoices: BillingInvoice[] = [
@@ -107,6 +108,132 @@ describe("Wave 61 (Feature 250): Invoices Server Sync, FinanceView Mounting & Ze
 			assert.ok(html.includes("Счета не найдены"));
 			assert.ok(html.includes("Создать первый счет"));
 			assert.equal(html.includes("СЧ-004812"), false);
+		});
+
+		it("Propagates patientId into InvoicesModalsLayer and keys primary/installments modals per patient (8zq)", () => {
+			const seenProps: Array<{
+				patientId?: string | undefined;
+				patientName?: string | undefined;
+				isCreateModalOpen: boolean;
+				isInstallmentsModalOpen: boolean;
+			}> = [];
+			const captureChildren = (el: React.ReactElement): void => {
+				if (el.type === InvoicesModalsLayer) {
+					const p = el.props as {
+						patientId?: string | undefined;
+						patientName?: string | undefined;
+						isCreateModalOpen: boolean;
+						isInstallmentsModalOpen: boolean;
+					};
+					seenProps.push({
+						patientId: p.patientId,
+						patientName: p.patientName,
+						isCreateModalOpen: p.isCreateModalOpen,
+						isInstallmentsModalOpen: p.isInstallmentsModalOpen,
+					});
+					return;
+				}
+				const props = el.props as { children?: React.ReactNode };
+				React.Children.forEach(props.children, (child) => {
+					if (React.isValidElement(child)) captureChildren(child);
+				});
+			};
+			const renderTree = (patientId: string, patientName: string) => {
+				const key = "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE";
+				const internals = Reflect.get(React, key) as { H: Record<string, unknown> | null };
+				const prevH = internals.H;
+				try {
+					internals.H = {
+						useState: <T,>(init: T | (() => T)) => [
+							typeof init === "function" ? (init as () => T)() : init,
+							() => undefined,
+						],
+						useMemo: <T,>(fn: () => T) => fn(),
+						useRef: <T,>(init: T) => ({ current: init }),
+						useCallback: <T,>(fn: T) => fn,
+						useEffect: () => undefined,
+						useLayoutEffect: () => undefined,
+						useDebugValue: () => undefined,
+						useId: () => "inv-id",
+						useContext: <T,>(ctx: React.Context<T>) => Reflect.get(ctx, "_currentValue") as T,
+						useSyncExternalStore: <T,>(_sub: () => () => void, snap: () => T) => snap(),
+					};
+					const out = InvoicesView({
+						initialInvoices: sampleInvoices,
+						patientId,
+						patientName,
+						currentDoctorName: "Д-р Смирнов А.В.",
+					});
+					if (React.isValidElement(out)) captureChildren(out);
+				} finally {
+					internals.H = prevH;
+				}
+			};
+			renderTree("01945000-0000-7000-8000-0000000000a1", "Пациент А");
+			renderTree("01945000-0000-7000-8000-0000000000b2", "Пациент Б");
+			assert.equal(seenProps.length, 2);
+			assert.equal(seenProps[0]?.patientId, "01945000-0000-7000-8000-0000000000a1");
+			assert.equal(seenProps[1]?.patientId, "01945000-0000-7000-8000-0000000000b2");
+
+			const renderModalsLayer = (patientId: string, patientName: string) => {
+				const key = "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE";
+				const internals = Reflect.get(React, key) as { H: Record<string, unknown> | null };
+				const prevH = internals.H;
+				try {
+					internals.H = {
+						useState: <T,>(init: T | (() => T)) => [
+							typeof init === "function" ? (init as () => T)() : init,
+							() => undefined,
+						],
+						useMemo: <T,>(fn: () => T) => fn(),
+						useRef: <T,>(init: T) => ({ current: init }),
+						useCallback: <T,>(fn: T) => fn,
+						useEffect: () => undefined,
+						useLayoutEffect: () => undefined,
+						useDebugValue: () => undefined,
+						useId: () => "inv-modal-id",
+						useContext: <T,>(ctx: React.Context<T>) => Reflect.get(ctx, "_currentValue") as T,
+						useSyncExternalStore: <T,>(_sub: () => () => void, snap: () => T) => snap(),
+					};
+					return InvoicesModalsLayer({
+						isCreateModalOpen: true,
+						setIsCreateModalOpen: () => undefined,
+						patientId,
+						patientName,
+						currentDoctorName: "Врач",
+						clinicLegalName: "Клиника",
+						invoices: sampleInvoices,
+						handleCreateInvoice: () => undefined,
+						isInstallmentsModalOpen: true,
+						setIsInstallmentsModalOpen: () => undefined,
+						setBankInstallmentInvoice: () => undefined,
+						isShiftModalOpen: false,
+						setIsShiftModalOpen: () => undefined,
+						isRegisterDrawerOpen: false,
+						setIsRegisterDrawerOpen: () => undefined,
+						activePaymentInvoice: null,
+						setActivePaymentInvoice: () => undefined,
+						activeSplitInvoice: null,
+						setActiveSplitInvoice: () => undefined,
+						receiptToPrint: null,
+						setReceiptToPrint: () => undefined,
+						refundInvoice: null,
+						setRefundInvoice: () => undefined,
+						bankInstallmentInvoice: null,
+					});
+				} finally {
+					internals.H = prevH;
+				}
+			};
+			const modalA = renderModalsLayer("pat-a", "Пациент А");
+			const modalB = renderModalsLayer("pat-b", "Пациент Б");
+			const keysOf = (node: React.ReactElement | null) =>
+				React.Children.toArray((node?.props as { children?: React.ReactNode })?.children)
+					.filter(React.isValidElement)
+					.map((c) => c.key);
+			assert.notDeepEqual(keysOf(modalA), keysOf(modalB), "Modal keys must change on patient switch (8zq)");
+			assert.ok(String(keysOf(modalA)[0]).includes("pat-a"));
+			assert.ok(String(keysOf(modalB)[0]).includes("pat-b"));
 		});
 	});
 

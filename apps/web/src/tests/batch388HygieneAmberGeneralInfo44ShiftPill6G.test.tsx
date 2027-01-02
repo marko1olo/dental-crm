@@ -41,9 +41,6 @@ import { MarketingSourceCard } from "../components/patients/tabs/generalInfo/Mar
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "../components/patients/safetyMath";
 import { ShiftSummaryCard } from "../components/shift/studio/ShiftSummaryCard";
 import { ShiftZReportPreview } from "../components/shift/studio/ShiftZReportPreview";
-import { DoctorShiftCloseFooter } from "../components/shift/doctorShiftClose/DoctorShiftCloseFooter";
-import { DoctorShiftCloseHeader } from "../components/shift/doctorShiftClose/DoctorShiftCloseHeader";
-import { DoctorShiftCompensationInputs } from "../components/shift/doctorShiftClose/DoctorShiftCompensationInputs";
 import { ClinicControlPillView } from "../components/headerModules/headerStatus/ClinicControlPillView";
 import { SidebarClinicControlPillView } from "../components/headerModules/headerStatus/SidebarClinicControlPillView";
 import type { ClinicSystemStatus } from "../components/headerModules/headerStatus/headerStatusTypes";
@@ -389,39 +386,6 @@ describe("Batch388 — Hygiene Amber AA, generalInfo 44px, Shift Tokens & Calm C
 		assert.ok(zPending.includes("text-[var(--warn-fg)]"));
 		assert.ok(zError.includes("text-[var(--bad-fg)]"));
 		assert.ok(zNone.includes("text-[var(--muted)]"));
-
-		const closeHtml = renderToStaticMarkup(
-			<div>
-				<DoctorShiftCloseHeader
-					doctorFullName="Д-р Тестов В.Г."
-					doctorSpecialtyRu="Терапевт"
-					todayLabel="31 декабря"
-					onClose={noop}
-				/>
-				{(["piece_rate", "chair_rental", "salary_plus_bonus"] as const).map((model) => (
-					<DoctorShiftCompensationInputs
-						key={model}
-						compensationModel={model}
-						commissionPct={30}
-						onSetCommissionPct={noop}
-						labDeductionsRub={0}
-						onSetLabDeductionsRub={noop}
-						fixedRentRub={5000}
-						onSetFixedRentRub={noop}
-						baseSalaryRub={3000}
-						onSetBaseSalaryRub={noop}
-					/>
-				))}
-				<DoctorShiftCloseFooter
-					onPrintShiftStatement={noop}
-					onSendTelegramSummary={noop}
-					onClose={noop}
-					onConfirmClose={noop}
-				/>
-			</div>,
-		);
-		assert.equal(/var\(--(?:line|paper|paper-soft|muted),/.test(closeHtml), false, "DoctorShiftClose* must not emit legacy var(--token,#hex) fallbacks");
-		assert.ok(closeHtml.includes('data-testid="btn-confirm-close-shift-1click"'));
 	});
 
 	it("6. ClinicControlPillView & SidebarClinicControlPillView stay calm (0 bounce/pulse, opaque paper backing) across activeCall/offline/reconnecting", () => {

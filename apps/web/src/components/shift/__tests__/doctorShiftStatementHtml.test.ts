@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { printDoctorShiftStatement } from "../doctorShiftClose/printDoctorShiftStatement";
+import { printDoctorShiftStatement } from "../printDoctorShiftStatement";
 import {
 	renderDoctorShiftStatementHtml,
 	type DoctorShiftStatementHtmlParams,
-} from "../doctorShiftClose/renderDoctorShiftStatementHtml";
+} from "../renderDoctorShiftStatementHtml";
 
 function baseParams(
 	overrides: Partial<DoctorShiftStatementHtmlParams> = {},
@@ -51,7 +51,8 @@ describe("renderDoctorShiftStatementHtml", () => {
 		assert.ok(html.includes("Фискальный документ не привязан"));
 		assert.equal(html.includes("54-ФЗ"), false);
 		assert.equal(html.includes("ФФД 1.2"), false);
-		assert.ok(html.includes("Электронных карт заверено ПЭП"));
+		assert.ok(html.includes("Подписано медкарт"));
+		assert.equal(html.includes("ПЭП"), false);
 	});
 
 	it("renders real fiscal attributes and escapes HTML special characters", () => {

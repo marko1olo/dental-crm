@@ -53,8 +53,6 @@ import {
 } from "../components/patients/PatientNoShowRisk";
 import { SettingsMarketingTab } from "../components/settings/SettingsMarketingTab";
 import { StaffCommissionsPanel } from "../components/settings/StaffCommissionsPanel";
-import { DoctorShiftCloseReconciliationCard } from "../components/shift/doctorShiftClose/DoctorShiftCloseReconciliationCard";
-import { DoctorShiftCloseVisitsSection } from "../components/shift/doctorShiftClose/DoctorShiftCloseVisitsSection";
 import { ShiftDrawerActions } from "../components/shift/studio/ShiftDrawerActions";
 import { ShiftJournalList } from "../components/shift/studio/ShiftJournalList";
 import type { CashShiftRecord } from "../components/shift/shiftCatalogData";
@@ -431,56 +429,6 @@ describe("Batch378: Soft alerts part 2, mobile chip height, DemoCaseMediaGallery
 	});
 
 	it("7. Shift close & studio components emit semantic tokens with zero var() fallbacks", () => {
-		const balancedHtml = renderToStaticMarkup(
-			<DoctorShiftCloseReconciliationCard
-				cashRub={10000}
-				countedCashRub={10000}
-				onSetCountedCashRub={() => {}}
-				cashboxName="Касса 1"
-				printZReport={true}
-				onSetPrintZReport={() => {}}
-				printShiftSummary={true}
-				onSetPrintShiftSummary={() => {}}
-			/>,
-		);
-		const mismatchHtml = renderToStaticMarkup(
-			<DoctorShiftCloseReconciliationCard
-				cashRub={10000}
-				countedCashRub={10500}
-				onSetCountedCashRub={() => {}}
-				cashboxName="Касса 1"
-				printZReport={true}
-				onSetPrintZReport={() => {}}
-				printShiftSummary={true}
-				onSetPrintShiftSummary={() => {}}
-				onExecuteEncashment={() => {}}
-				isEncashmentDone={true}
-			/>,
-		);
-		for (const [label, html] of [
-			["Reconciliation(balanced)", balancedHtml],
-			["Reconciliation(mismatch)", mismatchHtml],
-		] as const) {
-			assertNoRawSemanticTailwind(label, html);
-			assert.equal(/var\(--[^,)]+,/.test(html), false, `${label}: leaked var() fallback`);
-		}
-		assert.ok(balancedHtml.includes("bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"));
-		assert.ok(mismatchHtml.includes("bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-border)]"));
-		assert.ok(mismatchHtml.includes("text-current shrink-0"));
-		assert.ok(mismatchHtml.includes("излишек"));
-
-		const visitsHtml = renderToStaticMarkup(
-			<DoctorShiftCloseVisitsSection
-				shiftStats={{ totalAppointments: 5, completedCount: 3, inProgressCount: 2 }}
-				emrSigned={3}
-				emrPending={2}
-			/>,
-		);
-		assertNoRawSemanticTailwind("DoctorShiftCloseVisitsSection", visitsHtml);
-		assert.equal(/var\(--[^,)]+,/.test(visitsHtml), false);
-		assert.ok(visitsHtml.includes("border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-fg)]"));
-		assert.ok(visitsHtml.includes("text-[var(--info-fg)]"));
-
 		const drawerMatchHtml = renderToStaticMarkup(
 			<ShiftDrawerActions
 				expectedCashInDrawerKop={100000}
