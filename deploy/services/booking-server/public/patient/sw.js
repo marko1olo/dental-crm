@@ -2,6 +2,7 @@
 const CACHE_NAME = "dente-patient-cache-v2";
 const STATIC_ASSETS = [
   "/",
+  "/app.js",
   "/manifest.json"
 ];
 

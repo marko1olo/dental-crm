@@ -306,11 +306,31 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
       });
       assert.equal(res.statusCode, 200, `GET / for ${host} must return 200`);
       const html = res.body;
-      const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
-      assert.ok(scriptMatches.length >= 1, `${subdir}/index.html must contain an inline <script>`);
+      const scriptMatches = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+      assert.ok(scriptMatches.length >= 1, `${subdir}/index.html must load an external <script src="/app.js">`);
+      const scriptSources = [];
+      for (const m of scriptMatches) {
+        assert.equal(m[2].trim(), "", `${subdir}/index.html must NOT contain inline <script> bodies (strict script-src 'self')`);
+        const srcMatch = /\bsrc\s*=\s*"([^"]+)"/i.exec(m[1]);
+        assert.ok(srcMatch && srcMatch[1].startsWith("/"), `${subdir}/index.html script must use a local same-origin src`);
+        const jsRes = await serverInstance.app.inject({
+          method: "GET",
+          url: srcMatch[1],
+          headers: { host },
+        });
+        assert.equal(jsRes.statusCode, 200, `GET ${srcMatch[1]} for ${host} must return 200`);
+        assert.match(String(jsRes.headers["content-type"] ?? ""), /javascript/i);
+        scriptSources.push(jsRes.body);
+      }
+      if (subdir === "patient") {
+        const swRes = await serverInstance.app.inject({ method: "GET", url: "/sw.js", headers: { host } });
+        assert.equal(swRes.statusCode, 200, "GET /sw.js for patient portal must return 200 (fixes decorateReply:false 404)");
+        const manifestRes = await serverInstance.app.inject({ method: "GET", url: "/manifest.json", headers: { host } });
+        assert.equal(manifestRes.statusCode, 200, "GET /manifest.json for patient portal must return 200");
+      }
       servedPages.set(subdir, {
         html,
-        scriptCode: scriptMatches.map((m) => m[1]).join("\n"),
+        scriptCode: scriptSources.join("\n"),
       });
     }
   });

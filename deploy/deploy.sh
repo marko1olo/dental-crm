@@ -51,20 +51,6 @@ if [ -f "$ENV_FILE" ]; then
     set +a
 fi
 
-# Очистка и санитизация ALLOWED_IFRAME_ORIGINS (снятие внешних кавычек и удаление wildcard *)
-if [ -n "${ALLOWED_IFRAME_ORIGINS:-}" ]; then
-    CLEANED_ORIGINS="$ALLOWED_IFRAME_ORIGINS"
-    # Снятие двойных кавычек в начале и конце
-    CLEANED_ORIGINS="${CLEANED_ORIGINS%\"}"
-    CLEANED_ORIGINS="${CLEANED_ORIGINS#\"}"
-    # Снятие одинарных кавычек в начале и конце
-    CLEANED_ORIGINS="${CLEANED_ORIGINS%\'}"
-    CLEANED_ORIGINS="${CLEANED_ORIGINS#\'}"
-    # Удаление небезопасного wildcard *
-    CLEANED_ORIGINS=$(echo "$CLEANED_ORIGINS" | sed 's/\*//g' | xargs 2>/dev/null || echo "$CLEANED_ORIGINS")
-    export ALLOWED_IFRAME_ORIGINS="$CLEANED_ORIGINS"
-fi
-
 # Command Dispatcher
 COMMAND="${1:-up}"
 
@@ -205,7 +191,6 @@ docker run --rm \
     -e "ACME_EMAIL=${ACME_EMAIL:-admin@${DOMAIN}}" \
     -e "RELAY_UPSTREAM=cloud-relay:4050" \
     -e "BOOKING_UPSTREAM=booking-server:3000" \
-    -e "ALLOWED_IFRAME_ORIGINS=${ALLOWED_IFRAME_ORIGINS:-}" \
     caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile > /dev/null
 
 success "Синтаксис Caddyfile 100% валиден (без опасного wildcard * в CSP)."

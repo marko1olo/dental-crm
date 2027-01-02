@@ -344,14 +344,42 @@ rollback() {
   fi
 }
 
-# 1. Pre-flight env validation + direct DB URL invariant
-preflight_args=(--env-file "$ENV_FILE")
+validate_ca_bundle_mount() {
+  local default_ca_path="/etc/dente/certs/russian-trusted-ca-bundle.pem"
+  local ca_path="${RU_TRUSTED_CA_BUNDLE_PATH:-$default_ca_path}"
+  local explicit_ca="${RU_TRUSTED_CA_BUNDLE_PATH:-}"
+  local extra_ca="${NODE_EXTRA_CA_CERTS:-}"
+
+  if [[ -n "$explicit_ca" || -n "$extra_ca" ]]; then
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      log_info "Would verify CA bundle mount file exists and is not a directory: $ca_path"
+      return 0
+    fi
+    if [[ -d "$ca_path" ]]; then
+      echo "ERROR: RU_TRUSTED_CA_BUNDLE_PATH ($ca_path) is a directory, not a PEM file. Remove the empty directory created by Docker and place a valid public CA bundle file." >&2
+      exit 1
+    fi
+    if [[ ! -f "$ca_path" ]]; then
+      echo "ERROR: RU_TRUSTED_CA_BUNDLE_PATH ($ca_path) does not exist. Refusing to deploy so Docker will not create an empty directory bind-mount." >&2
+      exit 1
+    fi
+  elif [[ "$DRY_RUN" -eq 0 && -d "$ca_path" ]]; then
+    echo "ERROR: Default CA bundle path ($ca_path) is a directory, not a PEM file." >&2
+    exit 1
+  elif [[ "$DRY_RUN" -eq 0 && ! -f "$ca_path" ]]; then
+    log_info "WARNING: Default CA bundle file ($ca_path) is absent; docker compose bind mount sets create_host_path=false and will refuse to start until provisioned."
+  fi
+}
+
+# 1. Pre-flight env validation + direct DB URL & CA bundle invariants
+preflight_args=(--env-file "$ENV_FILE" --profile "${PREFLIGHT_PROFILE:-rf_phi}")
 if [[ "$SKIP_NTP" -eq 1 ]]; then
   preflight_args+=(--skip-ntp)
 fi
-log_info "Running preflight-env-check.mjs..."
+log_info "Running preflight-env-check.mjs (profile=${PREFLIGHT_PROFILE:-rf_phi})..."
 node "$PREFLIGHT_SCRIPT" "${preflight_args[@]}"
 validate_direct_db_url
+validate_ca_bundle_mount
 
 # 2. WAL-G backup freshness gate
 check_wal_freshness

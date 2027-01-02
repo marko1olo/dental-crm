@@ -163,10 +163,26 @@ RELAY_SECRET=тот_же_секрет_что_и_в_deploy_env
 | `TRUST_PROXY` / `DENTE_TRUST_PROXY` | `TRUST_PROXY=1` (Fastify) и `DENTE_TRUST_PROXY=true` (`whitelabelRoutes`) за доверенным Caddy |
 | `DENTE_LICENSE_PUBLIC_KEYS_JSON` | JSON-словарь `{ "<keyId>": "<SPKI PEM>" }` или массив `[{ "keyId": "...", "publicKeyPem": "..." }]` публичных ключей Ed25519 для офлайн-сертификатов лицензий |
 | `DENTE_LICENSE_PUBLIC_KEY_PEM` / `DENTE_LICENSE_PUBLIC_KEY_ID` | Одиночный публичный ключ Ed25519 SPKI PEM и его идентификатор (по умолчанию `"default"`, должен совпадать с `DENTE_SAAS_LICENSE_KEY_ID` на узле 2) |
+| `DENTE_LOW_SPEC` / `DENTE_BACKUP_MODE` | Профиль 4 ГБ ОЗУ (`0` или `1`) и режим резервного копирования (`off`, `none`, `disabled`, `local`, `s3`, `both`). Для `s3`/`both` без `DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION=1` обязательна 12-словная BIP-39 фраза `DENTE_CLOUD_BACKUP_MNEMONIC` |
+| `DENTE_LAN_MESH_SECRET` / `DENTE_SYNC_REPLICATION_SECRET` / `DENTE_MOBILE_COMPANION_SECRET` / `DENTE_PBX_BRIDGE_SECRET` | Выделенные межсервисные секреты (пробрасываются в `dente-api-1`/`dente-api-2` и проверяются `preflight-env-check.mjs` при заполнении) |
+| `DENTE_PUBLIC_ORIGIN` / `DENTE_ALLOWED_PUBLIC_ORIGINS` | Канонический HTTPS-origin для QR/SMS/ссылок согласий |
+| `DENTE_EMBED_FRAME_ANCESTORS` | Канонический список родительских `https://` origin для `/embed/*` в `deploy/rf-prod/Caddyfile` (по умолчанию `'self'`, wildcard `*` и `https:` запрещены; устаревший `ALLOWED_IFRAME_ORIGINS` удалён) |
+| `RU_TRUSTED_CA_BUNDLE_PATH` | Путь к публичному PEM-файлу сертификатов Минцифры РФ (в Compose задано `create_host_path: false`, а `deploy.sh` отказывает при отсутствующем файле или каталоге) |
+| `SMS_GATEWAY_PROVIDER` / `SMS_GATEWAY_API_KEY` / `SMS_GATEWAY_LOGIN` / `SMS_GATEWAY_PASSWORD` | Настройка SMS-OTP в `booking-server` (`smsru` или `smsc`). Без провайдера и ключей возвращается `503`; при голом `SMS_GATEWAY_API_KEY` без `SMS_GATEWAY_PROVIDER` — честный `501` |
+| `BOOKING_TRUST_PROXY` | Доверенный прокси для `booking-server` (число хопов, например `1` за Caddy, или список CIDR; слепой `true` отклоняется fail-closed) |
 
-Перед каждым выкатом запустите проверку окружения и прав runtime-роли БД:
+Заметки по безопасности `demo.dentecrm.ru` и `docker-compose.telegram-bot.yml`:
+
+- `dente-api-demo` в `deploy/rf-prod/docker-compose.prod.yml` вынесен в опциональный профиль `--profile demo` с изолированной БД `DEMO_DATABASE_URL` (без доступа к `dente-tenant-db-net` / `pg18-tenant`) и `DENTE_BACKUP_MODE=off`. Обратите внимание: `apps/api/src/security/bypass.ts` намеренно блокирует demo-токены при `NODE_ENV=production` даже с `DENTE_DEMO_MODE=1`, поэтому публичный интерактивный демо-стенд требует отдельного изолированного sandbox-хоста или явного архитектурного решения по режиму песочницы.
+- `deploy/docker-compose.telegram-bot.yml` запускает `telegram-bot-api` с `DENTE_BACKUP_MODE=off`, `DENTE_PROCESS_ROLE=api`, `TRUST_PROXY=1`, `user: "1000:1000"`, `read_only: true`, `tmpfs: [/tmp]`, `cap_drop: [ALL]` и `no-new-privileges:true`.
+
+Перед каждым выкатом запустите профильный preflight и проверку прав runtime-роли БД:
 
 ```bash
-node deploy/rf-prod/scripts/preflight-env-check.mjs --env-file deploy/rf-prod/.env.prod
-node deploy/rf-prod/scripts/preflight-env-check.mjs --env-file deploy/rf-prod/.env.prod --check-db-role
+node deploy/rf-prod/scripts/preflight-env-check.mjs --profile rf_phi --env-file deploy/rf-prod/.env.prod
+node deploy/rf-prod/scripts/preflight-env-check.mjs --profile rf_phi --env-file deploy/rf-prod/.env.prod --check-db-role
+node deploy/rf-prod/scripts/preflight-env-check.mjs --profile rf_cp --env-file deploy/rf-prod/.env.cp
+node deploy/rf-prod/scripts/preflight-env-check.mjs --profile sealed_vps --env-file deploy/sealed-vps/.env
 ```
+
+Профиль `rf_phi` запрещает наличие `RELAY_MANIFEST_ED25519_PRIVATE_KEY` на узле 1 (медицинский контур ПДн).

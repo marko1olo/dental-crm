@@ -89,7 +89,7 @@
 		-Cross-Origin-Embedder-Policy
 		-Cross-Origin-Opener-Policy
 		Cross-Origin-Resource-Policy "cross-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://app.dentecrm.ru https://portal.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors {$DENTE_EMBED_FRAME_ANCESTORS:'self' https:}; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://app.dentecrm.ru https://portal.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors {$DENTE_EMBED_FRAME_ANCESTORS:'self'}; base-uri 'self'; form-action 'self'"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "microphone=(), camera=(), geolocation=(), payment=()"
@@ -105,7 +105,7 @@
 		-Cross-Origin-Embedder-Policy
 		-Cross-Origin-Opener-Policy
 		Cross-Origin-Resource-Policy "cross-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://demo.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors {$DENTE_EMBED_FRAME_ANCESTORS:'self' https:}; base-uri 'self'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://demo.dentecrm.ru; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors {$DENTE_EMBED_FRAME_ANCESTORS:'self'}; base-uri 'self'; form-action 'self'"
 		X-Content-Type-Options "nosniff"
 		X-Robots-Tag "noindex, nofollow"
 		Referrer-Policy "strict-origin-when-cross-origin"
@@ -695,7 +695,8 @@ partners.dentecrm.ru {
 
 # ------------------------------------------------------------------------------
 # 10. ISOLATED INTERACTIVE SANDBOX (demo.dentecrm.ru) (G-1)
-#     Separate tenant backend with zero cross-origin access to prod app.dentecrm.ru.
+#     Separate tenant backend (opt-in `--profile demo` with DEMO_DATABASE_URL,
+#     or dedicated host via DEMO_API_UPSTREAM) with zero route to prod pg18-tenant.
 # ------------------------------------------------------------------------------
 demo.dentecrm.ru {
 	import dente_demo_security_headers

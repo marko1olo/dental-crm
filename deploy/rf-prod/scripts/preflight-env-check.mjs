@@ -16,6 +16,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { validateBip39Mnemonic } from "./bip39-check.mjs";
 
 export const FORBIDDEN_SECRET_PATTERNS = [
 	/changeme/i,
@@ -33,6 +34,54 @@ export const FORBIDDEN_SECRET_PATTERNS = [
 	/^123456/,
 	/your[-_]?secret/i,
 	/test[-_]?secret/i,
+];
+
+export const VALID_PREFLIGHT_PROFILES = new Set(["all", "rf_phi", "rf_cp", "sealed_vps"]);
+export const VALID_DENTE_BACKUP_MODES = new Set(["off", "none", "disabled", "local", "s3", "both"]);
+export const VALID_DENTE_LOW_SPEC_VALUES = new Set(["0", "1"]);
+
+export const RF_PHI_SECRET_SPECS = [
+	{ name: "AUTH_TOKEN_SECRET", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "CLINIC_ENCRYPTION_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "VAULT_KEK_HEX", minLength: 64, minEntropyBitsPerChar: 3.0, hexOnly: true },
+	{ name: "DENTE_SETTINGS_ADMIN_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0 },
+	{ name: "DENTE_SCHEDULE_ADMIN_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0 },
+	{ name: "DENTE_CLINICAL_ADMIN_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0 },
+	{ name: "DENTE_COMMUNICATION_RECEIPT_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0 },
+	{ name: "DENTE_WEBHOOK_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0 },
+	{ name: "PG_TENANT_PASSWORD", minLength: 20, minEntropyBitsPerChar: 3.0 },
+	{ name: "VALKEY_PASSWORD", minLength: 20, minEntropyBitsPerChar: 3.0 },
+	{ name: "WALG_LIBSODIUM_KEY_HEX", minLength: 64, minEntropyBitsPerChar: 3.0, hexOnly: true },
+	{ name: "AWS_ACCESS_KEY_ID", minLength: 12, minEntropyBitsPerChar: 2.5 },
+	{ name: "AWS_SECRET_ACCESS_KEY", minLength: 24, minEntropyBitsPerChar: 3.0 },
+	{ name: "ED25519_MANIFEST_PUBLIC_KEY_B64", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "RELAY_MANIFEST_ED25519_PUBLIC_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
+];
+
+export const RF_CP_SECRET_SPECS = [
+	{ name: "PG_CONTROL_PLANE_PASSWORD", minLength: 20, minEntropyBitsPerChar: 3.0 },
+	{ name: "RELAY_AUTH_TOKEN", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "CONTROL_PLANE_ADMIN_SECRET", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "RELAY_MANIFEST_ED25519_PRIVATE_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "RELAY_MANIFEST_ED25519_PUBLIC_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
+];
+
+export const SEALED_VPS_SECRET_SPECS = [
+	{ name: "RELAY_MANIFEST_ED25519_PRIVATE_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
+	{ name: "RELAY_MANIFEST_ED25519_PUBLIC_KEY", minLength: 32, minEntropyBitsPerChar: 3.0 },
+];
+
+export const OPTIONAL_M2M_SECRET_SPECS = [
+	{ name: "DENTE_LAN_MESH_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
+	{ name: "DENTE_SYNC_REPLICATION_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
+	{ name: "DENTE_MOBILE_COMPANION_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
+	{ name: "DENTE_PBX_BRIDGE_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
+	{ name: "DENTE_WARM_STANDBY_HMAC_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
+	{ name: "DENTE_WARM_STANDBY_PULL_TOKEN", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
+	{ name: "DENTE_OFFSITE_BACKUP_TOKEN", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
+	{ name: "CLOUD_RELAY_OFFSITE_VAULT_TOKEN", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_cp"] },
+	{ name: "CONTROL_PLANE_ORDER_TOKEN_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_cp"] },
+	{ name: "CONTROL_PLANE_IP_HASH_SALT", minLength: 16, minEntropyBitsPerChar: 2.5, profiles: ["all", "rf_cp"] },
 ];
 
 export const SECRET_SPECS = [
@@ -347,7 +396,7 @@ function validateTlsConfig(env, errors, warnings) {
 	}
 }
 
-function validateProcessRoleAndRuntimeFlags(env, errors, warnings) {
+function validateProcessRoleAndRuntimeFlags(env, profile, errors, warnings) {
 	const rawRole = typeof env.DENTE_PROCESS_ROLE === "string" ? env.DENTE_PROCESS_ROLE.trim() : "";
 	if (rawRole) {
 		const normalized = rawRole.toLowerCase();
@@ -357,6 +406,109 @@ function validateProcessRoleAndRuntimeFlags(env, errors, warnings) {
 				key: "DENTE_PROCESS_ROLE",
 				message: `DENTE_PROCESS_ROLE must be one of "all", "api", "worker" (got "${rawRole}")`,
 			});
+		}
+	}
+
+	const rawBackupMode = typeof env.DENTE_BACKUP_MODE === "string" ? env.DENTE_BACKUP_MODE.trim() : "";
+	const normalizedBackupMode = rawBackupMode.toLowerCase();
+	if (rawBackupMode && !VALID_DENTE_BACKUP_MODES.has(normalizedBackupMode)) {
+		errors.push({
+			code: "INVALID_DENTE_BACKUP_MODE",
+			key: "DENTE_BACKUP_MODE",
+			message: `DENTE_BACKUP_MODE must be one of "off", "none", "disabled", "local", "s3", "both" (got "${rawBackupMode}")`,
+		});
+	}
+
+	const rawLowSpec = typeof env.DENTE_LOW_SPEC === "string" ? env.DENTE_LOW_SPEC.trim() : "";
+	if (rawLowSpec && !VALID_DENTE_LOW_SPEC_VALUES.has(rawLowSpec)) {
+		errors.push({
+			code: "INVALID_DENTE_LOW_SPEC",
+			key: "DENTE_LOW_SPEC",
+			message: `DENTE_LOW_SPEC must be exact "0" or "1" (got "${rawLowSpec}")`,
+		});
+	}
+
+	const rawLegacyBackup = typeof env.DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION === "string"
+		? env.DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION.trim()
+		: "";
+	if (rawLegacyBackup && !VALID_DENTE_LOW_SPEC_VALUES.has(rawLegacyBackup)) {
+		errors.push({
+			code: "INVALID_LEGACY_BACKUP_FLAG",
+			key: "DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION",
+			message: `DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION must be exact "0" or "1" (got "${rawLegacyBackup}")`,
+		});
+	}
+
+	const rawMnemonic = typeof env.DENTE_CLOUD_BACKUP_MNEMONIC === "string"
+		? env.DENTE_CLOUD_BACKUP_MNEMONIC.trim()
+		: "";
+	if (rawMnemonic) {
+		let matchedPlaceholder = false;
+		for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
+			if (pattern.test(rawMnemonic)) {
+				errors.push({
+					code: "FORBIDDEN_DEFAULT_SECRET",
+					key: "DENTE_CLOUD_BACKUP_MNEMONIC",
+					message: "DENTE_CLOUD_BACKUP_MNEMONIC matches a forbidden placeholder pattern (value redacted)",
+				});
+				matchedPlaceholder = true;
+				break;
+			}
+		}
+		if (!matchedPlaceholder && !validateBip39Mnemonic(rawMnemonic)) {
+			errors.push({
+				code: "INVALID_CLOUD_BACKUP_MNEMONIC",
+				key: "DENTE_CLOUD_BACKUP_MNEMONIC",
+				message: "DENTE_CLOUD_BACKUP_MNEMONIC failed 12-word BIP-39 wordlist/checksum validation (value redacted)",
+			});
+		}
+	} else if (profile === "rf_phi" || profile === "all") {
+		const s3BackupExplicitlyEnabled = normalizedBackupMode === "s3" || normalizedBackupMode === "both";
+		if (s3BackupExplicitlyEnabled && rawLegacyBackup !== "1") {
+			errors.push({
+				code: "MISSING_CLOUD_BACKUP_MNEMONIC",
+				key: "DENTE_CLOUD_BACKUP_MNEMONIC",
+				message: `DENTE_CLOUD_BACKUP_MNEMONIC is required when DENTE_BACKUP_MODE="${normalizedBackupMode}" (unless DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION=1)`,
+			});
+		} else if (!rawBackupMode && rawLegacyBackup !== "1") {
+			warnings.push(
+				"DENTE_BACKUP_MODE is unset (runtime defaults to \"both\") and DENTE_CLOUD_BACKUP_MNEMONIC is empty; set DENTE_BACKUP_MODE=off or configure a 12-word BIP-39 mnemonic",
+			);
+		}
+	}
+
+	const rawEmbedAncestors = typeof env.DENTE_EMBED_FRAME_ANCESTORS === "string"
+		? env.DENTE_EMBED_FRAME_ANCESTORS.trim()
+		: "";
+	if (rawEmbedAncestors && (profile === "rf_phi" || profile === "all")) {
+		const tokens = rawEmbedAncestors.split(/\s+/).filter(Boolean);
+		for (const token of tokens) {
+			const lower = token.toLowerCase();
+			if (lower === "*" || lower === "https:" || lower === "http:") {
+				errors.push({
+					code: "INSECURE_EMBED_FRAME_ANCESTORS",
+					key: "DENTE_EMBED_FRAME_ANCESTORS",
+					message: `DENTE_EMBED_FRAME_ANCESTORS forbids broad wildcard "${token}"; specify 'self' or explicit https:// origins`,
+				});
+				continue;
+			}
+			if (lower === "'self'" || lower === "'none'") continue;
+			try {
+				const parsed = new URL(token);
+				if (parsed.protocol !== "https:") {
+					errors.push({
+						code: "INSECURE_EMBED_FRAME_ANCESTORS",
+						key: "DENTE_EMBED_FRAME_ANCESTORS",
+						message: `DENTE_EMBED_FRAME_ANCESTORS origin "${token}" must use https://`,
+					});
+				}
+			} catch {
+				errors.push({
+					code: "INSECURE_EMBED_FRAME_ANCESTORS",
+					key: "DENTE_EMBED_FRAME_ANCESTORS",
+					message: `DENTE_EMBED_FRAME_ANCESTORS contains invalid origin "${token}"`,
+				});
+			}
 		}
 	}
 
@@ -609,7 +761,7 @@ function validateSecretSpec(spec, rawVal, errors) {
 	}
 }
 
-function validateAiGatewayConfig(env, errors, warnings) {
+function validateAiGatewayConfig(env, profile, errors, warnings) {
 	const rawGatewayUrl = env.DENTE_AI_GATEWAY_URL?.trim();
 	if (rawGatewayUrl) {
 		try {
@@ -685,8 +837,14 @@ function validateAiGatewayConfig(env, errors, warnings) {
 		"SALUTESPEECH_API_KEY",
 	];
 	const contour = String(env.DENTE_CONTOUR ?? "").trim().toLowerCase();
-	const isRfContour = contour === "rf_phi" || contour === "rf_cp";
-	const allowForeignInRf = String(env.DENTE_RF_CONTOUR_ALLOW_FOREIGN_AI_KEYS ?? "").trim() === "1";
+	const isRfContour =
+		contour === "rf_phi" ||
+		contour === "rf_cp" ||
+		profile === "rf_phi" ||
+		profile === "rf_cp";
+	const allowForeignInRf =
+		profile === "sealed_vps" ||
+		String(env.DENTE_RF_CONTOUR_ALLOW_FOREIGN_AI_KEYS ?? "").trim() === "1";
 
 	for (const keyName of providerKeyNames) {
 		const rawVal = typeof env[keyName] === "string" ? env[keyName].trim() : "";
@@ -708,7 +866,7 @@ function validateAiGatewayConfig(env, errors, warnings) {
 				errors.push({
 					code: "FOREIGN_AI_KEY_IN_RF_CONTOUR",
 					key: keyName,
-					message: `${keyName} must not be deployed on RF contour "${contour}"; keep foreign AI keys strictly on deploy/sealed-vps`,
+					message: `${keyName} must not be deployed on RF contour "${contour || profile}"; keep foreign AI keys strictly on deploy/sealed-vps`,
 				});
 			} else {
 				warnings.push(
@@ -815,11 +973,29 @@ function validatePgBouncerAndPubSub(env, errors, warnings) {
 }
 
 /**
- * Validates all production environment variables (pure, side-effect-free).
+ * Validates production environment variables for the requested deployment profile (pure, side-effect-free).
+ * Profiles:
+ *   - "all" (default, backward-compatible full Node 1 + Node 2 check)
+ *   - "rf_phi" (Node 1 medical PHI contour — forbids RELAY_MANIFEST_ED25519_PRIVATE_KEY)
+ *   - "rf_cp" (Node 2 Zero-PHI control plane & relay)
+ *   - "sealed_vps" (Sealed AI Gateway VPS — allows foreign AI provider keys, no PHI DB)
  */
-export function validateProductionEnv(env) {
+export function validateProductionEnv(env, options = {}) {
+	const rawProfile = typeof options.profile === "string" && options.profile.trim()
+		? options.profile.trim().toLowerCase()
+		: "all";
 	const errors = [];
 	const warnings = [];
+	if (!VALID_PREFLIGHT_PROFILES.has(rawProfile)) {
+		errors.push({
+			code: "INVALID_PREFLIGHT_PROFILE",
+			key: "profile",
+			message: `Preflight profile must be one of "all", "rf_phi", "rf_cp", "sealed_vps" (got "${rawProfile}")`,
+		});
+		return { ok: false, profile: rawProfile, errors, warnings };
+	}
+	const profile = rawProfile;
+
 	const nodeEnv = String(env.NODE_ENV ?? "").trim().toLowerCase();
 	if (nodeEnv !== "production") {
 		errors.push({
@@ -829,121 +1005,229 @@ export function validateProductionEnv(env) {
 		});
 	}
 
-	for (const spec of SECRET_SPECS) {
+	const requiredSpecs =
+		profile === "rf_phi"
+			? RF_PHI_SECRET_SPECS
+			: profile === "rf_cp"
+				? RF_CP_SECRET_SPECS
+				: profile === "sealed_vps"
+					? SEALED_VPS_SECRET_SPECS
+					: SECRET_SPECS;
+
+	for (const spec of requiredSpecs) {
 		validateSecretSpec(spec, env[spec.name], errors);
 	}
 
-	// Ensure tenant and control-plane DB passwords are not reused
+	if (profile === "sealed_vps") {
+		const sealedAdminKeyName = env.DENTE_CONTROL_PLANE_ADMIN_SECRET?.trim()
+			? "DENTE_CONTROL_PLANE_ADMIN_SECRET"
+			: "CONTROL_PLANE_ADMIN_SECRET";
+		validateSecretSpec(
+			{ name: sealedAdminKeyName, minLength: 32, minEntropyBitsPerChar: 3.0 },
+			env[sealedAdminKeyName],
+			errors,
+		);
+	}
+
+	// Node 1 (PHI contour) must NEVER hold the relay manifest Ed25519 private signing key.
 	if (
-		env.PG_TENANT_PASSWORD &&
-		env.PG_CONTROL_PLANE_PASSWORD &&
-		env.PG_TENANT_PASSWORD.trim() === env.PG_CONTROL_PLANE_PASSWORD.trim()
+		profile === "rf_phi" &&
+		typeof env.RELAY_MANIFEST_ED25519_PRIVATE_KEY === "string" &&
+		env.RELAY_MANIFEST_ED25519_PRIVATE_KEY.trim().length > 0
 	) {
 		errors.push({
-			code: "REUSED_DB_PASSWORD",
-			key: "PG_CONTROL_PLANE_PASSWORD",
-			message: "PG_CONTROL_PLANE_PASSWORD must not reuse PG_TENANT_PASSWORD",
+			code: "PRIVATE_RELAY_KEY_ON_PHI_NODE",
+			key: "RELAY_MANIFEST_ED25519_PRIVATE_KEY",
+			message: "RELAY_MANIFEST_ED25519_PRIVATE_KEY must NOT be present on Node 1 (rf_phi); keep it strictly on Node 2 / Sealed VPS (value redacted)",
 		});
 	}
 
-	// Optional dedicated runtime DB role password check (NOSUPERUSER NOBYPASSRLS)
-	if (env.PG_TENANT_APP_PASSWORD !== undefined && String(env.PG_TENANT_APP_PASSWORD).trim().length > 0) {
-		validateSecretSpec(
-			{ name: "PG_TENANT_APP_PASSWORD", minLength: 20, minEntropyBitsPerChar: 3.0 },
-			env.PG_TENANT_APP_PASSWORD,
-			errors,
-		);
+	// Validate any configured optional M2M / DR / Control Plane secrets (placeholder, length, entropy).
+	for (const spec of OPTIONAL_M2M_SECRET_SPECS) {
+		if (!spec.profiles.includes(profile)) continue;
+		const val = env[spec.name];
+		if (typeof val === "string" && val.trim().length > 0) {
+			validateSecretSpec(spec, val, errors);
+		}
+	}
+
+	const checkPhiNode = profile === "all" || profile === "rf_phi";
+	const checkCpNode = profile === "all" || profile === "rf_cp";
+
+	if (checkPhiNode && checkCpNode) {
 		if (
 			env.PG_TENANT_PASSWORD &&
-			env.PG_TENANT_APP_PASSWORD.trim() === env.PG_TENANT_PASSWORD.trim()
+			env.PG_CONTROL_PLANE_PASSWORD &&
+			env.PG_TENANT_PASSWORD.trim() === env.PG_CONTROL_PLANE_PASSWORD.trim()
 		) {
 			errors.push({
 				code: "REUSED_DB_PASSWORD",
-				key: "PG_TENANT_APP_PASSWORD",
-				message: "PG_TENANT_APP_PASSWORD must not reuse admin PG_TENANT_PASSWORD",
+				key: "PG_CONTROL_PLANE_PASSWORD",
+				message: "PG_CONTROL_PLANE_PASSWORD must not reuse PG_TENANT_PASSWORD",
 			});
 		}
 	}
 
-	if (
-		env.PG_TENANT_USER &&
-		env.PG_TENANT_APP_USER &&
-		env.PG_TENANT_USER.trim().toLowerCase() === env.PG_TENANT_APP_USER.trim().toLowerCase()
-	) {
-		errors.push({
-			code: "RUNTIME_DB_SUPERUSER_FORBIDDEN",
-			key: "PG_TENANT_APP_USER",
-			message: "PG_TENANT_APP_USER must be distinct from admin/superuser PG_TENANT_USER",
-		});
-	}
-
-	const rawSaasLicenseKey = typeof env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM === "string"
-		? env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM.trim()
-		: "";
-	if (rawSaasLicenseKey) {
-		for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
-			if (pattern.test(rawSaasLicenseKey)) {
+	if (checkPhiNode) {
+		if (env.PG_TENANT_APP_PASSWORD !== undefined && String(env.PG_TENANT_APP_PASSWORD).trim().length > 0) {
+			validateSecretSpec(
+				{ name: "PG_TENANT_APP_PASSWORD", minLength: 20, minEntropyBitsPerChar: 3.0 },
+				env.PG_TENANT_APP_PASSWORD,
+				errors,
+			);
+			if (
+				env.PG_TENANT_PASSWORD &&
+				env.PG_TENANT_APP_PASSWORD.trim() === env.PG_TENANT_PASSWORD.trim()
+			) {
 				errors.push({
-					code: "FORBIDDEN_DEFAULT_SECRET",
-					key: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM",
-					message: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM matches a forbidden placeholder pattern (value redacted)",
+					code: "REUSED_DB_PASSWORD",
+					key: "PG_TENANT_APP_PASSWORD",
+					message: "PG_TENANT_APP_PASSWORD must not reuse admin PG_TENANT_PASSWORD",
 				});
-				break;
 			}
 		}
-		if (!rawSaasLicenseKey.includes("BEGIN PRIVATE KEY") && rawSaasLicenseKey.length < 32) {
+
+		if (
+			env.PG_TENANT_USER &&
+			env.PG_TENANT_APP_USER &&
+			env.PG_TENANT_USER.trim().toLowerCase() === env.PG_TENANT_APP_USER.trim().toLowerCase()
+		) {
 			errors.push({
-				code: "INVALID_SAAS_LICENSE_PRIVATE_KEY",
-				key: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM",
-				message: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM must be a valid Ed25519 PKCS#8 PEM key",
+				code: "RUNTIME_DB_SUPERUSER_FORBIDDEN",
+				key: "PG_TENANT_APP_USER",
+				message: "PG_TENANT_APP_USER must be distinct from admin/superuser PG_TENANT_USER",
 			});
 		}
-	} else {
-		warnings.push(
-			"DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM is not set; control-plane /checkout/:id/confirm will return 503",
-		);
 	}
 
-	validateCorsOriginValue("WEB_ORIGIN", env.WEB_ORIGIN, errors);
-	validateCorsOriginValue("CORS_ALLOWED_ORIGINS", env.CORS_ALLOWED_ORIGINS, errors);
-	validateDualDbIsolation(env, errors);
-	validatePgBouncerAndPubSub(env, errors, warnings);
-	validateAiGatewayConfig(env, errors, warnings);
-	validateOfflineLicensePublicKeys(env, errors, warnings);
-	validateProcessRoleAndRuntimeFlags(env, errors, warnings);
+	if (checkCpNode) {
+		const rawSaasLicenseKey = typeof env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM === "string"
+			? env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM.trim()
+			: "";
+		if (rawSaasLicenseKey) {
+			for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
+				if (pattern.test(rawSaasLicenseKey)) {
+					errors.push({
+						code: "FORBIDDEN_DEFAULT_SECRET",
+						key: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM",
+						message: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM matches a forbidden placeholder pattern (value redacted)",
+					});
+					break;
+				}
+			}
+			if (!rawSaasLicenseKey.includes("BEGIN PRIVATE KEY") && rawSaasLicenseKey.length < 32) {
+				errors.push({
+					code: "INVALID_SAAS_LICENSE_PRIVATE_KEY",
+					key: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM",
+					message: "DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM must be a valid Ed25519 PKCS#8 PEM key",
+				});
+			}
+		} else {
+			warnings.push(
+				"DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM is not set; control-plane /checkout/:id/confirm will return 503",
+			);
+		}
+	}
+
+	if (checkPhiNode) {
+		validateCorsOriginValue("WEB_ORIGIN", env.WEB_ORIGIN, errors);
+		validateCorsOriginValue("CORS_ALLOWED_ORIGINS", env.CORS_ALLOWED_ORIGINS, errors);
+		if (profile === "rf_phi") {
+			const tenantUrlRaw = env.DATABASE_URL?.trim();
+			if (!tenantUrlRaw) {
+				errors.push({
+					code: "MISSING_DATABASE_URL",
+					key: "DATABASE_URL",
+					message: "DATABASE_URL is mandatory in production (tenant PHI PostgreSQL 18)",
+				});
+			} else {
+				try {
+					const tenantUrl = new URL(tenantUrlRaw);
+					const runtimeDbUser = decodeURIComponent(tenantUrl.username || "").trim().toLowerCase();
+					const adminDbUser = String(env.PG_TENANT_USER ?? "").trim().toLowerCase();
+					if (runtimeDbUser === "postgres" || (adminDbUser && runtimeDbUser === adminDbUser)) {
+						errors.push({
+							code: "RUNTIME_DB_SUPERUSER_FORBIDDEN",
+							key: "DATABASE_URL",
+							message: `DATABASE_URL must connect as a dedicated NOSUPERUSER NOBYPASSRLS runtime role (got admin/superuser role "${runtimeDbUser}")`,
+						});
+					}
+				} catch {
+					errors.push({
+						code: "INVALID_DATABASE_URL",
+						key: "DATABASE_URL",
+						message: "DATABASE_URL must be a valid PostgreSQL URI",
+					});
+				}
+			}
+		}
+		validatePgBouncerAndPubSub(env, errors, warnings);
+		validateOfflineLicensePublicKeys(env, errors, warnings);
+	}
+
+	if (checkCpNode && profile === "rf_cp") {
+		const cpUrlRaw = env.CONTROL_PLANE_DATABASE_URL?.trim();
+		if (!cpUrlRaw && String(env.CLOUD_RELAY_DISABLE_CONTROL_PLANE_API ?? "").trim().toLowerCase() !== "true") {
+			errors.push({
+				code: "MISSING_CONTROL_PLANE_DATABASE_URL",
+				key: "CONTROL_PLANE_DATABASE_URL",
+				message: "CONTROL_PLANE_DATABASE_URL is mandatory in production (fail-closed Zero-PHI control plane)",
+			});
+		} else if (cpUrlRaw) {
+			try {
+				new URL(cpUrlRaw);
+			} catch {
+				errors.push({
+					code: "INVALID_DATABASE_URL",
+					key: "CONTROL_PLANE_DATABASE_URL",
+					message: "CONTROL_PLANE_DATABASE_URL must be a valid PostgreSQL URI",
+				});
+			}
+		}
+	}
+
+	if (profile === "all") {
+		validateDualDbIsolation(env, errors);
+	}
+
+	validateAiGatewayConfig(env, profile, errors, warnings);
+	validateProcessRoleAndRuntimeFlags(env, profile, errors, warnings);
 	validateTlsConfig(env, errors, warnings);
 
-	const awsEndpoint = env.AWS_ENDPOINT?.trim();
-	if (awsEndpoint) {
-		try {
-			const parsedS3 = new URL(awsEndpoint);
-			if (parsedS3.protocol !== "https:") {
+	if (checkPhiNode) {
+		const awsEndpoint = env.AWS_ENDPOINT?.trim();
+		if (awsEndpoint) {
+			try {
+				const parsedS3 = new URL(awsEndpoint);
+				if (parsedS3.protocol !== "https:") {
+					errors.push({
+						code: "INSECURE_S3_ENDPOINT",
+						key: "AWS_ENDPOINT",
+						message: `AWS_ENDPOINT "${awsEndpoint}" must use https://`,
+					});
+				}
+				if (FOREIGN_S3_HOST_RE.test(parsedS3.hostname)) {
+					errors.push({
+						code: "FOREIGN_S3_ENDPOINT_FORBIDDEN",
+						key: "AWS_ENDPOINT",
+						message: `Foreign AWS S3 endpoint "${parsedS3.hostname}" violates 152-FZ RU data residency`,
+					});
+				}
+			} catch {
 				errors.push({
-					code: "INSECURE_S3_ENDPOINT",
+					code: "INVALID_S3_ENDPOINT",
 					key: "AWS_ENDPOINT",
-					message: `AWS_ENDPOINT "${awsEndpoint}" must use https://`,
+					message: `AWS_ENDPOINT "${awsEndpoint}" is not a valid URL`,
 				});
 			}
-			if (FOREIGN_S3_HOST_RE.test(parsedS3.hostname)) {
-				errors.push({
-					code: "FOREIGN_S3_ENDPOINT_FORBIDDEN",
-					key: "AWS_ENDPOINT",
-					message: `Foreign AWS S3 endpoint "${parsedS3.hostname}" violates 152-FZ RU data residency`,
-				});
-			}
-		} catch {
-			errors.push({
-				code: "INVALID_S3_ENDPOINT",
-				key: "AWS_ENDPOINT",
-				message: `AWS_ENDPOINT "${awsEndpoint}" is not a valid URL`,
-			});
+		} else {
+			warnings.push("AWS_ENDPOINT is not explicitly set; ensure RU S3 endpoint is configured for WAL-G");
 		}
-	} else {
-		warnings.push("AWS_ENDPOINT is not explicitly set; ensure RU S3 endpoint is configured for WAL-G");
 	}
 
 	return {
 		ok: errors.length === 0,
+		profile,
 		errors,
 		warnings,
 	};
@@ -1048,8 +1332,8 @@ export function validateRuntimeDbRoleFlags(roleRow) {
 /**
  * Full preflight runner combining env validation and optional NTP synchronization gate.
  */
-export function runPreflightCheck({ env, skipNtp = false, execNtpFn, maxSkewSeconds = 1.0 }) {
-	const envResult = validateProductionEnv(env);
+export function runPreflightCheck({ env, profile = "all", skipNtp = false, execNtpFn, maxSkewSeconds = 1.0 }) {
+	const envResult = validateProductionEnv(env, { profile });
 	const ntpResult = skipNtp
 		? { ok: true, code: "NTP_SKIPPED", skewSeconds: null, message: "NTP check explicitly skipped" }
 		: checkNtpSync({ execFn: execNtpFn, maxSkewSeconds });
@@ -1091,17 +1375,26 @@ async function checkLiveDbRoleFlags(databaseUrl) {
 
 async function runCli(argv) {
 	let envFilePath = null;
+	let profile = "all";
 	let skipNtp = false;
 	let checkDbRole = false;
 	for (let i = 0; i < argv.length; i += 1) {
 		if (argv[i] === "--env-file" && argv[i + 1]) {
 			envFilePath = path.resolve(argv[i + 1]);
 			i += 1;
+		} else if (argv[i] === "--profile" && argv[i + 1]) {
+			profile = argv[i + 1].trim().toLowerCase();
+			i += 1;
 		} else if (argv[i] === "--skip-ntp") {
 			skipNtp = true;
 		} else if (argv[i] === "--check-db-role") {
 			checkDbRole = true;
 		}
+	}
+
+	if (!VALID_PREFLIGHT_PROFILES.has(profile)) {
+		process.stderr.write(`FAIL: Invalid --profile "${profile}". Expected one of: all, rf_phi, rf_cp, sealed_vps\n`);
+		process.exit(2);
 	}
 
 	let envMap = { ...process.env };
@@ -1114,7 +1407,7 @@ async function runCli(argv) {
 		envMap = { ...parsed };
 	}
 
-	const report = runPreflightCheck({ env: envMap, skipNtp });
+	const report = runPreflightCheck({ env: envMap, profile, skipNtp });
 	const errors = [...report.errors];
 	if (checkDbRole && errors.every((e) => e.key !== "DATABASE_URL")) {
 		try {
@@ -1138,7 +1431,7 @@ async function runCli(argv) {
 		process.exit(1);
 	}
 
-	process.stdout.write(`PASS: RF production preflight checks succeeded (${report.ntp.message}).\n`);
+	process.stdout.write(`PASS: RF production preflight checks succeeded (profile=${profile}, ${report.ntp.message}).\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

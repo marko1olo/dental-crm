@@ -336,12 +336,13 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 				!/\"1234\"|[^0-9]1234[^0-9]/.test(serialized.replace(/123-45-67/g, "")),
 				"в ответе не должно быть фолбэк-кода 1234",
 			);
-			// fail-closed: verify-otp с фолбэк-кодом не пускает
+			// fail-closed: без Redis verify-otp возвращает честный 503 OtpStorageUnavailable (не ложный 400 InvalidCode)
 			const verify = await postJson(handle.port, "/api/portal/auth/verify-otp", {
 				phone: "+79991234567",
 				code: "1234",
 			});
-			assert.strictEqual(verify.status, 400);
+			assert.strictEqual(verify.status, 503);
+			assert.strictEqual(verify.json?.error, "OtpStorageUnavailable");
 			assert.strictEqual(verify.json?.token, undefined);
 		} finally {
 			handle.stop();

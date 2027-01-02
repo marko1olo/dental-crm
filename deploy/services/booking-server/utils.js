@@ -6,6 +6,51 @@ export const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 export const TIME_REGEX = /^(\d{2}):(\d{2})$/;
 
 const DEFAULT_BOOKING_DURATION_MINUTES = 30;
+export const DEFAULT_CLINIC_TIMEZONE = (process.env.DEFAULT_CLINIC_TIMEZONE ?? "").trim() || "Europe/Moscow";
+
+export function resolveDefaultClinicTimezone(env = process.env) {
+  const configured = typeof env?.DEFAULT_CLINIC_TIMEZONE === "string"
+    ? env.DEFAULT_CLINIC_TIMEZONE.trim()
+    : "";
+  return configured || DEFAULT_CLINIC_TIMEZONE;
+}
+
+const PROXY_TOKEN_CIDR_RE = /^(?:loopback|linklocal|uniquelocal|(?:\d{1,3}\.){3}\d{1,3}(?:\/(?:[0-9]|[12]\d|3[0-2]))?|[0-9a-fA-F:]+(?:\/(?:[0-9]|[1-9]\d|1[01]\d|12[0-8]))?)$/;
+
+export function parseTrustProxySetting(rawValue, logWarn) {
+  if (rawValue === undefined || rawValue === null) return false;
+  if (typeof rawValue === "number") {
+    return Number.isInteger(rawValue) && rawValue > 0 ? rawValue : false;
+  }
+  if (typeof rawValue === "boolean") {
+    if (rawValue && typeof logWarn === "function") {
+      logWarn("[BookingServer:Proxy] Boolean trustProxy=true is ignored (fail-closed); specify hop count or CIDR allowlist.");
+    }
+    return false;
+  }
+  const trimmed = String(rawValue).trim();
+  if (!trimmed || trimmed === "0" || trimmed.toLowerCase() === "false") return false;
+  if (trimmed.toLowerCase() === "true") {
+    if (typeof logWarn === "function") {
+      logWarn("[BookingServer:Proxy] BOOKING_TRUST_PROXY=true is unsafe (fail-closed); specify hop count (e.g. 1) or CIDR allowlist.");
+    }
+    return false;
+  }
+  if (/^[1-9]\d*$/.test(trimmed)) {
+    const hops = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(hops) && hops > 0 && hops <= 10 ? hops : false;
+  }
+  const entries = trimmed.split(",").map((item) => item.trim()).filter(Boolean);
+  if (entries.length === 0) return false;
+  const valid = entries.filter((entry) => PROXY_TOKEN_CIDR_RE.test(entry));
+  if (valid.length !== entries.length) {
+    if (typeof logWarn === "function") {
+      logWarn("[BookingServer:Proxy] BOOKING_TRUST_PROXY contains invalid CIDR/IP entry; failing closed.");
+    }
+    return false;
+  }
+  return valid;
+}
 
 // Standalone service has no workspace dependency on @dental/shared.
 export function escapeHtml(raw) {
@@ -61,7 +106,13 @@ export function generateUuidV7() {
 
 export function normalizePhoneDigits(rawPhone) {
   if (typeof rawPhone !== "string") return "";
-  const digits = rawPhone.replace(/\D/g, "");
+  const trimmed = rawPhone.trim();
+  const hasExplicitPlus = trimmed.startsWith("+");
+  const digits = trimmed.replace(/\D/g, "");
+  if (hasExplicitPlus) {
+    // Explicit international E.164 input (+<country><national>): preserve country code as-is (8..15 digits).
+    return digits.length >= 8 && digits.length <= 15 ? digits : "";
+  }
   if (digits.length < 10 || digits.length > 15) return "";
   if (digits.length === 11 && digits.startsWith("8")) {
     return `7${digits.slice(1)}`;
@@ -267,7 +318,7 @@ export function buildPublicBookingPayload(bookingRecord, config = {}) {
   }
   const timeZone = typeof config.timezone === "string" && config.timezone.trim()
     ? config.timezone.trim()
-    : "Europe/Moscow";
+    : DEFAULT_CLINIC_TIMEZONE;
   const durationMinutes = Number.isInteger(config.slotDurationMinutes) && config.slotDurationMinutes > 0
     ? config.slotDurationMinutes
     : DEFAULT_BOOKING_DURATION_MINUTES;

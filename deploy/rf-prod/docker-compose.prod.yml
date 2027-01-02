@@ -54,7 +54,7 @@ services:
       - STATUS_UPSTREAM=${STATUS_UPSTREAM:-uptime-kuma:3001}
       - RU_DNS_PROVIDER=${RU_DNS_PROVIDER:-selectel}
       - RU_DNS_API_TOKEN=${RU_DNS_API_TOKEN:-}
-      - DENTE_EMBED_FRAME_ANCESTORS=${DENTE_EMBED_FRAME_ANCESTORS:-}
+      - DENTE_EMBED_FRAME_ANCESTORS=${DENTE_EMBED_FRAME_ANCESTORS:-'self'}
     depends_on:
       dente-api-1:
         condition: service_healthy
@@ -139,7 +139,13 @@ services:
       # Optional public Russian Trusted Root/Sub CA bundle (Минцифры РФ):
       # https://www.gosuslugi.ru/crt / https://gu-st.ru/content/Other/doc/russian_trusted_root_ca.cer
       # Mount PUBLIC CA certificates only — NEVER private keys and NEVER NODE_TLS_REJECT_UNAUTHORIZED=0.
-      - ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}:/etc/ssl/certs/russian-trusted-ca-bundle.pem:ro
+      # create_host_path: false prevents Docker from silently creating an empty directory if the file is missing.
+      - type: bind
+        source: ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}
+        target: /etc/ssl/certs/russian-trusted-ca-bundle.pem
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1536
@@ -150,6 +156,7 @@ services:
       - DENTE_DEPLOYMENT_MODE=cloud_saas
       # Read-only HA replicas delegate cluster backups to wal-g sidecar.
       - DENTE_BACKUP_MODE=off
+      - DENTE_LOW_SPEC=${DENTE_LOW_SPEC:-0}
       - DENTE_PROCESS_ROLE=${DENTE_PROCESS_ROLE:-all}
       - DENTE_DISABLE_MDNS=${DENTE_DISABLE_MDNS:-1}
       - DENTE_DISABLE_LAN_DISCOVERY=${DENTE_DISABLE_LAN_DISCOVERY:-1}
@@ -165,6 +172,9 @@ services:
       - VALKEY_URL=redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}@valkey:6379
       - WEB_ORIGIN=${WEB_ORIGIN:?WEB_ORIGIN is required}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
+      - DENTE_PUBLIC_ORIGIN=${DENTE_PUBLIC_ORIGIN:-}
+      - PUBLIC_APP_ORIGIN=${PUBLIC_APP_ORIGIN:-}
+      - DENTE_ALLOWED_PUBLIC_ORIGINS=${DENTE_ALLOWED_PUBLIC_ORIGINS:-}
       - CLOUD_RELAY_URL=${CLOUD_RELAY_URL:-https://relay.dentecrm.ru}
       - CLOUD_RELAY_TOKEN=${CLOUD_RELAY_TOKEN:-}
       - CLOUD_RELAY_CLINIC_ID=${CLOUD_RELAY_CLINIC_ID:-}
@@ -180,6 +190,18 @@ services:
       - DENTE_WEBHOOK_SECRET=${DENTE_WEBHOOK_SECRET:?DENTE_WEBHOOK_SECRET is required}
       - VAULT_KEK_HEX=${VAULT_KEK_HEX:?VAULT_KEK_HEX is required}
       - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
+      - DENTE_LAN_MESH_SECRET=${DENTE_LAN_MESH_SECRET:-}
+      - DENTE_SYNC_REPLICATION_SECRET=${DENTE_SYNC_REPLICATION_SECRET:-}
+      - DENTE_MOBILE_COMPANION_SECRET=${DENTE_MOBILE_COMPANION_SECRET:-}
+      - DENTE_PBX_BRIDGE_SECRET=${DENTE_PBX_BRIDGE_SECRET:-}
+      - DENTE_OFFSITE_BACKUP_TOKEN=${DENTE_OFFSITE_BACKUP_TOKEN:-}
+      - DENTE_CLOUD_BACKUP_MNEMONIC=${DENTE_CLOUD_BACKUP_MNEMONIC:-}
+      - DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION=${DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION:-0}
+      - DENTE_WARM_STANDBY_HMAC_SECRET=${DENTE_WARM_STANDBY_HMAC_SECRET:-}
+      - DENTE_WARM_STANDBY_PULL_TOKEN=${DENTE_WARM_STANDBY_PULL_TOKEN:-}
+      - DENTE_WARM_STANDBY_REQUIRE_HMAC=${DENTE_WARM_STANDBY_REQUIRE_HMAC:-1}
+      - DENTE_WARM_STANDBY_ORGANIZATION_ID=${DENTE_WARM_STANDBY_ORGANIZATION_ID:-}
+      - DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM=${DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM:-}
       # Offline Ed25519 license verification keys (ed25519LicenseCrypto.ts).
       # Supply either DENTE_LICENSE_PUBLIC_KEYS_JSON (object map or array) or single PEM + KEY_ID matching Node 2 DENTE_SAAS_LICENSE_KEY_ID.
       - DENTE_LICENSE_PUBLIC_KEYS_JSON=${DENTE_LICENSE_PUBLIC_KEYS_JSON:-}
@@ -226,7 +248,13 @@ services:
       # Optional public Russian Trusted Root/Sub CA bundle (Минцифры РФ):
       # https://www.gosuslugi.ru/crt / https://gu-st.ru/content/Other/doc/russian_trusted_root_ca.cer
       # Mount PUBLIC CA certificates only — NEVER private keys and NEVER NODE_TLS_REJECT_UNAUTHORIZED=0.
-      - ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}:/etc/ssl/certs/russian-trusted-ca-bundle.pem:ro
+      # create_host_path: false prevents Docker from silently creating an empty directory if the file is missing.
+      - type: bind
+        source: ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}
+        target: /etc/ssl/certs/russian-trusted-ca-bundle.pem
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1536
@@ -237,6 +265,7 @@ services:
       - DENTE_DEPLOYMENT_MODE=cloud_saas
       # Read-only HA replicas delegate cluster backups to wal-g sidecar.
       - DENTE_BACKUP_MODE=off
+      - DENTE_LOW_SPEC=${DENTE_LOW_SPEC:-0}
       - DENTE_PROCESS_ROLE=${DENTE_PROCESS_ROLE:-all}
       - DENTE_DISABLE_MDNS=${DENTE_DISABLE_MDNS:-1}
       - DENTE_DISABLE_LAN_DISCOVERY=${DENTE_DISABLE_LAN_DISCOVERY:-1}
@@ -252,6 +281,9 @@ services:
       - VALKEY_URL=redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required}@valkey:6379
       - WEB_ORIGIN=${WEB_ORIGIN:?WEB_ORIGIN is required}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
+      - DENTE_PUBLIC_ORIGIN=${DENTE_PUBLIC_ORIGIN:-}
+      - PUBLIC_APP_ORIGIN=${PUBLIC_APP_ORIGIN:-}
+      - DENTE_ALLOWED_PUBLIC_ORIGINS=${DENTE_ALLOWED_PUBLIC_ORIGINS:-}
       - CLOUD_RELAY_URL=${CLOUD_RELAY_URL:-https://relay.dentecrm.ru}
       - CLOUD_RELAY_TOKEN=${CLOUD_RELAY_TOKEN:-}
       - CLOUD_RELAY_CLINIC_ID=${CLOUD_RELAY_CLINIC_ID:-}
@@ -267,6 +299,18 @@ services:
       - DENTE_WEBHOOK_SECRET=${DENTE_WEBHOOK_SECRET:?DENTE_WEBHOOK_SECRET is required}
       - VAULT_KEK_HEX=${VAULT_KEK_HEX:?VAULT_KEK_HEX is required}
       - ED25519_MANIFEST_PUBLIC_KEY_B64=${ED25519_MANIFEST_PUBLIC_KEY_B64:?ED25519_MANIFEST_PUBLIC_KEY_B64 is required}
+      - DENTE_LAN_MESH_SECRET=${DENTE_LAN_MESH_SECRET:-}
+      - DENTE_SYNC_REPLICATION_SECRET=${DENTE_SYNC_REPLICATION_SECRET:-}
+      - DENTE_MOBILE_COMPANION_SECRET=${DENTE_MOBILE_COMPANION_SECRET:-}
+      - DENTE_PBX_BRIDGE_SECRET=${DENTE_PBX_BRIDGE_SECRET:-}
+      - DENTE_OFFSITE_BACKUP_TOKEN=${DENTE_OFFSITE_BACKUP_TOKEN:-}
+      - DENTE_CLOUD_BACKUP_MNEMONIC=${DENTE_CLOUD_BACKUP_MNEMONIC:-}
+      - DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION=${DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION:-0}
+      - DENTE_WARM_STANDBY_HMAC_SECRET=${DENTE_WARM_STANDBY_HMAC_SECRET:-}
+      - DENTE_WARM_STANDBY_PULL_TOKEN=${DENTE_WARM_STANDBY_PULL_TOKEN:-}
+      - DENTE_WARM_STANDBY_REQUIRE_HMAC=${DENTE_WARM_STANDBY_REQUIRE_HMAC:-1}
+      - DENTE_WARM_STANDBY_ORGANIZATION_ID=${DENTE_WARM_STANDBY_ORGANIZATION_ID:-}
+      - DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM=${DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM:-}
       # Offline Ed25519 license verification keys (ed25519LicenseCrypto.ts).
       # Supply either DENTE_LICENSE_PUBLIC_KEYS_JSON (object map or array) or single PEM + KEY_ID matching Node 2 DENTE_SAAS_LICENSE_KEY_ID.
       - DENTE_LICENSE_PUBLIC_KEYS_JSON=${DENTE_LICENSE_PUBLIC_KEYS_JSON:-}
@@ -289,6 +333,68 @@ services:
       - dente-tenant-app-net
       - dente-tenant-db-net
       - dente-api-egress-net
+
+  # ----------------------------------------------------------------------------
+  # OPTIONAL ISOLATED DEMO SANDBOX API (demo.dentecrm.ru — opt-in --profile demo)
+  # ZERO route to pg18-tenant (dente-tenant-db-net is NOT attached!).
+  # NOTE: apps/api/src/security/bypass.ts:96 intentionally blocks demo-showcase
+  # tokens under NODE_ENV=production even with DENTE_DEMO_MODE=1. Keep this
+  # service on a physically isolated demo database (DEMO_DATABASE_URL) and set
+  # DEMO_API_UPSTREAM in Caddy if hosting demo on a dedicated sandbox host.
+  # ----------------------------------------------------------------------------
+  dente-api-demo:
+    profiles: ["demo"]
+    image: ${DENTE_API_IMAGE:-dente-api:rf-prod}
+    container_name: dente-rf-api-demo
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: "1.0"
+    expose:
+      - "4100"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    environment:
+      - NODE_ENV=production
+      - NODE_OPTIONS=--max-old-space-size=768
+      - PORT=4100
+      - HOST=0.0.0.0
+      - TZ=${TZ:-Europe/Moscow}
+      - DENTE_BACKUP_MODE=off
+      - DENTE_LOW_SPEC=${DENTE_LOW_SPEC:-1}
+      - DENTE_DEMO_MODE=1
+      - DENTE_PROCESS_ROLE=api
+      - DENTE_DISABLE_MDNS=1
+      - DENTE_DISABLE_LAN_DISCOVERY=1
+      - DISABLE_LAN_MESH=true
+      - TRUST_PROXY=${TRUST_PROXY:-1}
+      - DENTE_TRUST_PROXY=${DENTE_TRUST_PROXY:-true}
+      - PG_POOL_MAX=5
+      - DATABASE_URL=${DEMO_DATABASE_URL:?DEMO_DATABASE_URL is required when --profile demo is enabled}
+      - WEB_ORIGIN=https://demo.dentecrm.ru
+      - CORS_ALLOWED_ORIGINS=https://demo.dentecrm.ru
+      - DENTE_PUBLIC_ORIGIN=https://demo.dentecrm.ru
+      - AUTH_TOKEN_SECRET=${DEMO_AUTH_TOKEN_SECRET:?DEMO_AUTH_TOKEN_SECRET is required when --profile demo is enabled}
+      - DENTE_SETTINGS_ADMIN_SECRET=${DEMO_SETTINGS_ADMIN_SECRET:?DEMO_SETTINGS_ADMIN_SECRET is required when --profile demo is enabled}
+      - DENTE_SCHEDULE_ADMIN_SECRET=${DEMO_SCHEDULE_ADMIN_SECRET:?DEMO_SCHEDULE_ADMIN_SECRET is required when --profile demo is enabled}
+      - DENTE_CLINICAL_ADMIN_SECRET=${DEMO_CLINICAL_ADMIN_SECRET:?DEMO_CLINICAL_ADMIN_SECRET is required when --profile demo is enabled}
+      - DENTE_COMMUNICATION_RECEIPT_SECRET=${DEMO_COMMUNICATION_RECEIPT_SECRET:?DEMO_COMMUNICATION_RECEIPT_SECRET is required when --profile demo is enabled}
+      - CLINIC_ENCRYPTION_KEY=${DEMO_CLINIC_ENCRYPTION_KEY:?DEMO_CLINIC_ENCRYPTION_KEY is required when --profile demo is enabled}
+      - DENTE_WEBHOOK_SECRET=${DEMO_WEBHOOK_SECRET:?DEMO_WEBHOOK_SECRET is required when --profile demo is enabled}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4100/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+    networks:
+      - dente-tenant-app-net
+      - dente-demo-net
 
   # ----------------------------------------------------------------------------
   # PGBOUNCER TRANSACTION POOLER (100+ CLOUD CLINICS, ZERO PREPARED PLAN POISONING)
@@ -544,3 +650,7 @@ networks:
   # Dedicated outbound API egress bridge (Telegram/WABA/EDO/KKT/WebPush); pg18-tenant is NEVER attached here.
   dente-api-egress-net:
     driver: bridge
+  # Isolated network for optional --profile demo sandbox DB (never connected to pg18-tenant).
+  dente-demo-net:
+    driver: bridge
+    internal: true

@@ -247,5 +247,32 @@ console.log("PASS: stub preflight");
 		// Direct spawnSync sanity check confirming bash executes deploy.sh syntax cleanly
 		const syntaxCheck = spawnSync(bashBin, ["-n", toPosixPathForBash(deployScriptPath)], { encoding: "utf8" });
 		assert.equal(syntaxCheck.status, 0, syntaxCheck.stderr);
+
+		// 8. Explicit RU_TRUSTED_CA_BUNDLE_PATH pointing to missing file or directory fails closed
+		const missingCaEnv = path.join(workDir, ".env.missing-ca");
+		writeFileSync(
+			missingCaEnv,
+			[
+				"DATABASE_DIRECT_URL=postgresql://dente_app:secret@pg18-tenant:5432/dente_tenant_med",
+				`RU_TRUSTED_CA_BUNDLE_PATH=${toPosixPathForBash(path.join(workDir, "nonexistent.pem"))}`,
+			].join("\n") + "\n",
+			"utf8",
+		);
+		const missingCaRes = execDeploy(["--skip-build"], {}, missingCaEnv);
+		assert.notEqual(missingCaRes.res.status, 0);
+		assert.ok(missingCaRes.res.stderr.includes("does not exist"));
+
+		const dirCaEnv = path.join(workDir, ".env.dir-ca");
+		writeFileSync(
+			dirCaEnv,
+			[
+				"DATABASE_DIRECT_URL=postgresql://dente_app:secret@pg18-tenant:5432/dente_tenant_med",
+				`RU_TRUSTED_CA_BUNDLE_PATH=${toPosixPathForBash(binDir)}`,
+			].join("\n") + "\n",
+			"utf8",
+		);
+		const dirCaRes = execDeploy(["--skip-build"], {}, dirCaEnv);
+		assert.notEqual(dirCaRes.res.status, 0);
+		assert.ok(dirCaRes.res.stderr.includes("is a directory"));
 	});
 });

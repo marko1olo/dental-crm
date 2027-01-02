@@ -419,4 +419,159 @@ describe("RF-Prod preflight-env-check.mjs: Ed25519 license keys, process role & 
 		assert.equal(failCli.status, 1);
 		assert.match(failCli.stderr, /INSECURE_TLS_VERIFICATION_DISABLED/);
 	});
+
+	it("validates --profile rf_phi/rf_cp/sealed_vps, rejects RELAY_MANIFEST_ED25519_PRIVATE_KEY on rf_phi, M2M placeholders, backup/low-spec enums, embed wildcards, and BIP-39 mnemonic", async () => {
+		const validMnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+		const badChecksumMnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon";
+		const tenantPass = hex(16);
+		const cpPass = hex(16);
+
+		// rf_phi profile: passes WITHOUT control-plane/relay-private-key vars
+		const rfPhiEnv = {
+			NODE_ENV: "production",
+			WEB_ORIGIN: "https://app.dentecrm.ru",
+			CORS_ALLOWED_ORIGINS: "https://app.dentecrm.ru",
+			DATABASE_URL: `postgresql://dente_med_runtime:${tenantPass}@10.20.0.10:5432/dente_tenant_med`,
+			PG_TENANT_USER: "dente_med_admin",
+			PG_TENANT_PASSWORD: tenantPass,
+			PG_TENANT_APP_USER: "dente_med_runtime",
+			VALKEY_PASSWORD: hex(16),
+			AUTH_TOKEN_SECRET: hex(32),
+			CLINIC_ENCRYPTION_KEY: hex(32),
+			VAULT_KEK_HEX: hex(32),
+			DENTE_SETTINGS_ADMIN_SECRET: hex(24),
+			DENTE_SCHEDULE_ADMIN_SECRET: hex(24),
+			DENTE_CLINICAL_ADMIN_SECRET: hex(24),
+			DENTE_COMMUNICATION_RECEIPT_SECRET: hex(24),
+			DENTE_WEBHOOK_SECRET: hex(24),
+			WALG_LIBSODIUM_KEY_HEX: hex(32),
+			AWS_ENDPOINT: "https://s3.ru-1.storage.selcloud.ru",
+			AWS_ACCESS_KEY_ID: hex(12),
+			AWS_SECRET_ACCESS_KEY: hex(24),
+			ED25519_MANIFEST_PUBLIC_KEY_B64: crypto.randomBytes(44).toString("base64"),
+			RELAY_MANIFEST_ED25519_PUBLIC_KEY: hex(32),
+			DENTE_BACKUP_MODE: "s3",
+			DENTE_CLOUD_BACKUP_MNEMONIC: validMnemonic,
+			DENTE_LOW_SPEC: "1",
+			DENTE_LAN_MESH_SECRET: hex(24),
+			DENTE_SYNC_REPLICATION_SECRET: hex(24),
+			DENTE_MOBILE_COMPANION_SECRET: hex(24),
+			DENTE_PBX_BRIDGE_SECRET: hex(24),
+			DENTE_OFFSITE_BACKUP_TOKEN: hex(24),
+			DENTE_WARM_STANDBY_HMAC_SECRET: hex(24),
+			DENTE_WARM_STANDBY_PULL_TOKEN: hex(24),
+			DENTE_EMBED_FRAME_ANCESTORS: "'self' https://clinic.example.com",
+		};
+		const phiOk = validateProductionEnv(rfPhiEnv, { profile: "rf_phi" });
+		assert.equal(phiOk.ok, true, JSON.stringify(phiOk.errors));
+
+		// rf_phi MUST reject RELAY_MANIFEST_ED25519_PRIVATE_KEY leakage onto Node 1
+		const phiLeakedKey = validateProductionEnv(
+			{ ...rfPhiEnv, RELAY_MANIFEST_ED25519_PRIVATE_KEY: hex(32) },
+			{ profile: "rf_phi" },
+		);
+		assert.equal(phiLeakedKey.ok, false);
+		assert.equal(
+			phiLeakedKey.errors.some((e) => e.code === "PRIVATE_RELAY_KEY_ON_PHI_NODE"),
+			true,
+		);
+
+		// Invalid enums, missing/bad BIP-39 mnemonic, weak M2M secret, and insecure embed frame-ancestors
+		const badRuntime = validateProductionEnv(
+			{
+				...rfPhiEnv,
+				DENTE_BACKUP_MODE: "s4",
+				DENTE_LOW_SPEC: "yes",
+				DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION: "true",
+				DENTE_CLOUD_BACKUP_MNEMONIC: badChecksumMnemonic,
+				DENTE_PBX_BRIDGE_SECRET: "change_me_weak",
+				DENTE_EMBED_FRAME_ANCESTORS: "'self' https:",
+			},
+			{ profile: "rf_phi" },
+		);
+		assert.equal(badRuntime.ok, false);
+		for (const expectedCode of [
+			"INVALID_DENTE_BACKUP_MODE",
+			"INVALID_DENTE_LOW_SPEC",
+			"INVALID_LEGACY_BACKUP_FLAG",
+			"INVALID_CLOUD_BACKUP_MNEMONIC",
+			"FORBIDDEN_DEFAULT_SECRET",
+			"INSECURE_EMBED_FRAME_ANCESTORS",
+		]) {
+			assert.equal(
+				badRuntime.errors.some((e) => e.code === expectedCode),
+				true,
+				`Expected error code ${expectedCode}, got: ${JSON.stringify(badRuntime.errors)}`,
+			);
+		}
+		assert.equal(
+			badRuntime.errors.some(
+				(e) => e.code === "INSECURE_EMBED_FRAME_ANCESTORS" && /broad wildcard/i.test(e.message),
+			),
+			true,
+		);
+		assert.equal(JSON.stringify(badRuntime).includes(badChecksumMnemonic), false);
+
+		// S3 backup mode without mnemonic fails closed unless legacy derivation flag is "1"
+		const envMissingMnemonic = { ...rfPhiEnv, DENTE_CLOUD_BACKUP_MNEMONIC: "" };
+		const missingMnem = validateProductionEnv(envMissingMnemonic, { profile: "rf_phi" });
+		assert.equal(missingMnem.ok, false);
+		assert.equal(missingMnem.errors.some((e) => e.code === "MISSING_CLOUD_BACKUP_MNEMONIC"), true);
+
+		const legacyAllowed = validateProductionEnv(
+			{ ...envMissingMnemonic, DENTE_ALLOW_LEGACY_BACKUP_KEY_DERIVATION: "1" },
+			{ profile: "rf_phi" },
+		);
+		assert.equal(legacyAllowed.ok, true, JSON.stringify(legacyAllowed.errors));
+
+		// rf_cp profile passes WITHOUT tenant PHI secrets
+		const rfCpOk = validateProductionEnv(
+			{
+				NODE_ENV: "production",
+				CONTROL_PLANE_DATABASE_URL: `postgresql://dente_cp:${cpPass}@10.30.0.20:5432/dente_control_plane`,
+				PG_CONTROL_PLANE_PASSWORD: cpPass,
+				RELAY_AUTH_TOKEN: hex(32),
+				CONTROL_PLANE_ADMIN_SECRET: hex(32),
+				RELAY_MANIFEST_ED25519_PRIVATE_KEY: hex(32),
+				RELAY_MANIFEST_ED25519_PUBLIC_KEY: hex(32),
+				CLOUD_RELAY_OFFSITE_VAULT_TOKEN: hex(24),
+				CONTROL_PLANE_ORDER_TOKEN_SECRET: hex(24),
+				CONTROL_PLANE_IP_HASH_SALT: hex(16),
+			},
+			{ profile: "rf_cp" },
+		);
+		assert.equal(rfCpOk.ok, true, JSON.stringify(rfCpOk.errors));
+
+		// sealed_vps profile accepts DENTE_CONTROL_PLANE_ADMIN_SECRET and allows foreign AI keys
+		const sealedOk = validateProductionEnv(
+			{
+				NODE_ENV: "production",
+				DENTE_CONTROL_PLANE_ADMIN_SECRET: hex(32),
+				RELAY_MANIFEST_ED25519_PRIVATE_KEY: hex(32),
+				RELAY_MANIFEST_ED25519_PUBLIC_KEY: hex(32),
+				GEMINI_API_KEY: `AIzaSy_${hex(16)}`,
+			},
+			{ profile: "sealed_vps" },
+		);
+		assert.equal(sealedOk.ok, true, JSON.stringify(sealedOk.errors));
+
+		// CLI --profile validation (invalid -> exit 2, rf_phi with private key -> exit 1)
+		const dir = await makeTempDir();
+		const phiPath = path.join(dir, ".env.phi");
+		await fsp.writeFile(
+			phiPath,
+			`${Object.entries({ ...rfPhiEnv, DENTE_CLOUD_BACKUP_MNEMONIC: `"${validMnemonic}"`, DENTE_EMBED_FRAME_ANCESTORS: `"'self' https://clinic.example.com"` }).map(([k, v]) => `${k}=${v}`).join("\n")}\n`,
+			"utf8",
+		);
+		const cliOk = spawnSync(process.execPath, [PREFLIGHT_CLI, "--profile", "rf_phi", "--env-file", phiPath, "--skip-ntp"], {
+			encoding: "utf8",
+		});
+		assert.equal(cliOk.status, 0, cliOk.stderr);
+		assert.match(cliOk.stdout, /profile=rf_phi/);
+
+		const cliBadProfile = spawnSync(process.execPath, [PREFLIGHT_CLI, "--profile", "unknown", "--env-file", phiPath, "--skip-ntp"], {
+			encoding: "utf8",
+		});
+		assert.equal(cliBadProfile.status, 2);
+	});
 });

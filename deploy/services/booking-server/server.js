@@ -9,6 +9,7 @@ import Redis from "ioredis";
 import jwt from "jsonwebtoken";
 import { createBookingQueue } from "./bookingQueue.js";
 import { createRelayClient, sendRelayUnavailable } from "./relayClient.js";
+import { createSmsSenderFromConfig } from "./smsClient.js";
 import {
   buildPublicBookingPayload,
   classifyQueueResponse,
@@ -23,8 +24,10 @@ import {
   normalizePhoneDigits,
   normalizeRelayApiPath,
   normalizeRelayBaseUrl,
+  parseTrustProxySetting,
   redactSecrets,
   renderLandingHtml,
+  resolveDefaultClinicTimezone,
   SAFE_PATH_SEGMENT_REGEX,
   timingSafeStringEqual,
   UUID_REGEX,
@@ -79,11 +82,12 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
   const cloudRelayUrl = normalizeRelayBaseUrl(
     overrides.cloudRelayUrl ?? env.CLOUD_RELAY_URL ?? "http://cloud-relay:4050",
   );
-  const rawTimezone = (overrides.clinicInfo?.timezone ?? env.CLINIC_TIMEZONE ?? "Europe/Moscow").trim() || "Europe/Moscow";
+  const defaultTz = resolveDefaultClinicTimezone(env);
+  const rawTimezone = (overrides.clinicInfo?.timezone ?? env.CLINIC_TIMEZONE ?? defaultTz).trim() || defaultTz;
   try {
     Intl.DateTimeFormat("en-CA", { timeZone: rawTimezone }).format(new Date());
   } catch {
-    throw new Error(`Invalid CLINIC_TIMEZONE "${rawTimezone}". Expected a valid IANA time zone (e.g. Europe/Moscow, Asia/Vladivostok).`);
+    throw new Error(`Invalid CLINIC_TIMEZONE "${rawTimezone}". Expected a valid IANA time zone (e.g. Asia/Vladivostok, Europe/Berlin).`);
   }
   const bookingIntakePath = normalizeRelayApiPath(
     overrides.bookingIntakePath ?? env.CLINIC_BOOKING_INTAKE_PATH ?? "/api/public/booking/create",
@@ -107,7 +111,14 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
     corsAllowedOriginsRaw: overrides.corsAllowedOriginsRaw ?? env.CORS_ALLOWED_ORIGINS ?? "",
     telegramBotToken: overrides.telegramBotToken ?? env.TELEGRAM_BOT_TOKEN ?? "",
     telegramChatId: overrides.telegramChatId ?? env.TELEGRAM_CHAT_ID ?? "",
-    smsGatewayApiKey: overrides.smsGatewayApiKey ?? env.SMS_GATEWAY_API_KEY ?? "",
+    trustProxyRaw: overrides.trustProxy ?? env.BOOKING_TRUST_PROXY ?? env.TRUST_PROXY ?? "",
+    smsGatewayProvider: (overrides.smsGatewayProvider ?? env.SMS_GATEWAY_PROVIDER ?? "").trim().toLowerCase(),
+    smsGatewayApiKey: (overrides.smsGatewayApiKey ?? env.SMS_GATEWAY_API_KEY ?? env.DENTE_SMS_API_ID ?? "").trim(),
+    smsGatewayLogin: (overrides.smsGatewayLogin ?? env.SMS_GATEWAY_LOGIN ?? env.DENTE_SMS_LOGIN ?? "").trim(),
+    smsGatewayPassword: (overrides.smsGatewayPassword ?? env.SMS_GATEWAY_PASSWORD ?? env.DENTE_SMS_PASSWORD ?? "").trim(),
+    smsGatewaySender: (overrides.smsGatewaySender ?? env.SMS_GATEWAY_SENDER ?? env.DENTE_SMS_SENDER ?? "").trim(),
+    smsGatewayBaseUrl: (overrides.smsGatewayBaseUrl ?? env.SMS_GATEWAY_BASE_URL ?? env.DENTE_SMS_BASE_URL ?? "").trim(),
+    isProduction,
     dataDir: overrides.dataDir ?? path.join(__dirname, "data"),
     flushIntervalMs: overrides.flushIntervalMs ?? 30_000,
     clinicInfo: overrides.clinicInfo ?? {
@@ -138,7 +149,14 @@ export async function createBookingServer(options = {}) {
     throw new Error("LAB_API_TOKEN must be distinct from RELAY_SECRET.");
   }
 
-  const secretValues = [config.jwtSecret, config.relaySecret, config.labApiToken, config.telegramBotToken, config.smsGatewayApiKey];
+  const secretValues = [
+    config.jwtSecret,
+    config.relaySecret,
+    config.labApiToken,
+    config.telegramBotToken,
+    config.smsGatewayApiKey,
+    config.smsGatewayPassword,
+  ];
   const logInfo = (message) => {
     process.stdout.write(`${redactSecrets(String(message ?? ""), secretValues)}\n`);
   };
@@ -152,7 +170,22 @@ export async function createBookingServer(options = {}) {
   };
 
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  const smsSender = typeof options.smsSender === "function" ? options.smsSender : null;
+  const configuredSmsSender = createSmsSenderFromConfig(
+    {
+      provider: config.smsGatewayProvider,
+      apiKey: config.smsGatewayApiKey,
+      login: config.smsGatewayLogin,
+      password: config.smsGatewayPassword,
+      sender: config.smsGatewaySender,
+      baseUrl: config.smsGatewayBaseUrl,
+    },
+    { fetchImpl, isProduction: config.isProduction },
+  );
+  const smsSender = typeof options.smsSender === "function" ? options.smsSender : configuredSmsSender;
+  const hasAnySmsCredential = Boolean(
+    config.smsGatewayApiKey || (config.smsGatewayLogin && config.smsGatewayPassword),
+  );
+  const trustProxySetting = parseTrustProxySetting(config.trustProxyRaw, (msg) => logWarn(msg, ""));
   let redis = options.redisClient ?? null;
   let ownsRedis = false;
   if (!redis && config.redisUrl) {
@@ -299,7 +332,7 @@ export async function createBookingServer(options = {}) {
     );
   };
 
-  const app = Fastify({ logger: false, trustProxy: true });
+  const app = Fastify({ logger: false, trustProxy: trustProxySetting });
 
   await app.register(fastifyCors, {
     origin: (origin, cb) => cb(null, !origin || allowedCorsOrigins.has(origin)),
@@ -339,6 +372,22 @@ export async function createBookingServer(options = {}) {
     ["lab.", "lab"],
   ];
 
+  const STATIC_MIME_TYPES = new Map([
+    [".js", "application/javascript; charset=utf-8"],
+    [".mjs", "application/javascript; charset=utf-8"],
+    [".css", "text/css; charset=utf-8"],
+    [".html", "text/html; charset=utf-8"],
+    [".json", "application/json; charset=utf-8"],
+    [".webmanifest", "application/manifest+json; charset=utf-8"],
+    [".png", "image/png"],
+    [".jpg", "image/jpeg"],
+    [".jpeg", "image/jpeg"],
+    [".webp", "image/webp"],
+    [".svg", "image/svg+xml"],
+    [".ico", "image/x-icon"],
+    [".woff2", "font/woff2"],
+  ]);
+
   app.addHook("onRequest", async (req, reply) => {
     const host = (req.headers.host || "").toLowerCase();
     const urlPath = (req.raw.url || "/").split("?")[0];
@@ -357,7 +406,10 @@ export async function createBookingServer(options = {}) {
       try {
         const assetStat = await fs.promises.stat(assetPath);
         if (assetStat.isFile()) {
-          return reply.sendFile(path.relative(path.join(__dirname, "public"), assetPath), path.join(__dirname, "public"));
+          const ext = path.extname(assetPath).toLowerCase();
+          reply.header("Content-Type", STATIC_MIME_TYPES.get(ext) ?? "application/octet-stream");
+          reply.header("X-Content-Type-Options", "nosniff");
+          return reply.send(fs.createReadStream(assetPath));
         }
       } catch (statErr) {
         if (statErr?.code !== "ENOENT" && statErr?.code !== "ENOTDIR") {
@@ -429,7 +481,7 @@ export async function createBookingServer(options = {}) {
       return reply.status(400).send({ error: "InvalidName", message: "Укажите имя и фамилию пациента." });
     }
     if (!phoneDigits) {
-      return reply.status(400).send({ error: "InvalidPhone", message: "Укажите корректный номер телефона РФ (10–11 цифр)." });
+      return reply.status(400).send({ error: "InvalidPhone", message: "Укажите корректный номер телефона в международном формате (от 8 до 15 цифр)." });
     }
     if (!isValidWallDate(date) || !isValidWallTime(time)) {
       return reply.status(400).send({ error: "InvalidSlot", message: "Выберите корректные дату и время приёма." });
@@ -540,23 +592,25 @@ export async function createBookingServer(options = {}) {
       return reply.status(429).send({ error: "TooManyRequests", message: "Слишком много запросов кода. Повторите через минуту." });
     }
     const { phone } = req.body && typeof req.body === "object" ? req.body : {};
-    const clean = typeof phone === "string" ? phone.replace(/\D/g, "") : "";
-    if (clean.length < 10) {
-      return reply.status(400).send({ error: "InvalidPhone", message: "Укажите номер телефона" });
+    const clean = normalizePhoneDigits(typeof phone === "string" ? phone : "");
+    if (!clean) {
+      return reply.status(400).send({ error: "InvalidPhone", message: "Укажите корректный номер телефона в международном формате (от 8 до 15 цифр)." });
     }
-    if (!config.smsGatewayApiKey) {
+    if (!smsSender) {
+      // Never guess an SMS provider from a bare API key without explicit SMS_GATEWAY_PROVIDER.
+      if (hasAnySmsCredential && !config.smsGatewayProvider) {
+        return reply.status(501).send({
+          error: "SmsGatewayNotImplemented",
+          message: "Укажите провайдера SMS (SMS_GATEWAY_PROVIDER=smsru|smsc). Позвоните в клинику, чтобы получить доступ к кабинету пациента.",
+        });
+      }
       return reply.status(503).send({
         error: "SmsGatewayUnavailable",
         message: "Сервис отправки SMS временно недоступен. Позвоните в клинику, чтобы получить доступ к кабинету пациента.",
       });
     }
-    if (!smsSender) {
-      return reply.status(501).send({
-        error: "SmsGatewayNotImplemented",
-        message: "Отправка SMS-кодов пока не подключена. Позвоните в клинику, чтобы получить доступ к кабинету пациента.",
-      });
-    }
     if (!redis || redis.status !== "ready") {
+      reply.header("Retry-After", "30");
       return reply.status(503).send({
         error: "SmsGatewayUnavailable",
         message: "Сервис отправки SMS временно недоступен. Позвоните в клинику, чтобы получить доступ к кабинету пациента.",
@@ -565,7 +619,7 @@ export async function createBookingServer(options = {}) {
     const otpCode = generateSecureOtp();
     await redis.setex(`dente:otp:${clean}`, 300, hashOtpForRedis(clean, otpCode));
     try {
-      await smsSender({ phone: `+${clean}`, code: otpCode });
+      await smsSender({ phone: `+${clean}`, code: otpCode, idempotencyKey: generateUuidV7() });
     } catch (smsErr) {
       await redis.del(`dente:otp:${clean}`);
       logWarn("[BookingServer:SMS] Failed to send OTP:", smsErr);
@@ -582,9 +636,9 @@ export async function createBookingServer(options = {}) {
       return reply.status(429).send({ error: "TooManyAttempts", message: "Слишком много попыток входа. Повторите через минуту." });
     }
     const { phone, code } = req.body && typeof req.body === "object" ? req.body : {};
-    const clean = typeof phone === "string" ? phone.replace(/\D/g, "") : "";
-    if (clean.length < 10) {
-      return reply.status(400).send({ error: "InvalidPhone", message: "Укажите номер телефона" });
+    const clean = normalizePhoneDigits(typeof phone === "string" ? phone : "");
+    if (!clean) {
+      return reply.status(400).send({ error: "InvalidPhone", message: "Укажите корректный номер телефона в международном формате (от 8 до 15 цифр)." });
     }
     const verifyFailKey = `otp-verify-fail:${clean}`;
     const verifyFailRedisKey = `dente:otp:fail:${clean}`;
@@ -592,42 +646,40 @@ export async function createBookingServer(options = {}) {
     let valid = false;
     let attemptCount = 0;
 
-    if (redis && redis.status === "ready") {
-      // A40-18: reserve attempt atomically in Redis Lua (INCR + EXPIRE) BEFORE comparing OTP to prevent TOCTOU brute-force.
-      const reserveRes = await redis.eval(
-        OTP_RESERVE_ATTEMPT_LUA,
-        2,
-        verifyFailRedisKey,
-        otpRedisKey,
-        String(OTP_ATTEMPT_WINDOW_SECONDS),
-        String(OTP_MAX_VERIFY_ATTEMPTS),
-      );
-      attemptCount = Array.isArray(reserveRes) ? Number(reserveRes[0]) : Number.POSITIVE_INFINITY;
-      const lockedOut = Array.isArray(reserveRes) ? Number(reserveRes[1]) === 1 : true;
-      if (lockedOut || !Number.isFinite(attemptCount)) {
-        return reply.status(429).send({
-          error: "TooManyAttempts",
-          message: "Превышено число неверных попыток. Запросите новый код из SMS.",
-        });
-      }
-      const savedHash = await redis.get(otpRedisKey);
-      const submittedHash = hashOtpForRedis(clean, String(code ?? "").trim());
-      if (savedHash && timingSafeStringEqual(savedHash, submittedHash)) {
-        valid = true;
-        await redis.del(otpRedisKey);
-        await redis.del(verifyFailRedisKey);
-        rateLimitStore.delete(verifyFailKey);
-      } else if (attemptCount >= OTP_MAX_VERIFY_ATTEMPTS) {
-        await redis.del(otpRedisKey);
-      }
-    } else {
-      const failRes = consumeRateLimit(verifyFailKey, OTP_MAX_VERIFY_ATTEMPTS, OTP_ATTEMPT_WINDOW_SECONDS * 1000);
-      if (!failRes.allowed) {
-        return reply.status(429).send({
-          error: "TooManyAttempts",
-          message: "Превышено число неверных попыток. Запросите новый код из SMS.",
-        });
-      }
+    if (!redis || redis.status !== "ready") {
+      reply.header("Retry-After", "30");
+      return reply.status(503).send({
+        error: "OtpStorageUnavailable",
+        message: "Сервис проверки SMS-кодов временно недоступен. Повторите попытку позже или позвоните в клинику.",
+      });
+    }
+
+    // A40-18: reserve attempt atomically in Redis Lua (INCR + EXPIRE) BEFORE comparing OTP to prevent TOCTOU brute-force.
+    const reserveRes = await redis.eval(
+      OTP_RESERVE_ATTEMPT_LUA,
+      2,
+      verifyFailRedisKey,
+      otpRedisKey,
+      String(OTP_ATTEMPT_WINDOW_SECONDS),
+      String(OTP_MAX_VERIFY_ATTEMPTS),
+    );
+    attemptCount = Array.isArray(reserveRes) ? Number(reserveRes[0]) : Number.POSITIVE_INFINITY;
+    const lockedOut = Array.isArray(reserveRes) ? Number(reserveRes[1]) === 1 : true;
+    if (lockedOut || !Number.isFinite(attemptCount)) {
+      return reply.status(429).send({
+        error: "TooManyAttempts",
+        message: "Превышено число неверных попыток. Запросите новый код из SMS.",
+      });
+    }
+    const savedHash = await redis.get(otpRedisKey);
+    const submittedHash = hashOtpForRedis(clean, String(code ?? "").trim());
+    if (savedHash && timingSafeStringEqual(savedHash, submittedHash)) {
+      valid = true;
+      await redis.del(otpRedisKey);
+      await redis.del(verifyFailRedisKey);
+      rateLimitStore.delete(verifyFailKey);
+    } else if (attemptCount >= OTP_MAX_VERIFY_ATTEMPTS) {
+      await redis.del(otpRedisKey);
     }
     if (!valid) {
       return reply.status(400).send({ error: "InvalidCode", message: "Неверный или просроченный код из SMS" });

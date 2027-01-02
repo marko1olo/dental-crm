@@ -33,7 +33,6 @@ services:
       - ACME_EMAIL=${ACME_EMAIL:-ops@dentecrm.ru}
       - RELAY_UPSTREAM=cloud-relay:4050
       - BOOKING_UPSTREAM=booking-server:3000
-      - ALLOWED_IFRAME_ORIGINS=${ALLOWED_IFRAME_ORIGINS:-}
     depends_on:
       booking-server:
         condition: service_healthy
@@ -122,6 +121,8 @@ services:
       - CLINIC_ADDRESS=${CLINIC_ADDRESS:-}
       - CLINIC_WORK_HOURS=${CLINIC_WORK_HOURS:-}
       - CLINIC_TIMEZONE=${CLINIC_TIMEZONE:-Europe/Moscow}
+      - DEFAULT_CLINIC_TIMEZONE=${DEFAULT_CLINIC_TIMEZONE:-Europe/Moscow}
+      - BOOKING_TRUST_PROXY=${BOOKING_TRUST_PROXY:-1}
       - CLINIC_WEBSITE=${CLINIC_WEBSITE:-https://${DOMAIN}}
       - CLINIC_ORG_ID=${CLINIC_ORG_ID:-}
       - CLINIC_RELAY_CLINIC_ID=${CLINIC_RELAY_CLINIC_ID:-}
@@ -134,7 +135,12 @@ services:
       - CLOUD_RELAY_URL=http://cloud-relay:4050
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      - SMS_GATEWAY_PROVIDER=${SMS_GATEWAY_PROVIDER:-}
       - SMS_GATEWAY_API_KEY=${SMS_GATEWAY_API_KEY:-}
+      - SMS_GATEWAY_LOGIN=${SMS_GATEWAY_LOGIN:-}
+      - SMS_GATEWAY_PASSWORD=${SMS_GATEWAY_PASSWORD:-}
+      - SMS_GATEWAY_SENDER=${SMS_GATEWAY_SENDER:-}
+      - SMS_GATEWAY_BASE_URL=${SMS_GATEWAY_BASE_URL:-}
     volumes:
       - booking_data:/app/data
     depends_on:
