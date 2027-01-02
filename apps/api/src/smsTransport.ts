@@ -124,7 +124,7 @@ const DEFAULT_SMS_BASE_URL: Readonly<Record<SmsProviderId, string>> = {
 
 export type SendSmsInput = {
 	readonly credentials: SmsCredentials;
-	/** Номер получателя, только цифры, в международном формате (от 11 до 15 цифр). */
+	/** Номер получателя, только цифры, в международном формате E.164 (от 8 до 15 цифр). */
 	readonly toMsisdn: string;
 	readonly text: string;
 	readonly timeoutMs?: number;
@@ -136,25 +136,36 @@ export type SendSmsInput = {
 };
 
 /**
- * «+7 (916) 123-45-67», «8 916 123 45 67» → «79161234567».
- * Возвращает null, если номер не похож на российский мобильный: отправлять
- * «куда получится» дороже, чем не отправить и показать администратору ошибку.
+ * Приводит номер телефона к цифрам в международном формате E.164 (от 8 до 15 цифр):
+ * - «+7 (916) 123-45-67», «8 916 123 45 67», «9161234567» (для RU) → «79161234567».
+ * - Явный международный ввод с ведущим «+» сохраняет код страны без подстановки «7»
+ *   (например, «+9715012345» → «9715012345», «+37612345» → «37612345»).
+ * Возвращает null, если номер не соответствует формату E.164.
  */
 export function normalizeRussianMsisdn(
 	raw: string | null | undefined,
+	defaultCountryCode = "RU",
 ): string | null {
-	const digits = (raw ?? "").replace(/\D/g, "");
+	const trimmed = (raw ?? "").trim();
+	if (!trimmed) return null;
+	const hasExplicitPlus = trimmed.startsWith("+");
+	const digits = trimmed.replace(/\D/g, "");
+	if (hasExplicitPlus) {
+		return /^[1-9]\d{7,14}$/.test(digits) ? digits : null;
+	}
+	const country = defaultCountryCode.trim().toUpperCase();
 	if (
+		(country === "RU" || country === "KZ") &&
 		digits.length === 11 &&
 		(digits.startsWith("7") || digits.startsWith("8"))
 	) {
 		return `7${digits.slice(1)}`;
 	}
-	if (digits.length === 10 && digits.startsWith("9")) {
+	if (country === "RU" && digits.length === 10 && digits.startsWith("9")) {
 		return `7${digits}`;
 	}
-	// Международные номера длиннее 11 цифр шлюзы принимают как есть.
-	if (digits.length >= 11 && digits.length <= 15) return digits;
+	// Международные номера без ведущего "+" (11..15 цифр, без ведущего нуля).
+	if (/^[1-9]\d{10,14}$/.test(digits)) return digits;
 	return null;
 }
 
@@ -554,7 +565,7 @@ export async function sendSms(
 		};
 	}
 
-	if (!/^\d{11,15}$/.test(input.toMsisdn)) {
+	if (!/^[1-9]\d{7,14}$/.test(input.toMsisdn)) {
 		return {
 			ok: false,
 			providerMessageId: null,

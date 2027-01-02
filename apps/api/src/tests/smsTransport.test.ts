@@ -281,11 +281,22 @@ test("пустой текст и неприведённый номер отсе�
 
 	const badNumber = await sendSms({
 		credentials,
-		toMsisdn: "916123",
+		toMsisdn: "1234567",
 		text: "Текст",
 	});
 	assert.equal(
 		badNumber.ok === false && badNumber.errorClass,
+		"recipient_unavailable",
+	);
+
+	// 8-digit E.164 passes validation and fails with network/connection error against :1 (not recipient_unavailable)
+	const e164Short = await sendSms({
+		credentials,
+		toMsisdn: "37612345",
+		text: "Текст",
+	});
+	assert.notEqual(
+		e164Short.ok === false && e164Short.errorClass,
 		"recipient_unavailable",
 	);
 });
@@ -294,6 +305,13 @@ test("номера приводятся к международному форм
 	assert.equal(normalizeRussianMsisdn("+7 (916) 123-45-67"), "79161234567");
 	assert.equal(normalizeRussianMsisdn("8 916 123 45 67"), "79161234567");
 	assert.equal(normalizeRussianMsisdn("9161234567"), "79161234567");
+	assert.equal(normalizeRussianMsisdn("+998901234567"), "998901234567");
+	assert.equal(normalizeRussianMsisdn("+9715012345"), "9715012345");
+	assert.equal(normalizeRussianMsisdn("+4915123456789"), "4915123456789");
+	assert.equal(normalizeRussianMsisdn("+37612345"), "37612345");
+	assert.equal(normalizeRussianMsisdn("+1234567"), null);
+	assert.equal(normalizeRussianMsisdn("+4912345678901234"), null);
+	assert.equal(normalizeRussianMsisdn("9161234567", "DE"), null);
 	assert.equal(normalizeRussianMsisdn("123"), null);
 	assert.equal(normalizeRussianMsisdn(null), null);
 	assert.equal(normalizeRussianMsisdn(""), null);

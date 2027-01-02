@@ -2,15 +2,72 @@
   const OFFLINE_TIME_PRESETS = ["09:00", "10:00", "11:00", "12:00", "14:00", "16:00", "18:00", "19:00"];
   const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+  function resolveBrowserTimezone() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (typeof tz === "string" && tz.trim()) return tz.trim();
+    } catch (err) {
+      console.warn("[BookingWidget] Failed to read browser timezone:", err);
+    }
+    return "UTC";
+  }
+
+  function resolveWidgetLocale() {
+    if (clinicInfo.locale && clinicInfo.locale.trim()) return clinicInfo.locale.trim();
+    if (typeof document !== "undefined" && document.documentElement && document.documentElement.lang) {
+      return document.documentElement.lang.trim();
+    }
+    if (typeof navigator !== "undefined" && navigator.language) {
+      return navigator.language.trim();
+    }
+    return "en-US";
+  }
+
+  function capitalizeLabel(label) {
+    const clean = String(label || "").trim().replace(/\.$/, "");
+    if (!clean) return "";
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
+  }
+
+  function formatRelativeDayLabel(dayOffset, locale) {
+    try {
+      if (typeof Intl.RelativeTimeFormat === "function") {
+        const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+        return capitalizeLabel(rtf.format(dayOffset, "day"));
+      }
+    } catch (err) {
+      console.warn("[BookingWidget] Invalid locale for RelativeTimeFormat:", locale, err);
+    }
+    return "";
+  }
+
+  function getPhonePlaceholder(info) {
+    if (info && typeof info.phonePlaceholder === "string" && info.phonePlaceholder.trim()) {
+      return info.phonePlaceholder.trim();
+    }
+    const cc = info && typeof info.countryCode === "string" ? info.countryCode.trim().toUpperCase() : "";
+    if (cc === "RU" || cc === "KZ") return "+7 999 123-45-67";
+    return "+ код страны и номер";
+  }
+
   let selectedDoctorId = null;
   let selectedDate = null;
   let selectedTime = null;
   let doctors = [];
-  let clinicInfo = { name: "", phone: "", address: "", workHours: "", timezone: "Europe/Moscow" };
+  let clinicInfo = {
+    name: "",
+    phone: "",
+    address: "",
+    workHours: "",
+    timezone: resolveBrowserTimezone(),
+    countryCode: "",
+    locale: "",
+    phonePlaceholder: ""
+  };
   let isSubmitting = false;
 
   function getClinicTodayYmd(timeZone, nowDate) {
-    const tz = timeZone || "Europe/Moscow";
+    const tz = timeZone || resolveBrowserTimezone();
     try {
       const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: tz,
@@ -43,34 +100,73 @@
     const days = [];
     const baseNow = referenceNow instanceof Date ? referenceNow : new Date();
     const today = getClinicTodayYmd(clinicInfo.timezone, baseNow);
-    const dayNames = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+    const locale = resolveWidgetLocale();
+    let weekdayFormatter = null;
+    try {
+      weekdayFormatter = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+    } catch (err) {
+      console.warn("[BookingWidget] Invalid locale for weekday format:", locale, err);
+      weekdayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
+    }
     for (let i = 0; i < 14; i += 1) {
       const d = new Date(Date.UTC(today.year, today.month - 1, today.day + i));
       const yyyy = d.getUTCFullYear();
       const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
       const dd = String(d.getUTCDate()).padStart(2, "0");
+      const fallbackWeekday = capitalizeLabel(weekdayFormatter.format(d));
+      const relativeLabel = (i === 0 || i === 1) ? formatRelativeDayLabel(i, locale) : "";
       days.push({
         dateStr: yyyy + "-" + mm + "-" + dd,
-        dayName: i === 0 ? "Сегодня" : i === 1 ? "Завтра" : dayNames[d.getUTCDay()],
+        dayName: relativeLabel || fallbackWeekday,
         dayNum: String(d.getUTCDate())
       });
     }
     return days;
   }
 
-  function formatRuPhone(rawValue) {
-    let digits = String(rawValue || "").replace(/\D/g, "");
-    if (!digits) return "";
-    if (digits.startsWith("8") || digits.startsWith("7")) {
-      digits = digits.slice(1);
-    }
-    digits = digits.slice(0, 10);
-    if (!digits) return "+7";
-    let out = "+7 (" + digits.slice(0, 3);
-    if (digits.length > 3) out += ") " + digits.slice(3, 6);
-    if (digits.length > 6) out += "-" + digits.slice(6, 8);
-    if (digits.length > 8) out += "-" + digits.slice(8, 10);
+  function formatRuSevenMask(digitsAfterSeven) {
+    const national = digitsAfterSeven.slice(0, 10);
+    if (!national) return "+7";
+    let out = "+7 (" + national.slice(0, 3);
+    if (national.length > 3) out += ") " + national.slice(3, 6);
+    if (national.length > 6) out += "-" + national.slice(6, 8);
+    if (national.length > 8) out += "-" + national.slice(8, 10);
     return out;
+  }
+
+  function formatPhoneInput(rawValue, countryCode) {
+    const trimmed = String(rawValue || "").trim();
+    if (!trimmed) return "";
+    const hasExplicitPlus = trimmed.startsWith("+");
+    const digits = trimmed.replace(/\D/g, "");
+    const cc = String(countryCode || "").trim().toUpperCase();
+    const isRuOrKzClinic = cc === "RU" || cc === "KZ";
+
+    if (hasExplicitPlus) {
+      if (!digits) return "+";
+      if (digits.startsWith("7") && isRuOrKzClinic) {
+        return formatRuSevenMask(digits.slice(1));
+      }
+      return "+" + digits.slice(0, 15);
+    }
+
+    if (!digits) return "";
+    if (isRuOrKzClinic && (digits.startsWith("8") || digits.startsWith("7"))) {
+      return formatRuSevenMask(digits.slice(1));
+    }
+    if (isRuOrKzClinic && digits.startsWith("9") && digits.length <= 10) {
+      return formatRuSevenMask(digits);
+    }
+    return digits.slice(0, 15);
+  }
+
+  function isValidPhoneInput(rawValue) {
+    const trimmed = String(rawValue || "").trim();
+    const digits = trimmed.replace(/\D/g, "");
+    if (trimmed.startsWith("+")) {
+      return /^[1-9]\d{7,14}$/.test(digits);
+    }
+    return /^[1-9]\d{9,14}$/.test(digits);
   }
 
   function toSafeTelHref(rawPhone) {
@@ -365,8 +461,15 @@
         phone: typeof data.phone === "string" ? data.phone.trim() : "",
         address: typeof data.address === "string" ? data.address.trim() : "",
         workHours: typeof data.workHours === "string" ? data.workHours.trim() : "",
-        timezone: typeof data.timezone === "string" && data.timezone.trim() ? data.timezone.trim() : "Europe/Moscow"
+        timezone: typeof data.timezone === "string" && data.timezone.trim() ? data.timezone.trim() : resolveBrowserTimezone(),
+        countryCode: typeof data.countryCode === "string" ? data.countryCode.trim().toUpperCase() : "",
+        locale: typeof data.locale === "string" ? data.locale.trim() : "",
+        phonePlaceholder: typeof data.phonePlaceholder === "string" ? data.phonePlaceholder.trim() : ""
       };
+      const phoneEl = document.getElementById("patientPhone");
+      if (phoneEl) {
+        phoneEl.placeholder = getPhonePlaceholder(clinicInfo);
+      }
       if (clinicInfo.name) {
         document.getElementById("clinicName").textContent = clinicInfo.name;
       }
@@ -432,8 +535,8 @@
       document.getElementById("patientName").focus();
       return;
     }
-    if (phone.replace(/\D/g, "").length < 10) {
-      showNotice(formNotice, "Проверьте номер телефона: нужны 10–11 цифр, например +7 999 123-45-67.", "notice-error");
+    if (!isValidPhoneInput(phone)) {
+      showNotice(formNotice, "Проверьте номер телефона: укажите от 8 до 15 цифр с кодом страны, начиная с «+».", "notice-error");
       document.getElementById("patientPhone").focus();
       return;
     }
@@ -488,7 +591,7 @@
   }
 
   document.getElementById("patientPhone").addEventListener("input", function (event) {
-    event.target.value = formatRuPhone(event.target.value);
+    event.target.value = formatPhoneInput(event.target.value, clinicInfo.countryCode);
   });
   document.getElementById("customTimeInput").addEventListener("change", function (event) {
     const val = String(event.target.value || "").trim();

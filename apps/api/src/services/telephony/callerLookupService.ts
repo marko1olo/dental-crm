@@ -24,6 +24,7 @@ import { withSavepoint, withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	crmLeads,
+	organizations,
 	patients,
 	treatmentPlanItemsNew,
 	treatmentPlans,
@@ -37,10 +38,14 @@ import {
 } from "./telephonySecurity.js";
 import { findActivePatientsByPhoneInTx } from "./telephonyPatientLookup.js";
 import {
+	findCurrencySpec,
+	formatKopecksCompactSpacedRu,
 	formatKopecksToRub,
+	formatMinorMoney,
 	isValidUuid,
 	kopecksToRubles,
 	type Kopecks,
+	type MinorUnitDigits,
 	parseStrictFiniteNumber,
 	resolveClinicTimeZone,
 	resolvePatientCategory,
@@ -94,6 +99,77 @@ const defaultStructuredLogger = {
 };
 
 export type CallerLookupFinancialSummary = PatientFinancialSummary;
+
+interface OrgMoneyFormat {
+	readonly currencyCode: string;
+	readonly locale: string;
+	readonly displayFractionDigits?: MinorUnitDigits | undefined;
+}
+
+function toMinorUnitDigits(value: number | null | undefined): MinorUnitDigits | undefined {
+	if (value === 0 || value === 2 || value === 3) return value;
+	return undefined;
+}
+
+async function resolveOrgMoneyFormat(
+	tx: TenantDb,
+	organizationId: string,
+): Promise<OrgMoneyFormat> {
+	const [orgRow] = await tx
+		.select({
+			currencyCode: organizations.currencyCode,
+			defaultLocale: organizations.defaultLocale,
+			displayFractionDigits: organizations.displayFractionDigits,
+		})
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	const currencyCode = (orgRow?.currencyCode ?? "RUB").trim().toUpperCase() || "RUB";
+	const locale = (orgRow?.defaultLocale ?? "ru").trim() || "ru";
+	return {
+		currencyCode,
+		locale,
+		displayFractionDigits: toMinorUnitDigits(orgRow?.displayFractionDigits),
+	};
+}
+
+function formatCallerMajorMoney(amountMajor: number, moneyCtx: OrgMoneyFormat): string {
+	if (moneyCtx.currencyCode === "RUB") {
+		return formatKopecksCompactSpacedRu(rublesToKopecks(amountMajor));
+	}
+	const spec = findCurrencySpec(moneyCtx.currencyCode);
+	if (spec) {
+		const factor = spec.minorUnitDigits === 0 ? 1 : spec.minorUnitDigits === 3 ? 1000 : 100;
+		const roundedMinor = BigInt(Math.round(amountMajor * factor));
+		return formatMinorMoney(roundedMinor, {
+			currencyCode: spec.code,
+			locale: moneyCtx.locale,
+			displayFractionDigits: moneyCtx.displayFractionDigits,
+		});
+	}
+	return new Intl.NumberFormat(moneyCtx.locale, {
+		style: "currency",
+		currency: moneyCtx.currencyCode,
+	}).format(amountMajor);
+}
+
+function formatCallerMinorMoney(minorUnits: Kopecks, moneyCtx: OrgMoneyFormat): string {
+	if (moneyCtx.currencyCode === "RUB") {
+		return formatKopecksToRub(minorUnits);
+	}
+	const spec = findCurrencySpec(moneyCtx.currencyCode);
+	if (spec) {
+		return formatMinorMoney(minorUnits, {
+			currencyCode: spec.code,
+			locale: moneyCtx.locale,
+			displayFractionDigits: moneyCtx.displayFractionDigits,
+		});
+	}
+	return new Intl.NumberFormat(moneyCtx.locale, {
+		style: "currency",
+		currency: moneyCtx.currencyCode,
+	}).format(kopecksToRubles(minorUnits));
+}
 
 function requireSafeKopecks(value: bigint | number, field: string): number {
 	const safe = toSafeKopecksNumber(value, Number.NaN);
@@ -167,11 +243,11 @@ export class CallerLookupService {
 			familyMembers: [],
 			lead: null,
 			financialSummary: {
-				balanceRub: 0,
-				formattedBalance: "0 ₽",
+				balanceRub: null,
+				formattedBalance: "—",
 				hasDebt: false,
-				debtRub: 0,
-				formattedDebt: "0 ₽",
+				debtRub: null,
+				formattedDebt: "—",
 				hasInsurance: false,
 				insuranceName: null,
 				policyNumber: null,
@@ -185,7 +261,7 @@ export class CallerLookupService {
 				hasActivePlan: false,
 				planTitle: null,
 				totalCostRub: 0,
-				formattedTotalCost: "0 ₽",
+				formattedTotalCost: "—",
 				itemsCount: 0,
 				completedCount: 0,
 				pendingCount: 0,
@@ -328,11 +404,12 @@ export class CallerLookupService {
 			activeLogger.warn({ err, organizationId, patientId: matchedPatient.id }, "[CallerLookupService] Balance calculation warning");
 		}
 
+		const orgMoney = await resolveOrgMoneyFormat(tx, organizationId);
 		const debtRub: number | null = balanceRub !== null ? Math.max(0, -balanceRub) : null;
 		const formattedBalance =
-			balanceRub !== null ? `${balanceRub.toLocaleString("ru-RU")} ₽` : "Не рассчитан";
+			balanceRub !== null ? formatCallerMajorMoney(balanceRub, orgMoney) : "Не рассчитан";
 		const formattedDebt =
-			debtRub !== null ? `${debtRub.toLocaleString("ru-RU")} ₽` : "Не рассчитан";
+			debtRub !== null ? formatCallerMajorMoney(debtRub, orgMoney) : "Не рассчитан";
 
 		const matchedAdminProfile = matchedPatient.administrativeProfile;
 		const financialSummary: CallerLookupFinancialSummary = {
@@ -428,7 +505,7 @@ export class CallerLookupService {
 			hasActivePlan: false,
 			planTitle: null,
 			totalCostRub: 0,
-			formattedTotalCost: "0 ₽",
+			formattedTotalCost: "—",
 			itemsCount: 0,
 			completedCount: 0,
 			pendingCount: 0,
@@ -575,7 +652,7 @@ export class CallerLookupService {
 					hasActivePlan: true,
 					planTitle: plan.title || plan.name || "План лечения",
 					totalCostRub: Math.round(totalCostRub),
-					formattedTotalCost: formatKopecksToRub(totalCostKopecks),
+					formattedTotalCost: formatCallerMinorMoney(totalCostKopecks, orgMoney),
 					itemsCount,
 					completedCount,
 					pendingCount,

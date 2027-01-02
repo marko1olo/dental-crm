@@ -537,6 +537,8 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
             phone: "+7 (495) 555-01-99",
             address: "ул. Мира, 10",
             workHours: "09:00–21:00",
+            countryCode: "RU",
+            locale: "ru-RU",
           });
         }
         if (url === "/api/booking/doctors") {
@@ -575,7 +577,7 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
       true,
     );
 
-    // Phone formatter handles raw 10-digit input starting with 9 without eating the first digit
+    // Phone formatter handles raw 10-digit input starting with 9 for RU clinic
     const phoneInput = run.document.getElementById("patientPhone");
     phoneInput.value = "9991234567";
     await phoneInput.dispatch("input");
@@ -686,5 +688,161 @@ describe("booking-server public HTML pages: syntax, XSS safety, auth & 503 resil
     await activatePromise;
     assert.equal(deletedKeys.includes("dente-patient-cache-v1"), true, "sw.js activate must purge old v1 cache");
     assert.equal(deletedKeys.includes("https://my.dentecrm.ru/api/portal/data"), true, "sw.js activate must purge /api/* entries");
+  });
+
+  it("Batch623 F-14: booking/app.js & patient/app.js preserve international E.164 (8..15), format JPY/UZS/RUB/KWD via Intl, and localize days without Europe/Moscow fallback", async () => {
+    const RealDate = Date;
+    const FixedInstant = new RealDate("2026-12-31T22:00:00.000Z"); // UTC=Dec 31, Berlin=Dec 31 23:00, Tokyo=Jan 1 07:00
+    function FakeDate(...args) {
+      if (args.length === 0) return new RealDate(FixedInstant.getTime());
+      return new RealDate(...args);
+    }
+    FakeDate.UTC = RealDate.UTC.bind(RealDate);
+    FakeDate.parse = RealDate.parse.bind(RealDate);
+    FakeDate.now = () => FixedInstant.getTime();
+    FakeDate.prototype = RealDate.prototype;
+
+    const origDate = globalThis.Date;
+    globalThis.Date = FakeDate;
+    try {
+      let capturedBookingBody = null;
+      const intlBooking = runPageScript("booking", {
+        fetchHandler: async (url, init) => {
+          if (url === "/api/booking/clinic") {
+            return createJsonResponse(200, {
+              name: "Berlin Dental",
+              countryCode: "DE",
+              locale: "en-US",
+            });
+          }
+          if (url === "/api/booking/doctors") {
+            return createJsonResponse(200, [
+              { id: "doc-de", name: "Dr. Weber", specialty: "Dentist" },
+            ]);
+          }
+          if (url.startsWith("/api/booking/slots")) {
+            return createJsonResponse(200, ["10:00"]);
+          }
+          if (url === "/api/booking/book" && init.method === "POST") {
+            capturedBookingBody = JSON.parse(init.body);
+            return createJsonResponse(200, { success: true, bookingId: "DNT-INTL-1" });
+          }
+          return createJsonResponse(404, {});
+        },
+      });
+      await flushMicrotasks();
+
+      const phoneEl = intlBooking.document.getElementById("patientPhone");
+      assert.equal(phoneEl.placeholder, "+ код страны и номер");
+
+      // Non-RU phones MUST preserve leading + and country code (never rewrite to +7 ()
+      for (const sample of ["+998901234567", "+9715012345", "+4915123456789", "+37612345", "+79991234567"]) {
+        phoneEl.value = sample;
+        await phoneEl.dispatch("input");
+        assert.equal(phoneEl.value, sample, `Non-RU booking widget must keep ${sample} intact`);
+      }
+
+      // First date chip uses English relative label from Intl (not hardcoded Russian "Сегодня")
+      const firstDayName = intlBooking.document.getElementById("datesContainer").children[0].children[0].textContent;
+      assert.equal(firstDayName, "Today");
+
+      // Too-short 7-digit E.164 (+1234567) must be rejected on client before POST
+      intlBooking.document.getElementById("patientName").value = "Max Mustermann";
+      const slotBtn = intlBooking.document.getElementById("slotsContainer").children[0];
+      await slotBtn.dispatch("click");
+      phoneEl.value = "+1234567";
+      await intlBooking.document.getElementById("contactForm").dispatch("submit");
+      await flushMicrotasks();
+      assert.equal(capturedBookingBody, null, "7-digit +1234567 must be rejected");
+      assert.equal(intlBooking.document.getElementById("formNotice").classList.contains("hidden"), false);
+
+      // Valid 8-digit E.164 (+37612345) must pass client check and submit verbatim
+      phoneEl.value = "+37612345";
+      await intlBooking.document.getElementById("contactForm").dispatch("submit");
+      await flushMicrotasks();
+      assert.ok(capturedBookingBody, "8-digit +37612345 must submit");
+      assert.equal(capturedBookingBody.phone, "+37612345");
+      assert.equal(intlBooking.scriptCode.includes("Europe/Moscow"), false, "booking/app.js must not hardcode Europe/Moscow");
+    } finally {
+      globalThis.Date = origDate;
+    }
+
+    // Patient portal: verify E.164 input + JPY (0 decimals), UZS (0 decimals), KWD (3 decimals), RUB (2 decimals)
+    const moneyCases = [
+      { currencyCode: "JPY", minorDigits: 0, locale: "ja-JP", balanceMinor: 1500, cashbackMinor: 250, invMinor: 5000, expectBalRe: /1,500/, expectNoDot: true },
+      { currencyCode: "JPY", minorDigits: null, locale: "ja-JP", balanceMinor: 2500, cashbackMinor: 0, invMinor: 7000, expectBalRe: /2,500/, expectNoDot: true },
+      { currencyCode: "UZS", minorDigits: 0, locale: "en-US", balanceMinor: 250000, cashbackMinor: 0, invMinor: 120000, expectBalRe: /250,000/, expectNoDot: true },
+      { currencyCode: "KWD", minorDigits: 3, locale: "en-US", balanceMinor: 12345, cashbackMinor: 1000, invMinor: 25050, expectBalRe: /12\.345/, expectInvRe: /25\.050/ },
+      { currencyCode: "KWD", minorDigits: null, locale: "en-US", balanceMinor: 12345, cashbackMinor: 0, invMinor: 25050, expectBalRe: /12\.345/, expectInvRe: /25\.050/ },
+      { currencyCode: "RUB", minorDigits: 2, locale: "ru-RU", balanceMinor: 350050, cashbackMinor: 15000, invMinor: 100000, expectBalRe: /3[\s\u00a0]500,50/ },
+    ];
+    for (const tc of moneyCases) {
+      const portalRun = runPageScript("patient", {
+        localStorage: { dente_patient_token: "intl-jwt" },
+        fetchHandler: async (url) => {
+          if (url === "/api/portal/data") {
+            return createJsonResponse(200, {
+              clinic: {
+                currencyCode: tc.currencyCode,
+                minorDigits: tc.minorDigits,
+                locale: tc.locale,
+                countryCode: tc.currencyCode === "RUB" ? "RU" : "AE",
+              },
+              patient: {
+                name: "Test Patient",
+                balanceMinor: tc.balanceMinor,
+                cashbackMinor: tc.cashbackMinor,
+              },
+              appointments: [],
+              plans: [],
+              invoices: [{ number: "101", amountMinor: tc.invMinor, status: "paid" }],
+            });
+          }
+          return createJsonResponse(404, {});
+        },
+      });
+      await flushMicrotasks();
+
+      const balText = portalRun.document.getElementById("userBalanceDisplay").textContent;
+      assert.match(balText, tc.expectBalRe, `${tc.currencyCode} balance format mismatch: ${balText}`);
+      if (tc.expectNoDot) {
+        assert.equal(/[.,]\d{2}(?:\D|$)/.test(balText), false, `${tc.currencyCode} must not show 2 decimals: ${balText}`);
+      }
+      if (tc.expectInvRe) {
+        const invText = portalRun.document.getElementById("tabInvoices").textContent;
+        assert.match(invText, tc.expectInvRe, `${tc.currencyCode} invoice format mismatch: ${invText}`);
+      }
+
+      const loginPhone = portalRun.document.getElementById("loginPhone");
+      loginPhone.value = "+9715012345";
+      await loginPhone.dispatch("input");
+      assert.equal(loginPhone.value, "+9715012345");
+    }
+
+    // Patient portal OTP validation: reject 7 digits, accept 8-digit E.164
+    let otpCalls = 0;
+    const otpRun = runPageScript("patient", {
+      fetchHandler: async (url) => {
+        if (url === "/api/portal/auth/request-otp") {
+          otpCalls += 1;
+          return createJsonResponse(200, { success: true, message: "sent" });
+        }
+        return createJsonResponse(404, {});
+      },
+    });
+    await flushMicrotasks();
+    const loginPhone = otpRun.document.getElementById("loginPhone");
+    loginPhone.value = "+1234567";
+    await loginPhone.dispatch("input");
+    await otpRun.document.getElementById("phoneStep").dispatch("submit");
+    await flushMicrotasks();
+    assert.equal(otpCalls, 0, "patient/app.js must reject 7-digit +1234567");
+
+    loginPhone.value = "+37612345";
+    await loginPhone.dispatch("input");
+    assert.equal(loginPhone.value, "+37612345");
+    await otpRun.document.getElementById("phoneStep").dispatch("submit");
+    await flushMicrotasks();
+    assert.equal(otpCalls, 1, "patient/app.js must accept 8-digit +37612345");
   });
 });

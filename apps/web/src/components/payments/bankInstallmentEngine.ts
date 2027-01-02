@@ -15,7 +15,10 @@
 import {
 	type Kopecks,
 	addCalendarMonthsYmd,
+	findCurrencySpec,
 	formatDateRu,
+	formatKopecksCompactSpacedRu,
+	formatMinorMoney,
 	generateUuidV7,
 	kopecksToRubles,
 	normalizeDateOnlyString,
@@ -83,7 +86,7 @@ export const BANK_INSTALLMENT_PROVIDERS: Record<
 		overpaymentPercent: 0,
 		descriptionRu: "Онлайн-рассрочка Т-Банка на дорогостоящее протезирование и имплантацию.",
 		advantages: [
-			"Высокий лимит до 500 000 ₽",
+			"Высокий лимит на дорогостоящее лечение",
 			"Выбор удобного срока от 3 до 24 месяцев",
 			"Быстрое подписание по СМС",
 			"Бесплатное досрочное погашение",
@@ -165,11 +168,63 @@ export interface BankInstallmentDeepLinkParams {
 	readonly clinicName?: string | undefined;
 	readonly planId?: string | undefined;
 	readonly termMonths?: number | undefined;
+	readonly currencyCode?: string | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface BankInstallmentCalculationOptions {
 	readonly referenceDate?: Date | string | undefined;
 	readonly clinicTimezone?: string | null | undefined;
+	readonly currencyCode?: string | undefined;
+	readonly locale?: string | undefined;
+	readonly minAmountMinor?: number | bigint | undefined;
+	readonly maxAmountMinor?: number | bigint | undefined;
+}
+
+function formatInstallmentMinor(
+	minorUnits: number | bigint,
+	currencyCode?: string | undefined,
+	locale?: string | undefined,
+): string {
+	const cc = (currencyCode ?? "RUB").trim().toUpperCase() || "RUB";
+	if (cc === "RUB") {
+		return formatKopecksCompactSpacedRu(minorUnits);
+	}
+	const spec = findCurrencySpec(cc);
+	if (spec) {
+		return formatMinorMoney(minorUnits, {
+			currencyCode: spec.code,
+			...(locale !== undefined ? { locale } : {}),
+		});
+	}
+	const numericMinor = typeof minorUnits === "bigint" ? Number(minorUnits) : minorUnits;
+	return new Intl.NumberFormat(locale?.trim() || "en-US", {
+		style: "currency",
+		currency: cc,
+	}).format(kopecksToRubles(numericMinor));
+}
+
+function formatInstallmentMajor(
+	amountMajor: number,
+	currencyCode?: string | undefined,
+	locale?: string | undefined,
+): string {
+	const cc = (currencyCode ?? "RUB").trim().toUpperCase() || "RUB";
+	if (cc === "RUB") {
+		return formatKopecksCompactSpacedRu(rublesToKopecks(amountMajor));
+	}
+	const spec = findCurrencySpec(cc);
+	if (spec) {
+		const factor = spec.minorUnitDigits === 0 ? 1 : spec.minorUnitDigits === 3 ? 1000 : 100;
+		return formatMinorMoney(BigInt(Math.round(amountMajor * factor)), {
+			currencyCode: spec.code,
+			...(locale !== undefined ? { locale } : {}),
+		});
+	}
+	return new Intl.NumberFormat(locale?.trim() || "en-US", {
+		style: "currency",
+		currency: cc,
+	}).format(amountMajor);
 }
 
 /**
@@ -188,14 +243,26 @@ export function calculateBankInstallment(
 			: provider.defaultTermMonths;
 
 	const totalRub = kopecksToRubles(totalKopecks);
-	const minKopecks = rublesToKopecks(provider.minAmountRub);
-	const maxKopecks = rublesToKopecks(provider.maxAmountRub);
+	const effectiveCurrency = (options?.currencyCode ?? "RUB").trim().toUpperCase() || "RUB";
+	const minLimitMinor: bigint | null =
+		options?.minAmountMinor !== undefined
+			? BigInt(options.minAmountMinor)
+			: effectiveCurrency === "RUB"
+				? BigInt(rublesToKopecks(provider.minAmountRub))
+				: null;
+	const maxLimitMinor: bigint | null =
+		options?.maxAmountMinor !== undefined
+			? BigInt(options.maxAmountMinor)
+			: effectiveCurrency === "RUB"
+				? BigInt(rublesToKopecks(provider.maxAmountRub))
+				: null;
+	const totalMinorBig = BigInt(totalKopecks);
 
 	let validationErrorRu: string | undefined;
-	if (totalKopecks < minKopecks) {
-		validationErrorRu = `Минимальная сумма для оформления ${provider.shortLabel} — ${provider.minAmountRub.toLocaleString("ru-RU")} ₽.`;
-	} else if (totalKopecks > maxKopecks) {
-		validationErrorRu = `Максимальный лимит для ${provider.shortLabel} — ${provider.maxAmountRub.toLocaleString("ru-RU")} ₽.`;
+	if (minLimitMinor !== null && totalMinorBig < minLimitMinor) {
+		validationErrorRu = `Минимальная сумма для оформления ${provider.shortLabel} — ${formatInstallmentMinor(minLimitMinor, effectiveCurrency, options?.locale)}.`;
+	} else if (maxLimitMinor !== null && totalMinorBig > maxLimitMinor) {
+		validationErrorRu = `Максимальный лимит для ${provider.shortLabel} — ${formatInstallmentMinor(maxLimitMinor, effectiveCurrency, options?.locale)}.`;
 	}
 
 	const isWithinLimits = !validationErrorRu;
@@ -307,7 +374,7 @@ export function generateBankInstallmentDeepLink(
 		params.providerId === "podeli"
 			? "4 равных платежа каждые 2 недели"
 			: `срок до ${params.termMonths || providerConfig.defaultTermMonths} мес.`;
-	const formattedSmsText = `${smsPrefix} доступен расчёт рассрочки «${providerConfig.shortLabel}» на этап «${params.stageTitle}» на сумму ${amount.toLocaleString("ru-RU")} ₽ (${termLabel}). Автоматическая ссылка оформления недоступна без подключения банка — администратор направит график и реквизиты вручную.`;
+	const formattedSmsText = `${smsPrefix} доступен расчёт рассрочки «${providerConfig.shortLabel}» на этап «${params.stageTitle}» на сумму ${formatInstallmentMajor(amount, params.currencyCode, params.locale)} (${termLabel}). Автоматическая ссылка оформления недоступна без подключения банка — администратор направит график и реквизиты вручную.`;
 
 	return {
 		isLinkAvailable: false,

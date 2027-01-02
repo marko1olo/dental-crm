@@ -3,6 +3,13 @@
   let authToken = safeGetStorage(STORAGE_KEY);
   let activeTab = "appointments";
   let isBusy = false;
+  let portalClinicConfig = {
+    currencyCode: "",
+    minorDigits: null,
+    locale: "",
+    countryCode: "",
+    phonePlaceholder: ""
+  };
 
   function safeGetStorage(key) {
     try {
@@ -25,30 +32,215 @@
     }
   }
 
-  function formatRuPhone(rawValue) {
-    let digits = String(rawValue || "").replace(/\D/g, "");
-    if (!digits) return "";
-    if (digits.startsWith("8") || digits.startsWith("7")) {
-      digits = digits.slice(1);
-    }
-    digits = digits.slice(0, 10);
-    if (!digits) return "+7";
-    let out = "+7 (" + digits.slice(0, 3);
-    if (digits.length > 3) out += ") " + digits.slice(3, 6);
-    if (digits.length > 6) out += "-" + digits.slice(6, 8);
-    if (digits.length > 8) out += "-" + digits.slice(8, 10);
+  function formatRuSevenMask(digitsAfterSeven) {
+    const national = digitsAfterSeven.slice(0, 10);
+    if (!national) return "+7";
+    let out = "+7 (" + national.slice(0, 3);
+    if (national.length > 3) out += ") " + national.slice(3, 6);
+    if (national.length > 6) out += "-" + national.slice(6, 8);
+    if (national.length > 8) out += "-" + national.slice(8, 10);
     return out;
   }
 
-  function formatRubles(rubValue, kopecksValue) {
-    if (typeof kopecksValue === "number" && Number.isFinite(kopecksValue)) {
-      const rub = Math.round(kopecksValue) / 100;
-      return rub.toLocaleString("ru-RU", { minimumFractionDigits: rub % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }) + " ₽";
+  function formatPhoneInput(rawValue, countryCode) {
+    const trimmed = String(rawValue || "").trim();
+    if (!trimmed) return "";
+    const hasExplicitPlus = trimmed.startsWith("+");
+    const digits = trimmed.replace(/\D/g, "");
+    const cc = String(countryCode || "").trim().toUpperCase();
+    const isRuOrKzClinic = cc === "RU" || cc === "KZ";
+
+    if (hasExplicitPlus) {
+      if (!digits) return "+";
+      if (digits.startsWith("7") && isRuOrKzClinic) {
+        return formatRuSevenMask(digits.slice(1));
+      }
+      return "+" + digits.slice(0, 15);
     }
-    if (typeof rubValue === "number" && Number.isFinite(rubValue)) {
-      return rubValue.toLocaleString("ru-RU") + " ₽";
+
+    if (!digits) return "";
+    if (isRuOrKzClinic && (digits.startsWith("8") || digits.startsWith("7"))) {
+      return formatRuSevenMask(digits.slice(1));
+    }
+    if (isRuOrKzClinic && digits.startsWith("9") && digits.length <= 10) {
+      return formatRuSevenMask(digits);
+    }
+    return digits.slice(0, 15);
+  }
+
+  function isValidPhoneInput(rawValue) {
+    const trimmed = String(rawValue || "").trim();
+    const digits = trimmed.replace(/\D/g, "");
+    if (trimmed.startsWith("+")) {
+      return /^[1-9]\d{7,14}$/.test(digits);
+    }
+    return /^[1-9]\d{9,14}$/.test(digits);
+  }
+
+  function resolvePortalLocale(overrideLocale) {
+    if (typeof overrideLocale === "string" && overrideLocale.trim()) return overrideLocale.trim();
+    if (portalClinicConfig.locale) return portalClinicConfig.locale;
+    if (typeof document !== "undefined" && document.documentElement && document.documentElement.lang) {
+      return document.documentElement.lang.trim();
+    }
+    if (typeof navigator !== "undefined" && navigator.language) {
+      return navigator.language.trim();
+    }
+    return "en-US";
+  }
+
+  function resolveCurrencyMinorDigits(currencyCode, explicitDigits) {
+    if (explicitDigits === 0 || explicitDigits === 2 || explicitDigits === 3) {
+      return explicitDigits;
+    }
+    if (currencyCode) {
+      try {
+        const resolved = new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: currencyCode
+        }).resolvedOptions().maximumFractionDigits;
+        if (resolved === 0 || resolved === 2 || resolved === 3) {
+          return resolved;
+        }
+      } catch (err) {
+        console.warn("[PatientPortal] Invalid currency code for minor digits:", currencyCode, err);
+      }
+    }
+    return 2;
+  }
+
+  function parseIntegerMinorToBigInt(value) {
+    if (typeof value === "bigint") return value;
+    if (typeof value === "number" && Number.isFinite(value) && Number.isInteger(value)) {
+      return BigInt(value);
+    }
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (/^-?\d+$/.test(trimmed)) return BigInt(trimmed);
+    }
+    return null;
+  }
+
+  function formatBigIntMinorWithIntl(minorBigInt, locale, currencyCode, minorDigits) {
+    const isNegative = minorBigInt < 0n;
+    const absMinor = isNegative ? -minorBigInt : minorBigInt;
+    const divisorNum = 10 ** minorDigits;
+    const divisor = BigInt(divisorNum);
+    const whole = absMinor / divisor;
+    const frac = absMinor % divisor;
+    const hasFrac = frac > 0n;
+    const minFrac = minorDigits === 3 ? 3 : (hasFrac ? minorDigits : 0);
+    const maxFrac = minorDigits;
+
+    let formatter = null;
+    try {
+      formatter = currencyCode
+        ? new Intl.NumberFormat(locale, {
+            style: "currency",
+            currency: currencyCode,
+            minimumFractionDigits: minFrac,
+            maximumFractionDigits: maxFrac
+          })
+        : new Intl.NumberFormat(locale, {
+            minimumFractionDigits: minFrac,
+            maximumFractionDigits: maxFrac
+          });
+    } catch (err) {
+      console.warn("[PatientPortal] Intl.NumberFormat failed, using fallback:", locale, currencyCode, err);
+      formatter = new Intl.NumberFormat("en-US", {
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac
+      });
+    }
+
+    if (absMinor <= BigInt(Number.MAX_SAFE_INTEGER)) {
+      const numericMajor = minorDigits === 0
+        ? Number(isNegative ? -absMinor : absMinor)
+        : Number(isNegative ? -absMinor : absMinor) / divisorNum;
+      return formatter.format(numericMajor === 0 ? 0 : numericMajor);
+    }
+
+    const intFmt = new Intl.NumberFormat(locale, { useGrouping: true });
+    const wholeText = intFmt.format(isNegative ? -whole : whole).replace(/^-/, "");
+    const fracText = maxFrac > 0 ? String(frac).padStart(maxFrac, "0") : "";
+    const parts = formatter.formatToParts(isNegative ? -1 : 1);
+    let out = "";
+    for (const part of parts) {
+      if (part.type === "integer") out += wholeText;
+      else if (part.type === "fraction") out += fracText;
+      else out += part.value;
+    }
+    return out;
+  }
+
+  function formatPortalMoney(majorValue, minorValue, moneyMeta, isLegacyRubField) {
+    const rawCode = (moneyMeta && typeof moneyMeta.currencyCode === "string" && moneyMeta.currencyCode.trim())
+      || portalClinicConfig.currencyCode
+      || (isLegacyRubField ? "RUB" : "");
+    const currencyCode = rawCode ? rawCode.trim().toUpperCase() : "";
+    const explicitDigits = moneyMeta && (moneyMeta.minorDigits === 0 || moneyMeta.minorDigits === 2 || moneyMeta.minorDigits === 3)
+      ? moneyMeta.minorDigits
+      : portalClinicConfig.minorDigits;
+    const minorDigits = resolveCurrencyMinorDigits(currencyCode, explicitDigits);
+    const locale = resolvePortalLocale(moneyMeta && moneyMeta.locale);
+
+    const minorBigInt = parseIntegerMinorToBigInt(minorValue);
+    if (minorBigInt !== null) {
+      return formatBigIntMinorWithIntl(minorBigInt, locale, currencyCode, minorDigits);
+    }
+    if (typeof majorValue === "number" && Number.isFinite(majorValue)) {
+      const hasFrac = Math.abs(majorValue - Math.trunc(majorValue)) > 1e-9;
+      const minFrac = minorDigits === 3 ? 3 : (hasFrac ? minorDigits : 0);
+      try {
+        const fmt = currencyCode
+          ? new Intl.NumberFormat(locale, {
+              style: "currency",
+              currency: currencyCode,
+              minimumFractionDigits: minFrac,
+              maximumFractionDigits: minorDigits
+            })
+          : new Intl.NumberFormat(locale, {
+              minimumFractionDigits: minFrac,
+              maximumFractionDigits: minorDigits
+            });
+        return fmt.format(majorValue === 0 ? 0 : majorValue);
+      } catch (err) {
+        console.warn("[PatientPortal] Major money format failed:", locale, currencyCode, err);
+        return new Intl.NumberFormat("en-US", {
+          minimumFractionDigits: minFrac,
+          maximumFractionDigits: minorDigits
+        }).format(majorValue);
+      }
     }
     return "—";
+  }
+
+  function applyClinicMoneyConfig(data) {
+    const src = (data && typeof data.clinic === "object" && data.clinic)
+      || (data && typeof data.clinicInfo === "object" && data.clinicInfo)
+      || data
+      || {};
+    const cc = typeof src.currencyCode === "string" ? src.currencyCode.trim().toUpperCase()
+      : (data && typeof data.currencyCode === "string" ? data.currencyCode.trim().toUpperCase() : "");
+    const rawDigits = src.minorDigits !== undefined ? src.minorDigits : (data ? data.minorDigits : null);
+    const minorDigits = (rawDigits === 0 || rawDigits === 2 || rawDigits === 3) ? rawDigits : null;
+    const locale = typeof src.locale === "string" ? src.locale.trim()
+      : (data && typeof data.locale === "string" ? data.locale.trim() : "");
+    const countryCode = typeof src.countryCode === "string" ? src.countryCode.trim().toUpperCase()
+      : (data && typeof data.countryCode === "string" ? data.countryCode.trim().toUpperCase() : "");
+    const phonePlaceholder = typeof src.phonePlaceholder === "string" ? src.phonePlaceholder.trim() : "";
+
+    portalClinicConfig = { currencyCode: cc, minorDigits, locale, countryCode, phonePlaceholder };
+    const phoneEl = document.getElementById("loginPhone");
+    if (phoneEl) {
+      if (phonePlaceholder) {
+        phoneEl.placeholder = phonePlaceholder;
+      } else if (countryCode === "RU" || countryCode === "KZ") {
+        phoneEl.placeholder = "+7 999 123-45-67";
+      } else {
+        phoneEl.placeholder = "+ код страны и номер";
+      }
+    }
   }
 
   async function readJsonSafe(res) {
@@ -193,11 +385,27 @@
         card.appendChild(bg);
       }
 
-      if (plan.totalRub !== undefined || plan.totalKopecks !== undefined) {
+      if (
+        plan.totalMinor !== undefined ||
+        plan.totalRub !== undefined ||
+        plan.totalKopecks !== undefined
+      ) {
         const row = document.createElement("div");
         row.className = "item-row";
-        const paidText = formatRubles(plan.paidRub, plan.paidKopecks);
-        const totalText = formatRubles(plan.totalRub, plan.totalKopecks);
+        const paidHasLegacy = plan.paidMinor === undefined && (plan.paidKopecks !== undefined || plan.paidRub !== undefined);
+        const totalHasLegacy = plan.totalMinor === undefined && (plan.totalKopecks !== undefined || plan.totalRub !== undefined);
+        const paidText = formatPortalMoney(
+          plan.paidMajor !== undefined ? plan.paidMajor : plan.paidRub,
+          plan.paidMinor !== undefined ? plan.paidMinor : plan.paidKopecks,
+          plan,
+          paidHasLegacy
+        );
+        const totalText = formatPortalMoney(
+          plan.totalMajor !== undefined ? plan.totalMajor : plan.totalRub,
+          plan.totalMinor !== undefined ? plan.totalMinor : plan.totalKopecks,
+          plan,
+          totalHasLegacy
+        );
         row.textContent = "Оплачено: " + paidText + " · Итого: " + totalText;
         card.appendChild(row);
       }
@@ -250,7 +458,13 @@
       row.className = "item-row";
       const sumSpan = document.createElement("span");
       sumSpan.className = "item-money";
-      sumSpan.textContent = formatRubles(inv.amountRub, inv.amountKopecks);
+      const invHasLegacy = inv.amountMinor === undefined && (inv.amountKopecks !== undefined || inv.amountRub !== undefined);
+      sumSpan.textContent = formatPortalMoney(
+        inv.amountMajor !== undefined ? inv.amountMajor : inv.amountRub,
+        inv.amountMinor !== undefined ? inv.amountMinor : inv.amountKopecks,
+        inv,
+        invHasLegacy
+      );
       row.appendChild(document.createTextNode("Сумма: "));
       row.appendChild(sumSpan);
       if (inv.date) {
@@ -306,8 +520,8 @@
     const phoneInput = document.getElementById("loginPhone");
     const phone = phoneInput.value.trim();
     const noticeEl = document.getElementById("authNotice");
-    if (phone.replace(/\D/g, "").length < 10) {
-      showNotice(noticeEl, "Проверьте номер телефона: нужны 10–11 цифр, например +7 999 123-45-67.", "notice-error");
+    if (!isValidPhoneInput(phone)) {
+      showNotice(noticeEl, "Проверьте номер телефона: укажите от 8 до 15 цифр с кодом страны, начиная с «+».", "notice-error");
       return;
     }
     hideNotice(noticeEl);
@@ -405,13 +619,26 @@
         return;
       }
 
+      applyClinicMoneyConfig(data);
       const patient = data.patient && typeof data.patient === "object" ? data.patient : {};
       document.getElementById("userNameDisplay").textContent = patient.name ? String(patient.name) : "Карта пациента";
       document.getElementById("userCardDisplay").textContent = patient.cardNumber
         ? "Номер карты: " + String(patient.cardNumber)
         : (patient.phone ? "Телефон: " + String(patient.phone) : "");
-      document.getElementById("userBalanceDisplay").textContent = formatRubles(patient.balanceRub, patient.balanceKopecks);
-      document.getElementById("userCashbackDisplay").textContent = formatRubles(patient.cashbackRub, patient.cashbackKopecks);
+      const balHasLegacy = patient.balanceMinor === undefined && (patient.balanceKopecks !== undefined || patient.balanceRub !== undefined);
+      const cbHasLegacy = patient.cashbackMinor === undefined && (patient.cashbackKopecks !== undefined || patient.cashbackRub !== undefined);
+      document.getElementById("userBalanceDisplay").textContent = formatPortalMoney(
+        patient.balanceMajor !== undefined ? patient.balanceMajor : patient.balanceRub,
+        patient.balanceMinor !== undefined ? patient.balanceMinor : patient.balanceKopecks,
+        patient,
+        balHasLegacy
+      );
+      document.getElementById("userCashbackDisplay").textContent = formatPortalMoney(
+        patient.cashbackMajor !== undefined ? patient.cashbackMajor : patient.cashbackRub,
+        patient.cashbackMinor !== undefined ? patient.cashbackMinor : patient.cashbackKopecks,
+        patient,
+        cbHasLegacy
+      );
 
       renderAppointments(data.appointments);
       renderPlans(data.plans);
@@ -431,7 +658,7 @@
   }
 
   document.getElementById("loginPhone").addEventListener("input", function (event) {
-    event.target.value = formatRuPhone(event.target.value);
+    event.target.value = formatPhoneInput(event.target.value, portalClinicConfig.countryCode);
   });
   document.getElementById("phoneStep").addEventListener("submit", function (event) {
     event.preventDefault();

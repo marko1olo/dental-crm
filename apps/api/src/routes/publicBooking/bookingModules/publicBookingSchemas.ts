@@ -50,7 +50,7 @@ export const organizationIdSchema = z.string().uuid("Некорректный ID
 export const optionalDoctorIdSchema = z.string().uuid("Некорректный ID врача").optional();
 
 export const russianPhoneRegex =
-	/^(?:\+7|8|7)?[\s\-]?(?:\(?\d{3}\)?[\s\-]?)?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$|^\+[1-9]\d{9,14}$/;
+	/^(?:\+7|8|7)?[\s\-]?(?:\(?\d{3}\)?[\s\-]?)?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$|^\+[1-9]\d{7,14}$/;
 
 export const bookingRequestSchema = z
 	.object({
@@ -68,7 +68,7 @@ export const bookingRequestSchema = z
 			.trim()
 			.regex(
 				russianPhoneRegex,
-				"Неверный формат номера телефона РФ (ожидается +7XXXXXXXXXX)",
+				"Проверьте номер телефона: нужны от 8 до 15 цифр в международном формате, начиная с «+» и кода страны.",
 			),
 		comment: z.string().trim().max(500).optional(),
 		verificationCode: z

@@ -321,6 +321,17 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 			assert.ok(emptyNameMsg.startsWith("Здравствуйте!\n"));
 			assert.equal(emptyNameMsg.includes("Здравствуйте, !"), false);
 		});
+		it("Batch623 F-15: formats friendly billing breakdown and WhatsApp text in non-RU currency", () => {
+			const breakdown = groupServicesIntoFriendlyBlocks(
+				[{ id: "1", titleRu: "Осмотр", priceRub: 1500, quantity: 1 }],
+				{ currencyCode: "EUR", locale: "de-DE" },
+			);
+			assert.equal(breakdown.totalAmountRubFormatted.includes("₽"), false);
+			assert.match(breakdown.totalAmountRubFormatted, /€|EUR/);
+			const msg = generateFriendlyBillingWhatsAppMessage("Anna", breakdown);
+			assert.equal(msg.includes("₽"), false);
+			assert.match(msg, /€|EUR/);
+		});
 	});
 
 	describe("Tax Deduction & Dental Passport Engine", () => {

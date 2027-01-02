@@ -238,6 +238,9 @@ describe("Batch610 F-21 — SMS.RU/SMSC.RU WebTruth adapters, trustProxy, Redis 
     assert.equal(normalizePhoneDigits("9991112233"), "79991112233");
     assert.equal(normalizePhoneDigits("+4912345678901234"), "");
     assert.equal(normalizePhoneDigits("+1234567"), "");
+    assert.equal(normalizePhoneDigits("+37612345"), "37612345");
+    assert.equal(normalizePhoneDigits("+9715012345"), "9715012345");
+    assert.equal(normalizePhoneDigits("+998901234567"), "998901234567");
 
     assert.equal(resolveDefaultClinicTimezone({ DEFAULT_CLINIC_TIMEZONE: "Asia/Almaty" }), "Asia/Almaty");
 

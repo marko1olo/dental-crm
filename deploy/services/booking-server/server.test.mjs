@@ -205,6 +205,87 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
     assert.equal(normalizeRelayBaseUrl("http://user:pass@relay.local:4000"), "");
     assert.equal(normalizeRelayBaseUrl("http://relay.local:4000/?q=1"), "");
     assert.equal(normalizeRelayBaseUrl("http://relay.local:4000/a/../b"), "");
+
+    // F-01: production internal HTTP requires explicit opt-in flag AND allowlisted host (plus SSRF block stays active)
+    assert.equal(normalizeRelayBaseUrl("http://cloud-relay:4050", { isProduction: true }), "");
+    assert.equal(
+      normalizeRelayBaseUrl("http://cloud-relay:4050", { isProduction: true, allowInternalHttp: true }),
+      "http://cloud-relay:4050",
+    );
+    assert.equal(
+      normalizeRelayBaseUrl("http://cloud-relay:4050", {
+        isProduction: true,
+        allowInternalHttp: true,
+        allowedHosts: "cloud-relay",
+      }),
+      "http://cloud-relay:4050",
+    );
+    assert.equal(
+      normalizeRelayBaseUrl("http://cloud-relay:4050", {
+        isProduction: true,
+        allowInternalHttp: true,
+        allowedHosts: "other-relay",
+      }),
+      "",
+    );
+    assert.equal(
+      normalizeRelayBaseUrl("http://evil.example:4050", { isProduction: true, allowInternalHttp: true }),
+      "",
+    );
+    assert.equal(
+      normalizeRelayBaseUrl("http://169.254.169.254:4050", {
+        isProduction: true,
+        allowInternalHttp: true,
+        allowedHosts: "169.254.169.254",
+      }),
+      "",
+    );
+    assert.equal(
+      normalizeRelayBaseUrl("https://relay.dentecrm.ru", { isProduction: true }),
+      "https://relay.dentecrm.ru",
+    );
+  });
+
+  it("F-01: createBookingServer fails fast in production when CLOUD_RELAY_URL is rejected and boots when internal HTTP is explicitly allowed", async () => {
+    const dataDir = makeTempDir();
+    try {
+      await assert.rejects(
+        () =>
+          createBookingServer({
+            env: {
+              NODE_ENV: "production",
+              DOMAIN: "clinic.example.ru",
+              JWT_SECRET,
+              CLOUD_RELAY_URL: "http://cloud-relay:4050",
+            },
+            dataDir,
+            flushIntervalMs: 0,
+            redisUrl: "",
+          }),
+        /Invalid CLOUD_RELAY_URL configuration/,
+      );
+
+      const allowedServer = await createBookingServer({
+        env: {
+          NODE_ENV: "production",
+          DOMAIN: "clinic.example.ru",
+          JWT_SECRET,
+          CLOUD_RELAY_URL: "http://cloud-relay:4050",
+          CLOUD_RELAY_ALLOW_INTERNAL_HTTP: "1",
+          CLOUD_RELAY_ALLOWED_HOSTS: "cloud-relay",
+        },
+        dataDir,
+        flushIntervalMs: 0,
+        redisUrl: "",
+      });
+      try {
+        assert.equal(allowedServer.config.cloudRelayUrl, "http://cloud-relay:4050");
+      } finally {
+        await allowedServer.close();
+      }
+    } finally {
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it("formats Telegram message as anonymized plain text without patient PHI, parse_mode, or newline spoofing", async () => {
@@ -512,6 +593,130 @@ describe("booking-server queue flusher resilience (4xx -> dead_letter, 5xx -> re
       const after = server.readLocalQueue();
       assert.equal(after.length, 1);
       assert.equal(after[0].id, "B-CONCURRENT");
+    } finally {
+      await server.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("Batch623 F-10: reconciles Redis-only bookings when pending_bookings.json is lost, deduplicates union count, and flushes them", async () => {
+    const dataDir = makeTempDir();
+    const redisStore = [];
+    const fakeRedis = {
+      status: "ready",
+      async rpush(_key, val) {
+        redisStore.push(String(val));
+        return redisStore.length;
+      },
+      async lrange(_key, _start, _end) {
+        return [...redisStore];
+      },
+      async llen(_key) {
+        return redisStore.length;
+      },
+      async del(_key) {
+        redisStore.length = 0;
+        return 1;
+      },
+      multi() {
+        const ops = [];
+        let staged = [];
+        return {
+          del() {
+            ops.push(() => { staged = []; });
+            return this;
+          },
+          rpush(_key, ...vals) {
+            ops.push(() => { staged = vals.map(String); });
+            return this;
+          },
+          rename() {
+            ops.push(() => {
+              redisStore.length = 0;
+              redisStore.push(...staged);
+            });
+            return this;
+          },
+          async exec() {
+            for (const op of ops) op();
+            return ops.map(() => [null, "OK"]);
+          },
+        };
+      },
+      async quit() { return "OK"; },
+      disconnect() {},
+    };
+    const postedIds = [];
+    const mockFetch = async (url, init = {}) => {
+      if (String(url) === `http://relay.local:4000/health?clinicId=${encodeURIComponent(ORG_ID)}`) {
+        return new Response(JSON.stringify({ ok: true, clinicId: ORG_ID, clinicConnected: true }), { status: 200 });
+      }
+      const parsed = JSON.parse(String(init.body));
+      postedIds.push(parsed.idempotencyKey);
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    };
+    const server = await createBookingServer({
+      jwtSecret: JWT_SECRET,
+      relaySecret: RELAY_SECRET,
+      cloudRelayUrl: "http://relay.local:4000",
+      clinicOrgId: ORG_ID,
+      redisClient: fakeRedis,
+      dataDir,
+      flushIntervalMs: 0,
+      fetchImpl: mockFetch,
+    });
+    try {
+      const redisOnly = {
+        id: "B-REDIS-ONLY",
+        idempotencyKey: "01945000-0000-7000-8000-000000000623",
+        doctorId: DOCTOR_ID,
+        date: "2026-12-26",
+        time: "15:00",
+        patientName: "Redis Patient",
+        phone: "+998901234567",
+        attempts: 0,
+      };
+      const localOnly = {
+        id: "B-LOCAL-ONLY",
+        idempotencyKey: "01945000-0000-7000-8000-000000000624",
+        doctorId: DOCTOR_ID,
+        date: "2026-12-26",
+        time: "16:00",
+        patientName: "Local Patient",
+        phone: "+37612345",
+        attempts: 0,
+      };
+      redisStore.push(JSON.stringify(redisOnly));
+      // pending_bookings.json is empty/missing initially; /health must report 1 queued item
+      const healthBefore = await server.app.inject({ method: "GET", url: "/health" });
+      assert.equal(healthBefore.json().queuedBookingsCount, 1);
+
+      // Flush restores redisOnly to local file and delivers it cleanly
+      const flushRes = await server.flushPendingQueue();
+      assert.equal(flushRes.synced, 1);
+      assert.equal(flushRes.remaining, 0);
+      assert.equal(postedIds.includes(redisOnly.idempotencyKey), true);
+      assert.equal(redisStore.length, 0);
+      assert.equal(server.readLocalQueue().length, 0);
+
+      // Seed duplicate item across Redis and local file with same idempotencyKey (even if id differs) -> union count 2, strictly 2 POSTs
+      const redisDupDifferentId = { ...redisOnly, id: "B-REDIS-COPY" };
+      redisStore.push(JSON.stringify(redisDupDifferentId));
+      fs.writeFileSync(
+        path.join(dataDir, "pending_bookings.json"),
+        JSON.stringify([redisOnly, localOnly], null, 2),
+        "utf8",
+      );
+      const healthUnion = await server.app.inject({ method: "GET", url: "/health" });
+      assert.equal(healthUnion.json().queuedBookingsCount, 2);
+
+      postedIds.length = 0;
+      const flushUnion = await server.flushPendingQueue();
+      assert.equal(flushUnion.synced, 2);
+      assert.equal(flushUnion.remaining, 0);
+      assert.equal(postedIds.length, 2, "Must deduplicate Redis + local file by idempotencyKey");
+      assert.equal(redisStore.length, 0);
+      assert.equal(server.readLocalQueue().length, 0);
     } finally {
       await server.close();
       fs.rmSync(dataDir, { recursive: true, force: true });

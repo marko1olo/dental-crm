@@ -163,6 +163,99 @@ export function createBookingQueue({ config, getRedis, relayClient, logInfo, log
     }
   }
 
+  function queueEntryIdentity(item) {
+    if (item && typeof item.idempotencyKey === "string" && item.idempotencyKey.trim()) {
+      return `ik:${item.idempotencyKey.trim()}`;
+    }
+    if (item && typeof item.id === "string" && item.id.trim()) {
+      return `id:${item.id.trim()}`;
+    }
+    return `raw:${JSON.stringify(item)}`;
+  }
+
+  function mergeQueueItems(localItems, redisItems) {
+    const merged = [];
+    const indexByKey = new Map();
+    const upsert = (item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return;
+      const key = queueEntryIdentity(item);
+      const existingIdx = indexByKey.get(key);
+      if (existingIdx === undefined) {
+        indexByKey.set(key, merged.length);
+        merged.push(item);
+        return;
+      }
+      const existing = merged[existingIdx];
+      const existingAttempts = Number.isInteger(existing?.attempts) ? existing.attempts : 0;
+      const nextAttempts = Number.isInteger(item?.attempts) ? item.attempts : 0;
+      if (nextAttempts > existingAttempts) {
+        merged[existingIdx] = item;
+      }
+    };
+    for (const item of localItems) upsert(item);
+    for (const item of redisItems) upsert(item);
+    return merged;
+  }
+
+  async function readRedisQueueItems() {
+    const redis = getRedis();
+    if (!redis || redis.status !== "ready" || typeof redis.lrange !== "function") {
+      return { ready: false, items: [] };
+    }
+    try {
+      const rawEntries = await redis.lrange(REDIS_QUEUE_KEY, 0, -1);
+      if (!Array.isArray(rawEntries)) {
+        return { ready: true, items: [] };
+      }
+      const items = [];
+      for (const raw of rawEntries) {
+        if (typeof raw !== "string") continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            items.push(parsed);
+          }
+        } catch (parseErr) {
+          logError("[BookingServer:Redis] Skipping corrupt Redis queue entry:", parseErr);
+        }
+      }
+      return { ready: true, items };
+    } catch (err) {
+      logError("[BookingServer:Redis] Failed to read Redis queue entries:", err);
+      return { ready: false, items: [] };
+    }
+  }
+
+  async function reconcileQueuesLocked() {
+    const localItems = readLocalQueue();
+    const redisState = await readRedisQueueItems();
+    if (!redisState.ready) {
+      return localItems;
+    }
+    const merged = mergeQueueItems(localItems, redisState.items);
+    const localKeys = new Set(localItems.map(queueEntryIdentity));
+    const redisKeys = new Set(redisState.items.map(queueEntryIdentity));
+    const localNeedsUpdate =
+      merged.length !== localItems.length ||
+      merged.some((item) => !localKeys.has(queueEntryIdentity(item)));
+    const redisNeedsUpdate =
+      merged.length !== redisState.items.length ||
+      merged.some((item) => !redisKeys.has(queueEntryIdentity(item)));
+
+    if (localNeedsUpdate) {
+      writeLocalQueue(merged);
+      logInfo(`[QueueReconcile] Restored ${merged.length - localItems.length >= 0 ? merged.length - localItems.length : 0} queue item(s) from Redis into pending_bookings.json.`);
+    }
+    if (redisNeedsUpdate) {
+      try {
+        await syncRedisQueue(merged);
+      } catch (err) {
+        logError("[QueueReconcile] Failed to sync reconciled queue back to Redis:", err);
+      }
+    }
+    return merged;
+  }
+
   async function enqueueBooking(booking) {
     return withQueueLock(async () => {
       const redis = getRedis();
@@ -180,23 +273,22 @@ export function createBookingQueue({ config, getRedis, relayClient, logInfo, log
   }
 
   async function getQueuedCount() {
-    const redis = getRedis();
-    if (redis && redis.status === "ready") {
-      try {
-        return await redis.llen(REDIS_QUEUE_KEY);
-      } catch (err) {
-        logError("[BookingServer:Redis] Failed to read queue length:", err);
+    return withQueueLock(async () => {
+      const localItems = readLocalQueue();
+      const redisState = await readRedisQueueItems();
+      if (!redisState.ready) {
+        return localItems.length;
       }
-    }
-    return readLocalQueue().length;
+      return mergeQueueItems(localItems, redisState.items).length;
+    });
   }
 
   let isFlushingQueue = false;
   async function flushPendingQueue() {
     if (isFlushingQueue) {
-      return { skipped: true, synced: 0, deadLettered: 0, remaining: readLocalQueue().length };
+      return { skipped: true, synced: 0, deadLettered: 0, remaining: await getQueuedCount() };
     }
-    const pending = await withQueueLock(async () => readLocalQueue());
+    const pending = await withQueueLock(async () => reconcileQueuesLocked());
     if (pending.length === 0) {
       return { skipped: false, synced: 0, deadLettered: 0, remaining: 0 };
     }
@@ -278,14 +370,20 @@ export function createBookingQueue({ config, getRedis, relayClient, logInfo, log
         }
       }
 
-      const flushedIds = new Set(pending.map((item) => item?.id).filter(Boolean));
+      const flushedKeys = new Set(pending.map(queueEntryIdentity));
       const mergedRemaining = await withQueueLock(async () => {
-        const latestQueue = readLocalQueue();
-        const newlyArrived = latestQueue.filter((item) => !item?.id || !flushedIds.has(item.id));
+        const latestLocal = readLocalQueue();
+        const redisState = await readRedisQueueItems();
+        const latestUnion = redisState.ready ? mergeQueueItems(latestLocal, redisState.items) : latestLocal;
+        const newlyArrived = latestUnion.filter((item) => !flushedKeys.has(queueEntryIdentity(item)));
         const merged = remaining.concat(newlyArrived);
         writeLocalQueue(merged);
         appendDeadLetter(deadLettered);
-        await syncRedisQueue(merged);
+        try {
+          await syncRedisQueue(merged);
+        } catch (syncErr) {
+          logError("[QueueFlusher] Failed to sync Redis queue after flush:", syncErr);
+        }
         return merged;
       });
       return { skipped: false, synced, deadLettered: deadLettered.length, remaining: mergedRemaining.length };

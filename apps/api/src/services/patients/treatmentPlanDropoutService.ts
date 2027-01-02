@@ -1,7 +1,15 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { isValidUuid, kopecksToRubles } from "@dental/shared";
+import {
+	findCurrencySpec,
+	formatKopecksCompactSpacedRu,
+	formatMinorMoney,
+	isValidUuid,
+	kopecksToRubles,
+	type MinorUnitDigits,
+} from "@dental/shared";
 import { resolvePlanNetKopecks } from "../budget/budgetTiersSummary.js";
 import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { organizations } from "../../db/schema/auth.js";
 import { appointments } from "../../db/schema/schedule.js";
 import { patientRecalls } from "../../db/schema/patientsSchema/patientMedicalData.js";
 import { patients } from "../../db/schema/patients.js";
@@ -26,6 +34,55 @@ export interface DropoutPreventionResult {
 		totalPriceRub: number;
 		recallId?: string;
 	}>;
+}
+
+interface DropoutMoneyFormat {
+	readonly currencyCode: string;
+	readonly locale: string;
+	readonly displayFractionDigits?: MinorUnitDigits | undefined;
+}
+
+function toMinorUnitDigits(value: number | null | undefined): MinorUnitDigits | undefined {
+	if (value === 0 || value === 2 || value === 3) return value;
+	return undefined;
+}
+
+async function resolveOrgMoneyFormat(
+	tx: TenantDb,
+	organizationId: string,
+): Promise<DropoutMoneyFormat> {
+	const [orgRow] = await tx
+		.select({
+			currencyCode: organizations.currencyCode,
+			defaultLocale: organizations.defaultLocale,
+			displayFractionDigits: organizations.displayFractionDigits,
+		})
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	return {
+		currencyCode: (orgRow?.currencyCode ?? "RUB").trim().toUpperCase() || "RUB",
+		locale: (orgRow?.defaultLocale ?? "ru").trim() || "ru",
+		displayFractionDigits: toMinorUnitDigits(orgRow?.displayFractionDigits),
+	};
+}
+
+function formatPlanMoneyNote(amountMinor: bigint, moneyCtx: DropoutMoneyFormat): string {
+	if (moneyCtx.currencyCode === "RUB") {
+		return formatKopecksCompactSpacedRu(amountMinor);
+	}
+	const spec = findCurrencySpec(moneyCtx.currencyCode);
+	if (spec) {
+		return formatMinorMoney(amountMinor, {
+			currencyCode: spec.code,
+			locale: moneyCtx.locale,
+			displayFractionDigits: moneyCtx.displayFractionDigits,
+		});
+	}
+	return new Intl.NumberFormat(moneyCtx.locale, {
+		style: "currency",
+		currency: moneyCtx.currencyCode,
+	}).format(kopecksToRubles(amountMinor));
 }
 
 function resolvePlanAmountKopecks(plan: {
@@ -162,6 +219,14 @@ export async function checkAndGenerateDropoutRecalls(
 		const recallsToInsert: Array<typeof patientRecalls.$inferInsert> = [];
 		const pendingSummariesByPatient = new Map<string, number>();
 
+		let orgMoneyFormat: DropoutMoneyFormat | null = null;
+		const getOrgMoneyFormat = async () => {
+			if (!orgMoneyFormat) {
+				orgMoneyFormat = await resolveOrgMoneyFormat(tx, organizationId);
+			}
+			return orgMoneyFormat;
+		};
+
 		for (const plan of plans) {
 			// Если есть будущая запись — пациент не отвалился
 			if (futureAppts.has(plan.patientId)) continue;
@@ -197,6 +262,7 @@ export async function checkAndGenerateDropoutRecalls(
 					dropoutPlans.push(itemSummary);
 				} else {
 					activeRecallPatientIds.add(plan.patientId);
+					const formattedTotal = formatPlanMoneyNote(totalKopecksBig, await getOrgMoneyFormat());
 					recallsToInsert.push({
 						organizationId,
 						patientId: plan.patientId,
@@ -205,7 +271,7 @@ export async function checkAndGenerateDropoutRecalls(
 						cohortType: "treatment_plan_followup",
 						status: "pending",
 						dueDate: now,
-						notes: `Сумма плана: ${totalRub.toLocaleString("ru-RU")} ₽. Задача куратору: связаться с пациентом для записи на следующий этап лечения.`,
+						notes: `Сумма плана: ${formattedTotal}. Задача куратору: связаться с пациентом для записи на следующий этап лечения.`,
 					});
 					const idx = dropoutPlans.length;
 					dropoutPlans.push(itemSummary);
@@ -326,7 +392,7 @@ export async function createSinglePlanDropoutRecall(
 
 		const now = new Date();
 		const planTitle = plan.title || plan.name || "План лечения";
-		const totalRub = kopecksToRubles(resolvePlanAmountKopecks(plan));
+		const totalKopecksBig = resolvePlanAmountKopecks(plan);
 
 		// Проверяем существующий активный реколл
 		const [existing] = await tx
@@ -350,6 +416,10 @@ export async function createSinglePlanDropoutRecall(
 			};
 		}
 
+		const resolvedNotes = curatorNotes
+			? curatorNotes
+			: `Сумма плана: ${formatPlanMoneyNote(totalKopecksBig, await resolveOrgMoneyFormat(tx, trimmedOrgId))}. Требуется звонок куратора для согласования записи.`;
+
 		const [created] = await tx
 			.insert(patientRecalls)
 			.values({
@@ -360,7 +430,7 @@ export async function createSinglePlanDropoutRecall(
 				cohortType: "treatment_plan_followup",
 				status: "pending",
 				dueDate: now,
-				notes: curatorNotes || `Сумма плана: ${totalRub.toLocaleString("ru-RU")} ₽. Требуется звонок куратора для согласования записи.`,
+				notes: resolvedNotes,
 			})
 			.returning({ id: patientRecalls.id });
 

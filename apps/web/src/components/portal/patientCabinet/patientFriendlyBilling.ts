@@ -6,7 +6,40 @@
  * Генерация понятного текста счета для отправки пациенту в WhatsApp/SMS.
  */
 
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	findCurrencySpec,
+	formatKopecksCompactSpacedRu,
+	formatMinorMoney,
+	kopecksToRubles,
+	rublesToKopecks,
+} from "@dental/shared";
+
+export interface FriendlyBillingFormatOptions {
+	readonly currencyCode?: string | undefined;
+	readonly locale?: string | undefined;
+}
+
+function formatFriendlyAmount(
+	amountMajor: number,
+	options?: FriendlyBillingFormatOptions,
+): string {
+	const cc = (options?.currencyCode ?? "RUB").trim().toUpperCase() || "RUB";
+	if (cc === "RUB") {
+		return formatKopecksCompactSpacedRu(rublesToKopecks(amountMajor));
+	}
+	const spec = findCurrencySpec(cc);
+	if (spec) {
+		const factor = spec.minorUnitDigits === 0 ? 1 : spec.minorUnitDigits === 3 ? 1000 : 100;
+		return formatMinorMoney(BigInt(Math.round(amountMajor * factor)), {
+			currencyCode: spec.code,
+			...(options?.locale !== undefined ? { locale: options.locale } : {}),
+		});
+	}
+	return new Intl.NumberFormat(options?.locale?.trim() || "en-US", {
+		style: "currency",
+		currency: cc,
+	}).format(amountMajor);
+}
 
 // ============================================================================
 // TYPES & CONTRACTS
@@ -53,6 +86,8 @@ export interface FriendlyBillingBreakdown {
 	readonly totalAmountRubFormatted: string;
 	readonly groups: readonly FriendlyBillingGroup[];
 	readonly patientFriendlySummaryRu: string;
+	readonly currencyCode?: string | undefined;
+	readonly locale?: string | undefined;
 }
 
 export interface GenericInvoiceServiceItemInput {
@@ -290,6 +325,7 @@ export function translateMedicalTermToFriendly(
  */
 export function groupServicesIntoFriendlyBlocks(
 	items: readonly GenericInvoiceServiceItemInput[],
+	options?: FriendlyBillingFormatOptions,
 ): FriendlyBillingBreakdown {
 	const groupsMap = new Map<
 		FriendlyBillingCategory,
@@ -407,9 +443,11 @@ export function groupServicesIntoFriendlyBlocks(
 
 	return {
 		totalAmountRub,
-		totalAmountRubFormatted: totalAmountRub.toLocaleString("ru-RU") + " ₽",
+		totalAmountRubFormatted: formatFriendlyAmount(totalAmountRub, options),
 		groups,
 		patientFriendlySummaryRu,
+		...(options?.currencyCode !== undefined ? { currencyCode: options.currencyCode } : {}),
+		...(options?.locale !== undefined ? { locale: options.locale } : {}),
 	};
 }
 
@@ -421,7 +459,12 @@ export function generateFriendlyBillingWhatsAppMessage(
 	breakdown: FriendlyBillingBreakdown,
 	clinicName: string = "",
 	clinicPhone: string = "",
+	options?: FriendlyBillingFormatOptions,
 ): string {
+	const formatOptions: FriendlyBillingFormatOptions = {
+		currencyCode: options?.currencyCode ?? breakdown.currencyCode,
+		locale: options?.locale ?? breakdown.locale,
+	};
 	const cleanPatientName = patientName.trim();
 	const cleanClinicName = clinicName.trim();
 	const greeting = cleanPatientName ? `Здравствуйте, ${cleanPatientName}!` : "Здравствуйте!";
@@ -438,10 +481,10 @@ export function generateFriendlyBillingWhatsAppMessage(
 
 	for (const grp of breakdown.groups) {
 		lines.push("");
-		lines.push(`• *${grp.categoryGroupRu}* — ${grp.subtotalRub.toLocaleString("ru-RU")} ₽ (${grp.percentageOfTotal}%)`);
+		lines.push(`• *${grp.categoryGroupRu}* — ${formatFriendlyAmount(grp.subtotalRub, formatOptions)} (${grp.percentageOfTotal}%)`);
 		for (const it of grp.items) {
 			const toothStr = it.toothNumber ? ` [Зуб №${it.toothNumber}]` : "";
-			lines.push(`  • ${it.friendlyName}${toothStr}: ${it.totalRub.toLocaleString("ru-RU")} ₽`);
+			lines.push(`  • ${it.friendlyName}${toothStr}: ${formatFriendlyAmount(it.totalRub, formatOptions)}`);
 		}
 	}
 

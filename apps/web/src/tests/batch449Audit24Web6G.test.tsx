@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { isValidUuidV7 } from "@dental/shared";
-import { generateBankInstallmentDeepLink, BANK_INSTALLMENT_PROVIDERS } from "../components/payments/bankInstallmentEngine.js";
+import { isValidUuidV7, parseKopecks } from "@dental/shared";
+import { calculateBankInstallment, generateBankInstallmentDeepLink, BANK_INSTALLMENT_PROVIDERS } from "../components/payments/bankInstallmentEngine.js";
 import { BankInstallmentQrView } from "../components/payments/bankInstallmentModules/BankInstallmentQrView.js";
 import { MarketingCampaignDetail } from "../components/marketing/MarketingCampaignDetail.js";
 import { MarketingCampaignAnalytics } from "../components/marketing/MarketingCampaignAnalytics.js";
@@ -208,5 +208,28 @@ describe("Batch449 — Audit24-RO Web Security, Day-1 Honesty, Loyalty UUID UX &
 
 		const d1 = generateBraveryDiploma({ isDemoOverride: false, patientName: "Тест" });
 		assert.match(d1.diplomaNumber, /^Диплом-\d{4}-\d{4}$/);
+	});
+
+	it("7. Batch623 F-15: supports non-RU currencyCode/locale in calculateBankInstallment and generateBankInstallmentDeepLink", () => {
+		const kwdCalc = calculateBankInstallment(parseKopecks(123.45), "sberbank", 6, {
+			currencyCode: "KWD",
+			locale: "en-US",
+			minAmountMinor: 50000,
+		});
+		assert.equal(kwdCalc.isWithinLimits, false);
+		assert.match(kwdCalc.validationErrorRu ?? "", /50\.000/);
+		assert.equal((kwdCalc.validationErrorRu ?? "").includes("₽"), false);
+
+		const jpyLink = generateBankInstallmentDeepLink({
+			providerId: "tbank",
+			amountRub: 15000,
+			stageTitle: "Consultation",
+			patientId: "11111111-2222-4333-8444-555555555555",
+			currencyCode: "JPY",
+			locale: "ja-JP",
+		});
+		assert.match(jpyLink.formattedSmsText, /15,000/);
+		assert.equal(jpyLink.formattedSmsText.includes("₽"), false);
+		assert.equal(BANK_INSTALLMENT_PROVIDERS.tbank.advantages.some((a) => a.includes("500 000 ₽")), false);
 	});
 });

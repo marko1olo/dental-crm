@@ -91,7 +91,9 @@ export function verifyBookingOtpProofTokenClaims(params: {
 	readonly phone: string;
 }): { valid: true; otpId: string } | { valid: false; error: string } {
 	const cleanPhone = normalizePhoneDigits(params.phone);
-	if (!cleanPhone || cleanPhone.length < 10 || !isValidUuid(params.organizationId)) {
+	const rawTrimmed = params.phone.trim();
+	const minDigits = rawTrimmed.startsWith("+") ? 8 : 10;
+	if (!cleanPhone || cleanPhone.length < minDigits || cleanPhone.length > 15 || !isValidUuid(params.organizationId)) {
 		return { valid: false, error: "Некорректные параметры подтверждения телефона." };
 	}
 	const payload = verifyToken(params.token, getBookingOtpProofSigningSecret());
@@ -387,7 +389,8 @@ export class BookingVerificationEngine {
 		}
 
 		const cleanPhone = normalizePhoneDigits(phone);
-		if (cleanPhone.length < 10) {
+		const minDigits = String(phone ?? "").trim().startsWith("+") ? 8 : 10;
+		if (cleanPhone.length < minDigits || cleanPhone.length > 15) {
 			return { allowed: false, message: "Некорректный номер телефона" };
 		}
 

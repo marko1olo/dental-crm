@@ -161,7 +161,11 @@ describe("CTI Telephony /api/telephony/lookup and CallerLookupService", () => {
 		});
 		assert.equal(result.found, false);
 		assert.equal(result.patient, null);
-		assert.equal(result.financialSummary.balanceRub, 0);
+		assert.equal(result.financialSummary.balanceRub, null);
+		assert.equal(result.financialSummary.debtRub, null);
+		assert.equal(result.financialSummary.formattedBalance, "—");
+		assert.equal(result.financialSummary.formattedDebt, "—");
+		assert.equal(result.activeTreatmentPlan.formattedTotalCost, "—");
 		assert.equal(result.somaticAlerts.length, 0);
 	});
 
