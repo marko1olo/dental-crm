@@ -176,6 +176,57 @@ export function parseCsvOrTsvText(rawText: string): {
 	return { headers, rows, delimiter };
 }
 
+const HEADER_STRIP_RE = /[.\s\-_/\\()]/g;
+
+const EXACT_HEADER_TARGET_MAP = new Map<string, Exclude<MigrationFieldTarget, "ignore">>([
+	["фио", "fullName"],
+	["фиопациента", "fullName"],
+	["пациент", "fullName"],
+	["фамилия", "fullName"],
+	["фамилияимяотчество", "fullName"],
+	["имя", "fullName"],
+	["fullname", "fullName"],
+	["name", "fullName"],
+	["patientname", "fullName"],
+	["клиент", "fullName"],
+	["телефон", "phone"],
+	["тел", "phone"],
+	["сотовый", "phone"],
+	["сотовыйтел", "phone"],
+	["мобтелефон", "phone"],
+	["мобильныйтелефон", "phone"],
+	["phone", "phone"],
+	["phonenumber", "phone"],
+	["mobile", "phone"],
+	["контакт", "phone"],
+	["др", "birthDate"],
+	["датарождения", "birthDate"],
+	["birthdate", "birthDate"],
+	["dob", "birthDate"],
+	["возраст", "birthDate"],
+	["баланс", "balance"],
+	["остатокбаланс", "balance"],
+	["долг", "balance"],
+	["депозит", "balance"],
+	["аванс", "balance"],
+	["остаток", "balance"],
+	["balance", "balance"],
+	["debt", "balance"],
+	["визит", "lastVisitDate"],
+	["прием", "lastVisitDate"],
+	["приём", "lastVisitDate"],
+	["датапоследнприёма", "lastVisitDate"],
+	["датапоследнегоприема", "lastVisitDate"],
+	["lastvisit", "lastVisitDate"],
+	["история", "lastVisitDate"],
+	["примечание", "notes"],
+	["комментарий", "notes"],
+	["аллергии", "notes"],
+	["аллергоанамнезпримечание", "notes"],
+	["note", "notes"],
+	["notes", "notes"],
+]);
+
 /**
  * Автоматически сопоставляет заголовки CSV/TSV с целевыми полями карточки пациента.
  */
@@ -187,10 +238,13 @@ export function autoDetectColumnMappings(
 
 	for (const header of headers) {
 		const norm = header.toLowerCase().trim();
-		const stripped = norm.replace(/[.\s\-_/\\()]/g, "");
+		const stripped = norm.replace(HEADER_STRIP_RE, "");
 		let detected: MigrationFieldTarget = "ignore";
 
-		if (
+		const exact = EXACT_HEADER_TARGET_MAP.get(stripped);
+		if (exact && !usedTargets.has(exact)) {
+			detected = exact;
+		} else if (
 			!usedTargets.has("fullName") &&
 			(stripped.includes("фио") ||
 				stripped.includes("пациент") ||
@@ -253,7 +307,16 @@ export function autoDetectColumnMappings(
 		if (detected !== "ignore") {
 			usedTargets.add(detected);
 		}
-		result[header] = detected;
+		if (header === "__proto__") {
+			Object.defineProperty(result, header, {
+				value: detected,
+				enumerable: true,
+				writable: true,
+				configurable: true,
+			});
+		} else {
+			result[header] = detected;
+		}
 	}
 
 	return result;

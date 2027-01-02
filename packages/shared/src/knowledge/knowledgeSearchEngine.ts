@@ -73,6 +73,7 @@ interface IndexedActionEntry {
 }
 
 interface IndexedTroubleshootingEntry {
+	readonly order: number;
 	readonly componentId: string;
 	readonly componentName: string;
 	readonly symptom: string;
@@ -92,6 +93,7 @@ interface IndexedFaqEntry {
 }
 
 interface IndexedComponentEntry {
+	readonly order: number;
 	readonly component: CrmComponentKnowledge;
 	readonly roleSet: ReadonlySet<string>;
 	readonly compIdLower: string;
@@ -107,7 +109,11 @@ interface IndexedComponentEntry {
 	readonly faq: readonly IndexedFaqEntry[];
 }
 
-function buildIndexedComponent(component: CrmComponentKnowledge): IndexedComponentEntry {
+function buildIndexedComponent(
+	component: CrmComponentKnowledge,
+	componentOrder: number,
+	trOrderRef: { value: number },
+): IndexedComponentEntry {
 	const compIdLower = component.id.toLowerCase();
 	const hotkeys: IndexedHotkeyEntry[] = component.hotkeys
 		? Object.entries(component.hotkeys).map(([hk, desc]) => ({
@@ -141,6 +147,7 @@ function buildIndexedComponent(component: CrmComponentKnowledge): IndexedCompone
 		selectorLower: act.selector.toLowerCase(),
 	}));
 	const troubleshooting: IndexedTroubleshootingEntry[] = component.troubleshooting.map((tr) => ({
+		order: trOrderRef.value++,
 		componentId: component.id,
 		componentName: component.name,
 		symptom: tr.symptom,
@@ -159,6 +166,7 @@ function buildIndexedComponent(component: CrmComponentKnowledge): IndexedCompone
 	}));
 
 	return {
+		order: componentOrder,
 		component,
 		roleSet: new Set<string>(component.primaryRole),
 		compIdLower,
@@ -176,32 +184,243 @@ function buildIndexedComponent(component: CrmComponentKnowledge): IndexedCompone
 }
 
 // Статический предвычисленный индекс фиксированного реестра CRM_COMPONENT_REGISTRY (0 утечек RAM).
-let cachedRegistryRef: readonly CrmComponentKnowledge[] | null = null;
-let cachedIndex: readonly IndexedComponentEntry[] = [];
-let cachedTroubleshootingRows: readonly IndexedTroubleshootingEntry[] = [];
-let cachedById: ReadonlyMap<string, CrmComponentKnowledge> = new Map();
-
-function getKnowledgeIndex(): {
+interface KnowledgeIndex {
 	readonly entries: readonly IndexedComponentEntry[];
 	readonly troubleshootingRows: readonly IndexedTroubleshootingEntry[];
 	readonly byId: ReadonlyMap<string, CrmComponentKnowledge>;
-} {
-	if (cachedRegistryRef !== CRM_COMPONENT_REGISTRY || cachedIndex.length !== CRM_COMPONENT_REGISTRY.length) {
-		const entries = CRM_COMPONENT_REGISTRY.map(buildIndexedComponent);
-		const troubleshootingRows: IndexedTroubleshootingEntry[] = [];
-		const byId = new Map<string, CrmComponentKnowledge>();
-		for (const entry of entries) {
-			byId.set(entry.component.id, entry.component);
-			for (const tr of entry.troubleshooting) {
-				troubleshootingRows.push(tr);
+	readonly canUseBitmask: boolean;
+	readonly allEntriesMask: number;
+	readonly componentNgramMask: ReadonlyMap<string, number>;
+	readonly exactIdMask: ReadonlyMap<string, number>;
+	readonly exactNameMask: ReadonlyMap<string, number>;
+	readonly exactHotkeyMask: ReadonlyMap<string, number>;
+	readonly exactSelectorMask: ReadonlyMap<string, number>;
+	readonly exactKeywordMask: ReadonlyMap<string, number>;
+	readonly reverseHotkeyEntries: readonly { readonly entryBit: number; readonly normHk: string }[];
+	readonly reverseKeywordEntries: readonly { readonly entryBit: number; readonly normKw: string }[];
+	readonly reverseSelectorEntries: readonly { readonly entryBit: number; readonly selValLower: string }[];
+	readonly tokenToComponents: ReadonlyMap<string, ReadonlySet<IndexedComponentEntry>>;
+	readonly troubleshootingByToken: ReadonlyMap<string, readonly IndexedTroubleshootingEntry[]>;
+}
+
+const MAX_BITMASK_ENTRIES = 30;
+const INDEX_NGRAM_SIZE = 2;
+
+function addBitToMap(map: Map<string, number>, key: string, bit: number): void {
+	if (!key) return;
+	map.set(key, (map.get(key) ?? 0) | bit);
+}
+
+function addToSetMap<K, V>(map: Map<K, Set<V>>, key: K, value: V): void {
+	if (!key) return;
+	let bucket = map.get(key);
+	if (!bucket) {
+		bucket = new Set<V>();
+		map.set(key, bucket);
+	}
+	bucket.add(value);
+}
+
+function indexStringNgramsForComponent(
+	maskMap: Map<string, number>,
+	setMap: Map<string, Set<IndexedComponentEntry>>,
+	raw: string,
+	entry: IndexedComponentEntry,
+	bit: number,
+	useBitmask: boolean,
+): void {
+	if (raw.length < INDEX_NGRAM_SIZE) return;
+	for (let i = 0; i <= raw.length - INDEX_NGRAM_SIZE; i += 1) {
+		const bg = raw.slice(i, i + INDEX_NGRAM_SIZE);
+		if (useBitmask) {
+			maskMap.set(bg, (maskMap.get(bg) ?? 0) | bit);
+		} else {
+			addToSetMap(setMap, bg, entry);
+		}
+	}
+}
+
+function indexStringNgramsForTr(
+	map: Map<string, Set<IndexedTroubleshootingEntry>>,
+	raw: string,
+	value: IndexedTroubleshootingEntry,
+): void {
+	if (raw.length < INDEX_NGRAM_SIZE) return;
+	for (let i = 0; i <= raw.length - INDEX_NGRAM_SIZE; i += 1) {
+		addToSetMap(map, raw.slice(i, i + INDEX_NGRAM_SIZE), value);
+	}
+}
+
+function tokenBigramMask(
+	maskMap: ReadonlyMap<string, number>,
+	allMask: number,
+	key: string,
+): number {
+	if (key.length < INDEX_NGRAM_SIZE) return allMask;
+	let mask = maskMap.get(key.slice(0, INDEX_NGRAM_SIZE)) ?? 0;
+	if (mask === 0) return 0;
+	if (key.length >= 4) {
+		mask &= maskMap.get(key.slice(key.length - INDEX_NGRAM_SIZE)) ?? 0;
+		if (mask === 0) return 0;
+	}
+	if (key.length >= 6) {
+		const mid = key.length >> 1;
+		mask &= maskMap.get(key.slice(mid - 1, mid - 1 + INDEX_NGRAM_SIZE)) ?? 0;
+	}
+	return mask;
+}
+
+function collectTrCandidates(
+	index: KnowledgeIndex,
+	queryKeys: readonly string[],
+): readonly IndexedTroubleshootingEntry[] {
+	const seen = new Set<IndexedTroubleshootingEntry>();
+	for (const key of queryKeys) {
+		if (key.length < INDEX_NGRAM_SIZE) {
+			return index.troubleshootingRows;
+		}
+		const head = index.troubleshootingByToken.get(key.slice(0, INDEX_NGRAM_SIZE));
+		if (!head || head.length === 0) continue;
+		const tail =
+			key.length >= 4
+				? index.troubleshootingByToken.get(key.slice(key.length - INDEX_NGRAM_SIZE))
+				: undefined;
+		if (key.length >= 4 && (!tail || tail.length === 0)) continue;
+		for (const item of head) {
+			if (!seen.has(item)) {
+				seen.add(item);
 			}
 		}
-		cachedRegistryRef = CRM_COMPONENT_REGISTRY;
-		cachedIndex = entries;
-		cachedTroubleshootingRows = troubleshootingRows;
-		cachedById = byId;
 	}
-	return { entries: cachedIndex, troubleshootingRows: cachedTroubleshootingRows, byId: cachedById };
+	return seen.size > 0 ? Array.from(seen) : [];
+}
+
+let cachedRegistryRef: readonly CrmComponentKnowledge[] | null = null;
+let cachedIndex: KnowledgeIndex | null = null;
+
+function getKnowledgeIndex(): KnowledgeIndex {
+	if (
+		cachedIndex !== null &&
+		cachedRegistryRef === CRM_COMPONENT_REGISTRY &&
+		cachedIndex.entries.length === CRM_COMPONENT_REGISTRY.length
+	) {
+		return cachedIndex;
+	}
+	const trOrderRef = { value: 0 };
+	const entries = CRM_COMPONENT_REGISTRY.map((component, idx) =>
+		buildIndexedComponent(component, idx, trOrderRef),
+	);
+	const canUseBitmask = entries.length <= MAX_BITMASK_ENTRIES;
+	const allEntriesMask = canUseBitmask ? (1 << entries.length) - 1 : 0;
+	const troubleshootingRows: IndexedTroubleshootingEntry[] = [];
+	const byId = new Map<string, CrmComponentKnowledge>();
+	const componentNgramMask = new Map<string, number>();
+	const exactIdMask = new Map<string, number>();
+	const exactNameMask = new Map<string, number>();
+	const exactHotkeyMask = new Map<string, number>();
+	const exactSelectorMask = new Map<string, number>();
+	const exactKeywordMask = new Map<string, number>();
+	const reverseHotkeyEntries: Array<{ readonly entryBit: number; readonly normHk: string }> = [];
+	const reverseKeywordEntries: Array<{ readonly entryBit: number; readonly normKw: string }> = [];
+	const reverseSelectorEntries: Array<{ readonly entryBit: number; readonly selValLower: string }> = [];
+	const tokenToComponents = new Map<string, Set<IndexedComponentEntry>>();
+	const trNgramSets = new Map<string, Set<IndexedTroubleshootingEntry>>();
+
+	for (const entry of entries) {
+		const bit = canUseBitmask ? 1 << entry.order : 0;
+		byId.set(entry.component.id, entry.component);
+		if (canUseBitmask) {
+			addBitToMap(exactIdMask, entry.compIdLower, bit);
+			addBitToMap(exactIdMask, entry.compIdClean, bit);
+			addBitToMap(exactNameMask, entry.normName, bit);
+			addBitToMap(exactNameMask, entry.normShortName, bit);
+		}
+
+		indexStringNgramsForComponent(componentNgramMask, tokenToComponents, entry.compIdLower, entry, bit, canUseBitmask);
+		indexStringNgramsForComponent(componentNgramMask, tokenToComponents, entry.compIdClean, entry, bit, canUseBitmask);
+		indexStringNgramsForComponent(componentNgramMask, tokenToComponents, entry.normName, entry, bit, canUseBitmask);
+		indexStringNgramsForComponent(componentNgramMask, tokenToComponents, entry.normShortName, entry, bit, canUseBitmask);
+		indexStringNgramsForComponent(componentNgramMask, tokenToComponents, entry.normDescription, entry, bit, canUseBitmask);
+
+		for (const hkEntry of entry.hotkeys) {
+			if (canUseBitmask) {
+				addBitToMap(exactHotkeyMask, hkEntry.normHk, bit);
+				addBitToMap(exactHotkeyMask, hkEntry.hkLower, bit);
+				if (hkEntry.normHk.length > 2) {
+					reverseHotkeyEntries.push({ entryBit: bit, normHk: hkEntry.normHk });
+				}
+			}
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, hkEntry.normHk, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, hkEntry.hkLower, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, hkEntry.normDesc, entry, bit, canUseBitmask);
+		}
+		for (const sel of entry.selectors) {
+			if (canUseBitmask) {
+				addBitToMap(exactSelectorMask, sel.selValLower, bit);
+				reverseSelectorEntries.push({ entryBit: bit, selValLower: sel.selValLower });
+			}
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, sel.selValLower, entry, bit, canUseBitmask);
+		}
+		for (const kwEntry of entry.keywords) {
+			if (canUseBitmask) {
+				addBitToMap(exactKeywordMask, kwEntry.normKw, bit);
+				if (kwEntry.normKw.length > 2) {
+					reverseKeywordEntries.push({ entryBit: bit, normKw: kwEntry.normKw });
+				}
+			}
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, kwEntry.normKw, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, kwEntry.stemmedKw, entry, bit, canUseBitmask);
+		}
+		for (const act of entry.actions) {
+			if (canUseBitmask) {
+				addBitToMap(exactSelectorMask, act.selectorLower, bit);
+			}
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, act.normLabel, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, act.normEffect, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, act.normHotkey, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, act.selectorLower, entry, bit, canUseBitmask);
+		}
+		for (const tr of entry.troubleshooting) {
+			troubleshootingRows.push(tr);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, tr.normSymptom, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, tr.normSolution, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, tr.recoverySelectorLower, entry, bit, canUseBitmask);
+			indexStringNgramsForTr(trNgramSets, tr.normSymptom, tr);
+			indexStringNgramsForTr(trNgramSets, tr.normSolution, tr);
+			indexStringNgramsForTr(trNgramSets, tr.normCause, tr);
+			indexStringNgramsForTr(trNgramSets, tr.recoverySelectorLower, tr);
+		}
+		for (const item of entry.faq) {
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, item.normQuestion, entry, bit, canUseBitmask);
+			indexStringNgramsForComponent(componentNgramMask, tokenToComponents, item.normAnswer, entry, bit, canUseBitmask);
+		}
+	}
+
+	const troubleshootingByToken = new Map<string, readonly IndexedTroubleshootingEntry[]>();
+	for (const [bg, set] of trNgramSets) {
+		troubleshootingByToken.set(bg, Array.from(set).sort((a, b) => a.order - b.order));
+	}
+
+	cachedRegistryRef = CRM_COMPONENT_REGISTRY;
+	cachedIndex = {
+		entries,
+		troubleshootingRows,
+		byId,
+		canUseBitmask,
+		allEntriesMask,
+		componentNgramMask,
+		exactIdMask,
+		exactNameMask,
+		exactHotkeyMask,
+		exactSelectorMask,
+		exactKeywordMask,
+		reverseHotkeyEntries,
+		reverseKeywordEntries,
+		reverseSelectorEntries,
+		tokenToComponents,
+		troubleshootingByToken,
+	};
+	return cachedIndex;
 }
 
 /**
@@ -267,11 +486,62 @@ export function findComponentKnowledge(
 	if (!hasNormalizedQuery && !rawQueryLower.includes("[") && !rawQueryLower.includes(".") && !rawQueryLower.includes("#") && !rawQueryLower.includes("+")) {
 		return [];
 	}
-	const { entries } = getKnowledgeIndex();
+	const index = getKnowledgeIndex();
+	const { entries } = index;
+	const tokenMasks: number[] = [];
+	let activeMask = index.allEntriesMask;
+	let tokenUnionMask = 0;
 
-	const scoredResults: KnowledgeSearchResult[] = [];
+	if (index.canUseBitmask) {
+		activeMask = 0;
+		if (hasNormalizedQuery) {
+			activeMask |= tokenBigramMask(index.componentNgramMask, index.allEntriesMask, normalizedQuery);
+			activeMask |= tokenBigramMask(index.componentNgramMask, index.allEntriesMask, queryClean);
+			activeMask |= index.exactIdMask.get(normalizedQuery) ?? 0;
+			activeMask |= index.exactIdMask.get(queryClean) ?? 0;
+			activeMask |= index.exactNameMask.get(normalizedQuery) ?? 0;
+			activeMask |= index.exactHotkeyMask.get(normalizedQuery) ?? 0;
+			activeMask |= index.exactKeywordMask.get(normalizedQuery) ?? 0;
+			if (normalizedQuery.length > 2) {
+				for (const item of index.reverseHotkeyEntries) {
+					if (normalizedQuery.includes(item.normHk)) activeMask |= item.entryBit;
+				}
+				for (const item of index.reverseKeywordEntries) {
+					if (normalizedQuery.includes(item.normKw)) activeMask |= item.entryBit;
+				}
+			}
+		}
+		if (hasRawQuery) {
+			activeMask |= tokenBigramMask(index.componentNgramMask, index.allEntriesMask, rawQueryLower);
+			activeMask |= index.exactHotkeyMask.get(rawQueryLower) ?? 0;
+			activeMask |= index.exactSelectorMask.get(rawQueryLower) ?? 0;
+			if (rawQueryLower.length > 5) {
+				for (const item of index.reverseSelectorEntries) {
+					if (rawQueryLower.includes(item.selValLower)) activeMask |= item.entryBit;
+				}
+			}
+		}
+		for (const te of tokenEntries) {
+			let tm = tokenBigramMask(index.componentNgramMask, index.allEntriesMask, te.token);
+			if (te.hasStem) {
+				tm |= tokenBigramMask(index.componentNgramMask, index.allEntriesMask, te.stemToken);
+			}
+			tm |= index.exactHotkeyMask.get(te.token) ?? 0;
+			tm |= index.exactKeywordMask.get(te.token) ?? 0;
+			tokenMasks.push(tm);
+			tokenUnionMask |= tm;
+		}
+		activeMask |= tokenUnionMask;
+		if (activeMask === 0) return [];
+	}
+
+	const scoredWithOrder: Array<{ result: KnowledgeSearchResult; order: number }> = [];
 
 	for (const entry of entries) {
+		const entryBit = index.canUseBitmask ? 1 << entry.order : 0;
+		if (index.canUseBitmask && (activeMask & entryBit) === 0) {
+			continue;
+		}
 		const { component } = entry;
 		// Filter by role if specified
 		if (
@@ -380,8 +650,14 @@ export function findComponentKnowledge(
 			}
 		}
 
-		// Token-based matching against pre-normalized index fields (zero regex/normalize inside loop)
-		for (const { token, stemToken, hasStem } of tokenEntries) {
+		// Token-based matching against pre-normalized index fields (skip tokens excluded by bitmask)
+		for (let tIdx = 0; tIdx < tokenEntries.length; tIdx += 1) {
+			if (index.canUseBitmask && ((tokenMasks[tIdx] ?? 0) & entryBit) === 0) {
+				continue;
+			}
+			const tokenEntry = tokenEntries[tIdx];
+			if (!tokenEntry) continue;
+			const { token, stemToken, hasStem } = tokenEntry;
 			if (
 				entry.compIdLower.includes(token) ||
 				(hasStem && entry.compIdLower.includes(stemToken))
@@ -474,18 +750,21 @@ export function findComponentKnowledge(
 		}
 
 		if (score >= minRelevance) {
-			scoredResults.push({
-				component,
-				score,
-				matchedTerms: Array.from(new Set(matchedTerms)),
-				highlightSnippet: component.description,
+			scoredWithOrder.push({
+				order: entry.order,
+				result: {
+					component,
+					score,
+					matchedTerms: Array.from(new Set(matchedTerms)),
+					highlightSnippet: component.description,
+				},
 			});
 		}
 	}
 
-	// Sort descending by score
-	scoredResults.sort((a, b) => b.score - a.score);
-	return scoredResults.slice(0, limit);
+	// Sort descending by score, preserving deterministic registry order on ties
+	scoredWithOrder.sort((a, b) => b.result.score - a.result.score || a.order - b.order);
+	return scoredWithOrder.slice(0, limit).map((item) => item.result);
 }
 
 export interface TroubleshootingSearchResult {
@@ -517,10 +796,16 @@ export function findTroubleshooting(
 			hasStem: stemToken.length >= 3,
 		};
 	});
-	const { troubleshootingRows } = getKnowledgeIndex();
-	const results: TroubleshootingSearchResult[] = [];
+	const index = getKnowledgeIndex();
+	const trKeys: string[] = [normalizedQuery];
+	for (const { token, stemToken, hasStem } of tokenEntries) {
+		trKeys.push(token);
+		if (hasStem) trKeys.push(stemToken);
+	}
+	const trCandidates = collectTrCandidates(index, trKeys);
+	const results: Array<{ row: TroubleshootingSearchResult; order: number }> = [];
 
-	for (const tr of troubleshootingRows) {
+	for (const tr of trCandidates) {
 		let score = 0;
 
 		if (
@@ -544,19 +829,22 @@ export function findTroubleshooting(
 
 		if (score >= 10) {
 			results.push({
-				componentId: tr.componentId,
-				componentName: tr.componentName,
-				symptom: tr.symptom,
-				cause: tr.cause,
-				solution: tr.solution,
-				...(tr.recoverySelector ? { recoverySelector: tr.recoverySelector } : {}),
-				score,
+				order: tr.order,
+				row: {
+					componentId: tr.componentId,
+					componentName: tr.componentName,
+					symptom: tr.symptom,
+					cause: tr.cause,
+					solution: tr.solution,
+					...(tr.recoverySelector ? { recoverySelector: tr.recoverySelector } : {}),
+					score,
+				},
 			});
 		}
 	}
 
-	results.sort((a, b) => b.score - a.score);
-	return results.slice(0, limit);
+	results.sort((a, b) => b.row.score - a.row.score || a.order - b.order);
+	return results.slice(0, limit).map((item) => item.row);
 }
 
 /**

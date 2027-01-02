@@ -108,6 +108,32 @@ export type AutoVisitBomDeductionResult = z.infer<typeof autoVisitBomDeductionRe
 
 // ─── 2. CLASS B WASTE RECOGNITION (САНПИН 2.1.3684-21) ───────────────────────
 
+const SHARPS_KEYWORDS = [
+	"игла",
+	"needle",
+	"скальпель",
+	"scalpel",
+	"лезвие",
+	"шовный",
+	"suture",
+	"файл",
+	"бор ",
+	"диск",
+] as const;
+
+const CARPULE_UNITS = new Set(["карпула", "карп.", "carpule"]);
+
+const CARPULE_KEYWORDS = [
+	"карпул",
+	"анестетик",
+	"артикаин",
+	"мепивакаин",
+	"лидокаин",
+] as const;
+
+const SHARPS_KEYWORD_RE = new RegExp(SHARPS_KEYWORDS.join("|"));
+const CARPULE_KEYWORD_RE = new RegExp(CARPULE_KEYWORDS.join("|"));
+
 /**
  * Calculates hazardous Class B medical waste from deducted treatment consumables.
  * Distinguishes puncturing sharps (needles, blades) from empty glass carpules and contaminated PPE.
@@ -131,29 +157,13 @@ export function calculateClassBWasteFromItems(
 		const unitLower = (it.unit ?? "").toLowerCase();
 		const catLower = (it.category ?? "").toLowerCase();
 
-		const isSharps =
-			nameLower.includes("игла") ||
-			nameLower.includes("needle") ||
-			nameLower.includes("скальпель") ||
-			nameLower.includes("scalpel") ||
-			nameLower.includes("лезвие") ||
-			nameLower.includes("шовный") ||
-			nameLower.includes("suture") ||
-			nameLower.includes("файл") ||
-			nameLower.includes("бор ") ||
-			nameLower.includes("диск");
+		const isSharps = SHARPS_KEYWORD_RE.test(nameLower);
 
 		const isCarpule =
 			!isSharps &&
 			(catLower === "anesthetic" ||
-				unitLower === "карпула" ||
-				unitLower === "карп." ||
-				unitLower === "carpule" ||
-				nameLower.includes("карпул") ||
-				nameLower.includes("анестетик") ||
-				nameLower.includes("артикаин") ||
-				nameLower.includes("мепивакаин") ||
-				nameLower.includes("лидокаин"));
+				CARPULE_UNITS.has(unitLower) ||
+				CARPULE_KEYWORD_RE.test(nameLower));
 
 		const qty = it.deductedQty;
 		const normalizedQty = Number.isFinite(qty) && qty > 0 ? roundQuantity(qty) : 0;

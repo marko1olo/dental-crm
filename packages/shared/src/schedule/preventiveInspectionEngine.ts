@@ -1,4 +1,4 @@
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone } from "../time/clinicTime.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicDayBoundsUtc } from "../time/clinicTime.js";
 /**
  * preventiveInspectionEngine.ts — Сервисный контроль осмотров по гарантии и профгигиены.
  * Mandate 8x & Human Clinical UX Invariant.
@@ -75,6 +75,10 @@ function extractPoliteFirstName(fullName?: string | null): string {
 	return parts[0] ?? "";
 }
 
+const IMPLANT_WARRANTY_RE = /имплант|синус|остео|straumann|osstem|dentium/;
+const ORTHOPEDIC_WARRANTY_RE = /коронк|винир|мост|протез|вкладк/;
+const ORTHO_RETENTION_RE = /брекет|элайнер|ретейнер|активац/;
+
 /**
  * Finds patients due for 6-month preventive checkup or warranty inspection.
  */
@@ -94,37 +98,31 @@ export function findPreventiveInspectionCandidates(
 	const now = typeof referenceDate === "string" ? new Date(referenceDate) : new Date(referenceDate.getTime());
 	const nowMs = now.getTime();
 	const nowIso = formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE);
+	const todayStartUtcMs = getClinicDayBoundsUtc(nowIso, DEFAULT_CLINIC_TIMEZONE).startUtc.getTime();
 
 	const doctorsMap = new Map<string, string>();
 	for (const doc of doctors) {
 		if (doc.id) doctorsMap.set(doc.id, doc.fullName);
 	}
 
-	// 1. Identify patients with active future appointments
+	// Single-pass index: exact clinicTimezone midnight comparison avoids Intl.DateTimeFormat per row.
 	const patientsWithFutureAppointments = new Set<string>();
+	const lastCompletedByPatient = new Map<string, { appt: PreventiveInspectionAppointment; ms: number }>();
 	for (const a of appointments) {
-		if (a.status === "cancelled" || a.status === "no_show") continue;
-		const startRaw = a.startsAt || a.startTime || "";
-		const startStr = typeof startRaw === "string" ? formatDateIsoInTimeZone(new Date(startRaw), DEFAULT_CLINIC_TIMEZONE) : startRaw instanceof Date ? formatDateIsoInTimeZone(startRaw, DEFAULT_CLINIC_TIMEZONE) : "";
-		if (startStr >= nowIso && a.patientId) {
-			patientsWithFutureAppointments.add(a.patientId);
-		}
-	}
-
-	// 2. Group completed appointments by patient
-	const lastCompletedByPatient = new Map<string, PreventiveInspectionAppointment>();
-	for (const a of appointments) {
-		if (a.status !== "completed") continue;
 		if (!a.patientId) continue;
 		const startRaw = a.startsAt || a.startTime || "";
-		const startMs = new Date(startRaw).getTime();
-		if (Number.isNaN(startMs) || startMs > nowMs) continue;
+		const startMs = startRaw instanceof Date ? startRaw.getTime() : Date.parse(startRaw);
+		if (Number.isNaN(startMs)) continue;
 
-		const existing = lastCompletedByPatient.get(a.patientId);
-		const existingRaw = existing ? (existing.startsAt || existing.startTime || "") : "";
-		const existingMs = existingRaw ? new Date(existingRaw).getTime() : 0;
-		if (!existing || existingMs < startMs) {
-			lastCompletedByPatient.set(a.patientId, a);
+		if (a.status !== "cancelled" && a.status !== "no_show" && startMs >= todayStartUtcMs) {
+			patientsWithFutureAppointments.add(a.patientId);
+		}
+
+		if (a.status === "completed" && startMs <= nowMs) {
+			const existing = lastCompletedByPatient.get(a.patientId);
+			if (!existing || existing.ms < startMs) {
+				lastCompletedByPatient.set(a.patientId, { appt: a, ms: startMs });
+			}
 		}
 	}
 
@@ -135,11 +133,11 @@ export function findPreventiveInspectionCandidates(
 		// Skip if patient already has a future booking
 		if (patientsWithFutureAppointments.has(patient.id)) continue;
 
-		const lastAppt = lastCompletedByPatient.get(patient.id);
-		if (!lastAppt) continue;
+		const lastEntry = lastCompletedByPatient.get(patient.id);
+		if (!lastEntry) continue;
+		const lastAppt = lastEntry.appt;
 
-		const lastRaw = lastAppt.startsAt || lastAppt.startTime || "";
-		const lastDateStr = typeof lastRaw === "string" ? formatDateIsoInTimeZone(new Date(lastRaw), DEFAULT_CLINIC_TIMEZONE) : lastRaw instanceof Date ? formatDateIsoInTimeZone(lastRaw, DEFAULT_CLINIC_TIMEZONE) : "";
+		const lastDateStr = formatDateIsoInTimeZone(new Date(lastEntry.ms), DEFAULT_CLINIC_TIMEZONE);
 		const lastDateObj = new Date(`${lastDateStr}T12:00:00Z`);
 		if (Number.isNaN(lastDateObj.getTime())) continue;
 
@@ -156,35 +154,17 @@ export function findPreventiveInspectionCandidates(
 		let recommendedProcedureName = "Профгигиена полости рта и осмотр";
 		let warrantyNotice: string | null = null;
 
-		if (
-			reason.includes("имплант") ||
-			reason.includes("синус") ||
-			reason.includes("остео") ||
-			reason.includes("straumann") ||
-			reason.includes("osstem") ||
-			reason.includes("dentium")
-		) {
+		if (IMPLANT_WARRANTY_RE.test(reason)) {
 			category = "implant_warranty";
 			categoryTitle = "Осмотр по гарантии (имплантация)";
 			recommendedProcedureName = "Контроль остеоинтеграции и гигиены имплантатов";
 			warrantyNotice = "Обязателен для сохранения гарантии на установленный имплантат";
-		} else if (
-			reason.includes("коронк") ||
-			reason.includes("винир") ||
-			reason.includes("мост") ||
-			reason.includes("протез") ||
-			reason.includes("вкладк")
-		) {
+		} else if (ORTHOPEDIC_WARRANTY_RE.test(reason)) {
 			category = "orthopedic_warranty";
 			categoryTitle = "Осмотр по гарантии (коронки и протезирование)";
 			recommendedProcedureName = "Контрольный осмотр ортопедических конструкций";
 			warrantyNotice = "Необходим для сохранения заводской гарантии на конструкции";
-		} else if (
-			reason.includes("брекет") ||
-			reason.includes("элайнер") ||
-			reason.includes("ретейнер") ||
-			reason.includes("активац")
-		) {
+		} else if (ORTHO_RETENTION_RE.test(reason)) {
 			category = "ortho_retention";
 			categoryTitle = "Контрольный осмотр ортодонта";
 			recommendedProcedureName = "Контроль стабильности прикуса и ретенции";

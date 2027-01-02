@@ -131,6 +131,39 @@ export interface ImportInsertDbLike {
 
 type DbClient = ToolDbClient | ImportInsertDbLike;
 
+const SERVICE_CATEGORY_RULES: ReadonlyArray<{
+	readonly category: "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation";
+	readonly pattern: RegExp;
+}> = [
+	{ category: "surgery", pattern: /хирург|surg/ },
+	{ category: "prosthetics", pattern: /ортопед|протез|prosthet/ },
+	{ category: "orthodontics", pattern: /ортодонт|ortho/ },
+	{ category: "hygiene", pattern: /гигиен|чистк|hygiene/ },
+	{ category: "consultation", pattern: /консульт|осмотр/ },
+];
+
+const SERVICE_CATEGORY_CACHE_MAX = 256;
+
+function resolveServiceCategory(
+	rawCategory: unknown,
+	cache: Map<string, "therapy" | "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation" | "other">,
+): "therapy" | "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation" | "other" {
+	const categoryStr = String(rawCategory ?? "therapy").toLowerCase();
+	const cached = cache.get(categoryStr);
+	if (cached !== undefined) return cached;
+	let validCategory: "therapy" | "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation" | "other" = "therapy";
+	for (const rule of SERVICE_CATEGORY_RULES) {
+		if (rule.pattern.test(categoryStr)) {
+			validCategory = rule.category;
+			break;
+		}
+	}
+	if (cache.size < SERVICE_CATEGORY_CACHE_MAX) {
+		cache.set(categoryStr, validCategory);
+	}
+	return validCategory;
+}
+
 export async function importPricelistRows(
 	activeDb: DbClient,
 	orgId: string,
@@ -148,6 +181,7 @@ export async function importPricelistRows(
 		values: typeof serviceCatalogItems.$inferInsert;
 		sample: Record<string, unknown>;
 	}> = [];
+	const categoryCache = new Map<string, "therapy" | "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation" | "other">();
 
 	const rawPrefix = options?.codePrefix?.trim().toUpperCase();
 	const autoPrefix =
@@ -161,29 +195,28 @@ export async function importPricelistRows(
 			if (norm) usedCodes.add(norm);
 		}
 	}
-	for (const row of records) {
+	// Предвычисление явных кодов за 1 проход исключает коллизии автокодов с явными кодами внутри батча.
+	const explicitCodesByRow = new Array<string>(records.length);
+	for (let rIdx = 0; rIdx < records.length; rIdx++) {
+		const row = records[rIdx];
 		if (!row) continue;
 		const explicitCode = resolveFirstNonEmptyString(row, SERVICE_CODE_KEYS);
-		if (explicitCode) usedCodes.add(explicitCode.toUpperCase());
+		if (explicitCode) {
+			explicitCodesByRow[rIdx] = explicitCode;
+			usedCodes.add(explicitCode.toUpperCase());
+		}
 	}
 	const autoCounter = { value: 0 };
 
 	for (let rIdx = 0; rIdx < records.length; rIdx++) {
 		const row = records[rIdx];
 		if (!row) continue;
-		const explicitCode = resolveFirstNonEmptyString(row, SERVICE_CODE_KEYS);
+		const explicitCode = explicitCodesByRow[rIdx] || "";
 		const code = explicitCode || generateUniqueAutoServiceCode(autoPrefix, autoCounter, usedCodes);
 		const title = resolveFirstNonEmptyString(row, SERVICE_TITLE_KEYS);
 		const rawPriceInput = row.price ?? row.цена ?? row.стоимость ?? row.price_rub ?? row.руб;
 		const parsedPriceKopecks = parsePricelistRowPriceKopecks(rawPriceInput);
-		const categoryStr = String(row.category ?? row.категория ?? row.раздел ?? "therapy").toLowerCase();
-
-		let validCategory: "therapy" | "surgery" | "prosthetics" | "orthodontics" | "hygiene" | "consultation" | "other" = "therapy";
-		if (categoryStr.includes("хирург") || categoryStr.includes("surg")) validCategory = "surgery";
-		else if (categoryStr.includes("ортопед") || categoryStr.includes("протез") || categoryStr.includes("prosthet")) validCategory = "prosthetics";
-		else if (categoryStr.includes("ортодонт") || categoryStr.includes("ortho")) validCategory = "orthodontics";
-		else if (categoryStr.includes("гигиен") || categoryStr.includes("чистк") || categoryStr.includes("hygiene")) validCategory = "hygiene";
-		else if (categoryStr.includes("консульт") || categoryStr.includes("осмотр")) validCategory = "consultation";
+		const validCategory = resolveServiceCategory(row.category ?? row.категория ?? row.раздел, categoryCache);
 
 		if (!title) {
 			skippedCount++;
