@@ -83,11 +83,40 @@ export interface ArchiveStatsCollector {
 	onJunkSkipped?: (bytes: number) => void;
 }
 
+export const MAX_CRAWLER_ERRORS = 200;
+
+export type ErrorCollector = string[] | ((message: string) => void);
+
+export function createBoundedErrorPusher(
+	target: string[],
+	maxEntries = MAX_CRAWLER_ERRORS,
+): (message: string) => void {
+	return (message: string) => {
+		if (target.length >= maxEntries) {
+			target.splice(0, target.length - maxEntries + 1);
+		}
+		target.push(message);
+	};
+}
+
+export function recordCrawlerError(
+	collector: ErrorCollector | undefined,
+	message: string,
+): void {
+	if (!collector) return;
+	if (typeof collector === "function") {
+		collector(message);
+	} else {
+		collector.push(message);
+	}
+}
+
 export interface CrawlerPipelineContext {
 	config: DicomCrawlerDaemonConfig;
 	registeredStudies: BoundedTtlMap<string, DicomCrawlerDiscoveredStudy>;
 	fingerprintIndex: BoundedTtlMap<string, string>;
 	errors: string[];
+	pushError?: ((message: string) => void) | undefined;
 	activeChairId?: string | null | undefined;
 	incrementDuplicatesAvoided: () => void;
 	incrementJunkSkipped: (bytes: number) => void;

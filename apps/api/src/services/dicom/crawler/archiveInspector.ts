@@ -56,9 +56,11 @@ import {
 	JUNK_VIEWER_EXTENSIONS,
 	JUNK_VIEWER_PATH_REGEX,
 	buildContentHashArchiveStudyUid,
+	recordCrawlerError,
 	type ZipCentralEntry,
 	type StudyUnpackMetadata,
 	type ArchiveStatsCollector,
+	type ErrorCollector,
 } from "./types.js";
 
 /**
@@ -70,22 +72,41 @@ export async function readZipEntryPrefix(
 	maxBytes: number,
 ): Promise<Buffer | null> {
 	if (entry.encrypted) return null;
+	if (
+		!Number.isFinite(maxBytes) ||
+		maxBytes <= 0 ||
+		!Number.isFinite(entry.localHeaderOffset) ||
+		entry.localHeaderOffset < 0 ||
+		!Number.isFinite(entry.uncompressedSize) ||
+		entry.uncompressedSize < 0 ||
+		!Number.isFinite(entry.compressedSize) ||
+		entry.compressedSize < 0
+	) {
+		return null;
+	}
+	const safeMaxBytes = Math.min(Math.floor(maxBytes), ZIP_MAX_HEADER_PREFIX);
+	const fileStat = await fileHandle.stat();
+	if (entry.localHeaderOffset + 30 > fileStat.size) return null;
 
 	// Читаем Local File Header
 	const localHdrBuf = Buffer.alloc(30);
-	await fileHandle.read(localHdrBuf, 0, 30, entry.localHeaderOffset);
+	const hdrRead = await fileHandle.read(localHdrBuf, 0, 30, entry.localHeaderOffset);
+	if (hdrRead.bytesRead < 30) return null;
 	if (localHdrBuf.readUInt32LE(0) !== 0x04034b50) return null;
 
 	const fileNameLen = localHdrBuf.readUInt16LE(26);
 	const extraLen = localHdrBuf.readUInt16LE(28);
 	const dataStart = entry.localHeaderOffset + 30 + fileNameLen + extraLen;
+	if (dataStart >= fileStat.size) return null;
+	const availableBytes = fileStat.size - dataStart;
 
 	// Метод 0: Без сжатия (Store)
 	if (entry.compressionMethod === 0) {
-		const readLen = Math.min(entry.uncompressedSize, maxBytes);
+		const readLen = Math.min(entry.uncompressedSize, safeMaxBytes, availableBytes);
+		if (readLen <= 0) return Buffer.alloc(0);
 		const buf = Buffer.alloc(readLen);
-		await fileHandle.read(buf, 0, readLen, dataStart);
-		return buf;
+		const { bytesRead } = await fileHandle.read(buf, 0, readLen, dataStart);
+		return buf.subarray(0, bytesRead);
 	}
 
 	// Метод 8: Deflate
@@ -106,13 +127,13 @@ export async function readZipEntryPrefix(
 
 			inflater.on("data", (chunk: Buffer) => {
 				if (settled) return;
-				const need = maxBytes - totalOut;
+				const need = safeMaxBytes - totalOut;
 				if (need > 0) {
 					const part = chunk.length > need ? chunk.subarray(0, need) : chunk;
 					chunks.push(part);
 					totalOut += part.length;
 				}
-				if (totalOut >= maxBytes) {
+				if (totalOut >= safeMaxBytes) {
 					finish(Buffer.concat(chunks, totalOut));
 				}
 			});
@@ -124,10 +145,15 @@ export async function readZipEntryPrefix(
 			inflater.on("end", () => finish(Buffer.concat(chunks, totalOut)));
 
 			void (async () => {
-				const readBudget = Math.min(entry.compressedSize, 256 * 1024);
+				const readBudget = Math.min(entry.compressedSize, 256 * 1024, availableBytes);
+				if (readBudget <= 0) {
+					finish(null);
+					return;
+				}
 				const compBuf = Buffer.alloc(readBudget);
-				await fileHandle.read(compBuf, 0, readBudget, dataStart);
-				if (!inflater.write(compBuf)) {
+				const { bytesRead } = await fileHandle.read(compBuf, 0, readBudget, dataStart);
+				const payload = bytesRead < readBudget ? compBuf.subarray(0, bytesRead) : compBuf;
+				if (!inflater.write(payload)) {
 					await once(inflater, "drain");
 				}
 				inflater.end();
@@ -148,7 +174,7 @@ export async function readZipEntryPrefix(
  */
 export async function inspectZipForDicom(
 	filePath: string,
-	errorsCollector?: string[],
+	errorsCollector?: ErrorCollector,
 ): Promise<DicomArchiveInspectionResult> {
 	let stats;
 	try {
@@ -251,11 +277,11 @@ export async function inspectZipForDicom(
 		for (const candidate of probeCandidates) {
 			// Skip encrypted or oversized candidate entries cleanly instead of failing on the first non-DICOM/locked file
 			if ((candidate.entry.generalPurposeBitFlag & 1) !== 0) {
-				errorsCollector?.push(`ZIP-архив защищён паролем: ${candidate.safeRelPath}`);
+				recordCrawlerError(errorsCollector, `ZIP-архив защищён паролем: ${candidate.safeRelPath}`);
 				continue;
 			}
 			if (candidate.entry.uncompressedSize > MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES) {
-				errorsCollector?.push(`Превышен безопасный лимит размера записи ZIP: ${candidate.safeRelPath}`);
+				recordCrawlerError(errorsCollector, `Превышен безопасный лимит размера записи ZIP: ${candidate.safeRelPath}`);
 				continue;
 			}
 
@@ -340,9 +366,7 @@ export async function inspectZipForDicom(
 			confidence: 100,
 		};
 	} catch (err) {
-		if (errorsCollector) {
-			errorsCollector.push(`Ошибка инспекции ZIP ${filePath}: ${String(err)}`);
-		}
+		recordCrawlerError(errorsCollector, `Ошибка инспекции ZIP ${filePath}: ${String(err)}`);
 		logger.warn({ err: safeLogError(err), filePath }, "ZIP inspection failed");
 		return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 	} finally {
@@ -440,12 +464,13 @@ export async function unpackZipArchive(
 	destinationDir: string,
 	studyMetadata?: StudyUnpackMetadata,
 	statsCollector?: ArchiveStatsCollector,
-	errorsCollector?: string[],
+	errorsCollector?: ErrorCollector,
+	renameFileFn: (srcPath: string, destPath: string) => Promise<void> = rename,
 ): Promise<string[]> {
 	const extractedPaths: string[] = [];
 	const stats = await lstat(zipPath);
 	if (stats.isSymbolicLink() || !stats.isFile()) {
-		errorsCollector?.push(`Отклонён символический/недопустимый ZIP-архив: ${zipPath}`);
+		recordCrawlerError(errorsCollector, `Отклонён символический/недопустимый ZIP-архив: ${zipPath}`);
 		return extractedPaths;
 	}
 	const resolvedDest = path.resolve(destinationDir);
@@ -494,7 +519,7 @@ export async function unpackZipArchive(
 					const unixFileType = (entry.externalFileAttributes >>> 16) & UNIX_FILE_TYPE_MASK;
 					if (unixFileType === UNIX_SYMLINK_MODE) {
 						logger.warn({ zipPath, entryName }, "Blocked Unix symlink inside ZIP archive");
-						errorsCollector?.push(`Заблокирована символическая ссылка в архиве: ${entryName}`);
+						recordCrawlerError(errorsCollector, `Заблокирована символическая ссылка в архиве: ${entryName}`);
 						return;
 					}
 
@@ -502,7 +527,7 @@ export async function unpackZipArchive(
 					const safeRelPath = normalizeSafeArchiveRelativePath(entryName);
 					if (!safeRelPath) {
 						logger.warn({ zipPath, entryName }, "Blocked unsafe ZIP entry path during unpack");
-						errorsCollector?.push(`Заблокирован небезопасный путь в архиве: ${entryName}`);
+						recordCrawlerError(errorsCollector, `Заблокирован небезопасный путь в архиве: ${entryName}`);
 						throw new Error(`Invalid relative path in ZIP archive: ${entryName}`);
 					}
 
@@ -515,7 +540,7 @@ export async function unpackZipArchive(
 
 					totalEntriesSeen += 1;
 					if (totalEntriesSeen > MAX_ZIP_ENTRIES) {
-						errorsCollector?.push(`Превышен лимит числа файлов в ZIP-архиве (${MAX_ZIP_ENTRIES})`);
+						recordCrawlerError(errorsCollector, `Превышен лимит числа файлов в ZIP-архиве (${MAX_ZIP_ENTRIES})`);
 						throw new Error(`ZIP entry count limit exceeded (${MAX_ZIP_ENTRIES})`);
 					}
 
@@ -531,7 +556,7 @@ export async function unpackZipArchive(
 							entry.uncompressedSize > 1024 * 1024 &&
 							entry.uncompressedSize / entry.compressedSize > MAX_ZIP_COMPRESSION_RATIO)
 					) {
-						errorsCollector?.push(`Превышен безопасный лимит размера ZIP-архива для записи ${safeRelPath}`);
+						recordCrawlerError(errorsCollector, `Превышен безопасный лимит размера ZIP-архива для записи ${safeRelPath}`);
 						throw new Error(`ZIP entry limit exceeded for ${safeRelPath}`);
 					}
 
@@ -543,7 +568,7 @@ export async function unpackZipArchive(
 
 					const parentDir = path.dirname(outFilePath);
 					if (!(await assertParentDirsNotSymlink(resolvedDest, parentDir))) {
-						errorsCollector?.push(`Заблокирован выход через символическую ссылку в каталоге распаковки: ${safeRelPath}`);
+						recordCrawlerError(errorsCollector, `Заблокирован выход через символическую ссылку в каталоге распаковки: ${safeRelPath}`);
 						return;
 					}
 					await mkdir(parentDir, { recursive: true });
@@ -604,7 +629,20 @@ export async function unpackZipArchive(
 						return;
 					}
 
-					await rename(tmpPath, outFilePath);
+					try {
+						await renameFileFn(tmpPath, outFilePath);
+					} catch (renameErr: unknown) {
+						await unlink(tmpPath).catch((unlinkErr: unknown) => {
+							const code =
+								typeof unlinkErr === "object" && unlinkErr !== null && "code" in unlinkErr
+									? Reflect.get(unlinkErr, "code")
+									: undefined;
+							if (code !== "ENOENT") {
+								logger.debug({ err: safeLogError(unlinkErr), tmpPath }, "Cleanup of failed ZIP rename tmp file skipped");
+							}
+						});
+						throw renameErr;
+					}
 					cumulativeUncompressedBytes += entryBytes;
 					seenRelativePaths.add(lowerEntry);
 					extractedPaths.push(outFilePath);
@@ -620,7 +658,10 @@ export async function unpackZipArchive(
 					.catch((entryErr: unknown) => {
 						processing = false;
 						logger.warn({ err: safeLogError(entryErr), zipPath, entryName }, "ZIP entry unpack aborted");
-						errorsCollector?.push(`Ошибка распаковки записи ${entryName}: ${safeLogError(entryErr).message ?? "файл повреждён или превышен безопасный лимит архива"}`);
+						recordCrawlerError(
+							errorsCollector,
+							`Ошибка распаковки записи ${entryName}: ${safeLogError(entryErr).message ?? "файл повреждён или превышен безопасный лимит архива"}`,
+						);
 						finishErr(entryErr);
 					});
 			});
@@ -658,7 +699,7 @@ export async function writeUnpackedStudyArtifacts(
 	resolvedDest: string,
 	extractedPaths: string[],
 	studyMetadata?: StudyUnpackMetadata,
-	errorsCollector?: string[],
+	errorsCollector?: ErrorCollector,
 ): Promise<void> {
 	try {
 		const dicomSlices = extractedPaths.filter((p) => !/DICOMDIR$/i.test(path.basename(p)));
@@ -726,15 +767,16 @@ export async function writeUnpackedStudyArtifacts(
 			{ err: safeLogError(err), resolvedDest },
 			"Failed to create unpacked DICOM study artifacts (manifest/shortcuts)",
 		);
-		if (errorsCollector) {
-			errorsCollector.push(`Не удалось создать манифест/ярлыки в ${resolvedDest}: ${String(err)}`);
-		}
+		recordCrawlerError(
+			errorsCollector,
+			`Не удалось создать манифест/ярлыки в ${resolvedDest}: ${String(err)}`,
+		);
 	}
 }
 
 export async function inspectArchiveForDicom(
 	filePath: string,
-	errorsCollector?: string[],
+	errorsCollector?: ErrorCollector,
 ): Promise<DicomArchiveInspectionResult> {
 	const nonZipFormat = resolveNonZipArchiveFormat(filePath);
 	if (nonZipFormat) {
@@ -748,7 +790,7 @@ export async function unpackArchive(
 	destinationDir: string,
 	studyMetadata?: StudyUnpackMetadata,
 	statsCollector?: ArchiveStatsCollector,
-	errorsCollector?: string[],
+	errorsCollector?: ErrorCollector,
 ): Promise<string[]> {
 	const nonZipFormat = resolveNonZipArchiveFormat(archivePath);
 	if (nonZipFormat) {

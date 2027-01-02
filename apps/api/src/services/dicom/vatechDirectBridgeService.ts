@@ -33,6 +33,7 @@ import {
 import { getPacsTenantStorageDir, toNormalizedRelativePacsStoragePath, detectImagingMagicBytes } from "../imaging/localPacsSanitizer.js";
 import { wsBroker } from "../websocketBroker.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { isPathInsideRootWithoutSymlinks } from "./crawler/directoryWatcher.js";
 import { dicomIngestLogger } from "./ingest/dicomIngestLogger.js";
 
 export interface VatechTagMetadata {
@@ -204,6 +205,8 @@ const MAX_VATECH_PROCESSED_FILES = 10_000;
 const MAX_VATECH_STABILITY_RETRIES = 40;
 const DEFAULT_VATECH_STABILITY_INTERVAL_MS = 400;
 const DEFAULT_VATECH_REQUIRED_STABLE_PASSES = 2;
+const MAX_VATECH_HANDLER_FAILURE_ATTEMPTS = 3;
+const DEFAULT_VATECH_FAILURE_BACKOFF_MS = 1000;
 
 function isInsideWatchRoot(rootDir: string, candidatePath: string): boolean {
 	if (!candidatePath || candidatePath.includes("\0")) return false;
@@ -211,6 +214,20 @@ function isInsideWatchRoot(rootDir: string, candidatePath: string): boolean {
 	const resolvedCandidate = path.resolve(candidatePath);
 	const rel = path.relative(resolvedRoot, resolvedCandidate);
 	return Boolean(rel && rel !== "." && !rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+async function isInsideWatchRootSafe(rootDir: string, candidatePath: string): Promise<boolean> {
+	if (!isInsideWatchRoot(rootDir, candidatePath)) return false;
+	try {
+		return await isPathInsideRootWithoutSymlinks(rootDir, candidatePath);
+	} catch (err: unknown) {
+		dicomIngestLogger.warn("Blocked Vatech path failing symlink containment check", {
+			rootDir,
+			candidatePath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return false;
+	}
 }
 
 export class VatechDirectBridgeService {
@@ -231,6 +248,13 @@ export class VatechDirectBridgeService {
 			clearTimeout(timer);
 		},
 	});
+	private failedFileRetries = new BoundedTtlMap<string, { attempts: number; nextRetryAt: number }>({
+		maxEntries: MAX_VATECH_PROCESSED_FILES,
+		ttlMs: 30 * 60_000,
+	});
+	private readonly inFlightFiles = new BoundedStringSet(2000);
+	private readonly failureBackoffMs: number;
+	private readonly maxHandlerFailureAttempts: number;
 
 	// Статистика
 	private totalFilesDetected = 0;
@@ -245,6 +269,8 @@ export class VatechDirectBridgeService {
 		options?: {
 			readonly stabilityIntervalMs?: number | undefined;
 			readonly requiredStablePasses?: number | undefined;
+			readonly failureBackoffMs?: number | undefined;
+			readonly maxHandlerFailureAttempts?: number | undefined;
 		},
 	) {
 		this.defaultOrganizationId = defaultOrgId ?? (process.env.DICOM_DEFAULT_ORG_ID?.trim() || null);
@@ -255,6 +281,14 @@ export class VatechDirectBridgeService {
 		this.requiredStablePasses = Math.max(
 			1,
 			options?.requiredStablePasses ?? DEFAULT_VATECH_REQUIRED_STABLE_PASSES,
+		);
+		this.failureBackoffMs = Math.max(
+			0,
+			options?.failureBackoffMs ?? DEFAULT_VATECH_FAILURE_BACKOFF_MS,
+		);
+		this.maxHandlerFailureAttempts = Math.max(
+			1,
+			options?.maxHandlerFailureAttempts ?? MAX_VATECH_HANDLER_FAILURE_ATTEMPTS,
 		);
 	}
 
@@ -440,6 +474,14 @@ export class VatechDirectBridgeService {
 		this.pendingFileChecks.delete(filePath);
 
 		try {
+			if (this.watchDirectory && !(await isInsideWatchRootSafe(this.watchDirectory, filePath))) {
+				this.totalFilesSkipped++;
+				dicomIngestLogger.warn("Blocked Vatech file escaping watch directory via symlinked parent", {
+					watchDirectory: this.watchDirectory,
+					filePath,
+				});
+				return;
+			}
 			const stats = await fs.lstat(filePath);
 			if (stats.isSymbolicLink() || !stats.isFile()) {
 				this.totalFilesSkipped++;
@@ -495,13 +537,48 @@ export class VatechDirectBridgeService {
 				await fh.close();
 			}
 
-			// Размер и mtime стабильны по 2 проходам! Приступаем к инжесту
-			this.processedFiles.add(filePath);
-			await this.processStableFile(filePath, stats.size);
+			if (this.processedFiles.has(filePath) || this.inFlightFiles.has(filePath)) {
+				return;
+			}
+			const retryState = this.failedFileRetries.get(filePath);
+			if (retryState) {
+				if (retryState.attempts >= this.maxHandlerFailureAttempts) {
+					this.totalFilesSkipped++;
+					return;
+				}
+				if (Date.now() < retryState.nextRetryAt) {
+					return;
+				}
+			}
+
+			// Размер и mtime стабильны по 2 проходам! Фиксируем processedFiles СТРОГО ПОСЛЕ успеха.
+			this.inFlightFiles.add(filePath);
+			try {
+				await this.processStableFile(filePath, stats.size);
+				this.failedFileRetries.delete(filePath);
+				this.processedFiles.add(filePath);
+			} finally {
+				this.inFlightFiles.delete(filePath);
+			}
 		} catch (err) {
-			this.processedFiles.delete(filePath);
+			const prevAttempts = this.failedFileRetries.get(filePath)?.attempts ?? 0;
+			const nextAttempts = prevAttempts + 1;
+			const backoffDelay =
+				nextAttempts >= this.maxHandlerFailureAttempts
+					? 30 * 60_000
+					: this.failureBackoffMs * 2 ** Math.max(0, nextAttempts - 1);
+			this.failedFileRetries.set(filePath, {
+				attempts: nextAttempts,
+				nextRetryAt: Date.now() + backoffDelay,
+			});
 			this.totalErrors++;
-			dicomIngestLogger.error("Failed to process Vatech DICOM file", err, { filePath, lastSize, retryCount });
+			dicomIngestLogger.error("Failed to process Vatech DICOM file", err, {
+				filePath,
+				lastSize,
+				retryCount,
+				attempts: nextAttempts,
+				maxAttempts: this.maxHandlerFailureAttempts,
+			});
 		}
 	}
 
@@ -509,11 +586,16 @@ export class VatechDirectBridgeService {
 	 * Прямой детерминированный импорт уже стабильного локального файла снимка (для ручного триггера и тестов).
 	 */
 	async ingestLocalFile(filePath: string): Promise<void> {
+		if (this.watchDirectory && !(await isInsideWatchRootSafe(this.watchDirectory, filePath))) {
+			throw new Error(`Выход за пределы каталога мониторинга Vatech (включая символические ссылки) запрещён: ${filePath}`);
+		}
 		const stats = await fs.lstat(filePath);
 		if (stats.isSymbolicLink() || !stats.isFile()) {
 			throw new Error(`Символические ссылки запрещены для импорта Vatech: ${filePath}`);
 		}
 		await this.processStableFile(filePath, stats.size);
+		this.failedFileRetries.delete(path.normalize(filePath));
+		this.processedFiles.add(path.normalize(filePath));
 	}
 
 	/**

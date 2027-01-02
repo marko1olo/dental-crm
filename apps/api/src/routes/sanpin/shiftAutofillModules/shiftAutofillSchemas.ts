@@ -21,8 +21,8 @@ export const sterilizationBatchItemSchema = z
 		itemsDescription: z.string().optional(),
 		itemsDescriptionRu: z.string().optional(),
 		packagingType: z.string().optional(),
-		packagedItemsCount: z.number().int().positive().optional(),
-		count: z.number().int().positive().optional(),
+		packagedItemsCount: z.number().int().nonnegative().optional(),
+		count: z.number().int().nonnegative().optional(),
 	})
 	.strict();
 
@@ -33,7 +33,7 @@ export const autofillShiftSchema = z
 		operatorId: z.string().optional(),
 		forceOverwrite: z.boolean().optional(),
 		autoclaveId: z.string().optional(),
-		packagedItemsCount: z.number().int().positive().optional(),
+		packagedItemsCount: z.number().int().nonnegative().optional(),
 		sterilizationRecords: z.array(sterilizationBatchItemSchema).optional(),
 		autoclaveCycles: z.array(sterilizationBatchItemSchema).optional(),
 		autoclaveCycle: z.array(sterilizationBatchItemSchema).optional(),

@@ -93,7 +93,8 @@ export async function processArchiveCandidate(
 	orgId: string,
 	context: CrawlerPipelineContext,
 ): Promise<DicomCrawlerDiscoveredStudy | null> {
-	const inspection = await inspectArchiveForDicom(archivePath, context.errors);
+	const errorTarget = context.pushError ?? context.errors;
+	const inspection = await inspectArchiveForDicom(archivePath, errorTarget);
 	if (!inspection.isDicomArchive || !inspection.studyInstanceUid) {
 		return null;
 	}
@@ -224,13 +225,18 @@ export async function processArchiveCandidate(
 					{
 						onJunkSkipped: (bytes: number) => context.incrementJunkSkipped(bytes),
 					},
-					context.errors,
+					context.pushError ?? context.errors,
 				);
 				if (extracted.length > 0) {
 					unpackedPath = stagingDir;
 				}
 			} catch (err) {
-				context.errors.push(`Сбой распаковки архива ${archivePath}: ${String(err)}`);
+				const errMsg = `Сбой распаковки архива ${archivePath}: ${String(err)}`;
+				if (context.pushError) {
+					context.pushError(errMsg);
+				} else {
+					context.errors.push(errMsg);
+				}
 			}
 		}
 

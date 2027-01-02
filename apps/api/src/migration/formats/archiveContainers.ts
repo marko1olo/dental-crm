@@ -31,6 +31,49 @@ import { identifyFormat } from "./signatures.js";
 const execFileAsync = promisify(execFile);
 const logger = createApiLogger("migrationArchiveContainers");
 
+export const DEFAULT_SEVEN_ZIP_LIST_TIMEOUT_MS = 30_000;
+export const DEFAULT_SEVEN_ZIP_EXTRACT_TIMEOUT_MS = 120_000;
+const UNIX_FILE_TYPE_MASK = 0o170000;
+const UNIX_SYMLINK_MODE = 0o120000;
+const WIN_FILE_ATTRIBUTE_REPARSE_POINT = 0x0400;
+
+function isTimeoutOrAbortError(err: unknown): boolean {
+	if (typeof err !== "object" || err === null) return false;
+	const code = Reflect.get(err, "code");
+	const name = Reflect.get(err, "name");
+	const killed = Reflect.get(err, "killed");
+	return killed === true || code === "ETIMEDOUT" || code === "ABORT_ERR" || name === "AbortError";
+}
+
+function buildSevenZipExecOptions(timeoutMs: number, signal?: AbortSignal) {
+	return {
+		windowsHide: true as const,
+		maxBuffer: 8 * 1024 * 1024,
+		timeout: timeoutMs,
+		killSignal: "SIGKILL" as const,
+		...(signal ? { signal } : {}),
+	};
+}
+
+/**
+ * Inspects optional runtime symlink/attribute metadata on a node-unrar-js FileHeader.
+ * Note: node-unrar-js v2 comments out `hostOS` and `fileAttr` in `Extractor.js:158,164`
+ * and stubs `___syscall_symlink` as a no-op in `unrar.js`, so filesystem-level
+ * `lstat` + `realpath` validation in `assertSafeExtractedFile` remains mandatory.
+ */
+export function isRarHeaderSymlink(fileHeader: object): boolean {
+	const flags = Reflect.get(fileHeader, "flags");
+	if (typeof flags === "object" && flags !== null && Reflect.get(flags, "symlink") === true) {
+		return true;
+	}
+	const rawAttr = Reflect.get(fileHeader, "fileAttr");
+	if (typeof rawAttr === "number" && Number.isFinite(rawAttr)) {
+		if ((rawAttr & UNIX_FILE_TYPE_MASK) === UNIX_SYMLINK_MODE) return true;
+		if ((rawAttr & WIN_FILE_ATTRIBUTE_REPARSE_POINT) !== 0) return true;
+	}
+	return false;
+}
+
 interface RawListedEntry {
 	rawPath: string;
 	compressedSizeBytes: number;
@@ -346,15 +389,25 @@ async function withArchiveSourceFile<T>(
 	}
 }
 
-async function listSevenZipRawEntries(archivePath: string): Promise<RawListedEntry[]> {
+async function listSevenZipRawEntries(
+	archivePath: string,
+	options?: { readonly timeoutMs?: number | undefined; readonly signal?: AbortSignal | undefined },
+): Promise<RawListedEntry[]> {
 	try {
+		const timeoutMs = options?.timeoutMs ?? DEFAULT_SEVEN_ZIP_LIST_TIMEOUT_MS;
 		const { stdout } = await execFileAsync(
 			sevenBin.path7za,
 			["l", "-slt", "-p", archivePath],
-			{ windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+			buildSevenZipExecOptions(timeoutMs, options?.signal),
 		);
 		return parseSevenZipSltOutput(stdout);
 	} catch (err: unknown) {
+		if (isTimeoutOrAbortError(err)) {
+			throw new ArchiveSecurityError(
+				"zip_read_error",
+				"Превышено время ожидания чтения списка файлов 7-Zip.",
+			);
+		}
 		const msg = err instanceof Error ? err.message : String(err);
 		if (/wrong password|encrypted/i.test(msg)) {
 			throw new ArchiveSecurityError(
@@ -373,9 +426,11 @@ async function runSevenZipExtractEntries(
 	archivePath: string,
 	rawEntryPaths: string[],
 	outputDir: string,
+	options?: { readonly timeoutMs?: number | undefined; readonly signal?: AbortSignal | undefined },
 ): Promise<void> {
 	if (rawEntryPaths.length === 0) return;
 	await mkdir(outputDir, { recursive: true });
+	const timeoutMs = options?.timeoutMs ?? DEFAULT_SEVEN_ZIP_EXTRACT_TIMEOUT_MS;
 	const MAX_ARGS_PER_BATCH = 100;
 	const MAX_CMD_CHARS_PER_BATCH = 16_000;
 	let batch: string[] = [];
@@ -387,9 +442,15 @@ async function runSevenZipExtractEntries(
 			await execFileAsync(
 				sevenBin.path7za,
 				["x", "-y", "-p", `-o${outputDir}`, "--", archivePath, ...paths],
-				{ windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+				buildSevenZipExecOptions(timeoutMs, options?.signal),
 			);
 		} catch (err: unknown) {
+			if (isTimeoutOrAbortError(err)) {
+				throw new ArchiveSecurityError(
+					"zip_read_error",
+					"Превышено время ожидания распаковки архива 7-Zip.",
+				);
+			}
 			const msg = err instanceof Error ? err.message : String(err);
 			if (/wrong password|encrypted/i.test(msg)) {
 				throw new ArchiveSecurityError(
@@ -425,8 +486,10 @@ export async function inspectSevenZipArchive(
 	const maxEntryBytes = options?.maxEntryBytes ?? DEFAULT_ARCHIVE_MAX_ENTRY_BYTES;
 	const maxTotalBytes = options?.maxTotalBytes ?? DEFAULT_ARCHIVE_MAX_TOTAL_BYTES;
 
+	const execOptions = { timeoutMs: options?.timeoutMs, signal: options?.signal };
+
 	return await withArchiveSourceFile(source, "7z", async (archivePath) => {
-		const rawEntries = await listSevenZipRawEntries(archivePath);
+		const rawEntries = await listSevenZipRawEntries(archivePath, execOptions);
 		const plan = planArchiveSafety(rawEntries, options);
 		if (plan.accepted.length === 0) {
 			return {
@@ -442,6 +505,7 @@ export async function inspectSevenZipArchive(
 				archivePath,
 				plan.accepted.map((item) => item.rawPath),
 				tempExtractDir,
+				execOptions,
 			);
 
 			const entries: ZipArchiveEntrySummary[] = [];
@@ -509,13 +573,15 @@ export async function extractSevenZipEntryToFile(
 		);
 	}
 
+	const execOptions = { timeoutMs: options?.timeoutMs, signal: options?.signal };
+
 	return await withArchiveSourceFile(source, "7z", async (archivePath) => {
-		const rawEntries = await listSevenZipRawEntries(archivePath);
+		const rawEntries = await listSevenZipRawEntries(archivePath, execOptions);
 		const plan = planArchiveSafety(rawEntries, options);
 		const matched = plan.accepted.find((e) => e.entryName === safeTargetName);
 		if (!matched) return null;
 
-		await runSevenZipExtractEntries(archivePath, [matched.rawPath], resolvedRoot);
+		await runSevenZipExtractEntries(archivePath, [matched.rawPath], resolvedRoot, execOptions);
 		const info = await assertSafeExtractedFile(resolvedRoot, targetPath, safeTargetName);
 		if (!info) return null;
 
@@ -561,7 +627,7 @@ async function listRarRawEntries(
 			declaredUncompressedBytes: fh.unpSize,
 			encrypted: fh.flags.encrypted,
 			isDirectory: fh.flags.directory,
-			isSymlink: false,
+			isSymlink: isRarHeaderSymlink(fh),
 		}));
 		return { rawEntries, extractor };
 	} catch (err: unknown) {
@@ -794,8 +860,9 @@ export async function listArchiveEntries(
 }> {
 	assertArchiveNestingAllowed(options);
 	if (formatId === "seven_zip") {
+		const execOptions = { timeoutMs: options?.timeoutMs, signal: options?.signal };
 		return await withArchiveSourceFile(source, "7z", async (archivePath) => {
-			const rawEntries = await listSevenZipRawEntries(archivePath);
+			const rawEntries = await listSevenZipRawEntries(archivePath, execOptions);
 			const plan = planArchiveSafety(rawEntries, options);
 			return {
 				entries: plan.accepted.map((item) => ({
@@ -844,44 +911,102 @@ export async function extractArchiveEntriesToDir(
 	const maxEntryBytes = options?.maxEntryBytes ?? DEFAULT_ARCHIVE_MAX_ENTRY_BYTES;
 	const maxTotalBytes = options?.maxTotalBytes ?? DEFAULT_ARCHIVE_MAX_TOTAL_BYTES;
 
+	const snapshotPreExisting = async (paths: string[]): Promise<Set<string>> => {
+		const existing = new Set<string>();
+		for (const candidate of paths) {
+			try {
+				await lstat(candidate);
+				existing.add(candidate);
+			} catch (err: unknown) {
+				const code = typeof err === "object" && err !== null && "code" in err ? Reflect.get(err, "code") : undefined;
+				if (code !== "ENOENT") {
+					logger.debug({ err: safeLogError(err), candidate }, "[archiveContainers] Pre-extract lstat warning");
+				}
+			}
+		}
+		return existing;
+	};
+
+	const assertDeclaredBatchWithinLimits = (items: ValidatedArchivePlanEntry[], label: string): void => {
+		let declaredTotal = 0;
+		for (const item of items) {
+			if (item.declaredUncompressedBytes > maxEntryBytes) {
+				throw new ArchiveSecurityError(
+					"zip_bomb_size_limit_exceeded",
+					`Файл «${item.entryName}» превышает лимит размера распаковки ${label}.`,
+					item.entryName,
+				);
+			}
+			declaredTotal += item.declaredUncompressedBytes;
+			if (declaredTotal > maxTotalBytes) {
+				throw new ArchiveSecurityError(
+					"zip_bomb_size_limit_exceeded",
+					`Суммарный размер выбранных файлов превышает лимит распаковки ${label}.`,
+					item.entryName,
+				);
+			}
+		}
+	};
+
 	if (formatId === "seven_zip") {
+		const execOptions = { timeoutMs: options?.timeoutMs, signal: options?.signal };
 		return await withArchiveSourceFile(source, "7z", async (archivePath) => {
-			const rawEntries = await listSevenZipRawEntries(archivePath);
+			const rawEntries = await listSevenZipRawEntries(archivePath, execOptions);
 			const plan = planArchiveSafety(rawEntries, options);
 			const selected = plan.accepted.filter((item) => wantedSafeNames.has(item.entryName));
 			if (selected.length === 0) return [];
+			assertDeclaredBatchWithinLimits(selected, "7-Zip");
 
-			await runSevenZipExtractEntries(
-				archivePath,
-				selected.map((item) => item.rawPath),
-				resolvedRoot,
-			);
-
+			const candidatePaths = selected
+				.map((item) => path.resolve(resolvedRoot, item.entryName))
+				.filter((targetPath) => targetPath.startsWith(resolvedRoot + path.sep));
+			const preExisting = await snapshotPreExisting(candidatePaths);
 			const extracted: Array<{ filePath: string; entryName: string }> = [];
-			let actualTotal = 0;
-			for (const item of selected) {
-				const targetPath = path.resolve(resolvedRoot, item.entryName);
-				if (!targetPath.startsWith(resolvedRoot + path.sep)) {
-					throw new ArchiveSecurityError(
-						"zip_slip_traversal",
-						`Отклонён выход целевого пути 7-Zip: «${item.entryName}».`,
-						item.entryName,
-					);
+			let succeeded = false;
+
+			try {
+				await runSevenZipExtractEntries(
+					archivePath,
+					selected.map((item) => item.rawPath),
+					resolvedRoot,
+					execOptions,
+				);
+
+				let actualTotal = 0;
+				for (const item of selected) {
+					const targetPath = path.resolve(resolvedRoot, item.entryName);
+					if (!targetPath.startsWith(resolvedRoot + path.sep)) {
+						throw new ArchiveSecurityError(
+							"zip_slip_traversal",
+							`Отклонён выход целевого пути 7-Zip: «${item.entryName}».`,
+							item.entryName,
+						);
+					}
+					const info = await assertSafeExtractedFile(resolvedRoot, targetPath, item.entryName);
+					if (!info) continue;
+					if (info.size > maxEntryBytes || actualTotal + info.size > maxTotalBytes) {
+						throw new ArchiveSecurityError(
+							"zip_bomb_size_limit_exceeded",
+							`Файл «${item.entryName}» превысил безопасный лимит размера распаковки 7-Zip.`,
+							item.entryName,
+						);
+					}
+					actualTotal += info.size;
+					extracted.push({ filePath: targetPath, entryName: item.entryName });
 				}
-				const info = await assertSafeExtractedFile(resolvedRoot, targetPath, item.entryName);
-				if (!info) continue;
-				if (info.size > maxEntryBytes || actualTotal + info.size > maxTotalBytes) {
-					await removeFileSafe(targetPath);
-					throw new ArchiveSecurityError(
-						"zip_bomb_size_limit_exceeded",
-						`Файл «${item.entryName}» превысил безопасный лимит размера распаковки 7-Zip.`,
-						item.entryName,
+				succeeded = true;
+				return extracted;
+			} finally {
+				if (!succeeded) {
+					const cleanupSet = new Set<string>(
+						candidatePaths.filter((candidate) => !preExisting.has(candidate)),
 					);
+					for (const item of extracted) {
+						if (!preExisting.has(item.filePath)) cleanupSet.add(item.filePath);
+					}
+					await Promise.all(Array.from(cleanupSet).map((p) => removeFileSafe(p)));
 				}
-				actualTotal += info.size;
-				extracted.push({ filePath: targetPath, entryName: item.entryName });
 			}
-			return extracted;
 		});
 	}
 
@@ -892,54 +1017,82 @@ export async function extractArchiveEntriesToDir(
 	const plan = planArchiveSafety(rawEntries, options);
 	const selected = plan.accepted.filter((item) => wantedSafeNames.has(item.entryName));
 	if (selected.length === 0) return [];
+	assertDeclaredBatchWithinLimits(selected, "RAR");
 
 	const byRawPath = new Map<string, ValidatedArchivePlanEntry>();
 	for (const item of selected) {
 		byRawPath.set(item.rawPath, item);
 	}
-
-	const extractedFiles = extractor.extract({
-		files: (fh) => byRawPath.has(fh.name) && !fh.flags.directory,
-	});
-
+	const candidatePaths = selected
+		.map((item) => path.resolve(resolvedRoot, item.entryName))
+		.filter((targetPath) => targetPath.startsWith(resolvedRoot + path.sep));
+	const preExisting = await snapshotPreExisting(candidatePaths);
 	const results: Array<{ filePath: string; entryName: string }> = [];
-	let actualTotal = 0;
-	for (const arcFile of extractedFiles.files) {
-		const matched = byRawPath.get(arcFile.fileHeader.name);
-		if (!matched) continue;
-		const targetPath = path.resolve(resolvedRoot, matched.entryName);
-		if (!targetPath.startsWith(resolvedRoot + path.sep)) {
-			throw new ArchiveSecurityError(
-				"zip_slip_traversal",
-				`Отклонён выход целевого пути RAR: «${matched.entryName}».`,
-				matched.entryName,
-			);
-		}
-		if (typeof source !== "string") {
-			const bytes = arcFile.extraction;
-			if (!(bytes instanceof Uint8Array)) continue;
-			if (bytes.byteLength > maxEntryBytes || actualTotal + bytes.byteLength > maxTotalBytes) {
+	let succeeded = false;
+
+	try {
+		const extractedFiles = extractor.extract({
+			files: (fh) => byRawPath.has(fh.name) && !fh.flags.directory,
+		});
+
+		let actualTotal = 0;
+		for (const arcFile of extractedFiles.files) {
+			const matched = byRawPath.get(arcFile.fileHeader.name);
+			if (!matched) continue;
+			if (
+				arcFile.fileHeader.unpSize > maxEntryBytes ||
+				actualTotal + arcFile.fileHeader.unpSize > maxTotalBytes
+			) {
 				throw new ArchiveSecurityError(
 					"zip_bomb_size_limit_exceeded",
 					`Файл «${matched.entryName}» превысил безопасный лимит размера распаковки RAR.`,
 					matched.entryName,
 				);
 			}
-			await mkdir(path.dirname(targetPath), { recursive: true });
-			await writeFile(targetPath, bytes);
+			const targetPath = path.resolve(resolvedRoot, matched.entryName);
+			if (!targetPath.startsWith(resolvedRoot + path.sep)) {
+				throw new ArchiveSecurityError(
+					"zip_slip_traversal",
+					`Отклонён выход целевого пути RAR: «${matched.entryName}».`,
+					matched.entryName,
+				);
+			}
+			if (typeof source !== "string") {
+				const bytes = arcFile.extraction;
+				if (!(bytes instanceof Uint8Array)) continue;
+				if (bytes.byteLength > maxEntryBytes || actualTotal + bytes.byteLength > maxTotalBytes) {
+					throw new ArchiveSecurityError(
+						"zip_bomb_size_limit_exceeded",
+						`Файл «${matched.entryName}» превысил безопасный лимит размера распаковки RAR.`,
+						matched.entryName,
+					);
+				}
+				await mkdir(path.dirname(targetPath), { recursive: true });
+				await writeFile(targetPath, bytes);
+			}
+			const info = await assertSafeExtractedFile(resolvedRoot, targetPath, matched.entryName);
+			if (!info) continue;
+			if (info.size > maxEntryBytes || actualTotal + info.size > maxTotalBytes) {
+				throw new ArchiveSecurityError(
+					"zip_bomb_size_limit_exceeded",
+					`Файл «${matched.entryName}» превысил безопасный лимит размера распаковки RAR.`,
+					matched.entryName,
+				);
+			}
+			actualTotal += info.size;
+			results.push({ filePath: targetPath, entryName: matched.entryName });
 		}
-		const info = await assertSafeExtractedFile(resolvedRoot, targetPath, matched.entryName);
-		if (!info) continue;
-		if (info.size > maxEntryBytes || actualTotal + info.size > maxTotalBytes) {
-			await removeFileSafe(targetPath);
-			throw new ArchiveSecurityError(
-				"zip_bomb_size_limit_exceeded",
-				`Файл «${matched.entryName}» превысил безопасный лимит размера распаковки RAR.`,
-				matched.entryName,
+		succeeded = true;
+		return results;
+	} finally {
+		if (!succeeded) {
+			const cleanupSet = new Set<string>(
+				candidatePaths.filter((candidate) => !preExisting.has(candidate)),
 			);
+			for (const item of results) {
+				if (!preExisting.has(item.filePath)) cleanupSet.add(item.filePath);
+			}
+			await Promise.all(Array.from(cleanupSet).map((p) => removeFileSafe(p)));
 		}
-		actualTotal += info.size;
-		results.push({ filePath: targetPath, entryName: matched.entryName });
 	}
-	return results;
 }

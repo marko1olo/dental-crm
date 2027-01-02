@@ -200,8 +200,11 @@ export async function executeShiftAutofillTransaction(
 			sterilRows.push(...rows);
 		}
 
+		const rawBatchPackCount = body.packagedItemsCount === undefined ? Number.NaN : Number(body.packagedItemsCount);
+		const safeBatchPackCount =
+			Number.isFinite(rawBatchPackCount) && rawBatchPackCount > 0 ? Math.floor(rawBatchPackCount) : 0;
 		const sterilWithCounts = sterilRows.map((row) =>
-			Object.assign(row, { packagedItemsCount: Math.max(1, Number(body.packagedItemsCount || 1)) }),
+			Object.assign(row, { packagedItemsCount: safeBatchPackCount }),
 		);
 
 		return { insertedSteril: sterilWithCounts, insertedDates, skippedDates };
@@ -299,10 +302,11 @@ export async function executeShiftAutofillTransaction(
 
 	const sterilWithCounts = sterilRows.map((row, idx) => {
 		const f = autoclaveCycles[idx];
-		const packCount = Number(
-			f?.packagedItemsCount ?? f?.count ?? body.packagedItemsCount ?? 1,
-		);
-		return Object.assign(row, { packagedItemsCount: Number.isFinite(packCount) && packCount > 0 ? packCount : 1 });
+		const rawPackCount = f?.packagedItemsCount ?? f?.count ?? body.packagedItemsCount;
+		const packCount = rawPackCount === undefined ? Number.NaN : Number(rawPackCount);
+		return Object.assign(row, {
+			packagedItemsCount: Number.isFinite(packCount) && packCount > 0 ? Math.floor(packCount) : 0,
+		});
 	});
 
 	return {

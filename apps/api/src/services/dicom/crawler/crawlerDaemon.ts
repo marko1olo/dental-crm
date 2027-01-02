@@ -12,6 +12,8 @@ import { dicomStoragePackagingService } from "../DicomStoragePackagingService.js
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import {
 	DEBOUNCE_FILE_STABILIZE_MS,
+	MAX_CRAWLER_ERRORS,
+	createBoundedErrorPusher,
 	type DicomCrawlerDiscoveredStudy,
 	type DicomArchiveInspectionResult,
 	type DicomCrawlerDaemonConfig,
@@ -42,7 +44,6 @@ import {
 } from "./ingestPipeline.js";
 import { dicomIngestLogger } from "../ingest/dicomIngestLogger.js";
 
-const MAX_CRAWLER_ERRORS = 200;
 const MAX_STUDY_REGISTRY_ENTRIES = 5000;
 const MAX_CHAIR_FOLDER_MAPPINGS = 256;
 
@@ -68,6 +69,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	private lastScanAt: Date | null = null;
 	private lastScanDurationMs = 0;
 	private errors: string[] = [];
+	private readonly boundedPushError = createBoundedErrorPusher(this.errors, MAX_CRAWLER_ERRORS);
 
 	// Ограниченный реестр обнаруженных исследований: StudyInstanceUID -> Study
 	private registeredStudies = new BoundedTtlMap<string, DicomCrawlerDiscoveredStudy>({
@@ -289,10 +291,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	}
 
 	private pushError(message: string): void {
-		if (this.errors.length >= MAX_CRAWLER_ERRORS) {
-			this.errors.splice(0, this.errors.length - MAX_CRAWLER_ERRORS + 1);
-		}
-		this.errors.push(message);
+		this.boundedPushError(message);
 	}
 
 	private trimErrors(): void {
@@ -408,7 +407,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 	}
 
 	public async inspectZipForDicom(filePath: string): Promise<DicomArchiveInspectionResult> {
-		return inspectArchive(filePath, this.errors);
+		return inspectArchive(filePath, this.boundedPushError);
 	}
 
 	public async readZipEntryPrefix(
@@ -434,7 +433,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 					this.totalJunkBytesFiltered += bytes;
 				},
 			},
-			this.errors,
+			this.boundedPushError,
 		);
 	}
 
@@ -453,7 +452,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 					this.totalJunkBytesFiltered += bytes;
 				},
 			},
-			this.errors,
+			this.boundedPushError,
 		);
 	}
 
@@ -483,6 +482,7 @@ export class DicomCrawlerDaemon extends EventEmitter {
 			registeredStudies: this.registeredStudies,
 			fingerprintIndex: this.fingerprintIndex,
 			errors: this.errors,
+			pushError: this.boundedPushError,
 			activeChairId: activeChairId ?? null,
 			incrementDuplicatesAvoided: () => {
 				this.duplicatesAvoided++;

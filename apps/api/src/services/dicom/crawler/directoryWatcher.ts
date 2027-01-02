@@ -47,7 +47,7 @@ function hasSkippedWatchSubdirSegment(relPath: string): boolean {
 	return false;
 }
 
-async function isPathInsideRootWithoutSymlinks(rootDir: string, targetPath: string): Promise<boolean> {
+export async function isPathInsideRootWithoutSymlinks(rootDir: string, targetPath: string): Promise<boolean> {
 	const resolvedRoot = path.resolve(rootDir);
 	const resolvedTarget = path.resolve(targetPath);
 	const rel = path.relative(resolvedRoot, resolvedTarget);

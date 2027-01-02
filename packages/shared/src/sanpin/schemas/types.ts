@@ -62,8 +62,7 @@ export const sterilizerPackagingTypeSchema = z.enum([
 	"kraft_self_adhesive",
 	"laminated_heat_sealed",
 	"metal_cassette",
-	"bix_filter",
-	"unpacked",
+	"other",
 ]);
 export type SterilizerPackagingType = z.infer<typeof sterilizerPackagingTypeSchema>;
 

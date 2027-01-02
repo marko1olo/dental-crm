@@ -64,6 +64,10 @@ export interface StreamZipOptions {
 	readonly quarantineUnsafeEntries?: boolean | undefined;
 	/** Необязательный фильтр пропуска нерелевантных записей (например .exe/.dll) до распаковки. */
 	readonly skipEntry?: ((cleanPath: string, rawSizeBytes: number) => boolean) | undefined;
+	/** Таймаут вызова внешнего архиватора (7-Zip) в мс. */
+	readonly timeoutMs?: number | undefined;
+	/** Сигнал отмены длительных операций инспекции/распаковки (7-Zip). */
+	readonly signal?: AbortSignal | undefined;
 }
 
 export interface ArchiveEntryDescriptor {

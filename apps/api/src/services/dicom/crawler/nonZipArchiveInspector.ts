@@ -32,7 +32,9 @@ import {
 	JUNK_VIEWER_PATH_REGEX,
 	ZIP_MAX_HEADER_PREFIX,
 	buildContentHashArchiveStudyUid,
+	recordCrawlerError,
 	type ArchiveStatsCollector,
+	type ErrorCollector,
 	type StudyUnpackMetadata,
 } from "./types.js";
 
@@ -42,6 +44,7 @@ export const MAX_DICOM_ARCHIVE_ENTRY_BYTES = 128 * 1024 * 1024;
 export const MAX_DICOM_ARCHIVE_TOTAL_BYTES = 512 * 1024 * 1024;
 export const MAX_DICOM_ARCHIVE_COMPRESSION_RATIO = 100;
 export const MAX_DICOM_ARCHIVE_ENTRIES = 5000;
+export const MAX_INSPECT_PROBE_CANDIDATES = 5;
 
 export function getNormalizedDicomArchiveExt(fileName: string): string {
 	// Strip NTFS trailing spaces/dots so "viewer.exe " or "script.bat." cannot bypass the blocklist
@@ -109,7 +112,7 @@ function buildDicomArchiveOptions(
 export async function inspectNonZipArchiveForDicom(
 	filePath: string,
 	formatId: "seven_zip" | "rar",
-	errorsCollector?: string[],
+	errorsCollector?: ErrorCollector,
 ): Promise<DicomArchiveInspectionResult> {
 	let stats: Awaited<ReturnType<typeof lstat>>;
 	try {
@@ -133,7 +136,7 @@ export async function inspectNonZipArchiveForDicom(
 		const options = buildDicomArchiveOptions();
 		const listing = await listArchiveEntries(filePath, formatId, options);
 		for (const warning of listing.warnings) {
-			errorsCollector?.push(warning);
+			recordCrawlerError(errorsCollector, warning);
 		}
 
 		const explicitCandidates = listing.entries.filter((e) => isDicomCandidateEntry(e.entryName));
@@ -142,33 +145,56 @@ export async function inspectNonZipArchiveForDicom(
 				? explicitCandidates
 				: listing.entries.filter((e) => e.declaredUncompressedBytes >= 132);
 
-		const firstEntry = finalCandidates[0];
-		if (!firstEntry) {
+		if (finalCandidates.length === 0) {
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
 
 		probeTempDir = await mkdtemp(path.join(tmpdir(), "dente-dicom-arc-probe-"));
-		const extractedFirst = await extractArchiveEntryToFile(
-			filePath,
-			formatId,
-			firstEntry.entryName,
-			probeTempDir,
-			options,
-		);
-		if (!extractedFirst) {
+		const probeCandidates = finalCandidates.slice(0, MAX_INSPECT_PROBE_CANDIDATES);
+		let matchedCandidate: (typeof finalCandidates)[number] | null = null;
+		let matchedPrefixBuffer: Buffer | null = null;
+
+		for (const candidate of probeCandidates) {
+			const extractedProbe = await extractArchiveEntryToFile(
+				filePath,
+				formatId,
+				candidate.entryName,
+				probeTempDir,
+				options,
+			);
+			if (!extractedProbe) {
+				continue;
+			}
+			try {
+				const prefixBuffer = await readFilePrefixAsync(extractedProbe.filePath, ZIP_MAX_HEADER_PREFIX);
+				if (prefixBuffer.length < 132) {
+					continue;
+				}
+				const isPart10Dicom = hasDicomPart10Magic(prefixBuffer);
+				const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(candidate.entryName);
+				if (isPart10Dicom || isDicomdir) {
+					matchedCandidate = candidate;
+					matchedPrefixBuffer = prefixBuffer;
+					break;
+				}
+			} finally {
+				await unlink(extractedProbe.filePath).catch((unlinkErr: unknown) => {
+					const code =
+						typeof unlinkErr === "object" && unlinkErr !== null && "code" in unlinkErr
+							? Reflect.get(unlinkErr, "code")
+							: undefined;
+					if (code !== "ENOENT") {
+						logger.debug({ err: safeLogError(unlinkErr), filePath: extractedProbe.filePath }, "Probe candidate cleanup skipped");
+					}
+				});
+			}
+		}
+
+		if (!matchedCandidate || !matchedPrefixBuffer) {
 			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 		}
 
-		const prefixBuffer = await readFilePrefixAsync(extractedFirst.filePath, ZIP_MAX_HEADER_PREFIX);
-		if (prefixBuffer.length < 132) {
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
-
-		const isPart10Dicom = hasDicomPart10Magic(prefixBuffer);
-		const isDicomdir = /(?:^|\/)DICOMDIR$/i.test(firstEntry.entryName);
-		if (!isPart10Dicom && !isDicomdir) {
-			return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
-		}
+		const prefixBuffer = matchedPrefixBuffer;
 
 		let metadata: DicomIngestMetadata | null = null;
 		try {
@@ -200,7 +226,7 @@ export async function inspectNonZipArchiveForDicom(
 		};
 	} catch (err: unknown) {
 		const msg = err instanceof ArchiveSecurityError ? err.message : String(err);
-		errorsCollector?.push(`Ошибка инспекции архива ${filePath}: ${msg}`);
+		recordCrawlerError(errorsCollector, `Ошибка инспекции архива ${filePath}: ${msg}`);
 		logger.warn({ err: safeLogError(err), filePath, formatId }, "Non-ZIP DICOM archive inspection failed");
 		return { isDicomArchive: false, sliceCount: 0, totalArchiveBytes: stats.size, dicomFileNames: [], confidence: 0 };
 	} finally {
@@ -233,17 +259,17 @@ export async function unpackNonZipArchive(
 	destinationDir: string,
 	studyMetadata: StudyUnpackMetadata | undefined,
 	statsCollector: ArchiveStatsCollector | undefined,
-	errorsCollector: string[] | undefined,
+	errorsCollector: ErrorCollector | undefined,
 	writeArtifacts: (
 		resolvedDest: string,
 		extractedPaths: string[],
 		studyMetadata: StudyUnpackMetadata | undefined,
-		errorsCollector: string[] | undefined,
+		errorsCollector: ErrorCollector | undefined,
 	) => Promise<void>,
 ): Promise<string[]> {
 	const stats = await lstat(archivePath);
 	if (stats.isSymbolicLink() || !stats.isFile()) {
-		errorsCollector?.push(`Отклонён символический/недопустимый архив: ${archivePath}`);
+		recordCrawlerError(errorsCollector, `Отклонён символический/недопустимый архив: ${archivePath}`);
 		return [];
 	}
 
@@ -251,18 +277,20 @@ export async function unpackNonZipArchive(
 	const resolvedDest = path.resolve(destinationDir);
 	const extractedDicomPaths: string[] = [];
 	let extractedFiles: Array<{ filePath: string; entryName: string }> = [];
+	let listingEntryNames: string[] = [];
 
 	try {
 		const listing = await listArchiveEntries(archivePath, formatId, options);
 		for (const warning of listing.warnings) {
-			errorsCollector?.push(warning);
+			recordCrawlerError(errorsCollector, warning);
 		}
 		if (listing.entries.length === 0) return [];
+		listingEntryNames = listing.entries.map((entry) => entry.entryName);
 
 		extractedFiles = await extractArchiveEntriesToDir(
 			archivePath,
 			formatId,
-			listing.entries.map((entry) => entry.entryName),
+			listingEntryNames,
 			resolvedDest,
 			options,
 		);
@@ -317,7 +345,7 @@ export async function unpackNonZipArchive(
 			),
 		);
 		const msg = err instanceof ArchiveSecurityError ? err.message : String(err);
-		errorsCollector?.push(`Ошибка распаковки архива ${archivePath}: ${msg}`);
+		recordCrawlerError(errorsCollector, `Ошибка распаковки архива ${archivePath}: ${msg}`);
 		logger.warn({ err: safeLogError(err), archivePath, formatId }, "Non-ZIP DICOM archive unpack aborted");
 	}
 

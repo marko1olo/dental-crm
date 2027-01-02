@@ -104,11 +104,11 @@ describe("SanPiN 3.3686-21 Central Sterilization & PSO Quality Engine", () => {
 		assert.equal(barcode, "DNT-STER-CYC-204-TRAYSURGERY01-20261115");
 	});
 
-	it("deducts exactly 1 indicator per autoclave chamber cycle regardless of batch pouch count", () => {
-		// Shift batch of 12 pouches
-		const items12 = resolveConsumablesToDeduct(12);
+	it("deducts exactly 1 indicator per autoclave chamber cycle when specified and never invents pouches for null/metal_cassette", () => {
+		// Explicit disposable pouches + Class 5 indicator
+		const items12 = resolveConsumablesToDeduct(12, "kraft_self_adhesive", "class5_integrating");
 		assert.equal(items12.length, 2);
-		const pouch12 = items12.find((i) => i.name.includes("Крафт-пакеты") || i.name.includes("Пакеты"));
+		const pouch12 = items12.find((i) => i.name.includes("Пакеты"));
 		const indicator12 = items12.find((i) => /индикатор/i.test(i.name));
 		assert.ok(pouch12, "Pouch item must be present");
 		assert.ok(indicator12, "Indicator item must be present");
@@ -116,13 +116,20 @@ describe("SanPiN 3.3686-21 Central Sterilization & PSO Quality Engine", () => {
 		assert.equal(pouch12?.qty, 12, "Must deduct exactly 12 pouches");
 		assert.equal(indicator12?.qty, 1, "Must deduct strictly 1 indicator per chamber cycle (no over-deduction)!");
 
-		// Shift batch of 27 pouches
-		const items27 = resolveSterilizationConsumableItems(27);
+		// Explicit disposable helper with explicit indicator
+		const items27 = resolveSterilizationConsumableItems(27, "Стерильные пакеты (стерилизация)", "Индикаторы стерилизации 5 класса");
 		assert.equal(items27.length, 2);
 		const pouch27 = items27[0];
 		const indicator27 = items27[1];
 		assert.equal(pouch27?.qty, 27, "Must deduct 27 pouches for the shift");
 		assert.equal(indicator27?.qty, 1, "Must deduct strictly 1 indicator on chamber load (MANDATE 8v / Soft Stock)");
+
+		// Without explicit packaging/indicator -> 0 invented items
+		assert.deepEqual(resolveConsumablesToDeduct(12), []);
+		assert.deepEqual(resolveConsumablesToDeduct(12, "metal_cassette", "class5_integrating"), [
+			{ name: "Индикаторы стерилизации 5 класса", qty: 1, category: "consumable", unit: "шт" },
+		]);
+		assert.deepEqual(resolveConsumablesToDeduct(12, "metal_cassette", null), []);
 
 		// Heat-sealed and Class 6 indicator
 		const itemsHeatSealedClass6 = resolveConsumablesToDeduct(50, "kraft_heat_sealed", "class6_emulator");

@@ -38,12 +38,23 @@ export async function handleAutofillShift({
 
 	// Пакетное списание расходников стерилизации со склада клиники в единой транзакции (Мандаты 8e, 8n, 8bo)
 	for (const steril of insertedSteril) {
-		const cycleCount = steril.packagedItemsCount ?? body.packagedItemsCount ?? 1;
+		const rawCycleCount = steril.packagedItemsCount ?? body.packagedItemsCount;
+		const cycleCount =
+			typeof rawCycleCount === "number" && Number.isFinite(rawCycleCount) && rawCycleCount > 0
+				? Math.floor(rawCycleCount)
+				: 0;
+		const packagingType = steril.packagingType ?? null;
+		const shouldDeduct =
+			(cycleCount > 0 && (packagingType !== null || Boolean(steril.indicatorType))) ||
+			(steril.status !== "draft" && packagingType !== null && Boolean(steril.indicatorType));
+		if (!shouldDeduct) {
+			continue;
+		}
 		await executeSterilizationConsumablesDeduction({
 			organizationId,
 			userId: resolvedUserId,
-			count: Math.max(1, cycleCount),
-			packagingType: steril.packagingType ?? "kraft_self_adhesive",
+			count: cycleCount,
+			packagingType,
 			indicatorType: steril.indicatorType,
 			cycleNumber: steril.cycleNumber,
 			barcode: steril.barcode,

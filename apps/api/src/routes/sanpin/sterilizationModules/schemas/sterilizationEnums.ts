@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sterilizerPackagingTypeSchema } from "@dental/shared";
 import { isPlainRecord } from "../../../../lib/safeHttpJson.js";
 
 export function normalizeSterilizationBody(raw: unknown): Record<string, unknown> {
@@ -18,26 +19,30 @@ export function normalizeSterilizationBody(raw: unknown): Record<string, unknown
 		}
 	}
 
-	if (body.packagingType) {
-		const pt = String(body.packagingType).toLowerCase();
-		if (pt === "kraft_pouch" || pt === "kraft_bag" || pt === "kraft_heat_sealed") {
-			body.packagingType = "kraft_heat_sealed";
-		} else if (pt === "kraft_self_seal" || pt === "kraft_self_adhesive") {
-			body.packagingType = "kraft_self_adhesive";
-		} else if (pt.includes("laminat") || pt.includes("kombin")) {
-			body.packagingType = "laminated_heat_sealed";
-		} else if (pt.includes("casset") || pt.includes("kasset") || pt === "metal_cassette") {
-			body.packagingType = "metal_cassette";
-		} else if (pt.includes("unwrapped") || pt.includes("open") || pt === "unwrapped_open_tray") {
-			body.packagingType = "unwrapped_open_tray";
-		} else if (pt === "bix_no_filter") {
-			body.packagingType = "bix_no_filter";
-		} else if (pt === "bix_with_filter") {
-			body.packagingType = "bix_with_filter";
-		} else if (pt === "double_soft_crepe") {
-			body.packagingType = "double_soft_crepe";
-		} else {
-			body.packagingType = "kraft_heat_sealed";
+	if (body.packagingType !== undefined && body.packagingType !== null) {
+		if (typeof body.packagingType === "string") {
+			const pt = body.packagingType.trim().toLowerCase();
+			if (pt === "") {
+				body.packagingType = null;
+			} else if (pt === "kraft_pouch" || pt === "kraft_bag" || pt === "kraft_heat_sealed") {
+				body.packagingType = "kraft_heat_sealed";
+			} else if (pt === "kraft_self_seal" || pt === "kraft_self_adhesive") {
+				body.packagingType = "kraft_self_adhesive";
+			} else if (
+				pt === "laminated_heat_sealed" ||
+				pt === "kraft_bag_combined" ||
+				pt.includes("laminat") ||
+				pt.includes("kombin")
+			) {
+				body.packagingType = "laminated_heat_sealed";
+			} else if (pt.includes("casset") || pt.includes("kasset") || pt === "metal_cassette") {
+				body.packagingType = "metal_cassette";
+			} else if (pt === "other") {
+				body.packagingType = "other";
+			} else {
+				// Leave unknown values untouched so Zod fails closed with 400 instead of silently forcing kraft_heat_sealed or hitting PG18 23514.
+				body.packagingType = pt;
+			}
 		}
 	}
 
@@ -70,18 +75,7 @@ export function normalizeSterilizationBody(raw: unknown): Record<string, unknown
 	return body;
 }
 
-export const packagingTypeSchema = z
-	.enum([
-		"kraft_heat_sealed",
-		"kraft_self_adhesive",
-		"laminated_heat_sealed",
-		"metal_cassette",
-		"bix_filter",
-		"unpacked",
-		"other",
-	])
-	.optional()
-	.nullable();
+export const packagingTypeSchema = sterilizerPackagingTypeSchema.optional().nullable();
 
 export const indicatorTypeSchema = z
 	.enum([

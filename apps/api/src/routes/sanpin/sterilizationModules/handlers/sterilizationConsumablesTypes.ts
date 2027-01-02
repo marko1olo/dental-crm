@@ -36,37 +36,94 @@ export interface SterilizationDeductionItem {
 	readonly unit: string;
 }
 
+function resolveDisposablePouchName(packagingType?: string | null): string | null {
+	if (typeof packagingType !== "string") return null;
+	const pt = packagingType.trim().toLowerCase();
+	if (!pt) return null;
+	if (
+		pt === "metal_cassette" ||
+		pt === "other" ||
+		pt === "unpacked" ||
+		pt.startsWith("bix") ||
+		pt.includes("casset") ||
+		pt.includes("kasset") ||
+		pt.includes("crepe") ||
+		pt.includes("unwrapped")
+	) {
+		return null;
+	}
+	if (
+		pt === "kraft_heat_sealed" ||
+		pt === "kraft_pouch" ||
+		pt === "kraft_bag" ||
+		pt === "laminated_heat_sealed" ||
+		pt === "kraft_bag_combined" ||
+		pt.includes("heat") ||
+		pt.includes("laminat") ||
+		pt.includes("kombin")
+	) {
+		return "Пакеты комбинированные термосвариваемые (стерилизация)";
+	}
+	if (
+		pt === "kraft_self_adhesive" ||
+		pt === "kraft_self_seal" ||
+		pt.includes("adhesive")
+	) {
+		return "Пакеты самоклеящиеся (стерилизация)";
+	}
+	return null;
+}
+
+function resolveIndicatorItemName(indicatorType?: string | null): string | null {
+	if (typeof indicatorType !== "string") return null;
+	const ind = indicatorType.trim().toLowerCase();
+	if (!ind) return null;
+	if (ind.includes("6")) return "Индикаторы стерилизации 6 класса";
+	if (ind.includes("5")) return "Индикаторы стерилизации 5 класса";
+	if (ind.includes("4")) return "Индикаторы стерилизации 4 класса";
+	if (ind.includes("bio")) return "Биологические индикаторы стерилизации";
+	if (ind.includes("bowie")) return "Индикаторы теста Бови-Дика";
+	if (ind.includes("helix")) return "Индикаторы теста Хеликс";
+	return "Химические индикаторы стерилизации";
+}
+
 export function resolveConsumablesToDeduct(
 	count: number,
 	packagingType?: string | null,
 	indicatorType?: string | null,
 ): SterilizationDeductionItem[] {
-	const isKraftHeatSealed =
-		packagingType?.includes("heat") ||
-		packagingType === "kraft_heat_sealed" ||
-		packagingType?.includes("laminat");
-
-	const targetPouchName = isKraftHeatSealed
-		? "Пакеты комбинированные термосвариваемые (стерилизация)"
-		: "Крафт-пакеты самоклеящиеся 100×200 мм";
-
-	const targetIndicatorName = indicatorType?.includes("6")
-		? "Индикаторы стерилизации 6 класса"
-		: "Химические индикаторы стерилизации 5 класса";
-
-	return [
-		{ name: targetPouchName, qty: count, category: "consumable", unit: "шт" },
-		{ name: targetIndicatorName, qty: 1, category: "consumable", unit: "шт" }, // СТРОГО 1 ШТУКА НА КАМЕРУ!
-	];
+	const safeCount = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+	const items: SterilizationDeductionItem[] = [];
+	const targetPouchName = resolveDisposablePouchName(packagingType);
+	if (targetPouchName && safeCount > 0) {
+		items.push({ name: targetPouchName, qty: safeCount, category: "consumable", unit: "шт" });
+	}
+	const targetIndicatorName = resolveIndicatorItemName(indicatorType);
+	if (targetIndicatorName) {
+		// Строго 1 индикатор на загрузку камеры (только если тип индикатора передан явно).
+		items.push({ name: targetIndicatorName, qty: 1, category: "consumable", unit: "шт" });
+	}
+	return items;
 }
 
 export function resolveSterilizationConsumableItems(
 	count: number,
-	targetPouchName = "Крафт-пакеты для стерилизации 100×200 мм",
-	targetIndicatorName = "Индикаторы стерилизации 5 класс (пар)",
+	targetPouchName = "Стерильные пакеты (стерилизация)",
+	targetIndicatorName?: string | null,
 ): SterilizationDeductionItem[] {
-	return [
-		{ name: targetPouchName, qty: count, category: "consumable", unit: "шт" },
-		{ name: targetIndicatorName, qty: 1, category: "consumable", unit: "шт" }, // СТРОГО 1 ШТУКА НА КАМЕРУ!
-	];
+	const safeCount = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+	const items: SterilizationDeductionItem[] = [];
+	const pouch = targetPouchName.trim();
+	if (pouch && safeCount > 0) {
+		items.push({ name: pouch, qty: safeCount, category: "consumable", unit: "шт" });
+	}
+	if (typeof targetIndicatorName === "string" && targetIndicatorName.trim().length > 0) {
+		items.push({
+			name: targetIndicatorName.trim(),
+			qty: 1,
+			category: "consumable",
+			unit: "шт",
+		});
+	}
+	return items;
 }

@@ -17,11 +17,17 @@ export async function executeSterilizationConsumablesDeduction(
 	params: SterilizationDeductionParams,
 	externalTx?: TenantDb,
 ): Promise<SterilizationDeductionResult> {
-	const count = Math.max(1, params.count ?? 1);
+	const count =
+		typeof params.count === "number" && Number.isFinite(params.count) && params.count > 0
+			? Math.floor(params.count)
+			: 0;
 	const orgId = params.organizationId;
 	const itemsToDeduct = [...resolveConsumablesToDeduct(count, params.packagingType, params.indicatorType)].sort((a, b) =>
 		a.name.localeCompare(b.name),
 	);
+	if (itemsToDeduct.length === 0) {
+		return { success: true, deductedItems: [] };
+	}
 	const deductedSummary: Array<{
 		itemName: string;
 		quantityDeducted: number;
