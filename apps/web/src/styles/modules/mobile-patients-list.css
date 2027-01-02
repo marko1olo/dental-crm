@@ -381,9 +381,9 @@
 	min-width: 44px;
 	min-height: 44px;
 	border-radius: 12px;
-	background: rgba(34, 197, 94, 0.12);
-	border: 1px solid rgba(34, 197, 94, 0.28);
-	color: #16a34a;
+	background: rgba(21, 128, 61, 0.11);
+	border: 1px solid rgba(21, 128, 61, 0.34);
+	color: #166534;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -396,7 +396,7 @@
 
 .mobile-patient-chat-btn:active {
 	transform: scale(0.92);
-	background: rgba(34, 197, 94, 0.22);
+	background: rgba(21, 128, 61, 0.2);
 }
 
 .mobile-patient-chevron {

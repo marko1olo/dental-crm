@@ -92,21 +92,6 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
         </div>
       </div>
 
-      {chairLoad && chairLoad.occupancyPercent > 0 && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--line)]/40 overflow-hidden"
-          aria-hidden="true"
-        >
-          <div
-            className="h-full transition-all duration-300"
-            style={{
-              width: `${Math.max(4, chairLoad.occupancyPercent)}%`,
-              backgroundColor: chairAccentColor,
-            }}
-          />
-        </div>
-      )}
-
       {offscreenBelowHint && offscreenBelowHint.count > 0 && (
         <div className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 z-20">
           <DenteButton

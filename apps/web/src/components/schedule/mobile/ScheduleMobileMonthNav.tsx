@@ -63,7 +63,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
           <DenteButton
             variant="ghost"
             size="sm"
-            className="schedule-mobile-month-title min-w-[44px] min-h-[44px] h-11 px-0.5 gap-0 text-[13px] font-semibold"
+            className="schedule-mobile-month-title min-w-[44px] min-h-[44px] h-11 px-1 gap-0 text-[13px] font-semibold"
             onClick={onTodayClick}
             title={`${monthHeaderTitle} — перейти на сегодня`}
             aria-label={`${monthHeaderTitle} — перейти на сегодня`}
@@ -72,7 +72,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
             {compactTitle}
           </DenteButton>
         ) : (
-          <div className="schedule-mobile-month-title px-0.5" title={monthHeaderTitle}>
+          <div className="schedule-mobile-month-title px-1" title={monthHeaderTitle}>
             {compactTitle}
           </div>
         )}

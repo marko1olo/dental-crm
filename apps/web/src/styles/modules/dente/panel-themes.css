@@ -197,12 +197,10 @@ details.schedule-secret-collapsible summary:hover {
 .documents-panel,
 .settings-panel,
 .visit-panel,
-.schedule-panel,
 #patients,
 #documents,
 #settings,
 #visit,
-#schedule,
 #finance {
 	background: var(--paper);
 	border: 1px solid var(--line);
@@ -228,7 +226,12 @@ details.schedule-secret-collapsible summary:hover {
 
 #schedule,
 .schedule-panel {
-	padding: 12px 16px;
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	padding: 0;
+	box-shadow: none;
+	scroll-margin-top: 68px;
 }
 
 .finance-panel {

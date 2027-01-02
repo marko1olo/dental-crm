@@ -56,6 +56,7 @@ export function PatientDetailsPanel({
 					onOpenPatientCardModal={onOpenPatientCardModal}
 					onOpenLoyaltyModal={onOpenLoyaltyModal}
 					onExecuteSomaticNorm={executePatientSomaticNorm}
+					showWhatsappAction={false}
 					savePillNode={
 						<PatientCardSavePill
 							hasSelectedPatient={Boolean(selectedPatient)}

@@ -461,9 +461,9 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				isTightCard
 					? "py-[2px] gap-[1px] leading-none"
 					: isMediumCard
-						? "py-1 gap-0.5 leading-tight"
+						? "py-0.5 gap-0 leading-tight"
 						: isCompactStandardHeader
-							? "py-1 gap-0.5 leading-tight"
+							? "py-0.5 gap-0 leading-tight"
 							: proportionalHeight >= 140
 								? "py-2 gap-1 leading-tight"
 								: proportionalHeight >= 96
@@ -568,7 +568,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 							>
 								<div className={`appointment-card-row-header flex items-center justify-between gap-1.5 w-full min-w-0 shrink-0 ${
 									isMediumCard
-										? "h-5 min-h-[20px] [&_.dente-ui-btn]:!h-5 [&_.dente-ui-btn]:!min-h-[20px] [&_.dente-ui-btn]:!max-h-[20px] [&_.dente-ui-btn]:!px-1.5 [&_.dente-ui-btn]:!text-[11px]"
+										? "h-7 min-h-[28px] [&_.dente-ui-btn]:!h-7 [&_.dente-ui-btn]:!min-h-[28px] [&_.dente-ui-btn]:!max-h-[28px] [&_.dente-ui-btn]:!px-1.5 [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
 										: isCompactStandardHeader
 											? "h-7 min-h-[28px] [&_.dente-ui-btn]:!h-7 [&_.dente-ui-btn]:!min-h-[28px] [&_.dente-ui-btn]:!max-h-[28px] [&_.dente-ui-btn]:!px-2 [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
 											: "h-7 min-h-[28px]"
@@ -765,7 +765,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 					</div>
 
 					{/* Right action rail spans both rows so status pill and footer CTA share one exact right edge */}
-					<div className={`appointment-card-right-rail flex items-center shrink-0 ${isTightCard ? "[&_.appointment-action-more]:!w-5 [&_.appointment-action-more]:!min-w-[20px] [&_.appointment-action-more]:!max-w-[20px]" : ""}`}>
+					<div className="appointment-card-right-rail flex items-center shrink-0">
 						<AppointmentQuickActionsMenu
 							variant="header" appointment={a} pName={pName} patObj={patObj} docObj={docObj}
 							effectiveChairs={effectiveChairs} doctors={doctors} dashboard={dashboard}

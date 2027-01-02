@@ -117,7 +117,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 					className={
 						collapsed
 							? "setup-checklist-sidebar-btn dente-tablet-touch-target"
-							: "setup-checklist-sidebar-btn justify-between px-1.5 gap-1 text-[11px] [&>span]:flex-1 [&>span]:min-w-0 [&>span]:whitespace-nowrap [&>span]:text-left dente-tablet-touch-target"
+							: "setup-checklist-sidebar-btn justify-between px-2 gap-1 text-xs [&>span]:flex-1 [&>span]:min-w-0 [&>span]:whitespace-nowrap [&>span]:text-left dente-tablet-touch-target"
 					}
 					title={`Настройка клиники: ${completedCount} из ${totalCount}`}
 					aria-label={`Настройка клиники: ${completedCount} из ${totalCount}`}
@@ -128,7 +128,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 						) : undefined
 					}
 				>
-					{!collapsed ? `Настройка клиники: ${completedCount} из ${totalCount}` : undefined}
+					{!collapsed ? `Настройка: ${completedCount} из ${totalCount}` : undefined}
 				</DenteButton>
 			</div>
 		);

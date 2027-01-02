@@ -19,13 +19,13 @@ import type { ScheduleStaffMember } from "./appointmentCardTypes";
  * Identical height (28px), radius (8px / rounded-lg), sans font (12px), and hairline border.
  */
 export const SCHEDULE_CARD_CONTROL_CLASS =
-	"h-7 min-h-[28px] max-h-[28px] md:[&.dente-ui-btn]:h-7 md:[&.dente-ui-btn]:min-h-[28px] md:[&.dente-ui-btn]:max-h-[28px] md:[&.dente-ui-btn]:px-2.5 md:[&.dente-ui-btn]:gap-1 md:[&.dente-ui-btn]:leading-none px-2.5 rounded-lg text-xs leading-none font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/50 text-[var(--ink)] shrink-0 gap-1 transition-colors";
+	"h-7 min-h-[28px] max-h-[28px] md:h-7 md:min-h-[28px] md:max-h-[28px] md:px-2.5 md:gap-1 md:leading-none px-2.5 rounded-lg text-xs leading-none font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/50 text-[var(--ink)] shrink-0 gap-1 transition-colors";
 
 export const SCHEDULE_CARD_ICON_CONTROL_CLASS =
-	"h-7 w-7 min-h-[28px] min-w-[28px] max-h-[28px] max-w-[28px] md:[&.dente-ui-btn]:h-7 md:[&.dente-ui-btn]:w-7 md:[&.dente-ui-btn]:min-h-[28px] md:[&.dente-ui-btn]:min-w-[28px] md:[&.dente-ui-btn]:max-h-[28px] md:[&.dente-ui-btn]:max-w-[28px] md:[&.dente-ui-btn]:p-0 p-0 rounded-lg text-xs leading-none font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/50 text-[var(--muted)] hover:text-[var(--ink)] shrink-0 transition-colors";
+	"h-7 w-7 min-h-[28px] min-w-[28px] max-h-[28px] max-w-[28px] md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-h-[28px] md:max-w-[28px] md:p-0 p-0 rounded-lg text-xs leading-none font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/50 text-[var(--muted)] hover:text-[var(--ink)] shrink-0 transition-colors";
 
 export const SCHEDULE_CARD_GHOST_ICON_CONTROL_CLASS =
-	"h-7 w-7 min-h-[28px] min-w-[28px] max-h-[28px] max-w-[28px] md:[&.dente-ui-btn]:h-7 md:[&.dente-ui-btn]:w-7 md:[&.dente-ui-btn]:min-h-[28px] md:[&.dente-ui-btn]:min-w-[28px] md:[&.dente-ui-btn]:max-h-[28px] md:[&.dente-ui-btn]:max-w-[28px] md:[&.dente-ui-btn]:p-0 p-0 rounded-lg text-xs leading-none font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] shrink-0 transition-colors";
+	"h-7 w-7 min-h-[28px] min-w-[28px] max-h-[28px] max-w-[28px] md:h-7 md:w-7 md:min-h-[28px] md:min-w-[28px] md:max-h-[28px] md:max-w-[28px] md:p-0 p-0 rounded-lg text-xs leading-none font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] shrink-0 transition-colors";
 
 export interface AppointmentCardChipProps {
 	readonly tone?: DenteBadgeTone | undefined;
@@ -101,12 +101,13 @@ export const AppointmentToothChip: React.FC<AppointmentToothChipProps> = ({
 	return (
 		<AppointmentCardChip
 			tone="neutral"
-			icon={<DentalToothIcon size={11} className="w-3 h-3 shrink-0 opacity-75" />}
+			icon={<DentalToothIcon size={11} className="w-3 h-3 shrink-0 opacity-85" />}
 			tabularNums
 			title={fullTeethTitle}
 			ariaLabel={formatTeethCompactLabel(teethList) || fullTeethTitle}
 			testId={`appointment-teeth-badge-${appointmentId}`}
 			wrapperClassName="shrink-0 whitespace-nowrap"
+			className="schedule-tooth-chip font-semibold"
 		>
 			{numericLabel}
 		</AppointmentCardChip>

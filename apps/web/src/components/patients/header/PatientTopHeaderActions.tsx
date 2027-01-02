@@ -19,6 +19,7 @@ export interface PatientTopHeaderActionsProps {
 	readonly saveState: string;
 	readonly selectedPatient: PatientHeaderRecord | Patient | null | undefined;
 	readonly savePillNode?: React.ReactNode;
+	readonly showWhatsappAction?: boolean | undefined;
 }
 
 export function PatientTopHeaderActions({
@@ -34,6 +35,7 @@ export function PatientTopHeaderActions({
 	saveState,
 	selectedPatient,
 	savePillNode,
+	showWhatsappAction = true,
 }: PatientTopHeaderActionsProps) {
 	void isDirty;
 	void saveState;
@@ -72,18 +74,20 @@ export function PatientTopHeaderActions({
 				<span>Начать приём</span>
 			</DenteButton>
 
-			<DenteButton
-				type="button"
-				variant="secondary"
-				size="sm"
-				onClick={handleWhatsApp}
-				className="min-h-[44px] md:min-h-[32px] md:h-8 px-2.5 font-semibold text-xs gap-1.5 hover:border-[var(--teal)] shrink-0"
-				title="Открыть чат WhatsApp с пациентом"
-				data-testid="patient-card-whatsapp-btn"
-				leftIcon={<MessageSquare size={13} className="text-[var(--ok-fg)] shrink-0" />}
-			>
-				<span>WhatsApp</span>
-			</DenteButton>
+			{showWhatsappAction && (
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={handleWhatsApp}
+					className="min-h-[44px] md:min-h-[32px] md:h-8 px-2.5 font-semibold text-xs gap-1.5 hover:border-[var(--teal)] shrink-0"
+					title="Открыть чат WhatsApp с пациентом"
+					data-testid="patient-card-whatsapp-btn"
+					leftIcon={<MessageSquare size={13} className="text-[var(--ok-fg)] shrink-0" />}
+				>
+					<span>WhatsApp</span>
+				</DenteButton>
+			)}
 
 			<PatientTopHeaderMenu
 				selectedPatient={selectedPatient}

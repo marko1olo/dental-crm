@@ -67,3 +67,11 @@
 	display: inline !important;
 	white-space: nowrap !important;
 }
+
+@layer components {
+	.schedule-tooth-chip {
+		background-color: var(--paper);
+		color: var(--ink);
+		border-color: var(--line-strong);
+	}
+}

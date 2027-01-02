@@ -83,9 +83,9 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 					</DenteButton>
 				</div>
 			)}
-			<p className="text-xs text-[var(--muted)] m-0 mt-auto flex items-start gap-1.5 leading-relaxed">
-				<Building2 size={12} className="shrink-0 mt-0.5" />
-				<span>Приём по гарантийным письмам ДМС</span>
+			<p className="text-xs text-[var(--ink-2)] m-0 mt-auto flex items-start gap-1.5 leading-relaxed">
+				<Building2 size={12} className="shrink-0 mt-0.5 text-[var(--ink-muted)]" aria-hidden="true" />
+				<span>Можно принимать по гарантийному письму ДМС</span>
 			</p>
 		</div>
 	);

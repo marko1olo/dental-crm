@@ -18,9 +18,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 50px;
-  height: 50px;
-  padding: 4px 2px;
+  min-height: 58px;
+  height: auto;
+  padding: 4px 2px 5px;
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -84,13 +84,13 @@
   width: 5px;
   height: 5px;
   border-radius: 9999px;
-  margin-top: 2px;
+  margin-top: 1px;
   background: var(--primary);
 }
 
 .schedule-mobile-day-dot-empty {
   width: 5px;
   height: 5px;
-  margin-top: 2px;
+  margin-top: 1px;
   visibility: hidden;
 }

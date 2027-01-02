@@ -63,7 +63,7 @@
 .schedule-mobile-month-cluster {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 8px;
   min-width: 0;
   flex-shrink: 0;
 }
@@ -75,7 +75,7 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   flex-shrink: 0;
-  padding: 0 2px;
+  padding: 0;
 }
 
 .schedule-mobile-nav-buttons {

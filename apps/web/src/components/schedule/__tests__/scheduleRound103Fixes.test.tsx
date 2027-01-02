@@ -101,7 +101,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 			</QueryClientProvider>,
 		);
 
-		assert.ok(html.includes("Настройка клиники: 3 из 5"), "Must render clear clinic setup progress label without ellipsis");
+		assert.ok(html.includes("Настройка: 3 из 5"), "Must render compact clinic setup progress label with right breathing room");
 		assert.ok(html.includes('title="Настройка клиники: 3 из 5"'), "Must preserve full clinic setup progress tooltip");
 		assert.ok(!html.includes("🚀"), "Must never render cartoon rocket emoji");
 		assert.ok(html.includes("lucide-rocket"), "Must render Lucide Rocket SVG icon");
@@ -318,7 +318,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 
 		assert.ok(html.includes('data-testid="chair-load-badge-c1"'), "Chair header must display load badge");
 		assert.ok(html.includes("3 записи · загрузка 62%"), "Chair load badge must render count and occupancy percent");
-		assert.ok(html.includes("width:62%"), "Chair header must render subtle occupancy bar");
+		assert.equal(html.includes("h-[2px]"), false, "Chair header must omit orphaned stub occupancy bar (waveA_r6)");
 		assert.ok(html.includes("08:00–20:00"), "Shift hours must remain visible in compact selector");
 	});
 
@@ -552,7 +552,7 @@ describe("Round 103 Schedule UI/UX Fixes (SCH-02..SCH-09)", () => {
 		assert.ok(procIdx > 0 && footerIdx > procIdx, "Standard 90m card must render procedure row ABOVE footer row (not crammed beside Оплатить)");
 		assert.equal(card90Html.includes("Контроль через неделю после рентгена"), false, "90m (122px) card must omit comment so footer CTA is never clipped");
 		assert.ok(card90Html.includes("line-clamp-2"), "90m card without signals must give procedure 2 full-width lines");
-		assert.ok(card90Html.includes("shrink-0 min-h-[22px]"), "Footer CTA row must never shrink vertically");
+		assert.ok(card90Html.includes("shrink-0 min-h-[28px]"), "Footer CTA row must keep >=28px desktop target and never shrink vertically");
 		assert.ok(card90Html.includes("Оплатить"), "Completed 90m card must keep Оплатить button");
 		assert.ok(card90Html.includes("Смирнов А.В."), "Multi-chair 90m card must show doctor in footer row");
 

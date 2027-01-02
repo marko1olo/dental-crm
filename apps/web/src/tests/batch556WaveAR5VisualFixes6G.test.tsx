@@ -28,6 +28,9 @@ import { PatientAvatar } from "../components/PatientAvatar";
 import { ProgressiveSetupChecklistWidget } from "../features/settings-onboarding/onboarding/ProgressiveSetupChecklistWidget";
 import { AppointmentStatusBadgeSelector } from "../components/schedule/appointmentPaymentBadges/AppointmentStatusBadgeSelector";
 import { ScheduleUnifiedToolbar } from "../components/schedule/ScheduleUnifiedToolbar";
+import { AppointmentToothChip } from "../components/schedule/appointmentCardModules/AppointmentCardChips";
+import { AppointmentFooterQuickActions } from "../components/schedule/appointmentCardModules/AppointmentFooterQuickActions";
+import { PatientTopHeader } from "../components/patients/header/PatientTopHeader";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const WEB_SRC = path.resolve(process.cwd(), "apps/web/src");
@@ -266,7 +269,8 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 		assert.equal(pickerHtml.includes("flex-col items-start justify-center"), false);
 
 		const policyHtml = renderToStaticMarkup(<InsurancePolicySection />);
-		assert.ok(policyHtml.includes("Приём по гарантийным письмам ДМС"));
+		assert.ok(policyHtml.includes("Можно принимать по гарантийному письму ДМС"));
+		assert.ok(policyHtml.includes("text-[var(--ink-2)]"));
 		assert.equal(policyHtml.includes("страховых компаний"), false);
 
 		const waActionsHtml = renderToStaticMarkup(
@@ -504,7 +508,9 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 				/>
 			</QueryClientProvider>,
 		);
-		assert.ok(checklistHtml.includes("Настройка клиники: 3 из 6"));
+		assert.ok(checklistHtml.includes("Настройка: 3 из 6"));
+		assert.ok(checklistHtml.includes('title="Настройка клиники: 3 из 6"'));
+		assert.equal(checklistHtml.includes("Настройка клиники: 3 из 6<"), false);
 		assert.equal(checklistHtml.includes("Запуск 3/6"), false);
 
 		const statusMicroHtml = renderToStaticMarkup(
@@ -539,5 +545,183 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 		);
 		assert.ok(toolbarHtml.includes("sm:min-h-[36px]"), "Schedule toolbar uses compact 36px min-height for <=176px header stack");
 		assert.ok(toolbarHtml.includes("py-0"));
+	});
+
+	it("7. waveA_r6 -> waveA_r7: border-free #schedule root, >=28px card footer, no stub occupancy bar, crisp tooth/chat contrast, mobile week dot & month gap, no duplicate header WhatsApp", () => {
+		const panelThemesRoot = postcss.parse(readFileSync(path.join(WEB_SRC, "styles/modules/dente/panel-themes.css"), "utf8"));
+		let scheduleBorderNone = false;
+		panelThemesRoot.walkRules((rule) => {
+			if (rule.selector.includes("#schedule") && rule.selector.includes(".schedule-panel")) {
+				rule.walkDecls("border", (d) => {
+					if (d.value.trim() === "none") scheduleBorderNone = true;
+				});
+			}
+		});
+		assert.equal(scheduleBorderNone, true, "#schedule must drop outer border so nested border depth stays < 4");
+
+		const themesRoot = postcss.parse(readFileSync(path.join(WEB_SRC, "styles/themes.css"), "utf8"));
+		let themesHasScheduleBorder = false;
+		themesRoot.walkRules((rule) => {
+			if (rule.selector.includes(".schedule-panel")) {
+				rule.walkDecls("border", () => {
+					themesHasScheduleBorder = true;
+				});
+			}
+		});
+		assert.equal(themesHasScheduleBorder, false, "themes.css must not re-add glass border on .schedule-panel");
+
+		const monthNavRoot = postcss.parse(readFileSync(path.join(WEB_SRC, "components/schedule/mobile/agendaStyles/agendaMonthNav.css"), "utf8"));
+		let monthClusterGap = "";
+		monthNavRoot.walkRules((rule) => {
+			if (rule.selector.trim() === ".schedule-mobile-month-cluster") {
+				rule.walkDecls("gap", (d) => {
+					monthClusterGap = d.value.trim();
+				});
+			}
+		});
+		assert.equal(monthClusterGap, "8px", "Month cluster keeps >=8px breathing room around Янв 2027");
+
+		const dayStripRoot = postcss.parse(readFileSync(path.join(WEB_SRC, "components/schedule/mobile/agendaStyles/agendaDayStrip.css"), "utf8"));
+		let dayCellMinH = 0;
+		let dayCellHeight = "";
+		dayStripRoot.walkRules((rule) => {
+			if (rule.selector.trim() === ".schedule-mobile-day-cell") {
+				rule.walkDecls("min-height", (d) => {
+					dayCellMinH = Number.parseInt(d.value, 10);
+				});
+				rule.walkDecls("height", (d) => {
+					dayCellHeight = d.value.trim();
+				});
+			}
+		});
+		assert.ok(dayCellMinH >= 58 && dayCellHeight === "auto", "Mobile week day cell must give enough room for dot inside border");
+
+		const cardUnifiedRoot = postcss.parse(readFileSync(path.join(WEB_SRC, "styles/scheduleStyles/scheduleCardUnified.css"), "utf8"));
+		let toothChipUsesInk = false;
+		cardUnifiedRoot.walkRules((rule) => {
+			if (rule.selector.trim() === ".schedule-tooth-chip") {
+				rule.walkDecls("color", (d) => {
+					if (d.value.trim() === "var(--ink)") toothChipUsesInk = true;
+				});
+			}
+		});
+		assert.equal(toothChipUsesInk, true, "Tooth chip uses high-contrast --ink token");
+
+		const patientsMobRoot = postcss.parse(readFileSync(path.join(WEB_SRC, "styles/modules/mobile-patients-list.css"), "utf8"));
+		let chatColor = "";
+		let chatBg: readonly [number, number, number, number] | null = null;
+		patientsMobRoot.walkRules((rule) => {
+			if (rule.selector.trim() === ".mobile-patient-chat-btn") {
+				rule.walkDecls("color", (d) => {
+					chatColor = d.value.trim();
+				});
+				rule.walkDecls("background", (d) => {
+					chatBg = parseRgbaTuple(d.value);
+				});
+			}
+		});
+		assert.ok(chatColor.startsWith("#") && chatBg, "Light chat button must define explicit hex color and rgba background");
+		const chatBgTuple = chatBg;
+		const effChatBg = mixRgb([chatBgTuple[0], chatBgTuple[1], chatBgTuple[2]], [255, 255, 255], chatBgTuple[3]);
+		const chatRatio = contrastRatio(parseHexRgb(chatColor), effChatBg);
+		assert.ok(chatRatio >= 4.5, `Light mobile chat icon contrast ${chatRatio.toFixed(2)} < 4.5:1`);
+
+		const toothHtml = renderToStaticMarkup(
+			<AppointmentToothChip teethList={[36]} fullTeethTitle="Зуб 36" appointmentId="a-tooth" />,
+		);
+		assert.ok(toothHtml.includes("schedule-tooth-chip"));
+
+		const dash = createTestDashboard({
+			patients: [createTestPatient({ id: "p-1", fullName: "Тест" })],
+			appointments: [],
+			clinicSettings: {
+				chairs: [createTestChair({ id: "c-1", name: "Кабинет 1" })],
+				staff: [createTestStaffMember({ id: "d-1", fullName: "Орлов А. В.", role: "doctor" })],
+				profile: { mode: "small_clinic", timezone: "UTC" },
+			},
+		});
+		const chairHtml = renderToStaticMarkup(
+			<ScheduleChairHeader
+				chair={{ id: "c-1", name: "Кабинет 1", color: "#e11d48" }}
+				chairIndex={0}
+				dailyTally={{ chairs: [{ chairId: "c-1", appointmentsCount: 1, occupancyPercent: 11 }] }}
+				effectiveChairAssignments={{}}
+				doctors={[]}
+				suggestedDoctor={null}
+				isSoloDoctor={false}
+				dateKey="2027-01-01"
+				dashboard={dash}
+				isToday={true}
+				currentHour={10}
+				activeHeaderDoctorPopoverChairId={null}
+				setActiveHeaderDoctorPopoverChairId={() => {}}
+				openAssignModal={() => {}}
+				handleConfirmAssignDoctor={() => {}}
+				handleUnassignDoctor={() => {}}
+				handleAssignDoctorWeek={() => {}}
+				handleAssignDoctorMonth={() => {}}
+				handleQuickSubstituteDoctor={() => {}}
+				handleBindDoctorToChair={() => {}}
+			/>,
+		);
+		assert.equal(chairHtml.includes("background-color:#e11d48;width:11%"), false, "Must not render orphaned 45px bottom occupancy bar under chair header");
+		assert.equal(chairHtml.includes("h-[2px]"), false, "Bottom 2px stub occupancy bar must be removed");
+
+		const footerHtml = renderToStaticMarkup(
+			<AppointmentFooterQuickActions
+				variant="footer"
+				appointment={createTestAppointment({ id: "a-ftr", status: "planned", patientId: "p-1", chairId: "c-1", doctorUserId: "d-1" })}
+				pName="Тест Пациент"
+				effectiveChairs={[createTestChair({ id: "c-1", name: "Кабинет 1" })]}
+				doctors={[createTestStaffMember({ id: "d-1", fullName: "Орлов А. В.", role: "doctor" })]}
+				dashboard={dash}
+				isHovered={false}
+				isMenuOpen={false}
+				onAppointmentClick={() => {}}
+				onToggleMenu={() => {}}
+				onCloseMenu={() => {}}
+				onQuickStatusChange={() => {}}
+				onAdjustDuration={() => {}}
+				onShiftLateness={() => {}}
+				onReassignChair={() => {}}
+				onReassignDoctor={() => {}}
+				onFreeSlotToWaitlist={() => {}}
+			/>,
+		);
+		assert.ok(footerHtml.includes("min-h-[28px]"), "Card footer button enforces >=28px desktop target");
+		assert.equal(footerHtml.includes("min-h-[22px]"), false);
+
+		const headerNoWa = renderToStaticMarkup(
+			<PatientTopHeader
+				selectedPatient={createTestPatient({ id: "p-hdr", fullName: "Смирнова Екатерина", phone: "+79164421890" })}
+				patientBalance={0}
+				patientCoreSaveState="idle"
+				patientCoreDirty={false}
+				onSavePatientCore={() => {}}
+				onOpenVisit={() => {}}
+				onBookAppointment={() => {}}
+				onOpenPatientCardModal={() => {}}
+				onOpenLoyaltyModal={() => {}}
+				onExecuteSomaticNorm={() => {}}
+				showWhatsappAction={false}
+			/>,
+		);
+		assert.equal(headerNoWa.includes('data-testid="patient-card-whatsapp-btn"'), false, "Header omits duplicate WhatsApp when right send panel is visible");
+
+		const headerDefault = renderToStaticMarkup(
+			<PatientTopHeader
+				selectedPatient={createTestPatient({ id: "p-hdr", fullName: "Смирнова Екатерина", phone: "+79164421890" })}
+				patientBalance={0}
+				patientCoreSaveState="idle"
+				patientCoreDirty={false}
+				onSavePatientCore={() => {}}
+				onOpenVisit={() => {}}
+				onBookAppointment={() => {}}
+				onOpenPatientCardModal={() => {}}
+				onOpenLoyaltyModal={() => {}}
+				onExecuteSomaticNorm={() => {}}
+			/>,
+		);
+		assert.ok(headerDefault.includes('data-testid="patient-card-whatsapp-btn"'), "Standalone header retains WhatsApp button by default");
 	});
 });

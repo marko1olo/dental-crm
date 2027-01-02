@@ -404,8 +404,8 @@ describe("Helium-45: Unified AppointmentCardChips SSOT", () => {
 		assert.ok(html122.includes(`data-testid="appointment-advance-badge-${APPT_ID}"`), "shows advance chip on PC");
 		assert.ok(html122.replace(/[\u00a0\u202f]/g, " ").includes("+15 000 ₽"), "renders formatted advance sum");
 		assert.ok(!html122.includes(commentText), "hides clipped comment on 122px card with signals row");
-		assert.ok(html122.includes("py-1"), "uses compact py-1 budget so 4 rows fit inside 122px with zero clipped tooth badge above Оплатить");
-		assert.ok(html122.includes("h-[22px] min-h-[22px]"), "uses 22px status header row on 122px 4-row card to prevent vertical clipping");
+		assert.ok(html122.includes("py-0.5"), "uses compact py-0.5 budget so 4 rows with 28px controls fit inside 122px");
+		assert.ok(html122.includes("h-7 min-h-[28px]"), "uses >=28px status header row on 122px 4-row card");
 		assert.ok(html122.includes("appointment-card-row-signals flex items-center flex-nowrap overflow-hidden gap-1.5 w-full min-w-0 h-5 shrink-0"), "signals row is shrink-0 h-5");
 		assert.ok(html122.includes("appointment-card-row-procedure flex items-center flex-nowrap h-5 shrink-0"), "procedure + tooth row is shrink-0 h-5 (never crushed above Оплатить)");
 		assert.ok(html122.includes(">46<"), "keeps tooth chip intact on 122px card with signals row");

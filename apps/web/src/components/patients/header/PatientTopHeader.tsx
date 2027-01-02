@@ -20,6 +20,7 @@ export interface PatientTopHeaderProps {
 	readonly onOpenLoyaltyModal: () => void;
 	readonly onExecuteSomaticNorm: () => void;
 	readonly savePillNode?: React.ReactNode;
+	readonly showWhatsappAction?: boolean | undefined;
 }
 
 export function PatientTopHeader({
@@ -35,6 +36,7 @@ export function PatientTopHeader({
 	onOpenLoyaltyModal,
 	onExecuteSomaticNorm,
 	savePillNode,
+	showWhatsappAction = true,
 }: PatientTopHeaderProps) {
 	const clinicTimezone = useEffectiveClinicTimezone();
 
@@ -107,6 +109,7 @@ export function PatientTopHeader({
 					saveState={patientCoreSaveState}
 					selectedPatient={selectedPatient}
 					savePillNode={savePillNode}
+					showWhatsappAction={showWhatsappAction}
 				/>
 			</div>
 		</div>
