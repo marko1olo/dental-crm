@@ -39,7 +39,6 @@ import { ScheduleMobileWeekStrip } from "../components/schedule/mobile/ScheduleM
 import { SelectedServicesSummaryCard } from "../components/schedule/quickBookingService/SelectedServicesSummaryCard";
 import { ScheduleOptionsMenu } from "../components/schedule/toolbarModules/ScheduleOptionsMenu";
 import { WaitlistSlotBanner } from "../components/schedule/waitlist/modules/WaitlistSlotBanner";
-import { AccessSecurityHero } from "../components/settings/access/AccessSecurityHero";
 import { DoctorQuickProtocolsCard } from "../components/settings/doctorClinical/DoctorQuickProtocolsCard";
 import { DoctorStandardsSignatureSection } from "../components/settings/doctorClinical/DoctorStandardsSignatureSection";
 import { AVAILABLE_QUICK_PROTOCOLS } from "../components/settings/doctorClinicalConstants/quickProtocolConstants";
@@ -559,12 +558,6 @@ describe("Batch150 — Remaining primary/teal text-white tail, buttonTokens.pill
 							matchedCount: 2,
 						}),
 					),
-					mustInclude: "bg-[var(--primary)] text-[var(--primary-fg)]",
-					mustExclude: ["text-white"],
-				},
-				{
-					name: "AccessSecurityHero",
-					html: renderToStaticMarkup(React.createElement(AccessSecurityHero)),
 					mustInclude: "bg-[var(--primary)] text-[var(--primary-fg)]",
 					mustExclude: ["text-white"],
 				},

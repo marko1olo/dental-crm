@@ -58,10 +58,12 @@
 }
 
 .mobile-inventory-drawer-close {
-	width: 36px;
-	height: 36px;
-	min-width: 36px;
-	min-height: 36px;
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	flex-shrink: 0;
 	border-radius: 50%;
 	background: var(--paper-soft);
 	border: none;
@@ -85,4 +87,33 @@
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
+}
+
+.low-spec-mode .mobile-inventory-drawer-backdrop,
+html.low-spec-mode .mobile-inventory-drawer-backdrop,
+html[data-perf="low"] .mobile-inventory-drawer-backdrop {
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	animation: none;
+	opacity: 1;
+}
+
+.low-spec-mode .mobile-inventory-drawer-surface,
+html.low-spec-mode .mobile-inventory-drawer-surface,
+html[data-perf="low"] .mobile-inventory-drawer-surface {
+	animation: none;
+	transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mobile-inventory-drawer-backdrop,
+	.mobile-inventory-drawer-surface {
+		animation: none;
+	}
+	.mobile-inventory-drawer-backdrop {
+		opacity: 1;
+	}
+	.mobile-inventory-drawer-surface {
+		transform: none;
+	}
 }

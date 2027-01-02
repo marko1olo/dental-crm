@@ -230,7 +230,7 @@ describe("Unified Offline Outbox SSOT & 4MB Chunked Upload", () => {
 		});
 		await voiceQueue.enqueue({
 			rawText: "Пациент жалуется на боль",
-			context: { patientId: "pat-unified-1" },
+			context: { patientId: "pat-unified-1", organizationId: "org-1" },
 		});
 		voiceQueue.dispose();
 

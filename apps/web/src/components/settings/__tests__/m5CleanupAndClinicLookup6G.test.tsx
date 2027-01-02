@@ -271,6 +271,9 @@ describe("M5-Cleanup: Dual-Stack removal & Clinic Lookup 6G", () => {
 				onSelectMode: () => {},
 			}),
 		);
-		assert.ok(presetHtml.includes("Соло-врач"), "СЛОМАНО: SovereignScalePresetsCard не отрисовал режим 'Соло-врач' (первичный режим по Мандату 8n).");
+		assert.ok(
+			presetHtml.includes("Личная практика"),
+			"СЛОМАНО: SovereignScalePresetsCard не отрисовал канонический профиль 'Личная практика' (08U / solo_doctor).",
+		);
 	});
 });

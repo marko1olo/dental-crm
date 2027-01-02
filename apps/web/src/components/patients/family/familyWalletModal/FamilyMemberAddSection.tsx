@@ -247,10 +247,10 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 					</DenteButton>
 				) : (
 					<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/60 flex flex-col gap-3">
-						<div className="flex items-center justify-between">
-							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-								<UserPlus className="w-3.5 h-3.5 text-[var(--primary-text)]" />
-								Добавить пациента в семью
+						<div className="flex items-center justify-between gap-2">
+							<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 min-w-0">
+								<UserPlus className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />
+								<span className="min-w-0 break-words">Добавить пациента в семью</span>
 							</span>
 							<DenteButton
 								type="button"
@@ -261,7 +261,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 									setSelectedPatient(null);
 									setSearchQuery("");
 								}}
-								className="w-7 h-7 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--ink)]"
+								className="w-7 h-7 md:min-h-[28px] md:min-w-[28px] max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 p-0 text-[var(--muted)] hover:text-[var(--ink)]"
 								title="Отмена"
 								aria-label="Отменить добавление родственника"
 								leftIcon={<X className="w-4 h-4 shrink-0" />}

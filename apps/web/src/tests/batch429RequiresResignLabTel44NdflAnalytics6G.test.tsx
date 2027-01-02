@@ -741,8 +741,17 @@ describe("Batch429 — requiresResign UI, Lab/Tel 44px, NDFL 2025, Analytics & P
 		const collapsedHtml = renderInteractivePnlMobileCards(pnl9, false);
 		assert.ok(collapsedHtml.includes("Статья расхода 6"));
 		assert.equal(collapsedHtml.includes("Статья расхода 7"), false);
-		assert.ok(collapsedHtml.includes("Показано 6 из 9 · скрыто ещё 3"));
+		assert.ok(collapsedHtml.includes("Показано 6 из 9 · ещё 3 статьи"));
 		assert.ok(collapsedHtml.includes("Показать все 9"));
+
+		const collapsed7 = renderInteractivePnlMobileCards(makeSamplePnl(7), false);
+		assert.ok(collapsed7.includes("Показано 6 из 7 · ещё 1 статья"));
+
+		const collapsed8 = renderInteractivePnlMobileCards(makeSamplePnl(8), false);
+		assert.ok(collapsed8.includes("Показано 6 из 8 · ещё 2 статьи"));
+
+		const collapsed11 = renderInteractivePnlMobileCards(makeSamplePnl(11), false);
+		assert.ok(collapsed11.includes("Показано 6 из 11 · ещё 5 статей"));
 
 		const expandedHtml = renderInteractivePnlMobileCards(pnl9, true);
 		assert.ok(expandedHtml.includes("Статья расхода 7"));

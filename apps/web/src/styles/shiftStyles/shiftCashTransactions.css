@@ -14,7 +14,7 @@
 	background: rgba(0, 0, 0, 0.45);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
-	animation: fadeIn 0.2s ease-out;
+	animation: mobileShiftFadeIn 0.2s ease-out forwards;
 }
 
 .mobile-shift-sheet-container {
@@ -28,7 +28,7 @@
 	box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.15);
 	display: flex;
 	flex-direction: column;
-	animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+	animation: mobileShiftSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 	box-sizing: border-box;
 }
 
@@ -61,8 +61,12 @@
 }
 
 .mobile-shift-sheet-close-btn {
-	width: 32px;
-	height: 32px;
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	flex-shrink: 0;
 	border-radius: 9999px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
@@ -102,10 +106,14 @@
 }
 
 .mobile-shift-chip {
+	min-height: 44px;
 	padding: 8px 14px;
 	border-radius: 10px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	font-size: 13.5px;
 	font-weight: 700;
 	color: var(--ink);
@@ -120,12 +128,41 @@
 	border-color: var(--teal);
 }
 
-@keyframes fadeIn {
+@keyframes mobileShiftFadeIn {
 	from { opacity: 0; }
 	to { opacity: 1; }
 }
 
-@keyframes slideUp {
+@keyframes mobileShiftSlideUp {
 	from { transform: translateY(100%); }
 	to { transform: translateY(0); }
+}
+
+.low-spec-mode .mobile-shift-sheet-backdrop,
+html.low-spec-mode .mobile-shift-sheet-backdrop,
+html[data-perf="low"] .mobile-shift-sheet-backdrop {
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	animation: none;
+	opacity: 1;
+}
+
+.low-spec-mode .mobile-shift-sheet-container,
+html.low-spec-mode .mobile-shift-sheet-container,
+html[data-perf="low"] .mobile-shift-sheet-container {
+	animation: none;
+	transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mobile-shift-sheet-backdrop,
+	.mobile-shift-sheet-container {
+		animation: none;
+	}
+	.mobile-shift-sheet-backdrop {
+		opacity: 1;
+	}
+	.mobile-shift-sheet-container {
+		transform: none;
+	}
 }

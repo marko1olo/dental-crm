@@ -12,6 +12,7 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LoyaltyStudioModal } from "../LoyaltyStudioModal";
@@ -243,7 +244,13 @@ describe("DENTE Dental Loyalty, Family Balance & Certificates SSOT Suite", () =>
 				issuedAtIso: "2026-01-01",
 				expiresAtIso: "2027-01-01",
 			};
-			const res = redeemGiftCertificate(cert, 400000); // 4,000 RUB invoice
+			const res = redeemGiftCertificate(
+				cert,
+				400000, // 4,000 RUB invoice
+				"2026-06-01",
+				DEFAULT_CLINIC_TIMEZONE,
+				new Date("2026-06-01T12:00:00.000Z"),
+			);
 			assert.equal(res.success, true);
 			assert.equal(res.redeemedAmountKop, 400000);
 			assert.equal(res.newBalanceKop, 600000);

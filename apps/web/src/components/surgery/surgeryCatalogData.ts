@@ -21,7 +21,10 @@ import {
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
-import { CANONICAL_IMPLANT_SYSTEMS } from "../implants/implantCatalogData";
+import {
+	CANONICAL_IMPLANT_SYSTEMS,
+	getImplantDemoReferencePrice,
+} from "../implants/implantCatalogData";
 import { getDefaultCanonicalImplantStock } from "../implants/implantQuickPresets";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
@@ -127,11 +130,11 @@ export const PERIOSTOTOMY_NORM_TEXT = "Инфильтрационная анес
 export const APICOECTOMY_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Трапециевидный разрез слизистой в проекции верхушки корня, отслоен лоскут. Трепанация кортикальной пластинки шаровидным бором. Резекция верхушки корня на 3 мм под углом 90°. Цистэктомия очага. Ретроградное пломбирование цементом МТА (минерал триоксид агрегат). Контроль гемостаза. Ушивание раны узловыми швами Монофиламент 5-0. Рекомендации даны.";
 export const PERICORONITIS_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Иссечение воспаленного слизистого капюшона над коронкой ретинированного зуба скальпелем. Промывание антисептиками (хлоргексидин 0.05%), йодоформная турунда. Гемостаз полный. Рекомендации даны.";
 export function getAnkylosSurgerySpec(): SurgeryImplantSystemSpec {
-	const isDemo = isDemoShowcaseMode();
+	const demoPrice = getImplantDemoReferencePrice("ankylos");
 	return {
 		id: "ankylos",
 		brandName: "Ankylos",
-		unitCostRub: isDemo ? 28000 : 0,
+		unitCostRub: demoPrice ? kopecksToRubles(demoPrice.implantCostKopecks) : 0,
 		popularLines: ["C/X TissueCare"],
 		platformName: "Коническое TissueCare Cone (Морзе)",
 		screwdriverType: "1.0 mm Hex / Ankylos Screwdriver",
@@ -148,8 +151,8 @@ export function getAnkylosSurgerySpec(): SurgeryImplantSystemSpec {
 		defaultLotNumber: "",
 		defaultSerialNumber: "",
 		defaultExpirationDate: "",
-		implantCostKopecks: isDemo ? 2800000n : 0n,
-		patientPriceKopecks: isDemo ? 5500000n : 0n,
+		implantCostKopecks: demoPrice?.implantCostKopecks ?? 0n,
+		patientPriceKopecks: demoPrice?.patientPriceKopecks ?? 0n,
 	};
 }
 
@@ -198,9 +201,10 @@ export function getSurgeryImplantSystems(): readonly SurgeryImplantSystemSpec[] 
 		const lotNumber = stockItem?.lotNumber || (isDemo ? `LOT-${id.slice(0, 3).toUpperCase()}-2024` : "");
 		const serialNumber = stockItem?.barcode ? stockItem.barcode.slice(-9) : (isDemo ? `SN-${id.slice(0, 3).toUpperCase()}-01` : "");
 		const expirationDate = stockItem?.expirationDate || (isDemo ? "2029-12-31" : "");
-		const implantCostKopecks = isDemo ? sys.implantCostKopecks : 0n;
-		const patientPriceKopecks = isDemo ? sys.patientPriceKopecks : 0n;
-		const unitCostRub = isDemo ? kopecksToRubles(sys.implantCostKopecks) : 0;
+		const demoPrice = getImplantDemoReferencePrice(id);
+		const implantCostKopecks = demoPrice?.implantCostKopecks ?? 0n;
+		const patientPriceKopecks = demoPrice?.patientPriceKopecks ?? 0n;
+		const unitCostRub = demoPrice ? kopecksToRubles(demoPrice.implantCostKopecks) : 0;
 
 		return {
 			id,

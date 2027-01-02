@@ -16,6 +16,8 @@ import {
 	computeOsteointegrationExpectedDate,
 	getImplantSystemById,
 } from "../surgeryCatalogData";
+import { kopecksToRubles } from "@dental/shared";
+import { CANONICAL_IMPLANT_SYSTEMS, getImplantDemoReferencePrice } from "../../implants/implantCatalogData";
 import { isDemoShowcaseMode, setRuntimeDemoMode } from "../../../lib/demoMode";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import {
@@ -210,20 +212,29 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 			assert.ok(sys.defaultTorqueNcm >= 25 && sys.defaultTorqueNcm <= 45, `Torque ${sys.defaultTorqueNcm} must be in safe range for ${sys.brandName}`);
 		}
 
-		// Demo Showcase Mode: fabricated showcase lots and reference prices are populated behind the demo gate
+		// Demo Showcase Mode: fabricated showcase lots and reference prices come from SSOT getImplantDemoReferencePrice
 		setRuntimeDemoMode(true);
 		try {
 			assert.equal(isDemoShowcaseMode(), true);
+			const canonicalSystems = Object.values(CANONICAL_IMPLANT_SYSTEMS);
 			for (const sys of getSurgeryImplantSystems()) {
 				assert.ok(sys.defaultLotNumber.length > 0, `Lot number must be populated in demo mode for ${sys.brandName}`);
-				assert.ok(sys.unitCostRub > 0, `unitCostRub must be populated in demo mode for ${sys.brandName}`);
-				assert.ok((sys.implantCostKopecks ?? 0n) > 0n, `implantCostKopecks must be populated in demo mode for ${sys.brandName}`);
-				assert.ok((sys.patientPriceKopecks ?? 0n) > 0n, `patientPriceKopecks must be populated in demo mode for ${sys.brandName}`);
+				const matched = canonicalSystems.find((c) => c.id === sys.id);
+				assert.ok(matched !== undefined, `System ${sys.id} must exist in CANONICAL_IMPLANT_SYSTEMS`);
+				const expectedRef = getImplantDemoReferencePrice(matched.id);
+				assert.ok(expectedRef !== null, `SSOT demo reference price must exist for ${sys.id}`);
+				assert.equal(sys.implantCostKopecks, expectedRef.implantCostKopecks, `implantCostKopecks must match SSOT for ${sys.brandName}`);
+				assert.equal(sys.patientPriceKopecks, expectedRef.patientPriceKopecks, `patientPriceKopecks must match SSOT for ${sys.brandName}`);
+				assert.equal(sys.unitCostRub, kopecksToRubles(expectedRef.implantCostKopecks), `unitCostRub must match SSOT for ${sys.brandName}`);
 			}
+			const osstemDemo = getImplantSystemById("osstem");
+			assert.equal(osstemDemo.unitCostRub, 12500, "Osstem demo unitCostRub must match implantCatalogData SSOT (12 500 ₽)");
 			const ankylosDemo = getAnkylosSurgerySpec();
-			assert.ok(ankylosDemo.unitCostRub > 0, "getAnkylosSurgerySpec unitCostRub must be populated in demo mode");
-			assert.ok((ankylosDemo.implantCostKopecks ?? 0n) > 0n, "getAnkylosSurgerySpec implantCostKopecks must be populated in demo mode");
-			assert.ok((ankylosDemo.patientPriceKopecks ?? 0n) > 0n, "getAnkylosSurgerySpec patientPriceKopecks must be populated in demo mode");
+			const ankylosRef = getImplantDemoReferencePrice("ankylos");
+			assert.ok(ankylosRef !== null);
+			assert.equal(ankylosDemo.implantCostKopecks, ankylosRef.implantCostKopecks, "getAnkylosSurgerySpec implantCostKopecks must match SSOT (33 000 ₽)");
+			assert.equal(ankylosDemo.patientPriceKopecks, ankylosRef.patientPriceKopecks, "getAnkylosSurgerySpec patientPriceKopecks must match SSOT (69 000 ₽)");
+			assert.equal(ankylosDemo.unitCostRub, 33000, "getAnkylosSurgerySpec unitCostRub must match SSOT (33 000 ₽)");
 		} finally {
 			setRuntimeDemoMode(null);
 		}

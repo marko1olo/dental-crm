@@ -91,14 +91,14 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 				>
 					{(close) => (
 						<div className="space-y-3" data-testid="patient-sentiment-popover">
-							<div className="flex items-center justify-between pb-2 border-b border-[var(--line-subtle)]">
-								<div className="font-bold text-sm">{info.label}</div>
+							<div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-subtle)]">
+								<div className="font-bold text-sm min-w-0 break-words">{info.label}</div>
 								<DenteButton
 									type="button"
 									variant="ghost"
 									size="sm"
 									onClick={close}
-									className="w-7 h-7 min-h-0 p-0 text-[var(--muted)]"
+									className="w-7 h-7 md:min-h-[28px] md:min-w-[28px] max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 p-0 text-[var(--muted)]"
 									aria-label="Закрыть"
 									leftIcon={<X className="w-4 h-4 shrink-0" />}
 								/>
