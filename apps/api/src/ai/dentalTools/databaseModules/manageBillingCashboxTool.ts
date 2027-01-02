@@ -74,6 +74,7 @@ const READ_ACTIONS = new Set([
 ]);
 
 const HARD_LOCK_ACTIONS = new Set([
+	"open_shift",
 	"record_payment",
 	"refund_payment",
 	"close_shift",

@@ -457,6 +457,10 @@ ${trustLevelDirective}${interactionModeDirective}
 ${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${screenContextSection}${toothNotationDirective}${localeDirective}${procedureProtocolSection}${planSection}${doctorProfileSection}${zone1Suffix}`;
 }
 
+/**
+ * @deprecated Боевой статический KV-префикс собирается в `compactStaticPrefix.ts`.
+ * Функция сохранена для тестов-бенчмарков сравнения (`discoveryCatalogAndBudget.test.ts` и др.).
+ */
 function buildLegacyFullStaticPrefix(): string {
 	return `Ты — Автономный Клинический Эксперт и Ассистент Врача-Стоматолога DENTE CRM (Solo Chairside Copilot).
 Твой статус: клинический Red Team соратник врача с презумпцией доказательности (EBM) 100%.

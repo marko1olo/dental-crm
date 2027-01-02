@@ -365,10 +365,12 @@ export function isHardLockedCrmCallArgs(raw: unknown): boolean {
 		if (
 			normDomain === "patients" &&
 			normAction === "update" &&
-			typeof Reflect.get(nestedArgs, "status") === "string" &&
-			String(Reflect.get(nestedArgs, "status")).trim().toLowerCase() === "archived"
+			typeof Reflect.get(nestedArgs, "status") === "string"
 		) {
-			return true;
+			const normStatus = String(Reflect.get(nestedArgs, "status")).trim().toLowerCase();
+			if (normStatus === "archived" || normStatus === "deceased") {
+				return true;
+			}
 		}
 		if (
 			normDomain === "odontogram" &&
@@ -703,6 +705,24 @@ export async function handleCrmCallBatch(args: CrmCallBatchInput, context: Denta
 				rec?.ok === false ||
 				rec?.status === "failed" ||
 				typeof rec?.error === "string";
+			if (failed && rec) {
+				const errCode =
+					typeof rec.code === "string"
+						? rec.code
+						: typeof rec.errorCode === "string"
+							? rec.errorCode
+							: undefined;
+				const errMsg = typeof rec.error === "string" ? rec.error : undefined;
+				return {
+					index,
+					domain: item.domain,
+					action: item.action,
+					ok: false,
+					...(errCode !== undefined ? { code: errCode } : {}),
+					...(errMsg !== undefined ? { error: errMsg } : {}),
+					result: outcome,
+				};
+			}
 			return {
 				index,
 				domain: item.domain,

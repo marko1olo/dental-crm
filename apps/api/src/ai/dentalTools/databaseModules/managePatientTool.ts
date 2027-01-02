@@ -908,8 +908,12 @@ export const managePatientTool: DentalToolEntry<typeof managePatientSchema> = {
 	isHardLockedForArgs: (raw) => {
 		const action = readActionName(raw);
 		if (HARD_LOCK_ACTIONS.has(action)) return true;
-		if (action === "update" && raw && typeof raw === "object" && Reflect.get(raw, "status") === "archived") {
-			return true;
+		if (action === "update" && raw && typeof raw === "object") {
+			const rawStatus = Reflect.get(raw, "status");
+			const status = typeof rawStatus === "string" ? rawStatus.trim().toLowerCase() : "";
+			if (status === "archived" || status === "deceased") {
+				return true;
+			}
 		}
 		return false;
 	},

@@ -117,6 +117,7 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 	manage_patient: new Set(["merge_duplicates", "convert_lead", "delete_draft", "bulk_assign_leads", "link_family"]),
 	manage_treatment_plans: new Set(["update_plan_status", "delete_item", "apply_bundle", "link_plan_invoice"]),
 	manage_billing_and_cashbox: new Set([
+		"open_shift",
 		"record_payment",
 		"refund_payment",
 		"close_shift",
@@ -125,8 +126,14 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 		"issue_invoice",
 		"void_invoice",
 	]),
-	manage_documents_and_consents: new Set(["issue_document", "void_document", "upsert_template"]),
+	manage_documents_and_consents: new Set([
+		"issue_document",
+		"void_document",
+		"upsert_template",
+		"create_warranty_passport",
+	]),
 	manage_inventory_and_lab: new Set([
+		"receive_batch",
 		"writeoff_bom_batch",
 		"storno",
 		"create_lab_order",
@@ -134,8 +141,13 @@ export const HARD_LOCK_MULTIPLEXER_ACTIONS: Readonly<Record<string, ReadonlySet<
 		"cancel_lab_order",
 		"pay_order",
 		"create_purchase_order",
+		"log_autoclave_batch",
 	]),
-	manage_clinical_specialties: new Set(["close_perio_snapshot", "sign_diary"]),
+	manage_clinical_specialties: new Set([
+		"close_perio_snapshot",
+		"sign_diary",
+		"create_implant_passport",
+	]),
 	manage_staff_and_analytics: new Set([
 		"send_staff_chat_message",
 		"accrue_payroll",
@@ -171,8 +183,12 @@ export function isHardLockedMultiplexerAction(canonicalToolName: string, args: u
 	const rawAction = Reflect.get(args, "action");
 	const action = typeof rawAction === "string" ? rawAction.trim().toLowerCase() : "";
 	if (set.has(action)) return true;
-	if (canonicalToolName === "manage_patient" && action === "update" && Reflect.get(args, "status") === "archived") {
-		return true;
+	if (canonicalToolName === "manage_patient" && action === "update") {
+		const rawStatus = Reflect.get(args, "status");
+		const status = typeof rawStatus === "string" ? rawStatus.trim().toLowerCase() : "";
+		if (status === "archived" || status === "deceased") {
+			return true;
+		}
 	}
 	return false;
 }

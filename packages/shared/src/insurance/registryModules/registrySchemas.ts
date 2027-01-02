@@ -23,7 +23,7 @@ export const dmsRegistryInsuranceCompanyInfoSchema = z.object({
 	inn: z.string().min(10).max(12, { message: "ИНН страховой компании обязателен" }),
 	kpp: z.string().optional(),
 	contractNumber: z.string().min(1, { message: "Номер договора обязателен" }),
-	contractDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата договора должна быть в формате YYYY-MM-DD" }),
+	contractDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Дата договора должна быть в формате YYYY-MM-DD" }).nullable(),
 }).strict();
 
 export const dmsRegistryRecordSchema = z.object({

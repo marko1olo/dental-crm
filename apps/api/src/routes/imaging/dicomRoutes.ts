@@ -28,13 +28,13 @@ import type { TenantDb } from "../../db/client.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import * as schema from "../../db/schema.js";
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { mapImagingStudy } from "../../db/imaging/imagingMappers.js";
 import {
 	mirrorBoundStudyToXrayScansInTx,
 	resolveCanonicalPatientInTx,
 } from "../../db/imaging/imagingStudyBinding.js";
-import { recordStudySanpinDose } from "../../services/dicom/ingest/metadataParser.js";
+import { recordStudySanpinDose, removeStudySanpinDoseInTx } from "../../services/dicom/ingest/metadataParser.js";
 import { resolveUnmatchedImagingTaskInTx } from "../../services/tasks/actionTaskMaterializer.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
@@ -81,6 +81,13 @@ async function rejectDoctorImagingAction(
 			"Попросите администратора ресепшена, управляющего или владельца клиники выполнить его.",
 	});
 	return true;
+}
+
+class BindPatientNotFoundError extends Error {
+	constructor(readonly code: "ImagingStudyNotFound") {
+		super("Исследование КТ не найдено в базе клиники.");
+		this.name = "BindPatientNotFoundError";
+	}
 }
 
 const DICOM_AUTH_OPTIONS = {
@@ -270,7 +277,12 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		path: "/api/imaging/daemon/scan-now",
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ organizationId, principal, runReadTx, request, reply }) => {
+		const doctorBlocked = await runReadTx((tx) =>
+			rejectDoctorImagingAction(organizationId, principal, request, reply, "scan dicom daemon", tx),
+		);
+		if (doctorBlocked) return;
+
 		const currentStatus = dicomCrawlerDaemon.getStatus();
 		if (isDaemonOwnedByOtherTenant(currentStatus, organizationId)) {
 			return reply.code(409).send({
@@ -427,7 +439,72 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const studies = await tx
+		const querySchema = z
+			.object({
+				limit: z.coerce.number().int().min(1).max(200).default(100),
+				offset: z.coerce.number().int().min(0).default(0),
+				cursor: z.string().trim().min(1).max(160).optional(),
+			})
+			.strict();
+		const parsedQuery = querySchema.safeParse(request.query ?? {});
+		if (!parsedQuery.success) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректные параметры пагинации очереди КТ.",
+				details: parsedQuery.error.issues,
+			});
+		}
+		const { limit, offset, cursor } = parsedQuery.data;
+
+		let cursorDate: Date | null = null;
+		let cursorId: string | null = null;
+		if (cursor !== undefined) {
+			const sepIdx = cursor.lastIndexOf("|");
+			const rawTs = sepIdx > 0 ? cursor.slice(0, sepIdx) : "";
+			const rawId = sepIdx > 0 ? cursor.slice(sepIdx + 1) : "";
+			const parsedTs = new Date(rawTs);
+			if (!rawTs || Number.isNaN(parsedTs.getTime()) || !isValidUuid(rawId)) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный курсор пагинации очереди КТ.",
+				});
+			}
+			cursorDate = parsedTs;
+			cursorId = rawId;
+		}
+
+		const baseConditions: SQL[] = [
+			eq(schema.imagingStudies.organizationId, organizationId),
+			inArray(schema.imagingStudies.bindingStatus, ["pending_review", "unassigned"]),
+			ne(schema.imagingStudies.status, "failed"),
+		];
+		const baseWhere = and(...baseConditions);
+
+		const [countRow] = await tx
+			.select({ totalCount: sql<number>`count(*)::int` })
+			.from(schema.imagingStudies)
+			.where(baseWhere);
+		const rawTotalCount = countRow?.totalCount;
+		const totalCount =
+			typeof rawTotalCount === "number" && Number.isInteger(rawTotalCount) && rawTotalCount >= 0
+				? rawTotalCount
+				: 0;
+
+		const pageConditions: SQL[] = [...baseConditions];
+		if (cursorDate && cursorId) {
+			const keysetClause = or(
+				lt(schema.imagingStudies.capturedAt, cursorDate),
+				and(
+					eq(schema.imagingStudies.capturedAt, cursorDate),
+					lt(schema.imagingStudies.id, cursorId),
+				),
+			);
+			if (keysetClause) {
+				pageConditions.push(keysetClause);
+			}
+		}
+
+		const rows = await tx
 			.select({
 				id: schema.imagingStudies.id,
 				title: schema.imagingStudies.title,
@@ -456,20 +533,26 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 					eq(schema.patients.id, schema.imagingStudies.patientId),
 				),
 			)
-			.where(
-				and(
-					eq(schema.imagingStudies.organizationId, organizationId),
-					inArray(schema.imagingStudies.bindingStatus, ["pending_review", "unassigned"]),
-					ne(schema.imagingStudies.status, "failed"),
-				),
-			)
-			.orderBy(desc(schema.imagingStudies.capturedAt))
-			.limit(100);
+			.where(and(...pageConditions))
+			.orderBy(desc(schema.imagingStudies.capturedAt), desc(schema.imagingStudies.id))
+			.limit(limit + 1)
+			.offset(cursorDate ? 0 : offset);
+
+		const hasMore = rows.length > limit;
+		const studies = hasMore ? rows.slice(0, limit) : rows;
+		const lastRow = studies[studies.length - 1];
+		const nextCursor =
+			hasMore && lastRow ? `${lastRow.capturedAt.toISOString()}|${lastRow.id}` : null;
 
 		return reply.send({
 			success: true,
 			pendingStudies: studies,
 			count: studies.length,
+			totalCount,
+			hasMore,
+			nextCursor,
+			limit,
+			offset: cursorDate ? 0 : offset,
 		});
 		},
 	});
@@ -515,6 +598,22 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			});
 		}
 
+		const [existingStudy] = await tx
+			.select({
+				id: schema.imagingStudies.id,
+				patientId: schema.imagingStudies.patientId,
+				dicomStudyUid: schema.imagingStudies.dicomStudyUid,
+				studyInstanceUid: schema.imagingStudies.studyInstanceUid,
+			})
+			.from(schema.imagingStudies)
+			.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, studyId)))
+			.for("update")
+			.limit(1);
+
+		if (!existingStudy) {
+			throw new BindPatientNotFoundError("ImagingStudyNotFound");
+		}
+
 		const [updatedStudy] = await tx
 			.update(schema.imagingStudies)
 			.set({
@@ -528,10 +627,25 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			.returning();
 
 		if (!updatedStudy) {
-			return reply.code(404).send({
-				error: "ImagingStudyNotFound",
-				message: "Исследование КТ не найдено в базе клиники.",
-			});
+			throw new BindPatientNotFoundError("ImagingStudyNotFound");
+		}
+
+		// При перепривязке A -> B снимаем прежнюю запись дозы по DICOM UID у фактического и канонического пациента A (A59-20)
+		if (existingStudy.patientId && existingStudy.patientId !== patient.id) {
+			const previousPatientIds = new Set<string>([existingStudy.patientId]);
+			const canonicalPrev = await resolveCanonicalPatientInTx(tx, organizationId, existingStudy.patientId);
+			if (canonicalPrev && canonicalPrev.id !== patient.id) {
+				previousPatientIds.add(canonicalPrev.id);
+			}
+			const doseTokens = [
+				existingStudy.dicomStudyUid,
+				existingStudy.studyInstanceUid,
+				`study-${studyId}`,
+			];
+			const sortedPrevPatientIds = [...previousPatientIds].sort();
+			for (const prevPatientId of sortedPrevPatientIds) {
+				await removeStudySanpinDoseInTx(tx, organizationId, prevPatientId, doseTokens);
+			}
 		}
 
 		const mappedStudy = mapImagingStudy(updatedStudy, patient.fullName);
@@ -562,6 +676,16 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			patientFullName: patient.fullName,
 		});
 		},
+		onHandlerError: async (error, reply) => {
+			if (error instanceof BindPatientNotFoundError) {
+				await reply.code(404).send({
+					error: error.code,
+					message: error.message,
+				});
+				return true;
+			}
+			return false;
+		},
 	});
 
 	/**
@@ -574,7 +698,10 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		permission: DICOM_WRITE_PERMISSION,
 		authOptions: DICOM_AUTH_OPTIONS,
 		idempotency: "optional_header",
-		handler: async ({ organizationId, tx, request, reply }) => {
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
+		if (!ensureClinicalImagingAccess(principal, request, reply, "отклонении входящего снимка")) {
+			return;
+		}
 		const schemaBody = z
 			.object({
 				studyId: z.string().uuid(),
@@ -592,8 +719,10 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 		const [dismissed] = await tx
 			.update(schema.imagingStudies)
 			.set({
-				status: "failed",
-				bindingStatus: "unassigned",
+				// Без DDL: enum imaging_study_status не содержит 'dismissed', поэтому 'failed' остаётся строго
+				// для физически повреждённых файлов, а ручное отклонение помечается bindingStatus = 'dismissed'.
+				status: "available",
+				bindingStatus: "dismissed",
 				aiSummary: "Отклонено врачом (скрыто из очереди автодетекта КТ)",
 			})
 			.where(and(eq(schema.imagingStudies.organizationId, organizationId), eq(schema.imagingStudies.id, parsed.data.studyId)))

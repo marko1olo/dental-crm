@@ -17,7 +17,7 @@ import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicWallClockParts,
 } from "@dental/shared/time/clinicTime";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
@@ -81,18 +81,102 @@ export function mapDicomToSanpinStudyType(modalityKind: IngestModalityKind): Den
 }
 
 /**
- * Вычисление даты и времени съемки из тегов StudyDate / StudyTime.
+ * Строгий парсер календарной даты YYYY-MM-DD с round-trip проверкой
+ * (отклоняет перекаты вроде "2026-02-30" -> "2026-03-02").
  */
-export function parseStudyCapturedAtDate(metadata: DicomIngestMetadata): Date {
-	let capturedAtDate = new Date();
-	if (metadata.studyDate) {
-		const timeStr = metadata.studyTime ? `T${metadata.studyTime}` : "T00:00:00";
-		const parsedDate = new Date(`${metadata.studyDate}${timeStr}`);
-		if (!Number.isNaN(parsedDate.getTime())) {
-			capturedAtDate = parsedDate;
+export function parseStrictIsoCalendarDate(rawYmd: string): Date | null {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawYmd.trim());
+	if (!match) return null;
+	const year = Number.parseInt(match[1] ?? "", 10);
+	const month = Number.parseInt(match[2] ?? "", 10);
+	const day = Number.parseInt(match[3] ?? "", 10);
+	if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+	const dt = new Date(Date.UTC(year, month - 1, day));
+	if (
+		Number.isNaN(dt.getTime()) ||
+		dt.getUTCFullYear() !== year ||
+		dt.getUTCMonth() !== month - 1 ||
+		dt.getUTCDate() !== day
+	) {
+		return null;
+	}
+	return dt;
+}
+
+function resolveZonedWallClockUtc(
+	year: number,
+	month: number,
+	day: number,
+	hour: number,
+	minute: number,
+	second: number,
+	timeZone: string,
+): Date {
+	const validTz = resolveValidIanaTimeZone(timeZone, DEFAULT_CLINIC_TIMEZONE);
+	const targetAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+	let candidateMs = targetAsUtcMs;
+	for (let i = 0; i < 2; i += 1) {
+		const parts = getClinicWallClockParts(new Date(candidateMs), validTz);
+		const observedAsUtcMs = Date.UTC(
+			parts.year,
+			parts.month - 1,
+			parts.day,
+			parts.hour,
+			parts.minute,
+			parts.second,
+		);
+		const diffMs = targetAsUtcMs - observedAsUtcMs;
+		if (diffMs === 0) break;
+		candidateMs += diffMs;
+	}
+	return new Date(candidateMs);
+}
+
+/**
+ * Вычисление даты и времени съемки из тегов StudyDate / StudyTime с учётом clinicTimezone
+ * и строгой календарной проверкой (отклоняет "2026-02-30").
+ */
+export function parseStudyCapturedAtDate(
+	metadata: DicomIngestMetadata,
+	timeZone: string = DEFAULT_CLINIC_TIMEZONE,
+): Date {
+	if (!metadata.studyDate) {
+		return new Date();
+	}
+	const trimmedDate = metadata.studyDate.trim();
+	const compactMatch = /^(\d{4})(\d{2})(\d{2})$/.exec(trimmedDate);
+	const isoDate = compactMatch
+		? `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`
+		: trimmedDate;
+	const strictDay = parseStrictIsoCalendarDate(isoDate);
+	if (!strictDay) {
+		return new Date();
+	}
+	let hour = 0;
+	let minute = 0;
+	let second = 0;
+	if (metadata.studyTime) {
+		const timeMatch = /^(\d{2}):?(\d{2})(?::?(\d{2}))?/.exec(metadata.studyTime.trim());
+		if (timeMatch) {
+			const h = Number.parseInt(timeMatch[1] ?? "0", 10);
+			const m = Number.parseInt(timeMatch[2] ?? "0", 10);
+			const s = Number.parseInt(timeMatch[3] ?? "0", 10);
+			if (h >= 0 && h <= 23 && m >= 0 && m <= 59 && s >= 0 && s <= 59) {
+				hour = h;
+				minute = m;
+				second = s;
+			}
 		}
 	}
-	return capturedAtDate;
+	return resolveZonedWallClockUtc(
+		strictDay.getUTCFullYear(),
+		strictDay.getUTCMonth() + 1,
+		strictDay.getUTCDate(),
+		hour,
+		minute,
+		second,
+		timeZone,
+	);
 }
 
 /**
@@ -462,5 +546,105 @@ export async function recordStudySanpinDose(
 	};
 
 	await recordSanpinRadiationDose(organizationId, patientId, metadata, doctorId, executor);
+}
+
+/**
+ * Removes radiation exposure entries matching any of `studyUidTokens` from a patient's
+ * radiation_dose_sheet documents inside the caller's TX (used when rebinding a study A -> B
+ * so patient A never retains a phantom dose record).
+ */
+export async function removeStudySanpinDoseInTx(
+	tx: TenantDb,
+	organizationId: string,
+	patientId: string,
+	studyUidTokens: readonly (string | null | undefined)[],
+): Promise<number> {
+	const uidSet = new Set(
+		studyUidTokens
+			.map((token) => (typeof token === "string" ? token.trim() : ""))
+			.filter((token) => token.length > 0),
+	);
+	if (!organizationId || !patientId || uidSet.size === 0) {
+		return 0;
+	}
+
+	const doseDocs = await tx
+		.select({
+			id: schema.generatedDocuments.id,
+			taxYear: schema.generatedDocuments.taxYear,
+			payloadJson: schema.generatedDocuments.payloadJson,
+		})
+		.from(schema.generatedDocuments)
+		.where(
+			and(
+				eq(schema.generatedDocuments.organizationId, organizationId),
+				eq(schema.generatedDocuments.patientId, patientId),
+				eq(schema.generatedDocuments.kind, "radiation_dose_sheet"),
+			),
+		)
+		.orderBy(asc(schema.generatedDocuments.id))
+		.for("update");
+
+	let removedCount = 0;
+	const fallbackYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
+
+	for (const doc of doseDocs) {
+		if (!doc.payloadJson) continue;
+		let currentPayload: Record<string, unknown>;
+		try {
+			const parsed: unknown = JSON.parse(doc.payloadJson);
+			if (!isPlainRecord(parsed)) continue;
+			currentPayload = parsed;
+		} catch (parseErr: unknown) {
+			dicomIngestLogger.warn("Некорректный JSON в журнале лучевой нагрузки при перепривязке снимка", parseErr);
+			continue;
+		}
+
+		const rawEntries = Array.isArray(currentPayload.exposureEntries)
+			? currentPayload.exposureEntries
+			: [];
+		const currentEntries = rawEntries.filter(
+			(entry): entry is RadiationExposureEntry =>
+				isPlainRecord(entry) &&
+				typeof entry.id === "string" &&
+				typeof entry.studyDate === "string",
+		);
+		const remainingEntries = currentEntries.filter((entry) => {
+			if (typeof entry.notes !== "string") return true;
+			const match = entry.notes.match(/DICOM UID:\s*([^\s,]+)/);
+			const token = match?.[1];
+			if (token && uidSet.has(token)) {
+				removedCount += 1;
+				return false;
+			}
+			return true;
+		});
+
+		if (remainingEntries.length === currentEntries.length) continue;
+
+		const reportingYear =
+			typeof doc.taxYear === "number" && doc.taxYear > 1900 ? doc.taxYear : fallbackYear;
+		const annualSummary = calculateAnnualRadiationDose(remainingEntries, reportingYear);
+		const updatedPayload: Record<string, unknown> = {
+			...currentPayload,
+			exposureEntries: remainingEntries,
+			annualSummary,
+		};
+
+		await tx
+			.update(schema.generatedDocuments)
+			.set({
+				payloadJson: JSON.stringify(updatedPayload),
+				totalAmountKopecks: 0n,
+			})
+			.where(
+				and(
+					eq(schema.generatedDocuments.organizationId, organizationId),
+					eq(schema.generatedDocuments.id, doc.id),
+				),
+			);
+	}
+
+	return removedCount;
 }
 

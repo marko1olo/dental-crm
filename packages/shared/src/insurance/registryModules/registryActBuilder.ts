@@ -46,12 +46,12 @@ export function generateDmsAcceptanceActA4Html(data: DmsRegistryData): string {
 			<div class="party-title">Заказчик (Страховщик):</div>
 			<b>${escapeXml(data.insuranceCompany.nameRu)}</b><br>
 			ИНН: ${escapeXml(data.insuranceCompany.inn)}<br>
-			Договор ДМС № ${escapeXml(data.insuranceCompany.contractNumber)} от ${escapeXml(data.insuranceCompany.contractDate)} г.
+			Договор ДМС № ${escapeXml(data.insuranceCompany.contractNumber)}${data.insuranceCompany.contractDate ? ` от ${escapeXml(data.insuranceCompany.contractDate)} г.` : ""}
 		</div>
 	</div>
 	<div class="act-title">
 		<h1>Акт сдачи-приемки оказанных медицинских услуг ДМС № ${escapeXml(data.registryNumber)}</h1>
-		<p>к Договору ДМС № ${escapeXml(data.insuranceCompany.contractNumber)} от ${escapeXml(data.insuranceCompany.contractDate)} г. (Дата составления: ${escapeXml(data.registryDate)})</p>
+		<p>к Договору ДМС № ${escapeXml(data.insuranceCompany.contractNumber)}${data.insuranceCompany.contractDate ? ` от ${escapeXml(data.insuranceCompany.contractDate)} г.` : ""} (Дата составления: ${escapeXml(data.registryDate)})</p>
 	</div>
 	<div class="preamble">
 		Мы, нижеподписавшиеся, представитель Исполнителя в лице Главного врача <b>${escapeXml(data.clinic.chiefDoctorNameRu)}</b>, с одной стороны,

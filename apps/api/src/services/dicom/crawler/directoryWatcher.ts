@@ -358,6 +358,8 @@ export interface HotFolderWatchOptions {
 export class HotFolderWatchController {
 	private watchers: FSWatcher[] = [];
 	private closed = false;
+	private watcherGeneration = 0;
+	private fallbackSetupPromises: Promise<void>[] = [];
 	private readonly stabilityIntervalMs: number;
 	private readonly requiredStablePasses: number;
 	private readonly maxStabilityRetries: number;
@@ -422,6 +424,8 @@ export class HotFolderWatchController {
 	): void {
 		this.closeWatchers();
 		this.closed = false;
+		const setupStartedAtMs = Date.now();
+		this.fallbackSetupPromises = [];
 
 		for (const hotDir of folders) {
 			if (!existsSync(hotDir)) continue;
@@ -454,7 +458,17 @@ export class HotFolderWatchController {
 						);
 					}
 				}
-				this.attachNonRecursiveSubtreeWatchers(resolvedHotDir, resolvedHotDir, 0, onFileEvent, onError);
+				this.fallbackSetupPromises.push(
+					this.attachNonRecursiveSubtreeWatchers(
+						resolvedHotDir,
+						resolvedHotDir,
+						0,
+						this.watcherGeneration,
+						setupStartedAtMs,
+						onFileEvent,
+						onError,
+					),
+				);
 			} catch (err) {
 				if (onError) {
 					onError(`Не удалось подключить fs.watch к ${hotDir}: ${String(err)}`);
@@ -463,14 +477,20 @@ export class HotFolderWatchController {
 		}
 	}
 
-	private attachNonRecursiveSubtreeWatchers(
+	public async waitForWatchersReady(): Promise<void> {
+		await Promise.allSettled(this.fallbackSetupPromises);
+	}
+
+	private async attachNonRecursiveSubtreeWatchers(
 		rootDir: string,
 		currentDir: string,
 		currentDepth: number,
+		generation: number,
+		setupStartedAtMs: number,
 		onFileEvent: HotFileHandler,
 		onError?: (errMessage: string) => void,
-	): void {
-		if (this.closed || currentDepth > this.maxWatchDepth) return;
+	): Promise<void> {
+		if (this.closed || generation !== this.watcherGeneration || currentDepth > this.maxWatchDepth) return;
 		if (this.watchers.length >= this.maxFallbackWatchDirs) {
 			logger.warn(
 				{ rootDir, currentDir, maxFallbackWatchDirs: this.maxFallbackWatchDirs },
@@ -482,20 +502,22 @@ export class HotFolderWatchController {
 
 		let realDir: string;
 		try {
-			const st = lstatSync(currentDir);
+			const st = await lstat(currentDir);
 			if (st.isSymbolicLink() || !st.isDirectory()) return;
-			realDir = realpathSync(currentDir);
+			realDir = await realpath(currentDir);
 		} catch (err: unknown) {
 			logger.debug({ err: safeLogError(err), currentDir }, "DICOM fallback watcher lstat/realpath skipped");
 			return;
 		}
+		if (this.closed || generation !== this.watcherGeneration) return;
 		if (this.visitedRealDirs.has(realDir)) return;
+		if (this.watchers.length >= this.maxFallbackWatchDirs || this.watchedSubdirPaths.has(currentDir)) return;
 		this.visitedRealDirs.add(realDir);
 		this.watchedSubdirPaths.add(currentDir);
 
 		try {
 			const watcher = watch(currentDir, { recursive: false }, (_eventType, filename) => {
-				if (!filename || this.closed) return;
+				if (!filename || this.closed || generation !== this.watcherGeneration) return;
 				const candidateAbs = path.resolve(currentDir, filename.toString());
 				const relFromRoot = path.relative(rootDir, candidateAbs);
 				if (!relFromRoot || relFromRoot === "." || hasSkippedWatchSubdirSegment(relFromRoot)) return;
@@ -507,27 +529,34 @@ export class HotFolderWatchController {
 					);
 					return;
 				}
-				try {
-					if (existsSync(check.resolvedPath)) {
-						const entryStat = lstatSync(check.resolvedPath);
+				void (async () => {
+					try {
+						const entryStat = await lstat(check.resolvedPath);
+						if (this.closed || generation !== this.watcherGeneration) return;
 						if (!entryStat.isSymbolicLink() && entryStat.isDirectory()) {
 							const childName = path.basename(check.resolvedPath);
 							if (!isSkippedWatchSubdirName(childName)) {
-								this.attachNonRecursiveSubtreeWatchers(
+								await this.attachNonRecursiveSubtreeWatchers(
 									rootDir,
 									check.resolvedPath,
 									currentDepth + 1,
+									generation,
+									setupStartedAtMs,
 									onFileEvent,
 									onError,
 								);
 							}
 							return;
 						}
+					} catch (statErr: unknown) {
+						if (getErrCode(statErr) !== "ENOENT") {
+							logger.debug({ err: safeLogError(statErr), resolvedPath: check.resolvedPath }, "Fallback watcher entry stat skipped");
+						}
 					}
-				} catch (statErr: unknown) {
-					logger.debug({ err: safeLogError(statErr), resolvedPath: check.resolvedPath }, "Fallback watcher entry stat skipped");
-				}
-				this.scheduleFileDebounce(rootDir, relFromRoot, onFileEvent);
+					if (!this.closed && generation === this.watcherGeneration) {
+						this.scheduleFileDebounce(rootDir, relFromRoot, onFileEvent);
+					}
+				})();
 			});
 			watcher.on("error", (err) => {
 				const msg = `Ошибка fs.watch для ${currentDir}: ${String(err)}`;
@@ -544,19 +573,47 @@ export class HotFolderWatchController {
 
 		let entries;
 		try {
-			entries = readdirSync(currentDir, { withFileTypes: true });
+			entries = await readdir(currentDir, { withFileTypes: true });
 		} catch (err: unknown) {
 			logger.debug({ err: safeLogError(err), currentDir }, "DICOM fallback watcher readdir skipped");
 			return;
 		}
 		for (const entry of entries) {
-			if (this.closed || this.watchers.length >= this.maxFallbackWatchDirs) break;
-			if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+			if (this.closed || generation !== this.watcherGeneration) break;
+			if (entry.isSymbolicLink()) continue;
+			const entryPath = path.join(currentDir, entry.name);
+			if (entry.isFile()) {
+				// Catch files created during the async fs.promises attach window (0 missed startup events)
+				try {
+					const st = await lstat(entryPath);
+					if (
+						!this.closed &&
+						generation === this.watcherGeneration &&
+						!st.isSymbolicLink() &&
+						st.isFile() &&
+						st.mtimeMs >= setupStartedAtMs
+					) {
+						const relFromRoot = path.relative(rootDir, entryPath);
+						if (relFromRoot && !hasSkippedWatchSubdirSegment(relFromRoot)) {
+							this.scheduleFileDebounce(rootDir, relFromRoot, onFileEvent);
+						}
+					}
+				} catch (fileStatErr: unknown) {
+					if (getErrCode(fileStatErr) !== "ENOENT") {
+						logger.debug({ err: safeLogError(fileStatErr), entryPath }, "Fallback startup file probe skipped");
+					}
+				}
+				continue;
+			}
+			if (this.watchers.length >= this.maxFallbackWatchDirs) continue;
+			if (!entry.isDirectory()) continue;
 			if (isSkippedWatchSubdirName(entry.name)) continue;
-			this.attachNonRecursiveSubtreeWatchers(
+			await this.attachNonRecursiveSubtreeWatchers(
 				rootDir,
-				path.join(currentDir, entry.name),
+				entryPath,
 				currentDepth + 1,
+				generation,
+				setupStartedAtMs,
 				onFileEvent,
 				onError,
 			);
@@ -565,6 +622,8 @@ export class HotFolderWatchController {
 
 	public closeWatchers(): void {
 		this.closed = true;
+		this.watcherGeneration += 1;
+		this.fallbackSetupPromises = [];
 		for (const timer of this.pendingFileChecks.values()) {
 			clearTimeout(timer);
 		}

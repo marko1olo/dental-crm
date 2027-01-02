@@ -62,6 +62,7 @@ const READ_ACTIONS = new Set([
 ]);
 
 const HARD_LOCK_ACTIONS = new Set([
+	"receive_batch",
 	"writeoff_bom_batch",
 	"storno",
 	"create_lab_order",
@@ -69,6 +70,7 @@ const HARD_LOCK_ACTIONS = new Set([
 	"cancel_lab_order",
 	"pay_order",
 	"create_purchase_order",
+	"log_autoclave_batch",
 ]);
 
 export const manageInventoryLabSchema = z.discriminatedUnion("action", [

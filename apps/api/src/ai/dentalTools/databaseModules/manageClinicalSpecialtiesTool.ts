@@ -50,7 +50,11 @@ import {
 	resolvePatientId,
 } from "./domainToolGuards.js";
 
-const HARD_LOCK_ACTIONS = new Set(["close_perio_snapshot", "sign_diary"]);
+const HARD_LOCK_ACTIONS = new Set([
+	"close_perio_snapshot",
+	"sign_diary",
+	"create_implant_passport",
+]);
 
 const READ_ACTIONS = new Set([
 	"get_periodontogram",

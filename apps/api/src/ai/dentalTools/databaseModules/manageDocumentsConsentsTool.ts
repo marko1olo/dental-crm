@@ -47,7 +47,12 @@ import {
 	resolvePatientId,
 } from "./domainToolGuards.js";
 
-const HARD_LOCK_ACTIONS = new Set(["issue_document", "void_document", "upsert_template"]);
+const HARD_LOCK_ACTIONS = new Set([
+	"issue_document",
+	"void_document",
+	"upsert_template",
+	"create_warranty_passport",
+]);
 
 const READ_ACTIONS = new Set([
 	"list_templates",

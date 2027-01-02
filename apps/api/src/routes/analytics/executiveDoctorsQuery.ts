@@ -299,32 +299,82 @@ export async function queryExecutiveDepartmentsAndDoctors(
 	// Платежи врача группируются строго по времени проведения платежа coalesce(payments.paidAt, payments.createdAt),
 	// а не отсекаются по дате appointments.startsAt.
 	const paymentTimestamp = sql`coalesce(${payments.paidAt}, ${payments.createdAt})`;
+	const invById = alias(patientInvoices, "inv_by_id");
+	const invByDoc = alias(patientInvoices, "inv_by_doc");
+	const vByPay = alias(visits, "v_by_pay");
+	const vByInv = alias(visits, "v_by_inv");
+	const vByDoc = alias(visits, "v_by_doc");
+	const aByPay = alias(appointments, "a_by_pay");
+	const aByInv = alias(appointments, "a_by_inv");
+	const aByDoc = alias(appointments, "a_by_doc");
+	const resolvedDoctorUserId = sql<string | null>`coalesce(${aByPay.doctorUserId}, ${aByInv.doctorUserId}, ${aByDoc.doctorUserId})`;
+
 	const doctorRevenueSubquery = tx
 		.select({
-			doctorUserId: appointments.doctorUserId,
+			doctorUserId: resolvedDoctorUserId.as("revenue_doctor_user_id"),
 			revenueKopecks: sql<number>`coalesce(sum(${paymentSignedFlowKopecksSql()}), 0)::bigint`.as("revenue_kopecks"),
 		})
 		.from(payments)
 		.leftJoin(
-			patientInvoices,
+			invById,
 			and(
-				sql`coalesce(${payments.invoiceId}, ${payments.documentId}) = ${patientInvoices.id}`,
-				eq(patientInvoices.organizationId, orgId),
+				eq(payments.invoiceId, invById.id),
+				eq(invById.organizationId, orgId),
 				sql`${payments.visitId} is null`,
 			),
 		)
 		.leftJoin(
-			visits,
+			invByDoc,
 			and(
-				eq(sql`coalesce(${payments.visitId}, ${patientInvoices.visitId})`, visits.id),
-				eq(visits.organizationId, orgId),
+				eq(payments.documentId, invByDoc.id),
+				eq(invByDoc.organizationId, orgId),
+				sql`${payments.visitId} is null`,
+				sql`${payments.invoiceId} is null`,
 			),
 		)
 		.leftJoin(
-			appointments,
+			vByPay,
 			and(
-				eq(visits.appointmentId, appointments.id),
-				eq(appointments.organizationId, orgId),
+				eq(payments.visitId, vByPay.id),
+				eq(vByPay.organizationId, orgId),
+			),
+		)
+		.leftJoin(
+			vByInv,
+			and(
+				eq(invById.visitId, vByInv.id),
+				eq(vByInv.organizationId, orgId),
+				sql`${payments.visitId} is null`,
+			),
+		)
+		.leftJoin(
+			vByDoc,
+			and(
+				eq(invByDoc.visitId, vByDoc.id),
+				eq(vByDoc.organizationId, orgId),
+				sql`${payments.visitId} is null`,
+				sql`${payments.invoiceId} is null`,
+			),
+		)
+		.leftJoin(
+			aByPay,
+			and(
+				eq(vByPay.appointmentId, aByPay.id),
+				eq(aByPay.organizationId, orgId),
+			),
+		)
+		.leftJoin(
+			aByInv,
+			and(
+				eq(vByInv.appointmentId, aByInv.id),
+				eq(aByInv.organizationId, orgId),
+			),
+		)
+		.leftJoin(
+			aByDoc,
+			and(
+				eq(vByDoc.appointmentId, aByDoc.id),
+				eq(aByDoc.organizationId, orgId),
 			),
 		)
 		.where(
@@ -334,11 +384,11 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				gte(paymentTimestamp, startDate),
 				lte(paymentTimestamp, effectiveEndDate),
 				isNotSandboxPaymentSql(),
-				sql`${appointments.doctorUserId} is not null`,
+				sql`${resolvedDoctorUserId} is not null`,
 				isNotVoidedOrCancelledInvoicePaymentSql(orgId),
 			),
 		)
-		.groupBy(appointments.doctorUserId)
+		.groupBy(resolvedDoctorUserId)
 		.as("dr");
 
 	const doctorAppointmentsSubquery = tx
@@ -396,7 +446,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		.groupBy(a1.doctorUserId)
 		.as("drb");
 
-	const doctorRevenueExpr = sql<string | bigint>`coalesce(${doctorRevenueSubquery.revenueKopecks}, 0)::bigint`;
+	const doctorRevenueExpr = sql<string | bigint>`coalesce("dr"."revenue_kopecks", 0)::bigint`;
 	const doctorStats = await tx
 		.select({
 			doctorUserId: users.id,
@@ -411,14 +461,14 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			rebookedPatientsCount: sql<number>`coalesce(${doctorRebookingSubquery.rebookedPatientsCount}, 0)::int`,
 		})
 		.from(users)
-		.leftJoin(doctorRevenueSubquery, eq(users.id, doctorRevenueSubquery.doctorUserId))
+		.leftJoin(doctorRevenueSubquery, sql`${users.id} = "dr"."revenue_doctor_user_id"`)
 		.leftJoin(doctorAppointmentsSubquery, eq(users.id, doctorAppointmentsSubquery.doctorUserId))
 		.leftJoin(doctorRebookingSubquery, eq(users.id, doctorRebookingSubquery.doctorUserId))
 		.where(
 			and(
 				eq(users.organizationId, orgId),
 				or(
-					sql`${doctorRevenueSubquery.doctorUserId} is not null`,
+					sql`"dr"."revenue_doctor_user_id" is not null`,
 					sql`${doctorAppointmentsSubquery.doctorUserId} is not null`,
 				),
 			),

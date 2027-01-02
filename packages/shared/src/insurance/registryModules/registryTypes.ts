@@ -23,7 +23,7 @@ export interface DmsRegistryInsuranceCompanyInfo {
 	readonly inn: string;
 	readonly kpp?: string | undefined;
 	readonly contractNumber: string;
-	readonly contractDate: string; // ISO YYYY-MM-DD
+	readonly contractDate: string | null; // ISO YYYY-MM-DD or null when no contract exists
 }
 
 export interface DmsRegistryRecord {

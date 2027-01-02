@@ -3,7 +3,8 @@
  * связывания с пациентом, регистрации в БД и WebSocket-оповещения врача.
  */
 
-import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
+import crypto from "node:crypto";
+import { lstat, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { and, eq, or, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
@@ -20,57 +21,110 @@ import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { resolveClinicTimeZone } from "../../../routes/payrollModules/payrollTypesAndQueries.js";
 import { scanDicomSeriesFolder } from "../../../routes/imaging/dicomParsing.js";
 import { resolveOrAutoCreatePatientForDicom } from "../dicomPatientAutoBinder.js";
+import { parseStrictIsoCalendarDate } from "../ingest/metadataParser.js";
 import { inspectArchiveForDicom, unpackArchive } from "./archiveInspector.js";
 import type { CrawlerPipelineContext } from "./types.js";
 
 const logger = createApiLogger("dicomIngestPipeline");
 const inFlightArchiveUnpacks = new Map<string, Promise<void>>();
 
-async function promoteArchiveStagingDir(
+function isDirExistsErrorCode(code: unknown): boolean {
+	return code === "EEXIST" || code === "ENOTEMPTY" || code === "EISDIR" || code === "EPERM";
+}
+
+async function pathExistsOnDisk(targetPath: string): Promise<boolean> {
+	try {
+		await lstat(targetPath);
+		return true;
+	} catch (err: unknown) {
+		const code =
+			typeof err === "object" && err !== null && "code" in err
+				? Reflect.get(err, "code")
+				: undefined;
+		if (code === "ENOENT") return false;
+		throw err;
+	}
+}
+
+export async function promoteArchiveStagingDir(
 	stagingDir: string,
 	targetCacheDir: string,
+	orgId?: string,
+	studyUid?: string,
 ): Promise<{ finalPath: string; promoted: boolean }> {
-	for (let attempt = 0; attempt < 3; attempt += 1) {
-		try {
-			await rename(stagingDir, targetCacheDir);
-			return { finalPath: targetCacheDir, promoted: true };
-		} catch (err: unknown) {
-			const code =
-				typeof err === "object" && err !== null && "code" in err
-					? Reflect.get(err, "code")
-					: undefined;
-			if ((code === "EBUSY" || code === "EPERM") && attempt < 2) {
-				await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
-				continue;
+	const candidatePaths: string[] = [targetCacheDir];
+	if (orgId || studyUid) {
+		const deterministicSuffix = crypto
+			.createHash("sha256")
+			.update(`${orgId ?? ""}:${studyUid ?? ""}`)
+			.digest("hex")
+			.slice(0, 8);
+		candidatePaths.push(`${targetCacheDir}-${deterministicSuffix}`);
+	}
+	candidatePaths.push(`${targetCacheDir}-${crypto.randomUUID().slice(0, 8)}`);
+
+	for (const candidateDir of candidatePaths) {
+		if (candidateDir !== candidatePaths[candidatePaths.length - 1] && (await pathExistsOnDisk(candidateDir))) {
+			continue;
+		}
+		for (let attempt = 0; attempt < 3; attempt += 1) {
+			try {
+				await rename(stagingDir, candidateDir);
+				return { finalPath: candidateDir, promoted: true };
+			} catch (err: unknown) {
+				const code =
+					typeof err === "object" && err !== null && "code" in err
+						? Reflect.get(err, "code")
+						: undefined;
+				if ((code === "EBUSY" || code === "EPERM") && attempt < 2 && !(await pathExistsOnDisk(candidateDir))) {
+					await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+					continue;
+				}
+				if (isDirExistsErrorCode(code) && (await pathExistsOnDisk(candidateDir))) {
+					break;
+				}
+				logger.warn(
+					{ err: safeLogError(err), stagingDir, targetCacheDir: candidateDir },
+					"Failed to promote DICOM staging dir to final cache dir; keeping staging dir as storagePath",
+				);
+				return { finalPath: stagingDir, promoted: false };
 			}
-			logger.warn(
-				{ err: safeLogError(err), stagingDir, targetCacheDir },
-				"Failed to promote DICOM staging dir to final cache dir; keeping staging dir as storagePath",
-			);
-			return { finalPath: stagingDir, promoted: false };
 		}
 	}
+	logger.warn(
+		{ stagingDir, targetCacheDir },
+		"All DICOM target cache dir candidates collided; keeping staging dir as storagePath",
+	);
 	return { finalPath: stagingDir, promoted: false };
 }
 
-function parseSafeStudyCapturedAt(rawDate: string | null | undefined): {
+export function parseSafeStudyCapturedAt(rawDate: string | null | undefined): {
 	capturedAt: Date;
 	dateOnlyIso: string | null;
 } {
 	if (!rawDate) return { capturedAt: new Date(), dateOnlyIso: null };
 	const trimmed = rawDate.trim();
 	const compactMatch = /^(\d{4})(\d{2})(\d{2})$/.exec(trimmed);
-	const isoDateOnly = compactMatch
-		? `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`
-		: /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
-			? trimmed
-			: null;
-	const isoCandidate = isoDateOnly ?? trimmed;
-	const parsed = new Date(isoCandidate);
+	const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+	if (compactMatch || isoMatch) {
+		const candidateIso = compactMatch
+			? `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`
+			: trimmed;
+		const strictDate = parseStrictIsoCalendarDate(candidateIso);
+		if (!strictDate) {
+			return { capturedAt: new Date(), dateOnlyIso: null };
+		}
+		return { capturedAt: strictDate, dateOnlyIso: candidateIso };
+	}
+	const isoPrefixMatch = /^(\d{4})-(\d{2})-(\d{2})[T\s]/.exec(trimmed);
+	if (isoPrefixMatch && !parseStrictIsoCalendarDate(`${isoPrefixMatch[1]}-${isoPrefixMatch[2]}-${isoPrefixMatch[3]}`)) {
+		return { capturedAt: new Date(), dateOnlyIso: null };
+	}
+	const parsed = new Date(trimmed);
 	if (Number.isNaN(parsed.getTime())) {
 		return { capturedAt: new Date(), dateOnlyIso: null };
 	}
-	return { capturedAt: parsed, dateOnlyIso: isoDateOnly };
+	return { capturedAt: parsed, dateOnlyIso: null };
 }
 
 function resolveChairReferenceTime(
@@ -198,6 +252,8 @@ export async function processArchiveCandidate(
 
 	let stagingDir: string | null = null;
 	let keepStagingDir = false;
+	let promotedDirPath: string | null = null;
+	let removeUnusedPromotedDir = false;
 	let unpackedPath: string | null = null;
 	let studyRecord: DicomCrawlerDiscoveredStudy | null = null;
 
@@ -240,8 +296,27 @@ export async function processArchiveCandidate(
 			}
 		}
 
+		// 3b. АТОМАРНЫЙ ПРОМОУШЕН ДО INSERT (A59-10): eliminates the post-INSERT UPDATE race
+		// where DB storagePath could stay pointing at an already-moved/deleted stagingDir.
+		let finalUnpackedPath = unpackedPath;
+		if (stagingDir && unpackedPath) {
+			const promoteRes = await promoteArchiveStagingDir(
+				stagingDir,
+				targetCacheDir,
+				orgId,
+				studyUid,
+			);
+			finalUnpackedPath = promoteRes.finalPath;
+			if (promoteRes.promoted) {
+				promotedDirPath = promoteRes.finalPath;
+			}
+			// Keep final directory on disk if TX throws ambiguously after commit;
+			// definitive duplicate (!txOutcome.inserted) removes our unused copy below.
+			keepStagingDir = true;
+		}
+
 		// 4. Связывание с пациентом CRM и регистрация в БД в едином коротком tenant context
-		const effectiveStoragePath = unpackedPath || archivePath;
+		const effectiveStoragePath = finalUnpackedPath || archivePath;
 		const studyPatientLabel = inspection.patientName?.trim() ? ` ${inspection.patientName.trim()}` : "";
 		const baseTitle = inspection.sliceCount > 20
 			? `3D КЛКТ${studyPatientLabel} (${inspection.sliceCount} ср.)`
@@ -367,7 +442,7 @@ export async function processArchiveCandidate(
 				sliceCount: inspection.sliceCount,
 				isArchive: true,
 				archivePath,
-				unpackedFolderPath: unpackedPath || undefined,
+				unpackedFolderPath: finalUnpackedPath || undefined,
 				fingerprint,
 				status: unpackedPath ? "unpacked" : "registered",
 				dimensions: inspection.dimensions,
@@ -380,6 +455,16 @@ export async function processArchiveCandidate(
 		});
 
 		if (!txOutcome.inserted) {
+			if (
+				finalUnpackedPath &&
+				finalUnpackedPath !== txOutcome.existingStoragePath
+			) {
+				if (promotedDirPath) {
+					removeUnusedPromotedDir = true;
+				} else {
+					keepStagingDir = false;
+				}
+			}
 			context.incrementDuplicatesAvoided();
 			const duplicateRecord = buildDuplicateRecord(txOutcome.existingStoragePath);
 			context.registeredStudies.set(studyUid, duplicateRecord);
@@ -388,40 +473,9 @@ export async function processArchiveCandidate(
 			return duplicateRecord;
 		}
 
-		// Победитель транзакции атомарно переносит stagingDir в targetCacheDir (вне PG TX)
-		let finalUnpackedPath = unpackedPath;
-		if (stagingDir && unpackedPath) {
-			const promoteRes = await promoteArchiveStagingDir(stagingDir, targetCacheDir);
-			keepStagingDir = true;
-			finalUnpackedPath = promoteRes.finalPath;
-			if (promoteRes.promoted) {
-				try {
-					await withTenantWriteCtx(orgId, async (tx) => {
-						await tx
-							.update(schema.imagingStudies)
-							.set({ storagePath: targetCacheDir })
-							.where(
-								and(
-									eq(schema.imagingStudies.organizationId, orgId),
-									eq(schema.imagingStudies.id, txOutcome.studyId),
-								),
-							);
-					});
-				} catch (updateErr: unknown) {
-					logger.error(
-						{ err: safeLogError(updateErr), studyId: txOutcome.studyId, targetCacheDir },
-						"Failed to update imaging_studies.storage_path after promoting staging dir",
-					);
-				}
-			}
-		}
+		studyRecord = txOutcome.record;
 
-		studyRecord = {
-			...txOutcome.record,
-			unpackedFolderPath: finalUnpackedPath || undefined,
-		};
-
-		// События отправляются строго после успешного COMMIT и переноса каталога
+		// События отправляются строго после успешного COMMIT (storagePath уже финальный)
 		wsBroker.broadcastToOrganization(orgId, {
 			type: "DICOM_CRAWLER_STUDY_DISCOVERED",
 			payload: studyRecord,
@@ -432,6 +486,14 @@ export async function processArchiveCandidate(
 
 		return studyRecord;
 	} finally {
+		if (removeUnusedPromotedDir && promotedDirPath) {
+			await rm(promotedDirPath, { recursive: true, force: true }).catch((rmErr: unknown) => {
+				logger.warn(
+					{ err: safeLogError(rmErr), promotedDirPath },
+					"Failed to remove unused promoted DICOM archive dir after duplicate detection",
+				);
+			});
+		}
 		if (stagingDir && !keepStagingDir) {
 			await rm(stagingDir, { recursive: true, force: true }).catch((rmErr: unknown) => {
 				logger.warn(
@@ -537,10 +599,15 @@ export async function processFolderCandidate(
 		referenceDate: capturedAt,
 	});
 	const txOutcome = await withTenantWriteCtx(orgId, async (tx) => {
-		const studyLockKey = `dente_imaging_study:${orgId}:${studyUid}`;
-		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtextextended(${studyLockKey}, 0))`,
-		);
+		const lockKeys = [
+			`dente_imaging_study:${orgId}:${studyUid}`,
+			`dente_imaging_path:${orgId}:${path.resolve(folderPath)}`,
+		].sort();
+		for (const lockKey of lockKeys) {
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
+			);
+		}
 
 		const [existingInTx] = await tx
 			.select({

@@ -34,7 +34,9 @@ export function generateDmsRegistryXml(data: DmsRegistryData): string {
 		`    <Наименование>${escapeXml(data.insuranceCompany.nameRu)}</Наименование>`,
 		`    <ИНН>${escapeXml(data.insuranceCompany.inn)}</ИНН>`,
 		`    <НомерДоговора>${escapeXml(data.insuranceCompany.contractNumber)}</НомерДоговора>`,
-		`    <ДатаДоговора>${escapeXml(data.insuranceCompany.contractDate)}</ДатаДоговора>`,
+		data.insuranceCompany.contractDate
+			? `    <ДатаДоговора>${escapeXml(data.insuranceCompany.contractDate)}</ДатаДоговора>`
+			: "",
 		'  </СтраховаяКомпания>',
 		'  <СводныеИтоги>',
 		`    <КоличествоЗаписей>${totals.totalRecordsCount}</КоличествоЗаписей>`,

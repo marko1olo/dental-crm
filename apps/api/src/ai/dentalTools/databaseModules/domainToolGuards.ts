@@ -207,11 +207,25 @@ export function resolveExecutivePnlWithOverrides(
 		overrides?.[normalizedRole] ?? (aliasTarget ? overrides?.[aliasTarget] : undefined);
 	const directPnl = roleOverrides?.["analytics.pnl"];
 	const granularPnl = roleOverrides?.["finance.reports_pnl"];
-	if (directPnl === false || directPnl === "none") return false;
-	if (directPnl === true || directPnl === "full" || directPnl === "read") return true;
-	if (granularPnl === false || granularPnl === "none") return false;
-	if (granularPnl === true || granularPnl === "full" || granularPnl === "read") return true;
-	if (normalizedRole === "director") return true;
+	// Explicit deny on either key MUST win before any grant check (A59-21).
+	if (
+		directPnl === false ||
+		directPnl === "none" ||
+		granularPnl === false ||
+		granularPnl === "none"
+	) {
+		return false;
+	}
+	if (
+		directPnl === true ||
+		directPnl === "full" ||
+		directPnl === "read" ||
+		granularPnl === true ||
+		granularPnl === "full" ||
+		granularPnl === "read"
+	) {
+		return true;
+	}
 	return (
 		isExecutiveRole(normalizedRole) ||
 		roleHasPermissionWithOverrides(normalizedRole, "analytics.pnl", overrides)

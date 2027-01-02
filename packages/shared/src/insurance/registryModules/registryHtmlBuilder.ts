@@ -52,7 +52,7 @@ export function generateDmsRegistryA4Html(data: DmsRegistryData): string {
 			<div class="insurer-title">Страховщик: ${escapeXml(data.insuranceCompany.nameRu)}</div>
 			<div class="clinic-details">
 				ИНН: ${escapeXml(data.insuranceCompany.inn)}<br>
-				Договор ДМС № ${escapeXml(data.insuranceCompany.contractNumber)} от ${escapeXml(data.insuranceCompany.contractDate)}
+				Договор ДМС № ${escapeXml(data.insuranceCompany.contractNumber)}${data.insuranceCompany.contractDate ? ` от ${escapeXml(data.insuranceCompany.contractDate)}` : ""}
 			</div>
 		</div>
 	</div>

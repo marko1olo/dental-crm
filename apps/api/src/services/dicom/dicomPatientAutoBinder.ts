@@ -11,6 +11,7 @@ import {
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
+import { resolveCanonicalPatientInTx } from "../../db/imaging/imagingStudyBinding.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import {
@@ -150,7 +151,9 @@ export async function resolveOrAutoCreatePatientForDicom(
 					.limit(1);
 
 				if (directUuidMatch) {
-					const effectiveId = directUuidMatch.mergedIntoPatientId ?? directUuidMatch.id;
+					const canonical = await resolveCanonicalPatientInTx(tx, organizationId, directUuidMatch.id);
+					const effectiveId = canonical?.id ?? directUuidMatch.id;
+					const effectiveName = canonical?.fullName ?? directUuidMatch.fullName;
 					const birthDateEval = evaluateBirthDateScore(
 						effectiveDicomBirthDate,
 						directUuidMatch.birthDate,
@@ -158,22 +161,22 @@ export async function resolveOrAutoCreatePatientForDicom(
 					if (birthDateEval.conflict) {
 						return {
 							patientId: effectiveId,
-							patientFullName: directUuidMatch.fullName,
+							patientFullName: effectiveName,
 							isNewPatientCreated: false,
 							bindingStatus: "pending_review",
 							bindingConfidence: FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
 							matchMethod: "uuid_birth_year_conflict_pending_review",
-							matchDetails: `UUID карты совпал с ${directUuidMatch.fullName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется ручная проверка.`,
+							matchDetails: `UUID карты совпал с ${effectiveName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется ручная проверка.`,
 						};
 					}
 					return {
 						patientId: effectiveId,
-						patientFullName: directUuidMatch.fullName,
+						patientFullName: effectiveName,
 						isNewPatientCreated: false,
 						bindingStatus: "auto_bound",
 						bindingConfidence: 100,
 						matchMethod: "exact_uuid_match",
-						matchDetails: `Прямое совпадение по UUID пациента: ${directUuidMatch.fullName}`,
+						matchDetails: `Прямое совпадение по UUID пациента: ${effectiveName}`,
 					};
 				}
 			}
@@ -211,7 +214,9 @@ export async function resolveOrAutoCreatePatientForDicom(
 
 			const chartMatch = chartMatches[0];
 			if (chartMatch) {
-				const effectiveId = chartMatch.mergedIntoPatientId ?? chartMatch.id;
+				const canonical = await resolveCanonicalPatientInTx(tx, organizationId, chartMatch.id);
+				const effectiveId = canonical?.id ?? chartMatch.id;
+				const effectiveName = canonical?.fullName ?? chartMatch.fullName;
 				const birthDateEval = evaluateBirthDateScore(
 					effectiveDicomBirthDate,
 					chartMatch.birthDate,
@@ -219,22 +224,22 @@ export async function resolveOrAutoCreatePatientForDicom(
 				if (birthDateEval.conflict) {
 					return {
 						patientId: effectiveId,
-						patientFullName: chartMatch.fullName,
+						patientFullName: effectiveName,
 						isNewPatientCreated: false,
 						bindingStatus: "pending_review",
 						bindingConfidence: FIO_BIRTH_YEAR_CONFLICT_MAX_SCORE,
 						matchMethod: "chart_number_birth_year_conflict_pending_review",
-						matchDetails: `Номер карты/ID аппарата (${rawChart}) совпал с ${chartMatch.fullName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется ручная проверка.`,
+						matchDetails: `Номер карты/ID аппарата (${rawChart}) совпал с ${effectiveName}, но обнаружен конфликт даты рождения. ${birthDateEval.explanation}. Требуется ручная проверка.`,
 					};
 				}
 				return {
 					patientId: effectiveId,
-					patientFullName: chartMatch.fullName,
+					patientFullName: effectiveName,
 					isNewPatientCreated: false,
 					bindingStatus: "auto_bound",
 					bindingConfidence: 100,
 					matchMethod: "exact_chart_number_match",
-					matchDetails: `Точное совпадение по номеру карты/ID аппарата (${rawChart}): ${chartMatch.fullName}`,
+					matchDetails: `Точное совпадение по номеру карты/ID аппарата (${rawChart}): ${effectiveName}`,
 				};
 			}
 		}
@@ -474,7 +479,10 @@ export async function ensureStudyRecord(
 		patientBinding.bindingStatus === "pending_review"
 			? "needs_review"
 			: "available";
-	const capturedAtDate = parseStudyCapturedAtDate(metadata);
+	const clinicTimeZone = metadata.studyDate
+		? await resolveClinicTimeZone(executor, organizationId)
+		: undefined;
+	const capturedAtDate = parseStudyCapturedAtDate(metadata, clinicTimeZone);
 	const dimensionsStr = formatStudyDimensions(metadata);
 	const voxelSpacingStr = formatStudyVoxelSpacing(metadata);
 	const technicalDoseNote = formatTechnicalDoseNote(metadata);
@@ -755,26 +763,13 @@ export async function rebindStudyToPatient(
 	}
 
 	return withTenantWriteCtx(organizationId, async (tx) => {
-		const [patient] = await tx
-			.select({
-				id: schema.patients.id,
-				fullName: schema.patients.fullName,
-				mergedIntoPatientId: schema.patients.mergedIntoPatientId,
-			})
-			.from(schema.patients)
-			.where(
-				and(
-					eq(schema.patients.organizationId, organizationId),
-					eq(schema.patients.id, targetPatientId),
-				),
-			)
-			.limit(1);
-
-		if (!patient) {
+		const canonical = await resolveCanonicalPatientInTx(tx, organizationId, targetPatientId);
+		if (!canonical) {
 			throw new Error(`Пациент с ID ${targetPatientId} не найден в базе клиники.`);
 		}
 
-		const effectivePatientId = patient.mergedIntoPatientId ?? patient.id;
+		const effectivePatientId = canonical.id;
+		const effectivePatientName = canonical.fullName;
 
 		const [updatedStudy] = await tx
 			.update(schema.imagingStudies)
@@ -783,7 +778,7 @@ export async function rebindStudyToPatient(
 				bindingStatus: "manual_bound",
 				bindingConfidence: 100,
 				status: "available",
-				aiSummary: `Вручную привязано врачом к пациенту: ${patient.fullName}`,
+				aiSummary: `Вручную привязано врачом к пациенту: ${effectivePatientName}`,
 			})
 			.where(
 				and(
@@ -861,7 +856,7 @@ export async function rebindStudyToPatient(
 					fileSizeBytes: Number.isFinite(effectiveSizeBytes) && effectiveSizeBytes >= 0 ? effectiveSizeBytes : 0,
 					toothCode: updatedStudy.toothCode ?? null,
 					metadata: {
-						patientFullName: updatedStudy.dicomPatientName ?? patient.fullName,
+						patientFullName: updatedStudy.dicomPatientName ?? effectivePatientName,
 						patientChartNumber: updatedStudy.dicomPatientId ?? null,
 						patientBirthDate: updatedStudy.dicomBirthDate ?? null,
 						patientSex: null,
@@ -913,11 +908,11 @@ export async function rebindStudyToPatient(
 			success: true,
 			studyId,
 			patientId: effectivePatientId,
-			patientFullName: patient.fullName,
+			patientFullName: effectivePatientName,
 			bindingStatus: "manual_bound",
 			bindingConfidence: 100,
 			matchMethod: "manual_bound_by_doctor",
-			matchDetails: `Исследование КТ успешно перепривязано врачом к пациенту ${patient.fullName}.`,
+			matchDetails: `Исследование КТ успешно перепривязано врачом к пациенту ${effectivePatientName}.`,
 		};
 	});
 }

@@ -16,7 +16,7 @@ import {
 	type DmsRegistryInsuranceCompanyInfo,
 	type DmsRegistryRecord,
 } from "@dental/shared";
-import { and, asc, eq, gte, isNotNull, isNull, lte, ne, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lte, ne, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
@@ -187,67 +187,185 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 					patientAdminProfile: patients.administrativeProfile,
 				})
 				.from(dmsGuaranteeLetters)
-				.leftJoin(patients, eq(patients.id, dmsGuaranteeLetters.patientId))
+				.leftJoin(
+					patients,
+					and(
+						eq(patients.id, dmsGuaranteeLetters.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
 				.where(and(...lettersQueryConditions))
 				.orderBy(asc(dmsGuaranteeLetters.issueDate), asc(dmsGuaranteeLetters.id))
 				.limit(DMS_LETTERS_LIMIT + 1);
 			const lettersTruncated = rawLetters.length > DMS_LETTERS_LIMIT;
 			const foundLetters = lettersTruncated ? rawLetters.slice(0, DMS_LETTERS_LIMIT) : rawLetters;
 
-			const visitDateCondition = or(
-				isNull(treatmentItems.visitId),
-				and(isNotNull(visits.signedAt), gte(visits.signedAt, periodStartTs), lte(visits.signedAt, periodEndTs)),
-				and(isNull(visits.signedAt), isNotNull(visits.createdAt), gte(visits.createdAt, periodStartTs), lte(visits.createdAt, periodEndTs)),
-			);
-
-			const treatmentConditions: SQL[] = [
+			const treatmentBaseConditions: SQL[] = [
 				eq(treatmentItems.organizationId, orgId),
 				ne(treatmentItems.status, "cancelled"),
 			];
 			if (patientId) {
-				treatmentConditions.push(eq(treatmentItems.patientId, patientId));
-			}
-			if (visitDateCondition) {
-				treatmentConditions.push(visitDateCondition);
+				treatmentBaseConditions.push(eq(treatmentItems.patientId, patientId));
 			}
 
-			const rawTreatments = await tx
-				.select({
-					id: treatmentItems.id,
-					patientId: treatmentItems.patientId,
-					visitId: treatmentItems.visitId,
-					serviceId: treatmentItems.serviceId,
-					toothCode: treatmentItems.toothCode,
-					title: treatmentItems.title,
-					quantity: treatmentItems.quantity,
-					priceKopecks: treatmentItems.priceKopecks,
-					unitPriceKopecks: treatmentItems.unitPriceKopecks,
-					discountKopecks: treatmentItems.discountKopecks,
-					status: treatmentItems.status,
-					plannedDoctorUserId: treatmentItems.plannedDoctorUserId,
-					patientFullName: patients.fullName,
-					patientBirthDate: patients.birthDate,
-					patientAdminProfile: patients.administrativeProfile,
-					catalogCode: serviceCatalogItems.code,
-					catalogOrder804nCode: serviceCatalogItems.order804nCode,
-					catalogCategory: serviceCatalogItems.category,
-					catalogTitle: serviceCatalogItems.title,
-					visitDiagnosis: visits.diagnosis,
-					visitSignedAt: visits.signedAt,
-					visitCreatedAt: visits.createdAt,
-					visitStatus: visits.status,
-					doctorFullName: users.fullName,
-					doctorSpecialties: users.specialties,
-				})
+			const treatmentSelectShape = {
+				id: treatmentItems.id,
+				patientId: treatmentItems.patientId,
+				visitId: treatmentItems.visitId,
+				serviceId: treatmentItems.serviceId,
+				toothCode: treatmentItems.toothCode,
+				title: treatmentItems.title,
+				quantity: treatmentItems.quantity,
+				priceKopecks: treatmentItems.priceKopecks,
+				unitPriceKopecks: treatmentItems.unitPriceKopecks,
+				discountKopecks: treatmentItems.discountKopecks,
+				status: treatmentItems.status,
+				plannedDoctorUserId: treatmentItems.plannedDoctorUserId,
+				patientFullName: patients.fullName,
+				patientBirthDate: patients.birthDate,
+				patientAdminProfile: patients.administrativeProfile,
+				catalogCode: serviceCatalogItems.code,
+				catalogOrder804nCode: serviceCatalogItems.order804nCode,
+				catalogCategory: serviceCatalogItems.category,
+				catalogTitle: serviceCatalogItems.title,
+				visitDiagnosis: visits.diagnosis,
+				visitSignedAt: visits.signedAt,
+				visitCreatedAt: visits.createdAt,
+				visitStatus: visits.status,
+				doctorFullName: users.fullName,
+				doctorSpecialties: users.specialties,
+			};
+
+			// Split OR across visitId IS NULL / signedAt range / createdAt range into 3 mutually exclusive SARGable queries.
+			// Run sequentially on the single PG transaction client (avoids node-postgres concurrent client.query deprecation).
+			const withoutVisitRows = await tx
+				.select(treatmentSelectShape)
 				.from(treatmentItems)
-				.innerJoin(patients, eq(patients.id, treatmentItems.patientId))
-				.leftJoin(serviceCatalogItems, eq(serviceCatalogItems.id, treatmentItems.serviceId))
-				.leftJoin(visits, eq(visits.id, treatmentItems.visitId))
-				.leftJoin(users, eq(users.id, treatmentItems.plannedDoctorUserId))
-				.where(and(...treatmentConditions))
+				.innerJoin(
+					patients,
+					and(
+						eq(patients.id, treatmentItems.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					serviceCatalogItems,
+					and(
+						eq(serviceCatalogItems.id, treatmentItems.serviceId),
+						eq(serviceCatalogItems.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					visits,
+					and(
+						eq(visits.id, treatmentItems.visitId),
+						eq(visits.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					users,
+					and(
+						eq(users.id, treatmentItems.plannedDoctorUserId),
+						eq(users.organizationId, orgId),
+					),
+				)
+				.where(and(...treatmentBaseConditions, isNull(treatmentItems.visitId)))
 				.orderBy(asc(treatmentItems.id))
 				.limit(DMS_TREATMENTS_LIMIT + 1);
-			const treatmentsTruncated = rawTreatments.length > DMS_TREATMENTS_LIMIT;
+			const signedVisitRows = await tx
+				.select(treatmentSelectShape)
+				.from(treatmentItems)
+				.innerJoin(
+					patients,
+					and(
+						eq(patients.id, treatmentItems.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					serviceCatalogItems,
+					and(
+						eq(serviceCatalogItems.id, treatmentItems.serviceId),
+						eq(serviceCatalogItems.organizationId, orgId),
+					),
+				)
+				.innerJoin(
+					visits,
+					and(
+						eq(visits.id, treatmentItems.visitId),
+						eq(visits.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					users,
+					and(
+						eq(users.id, treatmentItems.plannedDoctorUserId),
+						eq(users.organizationId, orgId),
+					),
+				)
+				.where(
+					and(
+						...treatmentBaseConditions,
+						isNotNull(treatmentItems.visitId),
+						isNotNull(visits.signedAt),
+						gte(visits.signedAt, periodStartTs),
+						lte(visits.signedAt, periodEndTs),
+					),
+				)
+				.orderBy(asc(treatmentItems.id))
+				.limit(DMS_TREATMENTS_LIMIT + 1);
+			const unsignedVisitRows = await tx
+				.select(treatmentSelectShape)
+				.from(treatmentItems)
+				.innerJoin(
+					patients,
+					and(
+						eq(patients.id, treatmentItems.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					serviceCatalogItems,
+					and(
+						eq(serviceCatalogItems.id, treatmentItems.serviceId),
+						eq(serviceCatalogItems.organizationId, orgId),
+					),
+				)
+				.innerJoin(
+					visits,
+					and(
+						eq(visits.id, treatmentItems.visitId),
+						eq(visits.organizationId, orgId),
+					),
+				)
+				.leftJoin(
+					users,
+					and(
+						eq(users.id, treatmentItems.plannedDoctorUserId),
+						eq(users.organizationId, orgId),
+					),
+				)
+				.where(
+					and(
+						...treatmentBaseConditions,
+						isNotNull(treatmentItems.visitId),
+						isNull(visits.signedAt),
+						isNotNull(visits.createdAt),
+						gte(visits.createdAt, periodStartTs),
+						lte(visits.createdAt, periodEndTs),
+					),
+				)
+				.orderBy(asc(treatmentItems.id))
+				.limit(DMS_TREATMENTS_LIMIT + 1);
+
+			const rawTreatments = [...withoutVisitRows, ...signedVisitRows, ...unsignedVisitRows].sort(
+				(a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+			);
+			const treatmentsTruncated =
+				withoutVisitRows.length > DMS_TREATMENTS_LIMIT ||
+				signedVisitRows.length > DMS_TREATMENTS_LIMIT ||
+				unsignedVisitRows.length > DMS_TREATMENTS_LIMIT ||
+				rawTreatments.length > DMS_TREATMENTS_LIMIT;
 			const foundTreatments = treatmentsTruncated
 				? rawTreatments.slice(0, DMS_TREATMENTS_LIMIT)
 				: rawTreatments;
@@ -290,7 +408,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				: `ДМС-${wall.year}/СВОД`;
 		const contractDate = contract?.createdAt
 			? formatDateKeyInTimeZone(contract.createdAt, resolvedClinicTimeZone)
-			: `${wall.year}-01-01`;
+			: null;
 
 		const insuranceCompanyInfo: DmsRegistryInsuranceCompanyInfo = {
 			companyId: contract?.id || insurerKey || "all",

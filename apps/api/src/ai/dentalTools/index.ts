@@ -260,6 +260,12 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 };
 
 /**
+ * @deprecated Не используется в боевом контуре (`turnPreparation.ts` работает через
+ * `getFrozenCoreTools(runtimeMode)`). Сохранено для обратной совместимости старых тестов
+ * (`horizonV1AiBrainVaultAndVision`, `neon12FullCrmAgentCoverage6G`); в `TOOL_DOMAIN_MAP`
+ * отсутствуют мета-инструменты `crm_discover`/`crm_call`/`crm_call_batch`/`mcp_gateway`/`mobile_ops` —
+ * не подключать повторно к боевому циклу.
+ *
  * Dynamic Tool Subset Routing: подбирает компактный релевантный набор схем
  * инструментов по домену запроса, чтобы не перегружать контекст на каждом шаге.
  */
@@ -315,7 +321,7 @@ export function selectRelevantDentalTools(
 	if (/открой|перейди|покажи|переключ|найди пациент|карточк|карт[уаы]\s|создай\s+пациент/i.test(combinedText)) {
 		matchedDomains.add("navigation");
 	}
-	if (/анестез|артикаин|убистез|ультракаин|лидокаин|мепивакаин|дозиров|вес|аллерг|сомат|противопоказ|гипертон|давлен|диабет|бисфосфонат|антикоагулянт/i.test(combinedText)) {
+	if (/анестез|артикаин|лидокаин|мепивакаин|дозиров|вес|аллерг|сомат|противопоказ|гипертон|давлен|диабет|бисфосфонат|антикоагулянт/i.test(combinedText)) {
 		matchedDomains.add("clinical_context");
 	}
 	if (/зуб|кариес|пульпит|периодонтит|одонтограмм|формул|медкарт|эмк|дневник|протокол|жалоб|лечен|пломб|канал|удален|коронк|имплант|сним|рентген|материал|консилиум|печат|согласи|договор|акт|гарант|справк|пародонт|ортодонт|брекет|элайнер|детск|кпу|\b[1-8][1-8]\b/i.test(combinedText)) {
@@ -466,9 +472,6 @@ export function normalizeToolName(toolName: string): string {
 		case "workstationTools.scanHotfolder":
 		case "desktop.scanDicomDropzone":
 			return "search_workstation_files";
-		case "launchApp":
-		case "workstationTools.launchApp":
-			return "launch_workstation_app";
 		default:
 			return toolName;
 	}

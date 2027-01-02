@@ -13,6 +13,7 @@ import {
 	unbindPatientFromStudyInDb,
 	updateImagingStudyInDb,
 } from "../../../db/imagingQuery.js";
+import { resolveCanonicalPatientInTx } from "../../../db/imaging/imagingStudyBinding.js";
 import {
 	LocalPacsStorageService,
 	PathTraversalError,
@@ -33,7 +34,7 @@ import { parseDicomHeader, readFilePrefixAsync } from "../dicomParsing.js";
 import { isDemoOperationAllowed } from "../../demo/demoRoutes.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
-import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
+import { recordStudySanpinDose, removeStudySanpinDoseInTx } from "../../../services/dicom/ingest/metadataParser.js";
 import { resolveUnmatchedImagingTaskInTx } from "../../../services/tasks/actionTaskMaterializer.js";
 import { attachResponseStreamAbortGuard } from "../../../lib/outboundCircuitBreaker.js";
 import { safeLogError } from "../../../observability/logger.js";
@@ -63,10 +64,38 @@ export async function bindPatientHandler({ principal, tx, organizationId: orgId,
 	}
 
 	try {
+		const [previousStudy] = await tx
+			.select({
+				id: imagingStudies.id,
+				patientId: imagingStudies.patientId,
+				dicomStudyUid: imagingStudies.dicomStudyUid,
+				studyInstanceUid: imagingStudies.studyInstanceUid,
+			})
+			.from(imagingStudies)
+			.where(and(eq(imagingStudies.organizationId, orgId), eq(imagingStudies.id, id)))
+			.for("update")
+			.limit(1);
+
 		const study = await bindPatientToStudyInDb(orgId, id, parsed.data.patientId, tx);
 		if (!study) return sendImagingStudyNotFound(reply);
 
 		const effectivePatientId = study.patientId ?? parsed.data.patientId;
+		if (previousStudy?.patientId && previousStudy.patientId !== effectivePatientId) {
+			const previousPatientIds = new Set<string>([previousStudy.patientId]);
+			const canonicalPrev = await resolveCanonicalPatientInTx(tx, orgId, previousStudy.patientId);
+			if (canonicalPrev && canonicalPrev.id !== effectivePatientId) {
+				previousPatientIds.add(canonicalPrev.id);
+			}
+			const doseTokens = [
+				previousStudy.dicomStudyUid,
+				previousStudy.studyInstanceUid,
+				`study-${id}`,
+			];
+			const sortedPrevPatientIds = [...previousPatientIds].sort();
+			for (const prevPatientId of sortedPrevPatientIds) {
+				await removeStudySanpinDoseInTx(tx, orgId, prevPatientId, doseTokens);
+			}
+		}
 		await mirrorBoundStudyToXrayScansInTx(
 			tx,
 			orgId,
