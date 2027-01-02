@@ -17,8 +17,8 @@
 	justify-content: center;
 	padding: 16px;
 	box-sizing: border-box;
-	height: 100vh;
-	width: 100vw;
+	height: 100dvh;
+	width: 100%;
 }
 
 .low-spec-mode .surgery-hub-modal-backdrop {
@@ -117,9 +117,9 @@
 }
 
 .surgery-scenario-chip.active {
-	background: var(--primary-subtle, rgba(14, 165, 233, 0.12));
+	background: var(--teal-soft);
 	border-color: var(--primary);
-	box-shadow: 0 1px 3px var(--primary-shadow, rgba(14, 165, 233, 0.2));
+	box-shadow: 0 1px 3px var(--primary-shadow);
 }
 
 .surgery-hub-tabs-nav {
@@ -191,14 +191,14 @@
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	box-shadow: 0 2px 6px var(--primary-shadow, rgba(14, 165, 233, 0.35));
+	box-shadow: 0 2px 6px var(--primary-shadow);
 	transition: all 0.15s ease;
 	user-select: none;
 }
 
 .surgery-primary-cta:hover {
-	background: var(--primary-hover, #0284c7);
-	box-shadow: 0 4px 10px var(--primary-shadow, rgba(14, 165, 233, 0.45));
+	background: var(--primary-hover);
+	box-shadow: 0 4px 10px var(--primary-shadow);
 }
 
 .surgery-primary-cta:active {

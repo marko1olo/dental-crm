@@ -22,7 +22,7 @@ export const DoctorShiftCloseVisitsSection: React.FC<DoctorShiftCloseVisitsSecti
 				<div className="p-3 sm:p-3.5 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-fg)] text-xs flex items-start gap-2.5">
 					<AlertTriangle className="w-4 h-4 text-current shrink-0 mt-0.5" aria-hidden="true" />
 					<div>
-						<span className="font-bold">Внимание:</span> Не подписано электронных медкарт: {emrPending}. Рекомендуется заверить карты ПЭП до сдачи смены.
+						<span className="font-bold">Внимание:</span> Не подписано электронных медкарт: {emrPending}. Подпишите оставшиеся карты до конца смены.
 					</div>
 				</div>
 			)}
@@ -31,7 +31,7 @@ export const DoctorShiftCloseVisitsSection: React.FC<DoctorShiftCloseVisitsSecti
 			<div className="border border-[var(--line)] rounded-xl p-3 sm:p-3.5 bg-[var(--paper-soft)]">
 				<div className="flex items-center justify-between mb-2.5">
 					<span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1.5">
-						<Users className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" /> Прием пациентов
+						<Users className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" aria-hidden="true" /> Приём пациентов
 					</span>
 					<span className="text-xs font-medium text-[var(--muted)]">
 						По плану: {shiftStats.totalAppointments}
@@ -54,7 +54,7 @@ export const DoctorShiftCloseVisitsSection: React.FC<DoctorShiftCloseVisitsSecti
 						<div className="text-base sm:text-lg font-bold text-[var(--ok-fg)]">
 							{emrSigned}
 						</div>
-						<div className="text-[11px] text-[var(--muted)]">Карт ПЭП</div>
+						<div className="text-[11px] text-[var(--muted)]">Подписано</div>
 					</div>
 				</div>
 			</div>

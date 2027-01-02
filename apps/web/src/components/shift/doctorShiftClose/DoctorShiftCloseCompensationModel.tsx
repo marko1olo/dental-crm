@@ -1,6 +1,8 @@
 import React from "react";
 import { Calculator } from "lucide-react";
-import { money } from "../../../AppHelpers";
+import type { WorldCurrencyCode } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteSegmented } from "../../ui";
 import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
 import type { DoctorShiftCompensationModel as CompensationModelType } from "./doctorShiftCloseTypes";
@@ -20,6 +22,8 @@ export interface DoctorShiftCloseCompensationModelProps {
 	readonly baseSalaryRub: number;
 	readonly onSetBaseSalaryRub: (rub: number) => void;
 	readonly calculatedPayoutRub: number;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompensationModelProps> = ({
@@ -36,7 +40,18 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 	baseSalaryRub,
 	onSetBaseSalaryRub,
 	calculatedPayoutRub,
+	currencyCode,
+	locale,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale = locale ?? (currencyCode ? undefined : clinicLocale.staffUiLocale);
+	const formatMoney = (amount: number): string =>
+		formatMajorDisplayMoney(amount, {
+			currencyCode: effectiveCurrency,
+			locale: effectiveLocale,
+			trimWholeFraction: true,
+		});
 	const revenueRub = shiftStats.totalRevenueRub;
 	const netBaseAfterLab = Math.max(0, revenueRub - labDeductionsRub);
 	const isRateConfigured = commissionRateConfigured ?? commissionPct !== null;
@@ -82,6 +97,8 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 				onSetFixedRentRub={onSetFixedRentRub}
 				baseSalaryRub={baseSalaryRub}
 				onSetBaseSalaryRub={onSetBaseSalaryRub}
+				currencyCode={effectiveCurrency}
+				locale={effectiveLocale}
 			/>
 
 			<div className="pt-2 border-t border-[var(--line)]">
@@ -91,11 +108,11 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 					</span>
 					<span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--paper)] text-[var(--primary-text)] border border-[var(--line)]">
 						{compensationModel === "chair_rental"
-							? "Аренда кресла (Соло)"
+							? "Аренда кресла (фикс)"
 							: compensationModel === "salary_plus_bonus"
 								? isRateConfigured
-									? `Оклад ${money(baseSalaryRub)} + ${commissionPct}%`
-									: `Оклад ${money(baseSalaryRub)} · ставка не задана`
+									? `Оклад ${formatMoney(baseSalaryRub)} + ${commissionPct}%`
+									: `Оклад ${formatMoney(baseSalaryRub)} · ставка не задана`
 								: isRateConfigured
 									? `Ставка ${commissionPct}%`
 									: "Ставка не задана"}
@@ -104,15 +121,15 @@ export const DoctorShiftCloseCompensationModel: React.FC<DoctorShiftCloseCompens
 				<div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
 					<span className="text-xs text-[var(--muted)]">
 						{compensationModel === "chair_rental"
-							? `Чистая выручка ${money(revenueRub)} - аренда ${money(fixedRentRub)} - ЗТЛ ${money(labDeductionsRub)}`
+							? `Чистая выручка ${formatMoney(revenueRub)} - аренда ${formatMoney(fixedRentRub)} - ЗТЛ ${formatMoney(labDeductionsRub)}`
 							: !isRateConfigured && compensationModel === "piece_rate"
 								? "Укажите ставку врача, чтобы рассчитать начисление"
 								: labDeductionsRub > 0
-									? `Сдельная база за вычетом ЗТЛ: ${money(netBaseAfterLab)}`
+									? `Сдельная база за вычетом ЗТЛ: ${formatMoney(netBaseAfterLab)}`
 									: "Чистая сдельная база (без ЗТЛ и материалов)"}
 					</span>
 					<span className="dente-money font-sans tabular-nums text-right text-xl sm:text-2xl font-extrabold text-[var(--ink)]" data-testid="shift-close-calculated-payout">
-						{money(calculatedPayoutRub)}
+						{formatMoney(calculatedPayoutRub)}
 					</span>
 				</div>
 			</div>

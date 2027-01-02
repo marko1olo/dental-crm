@@ -69,6 +69,15 @@ export function computeDropdownGeometry({
 	};
 }
 
+export function isDropdownKeyEventInScope(
+	target: unknown,
+	menuEl: { contains: (node: unknown) => boolean } | null,
+	triggerEl: { contains: (node: unknown) => boolean } | null,
+): boolean {
+	if (!target || typeof Node === "undefined" || !(target instanceof Node)) return false;
+	return (menuEl?.contains(target) ?? false) || (triggerEl?.contains(target) ?? false);
+}
+
 /**
  * Portal-backed Dropdown Menu (`createPortal(..., document.body)`).
  * Desktop: floating menu with viewport-flip and ArrowUp/Down/Home/End/Enter/Esc.
@@ -168,6 +177,9 @@ export const DenteDropdownMenu: React.FC<DenteDropdownMenuProps> = ({
 		};
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (items.length === 0) return;
+			if (!isDropdownKeyEventInScope(event.target, menuRef.current, triggerWrapRef.current)) {
+				return;
+			}
 
 			if (event.key === "ArrowDown") {
 				event.preventDefault();

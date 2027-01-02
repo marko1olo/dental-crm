@@ -2,9 +2,12 @@ import React, { useState } from "react";
 import { Calendar, ChevronDown, ClipboardCheck, Zap } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n";
-import "../../../styles/modules/mobile-shift.css";
 import { DenteButton } from "../../ui";
 import { DoctorShiftEarningsCard } from "../cashSection/DoctorShiftEarningsCard";
+import {
+	canViewMobileShiftCashDrawer,
+	isDoctorEarningsRoleVisible,
+} from "./mobileShiftRbac";
 import { useMobileShiftCockpit } from "./useMobileShiftCockpit";
 import { ShiftMetricsHeader } from "./ShiftMetricsHeader";
 import { MobileShiftCockpitUI } from "./MobileShiftCockpitUI";
@@ -16,15 +19,8 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 	const state = useMobileShiftCockpit(props);
 	const [isFinanceSummaryOpen, setIsFinanceSummaryOpen] = useState(false);
 	const showDoctorEarningsCard =
-		props.userRole === "doctor" ||
-		props.userRole === "solo_doctor" ||
-		props.userRole === "head_doctor" ||
-		props.userRole === "owner";
-	const isCashShiftOperator =
-		props.userRole === "administrator" ||
-		props.userRole === "cashier" ||
-		props.userRole === "senior_admin" ||
-		props.userRole === "admin";
+		props.userRole !== undefined && isDoctorEarningsRoleVisible(props.userRole);
+	const isCashShiftOperator = canViewMobileShiftCashDrawer(props.userRole);
 	const isSoloDoctor = props.userRole === "solo_doctor";
 	const appointments = props.appointments ?? [];
 	const heroAppt =
@@ -71,7 +67,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 										{t("nav.shiftHeroPreparing")}
 									</span>
 									{heroAppt && (
-										<span dir="ltr" className="inline-block text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
+										<span dir="ltr" className="inline-block text-xs font-sans tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
 											{heroAppt.timeStart}–{heroAppt.timeEnd}
 										</span>
 									)}
@@ -127,7 +123,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									<span className="text-xs font-semibold text-[var(--ink-muted)]">
 										{heroAppt.statusKey === "in_chair" ? t("nav.shiftHeroInChairEyebrow") : t("nav.shiftHeroNextEyebrow")}
 									</span>
-									<span dir="ltr" className="inline-block text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
+									<span dir="ltr" className="inline-block text-xs font-sans tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
 										{heroAppt.timeStart}–{heroAppt.timeEnd}
 									</span>
 								</div>
@@ -216,7 +212,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 						>
 							<span className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
 								<span className="font-semibold text-[var(--ink)] whitespace-nowrap">{t("nav.shiftMobileFinanceAria")}</span>
-								<span className="flex items-center gap-1.5 text-[var(--ink-muted)] font-mono tabular-nums whitespace-nowrap">
+								<span className="flex items-center gap-1.5 text-[var(--ink-muted)] dente-money font-sans tabular-nums whitespace-nowrap">
 									<span className="whitespace-nowrap"><bdi dir="ltr">{t("nav.shiftMobileFinanceServices", { amount: revenueDisplay })}</bdi></span>
 									<span className="opacity-40" aria-hidden="true">·</span>
 									<span className="font-semibold text-[var(--primary-text,var(--primary))] whitespace-nowrap">

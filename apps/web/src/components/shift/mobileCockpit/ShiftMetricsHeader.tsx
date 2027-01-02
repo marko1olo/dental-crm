@@ -71,7 +71,7 @@ export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 						<span className="opacity-45" aria-hidden="true">·</span>
 						<span
 							dir="ltr"
-							className="inline-flex items-center gap-1 font-mono tabular-nums"
+							className="inline-flex items-center gap-1 font-sans tabular-nums"
 							data-testid="shift-duration-timer"
 						>
 							<Clock className="w-3 h-3 shrink-0" aria-hidden="true" />

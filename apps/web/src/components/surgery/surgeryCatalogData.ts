@@ -20,6 +20,7 @@ import {
 	getClinicTodayYmd,
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
+	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
 import {
 	CANONICAL_IMPLANT_SYSTEMS,
@@ -252,6 +253,9 @@ export function getSurgeryDefaultBatches(): readonly SurgeryWarehouseBatchItem[]
 		else if (item.name.includes("Astra")) { brand = "Коническая система с микрорезьбой шейки (EV)"; model = "EV"; }
 		else if (item.name.includes("AnyRidge")) { brand = "Система с самонарезающей резьбой"; model = "AnyRidge"; }
 
+		const rawQty = typeof item.stockQuantity === "string" ? item.stockQuantity.trim().replace(",", ".") : "";
+		const parsedQty = rawQty ? Number(rawQty) : Number.NaN;
+		const availableQuantity = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 0;
 		return {
 			id: item.id,
 			brand,
@@ -261,7 +265,7 @@ export function getSurgeryDefaultBatches(): readonly SurgeryWarehouseBatchItem[]
 			serialNumber: item.barcode ? item.barcode.slice(-9) : "",
 			diameterMm,
 			lengthMm,
-			availableQuantity: Math.round(parseFloat(item.stockQuantity || "5")),
+			availableQuantity,
 			expirationDate: item.expirationDate || "",
 		};
 	});
@@ -920,12 +924,25 @@ export function buildSurgicalPostOpMemoText(scenario: SurgeryScenarioType, param
 export function buildSurgicalDiaryEntry(params: {
 	patientName?: string; patientId?: string; doctorName?: string; toothFdi?: number; protocolText: string;
 	recommendations?: string; implantDetails?: { brand: string; diameterMm: number; lengthMm: number; torqueNcm: number; lot?: string };
+	clinicTimezone?: string | null | undefined;
+	clinicLocale?: string | undefined;
+	referenceDate?: Date | string | number | undefined;
 }): string {
 	const toothStr = params.toothFdi ? `Зуб FDI #${params.toothFdi}` : "Область вмешательства";
-	const nowStr = new Date().toLocaleDateString("ru-RU");
+	const resolvedTz = resolveClinicTimeZone(params.clinicTimezone);
+	const baseDate = params.referenceDate !== undefined ? new Date(params.referenceDate) : new Date();
+	const safeDate = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
+	const nowStr = new Intl.DateTimeFormat(params.clinicLocale?.trim() || "ru-RU", {
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		timeZone: resolvedTz,
+	}).format(safeDate);
+	const doctorTrimmed = params.doctorName?.trim() ?? "";
+	const doctorPart = doctorTrimmed ? ` · Врач: ${doctorTrimmed}` : "";
 	const implantBlock = params.implantDetails ? `\nСПЕЦИФИКАЦИЯ ИМПЛАНТАТА:\nСистема: ${params.implantDetails.brand} Ø ${params.implantDetails.diameterMm} x ${params.implantDetails.lengthMm} мм\nТорк: ${params.implantDetails.torqueNcm} Н·см\n` + (params.implantDetails.lot ? `LOT: ${params.implantDetails.lot}\n` : "") : "";
 	const recoBlock = params.recommendations ? `\nНАЗНАЧЕНИЯ И РЕКОМЕНДАЦИИ:\n${params.recommendations}` : "";
-	return `ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ОПЕРАЦИИ (${toothStr})\nДата: ${nowStr} · Врач: ${params.doctorName || "Хирург"}\n\nХОД ОПЕРАЦИИ:\n${params.protocolText.trim()}\n${implantBlock}${recoBlock}`;
+	return `ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ОПЕРАЦИИ (${toothStr})\nДата: ${nowStr}${doctorPart}\n\nХОД ОПЕРАЦИИ:\n${params.protocolText.trim()}\n${implantBlock}${recoBlock}`;
 }
 
 export function getSurgicalCatalogServices(norm: SurgicalOperationNorm, toothFdi?: number | null): readonly SurgicalServiceItem[] {

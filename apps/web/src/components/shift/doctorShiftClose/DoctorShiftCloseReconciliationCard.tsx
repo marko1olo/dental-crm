@@ -85,12 +85,12 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 				</span>
 			</div>
 			<p className="text-[11px] text-[var(--muted)] leading-tight">
-				Физический пересчет денежного ящика выполняет кассир/администратор. Для врача касса автоматически сверена по чекам приёма.
+				Физический пересчёт денежного ящика выполняет кассир/администратор. Для врача касса автоматически сверена по чекам приёма.
 			</p>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
 				<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
-					<div className="text-[11px] text-[var(--muted)]">Учетная наличность (по чекам)</div>
+					<div className="text-[11px] text-[var(--muted)]">Учётная наличность (по чекам)</div>
 					<div className="dente-money font-sans tabular-nums text-left text-base font-bold text-[var(--ink)]">{money(cashRub)}</div>
 				</div>
 				<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col justify-between">
@@ -143,7 +143,7 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 				</div>
 				{!isCashBalanced && (
 					<p className="text-[11px] font-normal text-[var(--warn-fg)] mt-0.5">
-						Мягкая толерантность: разница автоматически запишется в журнал аудита и Z-отчет. Закрытие смены не блокируется.
+						Расхождение запишется в журнал и Z-отчёт. Закрытие смены не блокируется.
 					</p>
 				)}
 			</div>

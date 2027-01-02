@@ -5,9 +5,8 @@
  * Декомпозирован до <= 120 строк.
  */
 
-import { X } from "lucide-react";
 import React from "react";
-import { DenteButton } from "../ui/index.js";
+import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 import type { InventoryItem } from "./inventoryDataMappers.js";
 import { MobileInboundFormBody } from "./inboundDrawer/MobileInboundFormBody.js";
 
@@ -53,90 +52,65 @@ export const MobileInventoryInboundDrawer: React.FC<
 	triggerHaptic,
 }) => {
 	if (!isOpen) return null;
+	const handleSafeClose = () => {
+		if (!isSubmittingInbound) onClose();
+	};
 
 	return (
-		<div
-			className="mobile-inventory-drawer-backdrop"
-			onClick={onClose}
-			data-testid="mobile-inventory-drawer-backdrop"
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleSafeClose}
+			title="Оприходовать партию"
+			subtitle={
+				drawerTargetItem
+					? drawerTargetItem.name
+					: "Поступление расходных материалов"
+			}
+			size="sm"
+			mobilePresentation="bottom-sheet"
+			initialFocus="surface"
+			closeOnBackdrop={!isSubmittingInbound}
+			testId="mobile-inventory-drawer"
 		>
-			<div
-				className="mobile-inventory-drawer-surface"
-				onClick={(e) => e.stopPropagation()}
-				role="dialog"
-				aria-modal="true"
-				aria-label="Оприходование партии на склад"
-				data-testid="mobile-inventory-drawer"
-			>
-				{/* Tactile Drag Handle */}
-				<div className="mobile-inventory-drag-handle-wrap">
-					<div className="mobile-inventory-drag-handle" />
+			{inboundError ? (
+				<div
+					role="alert"
+					data-testid="mobile-inbound-submit-error"
+					className="mb-3 p-3 rounded-xl border border-[var(--bad-line,var(--danger))] bg-[var(--bad-bg)] text-xs text-[var(--ink)] flex items-center justify-between gap-2"
+				>
+					<span className="break-words">{inboundError}</span>
+					{onRetryInbound ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="shrink-0 min-h-[44px]"
+							onClick={onRetryInbound}
+							data-testid="mobile-inbound-retry-btn"
+						>
+							Повторить
+						</DenteButton>
+					) : null}
 				</div>
+			) : null}
 
-				{/* Drawer Header */}
-				<div className="mobile-inventory-drawer-header">
-					<div>
-						<h2 className="mobile-inventory-drawer-title">
-							Оприходовать партию
-						</h2>
-						<p className="text-xs text-[var(--muted)] m-0">
-							{drawerTargetItem
-								? drawerTargetItem.name
-								: "Поступление расходных материалов"}
-						</p>
-					</div>
-
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="mobile-inventory-drawer-close"
-						leftIcon={<X className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />}
-						onClick={onClose}
-						aria-label="Закрыть шторку"
-					/>
-				</div>
-
-				{inboundError ? (
-					<div
-						role="alert"
-						data-testid="mobile-inbound-submit-error"
-						className="mx-4 mt-3 p-3 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 text-xs text-[var(--ink)] flex items-center justify-between gap-2"
-					>
-						<span className="break-words">{inboundError}</span>
-						{onRetryInbound ? (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								className="shrink-0 min-h-[44px]"
-								onClick={onRetryInbound}
-								data-testid="mobile-inbound-retry-btn"
-							>
-								Повторить
-							</DenteButton>
-						) : null}
-					</div>
-				) : null}
-
-				<MobileInboundFormBody
-					drawerTargetItem={drawerTargetItem}
-					items={items}
-					drawerQuantity={drawerQuantity}
-					setDrawerQuantity={setDrawerQuantity}
-					drawerLotNumber={drawerLotNumber}
-					setDrawerLotNumber={setDrawerLotNumber}
-					drawerExpDate={drawerExpDate}
-					setDrawerExpDate={setDrawerExpDate}
-					onSelectTargetItem={onSelectTargetItem}
-					onSubmitInbound={onSubmitInbound}
-					isSubmittingInbound={isSubmittingInbound}
-					onOpenInboundInvoice={onOpenInboundInvoice}
-					onClose={onClose}
-					triggerHaptic={triggerHaptic}
-				/>
-			</div>
-		</div>
+			<MobileInboundFormBody
+				drawerTargetItem={drawerTargetItem}
+				items={items}
+				drawerQuantity={drawerQuantity}
+				setDrawerQuantity={setDrawerQuantity}
+				drawerLotNumber={drawerLotNumber}
+				setDrawerLotNumber={setDrawerLotNumber}
+				drawerExpDate={drawerExpDate}
+				setDrawerExpDate={setDrawerExpDate}
+				onSelectTargetItem={onSelectTargetItem}
+				onSubmitInbound={onSubmitInbound}
+				isSubmittingInbound={isSubmittingInbound}
+				onOpenInboundInvoice={onOpenInboundInvoice}
+				onClose={handleSafeClose}
+				triggerHaptic={triggerHaptic}
+			/>
+		</ResponsiveModalSurface>
 	);
 };
 

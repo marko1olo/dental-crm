@@ -115,7 +115,7 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 									<div className="mobile-shift-consumable-left w-full items-start">
 										<div
 											dir="ltr"
-											className="w-11 h-9 rounded-lg flex items-center justify-center font-mono tabular-nums font-bold text-xs shrink-0"
+											className="w-11 h-9 rounded-lg flex items-center justify-center font-sans tabular-nums font-bold text-xs shrink-0"
 											style={{
 												background: apt.statusKey === "in_chair" ? "var(--teal-surface)" : apt.statusKey === "completed" ? "var(--ok-bg)" : "var(--paper-soft)",
 												color: apt.statusKey === "in_chair" ? "var(--primary-text,var(--primary))" : apt.statusKey === "completed" ? "var(--ok-fg)" : "var(--ink)",

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { rublesToKopecks } from "@dental/shared";
+import { kopecksSub, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n";
 import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import { closeCashboxShiftRequest } from "../../../services/cashboxApi";
@@ -23,10 +23,11 @@ export function useMobileShiftCashOperations({
 	setIsCashOutSheetOpen,
 }: UseMobileShiftCashOperationsParams) {
 	const { t, formatMoney } = useClinicLocale();
-	const [cashInAmount, setCashInAmount] = useState<number>(3000);
+	const [cashInAmount, setCashInAmount] = useState<number>(0);
 	const [cashInReason, setCashInReason] = useState<string>(() => t("nav.shiftMobileCashInReasonFloat"));
 	const [isSubmittingCashIn, setIsSubmittingCashIn] = useState(false);
 	const [cashOutMode, setCashOutMode] = useState<"full" | "keep_float" | "z_only">("keep_float");
+	const [keepFloatAmount, setKeepFloatAmount] = useState<number>(0);
 	const [isSubmittingCashOut, setIsSubmittingCashOut] = useState(false);
 
 	const handleConfirmCashIn = async () => {
@@ -72,7 +73,15 @@ export function useMobileShiftCashOperations({
 					: cashOutMode === "full"
 						? Math.max(0, knownCashRub)
 						: cashOutMode === "keep_float"
-							? Math.max(0, knownCashRub - 3000)
+							? kopecksToRubles(
+									Math.max(
+										0,
+										kopecksSub(
+											rublesToKopecks(knownCashRub),
+											rublesToKopecks(Math.max(0, keepFloatAmount)),
+										),
+									),
+								)
 							: 0;
 
 			if (withdrawAmount > 0) {
@@ -115,6 +124,8 @@ export function useMobileShiftCashOperations({
 		isSubmittingCashIn,
 		cashOutMode,
 		setCashOutMode,
+		keepFloatAmount,
+		setKeepFloatAmount,
 		isSubmittingCashOut,
 		handleConfirmCashIn,
 		handleConfirmCashOutAndZReport,

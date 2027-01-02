@@ -35,7 +35,10 @@ export interface UseDoctorShiftCloseModalLogicParams {
 	readonly doctorSpecialtyRu?: string | undefined;
 	readonly clinicName?: string | undefined;
 	readonly clinicTimezone?: string | null | undefined;
+	readonly clinicLocale?: string | undefined;
 	readonly shiftDateLabel?: string | undefined;
+	readonly shiftNumber?: string | number | undefined;
+	readonly cashRegisterId?: string | undefined;
 	readonly shiftStats: DoctorShiftStats;
 	readonly cashSummary?: DoctorShiftCashSummary | undefined;
 	readonly emrSummary?: DoctorShiftEmrSummary | undefined;
@@ -239,7 +242,10 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 		doctorSpecialtyRu = "",
 		clinicName = "",
 		clinicTimezone,
+		clinicLocale,
 		shiftDateLabel,
+		shiftNumber,
+		cashRegisterId,
 		shiftStats,
 		cashSummary,
 		emrSummary,
@@ -248,9 +254,10 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 	} = params;
 
 	const resolvedClinicTz = resolveClinicTimeZone(clinicTimezone);
+	const resolvedLocale = clinicLocale?.trim() || "ru-RU";
 	const todayLabel =
 		shiftDateLabel ||
-		new Intl.DateTimeFormat("ru-RU", {
+		new Intl.DateTimeFormat(resolvedLocale, {
 			day: "2-digit",
 			month: "long",
 			year: "numeric",
@@ -261,8 +268,22 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 	const cardRub = cashSummary?.cardRub ?? statsBreakdown?.cardRub ?? 0;
 	const sbpRub = cashSummary?.sbpRub ?? statsBreakdown?.sbpRub ?? 0;
 	const depositRub = cashSummary?.depositRub ?? statsBreakdown?.depositRub ?? 0;
-	const effectiveTotalCashRub = cashSummary?.totalRevenueRub ??
-		(cashRub + cardRub + sbpRub + depositRub > 0 ? cashRub + cardRub + sbpRub + depositRub : shiftStats.totalRevenueRub);
+	const breakdownTotalKopecks = sumKopecks([
+		rublesToKopecks(cashRub),
+		rublesToKopecks(cardRub),
+		rublesToKopecks(sbpRub),
+		rublesToKopecks(depositRub),
+	]);
+	const effectiveTotalCashRub =
+		cashSummary?.totalRevenueRub ??
+		(breakdownTotalKopecks > 0
+			? kopecksToRubles(breakdownTotalKopecks)
+			: shiftStats.totalRevenueRub);
+	const resolvedCashRegisterId = cashRegisterId?.trim() || cashboxName.trim();
+	const resolvedShiftNumber =
+		shiftNumber !== undefined && String(shiftNumber).trim() !== ""
+			? shiftNumber
+			: shiftDateLabel?.trim() || todayLabel;
 
 	const emrSigned = emrSummary?.signedCount ?? shiftStats.completedCount;
 	const emrPending = emrSummary?.pendingSignatureCount ?? 0;
@@ -334,12 +355,20 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 			estimatedDoctorPayoutRub: calculatedPayoutRub,
 			clinicTimezone: resolvedClinicTz,
 		});
-		StaffActionAuditService.logShiftClose({
-			cashRegisterId: "main_cashier",
-			shiftNumber: shiftDateLabel || "today",
-			totalRevenueKopecks: rublesToKopecks(effectiveTotalCashRub),
-			closingCashKopecks: rublesToKopecks(amt),
-		});
+		if (resolvedCashRegisterId) {
+			StaffActionAuditService.logShiftClose({
+				cashRegisterId: resolvedCashRegisterId,
+				shiftNumber: resolvedShiftNumber,
+				totalRevenueKopecks: rublesToKopecks(effectiveTotalCashRub),
+				closingCashKopecks: rublesToKopecks(amt),
+			});
+		} else {
+			clientLogger.warn(
+				"[useDoctorShiftCloseModalLogic] Skipped shift_close audit entry: cashRegisterId/cashboxName missing",
+				undefined,
+				{ module: "useDoctorShiftCloseModalLogic" },
+			);
+		}
 		setIsEncashmentDone(true);
 		showToast(`Акт инкассации на ${formatKopecksHumanRu(rublesToKopecks(amt))} сформирован`, "info");
 	};
@@ -363,12 +392,20 @@ export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLo
 
 	const handleConfirm = () => {
 		if (printShiftSummary) handlePrint();
-		StaffActionAuditService.logShiftClose({
-			cashRegisterId: "main_cashier",
-			shiftNumber: shiftDateLabel || "today",
-			totalRevenueKopecks: rublesToKopecks(effectiveTotalCashRub),
-			closingCashKopecks: rublesToKopecks(countedCashRub),
-		});
+		if (resolvedCashRegisterId) {
+			StaffActionAuditService.logShiftClose({
+				cashRegisterId: resolvedCashRegisterId,
+				shiftNumber: resolvedShiftNumber,
+				totalRevenueKopecks: rublesToKopecks(effectiveTotalCashRub),
+				closingCashKopecks: rublesToKopecks(countedCashRub),
+			});
+		} else {
+			clientLogger.warn(
+				"[useDoctorShiftCloseModalLogic] Skipped shift_close audit entry: cashRegisterId/cashboxName missing",
+				undefined,
+				{ module: "useDoctorShiftCloseModalLogic" },
+			);
+		}
 		onConfirmClose({
 			countedCashRub,
 			printZReport,

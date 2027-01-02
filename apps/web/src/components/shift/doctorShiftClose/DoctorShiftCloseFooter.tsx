@@ -46,7 +46,7 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 							title="Отправить сводный отчёт смены руководству в Telegram"
 							leftIcon={<Send className="w-4 h-4 text-[var(--primary-text)] shrink-0" />}
 						>
-							<span>{isSendingTelegram ? "Отправка..." : "Отправить в Telegram"}</span>
+							<span>{isSendingTelegram ? "Отправляем" : "Отправить в Telegram"}</span>
 						</DenteButton>
 					)}
 				</div>

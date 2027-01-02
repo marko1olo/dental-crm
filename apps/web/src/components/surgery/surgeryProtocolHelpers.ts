@@ -5,6 +5,7 @@
 
 import type { FastImplantPassportData } from "@dental/shared";
 import type { EffectiveClinicMaterialStack } from "@dental/shared/settings";
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	computeOsteointegrationExpectedDate,
 	generateSystemSurgeryLot,
@@ -71,14 +72,22 @@ export function buildSurgeryDiaryText(params: {
 	anesthesiaProtocol?: string | undefined;
 	incisionProtocol?: string | undefined;
 	boneBedProtocol?: string | undefined;
+	clinicTimezone?: string | null | undefined;
+	clinicLocale?: string | undefined;
 }): string {
 	const {
 		activeScenario, scenarioConfig, toothFdi, selectedTeeth, getToothSpec,
 		doctorName, patientName, selectedBrand, diameterMm, lengthMm,
 		catalogArticle, lotNumber, torqueNcm, isqValue, boneDensity, capType, selectedSuture,
 		anesthesiaProtocol, incisionProtocol, boneBedProtocol,
+		clinicTimezone, clinicLocale,
 	} = params;
-	const nowStr = new Date().toLocaleDateString("ru-RU");
+	const nowStr = new Intl.DateTimeFormat(clinicLocale?.trim() || "ru-RU", {
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric",
+		timeZone: resolveClinicTimeZone(clinicTimezone),
+	}).format(new Date());
 	if (activeScenario === "implant") {
 		const capStr = capType === "plug" ? "винт-заглушка (ушивание наглухо)" : "формирователь десны (ФДМ)";
 		const sutureClause = selectedSuture.trim() ? ` Наложены швы (${selectedSuture}).` : "";
@@ -147,11 +156,12 @@ export function buildSurgeryPassportData(params: {
 	selectedGraft: string;
 	selectedMembrane: string;
 	selectedSuture: string;
+	clinicTimezone?: string | null | undefined;
 }): FastImplantPassportData {
 	const { apiPassportData, toothFdi, currentSystem, lotNumber, serialNumber, financials } = params;
 	const validToothFdi = toothFdi !== null && Number.isInteger(toothFdi) && toothFdi > 0 ? toothFdi : null;
 	const dateIso = apiPassportData?.installedAt ? new Date(String(apiPassportData.installedAt)).toISOString() : new Date().toISOString();
-	const effectiveLot = lotNumber || (apiPassportData?.lotNumber ? String(apiPassportData.lotNumber) : "") || (validToothFdi !== null ? generateSystemSurgeryLot(validToothFdi, dateIso) : "");
+	const effectiveLot = lotNumber || (apiPassportData?.lotNumber ? String(apiPassportData.lotNumber) : "") || (validToothFdi !== null ? generateSystemSurgeryLot(validToothFdi, dateIso, params.clinicTimezone) : "");
 	const brandValue = currentSystem?.brandName || params.selectedBrand.trim();
 	const rawApiPassportId = apiPassportData?.passportId ? String(apiPassportData.passportId).trim() : "";
 	const sanitizedPassportId =
@@ -177,7 +187,7 @@ export function buildSurgeryPassportData(params: {
 		doctorName: (apiPassportData?.doctorName ? String(apiPassportData.doctorName) : null) || params.doctorName,
 		doctorId: params.doctorId,
 		dateIso,
-		osteointegrationExpectedDate: validToothFdi !== null ? computeOsteointegrationExpectedDate(dateIso, validToothFdi) : "",
+		osteointegrationExpectedDate: validToothFdi !== null ? computeOsteointegrationExpectedDate(dateIso, validToothFdi, params.clinicTimezone) : "",
 		isWarehouseOverdraft: Boolean(params.inventoryOverdraftActive),
 		inventoryItemId: params.effectiveInventoryItemId || params.selectedInventoryItemId || params.matchedStockItemId || (brandValue ? `inv-${brandValue.toLowerCase()}-${params.diameterMm * 10}${params.lengthMm}` : ""),
 		expirationDate: currentSystem?.defaultExpirationDate || "",

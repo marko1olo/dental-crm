@@ -380,6 +380,80 @@ export async function saveEgiszN3ConfigApi(
 	return parseJsonEnvelope(res, z.record(z.string(), z.unknown()), fallback);
 }
 
+export interface EgiszHttpRawResult {
+	readonly ok: boolean;
+	readonly status: number;
+	readonly payload: unknown;
+}
+
+/**
+ * GET /api/clinical/egisz/integration-status
+ * Returns raw status + unwrapped envelope so callers distinguish 404/401/500/unreadable honestly.
+ */
+export async function fetchEgiszIntegrationStatusRawApi(
+	options?: EgiszRequestOptions & { readonly headers?: HeadersInit | undefined },
+): Promise<EgiszHttpRawResult> {
+	const headers = options?.headers ?? denteClinicalReadHeaders({ Accept: "application/json" });
+	const res = await fetch(apiPath("/api/clinical/egisz/integration-status"), {
+		method: "GET",
+		headers,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		return { ok: false, status: res.status, payload: null };
+	}
+	const rawPayload: unknown = await res.json();
+	return { ok: true, status: res.status, payload: unwrapApiEnvelope(rawPayload) };
+}
+
+/**
+ * GET /api/egisz/logs/:patientId
+ * Returns raw status + unwrapped envelope without leaking non-OK bodies into UI text.
+ */
+export async function fetchEgiszPatientLogsRawApi(
+	patientId: string,
+	options?: EgiszRequestOptions & { readonly headers?: HeadersInit | undefined },
+): Promise<EgiszHttpRawResult> {
+	const trimmedPatientId = patientId.trim();
+	const headers = options?.headers ?? denteClinicalReadHeaders({ Accept: "application/json" });
+	const res = await fetch(apiPath(`/api/egisz/logs/${encodeURIComponent(trimmedPatientId)}`), {
+		method: "GET",
+		headers,
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		return { ok: false, status: res.status, payload: null };
+	}
+	const rawPayload: unknown = await res.json();
+	return { ok: true, status: res.status, payload: unwrapApiEnvelope(rawPayload) };
+}
+
+/**
+ * POST /api/egisz/send
+ * Returns raw HTTP outcome without leaking server error text before status classification.
+ */
+export async function sendEgiszVisitRawApi(
+	input: { readonly patientId: string; readonly visitId: string },
+	options?: EgiszRequestOptions & { readonly headers?: HeadersInit | undefined },
+): Promise<{ readonly ok: boolean; readonly status: number }> {
+	const baseHeaders = options?.headers
+		? new Headers(options.headers)
+		: new Headers(denteClinicalMutationHeaders({ "Content-Type": "application/json" }));
+	if (!baseHeaders.has("Content-Type")) {
+		baseHeaders.set("Content-Type", "application/json");
+	}
+	if (!baseHeaders.has("Idempotency-Key")) {
+		baseHeaders.set("Idempotency-Key", options?.idempotencyKey?.trim() || generateUuidV7());
+	}
+	const res = await fetch(apiPath("/api/egisz/send"), {
+		method: "POST",
+		headers: baseHeaders,
+		body: JSON.stringify({ patientId: input.patientId, visitId: input.visitId }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	return { ok: res.ok, status: res.status };
+}
+
 /**
  * GET /api/egisz/visits/:visitId/cda
  */

@@ -2,6 +2,7 @@ import React from "react";
 import { Banknote, CreditCard, QrCode, Wallet, Zap } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n";
+import { canViewMobileShiftCashDrawer } from "./mobileShiftRbac";
 
 export interface MobileShiftHeroCardProps {
 	readonly doctorName?: string | undefined;
@@ -38,11 +39,7 @@ export const MobileShiftHeroCard: React.FC<MobileShiftHeroCardProps> = ({
 	const resolvedSpecialty = doctorSpecialty ?? t("nav.shiftMobileDentistSpec");
 	const resolvedCabinet = cabinetName ?? t("nav.shiftDefaultCabinet");
 	const isSoloDoctor = userRole === "solo_doctor";
-	const isCashShiftOperator =
-		userRole === "administrator" ||
-		userRole === "cashier" ||
-		userRole === "senior_admin" ||
-		userRole === "admin";
+	const isCashShiftOperator = canViewMobileShiftCashDrawer(userRole);
 
 	return (
 	<section

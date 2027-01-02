@@ -39,6 +39,7 @@ import {
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { getErrorStatus } from "../../lib/apiResponseHandler";
+import { useEffectiveClinicTimezone } from "../../lib/effectiveClinicTimezone";
 
 export function resolveSurgeryLoadErrorMessage(err: unknown): string {
 	const status = getErrorStatus(err);
@@ -275,47 +276,65 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const [apiPassportData, setApiPassportData] = useState<Record<string, unknown> | null>(null);
 	const [activeEditingTooth, setActiveEditingTooth] = useState<number | null>(initialSelection.toothFdi);
 	const [perToothSpecs, setPerToothSpecs] = useState<Record<number, ToothImplantSpec>>({});
+	const clinicTimezone = useEffectiveClinicTimezone();
 	const [isSaving, setIsSaving] = useState<boolean>(false);
 	const isSavingRef = useRef<boolean>(false);
+	const patientReqSeqRef = useRef<number>(0);
+	const metaReqSeqRef = useRef<number>(0);
+	const implantCtxReqSeqRef = useRef<number>(0);
+	const userEditedFieldsRef = useRef<Set<keyof ToothImplantSpec>>(new Set());
+	const patientHydratedStockFieldsRef = useRef<Set<"lotNumber" | "serialNumber" | "catalogArticle">>(new Set());
+	const selectedTeethRef = useRef<number[]>(initialSelection.selectedTeeth);
+	const perToothSpecsRef = useRef<Record<number, ToothImplantSpec>>({});
+	selectedTeethRef.current = selectedTeeth;
+	perToothSpecsRef.current = perToothSpecs;
 
 	useEffect(() => {
 		if (!isOpen || typeof fetch !== "function") return;
+		const reqSeq = ++patientReqSeqRef.current;
 		let isCancelled = false;
 		const timer = setTimeout(() => {
 			setIsLoadingPatients(true);
 			void fetchSurgeryPatients(patientSearchQuery)
 				.then((rows) => {
-					if (!isCancelled) {
+					if (!isCancelled && reqSeq === patientReqSeqRef.current) {
 						setLivePatients(rows);
 						setApiLoadError(null);
 					}
 				})
 				.catch((err) => {
-					if (!isCancelled) reportApiLoadError("Ошибка загрузки пациентов", err);
+					if (!isCancelled && reqSeq === patientReqSeqRef.current) {
+						reportApiLoadError("Ошибка загрузки пациентов", err);
+					}
 				})
-				.finally(() => { if (!isCancelled) setIsLoadingPatients(false); });
+				.finally(() => {
+					if (!isCancelled && reqSeq === patientReqSeqRef.current) {
+						setIsLoadingPatients(false);
+					}
+				});
 		}, patientSearchQuery.trim() ? 220 : 0);
 		return () => { isCancelled = true; clearTimeout(timer); };
 	}, [isOpen, patientSearchQuery, reportApiLoadError]);
 
 	useEffect(() => {
 		if (!isOpen || typeof fetch !== "function") return;
+		const reqSeq = ++metaReqSeqRef.current;
 		let isCancelled = false;
 		setIsLoadingDoctors(true);
 		void fetchSurgeryDoctors()
-			.then((rows) => { if (!isCancelled) setLiveDoctors(rows); })
-			.catch((err) => { if (!isCancelled) reportApiLoadError("Ошибка загрузки врачей", err); })
-			.finally(() => { if (!isCancelled) setIsLoadingDoctors(false); });
+			.then((rows) => { if (!isCancelled && reqSeq === metaReqSeqRef.current) setLiveDoctors(rows); })
+			.catch((err) => { if (!isCancelled && reqSeq === metaReqSeqRef.current) reportApiLoadError("Ошибка загрузки врачей", err); })
+			.finally(() => { if (!isCancelled && reqSeq === metaReqSeqRef.current) setIsLoadingDoctors(false); });
 		void fetchSurgeryImplantStock()
-			.then((implants) => { if (!isCancelled && implants.length > 0) setStockImplants(implants); })
-			.catch((err) => { if (!isCancelled) reportApiLoadError("Ошибка загрузки остатков имплантов", err); });
+			.then((implants) => { if (!isCancelled && reqSeq === metaReqSeqRef.current && implants.length > 0) setStockImplants(implants); })
+			.catch((err) => { if (!isCancelled && reqSeq === metaReqSeqRef.current) reportApiLoadError("Ошибка загрузки остатков имплантов", err); });
 		void fetchSurgeryPricelist()
-			.then((map) => { if (!isCancelled && map.size > 0) setLivePricelistMap(map); })
-			.catch((err) => { if (!isCancelled) reportApiLoadError("Ошибка загрузки прейскуранта", err); });
+			.then((map) => { if (!isCancelled && reqSeq === metaReqSeqRef.current && map.size > 0) setLivePricelistMap(map); })
+			.catch((err) => { if (!isCancelled && reqSeq === metaReqSeqRef.current) reportApiLoadError("Ошибка загрузки прейскуранта", err); });
 		void fetchSurgeryMaterialsOverdraftStatus()
-			.then((status) => { if (!isCancelled) setMaterialsOverdraftStatus(status); })
+			.then((status) => { if (!isCancelled && reqSeq === metaReqSeqRef.current) setMaterialsOverdraftStatus(status); })
 			.catch((err) => {
-				if (!isCancelled) {
+				if (!isCancelled && reqSeq === metaReqSeqRef.current) {
 					clientLogger.warn("[useSurgeryHubState] Проверка овердрафта материалов недоступна", err, { module: "useSurgeryHubState" });
 				}
 			});
@@ -324,37 +343,59 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 
 	useEffect(() => {
 		if (!isOpen || typeof fetch !== "function" || !isUuid(effectivePatient.id)) return;
+		const reqSeq = ++implantCtxReqSeqRef.current;
 		let isCancelled = false;
 		void fetchPatientImplantContext(effectivePatient.id, toothFdi)
 			.then((ctx) => {
-				if (isCancelled || !ctx) return;
+				if (isCancelled || reqSeq !== implantCtxReqSeqRef.current || !ctx) return;
 				const { matched, passport, resolvedBrandName } = ctx;
+				const edited = userEditedFieldsRef.current;
+				const hydrated = patientHydratedStockFieldsRef.current;
 				if (passport) {
 					setApiPassportData(passport);
-					if (passport.lotNumber) setLotNumber(String(passport.lotNumber));
-					if (passport.serialNumber) setSerialNumber(String(passport.serialNumber));
-					if (passport.diameterMm) setDiameterMm(Number(passport.diameterMm));
-					if (passport.lengthMm) setLengthMm(Number(passport.lengthMm));
-					if (passport.torqueNcm) setTorqueNcm(Number(passport.torqueNcm));
-					if (passport.baselineIsq) setIsqValue(Number(passport.baselineIsq));
+					if (passport.lotNumber && !edited.has("lotNumber")) {
+						setLotNumber(String(passport.lotNumber));
+						hydrated.add("lotNumber");
+					}
+					if (passport.serialNumber && !edited.has("serialNumber")) {
+						setSerialNumber(String(passport.serialNumber));
+						hydrated.add("serialNumber");
+					}
+					if (passport.diameterMm && !edited.has("diameterMm")) setDiameterMm(Number(passport.diameterMm));
+					if (passport.lengthMm && !edited.has("lengthMm")) setLengthMm(Number(passport.lengthMm));
+					if (passport.torqueNcm && !edited.has("torqueNcm")) setTorqueNcm(Number(passport.torqueNcm));
+					if (passport.baselineIsq && !edited.has("isqValue")) setIsqValue(Number(passport.baselineIsq));
 					const passportBoneDensity = toMischBoneDensity(passport.boneDensityClass);
 					if (passportBoneDensity) {
 						setBoneDensity(passportBoneDensity);
 					}
 				}
 				if (resolvedBrandName) setSelectedBrand(resolvedBrandName);
-				if (matched.implantDiameterMm != null && Number(matched.implantDiameterMm) > 0) setDiameterMm(Number(matched.implantDiameterMm));
-				if (matched.implantLengthMm != null && Number(matched.implantLengthMm) > 0) setLengthMm(Number(matched.implantLengthMm));
-				if (matched.finalInsertionTorqueNcm != null && Number(matched.finalInsertionTorqueNcm) > 0) setTorqueNcm(Number(matched.finalInsertionTorqueNcm));
+				if (matched.implantDiameterMm != null && Number(matched.implantDiameterMm) > 0 && !edited.has("diameterMm")) setDiameterMm(Number(matched.implantDiameterMm));
+				if (matched.implantLengthMm != null && Number(matched.implantLengthMm) > 0 && !edited.has("lengthMm")) setLengthMm(Number(matched.implantLengthMm));
+				if (matched.finalInsertionTorqueNcm != null && Number(matched.finalInsertionTorqueNcm) > 0 && !edited.has("torqueNcm")) setTorqueNcm(Number(matched.finalInsertionTorqueNcm));
 				const matchedBoneDensity = toMischBoneDensity(matched.boneDensityClass);
 				if (matchedBoneDensity) {
 					setBoneDensity(matchedBoneDensity);
 				}
-				if (matched.lotNumber) setLotNumber(String(matched.lotNumber));
-				if (matched.serialNumber) setSerialNumber(String(matched.serialNumber));
-				if (matched.catalogArticle) setCatalogArticle(String(matched.catalogArticle));
+				if (matched.lotNumber && !edited.has("lotNumber")) {
+					setLotNumber(String(matched.lotNumber));
+					hydrated.add("lotNumber");
+				}
+				if (matched.serialNumber && !edited.has("serialNumber")) {
+					setSerialNumber(String(matched.serialNumber));
+					hydrated.add("serialNumber");
+				}
+				if (matched.catalogArticle && !edited.has("catalogArticle")) {
+					setCatalogArticle(String(matched.catalogArticle));
+					hydrated.add("catalogArticle");
+				}
 			})
-			.catch((err) => { if (!isCancelled) reportApiLoadError("Ошибка гидратации имплантов пациента", err); });
+			.catch((err) => {
+				if (!isCancelled && reqSeq === implantCtxReqSeqRef.current) {
+					reportApiLoadError("Ошибка гидратации имплантов пациента", err);
+				}
+			});
 		return () => { isCancelled = true; };
 	}, [isOpen, effectivePatient.id, toothFdi, reportApiLoadError]);
 
@@ -379,9 +420,17 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 
 	useEffect(() => {
 		if (!matchedStockItem) return;
-		if (matchedStockItem.lotNumber) setLotNumber(matchedStockItem.lotNumber);
-		if ("sku" in matchedStockItem && matchedStockItem.sku) setCatalogArticle(matchedStockItem.sku);
-		if ("serialNumber" in matchedStockItem && matchedStockItem.serialNumber) setSerialNumber(matchedStockItem.serialNumber);
+		const edited = userEditedFieldsRef.current;
+		const hydrated = patientHydratedStockFieldsRef.current;
+		if (matchedStockItem.lotNumber && !edited.has("lotNumber") && !hydrated.has("lotNumber")) {
+			setLotNumber(matchedStockItem.lotNumber);
+		}
+		if ("sku" in matchedStockItem && matchedStockItem.sku && !edited.has("catalogArticle") && !hydrated.has("catalogArticle")) {
+			setCatalogArticle(matchedStockItem.sku);
+		}
+		if ("serialNumber" in matchedStockItem && matchedStockItem.serialNumber && !edited.has("serialNumber") && !hydrated.has("serialNumber")) {
+			setSerialNumber(matchedStockItem.serialNumber);
+		}
 		setSelectedInventoryItemId(matchedStockItem.id);
 	}, [matchedStockItem]);
 
@@ -436,6 +485,11 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		setPatientSearchQuery("");
 		setApiLoadError(null);
 		lastNotifiedErrorRef.current = null;
+		implantCtxReqSeqRef.current += 1;
+		userEditedFieldsRef.current.clear();
+		patientHydratedStockFieldsRef.current.clear();
+		selectedTeethRef.current = resetSelection.selectedTeeth;
+		perToothSpecsRef.current = {};
 	}, [initialTooth, initialScenario, initialTab, initialTeeth, initialBrand, initialDiameterMm, initialLengthMm, initialTorqueNcm, initialLotNumber, initialBoneGraft, initialMembrane, initialSuture]);
 
 	const buildCurrentFlatSpec = useCallback((): ToothImplantSpec => ({
@@ -453,37 +507,64 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	}, [perToothSpecs, buildCurrentFlatSpec, activeEditingTooth, lotNumber, serialNumber]);
 
 	const updateActiveImplantSpec = useCallback((patch: Partial<ToothImplantSpec>) => {
-		if (patch.diameterMm !== undefined) setDiameterMm(patch.diameterMm);
-		if (patch.lengthMm !== undefined) setLengthMm(patch.lengthMm);
-		if (patch.torqueNcm !== undefined) setTorqueNcm(patch.torqueNcm);
-		if (patch.isqValue !== undefined) setIsqValue(patch.isqValue);
-		if (patch.capType !== undefined) setCapType(patch.capType);
-		if (patch.lotNumber !== undefined) setLotNumber(patch.lotNumber);
-		if (patch.serialNumber !== undefined) setSerialNumber(patch.serialNumber);
-		if (patch.catalogArticle !== undefined) setCatalogArticle(patch.catalogArticle);
+		if (patch.diameterMm !== undefined) {
+			userEditedFieldsRef.current.add("diameterMm");
+			setDiameterMm(patch.diameterMm);
+		}
+		if (patch.lengthMm !== undefined) {
+			userEditedFieldsRef.current.add("lengthMm");
+			setLengthMm(patch.lengthMm);
+		}
+		if (patch.torqueNcm !== undefined) {
+			userEditedFieldsRef.current.add("torqueNcm");
+			setTorqueNcm(patch.torqueNcm);
+		}
+		if (patch.isqValue !== undefined) {
+			userEditedFieldsRef.current.add("isqValue");
+			setIsqValue(patch.isqValue);
+		}
+		if (patch.capType !== undefined) {
+			userEditedFieldsRef.current.add("capType");
+			setCapType(patch.capType);
+		}
+		if (patch.lotNumber !== undefined) {
+			userEditedFieldsRef.current.add("lotNumber");
+			setLotNumber(patch.lotNumber);
+		}
+		if (patch.serialNumber !== undefined) {
+			userEditedFieldsRef.current.add("serialNumber");
+			setSerialNumber(patch.serialNumber);
+		}
+		if (patch.catalogArticle !== undefined) {
+			userEditedFieldsRef.current.add("catalogArticle");
+			setCatalogArticle(patch.catalogArticle);
+		}
 		if (activeEditingTooth === null) return;
-		setPerToothSpecs((prev) => ({
-			...prev,
-			[activeEditingTooth]: { ...(prev[activeEditingTooth] ?? buildCurrentFlatSpec()), ...patch },
-		}));
+		const nextSpecs = {
+			...perToothSpecsRef.current,
+			[activeEditingTooth]: { ...(perToothSpecsRef.current[activeEditingTooth] ?? buildCurrentFlatSpec()), ...patch },
+		};
+		perToothSpecsRef.current = nextSpecs;
+		setPerToothSpecs(nextSpecs);
 	}, [activeEditingTooth, buildCurrentFlatSpec]);
 
 	const handleSelectActiveEditingTooth = useCallback((targetTooth: number) => {
-		setPerToothSpecs((prev) => {
-			const withCurrent = activeEditingTooth !== null && !prev[activeEditingTooth]
-				? { ...prev, [activeEditingTooth]: buildCurrentFlatSpec() }
-				: prev;
-			const nextSpec = withCurrent[targetTooth] ?? { ...buildCurrentFlatSpec(), lotNumber: "", serialNumber: "" };
-			setDiameterMm(nextSpec.diameterMm);
-			setLengthMm(nextSpec.lengthMm);
-			setTorqueNcm(nextSpec.torqueNcm);
-			setIsqValue(nextSpec.isqValue);
-			setCapType(nextSpec.capType);
-			setLotNumber(nextSpec.lotNumber);
-			setSerialNumber(nextSpec.serialNumber);
-			setCatalogArticle(nextSpec.catalogArticle);
-			return withCurrent[targetTooth] ? withCurrent : { ...withCurrent, [targetTooth]: nextSpec };
-		});
+		const prev = perToothSpecsRef.current;
+		const withCurrent = activeEditingTooth !== null && !prev[activeEditingTooth]
+			? { ...prev, [activeEditingTooth]: buildCurrentFlatSpec() }
+			: prev;
+		const nextSpec = withCurrent[targetTooth] ?? { ...buildCurrentFlatSpec(), lotNumber: "", serialNumber: "" };
+		const nextSpecs = withCurrent[targetTooth] ? withCurrent : { ...withCurrent, [targetTooth]: nextSpec };
+		perToothSpecsRef.current = nextSpecs;
+		setPerToothSpecs(nextSpecs);
+		setDiameterMm(nextSpec.diameterMm);
+		setLengthMm(nextSpec.lengthMm);
+		setTorqueNcm(nextSpec.torqueNcm);
+		setIsqValue(nextSpec.isqValue);
+		setCapType(nextSpec.capType);
+		setLotNumber(nextSpec.lotNumber);
+		setSerialNumber(nextSpec.serialNumber);
+		setCatalogArticle(nextSpec.catalogArticle);
 		setActiveEditingTooth(targetTooth);
 	}, [activeEditingTooth, buildCurrentFlatSpec]);
 
@@ -506,7 +587,11 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		}
 	}, [initialBoneGraft, initialMembrane, initialSuture, selectedTeeth, toothFdi]);
 
-	const handleClose = useCallback(() => { resetDraftState(); onClose(); }, [resetDraftState, onClose]);
+	const closeAndReset = useCallback(() => { resetDraftState(); onClose(); }, [resetDraftState, onClose]);
+	const handleClose = useCallback(() => {
+		if (isSavingRef.current) return;
+		closeAndReset();
+	}, [closeAndReset]);
 
 	const prevExternalPatientRef = useRef(propPatientId ?? storePatientId ?? "");
 	useEffect(() => {
@@ -527,6 +612,8 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const handleSelectBrand = useCallback((brand: string) => {
 		setSelectedBrand(brand);
 		setSelectedInventoryItemId(null);
+		userEditedFieldsRef.current.clear();
+		patientHydratedStockFieldsRef.current.clear();
 		const sys = findImplantSystemById(brand);
 		if (!sys) return;
 		setDiameterMm(sys.defaultDiameterMm);
@@ -535,6 +622,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		setLotNumber(sys.defaultLotNumber);
 		setSerialNumber(sys.defaultSerialNumber);
 		setTorqueNcm(sys.defaultTorqueNcm);
+		perToothSpecsRef.current = {};
 		setPerToothSpecs({});
 	}, []);
 
@@ -562,7 +650,8 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		doctorName: effectiveDoctor.name, patientName: effectivePatient.name, selectedBrand,
 		diameterMm, lengthMm, catalogArticle, lotNumber, torqueNcm, isqValue, boneDensity, capType, selectedSuture,
 		anesthesiaProtocol, incisionProtocol, boneBedProtocol,
-	}), [activeScenario, scenarioConfig, toothFdi, selectedTeeth, getToothSpec, effectiveDoctor.name, effectivePatient.name, selectedBrand, diameterMm, lengthMm, catalogArticle, lotNumber, torqueNcm, isqValue, boneDensity, capType, selectedSuture, anesthesiaProtocol, incisionProtocol, boneBedProtocol]);
+		clinicTimezone,
+	}), [activeScenario, scenarioConfig, toothFdi, selectedTeeth, getToothSpec, effectiveDoctor.name, effectivePatient.name, selectedBrand, diameterMm, lengthMm, catalogArticle, lotNumber, torqueNcm, isqValue, boneDensity, capType, selectedSuture, anesthesiaProtocol, incisionProtocol, boneBedProtocol, clinicTimezone]);
 
 	const liveScenarioEntry = livePricelistMap.get(scenarioConfig.serviceCode);
 
@@ -581,7 +670,8 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		patientName: effectivePatient.name, patientId: effectivePatient.id, doctorName: effectiveDoctor.name, doctorId: effectiveDoctor.id,
 		inventoryOverdraftActive, effectiveInventoryItemId, selectedInventoryItemId, matchedStockItemId: matchedStockItem?.id,
 		selectedBrand, financials, selectedGraft, selectedMembrane, selectedSuture,
-	}), [apiPassportData, toothFdi, currentSystem, catalogArticle, diameterMm, lengthMm, torqueNcm, lotNumber, serialNumber, boneDensity, isqValue, capType, effectivePatient.name, effectivePatient.id, effectiveDoctor.name, effectiveDoctor.id, inventoryOverdraftActive, effectiveInventoryItemId, selectedInventoryItemId, matchedStockItem?.id, selectedBrand, financials, selectedGraft, selectedMembrane, selectedSuture]);
+		clinicTimezone,
+	}), [apiPassportData, toothFdi, currentSystem, catalogArticle, diameterMm, lengthMm, torqueNcm, lotNumber, serialNumber, boneDensity, isqValue, capType, effectivePatient.name, effectivePatient.id, effectiveDoctor.name, effectiveDoctor.id, inventoryOverdraftActive, effectiveInventoryItemId, selectedInventoryItemId, matchedStockItem?.id, selectedBrand, financials, selectedGraft, selectedMembrane, selectedSuture, clinicTimezone]);
 
 	const handleSaveOperationAndCommit = useCallback(async () => {
 		if (isSavingRef.current) return;
@@ -649,14 +739,16 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 				const teethSuffix = teethToProcess.length > 0 ? ` #${teethToProcess.join(", #")}` : "";
 				showToast(`✓ Операция «${scenarioConfig.titleRu}${teethSuffix}» зафиксирована в карте приёма`, "success");
 			}
-			handleClose();
+			isSavingRef.current = false;
+			setIsSaving(false);
+			closeAndReset();
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Ошибка связи с сервером при фиксации операции", "error");
 		} finally {
 			isSavingRef.current = false;
 			setIsSaving(false);
 		}
-	}, [onSaveProtocol, activeScenario, toothFdi, selectedTeeth, passportData, diaryText, onInsertIntoDiary, scenarioConfig, inventoryOverdraftActive, currentSystem?.id, selectedBrand, lotNumber, boneDensity, selectedGraft, selectedMembrane, selectedSuture, liveScenarioEntry, effectivePatient.id, effectivePatient.name, handleClose, effectiveInventoryItemId, getToothSpec, isGuidedSurgery, guidedSleeveDiameterMm, guidedSleeveOffsetMm, surgicalGuideTemplateId]);
+	}, [onSaveProtocol, activeScenario, toothFdi, selectedTeeth, passportData, diaryText, onInsertIntoDiary, scenarioConfig, inventoryOverdraftActive, currentSystem?.id, selectedBrand, lotNumber, boneDensity, selectedGraft, selectedMembrane, selectedSuture, liveScenarioEntry, effectivePatient.id, effectivePatient.name, closeAndReset, effectiveInventoryItemId, getToothSpec, isGuidedSurgery, guidedSleeveDiameterMm, guidedSleeveOffsetMm, surgicalGuideTemplateId]);
 
 	const memoText = useMemo(() => buildSurgicalPostOpMemoText(activeScenario, {
 		patientName: effectivePatient.name, toothFdi, doctorName: effectiveDoctor.name, implantBrand: selectedBrand, capType: capType || undefined, hasSutures: true,
@@ -687,30 +779,33 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 			return;
 		}
 		setToothValidationHint(null);
-		setSelectedTeeth((prev) => {
-			const exists = prev.includes(t);
-			const next = exists ? prev.filter((x) => x !== t) : [...prev, t];
-			setToothFdi(next[0] ?? null);
-			if (!exists && activeScenario === "implant") {
-				const base = buildCurrentFlatSpec();
-				const newSpec: ToothImplantSpec = { ...base, lotNumber: "", serialNumber: "" };
-				setPerToothSpecs((specs) => ({
-					...specs,
-					...(activeEditingTooth !== null && !specs[activeEditingTooth] ? { [activeEditingTooth]: base } : {}),
-					[t]: specs[t] ?? newSpec,
-				}));
-				setActiveEditingTooth(t);
-				setLotNumber(newSpec.lotNumber);
-				setSerialNumber("");
-			} else if (exists && activeEditingTooth === t) {
-				if (next.length > 0 && next[0] !== undefined) {
-					handleSelectActiveEditingTooth(next[0]);
-				} else {
-					setActiveEditingTooth(null);
-				}
+		const prev = selectedTeethRef.current;
+		const exists = prev.includes(t);
+		const next = exists ? prev.filter((x) => x !== t) : [...prev, t];
+		selectedTeethRef.current = next;
+		setSelectedTeeth(next);
+		setToothFdi(next[0] ?? null);
+		if (!exists && activeScenario === "implant") {
+			const base = buildCurrentFlatSpec();
+			const newSpec: ToothImplantSpec = { ...base, lotNumber: "", serialNumber: "" };
+			const specs = perToothSpecsRef.current;
+			const nextSpecs = {
+				...specs,
+				...(activeEditingTooth !== null && !specs[activeEditingTooth] ? { [activeEditingTooth]: base } : {}),
+				[t]: specs[t] ?? newSpec,
+			};
+			perToothSpecsRef.current = nextSpecs;
+			setPerToothSpecs(nextSpecs);
+			setActiveEditingTooth(t);
+			setLotNumber(newSpec.lotNumber);
+			setSerialNumber("");
+		} else if (exists && activeEditingTooth === t) {
+			if (next.length > 0 && next[0] !== undefined) {
+				handleSelectActiveEditingTooth(next[0]);
+			} else {
+				setActiveEditingTooth(null);
 			}
-			return next;
-		});
+		}
 	}, [activeScenario, activeEditingTooth, buildCurrentFlatSpec, handleSelectActiveEditingTooth]);
 
 	return {

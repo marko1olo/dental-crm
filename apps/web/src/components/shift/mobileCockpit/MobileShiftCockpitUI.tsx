@@ -5,6 +5,7 @@ import type {
 	MobileShiftConsumableItem,
 } from "./types";
 import { MobileShiftQueueSection } from "./MobileShiftQueueSection";
+import { canUseMobileShiftPaymentTab } from "./mobileShiftRbac";
 
 export interface MobileShiftCockpitUIProps extends MobileShiftCockpitProps {
 	consumables: MobileShiftConsumableItem[];
@@ -31,14 +32,7 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 	embeddedInCockpit = false,
 	userRole,
 }) => {
-	const showPaymentTab =
-		userRole === "owner" ||
-		userRole === "solo_doctor" ||
-		userRole === "administrator" ||
-		userRole === "senior_admin" ||
-		userRole === "registrar" ||
-		userRole === "cashier" ||
-		userRole === "accountant";
+	const showPaymentTab = canUseMobileShiftPaymentTab(userRole);
 	const waitingCount = appointments.filter((apt) => apt.statusKey === "waiting").length;
 	const paymentCount = appointments.filter(
 		(apt) => apt.statusKey === "payment" || apt.statusKey === "completed",

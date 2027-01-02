@@ -19,6 +19,8 @@ export interface ShiftActionsToolbarProps extends MobileShiftCockpitProps {
 	isSubmittingCashIn: boolean;
 	cashOutMode: "full" | "keep_float" | "z_only";
 	setCashOutMode: (val: "full" | "keep_float" | "z_only") => void;
+	keepFloatAmount?: number | undefined;
+	setKeepFloatAmount?: ((val: number) => void) | undefined;
 	isSubmittingCashOut: boolean;
 	handleConfirmCashIn: () => void;
 	handleConfirmCashOutAndZReport: () => void;
@@ -43,6 +45,8 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 	isSubmittingCashIn,
 	cashOutMode,
 	setCashOutMode,
+	keepFloatAmount,
+	setKeepFloatAmount,
 	isSubmittingCashOut,
 	handleConfirmCashIn,
 	handleConfirmCashOutAndZReport,
@@ -73,7 +77,9 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 			<>
 				<MobileShiftCashInSheet
 					isOpen={isCashInSheetOpen}
-					onClose={() => setIsCashInSheetOpen(false)}
+					onClose={() => {
+						if (!isSubmittingCashIn) setIsCashInSheetOpen(false);
+					}}
 					cashInAmount={cashInAmount}
 					setCashInAmount={setCashInAmount}
 					cashInReason={cashInReason}
@@ -84,12 +90,16 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 
 				<MobileShiftCashOutSheet
 					isOpen={isCashOutSheetOpen}
-					onClose={() => setIsCashOutSheetOpen(false)}
+					onClose={() => {
+						if (!isSubmittingCashOut) setIsCashOutSheetOpen(false);
+					}}
 					cashInDrawerRub={cashInDrawerRub}
 					cardSumRub={cardSumRub}
 					sbpSumRub={sbpSumRub}
 					cashOutMode={cashOutMode}
 					setCashOutMode={setCashOutMode}
+					keepFloatAmount={keepFloatAmount}
+					setKeepFloatAmount={setKeepFloatAmount}
 					isSubmittingCashOut={isSubmittingCashOut}
 					handleConfirmCashOutAndZReport={handleConfirmCashOutAndZReport}
 				/>

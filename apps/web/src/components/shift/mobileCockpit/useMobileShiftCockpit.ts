@@ -89,6 +89,8 @@ export function useMobileShiftCockpit(props: MobileShiftCockpitProps) {
 		isSubmittingCashIn: cashOps.isSubmittingCashIn,
 		cashOutMode: cashOps.cashOutMode,
 		setCashOutMode: cashOps.setCashOutMode,
+		keepFloatAmount: cashOps.keepFloatAmount,
+		setKeepFloatAmount: cashOps.setKeepFloatAmount,
 		isSubmittingCashOut: cashOps.isSubmittingCashOut,
 		activePatientFilter,
 		setActivePatientFilter,

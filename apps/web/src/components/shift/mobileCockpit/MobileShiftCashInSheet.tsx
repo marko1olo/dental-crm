@@ -1,9 +1,10 @@
 import React from "react";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n";
-import { DenteButton, DenteSelect } from "../../ui";
+import { DenteButton, DenteSelect, ResponsiveModalSurface } from "../../ui";
 import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
+import { getCashInQuickPresets } from "./mobileShiftRbac";
 
 export interface MobileShiftCashInSheetProps {
 	readonly isOpen: boolean;
@@ -26,39 +27,52 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 	isSubmittingCashIn,
 	handleConfirmCashIn,
 }) => {
-	const { t, formatMoney } = useClinicLocale();
+	const { t, formatMoney, currencyCode } = useClinicLocale();
 	if (!isOpen) return null;
 	const fmt = (rub: number) => formatMoney(rublesToKopecks(rub));
+	const quickPresets = getCashInQuickPresets(currencyCode);
+	const handleSafeClose = () => {
+		if (!isSubmittingCashIn) onClose();
+	};
 
 	return (
-		<div className="mobile-shift-sheet-overlay" role="dialog" aria-modal="true" data-testid="sheet-cash-in">
-			<div className="mobile-shift-sheet-backdrop" onClick={onClose} aria-hidden="true" />
-			<div className="mobile-shift-sheet-container">
-				<div className="mobile-shift-sheet-handle" />
-				<div className="mobile-shift-sheet-header">
-					<h3 className="mobile-shift-sheet-title">{t("nav.shiftMobileCashInTitle")}</h3>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="mobile-shift-sheet-close-btn"
-						onClick={onClose}
-						aria-label={t("nav.shiftMobileCloseAria")}
-						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
-					/>
-				</div>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={handleSafeClose}
+			title={t("nav.shiftMobileCashInTitle")}
+			size="sm"
+			mobilePresentation="bottom-sheet"
+			initialFocus="surface"
+			closeOnBackdrop={!isSubmittingCashIn}
+			testId="sheet-cash-in"
+			footer={
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="lg"
+					className="w-full"
+					loading={isSubmittingCashIn}
+					onClick={handleConfirmCashIn}
+					aria-busy={isSubmittingCashIn}
+					data-testid="btn-confirm-cash-in"
+					leftIcon={<Check className="w-4 h-4 shrink-0" />}
+				>
+					<span>{t("nav.shiftMobileCashInSubmit", { amount: fmt(cashInAmount) })}</span>
+				</DenteButton>
+			}
+		>
+			<div className="flex flex-col gap-4">
+				<p className="m-0 text-[13px] text-[var(--muted)] leading-snug">
+					{t("nav.shiftMobileCashInDesc")}
+				</p>
 
-				<div className="mobile-shift-sheet-body">
-					<p style={{ margin: 0, fontSize: "13px", color: "var(--muted)", lineHeight: 1.4 }}>
-						{t("nav.shiftMobileCashInDesc")}
-					</p>
-
+				{quickPresets.length > 0 ? (
 					<div>
-						<span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink)", display: "block", marginBottom: "8px" }}>
+						<span className="block text-xs font-bold text-[var(--ink)] mb-2">
 							{t("nav.shiftMobileQuickAmountLabel")}
 						</span>
 						<div className="mobile-shift-chip-row">
-							{[1000, 3000, 5000, 10000].map((amt) => (
+							{quickPresets.map((amt) => (
 								<DenteButton
 									key={amt}
 									type="button"
@@ -72,54 +86,43 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 							))}
 						</div>
 					</div>
+				) : (
+					<p className="m-0 text-xs text-[var(--muted)]">
+						Введите сумму внесения вручную в валюте клиники ({currencyCode}).
+					</p>
+				)}
 
-					<StrictNumericDraftInput
-						id="custom-cash-in-input"
-						label={t("nav.shiftMobileCashInAmountLabel")}
-						mode="rubles"
-						value={cashInAmount}
-						onValidChange={setCashInAmount}
-						placeholder="0"
-						className="font-bold"
-					/>
+				<StrictNumericDraftInput
+					id="custom-cash-in-input"
+					label={t("nav.shiftMobileCashInAmountLabel")}
+					mode="rubles"
+					currencyCode={currencyCode}
+					value={cashInAmount}
+					onValidChange={setCashInAmount}
+					placeholder="0"
+					className="font-bold"
+				/>
 
-					<DenteSelect
-						label={t("nav.shiftMobileCashInReasonLabel")}
-						value={cashInReason}
-						onChange={setCashInReason}
-						options={[
-							{
-								value: t("nav.shiftMobileCashInReasonFloat"),
-								label: t("nav.shiftMobileCashInReasonFloat"),
-							},
-							{
-								value: t("nav.shiftMobileCashInReasonTopUp"),
-								label: t("nav.shiftMobileCashInReasonTopUp"),
-							},
-							{
-								value: t("nav.shiftMobileCashInReasonReturn"),
-								label: t("nav.shiftMobileCashInReasonReturn"),
-							},
-						]}
-					/>
-				</div>
-
-				<div className="mobile-shift-sheet-footer">
-					<DenteButton
-						type="button"
-						variant="primary"
-						size="lg"
-						className="w-full"
-						loading={isSubmittingCashIn}
-						onClick={handleConfirmCashIn}
-						aria-busy={isSubmittingCashIn}
-						data-testid="btn-confirm-cash-in"
-						leftIcon={<Check className="w-4 h-4 shrink-0" />}
-					>
-						<span>{t("nav.shiftMobileCashInSubmit", { amount: fmt(cashInAmount) })}</span>
-					</DenteButton>
-				</div>
+				<DenteSelect
+					label={t("nav.shiftMobileCashInReasonLabel")}
+					value={cashInReason}
+					onChange={setCashInReason}
+					options={[
+						{
+							value: t("nav.shiftMobileCashInReasonFloat"),
+							label: t("nav.shiftMobileCashInReasonFloat"),
+						},
+						{
+							value: t("nav.shiftMobileCashInReasonTopUp"),
+							label: t("nav.shiftMobileCashInReasonTopUp"),
+						},
+						{
+							value: t("nav.shiftMobileCashInReasonReturn"),
+							label: t("nav.shiftMobileCashInReasonReturn"),
+						},
+					]}
+				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
