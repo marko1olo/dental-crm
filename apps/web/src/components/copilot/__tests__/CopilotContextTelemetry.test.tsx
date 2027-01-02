@@ -35,7 +35,7 @@ describe("DENTE Context Telemetry Bar (Antigravity Language Server Standard)", (
 
 	it("2. отображает бейдж ассистента без технических задержек и названий облаков", () => {
 		const html = renderToString(<CopilotContextTelemetryBar />);
-		assert.ok(html.includes("Ассистент ДЕНТА"), "Человеческий бейдж ассистента обязан отображаться");
+		assert.ok(html.includes("Ассистент DENTE"), "Человеческий бейдж ассистента обязан отображаться");
 		assert.ok(!/(<300мс|<5мс|<50мс|Gemini|Speech-to-Text|ReAct|WebSocket)/i.test(html), "Дев-жаргон не должен утекать в видимый UI врача");
 	});
 

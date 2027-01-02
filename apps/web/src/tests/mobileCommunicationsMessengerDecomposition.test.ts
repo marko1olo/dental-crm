@@ -23,6 +23,8 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 		const feedHtml = renderToStaticMarkup(
 			React.createElement(DialogsFeedView, {
 				isSearchOpen: true,
+				setIsSearchOpen: () => {},
+				onGoToSchedule: () => {},
 				searchQuery: "Иванов",
 				setSearchQuery: () => {},
 				channelFilter: "whatsapp",
@@ -46,6 +48,28 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 		assert.equal(feedHtml.includes("Иванов Алексей"), true);
 		assert.equal(feedHtml.includes("Подтверждаю визит"), true);
 		assert.equal(feedHtml.includes('aria-label="Фильтр каналов"'), true);
+		assert.ok(feedHtml.includes('data-testid="mobile-dialogs-content-toolbar"'));
+		assert.ok(feedHtml.includes('data-testid="btn-mobile-messenger-search-toggle"'));
+		assert.ok(feedHtml.includes('data-testid="btn-mobile-messenger-schedule"'));
+		assert.ok(feedHtml.includes('aria-label="Поиск диалогов"'));
+
+		const emptyFeedHtml = renderToStaticMarkup(
+			React.createElement(DialogsFeedView, {
+				isSearchOpen: false,
+				setIsSearchOpen: () => {},
+				onGoToSchedule: () => {},
+				searchQuery: "",
+				setSearchQuery: () => {},
+				channelFilter: "all",
+				setChannelFilter: () => {},
+				filteredDialogs: [],
+				onSelectDialog: () => {},
+			}),
+		);
+		assert.ok(
+			emptyFeedHtml.includes("Подключите Telegram, WhatsApp или SMS в настройках клиники — обращения пациентов появятся на этом экране."),
+		);
+		assert.equal(emptyFeedHtml.includes("обращения пациентов сюда"), false);
 
 		const chipsHtml = renderToStaticMarkup(
 			React.createElement(QuickReplyChipsBar, {
@@ -99,12 +123,9 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 				dialogsCount: 2,
 				tasksCount: 1,
 				eventsCount: 3,
-				isSearchOpen: false,
-				setIsSearchOpen: () => {},
 			}),
 		);
 		for (const testId of [
-			"btn-mobile-messenger-search-toggle",
 			"tab-mobile-dialogs",
 			"tab-mobile-tasks",
 			"tab-mobile-notifications",
@@ -114,7 +135,17 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 		]) {
 			assert.ok(headerHtml.includes(`data-testid="${testId}"`), `Потерян testid: ${testId}`);
 		}
-		assert.ok(headerHtml.includes('aria-label="Поиск диалогов"'));
+		assert.ok(headerHtml.includes("mobile-messenger-segmented-bar"));
+		assert.equal(
+			headerHtml.includes('data-testid="btn-mobile-messenger-search-toggle"'),
+			false,
+			"Search button must live in content toolbar, not in the tab header bar",
+		);
+		assert.equal(
+			headerHtml.includes('data-testid="btn-mobile-messenger-schedule"'),
+			false,
+			"Schedule button must live in content toolbar, not in the tab header bar",
+		);
 		assert.ok(headerHtml.includes('aria-label="Разделы коммуникаций"'));
 		assert.equal(headerHtml.includes("Боты"), false);
 
@@ -125,8 +156,6 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 				dialogsCount: 1,
 				tasksCount: 0,
 				eventsCount: 0,
-				isSearchOpen: false,
-				setIsSearchOpen: () => {},
 			}),
 		);
 		assert.match(notifHeaderHtml, /data-testid="tab-mobile-notifications"[^>]*data-active="true"|aria-selected="true"[^>]*data-testid="tab-mobile-notifications"/);

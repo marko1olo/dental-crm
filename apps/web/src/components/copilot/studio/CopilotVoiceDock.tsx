@@ -226,7 +226,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
                 onSendMessage();
               }
             }}
-            placeholder="Запрос или голос"
+            placeholder="Спросите или продиктуйте задачу"
             aria-label="Запрос ассистенту"
             containerClassName="flex-1 min-w-0"
             className="copilot-text-input min-h-[44px] max-h-[144px] py-2.5 px-3.5 rounded-xl text-xs leading-relaxed resize-none overflow-y-auto"

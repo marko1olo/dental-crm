@@ -9,7 +9,7 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { BookOpen, Check, CheckCircle2, Circle, Eye, Sparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, CheckCircle2, ChevronDown, Circle, Eye, Play, Sparkles, X } from "lucide-react";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -53,6 +53,7 @@ export interface RoleOnboardingPanelProps {
 	readonly showDismissButton?: boolean | undefined;
 	readonly showCollapseButton?: boolean | undefined;
 	readonly compactCards?: boolean | undefined;
+	readonly collapsibleOnMobileDefaultCollapsed?: boolean | undefined;
 	readonly onOpenStep?: ((step: RoleOnboardingStep) => void) | undefined;
 	readonly onOpenArticle?: ((articleId: RoleOnboardingStep["articleId"]) => void) | undefined;
 	readonly onDismiss?: (() => void) | undefined;
@@ -69,6 +70,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 	showDismissButton = true,
 	showCollapseButton = true,
 	compactCards = false,
+	collapsibleOnMobileDefaultCollapsed = false,
 	onOpenStep,
 	onOpenArticle,
 	onDismiss,
@@ -78,6 +80,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 		() => !forceVisible && safeLocalStorageGetItem(ROLE_ONBOARDING_DISMISSED_KEY) === "true",
 	);
 	const [collapsed, setCollapsed] = useState(defaultCollapsed);
+	const [mobileStepsExpanded, setMobileStepsExpanded] = useState(false);
 	const [localKnownSteps, setLocalKnownSteps] = useState<Set<string>>(() =>
 		readLocallyKnownSteps(),
 	);
@@ -217,7 +220,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 						{completedCount} из {track.steps.length}
 					</span>
 					<div
-						className="flex-1 min-w-[96px] h-1.5 rounded-full bg-[var(--paper-soft)] overflow-hidden"
+						className={`flex-1 ${collapsibleOnMobileDefaultCollapsed ? "min-w-[48px]" : "min-w-[96px]"} h-1.5 rounded-full bg-[var(--paper-soft)] overflow-hidden`}
 						aria-hidden="true"
 					>
 						<div
@@ -225,11 +228,36 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 							style={{ width: `${progressPct}%` }}
 						/>
 					</div>
+					{collapsibleOnMobileDefaultCollapsed ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => setMobileStepsExpanded((prev) => !prev)}
+							aria-expanded={mobileStepsExpanded}
+							data-testid="role-onboarding-mobile-toggle-btn"
+							className="md:hidden max-md:min-h-[44px] shrink-0"
+							rightIcon={
+								<ChevronDown
+									className={`w-4 h-4 shrink-0 transition-transform duration-150 ${mobileStepsExpanded ? "rotate-180" : ""}`}
+									aria-hidden="true"
+								/>
+							}
+						>
+							{mobileStepsExpanded ? "Скрыть шаги" : "Показать шаги"}
+						</DenteButton>
+					) : null}
 				</div>
 			</div>
 
 			{!collapsed ? (
-				<ol className={compactCards ? "m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-1.5" : "m-0 p-0 list-none grid grid-cols-1 md:grid-cols-2 gap-2"}>
+				<ol
+					className={[
+						"m-0 p-0 list-none grid-cols-1 md:grid-cols-2",
+						collapsibleOnMobileDefaultCollapsed && !mobileStepsExpanded ? "hidden md:grid" : "grid",
+						compactCards ? "gap-1.5" : "gap-2",
+					].join(" ")}
+				>
 					{track.steps.map((step, index) => {
 						const isDone = completedSet.has(step.id);
 						const isActiveStep = !isDone && index === activeStepIndex;
@@ -281,7 +309,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 												variant="primary"
 												size="sm"
 												onClick={() => handleShowOnScreen(step)}
-												leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+												leftIcon={<Play className="w-3.5 h-3.5 shrink-0" />}
 												className="flex-1 min-w-0 justify-center max-md:min-h-[44px] max-md:h-11"
 												data-testid={`role-onboarding-open-${step.id}`}
 											>
@@ -293,7 +321,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 												variant="secondary"
 												size="sm"
 												onClick={() => handleShowOnScreen(step)}
-												leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+												leftIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
 												className="flex-1 min-w-0 justify-center max-md:min-h-[44px] max-md:h-11"
 												data-testid={`role-onboarding-open-${step.id}`}
 											>
@@ -321,7 +349,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 												variant="primary"
 												size="sm"
 												onClick={() => handleShowOnScreen(step)}
-												leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}
+												leftIcon={<Play className="w-3.5 h-3.5 shrink-0" />}
 												className="w-full justify-center max-md:min-h-[44px] max-md:h-11"
 												data-testid={`role-onboarding-open-${step.id}`}
 											>

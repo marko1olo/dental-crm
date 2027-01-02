@@ -88,7 +88,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 	const modelLabel =
 		settings.modelRoutingMode === "custom_byok"
 			? settings.byokModel || settings.model || "Личный профиль"
-			: "Ассистент ДЕНТА";
+			: "Ассистент DENTE";
 	const isSlidingWindow = tokenRatio >= 0.85;
 	const isPruning = tokenRatio >= 0.7 && !isSlidingWindow;
 	const progressColor = isSlidingWindow

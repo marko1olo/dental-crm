@@ -60,8 +60,6 @@ describe("H-71A ZG-NEON-06: Communications Tab Sync, Unified Empty State & Cross
 						dialogsCount: 1,
 						tasksCount: 2,
 						eventsCount: 0,
-						isSearchOpen: false,
-						setIsSearchOpen: () => {},
 					}),
 				),
 			)
@@ -118,6 +116,8 @@ describe("H-71A ZG-NEON-06: Communications Tab Sync, Unified Empty State & Cross
 
 		assert.ok(html.includes('data-testid="communications-unified-empty-state"'));
 		assert.ok(html.includes("Подключить канал связи"));
+		assert.ok(html.includes("задачи на подтверждение визитов, журнал доставки сообщений и рассылки."));
+		assert.equal(html.includes("задачи подтверждения визитов"), false);
 		assert.equal(html.includes("Очередь связи пуста"), false);
 		assert.equal(html.includes("Журнал связи пуст"), false);
 		assert.equal(html.includes("Отправленных сообщений пока нет"), false);

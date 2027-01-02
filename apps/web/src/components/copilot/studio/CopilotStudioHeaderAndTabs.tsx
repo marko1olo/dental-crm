@@ -196,7 +196,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
           <div className="copilot-studio-title-box min-w-0 flex-1">
             <div className="copilot-studio-title-row flex items-center gap-1.5 min-w-0">
               <h2 className="copilot-studio-heading text-sm font-bold tracking-tight text-[var(--ink)] whitespace-nowrap">
-                Ассистент ДЕНТА
+                Ассистент DENTE
               </h2>
               <span
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] shrink-0"
@@ -411,7 +411,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
               value={activeTab}
               onChange={setActiveTab}
               fullWidth
-              ariaLabel="Вкладки кабинета ассистента ДЕНТА"
+              ariaLabel="Вкладки кабинета ассистента DENTE"
               className="copilot-tabs-segmented p-1 bg-[var(--surface-l2,var(--paper-soft))] rounded-xl border border-[var(--line)]"
             />
           </div>

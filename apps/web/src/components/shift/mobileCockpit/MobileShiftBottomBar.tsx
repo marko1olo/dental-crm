@@ -12,6 +12,7 @@ export interface MobileShiftBottomBarProps {
 	readonly onOpenConsumablesSheet?: (() => void) | undefined;
 	readonly userRole?: string | undefined;
 	readonly primaryShiftToggleVariant?: "primary" | "secondary" | undefined;
+	readonly hideShiftToggleWhenClosed?: boolean | undefined;
 }
 
 export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
@@ -23,9 +24,11 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 	onOpenConsumablesSheet,
 	userRole,
 	primaryShiftToggleVariant = "primary",
+	hideShiftToggleWhenClosed = false,
 }) => {
 	const { t } = useTranslation("nav");
 	const isDoctor = userRole === "doctor";
+	const shouldRenderShiftToggle = !(hideShiftToggleWhenClosed && !isShiftOpen);
 
 	const handleCashOpsClick = () => {
 		if (onOpenCashOpsSheet) {
@@ -65,28 +68,30 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 				</DenteButton>
 			</div>
 
-			<DenteButton
-				type="button"
-				variant={primaryShiftToggleVariant}
-				size="lg"
-				fullWidth
-				className={primaryShiftToggleVariant === "primary" ? "mobile-shift-btn-primary-cta" : "min-h-[48px] h-12 rounded-xl"}
-				onClick={onToggleShift}
-				leftIcon={
-					isShiftOpen
-						? <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-						: <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
-				}
-				data-testid="btn-mobile-primary-shift-toggle"
-			>
-				<span>
-					{isShiftOpen
-						? isDoctor
-							? t("nav.shiftMobileCloseShiftBtn")
-							: t("nav.shiftMobileCloseShiftCashBtn")
-						: t("nav.shiftToggleOpenBtn")}
-				</span>
-			</DenteButton>
+			{shouldRenderShiftToggle && (
+				<DenteButton
+					type="button"
+					variant={primaryShiftToggleVariant}
+					size="lg"
+					fullWidth
+					className={primaryShiftToggleVariant === "primary" ? "mobile-shift-btn-primary-cta" : "min-h-[48px] h-12 rounded-xl"}
+					onClick={onToggleShift}
+					leftIcon={
+						isShiftOpen
+							? <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+							: <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
+					}
+					data-testid="btn-mobile-primary-shift-toggle"
+				>
+					<span>
+						{isShiftOpen
+							? isDoctor
+								? t("nav.shiftMobileCloseShiftBtn")
+								: t("nav.shiftMobileCloseShiftCashBtn")
+							: t("nav.shiftToggleOpenBtn")}
+					</span>
+				</DenteButton>
+			)}
 		</footer>
 	);
 };

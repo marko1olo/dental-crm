@@ -38,7 +38,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
         initialTab="dialog"
       />
     );
-    assert.ok(html.includes("Ассистент ДЕНТА"), "Должен отображаться заголовок Ассистент ДЕНТА");
+    assert.ok(html.includes("Ассистент DENTE"), "Должен отображаться заголовок Ассистент DENTE");
     assert.ok(html.includes("Сидоров А. П."), "Должно отображаться имя пациента");
     assert.ok(html.includes("Зуб 36"), "Должен отображаться номер зуба");
     assert.ok(
@@ -280,7 +280,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
         <DentaAssistantDrawer isOpen={true} onClose={() => {}} />,
       );
       assert.ok(openDrawerHtml.includes('data-testid="copilot-workspace-panel"'), "Открытая студия обязана монтировать панель");
-      assert.ok(openDrawerHtml.includes("Ассистент ДЕНТА"), "Открытая студия обязана отображать заголовок 'Ассистент ДЕНТА'");
+      assert.ok(openDrawerHtml.includes("Ассистент DENTE"), "Открытая студия обязана отображать заголовок 'Ассистент DENTE'");
       assert.ok(openDrawerHtml.includes("Клинический диалог"), "Открытая студия обязана отображать вкладку 'Клинический диалог'");
 
       syncCopilotStudioBodyClasses(true, classListAdapter);

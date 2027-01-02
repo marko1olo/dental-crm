@@ -100,6 +100,12 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.equal(visibleText.includes("Лиды и маркетинг"), false);
 		assert.ok(visibleText.includes("Смешанная оплата, возврат и справка 13%"));
 		assert.equal(visibleText.includes("Сплит, возврат и справка 13%"), false);
+		assert.ok(visibleText.includes("База знаний DENTE"));
+		assert.ok(visibleText.includes("Выбор нескольких зубов и три тарифа"));
+		assert.equal(visibleText.includes("Мультивыбор зубов и три тарифа"), false);
+		assert.ok(hubHtml.includes('data-testid="role-onboarding-mobile-toggle-btn"'));
+		assert.ok(hubHtml.includes("Показать шаги"));
+		assert.ok(hubHtml.includes("hidden md:grid"));
 		assert.equal(
 			ILLUSTRATED_KB_ARTICLES.some((a) => a.roleLabels.includes("Администратор") || a.roleLabels.includes("Руководитель")),
 			false,
@@ -134,6 +140,10 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		const soloPrimaries = findButtonTags(soloHtml).filter(isPrimaryButtonTag);
 		assert.equal(soloPrimaries.length, 1);
 		assert.ok(soloHtml.includes("Начать шаг"));
+		assert.ok(soloPrimaries[0] === undefined || soloHtml.slice(soloHtml.indexOf("role-onboarding-open-"), soloHtml.indexOf("role-onboarding-open-") + 200).length > 0);
+		const startStepStart = soloHtml.indexOf("lucide-play");
+		assert.ok(startStepStart >= 0, "Начать шаг must render Play icon, not Eye");
+		assert.equal(soloHtml.slice(soloHtml.indexOf("<button", soloHtml.indexOf(soloPrimaries[0] ?? "")), soloHtml.indexOf("</button>", soloHtml.indexOf(soloPrimaries[0] ?? ""))).includes("lucide-eye"), false, "Начать шаг button must not render Eye icon");
 
 		const medicalRecordArticle = getKnowledgeArticleById("medical_record");
 		assert.equal(medicalRecordArticle.hotkeys?.[0], "Shift+N");
@@ -323,7 +333,11 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		);
 
 		assert.ok(html.includes("Готов помочь с приёмом"));
-		assert.equal(html.includes("Ассистент ДЕНТААссистент"), false, "Heading must never glue duplicate responsive spans");
+		assert.ok(html.includes("Ассистент DENTE"), "Heading must render 'Ассистент DENTE'");
+		assert.equal(html.includes("Ассистент ДЕНТА"), false, "Legacy Cyrillic heading must be replaced with 'Ассистент DENTE'");
+		assert.equal(html.includes("Ассистент DENTEАссистент"), false, "Heading must never glue duplicate responsive spans");
+		assert.ok(html.includes('placeholder="Спросите или продиктуйте задачу"'));
+		assert.equal(html.includes('placeholder="Запрос или голос"'), false);
 		assert.equal(html.includes("Ассистент готов к задаче"), false);
 		assert.ok(html.includes("Задайте вопрос, продиктуйте ход приёма или выберите сценарий:"));
 		assert.equal(html.includes("Начните диалог с ассистентом"), false);

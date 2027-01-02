@@ -240,7 +240,7 @@ export const ILLUSTRATED_KB_ARTICLES: readonly KnowledgeArticle[] = [
 		readTimeLabel: "2 мин",
 		title: "Одонтограмма и 3-тарифный план лечения",
 		shortTitle: "Формула и планы",
-		navSummary: "Мультивыбор зубов и три тарифа",
+		navSummary: "Выбор нескольких зубов и три тарифа",
 		summary:
 			"Связывает осмотр с понятной сметой: вы отмечаете диагнозы по одному зубу или группой, а затем собираете до трёх вариантов лечения по этапам.",
 		illustrationId: "odontogram_plans",

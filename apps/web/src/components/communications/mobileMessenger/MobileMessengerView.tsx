@@ -33,13 +33,14 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 			<MessengerHeaderBar
 				activeSection={logic.activeSection} setActiveSection={logic.setActiveSection}
 				dialogsCount={logic.serverDialogs.length} tasksCount={logic.communicationTasks.length}
-				eventsCount={logic.communicationEvents.length} isSearchOpen={logic.isSearchOpen}
-				setIsSearchOpen={logic.setIsSearchOpen} onGoToSchedule={onGoToSchedule}
+				eventsCount={logic.communicationEvents.length}
 			/>
 
 			{logic.activeSection === "dialogs" && (
 				<DialogsFeedView
-					isSearchOpen={logic.isSearchOpen} searchQuery={logic.searchQuery}
+					isSearchOpen={logic.isSearchOpen} setIsSearchOpen={logic.setIsSearchOpen}
+					onGoToSchedule={onGoToSchedule}
+					searchQuery={logic.searchQuery}
 					setSearchQuery={logic.setSearchQuery} channelFilter={logic.channelFilter}
 					setChannelFilter={logic.setChannelFilter} filteredDialogs={logic.filteredDialogs}
 					onSelectDialog={logic.handleSelectDialog}

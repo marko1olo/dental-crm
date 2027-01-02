@@ -27,6 +27,7 @@ export interface ShiftActionsToolbarProps extends MobileShiftCockpitProps {
 	consumables: MobileShiftConsumableItem[];
 	handleAdjustConsumable?: (id: string, delta: number) => void;
 	primaryShiftToggleVariant?: "primary" | "secondary" | undefined;
+	hideShiftToggleWhenClosed?: boolean | undefined;
 }
 
 export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
@@ -57,6 +58,7 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 	handleAdjustConsumable = () => {},
 	userRole,
 	primaryShiftToggleVariant = "primary",
+	hideShiftToggleWhenClosed = false,
 }) => {
 	const isDoctor = userRole === "doctor";
 
@@ -71,6 +73,7 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 			onOpenConsumablesSheet={() => setIsConsumablesSheetOpen?.(true)}
 			userRole={userRole}
 			primaryShiftToggleVariant={primaryShiftToggleVariant}
+			hideShiftToggleWhenClosed={hideShiftToggleWhenClosed}
 		/>
 
 		{!isDoctor && (

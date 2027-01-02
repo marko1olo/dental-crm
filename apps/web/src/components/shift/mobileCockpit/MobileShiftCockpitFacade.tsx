@@ -250,7 +250,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 				)}
 			</div>
 
-			<ShiftActionsToolbar {...props} {...state} primaryShiftToggleVariant="secondary" />
+			<ShiftActionsToolbar {...props} {...state} primaryShiftToggleVariant="secondary" hideShiftToggleWhenClosed />
 		</main>
 	);
 };

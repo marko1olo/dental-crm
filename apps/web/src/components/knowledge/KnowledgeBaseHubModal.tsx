@@ -258,7 +258,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 			open={isOpen}
 			onClose={onClose}
 			title="Обучение и база знаний DENTE"
-			mobileTitle="База знаний"
+			mobileTitle="База знаний DENTE"
 			subtitle="Пошаговые инструкции со схемами экранов"
 			hideSubtitleOnMobile
 			inlineMobileHeaderActions
@@ -509,6 +509,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 								showDismissButton={false}
 								showCollapseButton={false}
 								compactCards
+								collapsibleOnMobileDefaultCollapsed
 								onOpenArticle={(articleId) => {
 									setActiveArticleId(articleId);
 									setMobileView("detail");

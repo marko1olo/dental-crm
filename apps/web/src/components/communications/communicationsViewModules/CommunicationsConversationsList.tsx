@@ -44,7 +44,7 @@ export function CommunicationsConversationsList({
 						illustration="communications"
 						icon={<MessageSquare className="w-10 h-10 stroke-1 text-[var(--primary-text)]" />}
 						title="Подключите каналы связи с пациентами"
-						description="Подключите Telegram, WhatsApp или SMS в настройках клиники — здесь появятся задачи подтверждения визитов, журнал доставки сообщений и рассылки."
+						description="Подключите Telegram, WhatsApp или SMS в настройках клиники — здесь появятся задачи на подтверждение визитов, журнал доставки сообщений и рассылки."
 					>
 						<div className="pt-2 flex flex-wrap items-center justify-center gap-2">
 							<DenteButton

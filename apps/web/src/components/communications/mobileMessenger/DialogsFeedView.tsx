@@ -1,5 +1,5 @@
 import React from "react";
-import { MessageSquare, Search } from "lucide-react";
+import { Calendar, MessageSquare, Search } from "lucide-react";
 import { openSettingsSection } from "../../settings/settingsDeepLink";
 import { DenteButton, DenteEmptyState, DenteInput } from "../../ui";
 import { DialogItemRow } from "./DialogItemRow";
@@ -7,6 +7,8 @@ import type { ChannelFilter, MobilePatientDialogSummary } from "./types";
 
 export interface DialogsFeedViewProps {
 	isSearchOpen: boolean;
+	setIsSearchOpen?: React.Dispatch<React.SetStateAction<boolean>> | undefined;
+	onGoToSchedule?: (() => void) | undefined;
 	searchQuery: string;
 	setSearchQuery: (val: string) => void;
 	channelFilter: ChannelFilter;
@@ -16,7 +18,7 @@ export interface DialogsFeedViewProps {
 }
 
 export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
-	isSearchOpen, searchQuery, setSearchQuery, channelFilter,
+	isSearchOpen, setIsSearchOpen, onGoToSchedule, searchQuery, setSearchQuery, channelFilter,
 	setChannelFilter, filteredDialogs, onSelectDialog,
 }) => {
 	const [visibleLimit, setVisibleLimit] = React.useState(5);
@@ -24,9 +26,47 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 	const remainingCount = Math.max(0, filteredDialogs.length - visibleDialogs.length);
 
 	const showChannelFilters = filteredDialogs.length > 0 || Boolean(searchQuery) || channelFilter !== "all";
+	const hasToolbarActions = Boolean(setIsSearchOpen) || Boolean(onGoToSchedule);
 
 	return (
 		<>
+			{hasToolbarActions && (
+				<div
+					className="flex items-center justify-end gap-2 px-4 pt-2 pb-1 shrink-0"
+					data-testid="mobile-dialogs-content-toolbar"
+				>
+					{setIsSearchOpen && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => setIsSearchOpen((prev) => !prev)}
+							aria-label="Поиск диалогов"
+							aria-pressed={isSearchOpen}
+							className="min-h-[44px] h-11 px-3 rounded-xl shrink-0"
+							data-testid="btn-mobile-messenger-search-toggle"
+							leftIcon={<Search className="w-4 h-4 shrink-0 text-current" />}
+						>
+							Поиск
+						</DenteButton>
+					)}
+					{onGoToSchedule && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onGoToSchedule}
+							aria-label="Перейти в расписание"
+							className="min-h-[44px] h-11 px-3 rounded-xl shrink-0"
+							data-testid="btn-mobile-messenger-schedule"
+							leftIcon={<Calendar className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
+						>
+							Расписание
+						</DenteButton>
+					)}
+				</div>
+			)}
+
 			{isSearchOpen && (
 				<div className="mobile-search-bar animate-in fade-in">
 					<DenteInput
@@ -106,7 +146,7 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 									? "Попробуйте изменить поисковый запрос."
 									: channelFilter !== "all"
 										? "В выбранном канале пока нет сообщений."
-										: "Подключите Telegram, WhatsApp или SMS в настройках клиники, чтобы получать обращения пациентов сюда."
+										: "Подключите Telegram, WhatsApp или SMS в настройках клиники — обращения пациентов появятся на этом экране."
 							}
 						>
 							{!searchQuery && channelFilter === "all" && (

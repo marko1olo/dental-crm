@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCheck } from "lucide-react";
+import { Calendar, CheckCheck } from "lucide-react";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { openSettingsSection } from "../../settings/settingsDeepLink";
@@ -58,7 +58,7 @@ const defaultIntentLabels: Record<CommunicationTask["intent"], string> = {
 export const MobileTasksSection: React.FC<MobileTasksSectionProps> = ({ tasks, props }) => {
 	const resolvedClinicTz = useEffectiveClinicTimezone();
 	const {
-		dashboard, completeCommunicationTask, communicationSavingTaskId = null,
+		dashboard, onGoToSchedule, completeCommunicationTask, communicationSavingTaskId = null,
 		openCommunicationTaskDocumentWorkflow, communicationChannelLabels = defaultChannelLabels,
 		communicationPriorityLabels = defaultPriorityLabels,
 		communicationIntentLabels,
@@ -78,6 +78,22 @@ export const MobileTasksSection: React.FC<MobileTasksSectionProps> = ({ tasks, p
 		<main className="mobile-dialogs-container pt-3">
 			{tasks.length > 0 ? (
 				<div className="flex flex-col gap-3">
+					{onGoToSchedule && (
+						<div className="flex justify-end">
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={onGoToSchedule}
+								aria-label="Перейти в расписание"
+								className="min-h-[44px] h-11 px-3 rounded-xl shrink-0"
+								data-testid="btn-mobile-messenger-schedule"
+								leftIcon={<Calendar className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
+							>
+								Расписание
+							</DenteButton>
+						</div>
+					)}
 					{tasks.map((task: CommunicationTask) => (
 						<CommunicationTaskCard
 							key={task.id} task={task} communicationChannelLabels={communicationChannelLabels}

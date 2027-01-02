@@ -37,7 +37,7 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
         initialTab="dialog"
       />
     );
-    assert.ok(html.includes("Ассистент ДЕНТА"), "Заголовок Ассистент ДЕНТА обязан отображаться");
+    assert.ok(html.includes("Ассистент DENTE"), "Заголовок Ассистент DENTE обязан отображаться");
     assert.ok(html.includes("Петров С. В."), "Имя пациента обязано отображаться в шапке");
     assert.ok(html.includes("Зуб 36"), "Активный зуб обязан отображаться в контексте");
     assert.ok(

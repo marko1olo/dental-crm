@@ -181,6 +181,16 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 		const financePos = mobileHtml.indexOf('data-testid="mobile-shift-finance-summary"');
 		assert.ok(heroPos > 0 && queuePos > heroPos && financePos > queuePos, "Mobile order must be Hero CTA -> Queue -> Finance summary");
 		assert.ok(mobileHtml.includes('data-testid="btn-mobile-hero-primary-cta"'), "Mobile first screen must expose 1 Primary CTA");
+		assert.equal(
+			(mobileHtml.match(/Открыть смену/g) ?? []).length,
+			1,
+			"Closed mobile shift must render strictly 1 'Открыть смену' CTA (no bottom-bar duplicate)",
+		);
+		assert.equal(
+			mobileHtml.includes('data-testid="btn-mobile-primary-shift-toggle"'),
+			false,
+			"Bottom bar must hide duplicate 'Открыть смену' while shift is closed",
+		);
 	});
 
 	it("001 ShiftView: solo_doctor hides payroll controls and doctor mobile CTA hides cashier wording", () => {
