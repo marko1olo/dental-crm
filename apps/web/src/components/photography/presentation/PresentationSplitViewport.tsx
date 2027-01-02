@@ -64,11 +64,11 @@ export const PresentationSplitViewport: React.FC<PresentationSplitViewportProps>
 			</div>
 
 			<div
-				className="max-sm:top-3 max-sm:left-3 max-sm:bottom-auto sm:bottom-4 sm:left-4 max-sm:px-2.5 max-sm:py-1 sm:px-3.5 sm:py-1.5 max-sm:text-[11px] sm:text-xs"
+				className="dente-glass-surface dente-glass-presentation-pill max-sm:top-3 max-sm:left-3 max-sm:bottom-auto sm:bottom-4 sm:left-4 max-sm:px-2.5 max-sm:py-1 sm:px-3.5 sm:py-1.5 max-sm:text-[11px] sm:text-xs"
 				style={{
 					position: 'absolute', pointerEvents: 'none',
-					borderRadius: '10px', backgroundColor: 'rgba(11, 17, 16, 0.85)',
-					backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.14)',
+					borderRadius: '10px',
+					border: '1px solid rgba(255, 255, 255, 0.14)',
 					fontWeight: 700, color: '#f3f6f5',
 				}}
 			>
@@ -76,11 +76,11 @@ export const PresentationSplitViewport: React.FC<PresentationSplitViewportProps>
 			</div>
 
 			<div
-				className="bottom-3 right-3 sm:bottom-4 sm:right-4 max-sm:px-2.5 max-sm:py-1 sm:px-3.5 sm:py-1.5 max-sm:text-[11px] sm:text-xs"
+				className="dente-glass-surface dente-glass-presentation-pill-primary bottom-3 right-3 sm:bottom-4 sm:right-4 max-sm:px-2.5 max-sm:py-1 sm:px-3.5 sm:py-1.5 max-sm:text-[11px] sm:text-xs"
 				style={{
 					position: 'absolute', pointerEvents: 'none',
-					borderRadius: '10px', backgroundColor: 'var(--primary)',
-					backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)',
+					borderRadius: '10px',
+					border: '1px solid rgba(255, 255, 255, 0.2)',
 					fontWeight: 700, color: 'var(--primary-fg)', boxShadow: '0 4px 12px rgba(13, 148, 136, 0.3)',
 				}}
 			>

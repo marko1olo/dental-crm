@@ -28,13 +28,11 @@ export const SensorStudyMobileBar: React.FC<SensorStudyMobileBarProps> = ({
 	return (
 		<div
 			data-testid="sensor-viewer-mobile-bottom-bar"
-			className="sensor-viewer-mobile-bottom-bar"
+			className="sensor-viewer-mobile-bottom-bar dente-glass-surface dente-glass-sensor-mobile-bar"
 			style={{
 				position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 45,
 				display: "flex", alignItems: "center", justifyContent: "space-around",
 				padding: "8px 10px max(12px, env(safe-area-inset-bottom))",
-				backgroundColor: "rgba(7, 11, 20, 0.94)",
-				backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
 				borderTop: "1px solid rgba(255, 255, 255, 0.14)",
 				boxShadow: "0 -4px 20px rgba(0, 0, 0, 0.5)", userSelect: "none",
 			}}

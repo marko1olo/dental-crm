@@ -77,6 +77,8 @@ export interface LeadsFunnelAnalyticsControllerState {
 	readonly handleCopySummary: () => Promise<void>;
 }
 
+export const FUNNEL_MODAL_OVERLAY_CLASS = "dente-glass-surface dente-glass-overlay-funnel";
+
 export const FUNNEL_MODAL_OVERLAY_STYLE: React.CSSProperties = {
 	position: "fixed",
 	inset: 0,
@@ -85,7 +87,6 @@ export const FUNNEL_MODAL_OVERLAY_STYLE: React.CSSProperties = {
 	alignItems: "center",
 	justifyContent: "center",
 	background: "rgba(0, 0, 0, 0.65)",
-	backdropFilter: "blur(6px)",
 	padding: "16px",
 };
 

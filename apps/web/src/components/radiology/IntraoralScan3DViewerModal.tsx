@@ -132,6 +132,7 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 
 	const modalContent = (
 		<div
+			className="dente-glass-surface dente-glass-overlay-scan3d"
 			style={{
 				position: "fixed",
 				inset: 0,
@@ -139,8 +140,6 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 				display: "flex",
 				alignItems: "center",
 				justifyContent: "center",
-				background: "rgba(3, 7, 18, 0.85)",
-				backdropFilter: "blur(6px)",
 			}}
 			role="dialog"
 			aria-modal="true"

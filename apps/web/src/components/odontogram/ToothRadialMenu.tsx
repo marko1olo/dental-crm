@@ -60,8 +60,7 @@ export const ToothRadialMenu: React.FC<ToothRadialMenuProps> = ({
 	const content = (
 		<div
 			data-fullscreen-backdrop="true"
-			className={`radial-tooth-menu-overlay fixed inset-0 z-[var(--z-modal-popover,150)] pointer-events-auto animate-fadeIn ${isTouchOrMobile ? "flex flex-col justify-end p-0 sm:p-4" : ""}`}
-			style={{ backgroundColor: "rgba(15, 23, 42, 0.45)", backdropFilter: "blur(3px)" }}
+			className={`radial-tooth-menu-overlay dente-glass-surface dente-glass-overlay-radial fixed inset-0 z-[var(--z-modal-popover,150)] pointer-events-auto animate-fadeIn ${isTouchOrMobile ? "flex flex-col justify-end p-0 sm:p-4" : ""}`}
 			data-testid="tooth-radial-menu-overlay"
 			onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
 		>

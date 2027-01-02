@@ -239,14 +239,13 @@ export const EgiszAuditLogDrawer: React.FC<EgiszAuditLogDrawerProps> = ({
 	return (
 		<div
 			data-testid="egisz-audit-log-drawer"
+			className="dente-glass-surface dente-glass-overlay-egisz"
 			style={{
 				position: "fixed",
 				inset: 0,
 				zIndex: 100,
 				display: "flex",
 				justifyContent: "flex-end",
-				background: "rgba(0, 0, 0, 0.45)",
-				backdropFilter: "blur(4px)",
 			}}
 			onClick={(e) => {
 				if (e.target === e.currentTarget) onClose();

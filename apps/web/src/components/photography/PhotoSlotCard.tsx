@@ -60,14 +60,13 @@ export const PhotoSlotCard: React.FC<PhotoSlotCardProps> = ({
 						/>
 						{record.isUploading && (
 							<div
+								className="dente-glass-surface dente-glass-photo-uploading"
 								style={{
 									position: 'absolute',
 									inset: 0,
-									background: 'rgba(15, 23, 42, 0.55)',
 									display: 'flex',
 									alignItems: 'center',
 									justifyContent: 'center',
-									backdropFilter: 'blur(2px)',
 									color: '#ffffff',
 									fontSize: '11px',
 									fontWeight: 600,
@@ -76,7 +75,7 @@ export const PhotoSlotCard: React.FC<PhotoSlotCardProps> = ({
 								}}
 							>
 								<div style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#ffffff', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-								<span>Загрузка...</span>
+								<span>Загружаем снимок</span>
 							</div>
 						)}
 						<div className="photo-slot-badges">

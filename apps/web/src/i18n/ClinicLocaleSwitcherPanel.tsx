@@ -234,7 +234,7 @@ export const ClinicLocaleSwitcherPanel: React.FC<ClinicLocaleSwitcherPanelProps>
 						/>
 					</div>
 
-					{showPrimaryCta ? (
+					{showPrimaryCta && onApplyPreset ? (
 						<DenteButton
 							variant="primary"
 							size="md"

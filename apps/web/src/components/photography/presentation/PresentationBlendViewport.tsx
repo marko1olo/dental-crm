@@ -20,12 +20,15 @@ export const PresentationBlendViewport: React.FC<{ state: PatientPresentationSta
 				src={afterImageUrl} alt={afterLabel} decoding="async"
 				style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', opacity: blendOpacity, transition: 'opacity 0.05s ease-out' }}
 			/>
-			<div style={{
-				position: 'absolute', bottom: '20px', left: '50%', transform: 'translateX(-50%)',
-				padding: '8px 18px', borderRadius: '10px', backgroundColor: 'rgba(11, 17, 16, 0.85)',
-				backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.12)',
-				fontSize: '13px', color: '#e9f2ef',
-			}}>
+			<div
+				className="dente-glass-surface dente-glass-presentation-pill"
+				style={{
+					position: 'absolute', bottom: '20px', left: '50%', transform: 'translateX(-50%)',
+					padding: '8px 18px', borderRadius: '10px',
+					border: '1px solid rgba(255, 255, 255, 0.12)',
+					fontSize: '13px', color: '#e9f2ef',
+				}}
+			>
 				Наложение: <strong style={{ color: 'var(--palette-teal-300)' }}>{Math.round(blendOpacity * 100)}%</strong> ({afterLabel})
 			</div>
 		</div>

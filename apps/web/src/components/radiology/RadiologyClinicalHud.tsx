@@ -145,15 +145,13 @@ export const RadiologyClinicalHud: React.FC<RadiologyClinicalHudProps> = ({
 			{!isCollapsed && (
 				<div
 					style={{
-						backgroundColor: "rgba(2, 6, 23, 0.82)",
-						backdropFilter: "blur(6px)",
 						border: "1px solid var(--palette-graphite-750)",
 						borderTop: "none",
 						boxShadow: "0 8px 24px rgba(0,0,0,0.7)",
 						minWidth: "260px",
 						maxWidth: "320px",
 					}}
-					className="p-2.5 rounded-b-md flex flex-col gap-1 text-[11px] text-[#f8fafc]"
+					className="dente-glass-surface dente-glass-radiology-hud p-2.5 rounded-b-md flex flex-col gap-1 text-[11px] text-[#f8fafc]"
 				>
 					{/* 1. Patient Name */}
 					<div className="flex items-baseline justify-between gap-2 border-b border-slate-800/80 pb-1">

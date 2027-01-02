@@ -1,0 +1,150 @@
+/* ==========================================================================
+   denteGlassSurfaces.css — Glass backdrop-filter surfaces with .low-spec-mode
+   opaque fallbacks (Batch601 / Mandates 8t, 8wx, 8am).
+   Imported via main.css (layer(legacy)) so Tailwind utilities & overrides win.
+   ========================================================================== */
+
+@layer components {
+	.dente-glass-overlay-egisz {
+		background: rgba(0, 0, 0, 0.45);
+		backdrop-filter: blur(4px);
+		-webkit-backdrop-filter: blur(4px);
+	}
+
+	.dente-glass-overlay-funnel {
+		background: rgba(0, 0, 0, 0.65);
+		backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px);
+	}
+
+	.dente-glass-overlay-radial {
+		background-color: rgba(15, 23, 42, 0.45);
+		backdrop-filter: blur(3px);
+		-webkit-backdrop-filter: blur(3px);
+	}
+
+	.dente-glass-overlay-voice {
+		background: rgba(0, 0, 0, 0.45);
+		backdrop-filter: blur(4px);
+		-webkit-backdrop-filter: blur(4px);
+	}
+
+	.dente-glass-photo-uploading {
+		background: rgba(15, 23, 42, 0.55);
+		backdrop-filter: blur(2px);
+		-webkit-backdrop-filter: blur(2px);
+	}
+
+	.dente-glass-presentation-pill {
+		background-color: rgba(11, 17, 16, 0.85);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+	}
+
+	.dente-glass-presentation-pill-primary {
+		background-color: var(--primary);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+	}
+
+	.dente-glass-overlay-scan3d {
+		background: rgba(3, 7, 18, 0.85);
+		backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px);
+	}
+
+	.dente-glass-radiology-hud {
+		background-color: rgba(2, 6, 23, 0.82);
+		backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px);
+	}
+
+	.dente-glass-overlay-consultation {
+		background-color: color-mix(in srgb, var(--palette-graphite-950) 88%, transparent);
+		backdrop-filter: blur(4px);
+		-webkit-backdrop-filter: blur(4px);
+	}
+
+	.dente-glass-sensor-mobile-bar {
+		background-color: rgba(7, 11, 20, 0.94);
+		backdrop-filter: blur(20px);
+		-webkit-backdrop-filter: blur(20px);
+	}
+
+	/* Low-spec / degraded hardware & reduced-motion: disable blur + solid opaque bg */
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-surface {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) :is(.dente-glass-overlay-egisz, .dente-glass-overlay-voice) {
+		background: rgba(0, 0, 0, 0.72);
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-overlay-funnel {
+		background: rgba(0, 0, 0, 0.78);
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-overlay-radial {
+		background-color: rgba(15, 23, 42, 0.76);
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-photo-uploading {
+		background: rgba(15, 23, 42, 0.86);
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-presentation-pill {
+		background-color: #0b1110;
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-overlay-scan3d {
+		background: rgba(3, 7, 18, 0.96);
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-radiology-hud {
+		background-color: rgba(2, 6, 23, 0.96);
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-overlay-consultation {
+		background-color: var(--palette-graphite-950);
+	}
+
+	:is(.low-spec-mode, html.low-spec-mode, .low-spec-perf, html.low-spec-perf, [data-perf="low"], html[data-perf="low"], [data-hardware-tier="low"], [data-hardware-tier="potato"], [data-perf-tier="low"], [data-perf-tier="potato"], [data-perf-state="degraded"], [data-ct-active="true"], [data-low-spec="true"]) .dente-glass-sensor-mobile-bar {
+		background-color: #070b14;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.dente-glass-surface {
+			backdrop-filter: none;
+			-webkit-backdrop-filter: none;
+		}
+		.dente-glass-overlay-egisz,
+		.dente-glass-overlay-voice {
+			background: rgba(0, 0, 0, 0.72);
+		}
+		.dente-glass-overlay-funnel {
+			background: rgba(0, 0, 0, 0.78);
+		}
+		.dente-glass-overlay-radial {
+			background-color: rgba(15, 23, 42, 0.76);
+		}
+		.dente-glass-photo-uploading {
+			background: rgba(15, 23, 42, 0.86);
+		}
+		.dente-glass-presentation-pill {
+			background-color: #0b1110;
+		}
+		.dente-glass-overlay-scan3d {
+			background: rgba(3, 7, 18, 0.96);
+		}
+		.dente-glass-radiology-hud {
+			background-color: rgba(2, 6, 23, 0.96);
+		}
+		.dente-glass-overlay-consultation {
+			background-color: var(--palette-graphite-950);
+		}
+		.dente-glass-sensor-mobile-bar {
+			background-color: #070b14;
+		}
+	}
+}

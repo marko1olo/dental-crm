@@ -112,13 +112,11 @@ export function VoiceDictationOverlay({
 
 	return (
 		<div
+			className="dente-glass-surface dente-glass-overlay-voice"
 			style={{
 				position: "fixed",
 				inset: 0,
 				zIndex: 50,
-				background: "rgba(0, 0, 0, 0.45)",
-				backdropFilter: "blur(4px)",
-				WebkitBackdropFilter: "blur(4px)",
 				display: "flex",
 				flexDirection: "column",
 				alignItems: "center",
@@ -151,7 +149,7 @@ export function VoiceDictationOverlay({
 					variant="secondary"
 					onClick={onClose}
 					aria-label="Закрыть голосовую надиктовку ДЕНТА"
-					className="absolute top-4 right-4 min-w-[44px] min-h-[44px] w-11 h-11 rounded-full p-0"
+					className="absolute top-4 end-4 min-w-[44px] min-h-[44px] w-11 h-11 rounded-full p-0"
 				>
 					<X size={20} />
 				</DenteButton>
@@ -226,7 +224,7 @@ export function VoiceDictationOverlay({
 					/>
 				)}
 				{isRecording ? (
-					<Mic size={40} className="text-white" />
+					<Mic size={40} className="text-[var(--primary-fg)]" />
 				) : (
 					<MicOff size={40} className="text-[var(--muted)]" />
 				)}
@@ -284,7 +282,7 @@ export function VoiceDictationOverlay({
 						</span>
 					) : isRecording ? (
 						<span style={{ color: "var(--muted)" }}>
-							Слушаю... ДЕНТА распознает команды зубной формулы ("36 кариес", "47 пульпит")...
+							Слушаю речь. Скажите номер зуба и состояние, например «36 кариес» или «47 пульпит».
 						</span>
 					) : (
 						<span style={{ color: "var(--muted)" }}>

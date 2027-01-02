@@ -58,6 +58,7 @@
 @import "./smart-fields.css";
 @import "./modules/omnibar.css";
 @import "./modules/dark-theme-harmony.css";
+@import "./hardwareStyles/denteGlassSurfaces.css";
 
 /* Boot failure copy bounded readable measure */
 .boot-state-error {

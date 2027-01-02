@@ -138,12 +138,10 @@ export const RadiologyConsultationSplit: React.FC<RadiologyConsultationSplitProp
 				data-fullscreen-backdrop="true"
 				data-radiology-darkroom="true"
 				data-theme="dark"
-				className="fixed inset-0 z-[100] flex flex-col p-2 sm:p-4 select-none"
+				className="dente-glass-surface dente-glass-overlay-consultation fixed inset-0 z-[100] flex flex-col p-2 sm:p-4 select-none"
 				style={{
 					...DARKROOM_TOKEN_SCOPE,
 					colorScheme: "dark",
-					backgroundColor: "color-mix(in srgb, var(--palette-graphite-950) 88%, transparent)",
-					backdropFilter: "blur(4px)",
 				}}
 				onClick={(e) => {
 					if (e.target === e.currentTarget) props.onClose?.();
