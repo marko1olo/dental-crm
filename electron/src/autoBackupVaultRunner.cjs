@@ -17,7 +17,7 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getCachedDesktopSecrets } = require("./desktopSecretVault.cjs");
 const {
 	isHttpsOrLoopbackPrivateUrl,
-	isLoopbackOrPrivateUrl,
+	isStrictLoopbackUrl,
 } = require("./lanBeaconDesktopBridge.cjs");
 const { resolvePg18BinPaths } = require("./pg18ProcessManager.cjs");
 const {
@@ -194,11 +194,12 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000, option
 		return { ok: false, skipped: true, reason: "API URL or staff token not configured" };
 	}
 	const cleanBase = String(resolvedBaseUrl).replace(/\/+$/, "");
-	if (!isLoopbackOrPrivateUrl(cleanBase)) {
-		logger.warn("Blocked triggerApiBackup to non-loopback/non-private apiBaseUrl");
+	if (!isStrictLoopbackUrl(cleanBase)) {
+		logger.warn("Blocked triggerApiBackup to non-loopback apiBaseUrl");
 		return { ok: false, skipped: true, reason: "untrusted_api_base_url" };
 	}
-	const caCertPem = typeof options.caCertPem === "string" && options.caCertPem.trim() ? options.caCertPem : null;
+	const rawCaCertPem = typeof options.caCertPem === "function" ? options.caCertPem() : options.caCertPem;
+	const caCertPem = typeof rawCaCertPem === "string" && rawCaCertPem.trim() ? rawCaCertPem : null;
 	if (cleanBase.startsWith("https://") && caCertPem) {
 		return await new Promise((resolve) => {
 			let settled = false;
@@ -268,6 +269,7 @@ async function triggerApiBackup(apiBaseUrl, authToken, timeoutMs = 15000, option
 					"Idempotency-Key": crypto.randomUUID(),
 				},
 				body: JSON.stringify({}),
+				redirect: "error",
 				signal: controller.signal,
 			},
 		);
@@ -1052,11 +1054,29 @@ async function triggerOffsiteBackupAndDeltaPush(options = {}) {
 }
 
 async function runVaultBackupCycle(options = {}) {
+	const hasExplicitNullVault =
+		Object.prototype.hasOwnProperty.call(options, "vaultSecrets") && options.vaultSecrets === null;
+	if (hasExplicitNullVault) {
+		return {
+			success: false,
+			mode: "vault",
+			code: "VAULT_NOT_INITIALIZED",
+			error: "Защищённое хранилище секретов не инициализировано. Выполните запуск локального сервера или разблокируйте хранилище.",
+		};
+	}
 	const resolvedBaseUrl =
 		typeof options.apiBaseUrl === "function"
 			? options.apiBaseUrl()
 			: options.apiBaseUrl;
 	const cachedVault = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
+	if (options.requireVaultSecrets === true && !cachedVault) {
+		return {
+			success: false,
+			mode: "vault",
+			code: "VAULT_NOT_INITIALIZED",
+			error: "Защищённое хранилище секретов не инициализировано. Выполните запуск локального сервера или разблокируйте хранилище.",
+		};
+	}
 	const resolvedToken =
 		(typeof options.authToken === "function"
 			? options.authToken()

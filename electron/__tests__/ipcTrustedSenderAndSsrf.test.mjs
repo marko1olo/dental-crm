@@ -312,13 +312,22 @@ test("Batch32: URL helpers, IPC schemas, and bridges block SSRF, credentialed UR
 			`run-vault-backup must reject ${badBackupUrl}`,
 		);
 	}
-	const backupParsed = ipcSchemas["dente:run-vault-backup"].parse({
-		apiBaseUrl: "http://127.0.0.1:4100",
-		pgDumpPath: "C:\\Windows\\System32\\cmd.exe",
-		vaultDir: "C:\\outside",
-	});
-	assert.equal(backupParsed.pgDumpPath, undefined, "run-vault-backup must strip pgDumpPath");
-	assert.equal(backupParsed.vaultDir, undefined, "run-vault-backup must strip vaultDir");
+	assert.throws(
+		() =>
+			ipcSchemas["dente:run-vault-backup"].parse({
+				apiBaseUrl: "http://127.0.0.1:4100",
+				pgDumpPath: "C:\\Windows\\System32\\cmd.exe",
+				vaultDir: "C:\\outside",
+			}),
+		"run-vault-backup must strictly reject pgDumpPath and vaultDir",
+	);
+	assert.throws(
+		() =>
+			ipcSchemas["dente:run-vault-backup"].parse({
+				apiBaseUrl: "http://192.168.1.50:4100",
+			}),
+		"run-vault-backup must reject arbitrary RFC1918 apiBaseUrl",
+	);
 
 	// Layer-0 bridge guard in triggerApiBackup
 	const blockedBackup = await triggerApiBackup("https://evil.example", "secret-token");

@@ -203,6 +203,48 @@ function assertNoSymlinkInExistingPath(targetPath, label = "imaging bridge path"
 	return { resolved, deepestExisting };
 }
 
+const FORBIDDEN_OUTPUT_SYSTEM_PREFIXES = [
+	"c:/windows",
+	"c:/program files",
+	"c:/program files (x86)",
+	"/etc",
+	"/usr/bin",
+	"/usr/sbin",
+	"/bin",
+	"/sbin",
+	"/system",
+];
+
+function isForbiddenSystemPrefix(targetPath) {
+	const normalizedLower = path.resolve(targetPath).toLowerCase().replace(/\\/g, "/");
+	return FORBIDDEN_OUTPUT_SYSTEM_PREFIXES.some((p) => normalizedLower === p || normalizedLower.startsWith(`${p}/`));
+}
+
+function getDefaultTrustedExecutableRoots(platform) {
+	if (platform === "win32") {
+		return Array.from(
+			new Set(
+				[
+					process.env.ProgramFiles || "C:\\Program Files",
+					process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)",
+					process.env.ProgramW6432 || null,
+				].filter((p) => typeof p === "string" && p.trim()),
+			),
+		);
+	}
+	return ["/Applications", "/usr/bin", "/usr/local/bin", "/opt"];
+}
+
+function isContainedInRoot(rootDir, targetPath, platform) {
+	const resolvedRoot = path.resolve(rootDir);
+	const resolvedTarget = path.resolve(targetPath);
+	const normRoot = platform === "win32" ? resolvedRoot.toLowerCase() : resolvedRoot;
+	const normTarget = platform === "win32" ? resolvedTarget.toLowerCase() : resolvedTarget;
+	if (normRoot === normTarget) return false;
+	const rel = path.relative(normRoot, normTarget);
+	return Boolean(rel && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
 function validateImagingExecutablePath(rawExe, deps = {}) {
 	const platform = deps.platform || process.platform;
 	if (!rawExe || typeof rawExe !== "string" || !rawExe.trim()) {
@@ -220,6 +262,14 @@ function validateImagingExecutablePath(rawExe, deps = {}) {
 		};
 	}
 	const resolvedExe = path.resolve(trimmed);
+	const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
+	if (isProtectedDesktopDataPath(resolvedExe, protectedDirs)) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_EXECUTABLE_PATH",
+			error: "Запуск исполняемого файла из защищённых каталогов приложения запрещён.",
+		};
+	}
 	const baseLower = path.basename(resolvedExe).toLowerCase();
 	const extLower = path.extname(resolvedExe).toLowerCase();
 	const explicitAllowlist = Array.isArray(deps.allowedExecutables)
@@ -247,6 +297,16 @@ function validateImagingExecutablePath(rawExe, deps = {}) {
 				ok: false,
 				code: "UNTRUSTED_EXECUTABLE_PATH",
 				error: `Программа '${path.basename(resolvedExe)}' не входит в список разрешённого рентген-ПО.`,
+			};
+		}
+		const trustedRoots = Array.isArray(deps.allowedExecutableRoots)
+			? deps.allowedExecutableRoots.filter((r) => typeof r === "string" && r.trim())
+			: getDefaultTrustedExecutableRoots(platform);
+		if (!trustedRoots.some((root) => isContainedInRoot(root, resolvedExe, platform))) {
+			return {
+				ok: false,
+				code: "UNTRUSTED_EXECUTABLE_PATH",
+				error: "Запуск рентген-ПО разрешён только из доверенных каталогов установки (Program Files).",
 			};
 		}
 	}
@@ -283,19 +343,7 @@ function validateBridgeOutputDir(rawDir, deps = {}) {
 			error: "Запись файлов обмена снимками в защищённые каталоги приложения запрещена.",
 		};
 	}
-	const normalizedLower = resolvedDir.toLowerCase().replace(/\\/g, "/");
-	const forbiddenSystemPrefixes = [
-		"c:/windows",
-		"c:/program files",
-		"c:/program files (x86)",
-		"/etc",
-		"/usr/bin",
-		"/usr/sbin",
-		"/bin",
-		"/sbin",
-		"/system",
-	];
-	if (forbiddenSystemPrefixes.some((p) => normalizedLower === p || normalizedLower.startsWith(`${p}/`))) {
+	if (isForbiddenSystemPrefix(resolvedDir)) {
 		return {
 			ok: false,
 			code: "PROTECTED_OUTPUT_DIR",
@@ -466,14 +514,26 @@ function parseVddsMmiIni(iniContent) {
 }
 
 function readVddsMmiIni(mmiIniPath = "C:\\Windows\\VDDS_MMI.INI", deps = {}) {
-	const existsSyncFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
-	const readFileSyncFn = typeof deps.readFileSyncFn === "function" ? deps.readFileSyncFn : fs.readFileSync;
-	if (!mmiIniPath || !existsSyncFn(mmiIniPath)) {
+	if (!mmiIniPath || typeof mmiIniPath !== "string" || !mmiIniPath.trim()) {
 		return { found: false, path: mmiIniPath, patdatImportExe: undefined };
 	}
-	const content = readFileSyncFn(mmiIniPath, "utf8");
+	if (hasUncOrTraversalPath(mmiIniPath) || !path.isAbsolute(mmiIniPath)) {
+		throw new Error(`UNSAFE_MMI_INI_PATH: Refusing unsafe VDDS_MMI.INI path: ${mmiIniPath}`);
+	}
+	const resolvedIni = path.resolve(mmiIniPath);
+	const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
+	if (isProtectedDesktopDataPath(resolvedIni, protectedDirs)) {
+		throw new Error(`UNSAFE_MMI_INI_PATH: Refusing protected VDDS_MMI.INI path: ${resolvedIni}`);
+	}
+	assertNoSymlinkInExistingPath(resolvedIni, "VDDS_MMI.INI");
+	const existsSyncFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+	const readFileSyncFn = typeof deps.readFileSyncFn === "function" ? deps.readFileSyncFn : fs.readFileSync;
+	if (!existsSyncFn(resolvedIni)) {
+		return { found: false, path: resolvedIni, patdatImportExe: undefined };
+	}
+	const content = readFileSyncFn(resolvedIni, "utf8");
 	const parsed = parseVddsMmiIni(content);
-	return { found: true, path: mmiIniPath, ...parsed };
+	return { found: true, path: resolvedIni, ...parsed };
 }
 
 function generateCarestreamFileDataContent(patient) {
@@ -547,14 +607,11 @@ const VENDOR_CLI_TEMPLATES = {
 };
 
 function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiledbPath, encoding = "cp1251" } = {}, deps = {}) {
-	let outDir = path.join(os.tmpdir(), "dente_slida_bridge");
-	if (targetDir) {
-		const dirVerdict = validateBridgeOutputDir(targetDir, deps);
-		if (!dirVerdict.ok) {
-			return { success: false, code: dirVerdict.code, error: dirVerdict.error, vendor: vendor || "sirona" };
-		}
-		outDir = dirVerdict.resolvedDir;
+	const dirVerdict = validateBridgeOutputDir(targetDir || path.join(os.tmpdir(), "dente_slida_bridge"), deps);
+	if (!dirVerdict.ok) {
+		return { success: false, code: dirVerdict.code, error: dirVerdict.error, vendor: vendor || "sirona" };
 	}
+	const outDir = dirVerdict.resolvedDir;
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
 	}
@@ -631,6 +688,17 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiled
 		const candidateSifiledb = sifiledbPath || (process.platform === "win32" ? "C:\\Program Files\\Sirona\\Sidexis4\\sifiledb.ini" : "");
 		const existsSyncFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
 		const readFileSyncFn = typeof deps.readFileSyncFn === "function" ? deps.readFileSyncFn : fs.readFileSync;
+		const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
+		if (candidateSifiledb) {
+			if (hasUncOrTraversalPath(candidateSifiledb) || !path.isAbsolute(candidateSifiledb)) {
+				throw new Error(`UNSAFE_SIFILEDB_PATH: Refusing unsafe sifiledb.ini path: ${candidateSifiledb}`);
+			}
+			const resolvedSifiledb = path.resolve(candidateSifiledb);
+			if (isProtectedDesktopDataPath(resolvedSifiledb, protectedDirs)) {
+				throw new Error(`UNSAFE_SIFILEDB_PATH: Refusing protected sifiledb.ini path: ${resolvedSifiledb}`);
+			}
+			assertNoSymlinkInExistingPath(resolvedSifiledb, "sifiledb.ini");
+		}
 		if (candidateSifiledb && existsSyncFn(candidateSifiledb)) {
 			const sifiledbCfg = parseSifiledbIni(readFileSyncFn(candidateSifiledb, "utf8"));
 			sifiledbConnected = sifiledbCfg.offManConnected;
@@ -641,6 +709,9 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiled
 					throw new Error(`UNSAFE_SIOMIN_PATH: Refusing unsafe siomin file path from sifiledb.ini: ${rawSdx}`);
 				}
 				const { resolved: safeSdxPath, deepestExisting } = assertNoSymlinkInExistingPath(rawSdx, "siomin.sdx");
+				if (isProtectedDesktopDataPath(safeSdxPath, protectedDirs) || isForbiddenSystemPrefix(safeSdxPath)) {
+					throw new Error(`UNSAFE_SIOMIN_PATH: Refusing protected or system siomin path: ${safeSdxPath}`);
+				}
 				const realDeepest = fs.realpathSync(deepestExisting);
 				const expectedParent = path.dirname(safeSdxPath);
 				if (
@@ -837,13 +908,22 @@ function parseVddsMediaResponse(content) {
 }
 
 function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath, executePatdat = false, encoding = "cp1251" } = {}, deps = {}) {
-	let outDir = path.join(os.tmpdir(), "dente_vdds_bridge");
-	if (targetDir) {
-		const dirVerdict = validateBridgeOutputDir(targetDir, deps);
-		if (!dirVerdict.ok) {
-			return { success: false, code: dirVerdict.code, error: dirVerdict.error, systemName: systemName || "DENTE", patdatLaunched: false };
-		}
-		outDir = dirVerdict.resolvedDir;
+	const dirVerdict = validateBridgeOutputDir(targetDir || path.join(os.tmpdir(), "dente_vdds_bridge"), deps);
+	if (!dirVerdict.ok) {
+		return { success: false, code: dirVerdict.code, error: dirVerdict.error, systemName: systemName || "DENTE", patdatLaunched: false };
+	}
+	const outDir = dirVerdict.resolvedDir;
+	let mmiInfo;
+	try {
+		mmiInfo = readVddsMmiIni(mmiIniPath || (process.platform === "win32" ? "C:\\Windows\\VDDS_MMI.INI" : ""), deps);
+	} catch (err) {
+		return {
+			success: false,
+			code: "UNSAFE_MMI_INI_PATH",
+			error: err instanceof Error ? err.message : String(err),
+			systemName: systemName || "DENTE",
+			patdatLaunched: false,
+		};
 	}
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
@@ -861,8 +941,6 @@ function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath
 	const vddsPatContent = generateVddsPatIniContent(patientData);
 	const vddsPatIniPath = path.join(outDir, "VDDSPAT.INI");
 	writeBridgeTextFile(vddsPatIniPath, vddsPatContent, encoding);
-
-	const mmiInfo = readVddsMmiIni(mmiIniPath || (process.platform === "win32" ? "C:\\Windows\\VDDS_MMI.INI" : ""), deps);
 	const baseResult = {
 		success: true,
 		filePath: exportFilePath,
@@ -1072,25 +1150,33 @@ function buildCliArgsFromTemplate(template, patient, options = {}) {
 	const safeCarestreamId = sanitizeVddsPatId(patient?.patientId || "P-001");
 	const carestreamPatientDir = options.carestreamPatientDir || path.join(outputDir, safeCarestreamId);
 
-	const substituted = template
-		.replace(/^"\{exePath\}"\s*/i, "")
-		.replace(/^\{exePath\}\s*/i, "")
-		.replace(/\{patientId\}/g, sanitizeCliPatientValue(patient?.patientId || ""))
-		.replace(/\{lastName\}/g, sanitizeCliPatientValue(patient?.lastName || ""))
-		.replace(/\{firstName\}/g, sanitizeCliPatientValue(patient?.firstName || ""))
-		.replace(/\{middleName\}/g, sanitizeCliPatientValue(patient?.middleName || ""))
-		.replace(/\{birthDateRaw\}/g, rawBirth)
-		.replace(/\{birthDate\}/g, birthDate)
-		.replace(/\{birthDateComma\}/g, birthDateComma)
-		.replace(/\{gender\}/g, sanitizeCliPatientValue(patient?.gender || "U"))
-		.replace(/\{toothCode\}/g, sanitizeCliPatientValue(patient?.toothCode || ""))
-		.replace(/\{modality\}/g, sanitizeCliPatientValue(patient?.modality || "IO"))
-		.replace(/\{outputDir\}/g, String(outputDir))
-		.replace(/\{linkageXmlPath\}/g, String(linkageXmlPath))
-		.replace(/\{importIniPath\}/g, String(importIniPath))
-		.replace(/\{carestreamPatientDir\}/g, String(carestreamPatientDir));
+	const replacements = {
+		"{patientId}": sanitizeCliPatientValue(patient?.patientId || ""),
+		"{lastName}": sanitizeCliPatientValue(patient?.lastName || ""),
+		"{firstName}": sanitizeCliPatientValue(patient?.firstName || ""),
+		"{middleName}": sanitizeCliPatientValue(patient?.middleName || ""),
+		"{birthDateRaw}": rawBirth,
+		"{birthDate}": birthDate,
+		"{birthDateComma}": birthDateComma,
+		"{gender}": sanitizeCliPatientValue(patient?.gender || "U"),
+		"{toothCode}": sanitizeCliPatientValue(patient?.toothCode || ""),
+		"{modality}": sanitizeCliPatientValue(patient?.modality || "IO"),
+		"{outputDir}": String(outputDir),
+		"{linkageXmlPath}": String(linkageXmlPath),
+		"{importIniPath}": String(importIniPath),
+		"{carestreamPatientDir}": String(carestreamPatientDir),
+	};
 
-	const parsedArgs = splitCliArguments(substituted);
+	// Tokenize static template FIRST (before substituting user/path values) so quotes/spaces
+	// inside patient names or directory paths can never split or inject argv elements.
+	const rawTemplate = String(template || "")
+		.replace(/^"\{exePath\}"\s*/i, "")
+		.replace(/^\{exePath\}\s*/i, "");
+	const templateTokens = splitCliArguments(rawTemplate);
+	const placeholderRe = /\{(patientId|lastName|firstName|middleName|birthDateRaw|birthDate|birthDateComma|gender|toothCode|modality|outputDir|linkageXmlPath|importIniPath|carestreamPatientDir)\}/g;
+	const parsedArgs = templateTokens.map((token) =>
+		token.replace(placeholderRe, (match) => (match in replacements ? replacements[match] : match)),
+	);
 	if (Array.isArray(options.extraArgs) && options.extraArgs.length > 0) {
 		for (const extra of options.extraArgs) {
 			if (isSafeExtraCliArg(extra)) {
@@ -1164,13 +1250,8 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 		}
 	}
 
-	const defaultVatechDir =
-		activeVendor === "vatech"
-			? path.dirname(resolvedExe)
-			: null;
-	let bridgeWorkDir =
-		defaultVatechDir ||
-		path.join(os.tmpdir(), `dente_${activeVendor}_bridge`);
+	const protectedDirs = Array.isArray(deps.protectedDirs) ? deps.protectedDirs : [];
+	let bridgeWorkDir;
 	if (outputDir) {
 		const dirVerdict = validateBridgeOutputDir(outputDir, deps);
 		if (!dirVerdict.ok) {
@@ -1182,6 +1263,49 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs,
 			};
 		}
 		bridgeWorkDir = dirVerdict.resolvedDir;
+	} else if (activeVendor === "vatech") {
+		const defaultVatechDir = path.dirname(resolvedExe);
+		if (isProtectedDesktopDataPath(defaultVatechDir, protectedDirs)) {
+			return {
+				success: false,
+				code: "PROTECTED_OUTPUT_DIR",
+				error: "Запись файла linkage.xml в защищённые каталоги приложения запрещена.",
+				vendor: activeVendor,
+			};
+		}
+		const vatechDirVerdict = validateBridgeOutputDir(defaultVatechDir, deps);
+		if (vatechDirVerdict.ok) {
+			bridgeWorkDir = vatechDirVerdict.resolvedDir;
+		} else if (vatechDirVerdict.code === "PROTECTED_OUTPUT_DIR" && isForbiddenSystemPrefix(defaultVatechDir)) {
+			const fallbackVerdict = validateBridgeOutputDir(path.join(os.tmpdir(), "dente_vatech_bridge"), deps);
+			if (!fallbackVerdict.ok) {
+				return {
+					success: false,
+					code: fallbackVerdict.code,
+					error: fallbackVerdict.error,
+					vendor: activeVendor,
+				};
+			}
+			bridgeWorkDir = fallbackVerdict.resolvedDir;
+		} else {
+			return {
+				success: false,
+				code: vatechDirVerdict.code,
+				error: vatechDirVerdict.error,
+				vendor: activeVendor,
+			};
+		}
+	} else {
+		const defaultDirVerdict = validateBridgeOutputDir(path.join(os.tmpdir(), `dente_${activeVendor}_bridge`), deps);
+		if (!defaultDirVerdict.ok) {
+			return {
+				success: false,
+				code: defaultDirVerdict.code,
+				error: defaultDirVerdict.error,
+				vendor: activeVendor,
+			};
+		}
+		bridgeWorkDir = defaultDirVerdict.resolvedDir;
 	}
 	let linkageXmlPath;
 	let importIniPath;

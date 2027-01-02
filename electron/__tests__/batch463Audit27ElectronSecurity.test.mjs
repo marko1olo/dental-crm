@@ -262,12 +262,13 @@ describe("Batch463 Audit27-RO Electron security, lifecycle, KKT, IPC & BranchCac
 		assert.equal(listedOk.length, 1);
 		assert.equal(listedOk[0].fileName, "ok.dump");
 
-		// run-vault-backup strips vaultSecrets
-		const parsedBackup = ipcSchemas["dente:run-vault-backup"].parse({
-			apiBaseUrl: "http://127.0.0.1:4100",
-			vaultSecrets: { clinicEncryptionKey: "spoofed-key" },
-		});
-		assert.equal("vaultSecrets" in parsedBackup, false);
+		// run-vault-backup strictly rejects vaultSecrets (Batch619 A59-01)
+		assert.throws(() =>
+			ipcSchemas["dente:run-vault-backup"].parse({
+				apiBaseUrl: "http://127.0.0.1:4100",
+				vaultSecrets: { clinicEncryptionKey: "spoofed-key" },
+			}),
+		);
 
 		// save-workstation-local-config must NOT report ok:true if LAN TLS bootstrap fails
 		const tlsBlockerPath = path.join(userDataDir, "lan-tls");
@@ -312,7 +313,7 @@ describe("Batch463 Audit27-RO Electron security, lifecycle, KKT, IPC & BranchCac
 		fs.writeFileSync(fakeExe, "MZ", "ascii");
 		const cliBlockedArg = await launchCliBridge(
 			{ vendor: "vatech", exePath: fakeExe, extraArgs: ["--config=evil.ini"] },
-			{ protectedDirs },
+			{ protectedDirs, allowedExecutableRoots: [userDataDir] },
 		);
 		assert.equal(cliBlockedArg.success, false);
 		assert.equal(cliBlockedArg.code, "UNSAFE_EXTRA_ARG");

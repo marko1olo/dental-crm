@@ -247,6 +247,10 @@ function setActiveApiBaseUrl(nextBaseUrl) {
 	return supervisorState.apiBaseUrl;
 }
 
+function getActiveApiBaseUrl() {
+	return supervisorState.apiBaseUrl;
+}
+
 function buildLifecycleCtx() {
 	return {
 		supervisorState,
@@ -302,6 +306,24 @@ async function ensureHwAgentStarted(options = {}) {
 		extraAllowedOrigins: options.extraAllowedOrigins || [],
 		...(defaultCapturesDir ? { capturesDir: defaultCapturesDir } : {}),
 		...(defaultDropzoneRoot ? { dropzoneRoot: defaultDropzoneRoot } : {}),
+		getAllowedLabelPrinters: () => {
+			if (!options.userDataDir) return [];
+			const ws = readExistingWorkstationJson(resolveWorkstationFilePath(options.userDataDir));
+			const p = ws?.peripherals;
+			if (!p || typeof p !== "object") return [];
+			const lists = [p.labelPrinters, p.printers, p.escposPrinters].filter(Array.isArray);
+			const out = [];
+			for (const list of lists) {
+				for (const item of list) {
+					if (typeof item === "string" && item.trim()) {
+						out.push(item.trim());
+					} else if (item && typeof item === "object" && typeof item.host === "string" && item.host.trim()) {
+						out.push({ host: item.host.trim(), port: item.port !== undefined ? Number(item.port) : 9100 });
+					}
+				}
+			}
+			return out;
+		},
 		getProtectedPids: () => {
 			const pgDataDir =
 				supervisorState.pgDataDir ||
@@ -590,6 +612,7 @@ module.exports = {
 	getLoopbackBaseUrl,
 	setTrustedLanCaPem,
 	getTrustedLanCaPem,
+	getActiveApiBaseUrl,
 	setActiveApiBaseUrl,
 	probePostgresTcpSocket,
 	probeApiHealth,

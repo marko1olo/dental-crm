@@ -22,7 +22,7 @@ const {
 	detectHardwareVendorFromPath,
 } = require("./dentalHardwareCatalog.cjs");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
-const { isLoopbackOrPrivateUrl, isPrivateIpv4 } = require("./lanBeaconDesktopBridge.cjs");
+const { isHttpsOrLoopbackPrivateUrl, isPrivateIpv4, isStrictLoopbackUrl } = require("./lanBeaconDesktopBridge.cjs");
 const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
 const {
 	clampBatchSize,
@@ -818,21 +818,23 @@ function parseSqlCmdTsvRows(stdout, headerPrefixRe) {
 }
 
 async function restoreBakLocalDb(params = {}, deps = {}) {
-	const bakPath = String(params.bakPath || "").trim();
-	if (!bakPath) {
-		return { ok: false, error: "Не указан путь к файлу .bak.", cleanedUp: true };
+	const bakCheck = validateMigrationSourceFilePath(params.bakPath, ".bak", {
+		protectedDirs: deps.protectedDirs,
+		userDataDir: deps.userDataDir,
+		forbidSqlQuotes: true,
+	});
+	if (!bakCheck.ok) {
+		return { ok: false, code: bakCheck.code, error: bakCheck.error, cleanedUp: true };
 	}
-	if (/['"\r\n\0]/.test(bakPath)) {
-		return { ok: false, error: "Недопустимые символы в пути .bak.", cleanedUp: true };
-	}
+	const bakPath = bakCheck.resolved;
 	let st;
 	try {
-		st = await fs.promises.stat(bakPath);
+		st = await fs.promises.lstat(bakPath);
 	} catch (err) {
 		return { ok: false, error: `Файл .bak недоступен: ${err instanceof Error ? err.message : String(err)}`, cleanedUp: true };
 	}
-	if (!st.isFile()) {
-		return { ok: false, error: "Указанный путь .bak не является файлом.", cleanedUp: true };
+	if (st.isSymbolicLink() || !st.isFile()) {
+		return { ok: false, code: "UNSAFE_SOURCE_PATH", error: "Указанный путь .bak не является обычным локальным файлом.", cleanedUp: true };
 	}
 
 	const serverInstance = String(params.serverInstance || "(localdb)\\MSSQLLocalDB").trim();
@@ -1066,17 +1068,152 @@ function serializeNdjsonRowsBounded(rows, sourceKey) {
 	return lines;
 }
 
-function validateMigrationOutputDir(outputDir, protectedDirs = []) {
+const SENSITIVE_USERDATA_ENTRIES = new Set([
+	"workstation.json",
+	"runtime.json",
+	"vault.secrets.bin",
+	"update-prefs.json",
+	"boot-slot-state.json",
+	"active_slot.json",
+	"pgdata",
+	"backups",
+	"vault",
+	"lan-tls",
+	"win32-worker",
+	"warm-standby",
+	"branch-lease",
+]);
+
+function isMetadataHostUrl(rawUrl) {
+	try {
+		const host = new URL(rawUrl).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+		if (host === "metadata.google.internal" || host === "metadata.goog") return true;
+		const normalized = host.startsWith("::ffff:") ? host.slice(7) : host;
+		return /^169\.254\./.test(normalized);
+	} catch {
+		return true;
+	}
+}
+
+function isSafeIngestUrl(rawUrl, pinnedClinicServerUrl = null) {
+	if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+	const trimmed = rawUrl.trim();
+	if (isMetadataHostUrl(trimmed)) return false;
+	if (isStrictLoopbackUrl(trimmed)) return true;
+	if (typeof pinnedClinicServerUrl === "string" && pinnedClinicServerUrl.trim()) {
+		const pinned = pinnedClinicServerUrl.trim();
+		if (isHttpsOrLoopbackPrivateUrl(pinned) && !isMetadataHostUrl(pinned) && isHttpsOrLoopbackPrivateUrl(trimmed)) {
+			try {
+				return new URL(trimmed).origin === new URL(pinned).origin;
+			} catch {
+				return false;
+			}
+		}
+	}
+	return false;
+}
+
+function hasUnsafeMigrationPathChars(trimmed, { forbidSqlQuotes = false } = {}) {
+	if (!trimmed || /[\0\r\n]/.test(trimmed)) return true;
+	if (forbidSqlQuotes && /['"]/.test(trimmed)) return true;
+	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) return true;
+	if (trimmed.split(/[\\/]+/).includes("..")) return true;
+	return false;
+}
+
+function hasSymlinkInExistingMigrationPath(targetPath) {
+	const resolved = path.resolve(targetPath);
+	const parsed = path.parse(resolved);
+	let current = parsed.root;
+	const relParts = resolved.slice(parsed.root.length).split(path.sep).filter(Boolean);
+	for (const part of relParts) {
+		current = path.join(current, part);
+		let st;
+		try {
+			st = fs.lstatSync(current);
+		} catch (err) {
+			const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+			if (code === "ENOENT") return false;
+			return true;
+		}
+		if (st.isSymbolicLink()) return true;
+	}
+	return false;
+}
+
+function isSensitiveHostOrUserDataPath(resolved, { protectedDirs = [], userDataDir = null, blockUserDataRoot = true } = {}) {
+	if (isProtectedDesktopDataPath(resolved, protectedDirs)) return true;
+	const lowerSlashes = resolved.toLowerCase().replace(/\\/g, "/");
+	const segments = lowerSlashes.split("/").filter(Boolean);
+	if (segments.includes(".ssh")) return true;
+	if (
+		lowerSlashes.includes("/start menu/programs/startup") ||
+		lowerSlashes.includes("/.config/autostart") ||
+		lowerSlashes.endsWith("/.config/autostart")
+	) {
+		return true;
+	}
+	if (userDataDir && typeof userDataDir === "string" && userDataDir.trim()) {
+		const resolvedUserData = path.resolve(userDataDir.trim());
+		const normUserData = process.platform === "win32" ? resolvedUserData.toLowerCase() : resolvedUserData;
+		const normTarget = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+		if (blockUserDataRoot && normTarget === normUserData) {
+			return true;
+		}
+		const rel = path.relative(normUserData, normTarget);
+		if (rel && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)) {
+			const firstSeg = rel.split(/[\\/]+/)[0]?.toLowerCase() || "";
+			if (SENSITIVE_USERDATA_ENTRIES.has(firstSeg)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+function validateMigrationSourceFilePath(rawPath, label = "source file", options = {}) {
+	const trimmed = String(rawPath || "").trim();
+	if (!trimmed) {
+		return { ok: false, code: "SOURCE_PATH_REQUIRED", error: `Не указан путь к файлу ${label}.` };
+	}
+	if (hasUnsafeMigrationPathChars(trimmed, { forbidSqlQuotes: options.forbidSqlQuotes === true })) {
+		return { ok: false, code: "UNSAFE_SOURCE_PATH", error: `Недопустимый путь ${label}: запрещены сетевые шары (UNC), '..' и спецсимволы.` };
+	}
+	if (!path.isAbsolute(trimmed)) {
+		return { ok: false, code: "UNSAFE_SOURCE_PATH", error: `Путь к файлу ${label} должен быть абсолютным.` };
+	}
+	const resolved = path.resolve(trimmed);
+	if (isSensitiveHostOrUserDataPath(resolved, {
+		protectedDirs: options.protectedDirs,
+		userDataDir: options.userDataDir,
+		blockUserDataRoot: true,
+	})) {
+		return { ok: false, code: "PROTECTED_SOURCE_PATH", error: `Доступ к защищённому файлу или каталогу (${label}) запрещён.` };
+	}
+	if (hasSymlinkInExistingMigrationPath(resolved)) {
+		return { ok: false, code: "SYMLINK_SOURCE_PATH", error: `Символические ссылки в пути ${label} запрещены.` };
+	}
+	return { ok: true, resolved };
+}
+
+function validateMigrationOutputDir(outputDir, protectedDirs = [], options = {}) {
 	const trimmed = String(outputDir || "").trim();
 	if (!trimmed || /[\0\r\n]/.test(trimmed)) {
 		return { ok: false, code: "OUTPUT_DIR_REQUIRED", error: "Не указан каталог outputDir для выгрузки NDJSON." };
 	}
-	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//") || trimmed.split(/[\\/]+/).includes("..")) {
+	if (hasUnsafeMigrationPathChars(trimmed)) {
 		return { ok: false, code: "UNSAFE_OUTPUT_DIR", error: "Каталог выгрузки NDJSON не допускает сетевые шары (UNC) и '..'." };
 	}
 	const resolved = path.resolve(trimmed);
-	if (isProtectedDesktopDataPath(resolved, protectedDirs)) {
-		return { ok: false, code: "PROTECTED_OUTPUT_DIR", error: "Выгрузка NDJSON в защищённые каталоги приложения запрещена." };
+	if (isSensitiveHostOrUserDataPath(resolved, {
+		protectedDirs,
+		userDataDir: options.userDataDir,
+		blockUserDataRoot: true,
+	})) {
+		return { ok: false, code: "PROTECTED_OUTPUT_DIR", error: "Выгрузка NDJSON в защищённые каталоги приложения, .ssh или автозагрузку запрещена." };
+	}
+	if (hasSymlinkInExistingMigrationPath(resolved)) {
+		return { ok: false, code: "UNSAFE_OUTPUT_DIR", error: "Выгрузка NDJSON через символические ссылки запрещена." };
 	}
 	const lower = resolved.toLowerCase().replace(/\\/g, "/");
 	const forbiddenPrefixes = ["c:/windows", "c:/program files", "c:/program files (x86)", "/etc", "/usr/bin", "/usr/sbin", "/bin", "/sbin"];
@@ -1128,15 +1265,40 @@ function resolveTrustedGbakBinary(rawGbakPath) {
 }
 
 async function extractToLocalNdjson(params = {}, deps = {}) {
-	const dirCheck = validateMigrationOutputDir(params.outputDir, deps.protectedDirs);
+	const dirCheck = validateMigrationOutputDir(params.outputDir, deps.protectedDirs, {
+		userDataDir: deps.userDataDir,
+	});
 	if (!dirCheck.ok) {
 		return { ok: false, code: dirCheck.code, error: dirCheck.error, files: [] };
 	}
 	const outputDir = dirCheck.resolved;
-	// why: the renderer supplies ingestUrl; without this guard a compromised renderer
-	// can stream the full patient-data NDJSON dump (with auth token) to an external host.
-	if (params.ingestUrl && !isLoopbackOrPrivateUrl(String(params.ingestUrl))) {
-		return { ok: false, error: "ingestUrl допускает только loopback или приватные хосты.", files: [] };
+	// why: the renderer supplies ingestUrl; allow only strict loopback or the pinned clinicServerUrl origin
+	// so a compromised renderer cannot stream the full patient-data NDJSON dump to an arbitrary LAN/WAN host.
+	if (params.ingestUrl && !isSafeIngestUrl(String(params.ingestUrl), deps.pinnedClinicServerUrl)) {
+		return {
+			ok: false,
+			code: "UNTRUSTED_INGEST_URL",
+			error: "ingestUrl допускает только локальный компьютер (127.0.0.1) или сохранённый адрес сервера клиники.",
+			files: [],
+		};
+	}
+	if (params.fbkPath) {
+		const fbkCheck = validateMigrationSourceFilePath(params.fbkPath, ".fbk", {
+			protectedDirs: deps.protectedDirs,
+			userDataDir: deps.userDataDir,
+		});
+		if (!fbkCheck.ok) {
+			return { ok: false, code: fbkCheck.code, error: fbkCheck.error, files: [] };
+		}
+	}
+	if (params.filePath) {
+		const fileCheck = validateMigrationSourceFilePath(params.filePath, "filePath", {
+			protectedDirs: deps.protectedDirs,
+			userDataDir: deps.userDataDir,
+		});
+		if (!fileCheck.ok) {
+			return { ok: false, code: fileCheck.code, error: fileCheck.error, files: [] };
+		}
 	}
 	await fs.promises.mkdir(outputDir, { recursive: true });
 
@@ -1232,6 +1394,7 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 					headers,
 					body: bodyStream,
 					duplex: "half",
+					redirect: "error",
 					signal: AbortSignal.timeout(Math.min(Number(params.ingestTimeoutMs || 30_000), 120_000)),
 				});
 				if (!uploadRes.ok) {
@@ -1288,6 +1451,9 @@ module.exports = {
 	parseSystemctlServicesOutput,
 	discoverLocalCrms,
 	probeDatabaseConnection,
+	isSafeIngestUrl,
+	validateMigrationSourceFilePath,
+	validateMigrationOutputDir,
 	restoreBakLocalDb,
 	extractToLocalNdjson,
 	scanImagingRoot,

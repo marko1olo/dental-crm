@@ -78,6 +78,7 @@ test("H2-Delta Electron: CP1251 ANSI files, Vatech linkage.xml next to VTE2Loade
 				},
 			},
 			{
+				allowedExecutableRoots: [vatechDir],
 				spawnFn: () => ({
 					pid: 99123,
 					once: () => undefined,

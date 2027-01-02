@@ -58,6 +58,7 @@ const {
 const { runSelfHealingActions } = require("./selfHealingEngine.cjs");
 const { buildAnonymizedSupportBundleBuffer, scrubSupportText } = require("./supportBundleBuilder.cjs");
 const {
+	getActiveApiBaseUrl,
 	getLocalServerStatus,
 	getLoopbackBaseUrl,
 	getStartupProgress,
@@ -70,6 +71,7 @@ const {
 } = require("./embeddedServerSupervisor.cjs");
 const {
 	exportOneTimeRecoveryKey,
+	getCachedDesktopSecrets,
 	getVaultStatus,
 	restoreClinicEncryptionKeyFromRecovery,
 } = require("./desktopSecretVault.cjs");
@@ -105,6 +107,7 @@ const {
 	checkDiskFreeSpaceGuard,
 	evaluateUpdateSafetyGate,
 	initOrReadBootSlotState,
+	writeBufferDurableSync,
 } = require("./zeroBrickFleetGuard.cjs");
 
 const desktopResourceArbitrator = new ElectronResourceLeaseArbitrator();
@@ -118,6 +121,8 @@ const {
 const {
 	getLocalPhysicalLanAddresses,
 	isAllowedKktHost,
+	isLoopbackOrPrivateUrl,
+	isStrictLoopbackUrl,
 	probeClinicDiscoveryEndpoint,
 	probeLanServersViaUdp,
 	rediscoverRelocatedClinicServer,
@@ -135,11 +140,14 @@ const {
 } = require("./migrationLocalBridge.cjs");
 
 const {
+	ALLOWED_NODE_ROLES,
 	detectLocalLegacyCrms,
 	exportRecoveryKeySheet,
 	getWorkstationIdentity,
 	isThinClientRole,
 	pickDirectoryDialog,
+	readExistingWorkstationJson,
+	resolveWorkstationFilePath,
 	saveWorkstationLocalConfig,
 } = require("./workstationIdentityBridge.cjs");
 const { ensureClinicLanTlsFiles, saveTrustedLanCaCert } = require("./lanTlsAndDiscovery.cjs");
@@ -335,19 +343,113 @@ function registerIpcHandlers({
 		"dente:get-dental-hardware-presets",
 		ipcSchemas["dente:get-dental-hardware-presets"],
 		async () => DENTAL_HARDWARE_PRESETS);
+	const readRegisteredLocalBridges = (userDataDir) => {
+		if (!userDataDir) return {};
+		const ws = readExistingWorkstationJson(resolveWorkstationFilePath(userDataDir));
+		return ws?.localBridges && typeof ws.localBridges === "object" ? ws.localBridges : {};
+	};
+	const isSamePath = (candidate, expected) => {
+		if (typeof candidate !== "string" || typeof expected !== "string" || !candidate.trim() || !expected.trim()) {
+			return false;
+		}
+		const a = path.resolve(candidate.trim());
+		const b = path.resolve(expected.trim());
+		return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+	};
+	const isAllowedWorkstationClinicServerUrl = (rawUrl, existingUrl = null) => {
+		if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+		let parsed;
+		try {
+			parsed = new URL(rawUrl.trim());
+		} catch {
+			return false;
+		}
+		if (parsed.username || parsed.password) return false;
+		if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+		const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+		const normalizedHost = host.startsWith("::ffff:") ? host.slice(7) : host;
+		if (
+			normalizedHost === "metadata.google.internal" ||
+			normalizedHost === "metadata.goog" ||
+			/^169\.254\./.test(normalizedHost)
+		) {
+			return false;
+		}
+		if (isLoopbackOrPrivateUrl(rawUrl.trim())) return true;
+		if (parsed.protocol !== "https:") return false;
+		if (
+			normalizedHost === "dente.local" ||
+			normalizedHost === "clinic.local" ||
+			normalizedHost === "dentecrm.ru" ||
+			normalizedHost.endsWith(".dentecrm.ru")
+		) {
+			return true;
+		}
+		if (existingUrl && typeof existingUrl === "string" && existingUrl.trim()) {
+			try {
+				return parsed.origin === new URL(existingUrl.trim()).origin;
+			} catch {
+				return false;
+			}
+		}
+		return false;
+	};
 	validatedHandle(
 		"dente:launch-slida-export",
 		ipcSchemas["dente:launch-slida-export"],
 		async (params) => {
 			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
-			return launchSlidaExport(params || {}, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
+			const localBridges = readRegisteredLocalBridges(userDataDir);
+			const registeredSifiledb =
+				localBridges?.slida?.sifiledbPath || localBridges?.sifiledbPath || null;
+			const winDefaultSifiledb =
+				process.platform === "win32" ? "C:\\Program Files\\Sirona\\Sidexis4\\sifiledb.ini" : null;
+			if (
+				params?.sifiledbPath &&
+				!isSamePath(params.sifiledbPath, registeredSifiledb) &&
+				!isSamePath(params.sifiledbPath, winDefaultSifiledb)
+			) {
+				return {
+					success: false,
+					code: "UNTRUSTED_CONFIG_PATH",
+					error: "Путь к sifiledb.ini должен быть зарегистрирован в настройках рабочего места.",
+					vendor: params?.vendor || "sirona",
+				};
+			}
+			const safeParams = {
+				...(params || {}),
+				...(!params?.sifiledbPath && registeredSifiledb ? { sifiledbPath: registeredSifiledb } : {}),
+			};
+			return launchSlidaExport(safeParams, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
 		});
 	validatedHandle(
 		"dente:launch-vdds-export",
 		ipcSchemas["dente:launch-vdds-export"],
 		async (params) => {
 			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
-			return launchVddsExport(params || {}, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
+			const localBridges = readRegisteredLocalBridges(userDataDir);
+			const registeredMmiIni =
+				localBridges?.vdds?.mmiIniPath || localBridges?.mmiIniPath || null;
+			const winDefaultMmiIni =
+				process.platform === "win32" ? "C:\\Windows\\VDDS_MMI.INI" : null;
+			if (
+				params?.mmiIniPath &&
+				!isSamePath(params.mmiIniPath, registeredMmiIni) &&
+				!isSamePath(params.mmiIniPath, winDefaultMmiIni)
+			) {
+				return {
+					success: false,
+					code: "UNTRUSTED_CONFIG_PATH",
+					error: "Путь к VDDS_MMI.INI должен быть зарегистрирован в настройках рабочего места.",
+					systemName: params?.systemName || "DENTE",
+					patdatLaunched: false,
+				};
+			}
+			const safeParams = {
+				...(params || {}),
+				...(!params?.mmiIniPath && registeredMmiIni ? { mmiIniPath: registeredMmiIni } : {}),
+			};
+			return launchVddsExport(safeParams, { protectedDirs: resolveProtectedDesktopDirs(userDataDir) });
 		});
 	validatedHandle(
 		"dente:launch-cli-bridge",
@@ -654,9 +756,47 @@ function registerIpcHandlers({
 		ipcSchemas["dente:run-vault-backup"],
 		async (options) => {
 			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const wsConfig = userDataDir ? readExistingWorkstationJson(resolveWorkstationFilePath(userDataDir)) : null;
+			const nodeRole = wsConfig?.nodeRole || null;
+			const vaultSecrets = userDataDir ? getCachedDesktopSecrets(userDataDir) : null;
+			if (!vaultSecrets) {
+				return {
+					success: false,
+					mode: "vault",
+					code: "VAULT_NOT_INITIALIZED",
+					error: "Защищённое хранилище секретов не инициализировано. Выполните запуск локального сервера или разблокируйте хранилище.",
+				};
+			}
+			const trustedActiveBaseUrl = getActiveApiBaseUrl();
+			const activeIsLoopback = Boolean(trustedActiveBaseUrl && isStrictLoopbackUrl(trustedActiveBaseUrl));
+			if (options?.apiBaseUrl && activeIsLoopback) {
+				try {
+					if (new URL(options.apiBaseUrl).origin !== new URL(trustedActiveBaseUrl).origin) {
+						return {
+							success: false,
+							mode: "api",
+							code: "UNTRUSTED_API_BASE_URL",
+							error: "Адрес сервера резервного копирования не совпадает с активным локальным сервером приложения.",
+						};
+					}
+				} catch {
+					return {
+						success: false,
+						mode: "api",
+						code: "UNTRUSTED_API_BASE_URL",
+						error: "Некорректный адрес сервера резервного копирования.",
+					};
+				}
+			}
+			const effectiveApiBaseUrl =
+				options?.apiBaseUrl || (activeIsLoopback ? trustedActiveBaseUrl : undefined);
 			const safeOptions = {
-				...(options?.apiBaseUrl ? { apiBaseUrl: options.apiBaseUrl } : {}),
+				...(effectiveApiBaseUrl ? { apiBaseUrl: effectiveApiBaseUrl } : {}),
 				...(options?.authToken ? { authToken: options.authToken } : {}),
+				caCertPem: () => getTrustedLanCaPem(userDataDir),
+				nodeRole,
+				vaultSecrets,
+				requireVaultSecrets: true,
 				userDataDir,
 			};
 			return await runVaultBackupCycle(safeOptions);
@@ -802,15 +942,22 @@ function registerIpcHandlers({
 		"dente:migration-restore-bak-localdb",
 		ipcSchemas["dente:migration-restore-bak-localdb"],
 		async (params) => {
-		return await restoreBakLocalDb(params || {});
-	});
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const protectedDirs = resolveProtectedDesktopDirs(userDataDir);
+			return await restoreBakLocalDb(params || {}, { protectedDirs, userDataDir });
+		});
 	validatedHandle(
 		"dente:migration-extract-to-local-ndjson",
 		ipcSchemas["dente:migration-extract-to-local-ndjson"],
 		async (params) => {
 			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
 			const protectedDirs = resolveProtectedDesktopDirs(userDataDir);
-			return await extractToLocalNdjson(params || {}, { protectedDirs });
+			const wsConfig = userDataDir ? readExistingWorkstationJson(resolveWorkstationFilePath(userDataDir)) : null;
+			return await extractToLocalNdjson(params || {}, {
+				protectedDirs,
+				userDataDir,
+				pinnedClinicServerUrl: wsConfig?.clinicServerUrl || null,
+			});
 		});
 	validatedHandle(
 		"dente:migration-scan-imaging-root",
@@ -836,51 +983,140 @@ function registerIpcHandlers({
 		"dente:save-workstation-local-config",
 		ipcSchemas["dente:save-workstation-local-config"],
 		async (patch) => {
-		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
-		const saved = await saveWorkstationLocalConfig(patch || {}, { userDataDir });
-		if (saved?.ok && saved.config && userDataDir) {
-			const runtimeConfigPath = path.join(path.resolve(userDataDir), "runtime.json");
-			const role = saved.config.nodeRole || null;
-			const thinClient = Boolean(role && isThinClientRole(role));
-			const nextEngine = thinClient ? "lan_client" : "embedded-postgres";
-			writeRuntimeConfig(runtimeConfigPath, {
-				nodeRole: role,
-				clinicServerUrl: saved.config.clinicServerUrl ?? null,
-				engine: nextEngine,
-			});
-			if (thinClient && saved.config.clinicServerUrl) {
-				setActiveApiBaseUrl(saved.config.clinicServerUrl);
-			} else if (role === "server_host") {
-				const httpsPort = Number(process.env.DENTE_LAN_HTTPS_PORT || 4443);
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const safePatch = patch && typeof patch === "object" ? { ...patch } : {};
+			const wsPath = userDataDir ? resolveWorkstationFilePath(userDataDir) : null;
+			const runtimeConfigPath = userDataDir ? path.join(path.resolve(userDataDir), "runtime.json") : null;
+			const existingWs = wsPath ? readExistingWorkstationJson(wsPath) : null;
+
+			if ("fencingEpoch" in safePatch && safePatch.fencingEpoch !== undefined) {
+				const currentEpoch =
+					existingWs && Number.isInteger(existingWs.fencingEpoch) && existingWs.fencingEpoch >= 1
+						? existingWs.fencingEpoch
+						: 1;
+				if (safePatch.fencingEpoch !== currentEpoch) {
+					return {
+						ok: false,
+						code: "FENCING_EPOCH_PROTECTED",
+						error: "Изменение эпохи узла (fencingEpoch) выполняется только механизмом аварийного переключения.",
+					};
+				}
+			}
+
+			if ("clinicServerUrl" in safePatch && safePatch.clinicServerUrl) {
+				if (!isAllowedWorkstationClinicServerUrl(safePatch.clinicServerUrl, existingWs?.clinicServerUrl || null)) {
+					return {
+						ok: false,
+						code: "CLINIC_SERVER_URL_NOT_ALLOWLISTED",
+						error: "Указанный адрес сервера клиники не входит в список доверенных адресов (локальная сеть, dente.local или *.dentecrm.ru).",
+					};
+				}
+			}
+
+			if ("nodeRole" in safePatch && safePatch.nodeRole !== null && safePatch.nodeRole !== undefined) {
+				if (!ALLOWED_NODE_ROLES.has(safePatch.nodeRole)) {
+					return { ok: false, error: "Недопустимая роль рабочего места." };
+				}
+			}
+
+			const prevWsExists = Boolean(wsPath && fs.existsSync(wsPath));
+			const prevWsRaw = prevWsExists ? fs.readFileSync(wsPath) : null;
+			const prevRuntimeExists = Boolean(runtimeConfigPath && fs.existsSync(runtimeConfigPath));
+			const prevRuntimeRaw = prevRuntimeExists ? fs.readFileSync(runtimeConfigPath) : null;
+			const restoreSnapshot = () => {
 				try {
-					const tlsMat = ensureClinicLanTlsFiles({
+					if (wsPath) {
+						if (prevWsExists && prevWsRaw !== null) {
+							writeBufferDurableSync(wsPath, prevWsRaw, { mode: 0o600 });
+						} else if (fs.existsSync(wsPath)) {
+							fs.unlinkSync(wsPath);
+						}
+					}
+					if (runtimeConfigPath) {
+						if (prevRuntimeExists && prevRuntimeRaw !== null) {
+							writeBufferDurableSync(runtimeConfigPath, prevRuntimeRaw, { mode: 0o600 });
+						} else if (fs.existsSync(runtimeConfigPath)) {
+							fs.unlinkSync(runtimeConfigPath);
+						}
+					}
+				} catch (rollbackErr) {
+					logger.error("Failed to roll back workstation/runtime config after error", {
+						error: rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr),
+					});
+				}
+			};
+
+			const nextRole =
+				"nodeRole" in safePatch ? safePatch.nodeRole || null : existingWs?.nodeRole || null;
+			const nextClinicHex =
+				"clinicHexId" in safePatch
+					? (typeof safePatch.clinicHexId === "string" && safePatch.clinicHexId.trim()
+						? safePatch.clinicHexId.trim().toLowerCase()
+						: "clinic")
+					: (existingWs?.clinicHexId || "clinic");
+			const httpsPort = Number(process.env.DENTE_LAN_HTTPS_PORT || 4443);
+			let preparedTlsMat = null;
+			if (userDataDir && nextRole === "server_host") {
+				try {
+					preparedTlsMat = ensureClinicLanTlsFiles({
 						userDataDir,
-						clinicHex: saved.config.clinicHexId || "clinic",
+						clinicHex: nextClinicHex,
 						httpsPort,
 					});
-					if (tlsMat?.caCertPem) {
-						setTrustedLanCaPem(tlsMat.caCertPem);
-					}
-					setActiveApiBaseUrl(`https://127.0.0.1:${httpsPort}`);
 				} catch (tlsErr) {
 					const tlsErrorMessage = tlsErr instanceof Error ? tlsErr.message : String(tlsErr);
-					logger.warn("Proactive LAN TLS bootstrap on server_host switch failed", {
+					logger.warn("Proactive LAN TLS bootstrap on server_host switch failed (no config written)", {
 						error: tlsErrorMessage,
 					});
 					return {
 						ok: false,
 						code: "LAN_TLS_BOOTSTRAP_FAILED",
 						error: `Не удалось подготовить локальный TLS-сертификат для работы по сети клиники: ${tlsErrorMessage}`,
-						config: saved.config,
 					};
 				}
-			} else if (role === "solo_local" || role === "branch_cache") {
-				const apiPort = Number(process.env.API_PORT || 4100);
-				setActiveApiBaseUrl(`http://127.0.0.1:${apiPort}`);
 			}
-		}
-		return saved;
-	});
+
+			try {
+				const saved = await saveWorkstationLocalConfig(safePatch, { userDataDir });
+				if (!saved?.ok) {
+					restoreSnapshot();
+					return saved;
+				}
+				if (saved.config && userDataDir && runtimeConfigPath) {
+					const role = saved.config.nodeRole || null;
+					const thinClient = Boolean(role && isThinClientRole(role));
+					const nextEngine = thinClient ? "lan_client" : "embedded-postgres";
+					const writtenRuntime = writeRuntimeConfig(runtimeConfigPath, {
+						nodeRole: role,
+						clinicServerUrl: saved.config.clinicServerUrl ?? null,
+						engine: nextEngine,
+					});
+					if (!writtenRuntime) {
+						restoreSnapshot();
+						return {
+							ok: false,
+							code: "RUNTIME_CONFIG_WRITE_FAILED",
+							error: "Не удалось сохранить конфигурацию запуска (runtime.json). Предыдущие настройки восстановлены.",
+						};
+					}
+					if (thinClient && saved.config.clinicServerUrl) {
+						setActiveApiBaseUrl(saved.config.clinicServerUrl);
+					} else if (role === "server_host") {
+						if (preparedTlsMat?.caCertPem) {
+							setTrustedLanCaPem(preparedTlsMat.caCertPem);
+						}
+						setActiveApiBaseUrl(`https://127.0.0.1:${httpsPort}`);
+					} else if (role === "solo_local" || role === "branch_cache") {
+						const apiPort = Number(process.env.API_PORT || 4100);
+						setActiveApiBaseUrl(`http://127.0.0.1:${apiPort}`);
+					}
+				}
+				return saved;
+			} catch (err) {
+				restoreSnapshot();
+				throw err;
+			}
+		});
 	validatedHandle(
 		"dente:detect-local-legacy-crms",
 		ipcSchemas["dente:detect-local-legacy-crms"],

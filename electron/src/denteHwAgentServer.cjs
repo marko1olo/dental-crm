@@ -33,6 +33,86 @@ const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 ];
 
 const ALLOWED_KKT_PROTOCOLS = new Set(["atol", "shtrih"]);
+const ALLOWED_NETWORK_PRINTER_PORTS = new Set([515, 631, 9100, 9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109]);
+
+function normalizeNetworkHost(rawHost) {
+	const trimmed = String(rawHost || "").trim();
+	const unwrapped = trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed;
+	return unwrapped.toLowerCase();
+}
+
+function normalizeAllowedPrinterEntries(rawList) {
+	if (!Array.isArray(rawList)) return [];
+	const out = [];
+	for (const entry of rawList) {
+		if (typeof entry === "string") {
+			const trimmed = entry.trim();
+			if (!trimmed) continue;
+			const lastColon = trimmed.lastIndexOf(":");
+			if (lastColon > 0 && !trimmed.endsWith("]")) {
+				const hostPart = normalizeNetworkHost(trimmed.slice(0, lastColon));
+				const portPart = Number(trimmed.slice(lastColon + 1));
+				if (isAllowedKktHost(hostPart) && Number.isInteger(portPart) && portPart >= 1 && portPart <= 65535) {
+					out.push({ host: hostPart, port: portPart });
+				}
+			} else {
+				const hostPart = normalizeNetworkHost(trimmed);
+				if (isAllowedKktHost(hostPart)) {
+					out.push({ host: hostPart, port: 9100 });
+				}
+			}
+		} else if (entry && typeof entry === "object" && typeof entry.host === "string") {
+			const hostPart = normalizeNetworkHost(entry.host);
+			const portPart = entry.port !== undefined ? Number(entry.port) : 9100;
+			if (isAllowedKktHost(hostPart) && Number.isInteger(portPart) && portPart >= 1 && portPart <= 65535) {
+				out.push({ host: hostPart, port: portPart });
+			}
+		}
+	}
+	return out;
+}
+
+function validateNetworkPrinterTarget(rawHost, rawPort, allowedPrinters = []) {
+	const hostStr = String(rawHost || "").trim();
+	if (!isAllowedKktHost(hostStr)) {
+		return {
+			ok: false,
+			status: 403,
+			errorCode: "PRINT_HOST_FORBIDDEN",
+			error: "Адрес принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники.",
+		};
+	}
+	const port = rawPort !== undefined ? rawPort : 9100;
+	if (!Number.isInteger(port) || port < 1 || port > 65535) {
+		return {
+			ok: false,
+			status: 400,
+			errorCode: "INVALID_PRINT_PORT",
+			error: "Порт принтера должен быть целым числом от 1 до 65535.",
+		};
+	}
+	const normalizedHost = normalizeNetworkHost(hostStr);
+	const registered = normalizeAllowedPrinterEntries(allowedPrinters);
+	if (registered.length > 0) {
+		const isRegistered = registered.some((item) => item.host === normalizedHost && item.port === port);
+		if (!isRegistered) {
+			return {
+				ok: false,
+				status: 403,
+				errorCode: "PRINT_PRINTER_NOT_REGISTERED",
+				error: "Указанный сетевой принтер не зарегистрирован в настройках рабочего места.",
+			};
+		}
+	} else if (!ALLOWED_NETWORK_PRINTER_PORTS.has(port)) {
+		return {
+			ok: false,
+			status: 403,
+			errorCode: "PRINT_PORT_FORBIDDEN",
+			error: "Сетевая печать разрешена только на стандартные порты принтеров (515, 631, 9100–9109) либо на зарегистрированный принтер.",
+		};
+	}
+	return { ok: true, host: normalizedHost, port };
+}
 
 function validateKktRequestBody(body) {
 	if (!isPlainObject(body) || hasForbiddenProtoKeyDeep(body)) {
@@ -409,6 +489,8 @@ function startDenteHwAgentServer({
 	capturesDir = undefined,
 	dropzoneRoot = undefined,
 	allowedOutputDirs = undefined,
+	allowedLabelPrinters = null,
+	getAllowedLabelPrinters = null,
 	getMainWindow = () => null,
 } = {}) {
 	if (typeof pairingToken !== "string" || pairingToken.trim().length < 8) {
@@ -433,6 +515,11 @@ function startDenteHwAgentServer({
 	}
 	const activePosBridge = posBridgeOverride || posBridge;
 	const activePrinterBridge = printerBridgeOverride || printerBridge;
+	const resolveAllowedLabelPrinters = () => {
+		const fromFn = typeof getAllowedLabelPrinters === "function" ? getAllowedLabelPrinters() : [];
+		const fromOpt = Array.isArray(allowedLabelPrinters) ? allowedLabelPrinters : [];
+		return [...fromOpt, ...(Array.isArray(fromFn) ? fromFn : [])];
+	};
 	const mergedExtraOrigins = Array.from(
 		new Set([...extraAllowedOrigins, ...parseConfiguredExtraOrigins()]),
 	);
@@ -695,12 +782,9 @@ function startDenteHwAgentServer({
 					return;
 				}
 				if (body.host !== undefined && body.host !== null && String(body.host).trim() !== "") {
-					if (!isAllowedKktHost(String(body.host))) {
-						sendAgentJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
-						return;
-					}
-					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
-						sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
+					const targetCheck = validateNetworkPrinterTarget(body.host, body.port, resolveAllowedLabelPrinters());
+					if (!targetCheck.ok) {
+						sendAgentJson(res, targetCheck.status, { success: false, errorCode: targetCheck.errorCode, error: targetCheck.error }, origin);
 						return;
 					}
 				}
@@ -722,13 +806,16 @@ function startDenteHwAgentServer({
 					return;
 				}
 				const hasNetworkHost = body.host !== undefined && body.host !== null && String(body.host).trim() !== "";
+				let networkPrinterTarget = null;
 				if (hasNetworkHost) {
-					if (!isAllowedKktHost(String(body.host))) {
-						sendAgentJson(res, 403, { success: false, errorCode: "PRINT_HOST_FORBIDDEN", error: "Адрес принтера этикеток должен указывать на локальный компьютер (127.0.0.1) или частную сеть клиники." }, origin);
+					const targetCheck = validateNetworkPrinterTarget(body.host, body.port, resolveAllowedLabelPrinters());
+					if (!targetCheck.ok) {
+						sendAgentJson(res, targetCheck.status, { success: false, errorCode: targetCheck.errorCode, error: targetCheck.error }, origin);
 						return;
 					}
-					if (body.port !== undefined && (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535)) {
-						sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_PORT", error: "Порт принтера должен быть целым числом от 1 до 65535." }, origin);
+					networkPrinterTarget = targetCheck;
+					if (body.timeoutMs !== undefined && (typeof body.timeoutMs !== "number" || !Number.isFinite(body.timeoutMs) || body.timeoutMs < 100 || body.timeoutMs > 30_000)) {
+						sendAgentJson(res, 400, { success: false, errorCode: "INVALID_PRINT_TIMEOUT", error: "Таймаут печати должен быть в диапазоне 100–30000 мс." }, origin);
 						return;
 					}
 				}
@@ -761,10 +848,9 @@ function startDenteHwAgentServer({
 						);
 						return;
 					}
-					const normalizedHost = String(body.host).trim();
 					const result = await activePrinterBridge.printEscPosReceipt({
-						host: normalizedHost.startsWith("[") && normalizedHost.endsWith("]") ? normalizedHost.slice(1, -1) : normalizedHost,
-						port: body.port !== undefined ? body.port : 9100,
+						host: networkPrinterTarget.host,
+						port: networkPrinterTarget.port,
 						rawEscPosBase64: rawCheck.buffer.toString("base64"),
 						...(body.timeoutMs !== undefined ? { timeoutMs: body.timeoutMs } : {}),
 					});
@@ -951,10 +1037,12 @@ function startDenteHwAgentServer({
 }
 
 module.exports = {
+	ALLOWED_NETWORK_PRINTER_PORTS,
 	isAllowedHostHeader,
 	isAllowedOrigin,
 	isAllowedKktHost,
 	validateKktRequestBody,
+	validateNetworkPrinterTarget,
 	validatePrinterName,
 	validateTwainRequestBody,
 	startDenteHwAgentServer,

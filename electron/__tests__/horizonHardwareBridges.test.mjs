@@ -102,6 +102,7 @@ test("VDDS-Media enforces PATID <= 12, READY=0, parses VDDS_MMI.INI and spawns P
 				patient: { patientId: "PAT-1234567890", lastName: "Иванов", firstName: "Пётр", birthDate: "19850214", gender: "M" },
 			},
 			{
+				allowedExecutableRoots: [tmpDir],
 				spawnFn: (exe, args, opts) => {
 					spawned.push({ exe, args, opts });
 					return { pid: 9101, once() {}, unref() {} };

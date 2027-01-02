@@ -12,7 +12,6 @@ const {
 	isCredentialFreeHttpUrl,
 	isHttpsOrLoopbackPrivateUrl,
 	isHttpsOrStrictLoopbackUrl,
-	isLoopbackOrPrivateUrl,
 	isStrictLoopbackUrl,
 } = require("./lanBeaconDesktopBridge.cjs");
 const { MAX_UPDATE_VERSION_LENGTH, isValidStrictSemver } = require("./windowLifecycleAndUpdater.cjs");
@@ -29,8 +28,31 @@ const sqlServerInstance = z
 	.max(253)
 	.regex(/^(\(localdb\)\\[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+(?:\\[A-Za-z0-9_.-]+)?(?:,\d+)?)$/, "unsupported serverInstance shape");
 
-/** Any primitive or plain structure — used where the bridge itself JSON-round-trips the value. */
-const looseObject = z.object({}).passthrough();
+const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function hasForbiddenProtoKeyDeep(value, depth = 0) {
+	if (depth > 8) return true;
+	if (!value || typeof value !== "object") return false;
+	if (Array.isArray(value)) {
+		return value.some((item) => hasForbiddenProtoKeyDeep(item, depth + 1));
+	}
+	for (const key of Object.keys(value)) {
+		if (FORBIDDEN_PROTO_KEYS.has(key)) return true;
+		if (hasForbiddenProtoKeyDeep(value[key], depth + 1)) return true;
+	}
+	return false;
+}
+
+/** Plain key-value JSON map without prototype-pollution keys (sealed schema; rejects raw __proto__/constructor/prototype). */
+const looseObject = z.custom(
+	(v) =>
+		v !== null &&
+		typeof v === "object" &&
+		!Array.isArray(v) &&
+		Object.keys(v).every((k) => k.length <= 128) &&
+		!hasForbiddenProtoKeyDeep(v),
+	"must be a plain object without forbidden keys",
+);
 
 const stringy = z.string().max(4096);
 const idString = z.string().min(1).max(512);
@@ -61,12 +83,6 @@ const strictLoopbackUrl = z
 	.string()
 	.max(2048)
 	.refine((v) => isStrictLoopbackUrl(v), "must be a loopback http(s) URL without credentials");
-
-/** Loopback or RFC1918 private http(s) URL without embedded credentials. */
-const loopbackOrPrivateUrl = z
-	.string()
-	.max(2048)
-	.refine((v) => isLoopbackOrPrivateUrl(v), "must be a loopback or private http(s) URL without credentials");
 
 /** HTTPS URL or strict loopback HTTP URL without embedded credentials. */
 const httpsOrStrictLoopbackUrl = z
@@ -113,11 +129,17 @@ const patientSchema = z
 		patientId: z.string().max(128).optional(),
 		lastName: z.string().max(256).optional(),
 		firstName: z.string().max(256).optional(),
+		middleName: z.string().max(256).optional(),
 		birthDate: z.string().max(32).optional(),
 		gender: z.enum(["M", "F", "U"]).optional(),
 		command: z.string().max(128).optional(),
+		toothCode: z.string().max(32).optional(),
+		modality: z.string().max(32).optional(),
+		version: z.string().max(32).optional(),
+		returnFilePath: safePath.optional(),
+		action: z.string().max(64).optional(),
 	})
-	.passthrough();
+	.strict();
 
 const printOptionsSchema = z
 	.object({
@@ -126,8 +148,12 @@ const printOptionsSchema = z
 		marginBottom: z.number().optional(),
 		marginLeft: z.number().optional(),
 		marginRight: z.number().optional(),
+		top: z.number().optional(),
+		bottom: z.number().optional(),
+		left: z.number().optional(),
+		right: z.number().optional(),
 	})
-	.passthrough();
+	.strict();
 
 const posCommandObjectSchema = z
 	.object({
@@ -310,7 +336,7 @@ const ipcSchemas = {
 			copies: z.number().int().min(1).max(999).optional(),
 			pageSize: z.enum(["A4", "A5", "Letter", "Legal"]).optional(),
 			landscape: z.boolean().optional(),
-			margins: printOptionsSchema.passthrough().optional(),
+			margins: printOptionsSchema.optional(),
 		})
 		.optional(),
 
@@ -367,13 +393,13 @@ const ipcSchemas = {
 	"dente:get-startup-progress": z.undefined(),
 	"dente:switch-local-database-mode": z.string().max(64).optional(),
 	"dente:get-vault-status": z.undefined(),
-	"dente:export-recovery-key": z.object({ forceReexport: z.boolean().optional() }).passthrough().optional(),
+	"dente:export-recovery-key": z.object({ forceReexport: z.boolean().optional() }).strict().optional(),
 	"dente:restore-recovery-key": z.union([
 		z.string().max(8192),
 		z.object({
 			clinicEncryptionKey: z.string().min(32).max(8192).optional(),
 			checksum: z.string().max(128).optional(),
-		}).passthrough().optional(),
+		}).strict().optional(),
 	]),
 	"dente:discover-lan-servers": z
 		.object({
@@ -381,7 +407,7 @@ const ipcSchemas = {
 			timeoutMs: z.number().int().min(0).max(60_000).optional(),
 			broadcastAddress: z.string().max(64).optional(),
 		})
-		.passthrough()
+		.strict()
 		.optional(),
 	"dente:probe-lan-server": httpUrl,
 	"dente:rediscover-relocated-lan-server": z
@@ -390,15 +416,16 @@ const ipcSchemas = {
 			expectedClinicHexId: z.string().max(64).nullable().optional(),
 			timeoutMs: z.number().int().min(200).max(15_000).optional(),
 		})
-		.passthrough()
+		.strict()
 		.optional(),
 
 	// ---------------------------------------------------------------- vault backup / updates
 	"dente:run-vault-backup": z
 		.object({
-			apiBaseUrl: loopbackOrPrivateUrl.optional(),
+			apiBaseUrl: strictLoopbackUrl.optional(),
 			authToken: z.string().max(4096).optional(),
 		})
+		.strict()
 		.optional(),
 	"dente:list-vault-backups": z.object({ vaultDir: safePath.optional() }).strict().optional(),
 	"dente:check-for-updates": z.undefined(),
@@ -479,6 +506,7 @@ const ipcSchemas = {
 			serverInstance: sqlServerInstance.optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
 		})
+		.strict()
 		.optional(),
 	"dente:migration-extract-to-local-ndjson": z
 		.object({
@@ -502,18 +530,20 @@ const ipcSchemas = {
 			ingestUrl: z
 				.string()
 				.max(2048)
-				.refine((value) => isLoopbackOrPrivateUrl(value), {
-					message: "ingestUrl допускает только loopback или приватные хосты.",
+				.refine((value) => isSafeMigrationProbeUrl(value), {
+					message: "ingestUrl допускает только локальный или сохранённый https/приватный сервер клиники.",
 				})
 				.optional(),
 			authToken: z.string().max(4096).optional(),
 			ingestTimeoutMs: z.number().int().positive().max(120_000).optional(),
-		}),
+		})
+		.strict(),
 	"dente:migration-scan-imaging-root": z
 		.object({
 			rootDir: safePath,
 			deadlineMs: z.number().int().nonnegative().optional(),
 		})
+		.strict()
 		.optional(),
 
 	// ---------------------------------------------------------------- workstation / POS
@@ -547,7 +577,7 @@ const ipcSchemas = {
 			peripherals: looseObject.optional(),
 			localBridges: looseObject.optional(),
 		})
-		.passthrough()
+		.strict()
 		.optional(),
 	"dente:detect-local-legacy-crms": z.object({}).optional(),
 	"dente:export-recovery-key-sheet": z.object({}).optional(),
@@ -573,6 +603,13 @@ const ipcSchemas = {
 			reset: z.boolean().optional(),
 			clinicBrandTitle: z.string().max(256).optional(),
 			patientId: stringy.optional(),
+			mode: z.string().max(64).optional(),
+			title: z.string().max(256).optional(),
+			subtitle: z.string().max(512).optional(),
+			amountKopecks: z.number().optional(),
+			qrPayload: z.string().max(4096).optional(),
+			imageUrl: z.string().max(2048).optional(),
+			documentSummary: z.string().max(8192).optional(),
 			scene: z
 				.object({
 					mode: z.string().max(64).optional(),
@@ -583,10 +620,10 @@ const ipcSchemas = {
 					imageUrl: z.string().max(2048).optional(),
 					documentSummary: z.string().max(8192).optional(),
 				})
-				.passthrough()
+				.strict()
 				.optional(),
 		})
-		.passthrough(),
+		.strict(),
 	"dente:second-display-get-state": z.undefined(),
 	"dente:run-self-healing": z
 		.object({
@@ -596,10 +633,22 @@ const ipcSchemas = {
 					kktHost: allowedKktHost.optional(),
 					kktPort: z.number().int().min(1).max(65535).optional(),
 					kktProtocol: z.enum(["atol", "shtrih"]).optional(),
+					detectedPorts: z.array(z.union([z.string().max(128), looseObject])).max(256).optional(),
+					bindings: z.array(looseObject).max(128).optional(),
+					knownKktPort: z.string().max(64).optional(),
+					kktUsbVid: z.string().max(32).optional(),
+					kktUsbPid: z.string().max(32).optional(),
+					kktSerialNumber: z.string().max(128).optional(),
+					shiftExceeded24h: z.boolean().optional(),
+					networkProfileCategory: z.string().max(64).optional(),
+					lanHttpsPort: z.number().int().min(1).max(65535).optional(),
+					dicomScpRunning: z.boolean().optional(),
+					tempCacheDir: safePath.optional(),
 				})
-				.passthrough()
+				.strict()
 				.optional(),
 		})
+		.strict()
 		.optional(),
 
 	// ---------------------------------------------------------------- support bundle / AI keys / STT
@@ -615,7 +664,7 @@ const ipcSchemas = {
 			kktStatus: looseObject.optional(),
 			frictionTelemetry: looseObject.optional(),
 		})
-		.passthrough()
+		.strict()
 		.optional(),
 	"dente:save-sealed-ai-key": z.object({
 		providerId: z.string().min(1).max(128),
@@ -677,10 +726,33 @@ const ipcSchemas = {
 			snapshotEndpoint: standbyEndpointUrl.optional(),
 			mediaDeltaEndpoint: standbyEndpointUrl.optional(),
 			authToken: z.string().max(4096).optional(),
+			nodeId: z.string().max(128).optional(),
+			hmacSecret: z.string().max(1024).optional(),
+			organizationId: z.string().max(128).optional(),
+			displayName: z.string().max(120).optional(),
+			standbyLanOrigin: httpsOrLoopbackPrivateUrl.optional(),
+			requestTimeoutMs: z.number().int().min(100).max(120_000).optional(),
+			timeoutMs: z.number().int().min(100).max(120_000).optional(),
+			maxDeltaPages: z.number().int().min(1).max(100).optional(),
+			deltaLimit: z.number().int().min(1).max(500).optional(),
 		})
-		.passthrough()
+		.strict()
 		.optional(),
-	"dente:warm-standby-promote": z.object({ reason: z.string().max(256).optional() }).passthrough().optional(),
+	"dente:warm-standby-promote": z
+		.object({
+			reason: z.string().max(256).optional(),
+			clusterApiUrl: httpsOrLoopbackPrivateUrl.optional(),
+			standbyNodeId: z.string().max(128).optional(),
+			expectedFencingEpoch: z.number().int().min(1).optional(),
+			forceEmergency: z.boolean().optional(),
+			notifyClusterApi: z.boolean().optional(),
+			authToken: z.string().max(4096).optional(),
+			hmacSecret: z.string().max(1024).optional(),
+			organizationId: z.string().max(128).optional(),
+			timeoutMs: z.number().int().min(100).max(120_000).optional(),
+		})
+		.strict()
+		.optional(),
 	"dente:branch-lease-status": z.undefined(),
 	"dente:branch-lease-refresh": z
 		.object({
@@ -691,16 +763,21 @@ const ipcSchemas = {
 			authToken: z.string().max(4096).optional(),
 			syncReplicationSecret: z.string().max(1024).optional(),
 			timeoutMs: z.number().int().nonnegative().optional(),
+			ttlMinutes: z.number().int().min(1).max(10_080).optional(),
+			maxOfflineReceipts: z.number().int().min(1).max(10_000).optional(),
+			escrowRequests: z.array(looseObject).max(200).optional(),
 		})
-		.passthrough()
+		.strict()
 		.optional(),
 	"dente:branch-lease-settle": z
 		.object({
 			cloudApiBaseUrl: httpsOrStrictLoopbackUrl.optional(),
 			authToken: z.string().max(4096).optional(),
 			syncReplicationSecret: z.string().max(1024).optional(),
+			timeoutMs: z.number().int().nonnegative().optional(),
+			releaseUnusedEscrow: z.boolean().optional(),
 		})
-		.passthrough()
+		.strict()
 		.optional(),
 
 	// ---------------------------------------------------------------- STT (stt/index.cjs facade)

@@ -220,7 +220,7 @@ describe("Batch425 Audit11 Electron Security (F1-09, F1-10, F1-11, F1-14, F1-15,
 		fs.writeFileSync(vatechExe, "MZ", "ascii");
 		const okRes = await launchCliBridge(
 			{ vendor: "vatech", exePath: vatechExe, patient: { patientId: "P-9", lastName: "Иванов" } },
-			{ spawnFn: spawnSpy },
+			{ spawnFn: spawnSpy, allowedExecutableRoots: [tmpDir] },
 		);
 		assert.equal(okRes.success, true);
 		assert.equal(spawned, true);
@@ -230,7 +230,7 @@ describe("Batch425 Audit11 Electron Security (F1-09, F1-10, F1-11, F1-14, F1-15,
 		const csWork = path.join(tmpDir, "cs_work");
 		const csRes = await launchCliBridge(
 			{ vendor: "carestream", exePath: csExe, outputDir: csWork, patient: { patientId: "../../outside" } },
-			{ spawnFn: spawnSpy },
+			{ spawnFn: spawnSpy, allowedExecutableRoots: [tmpDir] },
 		);
 		assert.equal(csRes.success, true);
 		const rel = path.relative(csWork, csRes.carestreamPatientDir);

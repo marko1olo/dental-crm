@@ -406,11 +406,14 @@ test("Wave S5-A removes SVG tooth stub from scanner bridge and enforces real bin
 		assert.equal(noPathRes.success, false);
 		assert.equal(noPathRes.code, "EXECUTABLE_PATH_REQUIRED");
 
-		const missingBinRes = await launchCliBridge({
-			vendor: "vatech",
-			exePath: path.join(tmpDir, "VTE2Loader32.exe"),
-			patient: { patientId: "P-99" },
-		});
+		const missingBinRes = await launchCliBridge(
+			{
+				vendor: "vatech",
+				exePath: path.join(tmpDir, "VTE2Loader32.exe"),
+				patient: { patientId: "P-99" },
+			},
+			{ allowedExecutableRoots: [tmpDir] },
+		);
 		assert.equal(missingBinRes.success, false);
 		assert.equal(missingBinRes.code, "EXECUTABLE_NOT_FOUND");
 
