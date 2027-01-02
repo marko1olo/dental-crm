@@ -1,4 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMajorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import {
 	calculatePatientFinancialStatus,
 	resolvePatientUpcomingAppointment,
@@ -93,23 +95,43 @@ export function useMobileMessengerLogic({
 		return null;
 	}, [patientInsight]);
 
+	const clinicLocale = useClinicLocale();
+	const formattedDebt = useMemo(() => {
+		if (!patientObj || !financialSummary.hasDebt) return "";
+		if (clinicLocale.currencyCode === "RUB" && financialSummary.formattedDebt) {
+			return financialSummary.formattedDebt;
+		}
+		return formatMajorDisplayMoney(financialSummary.debtRub, {
+			currencyCode: clinicLocale.currencyCode,
+			locale: clinicLocale.staffUiLocale,
+			trimWholeFraction: true,
+		});
+	}, [patientObj, financialSummary, clinicLocale.currencyCode, clinicLocale.staffUiLocale]);
+
 	const quickTemplates = useMemo(() => {
 		return buildQuickTemplates({
 			clinicName: dashboard?.clinicSettings?.profile?.clinicName?.trim() || "",
 			clinicAddress: dashboard?.clinicSettings?.profile?.address?.trim() || "",
 			clinicPhone: dashboard?.clinicSettings?.profile?.phone || "",
 			clinicTimezone,
+			currencyCode: clinicLocale.currencyCode,
 			effectiveName: activePatient?.fullName || "",
 			upcomingAppointment,
-			financialSummary: { formattedDebt: financialSummary?.formattedDebt || "0 ₽" },
+			financialSummary: {
+				formattedDebt,
+				debtRub: patientObj ? financialSummary.debtRub : null,
+			},
 			activeTreatmentPlan,
 		});
 	}, [
 		dashboard?.clinicSettings,
 		clinicTimezone,
+		clinicLocale.currencyCode,
 		activePatient,
 		upcomingAppointment,
+		patientObj,
 		financialSummary,
+		formattedDebt,
 		activeTreatmentPlan,
 	]);
 

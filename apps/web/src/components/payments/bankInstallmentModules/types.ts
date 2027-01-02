@@ -1,4 +1,4 @@
-import type { Kopecks } from "@dental/shared";
+import type { Kopecks, WorldCurrencyCode } from "@dental/shared";
 import type { BankInstallmentProviderId } from "../bankInstallmentEngine";
 
 export interface BankInstallmentQrModalProps {
@@ -7,6 +7,8 @@ export interface BankInstallmentQrModalProps {
 	readonly stageTitle?: string;
 	readonly stageNumber?: number;
 	readonly stageAmountKopecks: Kopecks;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly patientId?: string;
 	readonly patientName?: string;
 	readonly patientPhone?: string;

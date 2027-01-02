@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import { useEffectiveClinicTimezone } from "../../../lib/effectiveClinicTimezone";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
@@ -35,7 +36,14 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 	const [isSmsSent, setIsSmsSent] = useState<boolean>(false);
 	const [isApprovedState, setIsApprovedState] = useState<boolean>(false);
 
+	const clinicLocale = useClinicLocale();
 	const clinicTimezone = useEffectiveClinicTimezone();
+	const effectiveCurrency = props.currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		props.locale ??
+		(props.currencyCode !== undefined && props.currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
 	const activeProviderConfig = BANK_INSTALLMENT_PROVIDERS[selectedProvider];
 
 	const calculation: BankInstallmentCalculationResult = useMemo(() => {
@@ -43,9 +51,13 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 			stageAmountKopecks,
 			selectedProvider,
 			selectedTerm,
-			{ clinicTimezone },
+			{
+				clinicTimezone,
+				currencyCode: effectiveCurrency,
+				...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+			},
 		);
-	}, [stageAmountKopecks, selectedProvider, selectedTerm, clinicTimezone]);
+	}, [stageAmountKopecks, selectedProvider, selectedTerm, clinicTimezone, effectiveCurrency, effectiveLocale]);
 
 	const linkData = useMemo(() => {
 		return generateBankInstallmentDeepLink({
@@ -60,6 +72,8 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 			clinicName,
 			planId,
 			termMonths: selectedTerm,
+			currencyCode: effectiveCurrency,
+			...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
 		});
 	}, [
 		selectedProvider,
@@ -73,6 +87,8 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 		clinicName,
 		planId,
 		selectedTerm,
+		effectiveCurrency,
+		effectiveLocale,
 	]);
 
 	const handleProviderChange = (providerId: BankInstallmentProviderId) => {
@@ -292,6 +308,8 @@ export const useBankInstallmentLogic = (props: BankInstallmentQrModalProps) => {
 		activeProviderConfig,
 		calculation,
 		linkData,
+		currencyCode: effectiveCurrency,
+		locale: effectiveLocale,
 		handleProviderChange,
 		handleCopyLink,
 		handleSendSms,

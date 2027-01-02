@@ -30,6 +30,8 @@ export const BankInstallmentQrModal: React.FC<BankInstallmentQrModalProps> = (
 		activeProviderConfig,
 		calculation,
 		linkData,
+		currencyCode,
+		locale,
 		handleProviderChange,
 		handleCopyLink,
 		handleSendSms,
@@ -50,6 +52,8 @@ export const BankInstallmentQrModal: React.FC<BankInstallmentQrModalProps> = (
 				<BankInstallmentHeader
 					stageTitle={stageTitle}
 					stageAmountKopecks={stageAmountKopecks}
+					currencyCode={currencyCode}
+					locale={locale}
 					patientName={patientName}
 					onClose={onClose}
 				/>
@@ -77,12 +81,16 @@ export const BankInstallmentQrModal: React.FC<BankInstallmentQrModalProps> = (
 							calculation={calculation}
 							selectedProvider={selectedProvider}
 							activeProviderConfig={activeProviderConfig}
+							currencyCode={currencyCode}
+							locale={locale}
 						/>
 					</div>
 
 					<BankInstallmentFooter
 						isApprovedState={isApprovedState}
 						stageAmountKopecks={stageAmountKopecks}
+						currencyCode={currencyCode}
+						locale={locale}
 						onClose={onClose}
 						onApprove={handleApproveInstallment}
 					/>

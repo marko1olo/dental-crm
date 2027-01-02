@@ -66,7 +66,7 @@ describe("Batch544 Audit40 A40-18 — booking-server atomic Redis Lua OTP & sepa
 		const fakeRedis = createAtomicFakeRedis();
 		const phone = "+79995551234";
 		const clean = phone.replace(/\D/g, "");
-		fakeRedis.store.set(`dente:otp:${clean}`, hashOtpForRedis(clean, "847291"));
+		fakeRedis.store.set(`dente:otp:${clean}`, hashOtpForRedis(clean, "847291", { jwtSecret: JWT_SECRET }));
 
 		const server = await createBookingServer({
 			jwtSecret: JWT_SECRET,

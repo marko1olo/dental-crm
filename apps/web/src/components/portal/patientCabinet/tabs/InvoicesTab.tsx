@@ -50,7 +50,13 @@ import {
 import { groupServicesIntoFriendlyBlocks } from "../patientCareInstructionsEngine.js";
 import { resolvePortalToken } from "../../../../services/portalApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
-import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../../i18n/ClinicLocaleContext";
+import {
+	findCurrencySpec,
+	getCurrencySpec,
+	majorToMinorUnits,
+	type WorldCurrencyCode,
+} from "@dental/shared";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteMoney } from "../../../ui/DenteMoney";
 import { DenteSegmented } from "../../../ui/DenteSegmented";
@@ -94,6 +100,24 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 }) => {
 	const [filter, setFilter] = useState<"all" | "unpaid" | "paid">("all");
 	const [viewMode, setViewMode] = useState<"friendly" | "standard">("friendly");
+	const clinicLocale = useClinicLocale();
+	const rawClinicCurrency = data.clinicInfo?.currencyCode?.trim().toUpperCase();
+	const matchedCurrencySpec = rawClinicCurrency ? findCurrencySpec(rawClinicCurrency) : undefined;
+	const effectiveCurrency: WorldCurrencyCode = matchedCurrencySpec?.code ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		data.clinicInfo?.locale?.trim() ||
+		(matchedCurrencySpec && matchedCurrencySpec.code !== clinicLocale.currencyCode
+			? matchedCurrencySpec.defaultLocale
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = { currencyCode: effectiveCurrency, locale: effectiveLocale };
+	const toInvoiceMinor = (majorAmount: number): bigint => {
+		const spec = getCurrencySpec(effectiveCurrency);
+		const fixed = Number.isFinite(majorAmount) ? majorAmount.toFixed(spec.minorUnitDigits) : "0";
+		return majorToMinorUnits(
+			fixed === "-0" || fixed === "-0.00" || fixed === "-0.000" ? "0" : fixed,
+			effectiveCurrency,
+		);
+	};
 
 	const filteredInvoices = filterInvoices(data.invoices, filter);
 
@@ -189,7 +213,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 					{filteredInvoices.map((inv) => {
 						const isUnpaid =
 							inv.status === "unpaid" || inv.status === "partially_paid";
-						const breakdown = groupServicesIntoFriendlyBlocks(inv.items);
+						const breakdown = groupServicesIntoFriendlyBlocks(inv.items, moneyOpts);
 
 						return (
 							<div
@@ -221,12 +245,12 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 										<div
 											className={`pc-inv-total-amount ${isUnpaid ? "unpaid" : "paid"}`}
 										>
-											{formatRubles(inv.totalAmountRub)}
+											{formatRubles(inv.totalAmountRub, moneyOpts)}
 										</div>
 										{inv.paidAmountRub > 0 && inv.remainingAmountRub > 0 && (
 											<div className="pc-inv-partial-note">
-												Оплачено: {formatRubles(inv.paidAmountRub)} &bull;
-												Остаток: {formatRubles(inv.remainingAmountRub)}
+												Оплачено: {formatRubles(inv.paidAmountRub, moneyOpts)} &bull;
+												Остаток: {formatRubles(inv.remainingAmountRub, moneyOpts)}
 											</div>
 										)}
 									</div>
@@ -258,7 +282,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 														</div>
 													</div>
 													<div className="pc-group-subtotal">
-														{formatRubles(grp.subtotalRub)}
+														{formatRubles(grp.subtotalRub, moneyOpts)}
 													</div>
 												</div>
 
@@ -274,7 +298,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 																</div>
 															</div>
 															<div className="pc-friendly-item-cost">
-																{formatRubles(it.totalRub)}
+																{formatRubles(it.totalRub, moneyOpts)}
 															</div>
 														</div>
 													))}
@@ -311,13 +335,28 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 													key: "price",
 													header: "Цена",
 													align: "right",
-													render: (item) => <DenteMoney kopecks={rublesToKopecks(item.priceRub)} size="xs" />,
+													render: (item) => (
+														<DenteMoney
+															kopecks={toInvoiceMinor(item.priceRub)}
+															currencyCode={effectiveCurrency}
+															locale={effectiveLocale}
+															size="xs"
+														/>
+													),
 												},
 												{
 													key: "total",
 													header: "Сумма",
 													align: "right",
-													render: (item) => <DenteMoney kopecks={rublesToKopecks(item.totalRub)} size="xs" className="font-bold" />,
+													render: (item) => (
+														<DenteMoney
+															kopecks={toInvoiceMinor(item.totalRub)}
+															currencyCode={effectiveCurrency}
+															locale={effectiveLocale}
+															size="xs"
+															className="font-bold"
+														/>
+													),
 												},
 											] satisfies DenteVirtualColumn<(typeof inv.items)[number]>[]}
 											renderMobileCard={(item) => (
@@ -328,7 +367,13 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 															{item.toothFdi ? `Зуб ${item.toothFdi} · ` : ""}Кол-во: {item.quantity}
 														</div>
 													</div>
-													<DenteMoney kopecks={rublesToKopecks(item.totalRub)} size="sm" className="font-bold shrink-0" />
+													<DenteMoney
+														kopecks={toInvoiceMinor(item.totalRub)}
+														currencyCode={effectiveCurrency}
+														locale={effectiveLocale}
+														size="sm"
+														className="font-bold shrink-0"
+													/>
 												</div>
 											)}
 										/>

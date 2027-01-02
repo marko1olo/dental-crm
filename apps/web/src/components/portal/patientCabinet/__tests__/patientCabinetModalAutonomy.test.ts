@@ -358,4 +358,59 @@ describe("PatientCabinetModalAutonomy — Mandates 8e, 8d, 8s Modal & Tab Suite"
 		assert.equal(modalHtml.includes("₽ бонусов"), false, "Bonuses must not show rubles unit next to points");
 		assert.ok(overviewHtml.includes("pc-qr-preview-box") && overviewHtml.includes("<svg"), "Overview renders crisp QR preview");
 	});
+
+	it("10. Batch629 F-15: InvoicesTab forwards clinicInfo currencyCode/locale into friendly breakdown, totals, and DenteMoney", () => {
+		const eurData = {
+			...data,
+			clinicInfo: {
+				...data.clinicInfo,
+				currencyCode: "EUR",
+				locale: "de-DE",
+			},
+			invoices: [
+				{
+					id: "inv-eur-629",
+					invoiceNumber: "INV-EUR-1",
+					issueDateIso: "2026-10-01",
+					titleRu: "Осмотр",
+					totalAmountRub: 150,
+					paidAmountRub: 50,
+					remainingAmountRub: 100,
+					status: "partially_paid" as const,
+					items: [
+						{ code: "C01", titleRu: "Консультация", quantity: 1, priceRub: 150, totalRub: 150 },
+					],
+				},
+			],
+		};
+		const eurHtml = renderToStaticMarkup(
+			createElement(InvoicesTab, {
+				data: eurData,
+				onOpenSbpForInvoice: () => {},
+				onShowToast: () => {},
+			}),
+		);
+		assert.equal(eurHtml.includes("₽"), false, "EUR InvoicesTab must not leak ruble symbol");
+		assert.match(eurHtml, /150[,\s\u00a0.]00\s*€|150\s*€/);
+		assert.match(eurHtml, /50[,\s\u00a0.]00\s*€|50\s*€/);
+
+		// Ensure friendly breakdown renders EUR as well when active global currency is RUB
+		const kwdData = {
+			...eurData,
+			clinicInfo: {
+				...eurData.clinicInfo,
+				currencyCode: "KWD",
+				locale: "en-US",
+			},
+		};
+		const kwdHtml = renderToStaticMarkup(
+			createElement(InvoicesTab, {
+				data: kwdData,
+				onOpenSbpForInvoice: () => {},
+				onShowToast: () => {},
+			}),
+		);
+		assert.equal(kwdHtml.includes("₽"), false, "KWD InvoicesTab must not leak ruble symbol");
+		assert.match(kwdHtml, /150\.000/);
+	});
 });

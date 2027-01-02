@@ -262,8 +262,21 @@ export function buildQuickTemplates({
 			icon: <CreditCard size={14} className="text-current shrink-0" />,
 			label: "Оплата / Баланс",
 			category: "financial",
-			buildText: () =>
-				`${greeting} По вашей карте${inClinic} остался остаток к оплате ${financialSummary.formattedDebt}. Оплатить можно на ресепшене или по безналичному расчёту. Если сумма кажется неверной — напишите, проверим вместе.`,
+			buildText: () => {
+				const debt = financialSummary.formattedDebt?.trim() ?? "";
+				const hasDebt = resolveHasPositiveDebt(financialSummary);
+				if (hasDebt && debt) {
+					return `${greeting} По вашей карте${inClinic} остался остаток к оплате ${debt}. Оплатить можно на ресепшене или по безналичному расчёту. Если сумма кажется неверной — напишите, проверим вместе.`;
+				}
+				const isUnknownBalance =
+					(financialSummary.debtKopecks === undefined || financialSummary.debtKopecks === null) &&
+					(financialSummary.debtRub === undefined || financialSummary.debtRub === null) &&
+					!debt;
+				if (isUnknownBalance) {
+					return `${greeting} Уточняем баланс по вашей карте${inClinic}. Если нужна выписка или ссылка на оплату — напишите, администратор проверит и ответит.`;
+				}
+				return `${greeting} По вашей карте${inClinic} задолженности сейчас нет. Если потребуется чек или выписка по оплатам — напишите, пришлём.`;
+			},
 		},
 		{
 			id: "docs_ready",

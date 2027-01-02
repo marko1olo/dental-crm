@@ -1,5 +1,8 @@
+import type { WorldCurrencyCode } from "@dental/shared";
 import { Sparkles } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import type {
 	BankInstallmentCalculationResult,
 	BankInstallmentProviderConfig,
@@ -10,11 +13,26 @@ export interface BankInstallmentBreakdownCardProps {
 	readonly calculation: BankInstallmentCalculationResult;
 	readonly selectedProvider: BankInstallmentProviderId;
 	readonly activeProviderConfig: BankInstallmentProviderConfig;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 }
 
 export const BankInstallmentBreakdownCard: React.FC<
 	BankInstallmentBreakdownCardProps
-> = ({ calculation, selectedProvider, activeProviderConfig }) => {
+> = ({ calculation, selectedProvider, activeProviderConfig, currencyCode, locale }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const moneyOpts = {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
+	};
+
 	return (
 		<div className="space-y-4">
 			<div className="p-4 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-3">
@@ -23,7 +41,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 						Сумма этапа:
 					</span>
 					<strong className="dente-money text-sm text-[var(--ink)] font-sans tabular-nums">
-						{calculation.totalRub.toLocaleString("ru-RU")} ₽
+						{formatMinorDisplayMoney(calculation.totalKopecks, moneyOpts)}
 					</strong>
 				</div>
 
@@ -32,7 +50,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 						Переплата:
 					</span>
 					<span className="font-bold text-[var(--ok-fg)]">
-						0 ₽ (0%)
+						{formatMinorDisplayMoney(calculation.overpaymentKopecks, moneyOpts)} (0%)
 					</span>
 				</div>
 
@@ -51,7 +69,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 					</div>
 					<div className="text-right">
 						<span className="dente-money text-xl font-black text-[var(--primary-text)] font-sans tabular-nums">
-							{calculation.monthlyPaymentRub.toLocaleString("ru-RU")} ₽
+							{formatMinorDisplayMoney(calculation.monthlyPaymentKopecks, moneyOpts)}
 						</span>
 						<span className="text-[11px] text-[var(--muted)] block">
 							{selectedProvider === "podeli" ? "/ 2 нед." : "/ мес."}
@@ -88,7 +106,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 								{item.dueDateText}
 							</span>
 							<strong className="dente-money text-xs font-sans tabular-nums text-[var(--ink)] block mt-0.5">
-								{item.amountRub.toLocaleString("ru-RU")} ₽
+								{formatMinorDisplayMoney(item.amountKopecks, moneyOpts)}
 							</strong>
 						</div>
 					))}

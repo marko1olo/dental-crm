@@ -79,6 +79,10 @@ const PRICES_MOBILE_CSS = readFileSync(
 	path.join(WEB_SRC, "components/settings/pricesTab/styles/catalogStyles/pricesMobileCatalog.css"),
 	"utf8",
 );
+const UI_PRIMITIVES_CSS = readFileSync(
+	path.join(WEB_SRC, "components/ui/uiPrimitives.css"),
+	"utf8",
+);
 
 const NOOP = () => undefined;
 const ASYNC_NOOP = async () => undefined;
@@ -407,12 +411,25 @@ describe("Batch552 — waveC_r5 UI Polish for 015/016/017/018 (6G)", () => {
 		);
 		const payrollBtnChunk = listHtml.match(/<button\b[^>]*btn-staff-open-payroll[^>]*>/)?.[0] ?? "";
 		const payrollClassAttr = /class="([^"]*)"/.exec(payrollBtnChunk)?.[1] ?? "";
-		assert.equal(
-			(payrollClassAttr.match(/max-md:min-h-\[44px\]/g) ?? []).length >= 2,
-			true,
-			"StaffActiveList must explicitly pass max-md:min-h-[44px] alongside DenteButton defaults",
-		);
+		assert.ok(payrollBtnChunk.includes('data-size="sm"'), "Payroll button must render canonical DenteButton data-size=sm");
+		assert.ok(payrollClassAttr.includes("max-md:min-h-[44px]"), "StaffActiveList must keep max-md:min-h-[44px]");
 		assert.ok(payrollBtnChunk.includes("max-md:h-11"), "Mobile payroll button must enforce h-11 (44px)");
+
+		// After Batch599/615, DenteButton sizing lives in @layer components inside uiPrimitives.css
+		const uiPrimitivesAst = postcss.parse(UI_PRIMITIVES_CSS);
+		let foundMobileSm44 = false;
+		uiPrimitivesAst.walkAtRules("media", (mediaRule) => {
+			if (!mediaRule.params.includes("767.98px")) return;
+			mediaRule.walkRules((rule) => {
+				if (rule.selector.trim() !== ':where(.dente-ui-btn[data-size="sm"])') return;
+				const decls = new Map<string, string>();
+				rule.walkDecls((d) => decls.set(d.prop, d.value.trim()));
+				if (decls.get("min-height") === "44px" && decls.get("height") === "2.75rem") {
+					foundMobileSm44 = true;
+				}
+			});
+		});
+		assert.equal(foundMobileSm44, true, "uiPrimitives.css must enforce min-height: 44px on mobile DenteButton size=sm");
 
 		const formHtmlRu = renderToStaticMarkup(React.createElement(StaffAddForm, {}));
 		assert.ok(formHtmlRu.includes("grid grid-cols-1 md:grid-cols-2 gap-2.5"), "StaffAddForm must use 2-col desktop grid so Primary CTA stays above 900px fold");

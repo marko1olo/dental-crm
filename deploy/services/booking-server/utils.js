@@ -82,9 +82,57 @@ export function generateSecureOtp() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
-export function hashOtpForRedis(cleanPhone, otpCode) {
+const OTP_HKDF_INFO = "dente-booking-otp-hmac-v1";
+const OTP_HKDF_SALT = Buffer.from("dente-booking-server:otp:salt:v1", "utf8");
+
+export function deriveOtpHmacKey(options = {}) {
+  const env = options?.env ?? process.env;
+  const explicitOtpSecret = typeof options?.otpHmacSecret === "string"
+    ? options.otpHmacSecret.trim()
+    : typeof env?.OTP_HMAC_SECRET === "string"
+      ? env.OTP_HMAC_SECRET.trim()
+      : "";
+  if (explicitOtpSecret) {
+    if (explicitOtpSecret.length < 16) {
+      throw new Error("OTP_HMAC_SECRET must be at least 16 characters long.");
+    }
+    return Buffer.from(
+      crypto.hkdfSync(
+        "sha256",
+        Buffer.from(explicitOtpSecret, "utf8"),
+        OTP_HKDF_SALT,
+        Buffer.from(OTP_HKDF_INFO, "utf8"),
+        32,
+      ),
+    );
+  }
+  const jwtSecret = typeof options?.jwtSecret === "string"
+    ? options.jwtSecret.trim()
+    : typeof env?.JWT_SECRET === "string"
+      ? env.JWT_SECRET.trim()
+      : "";
+  if (!jwtSecret) {
+    throw new Error("OTP_HMAC_SECRET or JWT_SECRET is required to derive OTP HMAC key.");
+  }
+  return Buffer.from(
+    crypto.hkdfSync(
+      "sha256",
+      Buffer.from(jwtSecret, "utf8"),
+      OTP_HKDF_SALT,
+      Buffer.from(OTP_HKDF_INFO, "utf8"),
+      32,
+    ),
+  );
+}
+
+export function hashOtpForRedis(cleanPhone, otpCode, options = {}) {
+  const key = Buffer.isBuffer(options?.key)
+    ? options.key
+    : options?.key instanceof Uint8Array
+      ? Buffer.from(options.key)
+      : deriveOtpHmacKey(typeof options === "string" ? { otpHmacSecret: options } : options);
   return crypto
-    .createHash("sha256")
+    .createHmac("sha256", key)
     .update(`${String(cleanPhone ?? "")}:${String(otpCode ?? "").trim()}`)
     .digest("hex");
 }
@@ -445,7 +493,15 @@ function normalizePublicServiceUrl(rawUrl, fallbackSubdomain, safeDomainHost) {
 
 export function renderLandingHtml(clinicName, domain, options = {}) {
   const env = options.env ?? process.env;
-  const safeClinicName = escapeHtml(clinicName || "Онлайн-запись клиники");
+  const trimmedClinicName = typeof clinicName === "string" ? clinicName.trim() : "";
+  const safeClinicName = escapeHtml(trimmedClinicName || "Онлайн-запись клиники");
+  const brandLetterRaw = trimmedClinicName
+    ? Array.from(trimmedClinicName).find((ch) => /[\p{L}\p{N}]/u.test(ch)) ?? ""
+    : "";
+  const brandMarkHtml = brandLetterRaw
+    ? escapeHtml(brandLetterRaw.toLocaleUpperCase())
+    : `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>`;
+  const leadText = trimmedClinicName ? "Онлайн-сервисы клиники" : "Выберите нужный сервис";
   const rawDomain = typeof domain === "string" ? domain.trim().toLowerCase() : "";
   const safeDomainHost = /^[a-z0-9.-]+$/.test(rawDomain) && rawDomain.includes(".") && !rawDomain.includes("..")
     ? rawDomain
@@ -566,9 +622,9 @@ export function renderLandingHtml(clinicName, domain, options = {}) {
       </head>
       <body>
         <main class="container">
-          <div class="brand-mark" aria-hidden="true">D</div>
+          <div class="brand-mark" aria-hidden="true">${brandMarkHtml}</div>
           <h1>${safeClinicName}</h1>
-          <p class="lead">Онлайн-сервисы клиники DENTE</p>
+          <p class="lead">${escapeHtml(leadText)}</p>
           <div class="grid">
             ${cardsHtml || `<div class="empty">Адреса онлайн-сервисов ещё не настроены. Обратитесь в клинику для записи на приём.</div>`}
           </div>

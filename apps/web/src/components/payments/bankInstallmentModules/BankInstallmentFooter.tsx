@@ -1,11 +1,15 @@
-import { formatKopecksRu, type Kopecks } from "@dental/shared";
+import type { Kopecks, WorldCurrencyCode } from "@dental/shared";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import React from "react";
+import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
+import { formatMinorDisplayMoney } from "../../../i18n/formatDisplayMoney";
 import { DenteButton } from "../../ui/DenteButton";
 
 export interface BankInstallmentFooterProps {
 	readonly isApprovedState: boolean;
 	readonly stageAmountKopecks: Kopecks;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
+	readonly locale?: string | undefined;
 	readonly onClose: () => void;
 	readonly onApprove?: () => void;
 }
@@ -13,9 +17,24 @@ export interface BankInstallmentFooterProps {
 export const BankInstallmentFooter: React.FC<BankInstallmentFooterProps> = ({
 	isApprovedState,
 	stageAmountKopecks,
+	currencyCode,
+	locale,
 	onClose,
 	onApprove,
 }) => {
+	const clinicLocale = useClinicLocale();
+	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
+	const effectiveLocale =
+		locale ??
+		(currencyCode !== undefined && currencyCode !== clinicLocale.currencyCode
+			? undefined
+			: clinicLocale.staffUiLocale);
+	const formattedAmount = formatMinorDisplayMoney(stageAmountKopecks, {
+		currencyCode: effectiveCurrency,
+		...(effectiveLocale !== undefined ? { locale: effectiveLocale } : {}),
+		trimWholeFraction: true,
+	});
+
 	if (isApprovedState) {
 		return (
 			<div
@@ -27,7 +46,7 @@ export const BankInstallmentFooter: React.FC<BankInstallmentFooterProps> = ({
 					<div>
 						<h4 className="font-bold text-sm">Рассрочка одобрена банком!</h4>
 						<p className="text-[11px] mt-0.5">
-							Средства в размере {formatKopecksRu(stageAmountKopecks)} зачислены
+							Средства в размере {formattedAmount} зачислены
 							на эскроу-депозит пациента. Наряд в ЗТЛ разблокирован.
 						</p>
 					</div>

@@ -12,6 +12,7 @@ import {
   normalizeRelayApiPath,
   normalizeRelayBaseUrl,
 } from "./server.js";
+import { renderLandingHtml } from "./utils.js";
 
 const JWT_SECRET = "test-jwt-secret-booking-server-fail-closed-0123456789";
 const RELAY_SECRET = "test-relay-secret-booking-server-0123456789abcdef";
@@ -433,6 +434,89 @@ describe("booking-server Telegram plain-text safety, path normalization, and pay
       assert.equal(directConfig404.json().status, "queued");
       assert.equal(server.readLocalQueue().length, 1);
     } finally {
+      await server.close();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("Batch629 F-10: returns honest 502 (not queued) on relay 401/403, sets CSP on HTML & API, and renders white-label landing", async () => {
+    const dataDir = makeTempDir();
+    let relayStatus = 401;
+    const mockFetch = async (url) => {
+      if (String(url) === `http://relay.local:4000/health?clinicId=${encodeURIComponent(ORG_ID)}`) {
+        return new Response(JSON.stringify({ ok: true, clinicId: ORG_ID, clinicConnected: true }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: "AuthRejected" }), { status: relayStatus });
+    };
+    const loggedErrors = [];
+    const origConsoleError = console.error;
+    console.error = (...args) => {
+      loggedErrors.push(args.join(" "));
+    };
+    const server = await createBookingServer({
+      jwtSecret: JWT_SECRET,
+      relaySecret: RELAY_SECRET,
+      cloudRelayUrl: "http://relay.local:4000",
+      clinicOrgId: ORG_ID,
+      clinicInfo: { name: "Стоматология Север", timezone: "Europe/Moscow" },
+      doctors: [{ id: DOCTOR_ID, name: "Врач Тест", specialty: "Терапевт" }],
+      dataDir,
+      flushIntervalMs: 0,
+      redisUrl: "",
+      fetchImpl: mockFetch,
+    });
+    try {
+      for (const status of [401, 403]) {
+        relayStatus = status;
+        const res = await server.app.inject({
+          method: "POST",
+          url: "/api/booking/book",
+          payload: { patientName: "Тест Тестов", phone: "+79991112233", doctorId: DOCTOR_ID, date: "2026-12-26", time: "15:00" },
+        });
+        assert.equal(res.statusCode, 502);
+        assert.equal(res.json().error, "ClinicRelayAuthError");
+        assert.equal(res.json().success, undefined);
+        assert.notEqual(res.json().status, "queued");
+        assert.equal(server.readLocalQueue().length, 0);
+        assert.equal(loggedErrors.some((line) => line.includes(`statusCode=${status}`)), true);
+      }
+      assert.equal(loggedErrors.some((line) => line.includes(RELAY_SECRET)), false);
+
+      // CSP on HTML responses (landing + vhost static index.html) and API responses
+      const landingRes = await server.app.inject({ method: "GET", url: "/", headers: { host: "clinic.example.ru" } });
+      assert.equal(landingRes.statusCode, 200);
+      const landingCsp = String(landingRes.headers["content-security-policy"] ?? "");
+      assert.match(landingCsp, /default-src 'self'/);
+      assert.match(landingCsp, /script-src 'self'/);
+      assert.match(landingCsp, /frame-ancestors 'none'/);
+      assert.equal(landingCsp.includes("unsafe-eval"), false);
+      assert.equal(landingRes.body.includes("Онлайн-сервисы клиники DENTE"), false);
+      assert.equal(landingRes.body.includes(">D<"), false);
+      assert.equal(landingRes.body.includes("С"), true);
+      assert.equal(landingRes.body.includes("Онлайн-сервисы клиники"), true);
+
+      for (const host of ["booking.clinic.example.ru", "my.clinic.example.ru", "lab.clinic.example.ru"]) {
+        const htmlRes = await server.app.inject({ method: "GET", url: "/", headers: { host } });
+        assert.equal(htmlRes.statusCode, 200);
+        const csp = String(htmlRes.headers["content-security-policy"] ?? "");
+        assert.match(csp, /script-src 'self'/);
+        assert.equal(csp.includes("unsafe-eval"), false);
+      }
+
+      const apiRes = await server.app.inject({ method: "GET", url: "/api/booking/clinic" });
+      assert.equal(apiRes.headers["content-security-policy"], "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+
+      // White-label landing with empty clinicName and XSS clinicName
+      const emptyLanding = renderLandingHtml("", "clinic.example.ru", { env: {} });
+      assert.equal(emptyLanding.includes("DENTE"), false);
+      assert.equal(emptyLanding.includes(">D<"), false);
+      assert.equal(emptyLanding.includes("Выберите нужный сервис"), true);
+
+      const xssLanding = renderLandingHtml("<script>alert(1)</script>", "clinic.example.ru", { env: {} });
+      assert.equal(xssLanding.includes("<script>alert(1)</script>"), false);
+      assert.equal(xssLanding.includes("&lt;script&gt;alert(1)&lt;/script&gt;"), true);
+    } finally {
+      console.error = origConsoleError;
       await server.close();
       fs.rmSync(dataDir, { recursive: true, force: true });
     }

@@ -4,6 +4,8 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { isValidUuidV7, parseKopecks } from "@dental/shared";
 import { calculateBankInstallment, generateBankInstallmentDeepLink, BANK_INSTALLMENT_PROVIDERS } from "../components/payments/bankInstallmentEngine.js";
+import { BankInstallmentQrModal } from "../components/payments/BankInstallmentQrModal.js";
+import { BankInstallmentBreakdownCard } from "../components/payments/bankInstallmentModules/BankInstallmentBreakdownCard.js";
 import { BankInstallmentQrView } from "../components/payments/bankInstallmentModules/BankInstallmentQrView.js";
 import { MarketingCampaignDetail } from "../components/marketing/MarketingCampaignDetail.js";
 import { MarketingCampaignAnalytics } from "../components/marketing/MarketingCampaignAnalytics.js";
@@ -231,5 +233,33 @@ describe("Batch449 — Audit24-RO Web Security, Day-1 Honesty, Loyalty UUID UX &
 		assert.match(jpyLink.formattedSmsText, /15,000/);
 		assert.equal(jpyLink.formattedSmsText.includes("₽"), false);
 		assert.equal(BANK_INSTALLMENT_PROVIDERS.tbank.advantages.some((a) => a.includes("500 000 ₽")), false);
+
+		const eurCalc = calculateBankInstallment(parseKopecks(120000), "sberbank", 6, {
+			currencyCode: "EUR",
+			locale: "de-DE",
+		});
+		const breakdownHtml = renderToStaticMarkup(
+			createElement(BankInstallmentBreakdownCard, {
+				calculation: eurCalc,
+				selectedProvider: "sberbank",
+				activeProviderConfig: BANK_INSTALLMENT_PROVIDERS.sberbank,
+				currencyCode: "EUR",
+				locale: "de-DE",
+			}),
+		);
+		assert.equal(breakdownHtml.includes("₽"), false, "EUR breakdown card must not leak ruble sign");
+		assert.match(breakdownHtml, /€/);
+
+		const kwdModalHtml = renderToStaticMarkup(
+			createElement(BankInstallmentQrModal, {
+				isOpen: true,
+				onClose: () => {},
+				stageAmountKopecks: 12345,
+				currencyCode: "KWD",
+				locale: "en-US",
+			}),
+		);
+		assert.equal(kwdModalHtml.includes("₽"), false, "KWD installment modal must not leak ruble sign");
+		assert.match(kwdModalHtml, /12\.345/);
 	});
 });

@@ -13,6 +13,7 @@ import { createSmsSenderFromConfig } from "./smsClient.js";
 import {
   buildPublicBookingPayload,
   classifyQueueResponse,
+  deriveOtpHmacKey,
   escapeHtml,
   formatTelegramBookingText,
   generateSecureOtp,
@@ -45,6 +46,10 @@ export {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const KNOWN_INSECURE_JWT_SECRET = "dente_insecure_jwt_secret_please_set_in_env";
+const HTML_CONTENT_SECURITY_POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+const API_CONTENT_SECURITY_POLICY =
+  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
 const OTP_ATTEMPT_WINDOW_SECONDS = 300;
 const OTP_MAX_VERIFY_ATTEMPTS = 5;
 const OTP_RESERVE_ATTEMPT_LUA = `
@@ -77,6 +82,7 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
   }
   const domain = rawDomain || "dentecrm.ru";
   const jwtSecret = overrides.jwtSecret ?? env.JWT_SECRET;
+  const otpHmacSecret = String(overrides.otpHmacSecret ?? env.OTP_HMAC_SECRET ?? "").trim();
   const clinicOrgId = (overrides.clinicOrgId ?? env.CLINIC_ORG_ID ?? "").trim();
   const relayClinicId = (overrides.relayClinicId ?? env.CLINIC_RELAY_CLINIC_ID ?? clinicOrgId).trim();
   const rawCloudRelayUrl = String(
@@ -118,6 +124,7 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
     port: overrides.port ?? parseInt(env.PORT || "3000", 10),
     domain,
     jwtSecret,
+    otpHmacSecret,
     relaySecret: overrides.relaySecret ?? env.RELAY_SECRET ?? "",
     labApiToken: overrides.labApiToken ?? env.LAB_API_TOKEN ?? "",
     redisUrl: overrides.redisUrl ?? env.REDIS_URL,
@@ -168,8 +175,21 @@ export async function createBookingServer(options = {}) {
     throw new Error("LAB_API_TOKEN must be distinct from RELAY_SECRET.");
   }
 
+  if (
+    config.otpHmacSecret &&
+    timingSafeStringEqual(config.otpHmacSecret, config.jwtSecret)
+  ) {
+    throw new Error("OTP_HMAC_SECRET must be distinct from JWT_SECRET.");
+  }
+
+  const otpHmacKey = deriveOtpHmacKey({
+    otpHmacSecret: config.otpHmacSecret,
+    jwtSecret: config.jwtSecret,
+  });
+
   const secretValues = [
     config.jwtSecret,
+    config.otpHmacSecret,
     config.relaySecret,
     config.labApiToken,
     config.telegramBotToken,
@@ -375,7 +395,14 @@ export async function createBookingServer(options = {}) {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("X-Frame-Options", "DENY");
     reply.header("Referrer-Policy", "strict-origin-when-cross-origin");
-    if ((req.raw.url || "").startsWith("/api/")) reply.header("Cache-Control", "no-store");
+    const reqUrl = req.raw.url || "";
+    const contentType = String(reply.getHeader("content-type") || "").toLowerCase();
+    if (reqUrl.startsWith("/api/")) {
+      reply.header("Cache-Control", "no-store");
+      reply.header("Content-Security-Policy", API_CONTENT_SECURITY_POLICY);
+    } else if (contentType.includes("text/html")) {
+      reply.header("Content-Security-Policy", HTML_CONTENT_SECURITY_POLICY);
+    }
     return payload;
   });
 
@@ -556,6 +583,18 @@ export async function createBookingServer(options = {}) {
           error: "BookingRejected",
           message: "Клиника не смогла принять эту заявку. Проверьте время приёма или позвоните в клинику.",
         });
+      } else if (
+        forwardResult.outcome === "dead_letter" &&
+        (forwardResult.statusCode === 401 || forwardResult.statusCode === 403)
+      ) {
+        logError(
+          `[BookingServer] Clinic relay authorization failed for booking ${bookingRecord.id} (statusCode=${forwardResult.statusCode}). Check RELAY_SECRET and clinic auth configuration.`,
+          `statusCode=${forwardResult.statusCode}`,
+        );
+        return reply.status(502).send({
+          error: "ClinicRelayAuthError",
+          message: "Онлайн-запись временно недоступна — не удалось передать заявку в клинику. Данные не сохранились; позвоните администратору, чтобы выбрать время.",
+        });
       } else if (forwardResult.outcome === "dead_letter") {
         logError(
           `[BookingServer] Clinic relay rejected booking ${bookingRecord.id} with HTTP ${forwardResult.statusCode}; enqueueing safely.`,
@@ -636,7 +675,7 @@ export async function createBookingServer(options = {}) {
       });
     }
     const otpCode = generateSecureOtp();
-    await redis.setex(`dente:otp:${clean}`, 300, hashOtpForRedis(clean, otpCode));
+    await redis.setex(`dente:otp:${clean}`, 300, hashOtpForRedis(clean, otpCode, { key: otpHmacKey }));
     try {
       await smsSender({ phone: `+${clean}`, code: otpCode, idempotencyKey: generateUuidV7() });
     } catch (smsErr) {
@@ -691,7 +730,7 @@ export async function createBookingServer(options = {}) {
       });
     }
     const savedHash = await redis.get(otpRedisKey);
-    const submittedHash = hashOtpForRedis(clean, String(code ?? "").trim());
+    const submittedHash = hashOtpForRedis(clean, String(code ?? "").trim(), { key: otpHmacKey });
     if (savedHash && timingSafeStringEqual(savedHash, submittedHash)) {
       valid = true;
       await redis.del(otpRedisKey);

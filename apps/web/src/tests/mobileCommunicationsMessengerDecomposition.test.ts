@@ -17,6 +17,7 @@ import {
 	renderChannelIcon,
 } from "../components/communications/mobileMessenger";
 import { MobileCommunicationsMessenger } from "../components/communications/MobileCommunicationsMessenger";
+import { buildQuickTemplates } from "../components/chat/whatsAppChatTemplates";
 
 describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 	it("рендерит декомпозированные компоненты DialogsFeedView и QuickReplyChipsBar с корректными инвариантами", () => {
@@ -169,5 +170,41 @@ describe("MobileCommunicationsMessenger safe monolith decomposition", () => {
 		assert.ok(html.includes('data-testid="mobile-communications-messenger"'));
 		assert.equal(html.includes('aria-label="Фильтр каналов"'), false);
 		assert.ok(html.includes("Диалогов пока нет"));
+	});
+
+	it("Batch629 F-15: debt_reminder template avoids fake '0 ₽' when balance is unknown or zero", () => {
+		const unknownTemplates = buildQuickTemplates({
+			clinicName: "Клиника Тест",
+			clinicAddress: "",
+			effectiveName: "Анна",
+			upcomingAppointment: null,
+			financialSummary: { formattedDebt: "", debtRub: null },
+		});
+		const unknownDebtText = unknownTemplates.find((t) => t.id === "debt_reminder")?.buildText() ?? "";
+		assert.equal(unknownDebtText.includes("0 ₽"), false);
+		assert.equal(unknownDebtText.includes("Уточняем баланс"), true);
+
+		const zeroTemplates = buildQuickTemplates({
+			clinicName: "Клиника Тест",
+			clinicAddress: "",
+			effectiveName: "Анна",
+			upcomingAppointment: null,
+			financialSummary: { formattedDebt: "", debtRub: 0 },
+		});
+		const zeroDebtText = zeroTemplates.find((t) => t.id === "debt_reminder")?.buildText() ?? "";
+		assert.equal(zeroDebtText.includes("0 ₽"), false);
+		assert.equal(zeroDebtText.includes("задолженности сейчас нет"), true);
+
+		const positiveTemplates = buildQuickTemplates({
+			clinicName: "Клиника Тест",
+			clinicAddress: "",
+			effectiveName: "Анна",
+			upcomingAppointment: null,
+			financialSummary: { formattedDebt: "120 €", debtRub: 120 },
+			currencyCode: "EUR",
+		});
+		const positiveDebtText = positiveTemplates.find((t) => t.id === "debt_reminder")?.buildText() ?? "";
+		assert.equal(positiveDebtText.includes("120 €"), true);
+		assert.equal(positiveDebtText.includes("0 ₽"), false);
 	});
 });
