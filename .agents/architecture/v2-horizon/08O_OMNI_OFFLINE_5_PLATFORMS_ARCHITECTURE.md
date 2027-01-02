@@ -5,6 +5,10 @@
 > - **🔴 Открыто (`Audit51/53-RO`):** **[Blocker]** `GET /api/sync/pull` (`routes/sync/index.ts:79-81,187-212`) отдаёт ПДн/ЭМК/финансы по pre-PIN `clinic_token`; **[Critical P1]** `DENTE_LOW_SPEC_MODE` vs `DENTE_LOW_SPEC` (Electron↔API на 4 ГБ ОЗУ); **[Major P1]** `backupRoutes`/`backupSnapshotRoutes`/`pruneOldBackups`/`DENTETB1` 256 MiB RAM, `rf-prod` `DENTE_BACKUP_MODE=off`, `lanMeshOrchestrator.ts:189-203` overlap.
 >
 > *Предыдущий срез синхронизации `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B550` `da60af9aff` ✅, `B551` `b658e85987` ✅):**
+> **Срез синхронизации `2027-01-02` (`HEAD = 01cd9c9e81`, `DocsSync-Wave58` — `B581/B587/B590/B592` ✅ + `SHARED_BUILD_EXIT=0` + `Audit55-RO`):**
+> - **✅ В `HEAD = 01cd9c9e81` (`Wave58`):** `B587` (`4b33af7955`) — `GET /api/sync/pull` закрыт от pre-PIN `clinic_token`; `B581` (`a1e5d14602`) — строгие outbox-даты; `B590` (`dadd75de89`) — `lanMesh` flush lock; `B592` (`d3bd1bbd56`) — `DENTE_LOW_SPEC` в `resourceLeaseArbitrator.cjs`; **`packages/shared/dist` пересобран (`SHARED_BUILD_EXIT=0`).**
+> - **🔴 Открыто (`Audit55-RO`):** `0` прод-эмитентов `sync_replicate` в Electron/API; `service-bootstrap-core.mjs:374` без `DENTE_LOW_SPEC`; сверить восстановление `"syncing"` в `idbMutationRecovery.ts` (`PENDING_STATUSES = ["pending", "failed"]`).
+>
 > - **✅ В `HEAD = da60af9aff` (`Wave54`):** **`B550` (`da60af9aff`, `11/11 mut`)** — закрыт **`A40-23`**: смонтирован защищённый **`dente://` `appUrlOpen`** listener (`apps/web/src/native/mobile/deepLinkListener.ts`, `AppShell.tsx`, `shareAndDeepLinkBridge.ts`, `deepLinkListener.test.ts`); **`B551` (`b658e85987`)** — `helium182ResilienceAndAuth.test.mjs` (`lastSeqId`/`mediaDeltaDegraded`) и очистка Win32 sidecar pipes.
 > - **🔒 `BLOCKED` / Открыто:** `A40-01`/`A40-19` (Ed25519 split-brain), `A40-10`/`A40-11`/`A40-27` (Android `BLOCKED SDK`), `DDL 0365+`.
 >
