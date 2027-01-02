@@ -266,6 +266,14 @@ export const PartnerPayoutInputSchema = z.object({
 }).strict();
 export type PartnerPayoutInput = z.infer<typeof PartnerPayoutInputSchema>;
 
+export const TradeInReviewDecisionSchema = z.enum(["verify", "reject"]);
+export type TradeInReviewDecision = z.infer<typeof TradeInReviewDecisionSchema>;
+
+export const TradeInReviewInputSchema = z.object({
+	decision: TradeInReviewDecisionSchema,
+}).strict();
+export type TradeInReviewInput = z.infer<typeof TradeInReviewInputSchema>;
+
 export const ClinicSlugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/);
 
 export const ReserveTenantSlugInputSchema = z.object({

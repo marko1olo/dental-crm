@@ -18,6 +18,7 @@ import {
 	type CreateCheckoutOrderResult,
 	type PartnerDashboardResult,
 	type ReserveTenantSlugResult,
+	type ReviewTradeInCreditResult,
 } from "../db/controlPlaneRepository.js";
 import { InMemoryControlPlaneRepository } from "../db/inMemoryControlPlaneRepository.js";
 import { DEFAULT_LICENSE_KEY_ID } from "./licenseTokenV2.js";
@@ -38,6 +39,7 @@ import {
 	type ReserveTenantSlugInput,
 	type SaasCheckoutInput,
 	type TradeInCreditRecord,
+	type TradeInReviewDecision,
 	type WebsiteCheckoutOrderRecord,
 } from "../types/controlPlaneTypes.js";
 
@@ -185,6 +187,13 @@ export class ControlPlaneSaasBillingService {
 						kid: signingKeyOrPem.kid ?? this.defaultLicenseKeyId,
 					};
 		return this.repository.confirmOrderPaidAndIssueLicense(orderId, signingKey);
+	}
+
+	reviewTradeInCredit(
+		orderId: string,
+		decision: TradeInReviewDecision,
+	): Promise<ReviewTradeInCreditResult> {
+		return this.repository.reviewTradeInCredit(orderId, decision);
 	}
 
 	requestPartnerPayout(

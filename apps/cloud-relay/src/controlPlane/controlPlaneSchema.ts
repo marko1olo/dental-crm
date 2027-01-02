@@ -46,6 +46,8 @@ export {
 	SaasCheckoutInputSchema,
 	SaasPaymentMethodSchema,
 	SaasPlanCodeSchema,
+	TradeInReviewDecisionSchema,
+	TradeInReviewInputSchema,
 	type B2BPartnerRecord,
 	type ControlPlaneTenantRecord,
 	type DeploymentMode,
@@ -65,5 +67,7 @@ export {
 	type SaasPaymentMethod,
 	type SaasPlanCode,
 	type TradeInCreditRecord,
+	type TradeInReviewDecision,
+	type TradeInReviewInput,
 	type WebsiteCheckoutOrderRecord,
 } from "@dental/control-plane";

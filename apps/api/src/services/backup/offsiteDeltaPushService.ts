@@ -156,6 +156,7 @@ export interface OffsiteHttpUploadRequest {
 	readonly seqFrom?: string | undefined;
 	readonly seqTo?: string | undefined;
 	readonly authToken?: string | undefined;
+	readonly nodePrivateKeyPem?: string | undefined;
 	readonly body: Buffer | string;
 	readonly timeoutMs: number;
 }
@@ -178,6 +179,7 @@ export type ResolvedOffsiteTarget =
 			readonly kind: "cloud_relay_http";
 			readonly ingestUrl: string;
 			readonly authToken?: string | undefined;
+			readonly nodePrivateKeyPem?: string | undefined;
 	  }
 	| { readonly kind: "not_configured"; readonly reasonRu?: string | undefined };
 
@@ -234,6 +236,7 @@ export function resolveOffsiteBackupTarget(options?: {
 	readonly vaultState?: TenantBackupVaultState | undefined;
 	readonly offsiteBackupUrl?: string | undefined;
 	readonly offsiteAuthToken?: string | undefined;
+	readonly nodePrivateKeyPem?: string | undefined;
 	readonly env?: NodeJS.ProcessEnv | undefined;
 }): ResolvedOffsiteTarget {
 	if (options?.storage) {
@@ -303,10 +306,17 @@ export function resolveOffsiteBackupTarget(options?: {
 			options?.offsiteAuthToken?.trim() ||
 			env.DENTE_OFFSITE_BACKUP_TOKEN?.trim() ||
 			undefined;
+		const explicitNodeKey =
+			options?.nodePrivateKeyPem?.trim() ||
+			env.DENTE_OFFSITE_NODE_PRIVATE_KEY_PEM?.trim() ||
+			"";
+		const fallbackRelayKey = !token ? (env.CLOUD_RELAY_PRIVATE_KEY_PEM?.trim() || "") : "";
+		const nodePrivateKeyPem = explicitNodeKey || fallbackRelayKey || undefined;
 		return {
 			kind: "cloud_relay_http",
 			ingestUrl: resolveOffsiteIngestUrl(rawUrl),
 			...(token ? { authToken: token } : {}),
+			...(nodePrivateKeyPem ? { nodePrivateKeyPem } : {}),
 		};
 	}
 
@@ -506,6 +516,40 @@ function buildFetchBodyFromFile(filePath: string): {
 	return { stream, body: webBody };
 }
 
+export function buildOffsiteNodeSignatureHeaders(params: {
+	readonly organizationId: string;
+	readonly artifactKind: "snapshot" | "delta";
+	readonly sha256: string;
+	readonly idempotencyKey: string;
+	readonly privateKeyPem: string;
+	readonly timestampMs?: number | undefined;
+	readonly nonce?: string | undefined;
+}): {
+	readonly "x-dente-node-signature": string;
+	readonly "x-dente-node-timestamp": string;
+	readonly "x-dente-node-nonce": string;
+} {
+	const keyObject = crypto.createPrivateKey({ key: params.privateKeyPem, format: "pem" });
+	if (keyObject.asymmetricKeyType !== "ed25519") {
+		throw new Error("OFFSITE_NODE_SIGNING_KEY_MUST_BE_ED25519");
+	}
+	const timestampMs = String(params.timestampMs ?? Date.now());
+	const nonce = params.nonce ?? crypto.randomBytes(16).toString("hex");
+	if (nonce.length < 8 || nonce.length > 128) {
+		throw new Error("OFFSITE_NODE_NONCE_INVALID_LENGTH");
+	}
+	const canonical = Buffer.from(
+		`DENTE_OFFSITE_VAULT_INGEST:${params.organizationId}:${params.artifactKind}:${params.sha256.toLowerCase()}:${params.idempotencyKey}:${timestampMs}:${nonce}`,
+		"utf8",
+	);
+	const signature = crypto.sign(null, canonical, keyObject).toString("base64url");
+	return {
+		"x-dente-node-signature": signature,
+		"x-dente-node-timestamp": timestampMs,
+		"x-dente-node-nonce": nonce,
+	};
+}
+
 export async function defaultOffsiteHttpUpload(
 	req: OffsiteHttpUploadRequest,
 ): Promise<OffsiteHttpUploadResponse> {
@@ -514,6 +558,16 @@ export async function defaultOffsiteHttpUpload(
 		controller.abort(new Error(`Offsite upload timed out after ${req.timeoutMs}ms`));
 	}, req.timeoutMs);
 	timer.unref?.();
+
+	const sigHeaders = req.nodePrivateKeyPem
+		? buildOffsiteNodeSignatureHeaders({
+				organizationId: req.organizationId,
+				artifactKind: req.artifactKind,
+				sha256: req.sha256,
+				idempotencyKey: req.idempotencyKey,
+				privateKeyPem: req.nodePrivateKeyPem,
+			})
+		: undefined;
 
 	const headers: Record<string, string> = {
 		"content-type": "application/octet-stream",
@@ -527,6 +581,7 @@ export async function defaultOffsiteHttpUpload(
 		...(req.seqFrom !== undefined ? { "x-dente-seq-from": req.seqFrom } : {}),
 		...(req.seqTo !== undefined ? { "x-dente-seq-to": req.seqTo } : {}),
 		...(req.authToken ? { authorization: `Bearer ${req.authToken}` } : {}),
+		...(sigHeaders ?? {}),
 	};
 
 	let fileStream: fs.ReadStream | null = null;
@@ -596,6 +651,7 @@ export interface PushOffsiteSyncDeltaOptions {
 	readonly s3Config?: Partial<S3StorageConfig> | undefined;
 	readonly offsiteBackupUrl?: string | undefined;
 	readonly offsiteAuthToken?: string | undefined;
+	readonly nodePrivateKeyPem?: string | undefined;
 	readonly httpTransport?: OffsiteHttpTransportFn | undefined;
 	readonly runReadTx?: OffsitePushTxRunner | undefined;
 	readonly runWriteTx?: OffsitePushTxRunner | undefined;
@@ -717,6 +773,7 @@ export async function pushOffsiteSyncDelta(
 		vaultState,
 		offsiteBackupUrl: options.offsiteBackupUrl,
 		offsiteAuthToken: options.offsiteAuthToken,
+		nodePrivateKeyPem: options.nodePrivateKeyPem,
 		env: options.env,
 	});
 
@@ -870,6 +927,7 @@ export async function pushOffsiteSyncDelta(
 					seqFrom,
 					seqTo,
 					authToken: target.authToken,
+					nodePrivateKeyPem: target.nodePrivateKeyPem,
 					body: encrypted.buffer,
 					timeoutMs,
 				});
@@ -977,6 +1035,7 @@ export interface PushOffsiteEncryptedSnapshotOptions {
 	readonly s3Config?: Partial<S3StorageConfig> | undefined;
 	readonly offsiteBackupUrl?: string | undefined;
 	readonly offsiteAuthToken?: string | undefined;
+	readonly nodePrivateKeyPem?: string | undefined;
 	readonly httpTransport?: OffsiteHttpTransportFn | undefined;
 	readonly runReadTx?: OffsitePushTxRunner | undefined;
 	readonly env?: NodeJS.ProcessEnv | undefined;
@@ -1047,6 +1106,7 @@ export async function pushOffsiteEncryptedSnapshot(
 		vaultState,
 		offsiteBackupUrl: options.offsiteBackupUrl,
 		offsiteAuthToken: options.offsiteAuthToken,
+		nodePrivateKeyPem: options.nodePrivateKeyPem,
 		env: options.env,
 	});
 	if (target.kind === "not_configured") {
@@ -1208,6 +1268,7 @@ export async function pushOffsiteEncryptedSnapshot(
 			sha256: localSha256,
 			sizeBytes: localSizeBytes,
 			authToken: target.authToken,
+			nodePrivateKeyPem: target.nodePrivateKeyPem,
 			body: localPath,
 			timeoutMs,
 		});

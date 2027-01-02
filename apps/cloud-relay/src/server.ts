@@ -49,6 +49,7 @@ import {
 	PartnerRegisterInputSchema,
 	ReserveTenantSlugInputSchema,
 	SaasCheckoutInputSchema,
+	TradeInReviewInputSchema,
 } from "./controlPlane/controlPlaneSchema.js";
 import {
 	handleControlPlaneReleaseRoute,
@@ -1825,6 +1826,26 @@ export class CloudRelayServer {
 						: {}),
 				});
 				sendJson(res, 201, { ok: true, data: result });
+				return;
+			}
+
+			const tradeInReviewMatch = /^\/api\/control-plane\/checkout\/([^/]+)\/trade-in\/review$/.exec(pathOnly);
+			if (req.method === "POST" && tradeInReviewMatch?.[1]) {
+				if (!this.isControlPlaneAdminAuthorized(req)) {
+					sendJson(res, 403, { ok: false, error: "FORBIDDEN", message: "Требуется авторизация control plane." });
+					return;
+				}
+				const body = await this.readLimitedJsonBody(req);
+				const parsed = TradeInReviewInputSchema.safeParse(body);
+				if (!parsed.success) {
+					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
+					return;
+				}
+				const reviewed = await this.saasBilling.reviewTradeInCredit(
+					tradeInReviewMatch[1],
+					parsed.data.decision,
+				);
+				sendJson(res, 200, { ok: true, data: reviewed });
 				return;
 			}
 

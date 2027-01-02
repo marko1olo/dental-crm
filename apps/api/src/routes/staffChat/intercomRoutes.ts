@@ -13,9 +13,19 @@ import {
 	insertStaffMessage,
 	recordIntercomAck,
 } from "../../db/staffChatQuery.js";
+import {
+	fetchRoleMatrixOverrides,
+	roleHasPermissionWithOverrides,
+} from "../../security/permissionsModules/index.js";
 import { TelegramBotHostingService } from "../../services/telegram/TelegramBotHostingService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { sendMappedStaffChatError } from "./schemasAndErrors.js";
+
+const DOCTOR_SOS_REQUIRED_PERMISSIONS = [
+	"clinical.write",
+	"inventory.write",
+	"schedule.write",
+] as const;
 
 export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 	const staffChatAuthOptions = {
@@ -23,7 +33,7 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 		requireStaffToken: true,
 	} as const;
 	const staffChatPermission = {
-		anyOf: ["communications.read", "patients.read"],
+		anyOf: ["communications.write", "clinical.write", "inventory.write"],
 	} as const;
 
 	/**
@@ -63,6 +73,26 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 					error: "UnknownPreset",
 					message: "Неизвестный пресет интеркома.",
 				};
+			}
+
+			if (parsed.data.targetAudience === "doctor_sos") {
+				const overrides = await fetchRoleMatrixOverrides(organizationId, tx);
+				const clinicalContext = {
+					clinicalRole: principal.clinicalRole ?? null,
+					canSignMedicalRecords: principal.canSignMedicalRecords ?? false,
+					isMedicalWorker: principal.isMedicalWorker,
+				};
+				const canTriggerDoctorSos = DOCTOR_SOS_REQUIRED_PERMISSIONS.some((perm) =>
+					roleHasPermissionWithOverrides(principal.role, perm, overrides, clinicalContext),
+				);
+				if (!canTriggerDoctorSos) {
+					reply.code(403);
+					return {
+						error: "PermissionDenied",
+						message:
+							"Экстренный вызов врача недоступен для этой роли. Обратитесь к врачу, ассистенту или администратору смены.",
+					};
+				}
 			}
 
 			let targetSlug = preset.channelSlug;

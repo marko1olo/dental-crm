@@ -23,6 +23,8 @@ import {
 	UnsupportedImageMimeError,
 } from "../ai/vision/photoTriageVisionService.js";
 
+const MODEL_MANIFEST_ADMIN_PERMISSION = "system.secrets.write" as const;
+
 export async function registerAiModelsSyncRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
@@ -77,20 +79,9 @@ export async function registerAiModelsSyncRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/ai/models/sync",
-		permission: "agent.write",
+		permission: MODEL_MANIFEST_ADMIN_PERMISSION,
 		bodySchema: modelManifestSyncRequestSchema,
 		handler: async (ctx) => {
-			const normalizedRole = (ctx.principal?.role ?? "").trim().toLowerCase();
-			const isManifestAdmin =
-				normalizedRole === "owner" || normalizedRole === "system_admin";
-			if (!isManifestAdmin) {
-				return ctx.reply.code(403).send({
-					ok: false,
-					error: "PermissionDenied",
-					message:
-						"Обновление конфигурации моделей доступно только владельцу или системному администратору.",
-				});
-			}
 			const syncResult = await syncModelManifestNow({
 				force: ctx.body.force,
 				trigger: ctx.body.trigger,
@@ -106,7 +97,7 @@ export async function registerAiModelsSyncRoutes(
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/ai/models/network-online",
-		permission: "agent.write",
+		permission: MODEL_MANIFEST_ADMIN_PERMISSION,
 		handler: async () => {
 			const syncResult = await notifyNetworkOnlineRecovered({
 				trigger: "network_reconnect",

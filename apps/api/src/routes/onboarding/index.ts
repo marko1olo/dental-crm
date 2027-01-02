@@ -91,7 +91,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 		path: "/api/onboarding/status",
 		permission: ONBOARDING_READ_PERMISSION,
 		authOptions: ONBOARDING_READ_AUTH,
-		handler: async ({ organizationId, tx }) => {
+		handler: async ({ organizationId, principal, tx }) => {
 			const [org] = await tx
 				.select()
 				.from(organizations)
@@ -118,14 +118,15 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 			const servicesCount = Number(servicesAgg?.count ?? 0);
 			const flags = toJsonFlagsRecord(org?.workspaceFeatureFlags);
 			const isCompleted = Boolean(flags.onboardingCompleted);
+			const isBareClinicToken = principal.authMode === "clinic_token";
 
 			return {
 				completed: isCompleted,
 				mode: typeof org?.clinicMode === "string" && org.clinicMode ? org.clinicMode : "solo_doctor",
 				clinicName: clinic?.name?.trim() || org?.name?.trim() || "",
-				phone: clinic?.phone || "",
+				...(isBareClinicToken ? {} : { phone: clinic?.phone || "" }),
 				timezone: clinic?.timezone || DEFAULT_CLINIC_TIMEZONE,
-				schedule: org?.clinicSchedule ?? null,
+				schedule: isBareClinicToken ? null : (org?.clinicSchedule ?? null),
 				defaultVisitMinutes:
 					typeof flags.defaultVisitMinutes === "number" ? flags.defaultVisitMinutes : 30,
 				chairsCount,

@@ -30,6 +30,7 @@ import {
 	type ReserveTenantSlugInput,
 	type SaasCheckoutInput,
 	type TradeInCreditRecord,
+	type TradeInReviewDecision,
 	type WebsiteCheckoutOrderRecord,
 } from "../types/controlPlaneTypes.js";
 import {
@@ -133,6 +134,11 @@ export interface PartnerDashboardResult {
 	readonly payouts: readonly PartnerPayoutRecord[];
 }
 
+export interface ReviewTradeInCreditResult {
+	readonly order: WebsiteCheckoutOrderRecord;
+	readonly tradeIn: TradeInCreditRecord;
+}
+
 export interface ReserveTenantSlugResult {
 	readonly tenant: ControlPlaneTenantRecord;
 	readonly clinicSlug: string;
@@ -157,6 +163,10 @@ export interface ControlPlaneRepository {
 		orderId: string,
 		signingKey: ConfirmOrderSigningKey,
 	): Promise<WebsiteCheckoutOrderRecord>;
+	reviewTradeInCredit(
+		orderId: string,
+		decision: TradeInReviewDecision,
+	): Promise<ReviewTradeInCreditResult>;
 	requestPartnerPayout(
 		partnerCode: string,
 		input: PartnerPayoutInput,
@@ -698,6 +708,104 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 			}
 
 			return mapOrderRow(updatedRow);
+		});
+	}
+
+	async reviewTradeInCredit(
+		orderId: string,
+		decision: TradeInReviewDecision,
+	): Promise<ReviewTradeInCreditResult> {
+		if (!UUID_RE.test(orderId)) {
+			throw new ControlPlaneBillingError(404, "ORDER_NOT_FOUND", "Заказ не найден.");
+		}
+		return this.withTransaction(async (client) => {
+			// Consistent lock order with confirmOrderPaidAndIssueLicense: order row first, then trade_in_credits.
+			const orderRes = await client.query(
+				`SELECT * FROM "website_checkout_orders" WHERE "id" = $1 FOR UPDATE`,
+				[orderId],
+			);
+			const orderRow = orderRes.rows[0];
+			if (!orderRow) {
+				throw new ControlPlaneBillingError(404, "ORDER_NOT_FOUND", "Заказ не найден.");
+			}
+			const existingOrder = mapOrderRow(orderRow);
+			if (existingOrder.status !== "pending_payment") {
+				throw new ControlPlaneBillingError(
+					409,
+					"ORDER_INVALID_STATE",
+					"Нельзя пересмотреть Trade-In скидку для уже завершённого заказа.",
+				);
+			}
+
+			const tradeInRes = await client.query(
+				`SELECT * FROM "trade_in_credits" WHERE "order_id" = $1 ORDER BY "created_at" DESC LIMIT 1 FOR UPDATE`,
+				[orderId],
+			);
+			const tradeInRow = tradeInRes.rows[0];
+			if (!tradeInRow) {
+				throw new ControlPlaneBillingError(
+					404,
+					"TRADE_IN_NOT_FOUND",
+					"Заявка на скидку Trade-In для этого заказа не найдена.",
+				);
+			}
+			const existingTradeIn = mapTradeInRow(tradeInRow);
+			if (existingTradeIn.status !== "applied") {
+				throw new ControlPlaneBillingError(
+					409,
+					"TRADE_IN_ALREADY_REVIEWED",
+					"Заявка Trade-In уже прошла проверку и не может быть изменена повторно.",
+				);
+			}
+
+			let partnerCommissionBps = 0;
+			if (existingOrder.referralCode) {
+				const partnerRes = await client.query(
+					`SELECT "commission_bps" FROM "b2b_clinic_referrals" WHERE "partner_code" = $1`,
+					[existingOrder.referralCode],
+				);
+				const partnerRow = partnerRes.rows[0];
+				if (partnerRow) {
+					partnerCommissionBps = readRowInt(partnerRow, "commission_bps");
+				}
+			}
+
+			const grossBig = readRowBigInt(orderRow, "gross_amount_kopecks");
+			const discountBig = decision === "verify" ? (grossBig * 2000n) / 10_000n : 0n;
+			const netBig = grossBig > discountBig ? grossBig - discountBig : 0n;
+			const rewardBig =
+				partnerCommissionBps > 0 ? (netBig * BigInt(partnerCommissionBps)) / 10_000n : 0n;
+			const nextStatus: TradeInCreditRecord["status"] =
+				decision === "verify" ? "verified" : "rejected";
+
+			const updatedTradeInRes = await client.query(
+				`UPDATE "trade_in_credits"
+				SET "status" = $2, "discount_kopecks" = $3::bigint
+				WHERE "id" = $1 RETURNING *`,
+				[existingTradeIn.id, nextStatus, discountBig.toString()],
+			);
+			const updatedTradeInRow = updatedTradeInRes.rows[0];
+			if (!updatedTradeInRow) {
+				throw new Error("Failed to update trade_in_credits review status");
+			}
+
+			const updatedOrderRes = await client.query(
+				`UPDATE "website_checkout_orders"
+				SET "trade_in_discount_kopecks" = $2::bigint,
+					"net_amount_kopecks" = $3::bigint,
+					"partner_reward_kopecks" = $4::bigint
+				WHERE "id" = $1 RETURNING *`,
+				[orderId, discountBig.toString(), netBig.toString(), rewardBig.toString()],
+			);
+			const updatedOrderRow = updatedOrderRes.rows[0];
+			if (!updatedOrderRow) {
+				throw new Error("Failed to recalculate website_checkout_orders for Trade-In review");
+			}
+
+			return {
+				order: mapOrderRow(updatedOrderRow),
+				tradeIn: mapTradeInRow(updatedTradeInRow),
+			};
 		});
 	}
 

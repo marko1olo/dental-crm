@@ -315,6 +315,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				franchisePct: number;
 				exclusionsSet: Set<string>;
 				exclusionsLower: string[];
+				exclusionCache: Map<string, boolean>;
 			}
 		>();
 
@@ -338,11 +339,14 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 					eligibleActiveLettersByPatientId.set(letter.patientId, [letter]);
 				}
 			}
-			const exclusionsLower = (letter.programExclusions || []).map((ex) => ex.toLowerCase());
+			const exclusionsLower = (letter.programExclusions || [])
+				.map((ex) => ex.trim().toLowerCase())
+				.filter((ex) => ex.length > 0);
 			letterMetaById.set(letter.id, {
 				franchisePct: parseStrictFiniteNumber(letter.franchisePct) ?? 0,
 				exclusionsSet: new Set(exclusionsLower),
 				exclusionsLower,
+				exclusionCache: new Map(),
 			});
 		}
 
@@ -447,10 +451,22 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 
 			const letterMeta = letter ? letterMetaById.get(letter.id) : undefined;
 			const franchisePct = letterMeta?.franchisePct ?? 0;
-			const isExcluded = letterMeta
-				? letterMeta.exclusionsSet.has(serviceNameLower) ||
-					letterMeta.exclusionsLower.some((ex) => serviceNameLower.includes(ex))
-				: false;
+			let isExcluded = false;
+			if (letterMeta) {
+				if (letterMeta.exclusionsSet.has(serviceNameLower)) {
+					isExcluded = true;
+				} else {
+					const cachedExclusion = letterMeta.exclusionCache.get(serviceNameLower);
+					if (cachedExclusion !== undefined) {
+						isExcluded = cachedExclusion;
+					} else {
+						isExcluded = letterMeta.exclusionsLower.some((ex) =>
+							serviceNameLower.includes(ex),
+						);
+						letterMeta.exclusionCache.set(serviceNameLower, isExcluded);
+					}
+				}
+			}
 
 			let patientPaidKop = 0;
 			let insurerClaimKop = totalGrossKop;

@@ -85,6 +85,7 @@ export interface BackupRoutesOptions {
 	readonly offsiteHttpTransport?: OffsiteHttpTransportFn | undefined;
 	readonly offsiteBackupUrl?: string | undefined;
 	readonly offsiteAuthToken?: string | undefined;
+	readonly offsiteNodePrivateKeyPem?: string | undefined;
 	readonly backupDir?: string | undefined;
 }
 
@@ -712,6 +713,7 @@ export function registerBackupRoutes(
 					httpTransport: options.offsiteHttpTransport,
 					offsiteBackupUrl: options.offsiteBackupUrl,
 					offsiteAuthToken: options.offsiteAuthToken,
+					nodePrivateKeyPem: options.offsiteNodePrivateKeyPem,
 					runReadTx,
 					runWriteTx,
 				});
@@ -727,6 +729,7 @@ export function registerBackupRoutes(
 					httpTransport: options.offsiteHttpTransport,
 					offsiteBackupUrl: options.offsiteBackupUrl,
 					offsiteAuthToken: options.offsiteAuthToken,
+					nodePrivateKeyPem: options.offsiteNodePrivateKeyPem,
 					backupDir: options.backupDir,
 					runReadTx,
 				});

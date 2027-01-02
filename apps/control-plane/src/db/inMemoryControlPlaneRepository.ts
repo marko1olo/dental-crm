@@ -28,6 +28,7 @@ import {
 	type ReserveTenantSlugInput,
 	type SaasCheckoutInput,
 	type TradeInCreditRecord,
+	type TradeInReviewDecision,
 	type WebsiteCheckoutOrderRecord,
 } from "../types/controlPlaneTypes.js";
 import {
@@ -54,6 +55,7 @@ import {
 	type CreateCheckoutOrderResult,
 	type PartnerDashboardResult,
 	type ReserveTenantSlugResult,
+	type ReviewTradeInCreditResult,
 } from "./controlPlaneRepository.js";
 import {
 	DEFAULT_CHANNEL_ROLLOUT_PCT,
@@ -457,6 +459,71 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		}
 
 		return updated;
+	}
+
+	async reviewTradeInCredit(
+		orderId: string,
+		decision: TradeInReviewDecision,
+	): Promise<ReviewTradeInCreditResult> {
+		const stored = this.orders.get(orderId);
+		if (!stored) {
+			throw new ControlPlaneBillingError(404, "ORDER_NOT_FOUND", "Заказ не найден.");
+		}
+		if (stored.record.status !== "pending_payment") {
+			throw new ControlPlaneBillingError(
+				409,
+				"ORDER_INVALID_STATE",
+				"Нельзя пересмотреть Trade-In скидку для уже завершённого заказа.",
+			);
+		}
+		const existingTradeIn = this.tradeInByOrderId.get(orderId);
+		if (!existingTradeIn) {
+			throw new ControlPlaneBillingError(
+				404,
+				"TRADE_IN_NOT_FOUND",
+				"Заявка на скидку Trade-In для этого заказа не найдена.",
+			);
+		}
+		if (existingTradeIn.status !== "applied") {
+			throw new ControlPlaneBillingError(
+				409,
+				"TRADE_IN_ALREADY_REVIEWED",
+				"Заявка Trade-In уже прошла проверку и не может быть изменена повторно.",
+			);
+		}
+
+		const partner = stored.record.referralCode
+			? this.partners.get(stored.record.referralCode)
+			: undefined;
+		const partnerCommissionBps = partner ? partner.record.commissionBps : 0;
+
+		const grossBig = BigInt(stored.record.grossAmountKopecks);
+		const discountBig = decision === "verify" ? (grossBig * 2000n) / 10_000n : 0n;
+		const netBig = grossBig > discountBig ? grossBig - discountBig : 0n;
+		const rewardBig =
+			partnerCommissionBps > 0 ? (netBig * BigInt(partnerCommissionBps)) / 10_000n : 0n;
+
+		const updatedTradeIn: TradeInCreditRecord = {
+			...existingTradeIn,
+			status: decision === "verify" ? "verified" : "rejected",
+			discountKopecks: bigintToSafeKopecksNumber(discountBig, "discountKopecks"),
+		};
+		const updatedOrder: WebsiteCheckoutOrderRecord = {
+			...stored.record,
+			tradeInDiscountKopecks: bigintToSafeKopecksNumber(discountBig, "tradeInDiscountKopecks"),
+			netAmountKopecks: bigintToSafeKopecksNumber(netBig, "netAmountKopecks"),
+			partnerRewardKopecks: bigintToSafeKopecksNumber(rewardBig, "partnerRewardKopecks"),
+		};
+
+		this.tradeInByOrderId.set(orderId, updatedTradeIn);
+		stored.record = updatedOrder;
+		this.orders.set(orderId, {
+			...stored,
+			record: updatedOrder,
+			rewardBig,
+		});
+
+		return { order: updatedOrder, tradeIn: updatedTradeIn };
 	}
 
 	async requestPartnerPayout(
