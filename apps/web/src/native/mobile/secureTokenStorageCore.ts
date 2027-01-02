@@ -43,6 +43,14 @@ export interface SecureTokenReadResult {
 
 export type SecureTokenWriteTarget = "secure" | "session" | "failed";
 
+export interface SecureTokenWriteResult {
+	readonly success: boolean;
+	readonly target: SecureTokenWriteTarget;
+	readonly persisted: boolean;
+	readonly storage: "secure_storage" | "session_fallback" | "none";
+	readonly fallbackReason?: string | undefined;
+}
+
 function errorName(err: unknown): string {
 	return err instanceof Error ? err.name : "UnknownError";
 }
@@ -111,6 +119,68 @@ export async function readSecureToken(
 }
 
 /**
+ * Пишет токен с явным мета-результатом (persisted/storage/fallbackReason):
+ * encrypted store -> session store fallback (без тихой маскировки) -> failed.
+ * Plaintext-хранилище для записи не используется никогда.
+ */
+export async function writeSecureTokenWithMeta(
+	deps: SecureTokenStorageDeps,
+	key: string,
+	value: string,
+): Promise<SecureTokenWriteResult> {
+	let fallbackReason: string | undefined;
+	if (deps.secureStore) {
+		try {
+			await deps.secureStore.set(key, value);
+			return {
+				success: true,
+				target: "secure",
+				persisted: true,
+				storage: "secure_storage",
+			};
+		} catch (err) {
+			fallbackReason = errorName(err);
+			logger.warn("[SecureTokenStorage] storage.write_secure failed", {
+				op: "storage.write_secure",
+				errorName: fallbackReason,
+			});
+		}
+	}
+	if (deps.sessionStore) {
+		try {
+			await deps.sessionStore.set(key, value);
+			return {
+				success: true,
+				target: "session",
+				persisted: false,
+				storage: "session_fallback",
+				...(fallbackReason ? { fallbackReason } : {}),
+			};
+		} catch (err) {
+			const sessionError = errorName(err);
+			logger.warn("[SecureTokenStorage] storage.write_session failed", {
+				op: "storage.write_session",
+				errorName: sessionError,
+			});
+			return {
+				success: false,
+				target: "failed",
+				persisted: false,
+				storage: "none",
+				fallbackReason: fallbackReason ?? sessionError,
+			};
+		}
+	}
+	return {
+		success: false,
+		target: "failed",
+		persisted: false,
+		storage: "none",
+		...(fallbackReason ? { fallbackReason } : {}),
+	};
+}
+
+/**
  * Пишет токен: encrypted store, при его отсутствии/сбое — session store.
  * Plaintext-хранилище для записи не используется никогда.
  */
@@ -119,29 +189,8 @@ export async function writeSecureToken(
 	key: string,
 	value: string,
 ): Promise<SecureTokenWriteTarget> {
-	if (deps.secureStore) {
-		try {
-			await deps.secureStore.set(key, value);
-			return "secure";
-		} catch (err) {
-			logger.warn("[SecureTokenStorage] storage.write_secure failed", {
-				op: "storage.write_secure",
-				errorName: errorName(err),
-			});
-		}
-	}
-	if (deps.sessionStore) {
-		try {
-			await deps.sessionStore.set(key, value);
-			return "session";
-		} catch (err) {
-			logger.warn("[SecureTokenStorage] storage.write_session failed", {
-				op: "storage.write_session",
-				errorName: errorName(err),
-			});
-		}
-	}
-	return "failed";
+	const result = await writeSecureTokenWithMeta(deps, key, value);
+	return result.target;
 }
 
 /** Удаляет токен из всех доступных хранилищ (идемпотентно). */

@@ -29,6 +29,16 @@ export {
 
 const DEFAULT_MAX_VRAM_BYTES_LOW_SPEC = 96 * 1024 * 1024;
 const DEFAULT_MAX_VRAM_BYTES_NOMINAL = 256 * 1024 * 1024;
+const activeUnifiedGlEngines = new Set<UnifiedCbctSharedGlEngine>();
+
+export function disposeAllUnifiedCbctSharedGlEngines(): number {
+	const snapshot = Array.from(activeUnifiedGlEngines);
+	for (const engine of snapshot) {
+		engine.dispose();
+	}
+	activeUnifiedGlEngines.clear();
+	return snapshot.length;
+}
 
 export interface CbctSharedVolumeGpuHandle {
 	readonly volumeId: string;
@@ -137,7 +147,7 @@ export class UnifiedCbctSharedGlEngine {
 			alpha: true,
 			antialias: false,
 			depth: false,
-			preserveDrawingBuffer: true,
+			preserveDrawingBuffer: false,
 			powerPreference: "high-performance",
 			desynchronized: false,
 		});
@@ -146,6 +156,7 @@ export class UnifiedCbctSharedGlEngine {
 			return null;
 		}
 		this.gl = ctx;
+		activeUnifiedGlEngines.add(this);
 		return ctx;
 	}
 
@@ -159,15 +170,23 @@ export class UnifiedCbctSharedGlEngine {
 		},
 	): CbctSharedVolumeGpuHandle | null {
 		if (!volume.data || volume.isDisposed) return null;
+		if (gl.isContextLost()) {
+			if (this.activeHandle) {
+				this.activeHandle = null;
+				this.activeDataRef = null;
+			}
+			return null;
+		}
 		if (
 			this.activeHandle &&
 			this.activeHandle.volumeId === volume.id &&
-			this.activeDataRef === volume.data
+			this.activeDataRef === volume.data &&
+			this.gl === gl
 		) {
 			return this.activeHandle;
 		}
 
-		if (this.activeHandle && this.gl) {
+		if (this.activeHandle && this.gl && !this.gl.isContextLost()) {
 			this.gl.deleteTexture(this.activeHandle.texture);
 			this.activeHandle = null;
 		}
@@ -202,12 +221,12 @@ export class UnifiedCbctSharedGlEngine {
 			d = down.depth;
 		}
 
-		const texture = gl.createTexture();
-		if (!texture) return null;
-
 		const supportsHalfLinear = detectR16fLinearSupport(gl, {
 			isSoftwareFallback: options?.isSoftwareFallback,
 		});
+
+		const texture = gl.createTexture();
+		if (!texture) return null;
 
 		gl.bindTexture(gl.TEXTURE_3D, texture);
 		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
@@ -216,12 +235,15 @@ export class UnifiedCbctSharedGlEngine {
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
 
 		let formatUsed: CbctVolumeTextureFormat = "R16I";
+		let uploadSucceeded = false;
 		try {
 			if (supportsHalfLinear && uploadInt16VolumeAsR16fSlicewise(gl, w, h, d, data)) {
 				formatUsed = "R16F";
+				uploadSucceeded = true;
 			} else {
 				uploadInt16VolumeAsR16i(gl, w, h, d, data);
 				formatUsed = "R16I";
+				uploadSucceeded = true;
 			}
 		} catch (err: unknown) {
 			// Safe fallback to R16I if half-float upload fails on driver
@@ -230,8 +252,23 @@ export class UnifiedCbctSharedGlEngine {
 				err,
 				{ module: "UnifiedCbctSharedGlEngine" },
 			);
-			uploadInt16VolumeAsR16i(gl, w, h, d, data);
-			formatUsed = "R16I";
+			try {
+				uploadInt16VolumeAsR16i(gl, w, h, d, data);
+				formatUsed = "R16I";
+				uploadSucceeded = true;
+			} catch (fallbackErr: unknown) {
+				clientLogger.warn(
+					"[UnifiedCbctSharedGlEngine] R16I fallback upload failed; releasing texture",
+					fallbackErr,
+					{ module: "UnifiedCbctSharedGlEngine" },
+				);
+			}
+		}
+
+		if (!uploadSucceeded) {
+			gl.bindTexture(gl.TEXTURE_3D, null);
+			gl.deleteTexture(texture);
+			return null;
 		}
 
 		const affine =
@@ -256,6 +293,8 @@ export class UnifiedCbctSharedGlEngine {
 						volume.dimensions,
 					);
 
+		this.gl = gl;
+		activeUnifiedGlEngines.add(this);
 		this.activeDataRef = volume.data;
 		this.activeHandle = {
 			volumeId: volume.id,
@@ -269,6 +308,7 @@ export class UnifiedCbctSharedGlEngine {
 	}
 
 	public dispose(): void {
+		activeUnifiedGlEngines.delete(this);
 		if (this.gl) {
 			invalidateR16fProbeCache(this.gl);
 			if (this.activeHandle) {

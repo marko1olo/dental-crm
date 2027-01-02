@@ -74,6 +74,34 @@ const WORKING_ARCH_MIP_MAX_DIM = 256;
  * - Mandible sits ABOVE mandibular body, symphysis & chin (`boneZ < enamZ` & low superior air).
  * Returns `"unknown"` when evidence is ambiguous or FOV is tall enough to hold both jaws.
  */
+function resolveVolumeZDirectionSign(volume: CbctVoxelVolume): 1 | -1 {
+	const iop = volume.imageOrientationPatient;
+	let normalZSign: 1 | -1 = 1;
+	if (iop && iop.length >= 6) {
+		const rx = iop[0];
+		const ry = iop[1];
+		const cx = iop[3];
+		const cy = iop[4];
+		if (
+			typeof rx === "number" &&
+			typeof ry === "number" &&
+			typeof cx === "number" &&
+			typeof cy === "number" &&
+			Number.isFinite(rx) &&
+			Number.isFinite(ry) &&
+			Number.isFinite(cx) &&
+			Number.isFinite(cy)
+		) {
+			const nz = rx * cy - ry * cx;
+			if (Math.abs(nz) > 1e-4) {
+				normalZSign = nz < 0 ? -1 : 1;
+			}
+		}
+	}
+	const spacingSign: 1 | -1 = volume.spacingMm.z < 0 ? -1 : 1;
+	return (normalZSign * spacingSign) as 1 | -1;
+}
+
 function inferSingleJawPresenceFromVolume(
 	volume: CbctVoxelVolume,
 	calibration: CbctHuCalibrationResult,
@@ -87,9 +115,11 @@ function inferSingleJawPresenceFromVolume(
 	const sliceVox = W * H;
 	const zLo = volume.originMm.z;
 	const spZ = volume.spacingMm.z || 0.25;
+	const zDirSign = resolveVolumeZDirectionSign(volume);
 	const enamelMin = Math.max(1500, calibration.enamelThresholdHu);
 	const cortMin = Math.max(550, calibration.corticalBoneThresholdHu);
-	const metalSkip = Math.max(3200, (calibration.metalArtifactThresholdHu || 2800) + 400);
+	const metalCapHu = Math.max(cortMin + 1, calibration.metalArtifactThresholdHu);
+	const metalSkip = Math.max(enamelMin + 400, metalCapHu + 400);
 	const stepXY = Math.max(2, Math.floor(Math.min(W, H) / 72));
 	const stepZ = Math.max(1, Math.floor(D / 36));
 	let enamWZ = 0;
@@ -109,7 +139,7 @@ function inferSingleJawPresenceFromVolume(
 					enamW += w;
 				}
 				if (hu >= cortMin) {
-					const w = Math.min(hu, 2800) - cortMin;
+					const w = Math.min(hu, metalCapHu) - cortMin;
 					boneWZ += zMm * w;
 					boneW += w;
 				}
@@ -117,7 +147,7 @@ function inferSingleJawPresenceFromVolume(
 		}
 	}
 	if (enamW < 200 || boneW < 200) return "unknown";
-	const boneMinusEnamMm = boneWZ / boneW - enamWZ / enamW;
+	const boneMinusEnamMm = (boneWZ / boneW - enamWZ / enamW) * zDirSign;
 
 	const bandAirPct = (f0: number, f1: number): number => {
 		let air = 0;
@@ -154,8 +184,10 @@ function inferSingleJawPresenceFromVolume(
 		}
 		return tot >= 20 ? (air * 100) / tot : 0;
 	};
-	const airLow = bandAirPct(0.08, 0.38);
-	const airHigh = bandAirPct(0.62, 0.92);
+	const airBand0 = bandAirPct(0.08, 0.38);
+	const airBand1 = bandAirPct(0.62, 0.92);
+	const airLow = zDirSign >= 0 ? airBand0 : airBand1;
+	const airHigh = zDirSign >= 0 ? airBand1 : airBand0;
 	if (boneMinusEnamMm >= 3.0 && airHigh >= 10.0 && airHigh >= airLow + 5.0) {
 		return "maxilla_only";
 	}

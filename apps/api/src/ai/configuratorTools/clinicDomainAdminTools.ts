@@ -420,66 +420,66 @@ export const manageStaffAndRbacTool: DentalToolEntry<
 						id: doctorCommissions.id,
 						commissionPercent: doctorCommissions.commissionPercent,
 						specialty: doctorCommissions.specialty,
+						serviceCategory: doctorCommissions.serviceCategory,
+						materialCostDeductionPct: doctorCommissions.materialCostDeductionPct,
+						labCostDeductionPct: doctorCommissions.labCostDeductionPct,
 						isActive: doctorCommissions.isActive,
 					})
 					.from(doctorCommissions)
 					.where(
 						and(
 							eq(doctorCommissions.organizationId, actor.organizationId),
-							eq(doctorCommissions.userId, staffId),
+							or(
+								eq(doctorCommissions.userId, staffId),
+								eq(doctorCommissions.doctorId, staffId),
+							),
 							eq(doctorCommissions.isActive, true),
 						),
 					)
+					.orderBy(
+						desc(doctorCommissions.effectiveFrom),
+						desc(doctorCommissions.createdAt),
+						desc(doctorCommissions.id),
+					)
 					.limit(1);
-				let savedCommission:
-					| {
-							id: string;
-							commissionPercent: string;
-							specialty: string | null;
-							isActive: boolean;
-					  }
-					| undefined;
 				if (existing) {
-					const [updated] = await tx
+					await tx
 						.update(doctorCommissions)
-						.set({
-							commissionPercent: pctStr,
-							commissionPct: pctStr,
-							...(args.specialty ? { specialty: args.specialty } : {}),
-						})
+						.set({ isActive: false })
 						.where(
 							and(
-								eq(doctorCommissions.id, existing.id),
 								eq(doctorCommissions.organizationId, actor.organizationId),
+								or(
+									eq(doctorCommissions.userId, staffId),
+									eq(doctorCommissions.doctorId, staffId),
+								),
+								eq(doctorCommissions.isActive, true),
 							),
-						)
-						.returning({
-							id: doctorCommissions.id,
-							commissionPercent: doctorCommissions.commissionPercent,
-							specialty: doctorCommissions.specialty,
-							isActive: doctorCommissions.isActive,
-						});
-					savedCommission = updated;
-				} else {
-					const [inserted] = await tx
-						.insert(doctorCommissions)
-						.values({
-							organizationId: actor.organizationId,
-							userId: staffId,
-							doctorId: staffId,
-							specialty: args.specialty ?? "universal",
-							commissionPercent: pctStr,
-							commissionPct: pctStr,
-							isActive: true,
-						})
-						.returning({
-							id: doctorCommissions.id,
-							commissionPercent: doctorCommissions.commissionPercent,
-							specialty: doctorCommissions.specialty,
-							isActive: doctorCommissions.isActive,
-						});
-					savedCommission = inserted;
+						);
 				}
+				const effectiveFrom = new Date();
+				const [savedCommission] = await tx
+					.insert(doctorCommissions)
+					.values({
+						organizationId: actor.organizationId,
+						userId: staffId,
+						doctorId: staffId,
+						specialty: args.specialty ?? existing?.specialty ?? "universal",
+						...(existing?.serviceCategory ? { serviceCategory: existing.serviceCategory } : {}),
+						commissionPercent: pctStr,
+						commissionPct: pctStr,
+						materialCostDeductionPct: existing?.materialCostDeductionPct ?? "0",
+						labCostDeductionPct: existing?.labCostDeductionPct ?? "0",
+						isActive: true,
+						effectiveFrom,
+					})
+					.returning({
+						id: doctorCommissions.id,
+						commissionPercent: doctorCommissions.commissionPercent,
+						specialty: doctorCommissions.specialty,
+						isActive: doctorCommissions.isActive,
+						effectiveFrom: doctorCommissions.effectiveFrom,
+					});
 				const oldState = existing
 					? {
 							commissionId: existing.id,

@@ -4,7 +4,7 @@
  * и честной обработкой блокировок 409 без блокировки главных кнопок врача (8e).
  */
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, History, RotateCcw, ShieldAlert } from "lucide-react";
 import type { AiUndoLedgerItemSummary } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
@@ -14,6 +14,7 @@ import type { CopilotUndoBatchRecord } from "../../store/copilotStoreTypes";
 import { showToast } from "../GlobalToast";
 import { DenteBadge, DenteButton } from "../ui/index.js";
 import { AiUndoConflictError, executeUndoBatch } from "./client/v2v5AiBrainApi";
+import { ALL_CRM_UNDO_INVALIDATION_KEYS } from "./uiActionExecutor/crmCallDomainHandlers";
 import { UndoBatchHistoryCard } from "./UndoBatchHistoryCard";
 
 export interface AiActionUndoBarProps {
@@ -40,6 +41,15 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 	const [localItems, setLocalItems] = useState<readonly AiUndoLedgerItemSummary[] | undefined>(
 		undefined,
 	);
+	const undoSeqRef = useRef(0);
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+			undoSeqRef.current += 1;
+		};
+	}, []);
 
 	const activeIndex = selectedBatchId
 		? Math.max(0, batches.findIndex((b) => b.undoBatchId === selectedBatchId))
@@ -53,6 +63,8 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 	const handleSelectBatchIndex = (nextIndex: number) => {
 		const target = batches[nextIndex];
 		if (!target) return;
+		undoSeqRef.current += 1;
+		setIsUndoing(false);
 		setSelectedBatchId(target.undoBatchId);
 		setLocalItems(undefined);
 		setConflictText(null);
@@ -61,6 +73,7 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 
 	const handleUndoBatch = useCallback(async () => {
 		if (!activeBatchId) return;
+		const reqSeq = ++undoSeqRef.current;
 		setIsUndoing(true);
 		setConflictText(null);
 		setStatusNote(null);
@@ -74,23 +87,18 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 				skippedCount: res.skippedCount,
 			});
 
-			invalidateClinicDomainQueries(denteQueryClient, [
-				"visits",
-				"appointments",
-				"schedule",
-				"odontogram",
-				"treatmentPlans",
-				"invoices",
-				"billing",
-				"patients",
-				"documents",
-			]);
+			invalidateClinicDomainQueries(denteQueryClient, ALL_CRM_UNDO_INVALIDATION_KEYS);
 			emitClinicEvent("schedule:refresh", { source: "ai_undo_batch" });
 			emitClinicEvent("odontogram:update", { source: "ai_undo_batch" });
 			emitClinicEvent("visit:updated", { source: "ai_undo_batch" });
 			emitClinicEvent("treatment-plan:updated", { source: "ai_undo_batch" });
 			emitClinicEvent("invoices:updated", { source: "ai_undo_batch" });
 			emitClinicEvent("billing:refresh", { source: "ai_undo_batch" });
+			emitClinicEvent("patient:updated", { source: "ai_undo_batch" });
+			emitClinicEvent("inventory:updated", { source: "ai_undo_batch" });
+			emitClinicEvent("labOrder:updated", { source: "ai_undo_batch" });
+			emitClinicEvent("radiology:xray-updated", { source: "ai_undo_batch" });
+			emitClinicEvent("soft-refresh", { source: "ai_undo_batch" });
 
 			const summaryText =
 				res.skippedCount > 0
@@ -98,21 +106,26 @@ export const AiActionUndoBar: React.FC<AiActionUndoBarProps> = ({
 					: res.revertedCount > 0
 						? `Отменено изменений: ${res.revertedCount}`
 						: "Пакет уже отменён ранее";
+			showToast(summaryText, res.skippedCount > 0 ? "info" : "success");
+			if (!mountedRef.current || reqSeq !== undoSeqRef.current) return;
 			setStatusNote(summaryText);
 			setLocalItems(undefined);
-			showToast(summaryText, res.skippedCount > 0 ? "info" : "success");
 		} catch (err: unknown) {
 			if (err instanceof AiUndoConflictError) {
-				setConflictText(err.message);
 				showToast(err.message, "warning");
+				if (!mountedRef.current || reqSeq !== undoSeqRef.current) return;
+				setConflictText(err.message);
 			} else {
 				const msg =
 					err instanceof Error ? err.message : "Не удалось отменить пакет действий";
-				setConflictText(msg);
 				showToast(msg, "error");
+				if (!mountedRef.current || reqSeq !== undoSeqRef.current) return;
+				setConflictText(msg);
 			}
 		} finally {
-			setIsUndoing(false);
+			if (mountedRef.current && reqSeq === undoSeqRef.current) {
+				setIsUndoing(false);
+			}
 		}
 	}, [activeBatchId, apiBaseUrl, onBatchOutcome]);
 

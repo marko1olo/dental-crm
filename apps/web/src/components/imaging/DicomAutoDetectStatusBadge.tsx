@@ -20,7 +20,7 @@ export const DicomAutoDetectStatusBadge: React.FC<DicomAutoDetectStatusBadgeProp
 	className = "",
 	onStudyBound,
 }) => {
-	const { status, pendingCount, fetchStatus } = useDicomDaemonStatus();
+	const { status, pendingCount, error, fetchStatus } = useDicomDaemonStatus();
 	const [isModalOpen, setIsModalOpen] = useState(false);
 
 	const hasPending = pendingCount > 0;
@@ -40,9 +40,11 @@ export const DicomAutoDetectStatusBadge: React.FC<DicomAutoDetectStatusBadgeProp
 					color: hasPending ? "var(--warn-fg)" : "var(--ink)",
 				}}
 				title={
-					isDaemonActive
-						? `Автопоиск снимков КТ включён (папок: ${status?.activeRoots.length ?? 0}). Нажмите, чтобы открыть очередь.`
-						: "Фоновый поиск снимков с томографа. Нажмите для настройки."
+					error
+						? `Служба автопоиска КТ: ${error}. Нажмите, чтобы открыть очередь и повторить.`
+						: isDaemonActive
+							? `Автопоиск снимков КТ включён (папок: ${status?.activeRoots.length ?? 0}). Нажмите, чтобы открыть очередь.`
+							: "Фоновый поиск снимков с томографа. Нажмите для настройки."
 				}
 			>
 				<span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">

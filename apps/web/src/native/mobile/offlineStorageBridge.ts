@@ -13,6 +13,7 @@ import {
 	safeSessionStorageRemoveItem,
 } from "../../lib/safeLocalStorage";
 import { buildOrgScopedStorageKey, resolveActiveOfflineOrgScope } from "../../lib/orgScope";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { logger } from "../../utils/logger";
 import { getMobileNativeApi, isNativePlatform } from "./platform";
 import {
@@ -23,7 +24,7 @@ import {
 import {
 	deleteSecureToken,
 	readSecureToken,
-	writeSecureToken,
+	writeSecureTokenWithMeta,
 	type SecureTokenStorageDeps,
 	type SecureTokenStore,
 } from "./secureTokenStorageCore";
@@ -550,19 +551,41 @@ async function buildSecureTokenDeps(): Promise<SecureTokenStorageDeps> {
 export async function saveSecureToken(
 	key: string,
 	value: string,
-): Promise<{ success: boolean; error?: string | undefined }> {
+): Promise<{
+	success: boolean;
+	persisted?: boolean | undefined;
+	storage?: "secure_storage" | "session_fallback" | undefined;
+	error?: string | undefined;
+}> {
 	const api = getMobileNativeApi();
 	if (api?.setSecureSecret) {
-		return api.setSecureSecret(key, value);
+		const res = await api.setSecureSecret(key, value);
+		if (res.success) {
+			return { ...res, persisted: true, storage: "secure_storage" };
+		}
+		return { ...res, persisted: false };
 	}
 	const deps = await buildSecureTokenDeps();
-	const target = await writeSecureToken(deps, key, value);
-	if (target === "failed") {
+	const result = await writeSecureTokenWithMeta(deps, key, value);
+	if (!result.success || result.storage === "none") {
 		const msg = "Secure token storage unavailable";
-		logger.warn("[offlineStorageBridge] secure token write failed", { key });
-		return { success: false, error: msg };
+		clientLogger.warn("[offlineStorageBridge] secure token write failed", {
+			key,
+			fallbackReason: result.fallbackReason,
+		});
+		return { success: false, persisted: false, error: msg };
 	}
-	return { success: true };
+	if (result.storage === "session_fallback") {
+		clientLogger.warn(
+			"[offlineStorageBridge] Secure token fell back to non-persistent sessionStorage",
+			{
+				key,
+				fallbackReason: result.fallbackReason ?? (deps.secureStore ? "secure_write_failed" : "no_secure_store"),
+			},
+		);
+		return { success: true, persisted: false, storage: "session_fallback" };
+	}
+	return { success: true, persisted: true, storage: "secure_storage" };
 }
 
 /**

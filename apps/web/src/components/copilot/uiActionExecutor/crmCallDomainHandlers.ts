@@ -44,6 +44,30 @@ const handleBillingDomain: CrmDomainHandler = (ctx) => {
 	emitBillingRefreshEvents(ctx.crmPatientId, ctx.action, ctx.invalidatedKeys, ctx.emittedEvents);
 };
 
+export const CRM_DOMAIN_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+	patients: ["patients"],
+	emk: ["visits", "patients"],
+	odontogram: ["odontogram", "patients", "visits"],
+	schedule: ["appointments", "schedule", "visits"],
+	plans: ["treatment-plans", "treatmentPlans", "patients"],
+	billing: ["billing", "invoices", "cashbox", "patients"],
+	cashbox: ["cashbox", "billing", "invoices", "patients"],
+	documents: ["documents", "documents-studio-patient", "patients"],
+	inventory: ["inventory"],
+	lab: ["labOrders"],
+	sanpin: ["sanpin", "inventory"],
+	comms: ["communications", "tasks", "dashboard"],
+	leads: ["leads", "patients", "appointments"],
+	imaging: ["imaging", "patients"],
+	specialties: ["periodontogram", "visits", "patients"],
+	staff_payroll: ["staff", "payroll", "settings", "staffChat"],
+	settings_ops: ["settings", "pricelist", "documents", "loyalty", "dashboard"],
+};
+
+export const ALL_CRM_UNDO_INVALIDATION_KEYS: readonly string[] = Array.from(
+	new Set(Object.values(CRM_DOMAIN_QUERY_KEYS).flat()),
+);
+
 const CRM_DOMAIN_HANDLERS = new Map<string, CrmDomainHandler>([
 	["patients", (ctx) => {
 		emitClinicEvent("patient:updated", { patientId: ctx.crmPatientId });
@@ -52,7 +76,7 @@ const CRM_DOMAIN_HANDLERS = new Map<string, CrmDomainHandler>([
 			emitClinicEvent("family:data-changed", { patientId: ctx.crmPatientId });
 			ctx.emittedEvents.push("family:data-changed");
 		}
-		invalidateKeys(["patients"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.patients ?? ["patients"], ctx.invalidatedKeys);
 		if (ctx.crmPatientId) invalidatePatientScopedKeys(ctx.crmPatientId, ctx.invalidatedKeys);
 	}],
 	["emk", (ctx) => {
@@ -61,7 +85,7 @@ const CRM_DOMAIN_HANDLERS = new Map<string, CrmDomainHandler>([
 		emitClinicEvent("visit:updated", { patientId: ctx.crmPatientId });
 		emitClinicEvent("emk:updated", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("visit:updated", "emk:updated");
-		invalidateKeys(["visits", "patients"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.emk ?? ["visits", "patients"], ctx.invalidatedKeys);
 		if (ctx.crmPatientId) invalidatePatientScopedKeys(ctx.crmPatientId, ctx.invalidatedKeys);
 	}],
 	["odontogram", (ctx) => {
@@ -78,13 +102,13 @@ const CRM_DOMAIN_HANDLERS = new Map<string, CrmDomainHandler>([
 		emitClinicEvent("schedule:refresh", { patientId: ctx.crmPatientId });
 		emitClinicEvent("schedule:appointment-status-updated", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("schedule:refresh", "schedule:appointment-status-updated");
-		invalidateKeys(["appointments", "visits"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.schedule ?? ["appointments", "schedule", "visits"], ctx.invalidatedKeys);
 	}],
 	["plans", (ctx) => {
 		emitClinicEvent("treatment-plan:updated", { patientId: ctx.crmPatientId });
 		emitClinicEvent("treatment-plan:reload", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("treatment-plan:updated", "treatment-plan:reload");
-		invalidateKeys(["treatment-plans", "patients"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.plans ?? ["treatment-plans", "treatmentPlans", "patients"], ctx.invalidatedKeys);
 		if (ctx.crmPatientId) invalidatePatientScopedKeys(ctx.crmPatientId, ctx.invalidatedKeys);
 	}],
 	["billing", handleBillingDomain],
@@ -92,40 +116,40 @@ const CRM_DOMAIN_HANDLERS = new Map<string, CrmDomainHandler>([
 	["documents", (ctx) => {
 		emitClinicEvent("emk:updated", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("emk:updated");
-		invalidateKeys(["documents", "documents-studio-patient", "patients"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.documents ?? ["documents", "documents-studio-patient", "patients"], ctx.invalidatedKeys);
 		if (ctx.crmPatientId) invalidatePatientScopedKeys(ctx.crmPatientId, ctx.invalidatedKeys);
 	}],
 	["inventory", (ctx) => {
 		emitClinicEvent("inventory:reload", undefined);
 		emitClinicEvent("inventory:updated", undefined);
 		ctx.emittedEvents.push("inventory:reload", "inventory:updated");
-		invalidateKeys(["inventory"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.inventory ?? ["inventory"], ctx.invalidatedKeys);
 	}],
 	["lab", (ctx) => {
 		emitClinicEvent("labOrder:updated", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("labOrder:updated");
-		invalidateKeys(["labOrders"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.lab ?? ["labOrders"], ctx.invalidatedKeys);
 	}],
 	["sanpin", (ctx) => {
 		emitClinicEvent("soft-refresh", { source: `crm_call:sanpin:${ctx.action}` });
 		ctx.emittedEvents.push("soft-refresh");
-		invalidateKeys(["sanpin", "inventory"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.sanpin ?? ["sanpin", "inventory"], ctx.invalidatedKeys);
 	}],
 	["comms", (ctx) => {
 		emitClinicEvent("soft-refresh", { source: `crm_call:comms:${ctx.action}` });
 		ctx.emittedEvents.push("soft-refresh");
-		invalidateKeys(["communications", "tasks", "dashboard"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.comms ?? ["communications", "tasks", "dashboard"], ctx.invalidatedKeys);
 	}],
 	["leads", (ctx) => {
 		emitClinicEvent("schedule:refresh", { patientId: ctx.crmPatientId });
 		emitClinicEvent("soft-refresh", { source: `crm_call:leads:${ctx.action}` });
 		ctx.emittedEvents.push("schedule:refresh", "soft-refresh");
-		invalidateKeys(["leads", "patients", "appointments"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.leads ?? ["leads", "patients", "appointments"], ctx.invalidatedKeys);
 	}],
 	["imaging", (ctx) => {
 		emitClinicEvent("radiology:xray-updated", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("radiology:xray-updated");
-		invalidateKeys(["imaging", "patients"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.imaging ?? ["imaging", "patients"], ctx.invalidatedKeys);
 	}],
 	["specialties", (ctx) => {
 		if (ctx.action.includes("perio")) {
@@ -134,18 +158,18 @@ const CRM_DOMAIN_HANDLERS = new Map<string, CrmDomainHandler>([
 		}
 		emitClinicEvent("visit:updated", { patientId: ctx.crmPatientId });
 		ctx.emittedEvents.push("visit:updated");
-		invalidateKeys(["periodontogram", "visits", "patients"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.specialties ?? ["periodontogram", "visits", "patients"], ctx.invalidatedKeys);
 		if (ctx.crmPatientId) invalidatePatientScopedKeys(ctx.crmPatientId, ctx.invalidatedKeys);
 	}],
 	["staff_payroll", (ctx) => {
 		emitClinicEvent("soft-refresh", { source: `crm_call:staff_payroll:${ctx.action}` });
 		ctx.emittedEvents.push("soft-refresh");
-		invalidateKeys(["staff", "payroll", "settings", "staffChat"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.staff_payroll ?? ["staff", "payroll", "settings", "staffChat"], ctx.invalidatedKeys);
 	}],
 	["settings_ops", (ctx) => {
 		emitClinicEvent("soft-refresh", { source: `crm_call:settings_ops:${ctx.action}` });
 		ctx.emittedEvents.push("soft-refresh");
-		invalidateKeys(["settings", "pricelist", "documents", "loyalty", "dashboard"], ctx.invalidatedKeys);
+		invalidateKeys(CRM_DOMAIN_QUERY_KEYS.settings_ops ?? ["settings", "pricelist", "documents", "loyalty", "dashboard"], ctx.invalidatedKeys);
 	}],
 ]);
 

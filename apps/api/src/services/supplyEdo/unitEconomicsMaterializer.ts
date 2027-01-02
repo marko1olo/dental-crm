@@ -598,9 +598,12 @@ export async function recomputeVisitUnitEconomics(
 			organizationId,
 			doctorUserId,
 			undefined,
-			financeParams.defaultDoctorCommissionPercent !== null
-				? { fallbackBasePercent: financeParams.defaultDoctorCommissionPercent }
-				: undefined,
+			{
+				...(financeParams.defaultDoctorCommissionPercent !== null
+					? { fallbackBasePercent: financeParams.defaultDoctorCommissionPercent }
+					: {}),
+				effectiveAsOfDate: anchorDate,
+			},
 		);
 		if (
 			!commCtx.rateConfigured &&

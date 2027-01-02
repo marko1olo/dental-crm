@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { showToast } from "../../GlobalToast.js";
+import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	bindDicomDaemonPatientApi,
@@ -18,11 +19,26 @@ import {
 } from "../../../services/imagingApi";
 import type { PendingStudyItem, DicomImportTabType, DicomDaemonStatus } from "./types";
 
+function isAbortError(err: unknown): boolean {
+	return (
+		(err instanceof DOMException && err.name === "AbortError") ||
+		(err instanceof Error && err.name === "AbortError")
+	);
+}
+
+function formatDicomDaemonLoadError(err: unknown, fallback: string): string {
+	if (err instanceof HttpResponseError && (err.status === 401 || err.status === 403)) {
+		return "Недостаточно прав для просмотра очереди и настроек автопоиска КТ.";
+	}
+	return err instanceof Error && err.message.trim().length > 0 ? err.message : fallback;
+}
+
 export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void) {
 	const [activeTab, setActiveTab] = useState<DicomImportTabType>("pending");
 	const [studies, setStudies] = useState<PendingStudyItem[]>([]);
 	const [daemonStatus, setDaemonStatus] = useState<DicomDaemonStatus | null>(null);
 	const [isLoading, setIsLoading] = useState<boolean>(true);
+	const [loadError, setLoadError] = useState<string | null>(null);
 	const [isScanning, setIsScanning] = useState<boolean>(false);
 	const [isTogglingDaemon, setIsTogglingDaemon] = useState<boolean>(false);
 	const [isSavingConfig, setIsSavingConfig] = useState<boolean>(false);
@@ -35,21 +51,47 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 		loadAbortRef.current = controller;
 		try {
 			setIsLoading(true);
+			setLoadError(null);
 			const [pendingRes, statusRes] = await Promise.allSettled([
 				fetchDicomDaemonPendingApi({ signal: controller.signal }),
 				fetchDicomDaemonStatusApi({ signal: controller.signal }),
 			]);
 			if (controller.signal.aborted) return;
+			const errors: string[] = [];
 			if (pendingRes.status === "fulfilled") {
 				setStudies(pendingRes.value.pendingStudies);
+			} else if (!isAbortError(pendingRes.reason)) {
+				clientLogger.warn("[useDicomImportManager] Failed to load pending DICOM studies", pendingRes.reason);
+				errors.push(
+					formatDicomDaemonLoadError(
+						pendingRes.reason,
+						"Не удалось загрузить очередь снимков КТ.",
+					),
+				);
 			}
 			if (statusRes.status === "fulfilled" && statusRes.value) {
 				setDaemonStatus(statusRes.value);
+			} else if (statusRes.status === "rejected" && !isAbortError(statusRes.reason)) {
+				clientLogger.warn("[useDicomImportManager] Failed to load DICOM daemon status", statusRes.reason);
+				const statusErr = formatDicomDaemonLoadError(
+					statusRes.reason,
+					"Не удалось загрузить статус службы автопоиска КТ.",
+				);
+				if (!errors.includes(statusErr)) {
+					errors.push(statusErr);
+				}
+			}
+			if (errors.length > 0) {
+				const combined = errors.join(" ");
+				setLoadError(combined);
+				showToast(combined, "error");
 			}
 		} catch (err: unknown) {
-			if (err instanceof DOMException && err.name === "AbortError") return;
+			if (isAbortError(err)) return;
+			const msg = formatDicomDaemonLoadError(err, "Не удалось загрузить статус демона КТ");
 			clientLogger.warn("[useDicomImportManager] Failed to load DICOM daemon queue", err);
-			showToast("Не удалось загрузить статус демона КТ", "error");
+			setLoadError(msg);
+			showToast(msg, "error");
 		} finally {
 			if (!controller.signal.aborted) {
 				setIsLoading(false);
@@ -112,6 +154,8 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 			if (data.success) {
 				showToast("Снимок скрыт из очереди", "info");
 				setStudies((prev) => prev.filter((s) => s.id !== studyId));
+			} else {
+				showToast(data.message || "Не удалось скрыть снимок из очереди", "error");
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[useDicomImportManager] Dismiss study failed", err);
@@ -166,9 +210,9 @@ export function useDicomImportManager(isOpen: boolean, onStudyBound?: () => void
 	};
 
 	return {
-		activeTab, setActiveTab, studies, daemonStatus, isLoading, isScanning,
+		activeTab, setActiveTab, studies, daemonStatus, isLoading, loadError, isScanning,
 		isTogglingDaemon, isSavingConfig, actionPendingId,
-		handleScanNow, handleBindPatient, handleDismiss,
+		loadData, handleScanNow, handleBindPatient, handleDismiss,
 		handleToggleDaemon, handleSaveDaemonConfig,
 	};
 }

@@ -298,6 +298,7 @@ export async function calculateDoctorProfitability(
 				and(
 					eq(doctorCommissions.organizationId, orgId),
 					eq(doctorCommissions.isActive, true),
+					...(endDate ? [lte(doctorCommissions.effectiveFrom, endDate)] : []),
 				),
 			)
 			.orderBy(desc(doctorCommissions.effectiveFrom), desc(doctorCommissions.createdAt), desc(doctorCommissions.id))

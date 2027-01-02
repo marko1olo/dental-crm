@@ -451,8 +451,8 @@ test("Mobile Android (.APK) & GS1 DataMatrix Verification Suite", async (t) => {
 	});
 
 	await t.test("Clinical document messenger sharing dispatches WhatsApp SOS and Telegram links safely", async () => {
-		// WhatsApp Share Link
-		const waLink = generateWhatsAppDocShareLink("89161234567", "Справка КНД 1151156 готова");
+		// WhatsApp Share Link (explicit RU countryCode for local 8->7 trunk conversion)
+		const waLink = generateWhatsAppDocShareLink("89161234567", "Справка КНД 1151156 готова", "RU");
 		assert.ok(waLink.startsWith("https://api.whatsapp.com/send?phone=79161234567&text="));
 		assert.ok(waLink.includes(encodeURIComponent("Справка КНД 1151156 готова")));
 

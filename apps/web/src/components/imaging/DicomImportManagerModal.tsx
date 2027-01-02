@@ -43,9 +43,9 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 }) => {
 	const resolvedClinicTz = useEffectiveClinicTimezone(clinicTimezone);
 	const {
-		activeTab, setActiveTab, studies, daemonStatus, isLoading, isScanning,
+		activeTab, setActiveTab, studies, daemonStatus, isLoading, loadError, isScanning,
 		isTogglingDaemon, isSavingConfig, actionPendingId,
-		handleScanNow, handleBindPatient, handleDismiss,
+		loadData, handleScanNow, handleBindPatient, handleDismiss,
 		handleToggleDaemon, handleSaveDaemonConfig,
 	} = useDicomImportManager(isOpen, onStudyBound);
 
@@ -89,6 +89,24 @@ export const DicomImportManagerModal: React.FC<DicomImportManagerModalProps> = (
 			/>
 
 			<div className="flex-1 overflow-y-auto p-6 space-y-4">
+				{loadError && !isLoading ? (
+					<div
+						className="p-3.5 rounded-xl border border-[var(--bad-fg)]/30 bg-[var(--bad-bg)] text-[var(--bad-fg)] flex flex-wrap items-center justify-between gap-3 text-xs"
+						role="alert"
+						data-testid="dicom-import-load-error"
+					>
+						<span>{loadError}</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void loadData()}
+							data-testid="btn-dicom-import-retry"
+						>
+							Повторить
+						</DenteButton>
+					</div>
+				) : null}
 				{isLoading ? (
 					<div className="flex flex-col items-center justify-center py-12 space-y-2 opacity-60">
 						<RefreshCw className="w-6 h-6 animate-spin" />

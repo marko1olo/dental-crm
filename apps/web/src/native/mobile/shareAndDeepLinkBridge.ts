@@ -4,6 +4,7 @@
  * dente:// deep link parser and WhatsApp / Telegram / Web Share API dispatcher.
  */
 
+import { normalizePhoneToE164 } from "@dental/shared";
 import type {
 	DenteDeepLinkAction,
 	DenteDeepLinkPayload,
@@ -13,6 +14,54 @@ import { getMobileNativeApi } from "./platform";
 import { triggerHaptic } from "./hapticsAndAudio";
 import { logger } from "../../utils/logger";
 import { copyToClinicClipboard } from "../../components/ui/CopyableValue";
+
+const DEEP_LINK_SEGMENT_ACTIONS: Readonly<Record<string, DenteDeepLinkAction>> = {
+	"open-visit": "open-visit",
+	visit: "open-visit",
+	visits: "open-visit",
+	"open-patient": "open-patient",
+	patient: "open-patient",
+	patients: "open-patient",
+	"open-invoice": "open-invoice",
+	invoice: "open-invoice",
+	invoices: "open-invoice",
+	"open-tax-cert": "open-tax-cert",
+	"tax-cert": "open-tax-cert",
+	tax: "open-tax-cert",
+	knd: "open-tax-cert",
+	"open-sanpin": "open-sanpin",
+	sanpin: "open-sanpin",
+};
+
+function resolveDeepLinkActionFromPath(actionPath: string): DenteDeepLinkAction {
+	const segments = actionPath
+		.split("/")
+		.map((segment) => segment.trim().toLowerCase())
+		.filter((segment) => segment.length > 0);
+	const firstSegment = segments[0];
+	if (!firstSegment) return "unknown";
+	return DEEP_LINK_SEGMENT_ACTIONS[firstSegment] ?? "unknown";
+}
+
+function normalizeSharePhoneDigits(phone: string, countryCode?: string | null): string {
+	const trimmed = (phone || "").trim();
+	if (!trimmed) return "";
+	const rawDigits = trimmed.replace(/\D/g, "");
+	if (!rawDigits) return "";
+	const hasExplicitInternational =
+		trimmed.startsWith("+") || (rawDigits.startsWith("00") && rawDigits.length >= 9);
+	const trimmedCountry = countryCode?.trim().toUpperCase() || "";
+	if (hasExplicitInternational) {
+		const normalized = normalizePhoneToE164(trimmed);
+		return normalized ? normalized.replace(/\D/g, "") : rawDigits;
+	}
+	if (trimmedCountry.length > 0) {
+		const normalized = normalizePhoneToE164(trimmed, trimmedCountry);
+		return normalized ? normalized.replace(/\D/g, "") : rawDigits;
+	}
+	// Never coerce ambiguous national digits (e.g. 11-digit leading '8') to RU +7 without explicit countryCode.
+	return rawDigits;
+}
 
 /**
  * Parses and normalizes incoming mobile deep link URL (e.g. `dente://open-visit?patientId=pat-100&visitId=vis-200`).
@@ -73,20 +122,8 @@ export function parseDenteDeepLink(rawUrl: string): DenteDeepLinkPayload | null 
 		}
 	}
 
-	// Normalize action
-	let action: DenteDeepLinkAction = "unknown";
-	const actLower = actionPath.toLowerCase();
-	if (actLower.includes("open-visit") || actLower.includes("visit")) {
-		action = "open-visit";
-	} else if (actLower.includes("open-patient") || actLower.includes("patient")) {
-		action = "open-patient";
-	} else if (actLower.includes("open-invoice") || actLower.includes("invoice")) {
-		action = "open-invoice";
-	} else if (actLower.includes("tax") || actLower.includes("knd")) {
-		action = "open-tax-cert";
-	} else if (actLower.includes("sanpin") || actLower.includes("kraft")) {
-		action = "open-sanpin";
-	}
+	// Normalize action strictly by path segment (never loose substring .includes())
+	const action = resolveDeepLinkActionFromPath(actionPath);
 
 	return {
 		protocol,
@@ -116,11 +153,12 @@ export function createDenteDeepLink(
 /**
  * Generates WhatsApp SOS direct messaging link for clinical document delivery.
  */
-export function generateWhatsAppDocShareLink(phone: string, text: string): string {
-	const cleanPhone = (phone || "").replace(/\D/g, "");
-	const normalizedPhone = cleanPhone.startsWith("8") && cleanPhone.length === 11
-		? `7${cleanPhone.slice(1)}`
-		: cleanPhone;
+export function generateWhatsAppDocShareLink(
+	phone: string,
+	text: string,
+	countryCode?: string | null,
+): string {
+	const normalizedPhone = normalizeSharePhoneDigits(phone, countryCode);
 	const encodedText = encodeURIComponent(text || "");
 	return `https://api.whatsapp.com/send?phone=${normalizedPhone}&text=${encodedText}`;
 }
@@ -143,6 +181,7 @@ export async function shareClinicalDocumentMobile(params: {
 	text?: string | undefined;
 	url?: string | undefined;
 	phone?: string | undefined;
+	countryCode?: string | null | undefined;
 	fallbackMessenger?: "whatsapp" | "telegram" | "clipboard" | undefined;
 }): Promise<MobileDocShareResult> {
 	const textContent = params.text || params.title;
@@ -192,9 +231,13 @@ export async function shareClinicalDocumentMobile(params: {
 
 	// 3. WhatsApp Direct Messenger Fallback
 	if (params.phone || params.fallbackMessenger === "whatsapp") {
-		const waLink = generateWhatsAppDocShareLink(params.phone || "", `${shareTitle}\n\n${textContent}\n${shareUrl}`);
+		const waLink = generateWhatsAppDocShareLink(
+			params.phone || "",
+			`${shareTitle}\n\n${textContent}\n${shareUrl}`,
+			params.countryCode,
+		);
 		if (typeof window !== "undefined") {
-			window.open(waLink, "_blank");
+			window.open(waLink, "_blank", "noopener,noreferrer");
 		}
 		triggerHaptic("light");
 		return { success: true, sharedVia: "whatsapp_sos", urlOrPayload: waLink };
@@ -204,7 +247,7 @@ export async function shareClinicalDocumentMobile(params: {
 	if (params.fallbackMessenger === "telegram") {
 		const tgLink = generateTelegramDocShareLink(`${shareTitle}\n\n${textContent}`, shareUrl);
 		if (typeof window !== "undefined") {
-			window.open(tgLink, "_blank");
+			window.open(tgLink, "_blank", "noopener,noreferrer");
 		}
 		triggerHaptic("light");
 		return { success: true, sharedVia: "telegram", urlOrPayload: tgLink };

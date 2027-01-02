@@ -9,7 +9,7 @@ export interface PendingStudyItem {
 	patientFullName: string | null;
 	kind: string;
 	modality: string | null;
-	capturedAt: string;
+	capturedAt: string | null;
 	storagePath: string | null;
 	sliceCount: number | null;
 	dimensions: string | null;

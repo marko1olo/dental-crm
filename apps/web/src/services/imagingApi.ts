@@ -125,6 +125,32 @@ function readNumberProp(obj: unknown, key: string): number | undefined {
 	return undefined;
 }
 
+function parseSafeNonNegativeBigIntBytes(value: unknown): number | null {
+	if (typeof value === "number") {
+		if (Number.isSafeInteger(value) && value >= 0) return value;
+		if (Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER) {
+			return Math.floor(value);
+		}
+		clientLogger.warn("[imagingApi] fileSizeBytes out of safe integer range", { value });
+		return null;
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (/^\d+$/.test(trimmed)) {
+			const bigVal = BigInt(trimmed);
+			if (bigVal <= BigInt(Number.MAX_SAFE_INTEGER)) {
+				return Number(bigVal);
+			}
+			clientLogger.warn("[imagingApi] BIGINT string fileSizeBytes exceeds MAX_SAFE_INTEGER", { value: trimmed });
+			return null;
+		}
+		if (trimmed.length > 0) {
+			clientLogger.warn("[imagingApi] Non-numeric fileSizeBytes received", { value: trimmed });
+		}
+	}
+	return null;
+}
+
 // ============================================================================
 // 1. PREVIEW BLOBS & 3D SCAN SESSIONS
 // ============================================================================
@@ -425,12 +451,12 @@ export async function fetchDicomDaemonPendingApi(
 				patientFullName: readOptionalStringProp(s, "patientFullName") ?? null,
 				kind: readOptionalStringProp(s, "kind") ?? "cbct",
 				modality: readOptionalStringProp(s, "modality") ?? null,
-				capturedAt: readOptionalStringProp(s, "capturedAt") ?? new Date().toISOString(),
+				capturedAt: readOptionalStringProp(s, "capturedAt") ?? null,
 				storagePath: readOptionalStringProp(s, "storagePath") ?? null,
 				sliceCount: typeof s.sliceCount === "number" ? s.sliceCount : null,
 				dimensions: readOptionalStringProp(s, "dimensions") ?? null,
 				voxelSpacing: readOptionalStringProp(s, "voxelSpacing") ?? null,
-				fileSizeBytes: typeof s.fileSizeBytes === "number" ? s.fileSizeBytes : null,
+				fileSizeBytes: parseSafeNonNegativeBigIntBytes(s.fileSizeBytes),
 				bindingStatus: readOptionalStringProp(s, "bindingStatus") ?? "unassigned",
 				bindingConfidence: typeof s.bindingConfidence === "number" ? s.bindingConfidence : 0,
 				dicomPatientName: readOptionalStringProp(s, "dicomPatientName") ?? null,
@@ -530,8 +556,11 @@ export async function triggerDicomDaemonScanNowApi(
 	const raw = await readJsonPayloadStrict(res, "Не удалось запустить сканирование КТ");
 	const unwrapped = unwrapApiEnvelope(raw);
 	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || typeof obj.success !== "boolean") {
+		throw new HttpResponseError("Сервер вернул некорректный ответ при запуске сканирования КТ", res.status);
+	}
 	return {
-		success: Boolean(obj?.success ?? true),
+		success: obj.success === true,
 		message: readOptionalStringProp(obj, "message"),
 	};
 }
@@ -550,8 +579,11 @@ export async function bindDicomDaemonPatientApi(
 	const raw = await readJsonPayloadStrict(res, "Не удалось привязать КТ к пациенту");
 	const unwrapped = unwrapApiEnvelope(raw);
 	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || typeof obj.success !== "boolean") {
+		throw new HttpResponseError("Сервер вернул некорректный ответ при привязке КТ к пациенту", res.status);
+	}
 	return {
-		success: Boolean(obj?.success ?? true),
+		success: obj.success === true,
 		message: readOptionalStringProp(obj, "message"),
 	};
 }
@@ -569,8 +601,11 @@ export async function dismissDicomDaemonStudyApi(
 	const raw = await readJsonPayloadStrict(res, "Не удалось скрыть снимок из очереди");
 	const unwrapped = unwrapApiEnvelope(raw);
 	const obj = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!obj || typeof obj.success !== "boolean") {
+		throw new HttpResponseError("Сервер вернул некорректный ответ при скрытии снимка из очереди", res.status);
+	}
 	return {
-		success: Boolean(obj?.success ?? true),
+		success: obj.success === true,
 		message: readOptionalStringProp(obj, "message"),
 	};
 }

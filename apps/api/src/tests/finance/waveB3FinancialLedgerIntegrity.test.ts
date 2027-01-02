@@ -1280,8 +1280,13 @@ describe("Wave B3-A: Financial Ledger Integrity (PG18 Real Integration)", () => 
 		});
 		assert.equal(payrollRes.statusCode, 200, payrollRes.body);
 		const stmt = JSON.parse(payrollRes.body).statement;
-		// Accrued 100 000, NDFL 13 000 -> net 87 000, minus 50 000 prior debt = 37 000 kop
-		assert.equal(stmt.netPayoutKopecks, 37_000);
+		// Accrued 100 000, NDFL 13 000 -> net after tax 87 000.
+		// Art. 137/138 Labor Code RF caps deduction for salaried employees at 20% = 17 400 kop:
+		// payout = 87 000 - 17 400 = 69 600 kop, deferred carry-over = 50 000 - 17 400 = 32 600 kop.
+		assert.equal(stmt.netPayoutKopecks, 69_600);
+		assert.equal(stmt.penaltiesTotalKopecks, 17_400);
+		assert.equal(stmt.laborCode137DeferredKopecks, 32_600);
+		assert.equal(stmt.negativeCarryOverKopecks, 32_600);
 
 		// Family Wallet lifecycle: topup 500 000 -> debit 200 000 -> block card refund from main -> refund 300 000 via cashless with psn taxationSystem
 		const topup = await familyWalletService.topup({

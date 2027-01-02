@@ -15,6 +15,7 @@ import { clearCachedActiveCbctVolume } from "./mpr/cbctStudioSyncChannel";
 import { releaseInt16ToHalfLut } from "./mpr/webgl/cbctR16fSupport";
 import { releaseGlReadPixelsScratch } from "./mpr/webgl/volumeGlContext/glRenderPipelines";
 import { disposeSharedCbctGlContext } from "./mpr/webgl/CbctVolumeGlContext";
+import { disposeAllUnifiedCbctSharedGlEngines } from "./mpr/webgl/UnifiedCbctSharedGlEngine";
 import { disposeSharedCbctWorkerBridge } from "./mpr/workerBridge/cbctWorkerBridgeCore";
 import { purgeWorkerVolumeCache } from "./mpr/sliceWorker/cbctWorkerVolumeLifecycle";
 import { teardownViewportCanvases } from "../../utils/viewportTeardownHelper";
@@ -178,6 +179,7 @@ export function setDicomImageLoaderPurgeHook(hook: (() => void) | null): void {
 
 export function purgeDicomImageLoader(): { readonly workerVolumesCleared: number; readonly purgeSequence: number } {
 	const workerVolumesCleared = purgeWorkerVolumeCache();
+	disposeAllUnifiedCbctSharedGlEngines();
 	disposeGlobalWebGl2PanoramicEngine();
 	releaseCbctFilterScratchBuffers();
 	releaseTrgScratchBuffers();
@@ -251,6 +253,7 @@ export function disposeCbctViewportSession(
 	}
 
 	disposeSharedCbctGlContext();
+	disposeAllUnifiedCbctSharedGlEngines();
 
 	const revokedObjectUrls = revokeAllCbctObjectUrls();
 	disposeSharedCbctWorkerBridge();

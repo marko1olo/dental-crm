@@ -105,9 +105,12 @@ describe("Wave V3-3D WebGL2 Shared Engine, OPFS Two-Tier Store & Collage Engines
 		assert.ok(ctx);
 		const h2 = engine.uploadOrGetVolume(ctx, vol);
 		assert.ok(h2);
+		const deletedBeforeDispose = deletedTexCount;
 		engine.dispose();
-		assert.equal(deletedTexCount, 1);
-		assert.equal(lostCtxCount, 1);
+		// Probe texture (1x1x1 R16F) is already deleted inside detectR16fLinearSupport; dispose deletes the volume texture once.
+		assert.equal(deletedTexCount - deletedBeforeDispose, 1);
+		// ensureContext calls dispose() once on the previous contextless upload handle, then explicit engine.dispose() calls loseContext again.
+		assert.equal(lostCtxCount, 2);
 	});
 
 	it("StreamingTwoTierVolumeStore keeps Tier-0 compact and extracts <= 12 MB native Tier-1 ROI", () => {
