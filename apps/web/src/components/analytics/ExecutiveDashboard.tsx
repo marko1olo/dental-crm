@@ -17,10 +17,10 @@ import {
 	BarChart3,
 	Building2,
 	Calculator,
+	ChevronDown,
 	CreditCard,
 	Download,
 	FileText,
-	MoreHorizontal,
 	Printer,
 	Repeat,
 	Users,
@@ -652,6 +652,69 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 			: []),
 	];
 
+	const renderExportMenuItems = (close: () => void) => (
+		<div className="flex flex-col gap-1" role="menu">
+			{showFinancialTab && (
+				<>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						fullWidth
+						role="menuitem"
+						className="justify-start max-md:min-h-[44px]"
+						data-testid="executive-export-csv-btn"
+						clinicalAutonomy
+						leftIcon={<Download className="w-4 h-4 text-current" />}
+						onClick={() => {
+							close();
+							void handleExportCsv();
+						}}
+					>
+						Скачать CSV
+					</DenteButton>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						fullWidth
+						role="menuitem"
+						className="justify-start max-md:min-h-[44px]"
+						data-testid="executive-export-pdf-btn"
+						clinicalAutonomy
+						leftIcon={<FileText className="w-4 h-4 text-current" />}
+						onClick={() => {
+							close();
+							void handleExportPdf();
+						}}
+					>
+						Скачать PDF
+					</DenteButton>
+				</>
+			)}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				className="justify-start max-md:min-h-[44px]"
+				data-testid="executive-export-print-btn"
+				clinicalAutonomy
+				leftIcon={<Printer className="w-4 h-4 text-current" />}
+				onClick={() => {
+					close();
+					handlePrint();
+				}}
+			>
+				Печать
+			</DenteButton>
+		</div>
+	);
+
+	const handleOpenPnl = () => {
+		if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
+		else if (onNavigateToSection) onNavigateToSection("financial_analytics");
+		else setIsPnlModalOpen(true);
+	};
+
 	return (
 		<div
 			className="executive-dashboard-container space-y-1.5 sm:space-y-4"
@@ -679,7 +742,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 							options={tabOptions.map((o) => ({ value: o.value, label: o.shortLabel ?? o.label }))}
 						/>
 					</div>
-					<div className="w-[138px] shrink-0">
+					<div className="w-[106px] shrink-0">
 						<DenteSelect
 							ariaLabel="Период сводки"
 							value={currentPeriod}
@@ -695,95 +758,42 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 							]}
 						/>
 					</div>
-					{activeTab !== "payroll" && (
-						<DentePopover
-							align="end"
-							side="bottom"
-							widthPx={205}
-							trigger={
-								<DenteButton
-									variant="secondary"
-									size="sm"
-									className="min-h-[44px] h-11 min-w-[44px] w-11 px-0 shrink-0"
-									clinicalAutonomy
-									title="Скачать и распечатать отчёт"
-									aria-label="Скачать"
-									leftIcon={<Download className="w-4 h-4 shrink-0" />}
-								/>
-							}
-						>
-							{(close) => (
-								<div className="flex flex-col gap-1">
-									{showFinancialTab && (
-										<>
-											<DenteButton
-												variant="ghost"
-												size="sm"
-												fullWidth
-												className="justify-start min-h-[44px]"
-												clinicalAutonomy
-												leftIcon={<Download className="w-4 h-4 text-[var(--primary-text)]" />}
-												onClick={() => {
-													close();
-													void handleExportCsv();
-												}}
-											>
-												Скачать CSV
-											</DenteButton>
-											<DenteButton
-												variant="ghost"
-												size="sm"
-												fullWidth
-												className="justify-start min-h-[44px]"
-												clinicalAutonomy
-												leftIcon={<FileText className="w-4 h-4 text-[var(--primary-text)]" />}
-												onClick={() => {
-													close();
-													void handleExportPdf();
-												}}
-											>
-												Скачать PDF
-											</DenteButton>
-										</>
-									)}
+					{activeTab !== "payroll" &&
+						(showFinancialTab ? (
+							<DentePopover
+								align="end"
+								side="bottom"
+								widthPx={205}
+								ariaLabel="Экспорт и печать отчёта"
+								className="p-1.5"
+								trigger={
 									<DenteButton
-										variant="ghost"
+										variant="secondary"
 										size="sm"
-										fullWidth
-										className="justify-start min-h-[44px]"
+										className="min-h-[44px] h-11 px-2.5 text-xs font-medium shrink-0"
 										clinicalAutonomy
-										leftIcon={<Printer className="w-4 h-4 text-[var(--primary-text)]" />}
-										onClick={() => {
-											close();
-											handlePrint();
-										}}
+										data-testid="executive-mobile-export-menu-btn"
+										rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 									>
-										Распечатать
+										Экспорт
 									</DenteButton>
-								</div>
-							)}
-						</DentePopover>
-					)}
+								}
+							>
+								{(close) => renderExportMenuItems(close)}
+							</DentePopover>
+						) : (
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className="min-h-[44px] h-11 px-2.5 text-xs font-medium shrink-0"
+								clinicalAutonomy
+								leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
+								onClick={handlePrint}
+							>
+								Печать
+							</DenteButton>
+						))}
 				</div>
-
-				{activeTab !== "payroll" && showPnlButton && (
-					<DenteButton
-						variant="primary"
-						size="md"
-						fullWidth
-						className="md:hidden min-h-[44px] h-11 rounded-xl font-semibold"
-						clinicalAutonomy
-						data-testid="executive-mobile-pnl-cta"
-						leftIcon={<Calculator className="w-4 h-4 shrink-0" />}
-						onClick={() => {
-							if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
-							else if (onNavigateToSection) onNavigateToSection("financial_analytics");
-							else setIsPnlModalOpen(true);
-						}}
-					>
-						<span>Отчёт о прибыли</span>
-					</DenteButton>
-				)}
 
 				{activeTab !== "payroll" && (
 					<div className="hidden md:flex md:flex-row md:items-center md:justify-end gap-2 w-auto ml-auto">
@@ -804,47 +814,44 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 							/>
 						</div>
 						<div className="flex flex-wrap items-center gap-1.5 w-auto">
-							{showFinancialTab && (
-								<>
-									<DenteButton
-										variant="secondary"
-										size="sm"
-										className="shrink-0"
-										onClick={() => void handleExportCsv()}
-										data-testid="executive-export-csv-btn"
-										clinicalAutonomy
-										leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
-										title="Выгрузить сводный отчёт в CSV"
-									>
-										<span>Скачать CSV</span>
-									</DenteButton>
-
-									<DenteButton
-										variant="secondary"
-										size="sm"
-										className="shrink-0"
-										onClick={() => void handleExportPdf()}
-										data-testid="executive-export-pdf-btn"
-										clinicalAutonomy
-										leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
-										title="Скачать сводный отчёт в PDF"
-									>
-										<span>Скачать PDF</span>
-									</DenteButton>
-								</>
+							{showFinancialTab ? (
+								<DentePopover
+									align="end"
+									side="bottom"
+									widthPx={205}
+									ariaLabel="Экспорт и печать отчёта"
+									className="p-1.5"
+									trigger={
+										<DenteButton
+											variant="secondary"
+											size="sm"
+											className="shrink-0"
+											data-testid="executive-export-menu-btn"
+											clinicalAutonomy
+											leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
+											rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" />}
+											title="Выгрузить или распечатать отчёт"
+										>
+											Экспорт
+										</DenteButton>
+									}
+								>
+									{(close) => renderExportMenuItems(close)}
+								</DentePopover>
+							) : (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="shrink-0"
+									onClick={handlePrint}
+									clinicalAutonomy
+									data-testid="executive-export-print-btn"
+									leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
+									title="Распечатать отчёт"
+								>
+									<span>Печать</span>
+								</DenteButton>
 							)}
-
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className="shrink-0"
-								onClick={handlePrint}
-								clinicalAutonomy
-								leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
-								title="Распечатать отчёт"
-							>
-								<span>Печать</span>
-							</DenteButton>
 
 							{showPnlButton && (
 								<DenteButton
@@ -853,11 +860,7 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 									className="shrink-0"
 									clinicalAutonomy
 									leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
-									onClick={() => {
-										if (onOpenFinancialAnalytics) onOpenFinancialAnalytics();
-										else if (onNavigateToSection) onNavigateToSection("financial_analytics");
-										else setIsPnlModalOpen(true);
-									}}
+									onClick={handleOpenPnl}
 								>
 									<span>Отчёт о прибыли</span>
 								</DenteButton>
@@ -927,6 +930,23 @@ const ExecutiveDashboardContent: React.FC<ExecutiveDashboardProps> = (props) => 
 					</Suspense>
 				)}
 			</div>
+
+			{activeTab !== "payroll" && showPnlButton && (
+				<div className="md:hidden pt-1">
+					<DenteButton
+						variant="primary"
+						size="lg"
+						fullWidth
+						className="min-h-[52px] rounded-xl font-semibold shadow-md"
+						clinicalAutonomy
+						data-testid="executive-mobile-pnl-cta"
+						leftIcon={<Calculator className="w-4 h-4 shrink-0" />}
+						onClick={handleOpenPnl}
+					>
+						<span>Отчёт о прибыли</span>
+					</DenteButton>
+				</div>
+			)}
 
 			{isPnlModalOpen && showPnlButton && (
 				<Suspense fallback={null}>

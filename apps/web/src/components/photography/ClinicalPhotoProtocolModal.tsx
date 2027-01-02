@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Check, CheckCircle, Loader2, QrCode } from 'lucide-react';
+import { Camera, Check, CheckCircle, Loader2 } from 'lucide-react';
 import { PhotoSlotRecord, getSlotDefinitionById } from './photoGridPresets';
 import { PhotoGridSixSlots } from './PhotoGridSixSlots';
 import { BeforeAfterComparisonView } from './BeforeAfterComparisonView';
@@ -374,6 +374,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 							onNativeCameraCapture={() => {
 								void handleNativeCameraCapture();
 							}}
+							onOpenQrBridge={() => setIsQrBridgeOpen(true)}
 							onTriggerUploadSlot={(id) => {
 								currentSlotRef.current = id;
 								openPhotoFilePicker({
@@ -634,29 +635,16 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 					})()}
 				</div>
 				<div className="photo-protocol-footer">
-					<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="md"
-							className="max-md:min-h-[44px] max-md:!px-2.5 max-md:!text-[13px] shrink-0"
-							onClick={onClose}
-							data-testid="btn-cancel-photo-protocol"
-						>
-							Отмена
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="md"
-							className="sm:hidden min-h-[44px] !px-2.5 !text-[13px] font-medium shrink-0"
-							onClick={() => setIsQrBridgeOpen(true)}
-							aria-label="Снять с телефона по QR"
-							leftIcon={<QrCode size={16} />}
-						>
-							С телефона
-						</DenteButton>
-					</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						className="max-md:min-h-[44px] max-md:px-4 max-md:text-sm shrink-0"
+						onClick={onClose}
+						data-testid="btn-cancel-photo-protocol"
+					>
+						Отмена
+					</DenteButton>
 					<DenteButton
 						type="button"
 						variant={
@@ -673,7 +661,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 								: 'primary'
 						}
 						size="md"
-						className="max-md:min-h-[44px] max-md:!px-3 max-md:!text-[13px] shrink-0"
+						className="max-md:min-h-[44px] max-md:px-4 max-md:text-sm shrink-0"
 						onClick={() => void handleSaveProtocol()}
 						data-testid="btn-save-photo-protocol"
 						leftIcon={isSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}

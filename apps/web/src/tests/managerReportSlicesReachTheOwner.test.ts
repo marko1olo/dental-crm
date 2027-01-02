@@ -202,7 +202,7 @@ describe("разрезы отчётов управляющего доходят 
 				onPeriodChange: () => {},
 			}),
 		);
-		assert.equal(html.includes('data-testid="executive-export-csv-btn"'), true);
+		assert.equal(html.includes('data-testid="executive-export-menu-btn"'), true);
 		assert.equal(html.includes('data-testid="executive-tab-rebooking"'), true);
 		assert.equal(html.includes('data-testid="executive-tab-receivables"'), true);
 	});
@@ -251,9 +251,9 @@ describe("разрезы отчётов управляющего доходят 
 			}),
 		);
 		assert.equal(
-			reportsHtml.includes('data-testid="executive-export-csv-btn"'),
+			reportsHtml.includes('data-testid="executive-export-menu-btn"'),
 			true,
-			"раздел reports обязан отрисовывать канонический ExecutiveDashboard",
+			"раздел reports обязан отрисовывать канонический ExecutiveDashboard с меню Экспорт",
 		);
 
 		const operationalHtml = renderToStaticMarkup(

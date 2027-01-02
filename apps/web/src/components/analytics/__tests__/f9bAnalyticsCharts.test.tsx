@@ -320,18 +320,19 @@ describe("F9-B Analytics Charts (6G Verification)", () => {
 		}
 	});
 
-	test("ExecutiveDashboard не дублирует кнопку печати на financial и chairs; Curator фильтры и карточка не клиппят", () => {
+	test("ExecutiveDashboard не дублирует кнопку печати и объединяет экспорт в единое меню Экспорт; Curator фильтры и карточка не клиппят", () => {
 		const finDashHtml = renderToStaticMarkup(
 			<ExecutiveDashboard period="month" initialTab="financial" />,
 		);
 		assert.equal((finDashHtml.match(/Распечатать сводку/g) ?? []).length, 0, "На financial нет второй кнопки печати");
-		assert.equal((finDashHtml.match(/>Печать</g) ?? []).length, 1, "В шапке ExecutiveDashboard ровно одна кнопка Печать");
+		assert.equal((finDashHtml.match(/data-testid="executive-export-menu-btn"/g) ?? []).length, 1, "В десктопной шапке ровно одно меню Экспорт");
+		assert.equal((finDashHtml.match(/data-testid="dente-chart-export-csv"/g) ?? []).length, 0, "В карточке графика нет дубля CSV");
 
 		const chairsDashHtml = renderToStaticMarkup(
 			<ExecutiveDashboard period="month" initialTab="chairs" />,
 		);
 		assert.equal((chairsDashHtml.match(/Печать отчёта/g) ?? []).length, 0, "На chairs нет второй кнопки печати");
-		assert.equal((chairsDashHtml.match(/>Печать</g) ?? []).length, 1, "В шапке ExecutiveDashboard ровно одна кнопка Печать");
+		assert.equal((chairsDashHtml.match(/data-testid="executive-export-menu-btn"/g) ?? []).length, 1, "На chairs ровно одно меню Экспорт");
 
 		const filtersHtml = renderToStaticMarkup(
 			<CuratorQueueFiltersBar

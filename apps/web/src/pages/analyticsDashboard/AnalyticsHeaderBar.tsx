@@ -123,7 +123,7 @@ export function AnalyticsHeaderBar({
 								size="sm"
 								className={`shrink-0 max-md:min-h-[44px] max-md:h-11 max-sm:px-2.5 ${
 									isMoreSectionActive
-										? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
+										? "border-[var(--primary)] text-[var(--primary-text)] bg-[var(--primary-soft)]"
 										: ""
 								}`}
 								aria-expanded={isSectionMoreOpen}
@@ -158,7 +158,7 @@ export function AnalyticsHeaderBar({
 										fullWidth
 										className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left sm:hidden ${
 											analyticsSection === "curators"
-												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+												? "bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 												: ""
 										}`}
 										role="menuitem"
@@ -168,7 +168,7 @@ export function AnalyticsHeaderBar({
 										}}
 										rightIcon={
 											analyticsSection === "curators" ? (
-												<Check size={14} className="text-[var(--primary)]" />
+												<Check size={14} className="text-[var(--primary-text)]" />
 											) : undefined
 										}
 									>
@@ -182,7 +182,7 @@ export function AnalyticsHeaderBar({
 									fullWidth
 									className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 										analyticsSection === "lost_patients"
-											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 											: ""
 									}`}
 									role="menuitem"
@@ -192,7 +192,7 @@ export function AnalyticsHeaderBar({
 									}}
 									rightIcon={
 										analyticsSection === "lost_patients" ? (
-											<Check size={14} className="text-[var(--primary)]" />
+											<Check size={14} className="text-[var(--primary-text)]" />
 										) : undefined
 									}
 								>
@@ -205,7 +205,7 @@ export function AnalyticsHeaderBar({
 									fullWidth
 									className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 										analyticsSection === "freed_slots"
-											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 											: ""
 									}`}
 									role="menuitem"
@@ -215,7 +215,7 @@ export function AnalyticsHeaderBar({
 									}}
 									rightIcon={
 										analyticsSection === "freed_slots" ? (
-											<Check size={14} className="text-[var(--primary)]" />
+											<Check size={14} className="text-[var(--primary-text)]" />
 										) : undefined
 									}
 								>
@@ -229,7 +229,7 @@ export function AnalyticsHeaderBar({
 										fullWidth
 										className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 											analyticsSection === "marketing"
-												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+												? "bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 												: ""
 										}`}
 										role="menuitem"
@@ -239,7 +239,7 @@ export function AnalyticsHeaderBar({
 										}}
 										rightIcon={
 											analyticsSection === "marketing" ? (
-												<Check size={14} className="text-[var(--primary)]" />
+												<Check size={14} className="text-[var(--primary-text)]" />
 											) : undefined
 										}
 									>
@@ -253,7 +253,7 @@ export function AnalyticsHeaderBar({
 									fullWidth
 									className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 										analyticsSection === "clinic"
-											? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 											: ""
 									}`}
 									role="menuitem"
@@ -263,7 +263,7 @@ export function AnalyticsHeaderBar({
 									}}
 									rightIcon={
 										analyticsSection === "clinic" ? (
-											<Check size={14} className="text-[var(--primary)]" />
+											<Check size={14} className="text-[var(--primary-text)]" />
 										) : undefined
 									}
 								>
@@ -278,7 +278,7 @@ export function AnalyticsHeaderBar({
 											variant="ghost"
 											size="sm"
 											fullWidth
-											className="justify-start text-left [&>span:last-child]:flex-1 [&>span:last-child]:text-left text-[var(--primary)] font-semibold"
+											className="justify-start text-left [&>span:last-child]:flex-1 [&>span:last-child]:text-left text-[var(--primary-text)] font-semibold"
 											role="menuitem"
 											onClick={() => {
 												if (onOpenExecutiveStudio) {
@@ -290,7 +290,7 @@ export function AnalyticsHeaderBar({
 											}}
 											data-testid="btn-open-executive-analytics-studio"
 											title="Открыть управленческую аналитику и кассу"
-											leftIcon={<TrendingUp size={14} className="text-[var(--primary)]" />}
+											leftIcon={<TrendingUp size={14} className="text-[var(--primary-text)]" />}
 										>
 											Управленческая студия
 										</DenteButton>
@@ -299,7 +299,7 @@ export function AnalyticsHeaderBar({
 											variant="ghost"
 											size="sm"
 											fullWidth
-											className="justify-start text-left [&>span:last-child]:flex-1 [&>span:last-child]:text-left text-[var(--primary)] font-semibold"
+											className="justify-start text-left [&>span:last-child]:flex-1 [&>span:last-child]:text-left text-[var(--primary-text)] font-semibold"
 											role="menuitem"
 											onClick={() => {
 												onOpenFinancialAnalytics();
@@ -307,7 +307,7 @@ export function AnalyticsHeaderBar({
 											}}
 											data-testid="btn-open-financial-analytics-modal"
 											title="Открыть финансовую аналитику доходов, расходов и кассовых остатков"
-											leftIcon={<DollarSign size={14} className="text-[var(--primary)]" />}
+											leftIcon={<DollarSign size={14} className="text-[var(--primary-text)]" />}
 										>
 											Финансовая аналитика
 										</DenteButton>
@@ -378,7 +378,7 @@ export function AnalyticsHeaderBar({
 								size="sm"
 								className={`max-md:min-h-[44px] ${
 									DATE_RANGES.slice(4).some((r) => r.value === dateRange)
-										? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
+										? "border-[var(--primary)] text-[var(--primary-text)] bg-[var(--primary-soft)]"
 										: ""
 								}`}
 								aria-expanded={isDateMoreOpen}
@@ -404,7 +404,7 @@ export function AnalyticsHeaderBar({
 										fullWidth
 										className={`justify-start text-left [&>span]:flex-1 [&>span]:text-left ${
 											dateRange === r.value
-												? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+												? "bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 												: ""
 										}`}
 										role="menuitem"
@@ -414,7 +414,7 @@ export function AnalyticsHeaderBar({
 										}}
 										rightIcon={
 											dateRange === r.value ? (
-												<Check size={13} className="text-[var(--primary)]" />
+												<Check size={13} className="text-[var(--primary-text)]" />
 											) : undefined
 										}
 									>
@@ -464,7 +464,7 @@ export function AnalyticsHeaderBar({
 						title="Обновить данные аналитики"
 						aria-label="Обновить данные аналитики"
 						data-testid="analytics-refresh-btn"
-						leftIcon={<RefreshCw size={13} className={loading ? "animate-spin text-[var(--primary)]" : ""} aria-hidden="true" />}
+						leftIcon={<RefreshCw size={13} className={loading ? "animate-spin text-[var(--primary-text)]" : ""} aria-hidden="true" />}
 					/>
 				</div>
 			</div>

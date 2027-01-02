@@ -13,6 +13,7 @@
 @import "./styles/photoCollage.css";
 @import "./styles/photoPrint.css";
 
+@layer legacy {
 /* Modal Container */
 .photo-protocol-modal-backdrop {
 	position: fixed;
@@ -111,8 +112,8 @@
 	}
 
 	.photo-slots-grid {
-		grid-template-columns: 1fr;
-		gap: 10px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
 	}
 
 	.ba-slider-container:not(.ba-slider-compact) {
@@ -124,4 +125,5 @@
 		grid-template-columns: repeat(2, 1fr);
 		gap: 8px;
 	}
+}
 }

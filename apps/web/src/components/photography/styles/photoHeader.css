@@ -2,6 +2,7 @@
  * Clinical Dental Photography — Header & Navigation Tabs
  */
 
+@layer legacy {
 .photo-protocol-header {
 	padding: 10px 16px;
 	border-bottom: 1px solid var(--line, #e2e8f0);
@@ -68,19 +69,17 @@
 
 .photo-protocol-tabs {
 	display: flex;
-	flex-wrap: wrap;
+	align-items: center;
 	max-width: 100%;
-	gap: 6px;
-	background: var(--paper, #ffffff);
-	padding: 4px;
-	border-radius: 10px;
-	border: 1px solid var(--line, #e2e8f0);
+	padding: 0;
+	border: 0;
+	background: transparent;
 }
 
 [data-theme="dark"] .photo-protocol-tabs,
 .dark .photo-protocol-tabs {
-	background: var(--paper-strong, var(--paper));
-	border-color: var(--line);
+	background: transparent;
+	border-color: transparent;
 }
 
 .photo-protocol-tab-btn {
@@ -103,10 +102,17 @@
 }
 
 .photo-protocol-tab-btn.active {
-	background: var(--paper-soft);
+	background: var(--paper);
 	color: var(--ink);
-	border: 1px solid var(--line);
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+	border: 0;
+	box-shadow: 0 1px 2px rgba(15, 30, 27, 0.10);
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .photo-protocol-tab-btn.active {
+	background: color-mix(in srgb, var(--ink) 22%, var(--elev));
+	color: var(--ink);
+	border: 0;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .photo-protocol-footer {
@@ -127,7 +133,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
-		padding: 4px 10px;
+		padding: 4px 10px 6px;
 		gap: 4px 6px;
 	}
 
@@ -176,12 +182,22 @@
 	.photo-protocol-tabs {
 		grid-column: 1 / -1;
 		grid-row: 2;
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 2px;
-		padding: 2px;
+		display: block;
 		width: 100%;
-		overflow: hidden;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		overflow: visible;
+	}
+
+	.photo-protocol-tabs .dente-segmented-bar {
+		padding: 2px;
+		gap: 2px;
+	}
+
+	.photo-protocol-tabs .dente-segmented-bar [role="tab"] {
+		min-height: 44px;
+		height: 44px;
 	}
 
 	.photo-protocol-tab-btn {
@@ -199,7 +215,8 @@
 
 	.photo-protocol-footer {
 		justify-content: space-between;
-		gap: 6px;
-		padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)) 10px;
+		gap: 8px;
+		padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)) 12px;
 	}
+}
 }

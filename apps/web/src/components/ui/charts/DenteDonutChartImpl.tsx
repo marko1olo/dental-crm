@@ -337,7 +337,7 @@ export const DenteDonutChartInner: React.FC<DenteDonutChartProps> = ({
 					{centerState.sharePct !== null ? (
 						<span
 							data-testid="dente-donut-center-share"
-							className="mt-0.5 text-[11px] leading-3.5 font-mono tabular-nums font-semibold text-[var(--primary-text)]"
+							className="mt-0.5 text-[11px] leading-3.5 font-sans tabular-nums font-semibold text-[var(--primary-text)]"
 						>
 							{formatChartPercent(centerState.sharePct)}
 						</span>
@@ -388,7 +388,7 @@ export const DenteDonutChartInner: React.FC<DenteDonutChartProps> = ({
 										showKopecks={showKopecks}
 										size="xs"
 									/>
-									<span className="text-[11px] font-mono tabular-nums text-[var(--ink-muted)] min-w-[34px] text-right">
+									<span className="text-[11px] font-sans tabular-nums text-[var(--ink-muted)] min-w-[34px] text-right">
 										{formatChartPercent(item.sharePct)}
 									</span>
 								</span>

@@ -2,38 +2,54 @@
  * Clinical Dental Photography — Slot Silhouette Guides & Touch Action Buttons
  */
 
+@layer legacy {
 .photo-silhouette-guide {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 12px;
+	gap: 10px;
 	padding: 16px;
 	text-align: center;
-	color: var(--muted, #94a3b8);
+	color: var(--ink-muted);
 }
 
 .photo-silhouette-svg {
-	width: 90px;
-	height: 90px;
+	width: 78px;
+	height: 78px;
 	stroke: currentColor;
 	fill: none;
-	stroke-width: 2;
-	stroke-dasharray: 4 3;
-	opacity: 0.7;
-	transition: all 0.2s ease;
+	stroke-width: 1.5;
+	opacity: 0.55;
+	transition: opacity 0.2s ease, stroke 0.2s ease;
 }
 
 .photo-slot-card:hover .photo-silhouette-svg {
-	stroke: var(--primary);
-	opacity: 1;
-	transform: scale(1.05);
+	stroke: var(--primary-text);
+	opacity: 0.9;
 }
 
 .photo-silhouette-label {
 	font-size: 13px;
 	font-weight: 500;
-	color: var(--muted, #64748b);
+	color: var(--ink-muted);
+}
+
+@media (max-width: 767.98px) {
+	.photo-silhouette-guide {
+		gap: 6px;
+		padding: 8px 6px;
+	}
+
+	.photo-silhouette-svg {
+		width: 44px;
+		height: 44px;
+	}
+
+	.photo-silhouette-label {
+		font-size: 11px;
+		line-height: 1.25;
+	}
 }
 
 .photo-slot-actions {
@@ -106,4 +122,5 @@
 .photo-touch-btn.danger:hover {
 	background: rgba(225, 29, 72, 0.08);
 	border-color: var(--danger, #e11d48);
+}
 }

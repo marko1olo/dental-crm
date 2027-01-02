@@ -154,7 +154,7 @@ export const DenteStatTile: React.FC<DenteStatTileProps> = ({
 			<div className="flex items-end justify-between gap-2.5 mt-1.5 min-w-0">
 				<div className="min-w-0 flex-1">
 					<div className="flex flex-wrap items-baseline gap-2 min-w-0">
-						<div className="text-lg leading-6 font-semibold text-[var(--ink)] font-mono tabular-nums min-w-0 truncate">
+						<div className="text-lg leading-6 font-semibold text-[var(--ink)] font-sans tabular-nums min-w-0 truncate">
 							{hoveredSpark ? (
 								<span data-testid="dente-stat-tile-spark-value">
 									{hoveredSpark.formattedValue}
@@ -174,7 +174,7 @@ export const DenteStatTile: React.FC<DenteStatTileProps> = ({
 						</div>
 						{!hoveredSpark && delta ? (
 							<span
-								className={`inline-flex items-center h-5 px-1.5 rounded-full text-[11px] font-mono tabular-nums font-medium shrink-0 ${DELTA_CLASSES[deltaTone]}`}
+								className={`inline-flex items-center h-5 px-1.5 rounded-full text-[11px] font-sans tabular-nums font-medium shrink-0 ${DELTA_CLASSES[deltaTone]}`}
 							>
 								{delta}
 							</span>

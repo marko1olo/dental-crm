@@ -349,7 +349,11 @@ function renderTreeWithTestDispatcher(rootElement: React.ReactElement): unknown 
 			internals.H = slot.hooks;
 			const rendered = (elType as (props: Record<string, unknown>) => unknown)(el.props);
 			if (elType.name === "DentePopover" && el.props.children !== undefined) {
-				return [expand(rendered, ctxMap), expand(el.props.children, ctxMap)];
+				const popoverBody =
+					typeof el.props.children === "function"
+						? (el.props.children as (close: () => void) => unknown)(() => {})
+						: el.props.children;
+				return [expand(rendered, ctxMap), expand(popoverBody, ctxMap)];
 			}
 			return expand(rendered, ctxMap);
 		}

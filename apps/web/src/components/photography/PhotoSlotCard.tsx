@@ -92,10 +92,12 @@ export const PhotoSlotCard: React.FC<PhotoSlotCardProps> = ({
 						) : null}
 					</div>
 				) : (
-					<div className="photo-silhouette-guide">
-						<svg viewBox="0 0 200 200" className="photo-silhouette-svg"><path d={slotDef.silhouetteSvgPath} /></svg>
-						<div className="photo-silhouette-label">Нажмите или перетащите фото</div>
-						<div style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>{slotDef.magnification} • {slotDef.recommendedAspectRatio}</div>
+					<div
+						className="photo-silhouette-guide"
+						title={`${slotDef.titleRu} · ${slotDef.magnification}`}
+					>
+						<svg viewBox="0 0 200 200" className="photo-silhouette-svg" aria-hidden="true"><path d={slotDef.silhouetteSvgPath} /></svg>
+						<div className="photo-silhouette-label">Нажмите, чтобы добавить фото</div>
 					</div>
 				)}
 			</div>

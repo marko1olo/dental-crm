@@ -364,18 +364,22 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	const isPositiveDelta = delta ? (delta.invertPolarity ? delta.valuePct <= 0 : delta.valuePct >= 0) : true;
 	const deltaSignPrefix = delta && delta.valuePct > 0 ? "+" : "";
 
-	const hasTypeControl = viewMode === "chart" && chartType !== undefined && onChartTypeChange !== undefined;
+	const isEmptyView = isEmpty;
+	const hasTypeControl = !isEmptyView && viewMode === "chart" && chartType !== undefined && onChartTypeChange !== undefined;
 	const hasSmoothControl =
+		!isEmptyView &&
 		viewMode === "chart" &&
 		smooth !== undefined &&
 		onSmoothChange !== undefined &&
 		(chartType === undefined || chartType !== "bar");
+	const showToggleControl = !isEmptyView && canToggleDataView;
+	const showCsvControl = !isEmptyView && canExportCsv;
 	const headerControls =
 		headerRightSlot ||
 		hasTypeControl ||
 		hasSmoothControl ||
-		canToggleDataView ||
-		canExportCsv ||
+		showToggleControl ||
+		showCsvControl ||
 		(period !== undefined && onPeriodChange) ||
 		(selectedRange && onRangeSelect) ? (
 			<div className="flex flex-row flex-wrap items-center justify-start sm:justify-end gap-1 sm:gap-2 max-w-full min-w-0">
@@ -390,7 +394,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						<span>Сбросить период</span>
 					</DenteButton>
 				) : null}
-				{canToggleDataView ? (
+				{showToggleControl ? (
 					<DenteSegmented
 						size="sm"
 						ariaLabel={`Режим отображения: ${title}`}
@@ -435,7 +439,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						<span>Сгладить</span>
 					</DenteButton>
 				) : null}
-				{canExportCsv ? (
+				{showCsvControl ? (
 					<DenteButton
 						variant="secondary"
 						size="sm"
@@ -465,10 +469,11 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 	const displayKopecks = activeScrubPoint ? activeScrubPoint.valueKopecks : primaryMetricKopecks;
 	const displayFormatted = activeScrubPoint ? activeScrubPoint.valueFormatted : primaryMetricFormatted;
 	const showKpiRow =
-		displayKopecks !== undefined ||
-		displayFormatted !== undefined ||
-		delta !== undefined ||
-		Boolean(legend && legend.length > 0);
+		!isEmptyView &&
+		(displayKopecks !== undefined ||
+			displayFormatted !== undefined ||
+			delta !== undefined ||
+			Boolean(legend && legend.length > 0));
 
 	return (
 		<DenteCard className={`max-w-full overflow-hidden min-w-0 max-sm:!p-3 ${className}`}>
@@ -477,7 +482,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 					<h2 className="m-0 text-sm sm:text-base font-semibold leading-snug text-[var(--ink)] break-words">
 						{title}
 					</h2>
-					{activeScrubPoint || selectedRange || subtitle ? (
+					{activeScrubPoint || selectedRange || (!isEmptyView && subtitle) ? (
 						<p
 							className={[
 								"m-0 mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)] break-words",
@@ -505,7 +510,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						{displayFormatted !== undefined ? (
 							<span
 								data-testid="dente-chart-kpi"
-								className="dente-chart-kpi text-2xl leading-[30px] font-semibold tracking-[-0.02em] font-mono tabular-nums text-[var(--ink)]"
+								className="dente-chart-kpi text-2xl leading-[30px] font-semibold tracking-[-0.02em] font-sans tabular-nums text-[var(--ink)]"
 							>
 								{displayFormatted}
 							</span>
@@ -521,7 +526,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 						{!activeScrubPoint && delta ? (
 							<span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
 								<span
-									className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-xs font-mono tabular-nums font-medium"
+									className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-xs font-sans tabular-nums font-medium"
 									style={{
 										backgroundColor: isPositiveDelta
 											? "var(--chart-delta-pos-bg)"
@@ -627,6 +632,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 				</div>
 			) : isEmpty ? (
 				<DenteEmptyState
+					variant="plain"
 					compact={heightDesktopPx <= 180}
 					icon={<BarChart3 className="w-10 h-10" strokeWidth={1.75} />}
 					title={emptyState?.title ?? "Недостаточно данных для графика"}

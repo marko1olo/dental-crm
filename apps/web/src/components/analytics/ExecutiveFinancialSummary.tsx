@@ -32,7 +32,7 @@ import { type FraudAuditAlert } from "../../services/analyticsApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
-import { DenteButton, DenteCard, DenteMoney, DenteSegmented, DenteSelect, DenteStatTile } from "../ui";
+import { DenteButton, DenteCard, DenteEmptyState, DenteMoney, DenteSegmented, DenteSelect, DenteStatTile } from "../ui";
 import { DenteVirtualTable } from "../ui/DenteVirtualTable";
 import {
 	buildChartSummaryStats,
@@ -262,7 +262,15 @@ export function buildExecutiveFinancialChartModel(
 
 	const hasSeriesData =
 		rawSeries.length > 0 &&
-		rawSeries.some((pt) => pt.revenueKopecks !== 0 || pt.previousPeriodKopecks !== 0);
+		rawSeries.some(
+			(pt) =>
+				pt.revenueKopecks !== 0 ||
+				pt.previousPeriodKopecks !== 0 ||
+				(pt.paymentsCount ?? 0) > 0 ||
+				(pt.cashInflowKopecks ?? 0) !== 0 ||
+				(pt.depositRealizedKopecks ?? 0) !== 0 ||
+				(pt.expensesKopecks ?? 0) !== 0,
+		);
 
 	const activeSeries = selectedRange ? filteredSeries : rawSeries;
 	const currSum = activeSeries.reduce((sum, pt) => sum + Math.round(pt.revenueKopecks), 0);
@@ -541,6 +549,20 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 		custom: "Счетов за период",
 	};
 	const invoicedKop = resolveKopecks(data?.totalInvoicedKopecks, data?.totalInvoicedRub);
+	const averageCheckKop = resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub);
+	const hasCashMovements =
+		chartModel.hasSeriesData ||
+		(data?.invoicesCount ?? 0) > 0 ||
+		invoicedKop > 0 ||
+		(data?.cashInflowKopecks ?? 0) > 0 ||
+		(data?.depositRealizedKopecks ?? 0) > 0;
+	const isRevenueEmpty = !hasCashMovements;
+	const hasPaymentData = chartModel.paymentSegments.some(
+		(seg) => seg.amountKopecks > 0 || (seg.count ?? 0) > 0,
+	);
+	const openCashbox = useCallback(() => {
+		navigateClinicHash({ view: "finance", preserveParams: true });
+	}, []);
 	const paidSharePct =
 		invoicedKop > 0
 			? Math.min(
@@ -556,7 +578,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 			: undefined;
 
 	return (
-		<div className="space-y-2 sm:space-y-5 max-md:pb-24" data-testid="executive-financial-summary">
+		<div className="space-y-2 sm:space-y-5 max-md:pb-6" data-testid="executive-financial-summary">
 			<ExecutiveDailyRisksStrip
 				workspaceRole={effectiveWorkspaceRole}
 				isSoloDoctor={effectiveIsSoloDoctor}
@@ -684,7 +706,9 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					hint={
 						loadError
 							? "Нет связи с сервером"
-							: `Выставлено: ${formatChartKopecks(invoicedKop)}`
+							: invoicedKop === 0 && (data?.invoicesCount ?? 0) === 0
+								? "Счетов за период нет"
+								: `Выставлено: ${formatChartKopecks(invoicedKop)}`
 					}
 				/>
 
@@ -695,9 +719,9 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					loading={loading}
 					className="col-span-2 sm:col-span-1 max-sm:!p-2.5"
 					moneyKopecks={
-						loadError
+						loadError || ((data?.invoicesCount ?? 0) === 0 && averageCheckKop === 0)
 							? null
-							: resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)
+							: averageCheckKop
 					}
 					formulaHint="Выручка кассы за период, делённая на число завершённых приёмов (при их отсутствии — плативших пациентов или оформленных нарядов)."
 					hint={isMobile ? undefined : "Выручка на один завершённый приём"}
@@ -724,15 +748,14 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				summaryStats={revenueSummaryStats}
 				dataTableColumns={REVENUE_TABLE_COLUMNS}
 				dataTableRows={chartModel.chartRows}
-				csvExport={{
-					filename: `DENTE_Revenue_${activePeriod}.csv`,
-				}}
 				scrubPoints={chartModel.scrubPoints}
 				loading={loading}
-				isEmpty={!loading && !chartModel.hasSeriesData}
+				isEmpty={isRevenueEmpty}
 				emptyState={{
 					title: "Нет движений по кассе за выбранный период",
-					description: "График сравнения с прошлым периодом появится после проведения оплат или возвратов.",
+					description: "График появится после проведения оплат или возвратов в кассе.",
+					actionLabel: "Перейти в кассу",
+					onAction: openCashbox,
 				}}
 				heightDesktopPx={250}
 				heightMobilePx={170}
@@ -792,7 +815,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						<h3 className="text-sm font-semibold text-[var(--ink)] m-0">
 							Выборка за интервал {selectedRange.fromDate} — {selectedRange.toDate}
 						</h3>
-						<span className="text-xs text-[var(--ink-muted)] font-mono tabular-nums">
+						<span className="text-xs text-[var(--ink-muted)] font-sans tabular-nums">
 							{chartModel.filteredSeries.length} периодов
 						</span>
 					</div>
@@ -830,7 +853,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 								header: "Операций",
 								align: "right",
 								render: (pt) => (
-									<span className="font-mono tabular-nums text-[var(--ink-2)]">
+									<span className="font-sans tabular-nums text-[var(--ink-2)]">
 										{pt.paymentsCount ?? 0}
 									</span>
 								),
@@ -866,33 +889,50 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						<Wallet className="w-4 h-4 text-[var(--primary-text)]" />
 						<span>Способы оплаты</span>
 					</h3>
-					<div className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1">
-						<span>Итого:</span>
-						<DenteMoney
-							kopecks={chartModel.totalRevenueKopecks}
-							size="xs"
+					{hasPaymentData ? (
+						<div className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1">
+							<span>Итого:</span>
+							<DenteMoney
+								kopecks={chartModel.totalRevenueKopecks}
+								size="xs"
+							/>
+						</div>
+					) : null}
+				</div>
+
+				{!hasPaymentData ? (
+					<DenteEmptyState
+						variant="plain"
+						compact
+						icon={<Wallet className="w-9 h-9" strokeWidth={1.5} />}
+						title="Оплат за этот период нет"
+						description="Распределение по наличным, картам, СБП и авансам появится после первой оплаты."
+						actionLabel="Перейти в кассу"
+						onAction={openCashbox}
+						testId="payment-breakdown-empty-state"
+					/>
+				) : (
+					<>
+						<DenteDonutChart
+							data={paymentDonutData}
+							centerLabel="Итого"
+							centerKopecks={chartModel.totalRevenueKopecks}
+							activeKey={selectedMethod}
+							onSliceClick={(slice) =>
+								setSelectedMethod((prev) => (prev === slice.key ? null : slice.key))
+							}
+							legendPosition="side"
+							height={196}
 						/>
-					</div>
-				</div>
 
-				<DenteDonutChart
-					data={paymentDonutData}
-					centerLabel="Итого"
-					centerKopecks={chartModel.totalRevenueKopecks}
-					activeKey={selectedMethod}
-					onSliceClick={(slice) =>
-						setSelectedMethod((prev) => (prev === slice.key ? null : slice.key))
-					}
-					legendPosition="side"
-					height={196}
-				/>
-
-				<div className="mt-3 pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]">
-					<span>Наличные: <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.cash.count ?? 0}</strong></span>
-					<span>Карты: <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.card.count ?? 0}</strong></span>
-					<span>СБП: <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.sbp.count ?? 0}</strong></span>
-					<span>Авансы: <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.deposit.count ?? 0}</strong></span>
-				</div>
+						<div className="mt-3 pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]">
+							<span>Наличные: <strong className="font-sans tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.cash.count ?? 0}</strong></span>
+							<span>Карты: <strong className="font-sans tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.card.count ?? 0}</strong></span>
+							<span>СБП: <strong className="font-sans tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.sbp.count ?? 0}</strong></span>
+							<span>Авансы: <strong className="font-sans tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.deposit.count ?? 0}</strong></span>
+						</div>
+					</>
+				)}
 			</DenteCard>
 		</div>
 	);

@@ -1,7 +1,9 @@
 import React from 'react';
-import { CheckCircle, X, Grid, FileText, MoveHorizontal, ExternalLink, QrCode, Sparkles, Loader2 } from 'lucide-react';
+import { CheckCircle, X, Grid, FileText, MoveHorizontal, ExternalLink, QrCode, Smile, Loader2 } from 'lucide-react';
 import { CheekRetractor } from '../icons/DentalIcons';
 import { DenteButton } from '../ui/DenteButton';
+import { DenteSegmented } from '../ui/DenteSegmented';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { openPatientPresentationWindow } from './presentationSyncProtocol';
 import type { PhotoSlotRecord } from './photoGridPresets';
 
@@ -63,6 +65,7 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 	const trimmedDoctor = doctorName.trim();
 	const compactDoctorName = formatCompactPersonName(trimmedDoctor);
 	const compactPatientName = formatCompactPersonName(trimmedName);
+	const isCompactMobile = useIsMobile(640);
 
 	return (
 		<div className="photo-protocol-header">
@@ -101,10 +104,37 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 				</div>
 			</div>
 			<div className="photo-protocol-tabs">
-				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'grid' ? 'active' : ''}`} onClick={() => setActiveViewMode('grid')} leftIcon={<Grid size={14} />}>Сетка</DenteButton>
-				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'comparison' ? 'active' : ''}`} onClick={() => setActiveViewMode('comparison')} leftIcon={<MoveHorizontal size={14} />}>До/После</DenteButton>
-				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'dsd' ? 'active' : ''}`} onClick={() => setActiveViewMode('dsd')} data-testid="tab-dsd-aesthetic" leftIcon={<Sparkles size={14} />}>Эстетика</DenteButton>
-				<DenteButton type="button" variant="ghost" size="sm" className={`photo-protocol-tab-btn ${activeViewMode === 'export' ? 'active' : ''}`} onClick={() => setActiveViewMode('export')} leftIcon={<FileText size={14} />}>Экспорт</DenteButton>
+				<DenteSegmented
+					size="sm"
+					fullWidth={isCompactMobile}
+					ariaLabel="Разделы фотопротокола"
+					className="w-full sm:w-auto max-sm:[&_[role=tab]]:px-1.5 max-sm:[&_[role=tab]]:text-xs"
+					value={activeViewMode}
+					onChange={setActiveViewMode}
+					options={[
+						{
+							value: 'grid',
+							label: 'Сетка',
+							icon: isCompactMobile ? undefined : <Grid size={14} />,
+						},
+						{
+							value: 'comparison',
+							label: 'До/После',
+							icon: isCompactMobile ? undefined : <MoveHorizontal size={14} />,
+						},
+						{
+							value: 'dsd',
+							label: 'Эстетика',
+							testId: 'tab-dsd-aesthetic',
+							icon: isCompactMobile ? undefined : <Smile size={14} />,
+						},
+						{
+							value: 'export',
+							label: 'Экспорт',
+							icon: isCompactMobile ? undefined : <FileText size={14} />,
+						},
+					]}
+				/>
 			</div>
 			<div className="photo-protocol-actions">
 				{onOpenQrBridge && (
@@ -129,16 +159,6 @@ export const ClinicalPhotoProtocolHeader: React.FC<ClinicalPhotoProtocolHeaderPr
 				)}
 			</div>
 			<div className="photo-protocol-header-right-mobile">
-				<DenteButton
-					type="button"
-					variant="ghost"
-					size="sm"
-					className="sm:hidden min-w-[44px] min-h-[44px] p-0"
-					onClick={() => openPatientPresentationWindow({ clinicName, patientName, mode: 'split' })}
-					title="На весь экран"
-					aria-label="На весь экран"
-					leftIcon={<ExternalLink size={16} />}
-				/>
 				<DenteButton
 					type="button"
 					variant="ghost"

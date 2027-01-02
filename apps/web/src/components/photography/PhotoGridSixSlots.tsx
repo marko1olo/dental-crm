@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
-import { Camera, UploadCloud } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Camera, ChevronDown, Plus, QrCode, SlidersHorizontal, UploadCloud } from 'lucide-react';
 import { PhotoProtocolPreset, PhotoSlotRecord, CLINICAL_PROTOCOLS_REGISTRY } from './photoGridPresets';
 import { PhotoSlotCard } from './PhotoSlotCard';
 import { DenteButton } from '../ui/DenteButton';
+import { DentePopover } from '../ui/DentePopover';
 import { DenteSelect } from '../ui/DenteSelect';
 import { DenteSegmented } from '../ui/DenteSegmented';
 
@@ -15,6 +16,7 @@ export interface PhotoGridSixSlotsProps {
 	onFilterChange: (filter: 'all' | 'extraoral' | 'intraoral') => void;
 	onBatchUploadClick: () => void;
 	onNativeCameraCapture?: () => void;
+	onOpenQrBridge?: (() => void) | undefined;
 	onTriggerUploadSlot: (slotId: string) => void;
 	onEditSlot: (slotId: string) => void;
 	onDeleteSlot: (slotId: string, e: React.MouseEvent) => void;
@@ -32,6 +34,7 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 	onFilterChange,
 	onBatchUploadClick,
 	onNativeCameraCapture,
+	onOpenQrBridge,
 	onTriggerUploadSlot,
 	onEditSlot,
 	onDeleteSlot,
@@ -39,15 +42,169 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 	onSlotDragLeave,
 	onSlotDrop,
 }) => {
+	const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+	const [isMobileAddOpen, setIsMobileAddOpen] = useState(false);
+
 	const visibleSlots = useMemo(() => {
 		if (activeFilter === 'extraoral') return preset.slots.filter((s) => s.category === 'extraoral');
 		if (activeFilter === 'intraoral') return preset.slots.filter((s) => s.category === 'intraoral');
 		return preset.slots;
 	}, [preset.slots, activeFilter]);
 
+	const activeFilterLabel =
+		activeFilter === 'extraoral' ? 'Лицо' : activeFilter === 'intraoral' ? 'Окклюзия' : 'Все';
+
 	return (
 		<div className="photo-grid-six-container">
-			<div className="photo-grid-toolbar">
+			{/* Компактная мобильная панель (<=44px): шапка остаётся в 2 полосы, QR-переход доступен сразу */}
+			<div className="flex sm:hidden items-center gap-1.5 w-full min-w-0">
+				<DentePopover
+					open={isMobileFilterOpen}
+					onOpenChange={setIsMobileFilterOpen}
+					align="start"
+					side="bottom"
+					widthPx={312}
+					ariaLabel="Набор ракурсов и фильтр"
+					className="p-3"
+					trigger={
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="min-h-[44px] h-11 px-2.5 text-xs font-medium min-w-0 shrink"
+							aria-expanded={isMobileFilterOpen}
+							data-testid="btn-photo-mobile-filter"
+							leftIcon={<SlidersHorizontal size={15} />}
+							rightIcon={<ChevronDown size={14} />}
+						>
+							{activeFilter === 'all' ? 'Фильтр' : activeFilterLabel}
+						</DenteButton>
+					}
+				>
+					{(close) => (
+						<div className="flex flex-col gap-3">
+							<div className="flex flex-col gap-1.5">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">Набор ракурсов</span>
+								<DenteSelect
+									ariaLabel="Набор ракурсов фотопротокола"
+									value={preset.id}
+									onChange={(nextId) => {
+										const found = CLINICAL_PROTOCOLS_REGISTRY.find((p) => p.id === nextId);
+										if (found) {
+											onSelectPreset(found);
+											close();
+										}
+									}}
+									options={CLINICAL_PROTOCOLS_REGISTRY.map((p) => ({
+										value: p.id,
+										label: p.shortNameRu,
+									}))}
+								/>
+							</div>
+							<div className="flex flex-col gap-1.5">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">Показать ракурсы</span>
+								<DenteSegmented
+									size="sm"
+									fullWidth
+									ariaLabel="Фильтр ракурсов фотопротокола"
+									value={activeFilter}
+									onChange={(val) => {
+										if (val === 'all' || val === 'extraoral' || val === 'intraoral') {
+											onFilterChange(val);
+											close();
+										}
+									}}
+									options={[
+										{ value: 'all', label: 'Все' },
+										{ value: 'extraoral', label: 'Лицо' },
+										{ value: 'intraoral', label: 'Окклюзия' },
+									]}
+								/>
+							</div>
+						</div>
+					)}
+				</DentePopover>
+
+				<div className="flex items-center gap-1.5 ml-auto shrink-0">
+					{onOpenQrBridge && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="min-h-[44px] h-11 px-2.5 text-xs font-medium shrink-0"
+							data-testid="btn-mobile-photo-qr-bridge"
+							aria-label="Снять с телефона по QR"
+							leftIcon={<QrCode size={15} />}
+							onClick={onOpenQrBridge}
+						>
+							QR
+						</DenteButton>
+					)}
+
+					<DentePopover
+						open={isMobileAddOpen}
+						onOpenChange={setIsMobileAddOpen}
+						align="end"
+						side="bottom"
+						widthPx={248}
+						ariaLabel="Добавить фото в протокол"
+						className="p-1.5"
+						trigger={
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								className="min-h-[44px] h-11 px-2.5 text-xs font-medium shrink-0"
+								aria-expanded={isMobileAddOpen}
+								data-testid="btn-photo-mobile-add"
+								leftIcon={<Plus size={15} />}
+							>
+								Добавить
+							</DenteButton>
+						}
+					>
+						{(close) => (
+							<div className="flex flex-col gap-1" role="menu">
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									fullWidth
+									role="menuitem"
+									className="justify-start min-h-[44px]"
+									leftIcon={<UploadCloud size={15} />}
+									onClick={() => {
+										close();
+										onBatchUploadClick();
+									}}
+								>
+									Загрузить с устройства
+								</DenteButton>
+								{onNativeCameraCapture && (
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										fullWidth
+										role="menuitem"
+										className="justify-start min-h-[44px]"
+										leftIcon={<Camera size={15} />}
+										onClick={() => {
+											close();
+											onNativeCameraCapture();
+										}}
+									>
+										Снять камерой
+									</DenteButton>
+								)}
+							</div>
+						)}
+					</DentePopover>
+				</div>
+			</div>
+
+			{/* Десктопный тулбар */}
+			<div className="photo-grid-toolbar hidden sm:flex">
 				<div className="photo-grid-controls-left">
 					<div className="photo-grid-presets-row">
 						<DenteSelect
@@ -76,7 +233,7 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 							aria-label="Загрузить снимки"
 							leftIcon={<UploadCloud size={15} />}
 						>
-							<span className="max-sm:sr-only">Загрузить</span>
+							Загрузить
 						</DenteButton>
 						{onNativeCameraCapture && (
 							<DenteButton
@@ -90,7 +247,7 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 								aria-label="Снять камерой"
 								leftIcon={<Camera size={15} />}
 							>
-								<span className="max-sm:sr-only">Камера</span>
+								Камера
 							</DenteButton>
 						)}
 					</div>

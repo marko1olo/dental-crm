@@ -82,7 +82,7 @@
 	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-pill {
 		background: color-mix(in srgb, var(--ink) 22%, var(--elev));
 		border: 0;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 1px 3px rgba(0, 0, 0, 0.45);
 	}
 
 	.dente-segmented-tab--active-surface {
@@ -94,7 +94,7 @@
 	:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .dente-segmented-tab--active-surface {
 		background: color-mix(in srgb, var(--ink) 22%, var(--elev));
 		border: 0;
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42);
+		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 1px 3px rgba(0, 0, 0, 0.45);
 	}
 
 	.dente-segmented-bar [role="tab"] {

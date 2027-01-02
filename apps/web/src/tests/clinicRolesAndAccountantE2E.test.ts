@@ -260,10 +260,11 @@ describe("16 Clinic Roles RBAC & Accountant / Admin E2E Contracts", () => {
 		}
 	});
 
-	it("ExecutiveDashboard exposes Receivables tab + CSV export and DoctorPayrollStudioModal exposes Materials & NDFL", () => {
+	it("ExecutiveDashboard exposes Receivables tab + unified Export menu and DoctorPayrollStudioModal exposes Materials & NDFL", () => {
 		const execHtml = renderToString(React.createElement(ExecutiveDashboard, { period: "month" }));
 		assert.ok(execHtml.includes('data-testid="executive-tab-receivables"'));
-		assert.ok(execHtml.includes('data-testid="executive-export-csv-btn"'));
+		assert.ok(execHtml.includes('data-testid="executive-export-menu-btn"'));
+		assert.ok(execHtml.includes('data-testid="executive-mobile-export-menu-btn"'));
 
 		const payrollHtml = renderToString(
 			React.createElement(DoctorPayrollStudioModal, {
