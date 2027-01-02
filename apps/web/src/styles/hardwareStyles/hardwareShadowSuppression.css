@@ -36,7 +36,12 @@
 	.command-palette,
 	.odontogram-hud,
 	.toast-card,
-	.floating-badge,
+	.floating-badge {
+		box-shadow: none;
+		border: 1px solid var(--line);
+	}
+
+	/* Keep shadow utility suppression free of border overrides so pills, buttons & semantic outlines stay intact */
 	.shadow-sm,
 	.shadow,
 	.shadow-md,
@@ -44,8 +49,7 @@
 	.shadow-xl,
 	.shadow-2xl,
 	.shadow-premium {
-		box-shadow: none !important;
-		border: 1px solid var(--line) !important;
+		box-shadow: none;
 	}
 
 	.auth-glow,

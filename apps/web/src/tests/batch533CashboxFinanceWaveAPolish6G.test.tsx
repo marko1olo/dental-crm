@@ -95,6 +95,52 @@ const treatmentStatusLabels: Record<Dashboard["treatmentPlanItems"][number]["sta
 	cancelled: "Отменено",
 };
 
+const WEB_SRC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function parseWebStylesheet(relPath: string): postcss.Root {
+	return postcss.parse(readFileSync(path.join(WEB_SRC_DIR, relPath), "utf8"), { from: relPath });
+}
+
+function collectShadowControlViolations(
+	relPath: string,
+	mustSuppressAttrShadow: boolean,
+): { readonly borderOverrides: readonly string[]; readonly hasShadowNone: boolean; readonly hasAttrShadowNone: boolean } {
+	const root = parseWebStylesheet(relPath);
+	const borderOverrides: string[] = [];
+	let hasShadowNone = false;
+	let hasAttrShadowNone = false;
+
+	root.walkRules((rule) => {
+		const sel = rule.selector.replace(/\s+/g, " ").trim();
+		const touchesShadowOrControl =
+			/\[class\*="shadow-"\]|\.shadow(?:-sm|-md|-lg|-xl|-2xl|-premium)?\b|\.dente-ui-btn\b|\.dente-pill-active\b/.test(
+				sel,
+			);
+		if (!touchesShadowOrControl) return;
+
+		let ruleDropsShadow = false;
+		rule.walkDecls((decl) => {
+			if (/^border/i.test(decl.prop)) {
+				borderOverrides.push(`${sel} => ${decl.prop}: ${decl.value}`);
+			}
+			if (decl.prop === "box-shadow" && decl.value.trim() === "none") {
+				ruleDropsShadow = true;
+			}
+		});
+		if (ruleDropsShadow) {
+			hasShadowNone = true;
+			if (sel.includes('[class*="shadow-"]')) {
+				hasAttrShadowNone = true;
+			}
+		}
+	});
+
+	if (mustSuppressAttrShadow && !hasAttrShadowNone) {
+		borderOverrides.push(`${relPath}: missing [class*="shadow-"] box-shadow: none`);
+	}
+	return { borderOverrides, hasShadowNone, hasAttrShadowNone };
+}
+
 describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", () => {
 	it("1. CashRegisterStudioModal groups checkout into 3 calm zones, collapses discounts/VAT/advance-at-zero, keeps borderless terminal hint and unlocked CTA", () => {
 		const html = renderWithCurrency(
@@ -695,5 +741,43 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 				`Expected .dente-pill-active dark contrast >=5.4:1 in ${darkTheme}, got ${ratio.toFixed(2)}:1`,
 			);
 		}
+	});
+
+	it("10. low-spec & reduced-motion shadow suppression keeps box-shadow: none on real rendered Cashbox buttons without overriding border colors", () => {
+		const checkoutHtml = renderWithCurrency(
+			"RUB",
+			"ru-RU",
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: noop,
+				mode: "checkout",
+				initialTab: "checkout",
+				totalDueKopecks: 1250000n,
+				patientId: "pat-lowspec",
+				patientName: "Ковалёв Роман Станиславович",
+				defaultMethod: "card",
+			}),
+		);
+		const cardBtnTag = checkoutHtml.match(/<button\b[^>]*data-testid="btn-tender-card"[^>]*>/)?.[0] ?? "";
+		const ctaBtnTag = checkoutHtml.match(/<button\b[^>]*class="[^"]*cashier-primary-cta[^"]*"[^>]*>/)?.[0] ?? "";
+		assert.ok(cardBtnTag.includes("dente-pill-active"), "Active card tender must render .dente-pill-active");
+		assert.ok(cardBtnTag.includes("shadow-xs"), "Active card tender inherits shadow-xs from DenteButton");
+		assert.ok(ctaBtnTag.includes("border-transparent"), "Primary CTA uses border-transparent");
+		assert.ok(ctaBtnTag.includes("shadow-md"), "Primary CTA uses shadow-md");
+
+		const lightingAudit = collectShadowControlViolations(
+			"styles/hardwareStyles/hardwareLightingSuppression.css",
+			true,
+		);
+		assert.deepEqual(lightingAudit.borderOverrides, [], "hardwareLightingSuppression must not force border onto shadow utilities");
+		assert.equal(lightingAudit.hasShadowNone, true);
+		assert.equal(lightingAudit.hasAttrShadowNone, true);
+
+		const reducedMotionAudit = collectShadowControlViolations(
+			"styles/hardwareStyles/hardwareShadowSuppression.css",
+			false,
+		);
+		assert.deepEqual(reducedMotionAudit.borderOverrides, [], "hardwareShadowSuppression must not force border onto shadow utilities");
+		assert.equal(reducedMotionAudit.hasShadowNone, true);
 	});
 });
