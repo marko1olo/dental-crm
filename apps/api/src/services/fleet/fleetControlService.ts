@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import {
+	DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS,
 	FLEET_ROLLOUT_PERCENTAGES,
 	type FleetHeartbeatPayload,
 	type FleetReleaseChannel,
@@ -19,7 +20,6 @@ import { createApiLogger, safeLogError } from "../../observability/index.js";
 const logger = createApiLogger("fleetControlService");
 
 const HEARTBEAT_MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
-const CANARY_ROLLBACK_KILL_SWITCH_BPS = 1000; // 10%
 const DISK_WARNING_THRESHOLD_MB = 5120;
 const FN_EXPIRY_WARNING_DAYS = 30;
 
@@ -493,7 +493,7 @@ export async function evaluateFleetReleaseCheckInTx(
 	const rollbackSpikeDetected =
 		Boolean(params.policy?.killSwitchForced) ||
 		globalKillSwitchActive ||
-		(totalCanary > 0 && localCanaryRollbackRateBps >= CANARY_ROLLBACK_KILL_SWITCH_BPS);
+		(totalCanary > 0 && localCanaryRollbackRateBps >= DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS);
 
 	const updateAvailable =
 		effectiveChannel !== "pinned" && targetVersion !== params.currentVersion;

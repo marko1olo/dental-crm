@@ -63,7 +63,7 @@ export const TariffsPage: React.FC = () => (
 				<span className="dente-badge">4 · Сразу в работу</span>
 				<h2 className="text-sm font-bold text-[var(--ink)]">Счёт по ИНН или СБП</h2>
 				<p className="text-xs text-[var(--ink-2)] leading-relaxed">
-					Помесячно без штрафов либо со скидкой 15% за год и дополнительной скидкой 20% при переезде с платной программы.
+					Помесячно без штрафов либо со скидкой 15% за год и дополнительной скидкой 20% после подтверждения договора или счёта прежней программы.
 				</p>
 				<a href="#checkout" className="text-xs font-semibold text-[var(--accent-text)] inline-flex items-center gap-1 hover:underline">
 					<span>Перейти к расчёту</span>

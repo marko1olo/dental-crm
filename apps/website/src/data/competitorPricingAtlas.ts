@@ -601,7 +601,7 @@ export const COMPETITOR_COMPARISONS: readonly CompetitorComparisonSpec[] = [
 			{
 				axis: "Скорость перехода",
 				competitor: "Быстрый старт с нуля",
-				dente: "Переезд со StomX за 2 часа без остановки записи",
+				dente: "Переезд со StomX до 2 часов без остановки записи (по объёму базы)",
 			},
 		],
 		reconciliationSampleTitle: "Пример Акта сверки переноса из StomX (иллюстративный образец)",

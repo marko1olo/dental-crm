@@ -38,6 +38,14 @@ export function checkControlPlaneAdminSecret(
 	return verifyBearerTokenTimingSafe(provided.trim(), expectedSecret) ? "authorized" : "forbidden";
 }
 
+function readOwnRecordValue<T>(
+	record: Readonly<Record<string, T>> | undefined,
+	key: string,
+): T | undefined {
+	if (!record || !Object.prototype.hasOwnProperty.call(record, key)) return undefined;
+	return record[key];
+}
+
 function readOptionalHeader(req: IncomingMessage, name: string): string | undefined {
 	const raw = req.headers[name];
 	if (typeof raw !== "string") return undefined;
@@ -92,7 +100,7 @@ function verifyNodeSignedRequest(params: {
 		};
 	}
 
-	const publicKeyPem = params.clinicPublicKeys?.[params.tenantId];
+	const publicKeyPem = readOwnRecordValue(params.clinicPublicKeys, params.tenantId);
 	if (!publicKeyPem) {
 		return {
 			ok: false,

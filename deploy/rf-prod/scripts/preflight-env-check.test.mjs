@@ -524,23 +524,77 @@ describe("RF-Prod preflight-env-check.mjs: Ed25519 license keys, process role & 
 		);
 		assert.equal(legacyAllowed.ok, true, JSON.stringify(legacyAllowed.errors));
 
-		// rf_cp profile passes WITHOUT tenant PHI secrets
-		const rfCpOk = validateProductionEnv(
+		// rf_cp profile passes WITHOUT tenant PHI secrets when mandatory CP secrets & HTTPS payment URL are set
+		const rfCpBase = {
+			NODE_ENV: "production",
+			CONTROL_PLANE_DATABASE_URL: `postgresql://dente_cp:${cpPass}@10.30.0.20:5432/dente_control_plane`,
+			PG_CONTROL_PLANE_PASSWORD: cpPass,
+			RELAY_AUTH_TOKEN: hex(32),
+			CONTROL_PLANE_ADMIN_SECRET: hex(32),
+			RELAY_MANIFEST_ED25519_PRIVATE_KEY: hex(32),
+			RELAY_MANIFEST_ED25519_PUBLIC_KEY: hex(32),
+			CLOUD_RELAY_OFFSITE_VAULT_TOKEN: hex(24),
+			CONTROL_PLANE_ORDER_TOKEN_SECRET: hex(24),
+			CONTROL_PLANE_IP_HASH_SALT: hex(16),
+			APP_PAYMENT_BASE_URL: "https://dentecrm.ru/pay",
+		};
+		const rfCpOk = validateProductionEnv(rfCpBase, { profile: "rf_cp" });
+		assert.equal(rfCpOk.ok, true, JSON.stringify(rfCpOk.errors));
+
+		// F-03: rf_cp fails closed when order secret, IP salt, or HTTPS payment URL is missing / reused / insecure
+		const rfCpMissing = validateProductionEnv(
 			{
-				NODE_ENV: "production",
-				CONTROL_PLANE_DATABASE_URL: `postgresql://dente_cp:${cpPass}@10.30.0.20:5432/dente_control_plane`,
-				PG_CONTROL_PLANE_PASSWORD: cpPass,
-				RELAY_AUTH_TOKEN: hex(32),
-				CONTROL_PLANE_ADMIN_SECRET: hex(32),
-				RELAY_MANIFEST_ED25519_PRIVATE_KEY: hex(32),
-				RELAY_MANIFEST_ED25519_PUBLIC_KEY: hex(32),
-				CLOUD_RELAY_OFFSITE_VAULT_TOKEN: hex(24),
-				CONTROL_PLANE_ORDER_TOKEN_SECRET: hex(24),
-				CONTROL_PLANE_IP_HASH_SALT: hex(16),
+				...rfCpBase,
+				CONTROL_PLANE_ORDER_TOKEN_SECRET: "",
+				CONTROL_PLANE_IP_HASH_SALT: "",
+				APP_PAYMENT_BASE_URL: "",
 			},
 			{ profile: "rf_cp" },
 		);
-		assert.equal(rfCpOk.ok, true, JSON.stringify(rfCpOk.errors));
+		assert.equal(rfCpMissing.ok, false);
+		assert.equal(rfCpMissing.errors.some((e) => e.key === "CONTROL_PLANE_ORDER_TOKEN_SECRET" && e.code === "MISSING_SECRET"), true);
+		assert.equal(rfCpMissing.errors.some((e) => e.key === "CONTROL_PLANE_IP_HASH_SALT" && e.code === "MISSING_SECRET"), true);
+		assert.equal(rfCpMissing.errors.some((e) => e.key === "APP_PAYMENT_BASE_URL" && e.code === "MISSING_PAYMENT_BASE_URL"), true);
+
+		const rfCpBadPayAndReuse = validateProductionEnv(
+			{
+				...rfCpBase,
+				CONTROL_PLANE_ORDER_TOKEN_SECRET: rfCpBase.CONTROL_PLANE_ADMIN_SECRET,
+				APP_PAYMENT_BASE_URL: "http://127.0.0.1:4050/pay",
+			},
+			{ profile: "rf_cp" },
+		);
+		assert.equal(rfCpBadPayAndReuse.ok, false);
+		assert.equal(rfCpBadPayAndReuse.errors.some((e) => e.code === "REUSED_ADMIN_SECRET"), true);
+		assert.equal(rfCpBadPayAndReuse.errors.some((e) => e.code === "INSECURE_PAYMENT_BASE_URL"), true);
+		assert.equal(rfCpBadPayAndReuse.errors.some((e) => e.code === "LOCALHOST_PAYMENT_BASE_URL"), true);
+
+		// When Control Plane API is disabled (e.g. sealed relay), those 3 vars are not required
+		const rfCpDisabledApi = validateProductionEnv(
+			{
+				...rfCpBase,
+				CLOUD_RELAY_DISABLE_CONTROL_PLANE_API: "true",
+				CONTROL_PLANE_DATABASE_URL: "",
+				CONTROL_PLANE_ORDER_TOKEN_SECRET: "",
+				CONTROL_PLANE_IP_HASH_SALT: "",
+				APP_PAYMENT_BASE_URL: "",
+			},
+			{ profile: "rf_cp" },
+		);
+		assert.equal(rfCpDisabledApi.ok, true, JSON.stringify(rfCpDisabledApi.errors));
+
+		// F-02: RU_TRUSTED_CA_BUNDLE_PATH warns when unset/missing (create_host_path=false) and rejects directory
+		assert.equal(
+			phiOk.warnings.some((w) => w.includes("RU_TRUSTED_CA_BUNDLE_PATH") && w.includes("create_host_path=false")),
+			true,
+		);
+		const caDir = await makeTempDir();
+		const ruCaDirErr = validateProductionEnv({ ...rfPhiEnv, RU_TRUSTED_CA_BUNDLE_PATH: caDir }, { profile: "rf_phi" });
+		assert.equal(ruCaDirErr.ok, false);
+		assert.equal(
+			ruCaDirErr.errors.some((e) => e.key === "RU_TRUSTED_CA_BUNDLE_PATH" && e.code === "INVALID_CA_BUNDLE"),
+			true,
+		);
 
 		// sealed_vps profile accepts DENTE_CONTROL_PLANE_ADMIN_SECRET and allows foreign AI keys
 		const sealedOk = validateProductionEnv(

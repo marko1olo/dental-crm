@@ -122,6 +122,7 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 			deviceClass: "pc",
 			utmSource: "yandex",
 			utmCampaign: "solo_cabinet",
+			utmTerm: "стоматологическая crm",
 			ctaId: "primary",
 			targetPath: "/demo",
 		};
@@ -154,6 +155,7 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 		assert.equal(eventLog.path, "/solo");
 		assert.equal(eventLog.utmSource, "yandex");
 		assert.equal(eventLog.utmCampaign, "solo_cabinet");
+		assert.equal(eventLog.utmTerm, "стоматологическая crm");
 		assert.equal("sessionKey" in eventLog, false, "Log must not leak sessionKey");
 
 		// Reject forbidden PII/PHI fields (email, phone, fullName, fio) and PII embedded in string values
@@ -412,6 +414,7 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 		for (const forbiddenPath of [
 			"/api/control-plane/checkout/ord-123/confirm",
 			"/api/control-plane/checkout/ord-123/confirm/",
+			"/api/control-plane/checkout/ord-123/trade-in/review",
 			"/api/control-plane/partner/P1/payout",
 			"/api/control-plane/tenants/reserve-slug",
 			"/api/control-plane/releases",
@@ -435,7 +438,7 @@ describe("RF-Prod G-1..G-9 — Website Launch, Zero-PHI Marketing Telemetry & De
 		assert.match(caddyfile, /Cache-Control "public, max-age=31536000, immutable"/);
 		assert.match(caddyfile, /handle \/api\/marketing\/event/);
 		assert.match(caddyfile, /handle \/api\/control-plane\/\*/);
-		assert.match(caddyfile, /path_regexp \^\/api\/control-plane\/\(checkout\/\[\^\/\]\+\/confirm/);
+		assert.match(caddyfile, /path_regexp \^\/api\/control-plane\/\(checkout\/\[\^\/\]\+\/\(\?:confirm\|trade-in\/review\)/);
 
 		// G-4: narrow website CSP without third-party origins
 		assert.match(

@@ -27,6 +27,7 @@ import {
 	type PartnerRegisterInput,
 	type ReserveTenantSlugInput,
 	type SaasCheckoutInput,
+	type SaasPlanCode,
 	type TradeInCreditRecord,
 	type TradeInReviewDecision,
 	type WebsiteCheckoutOrderRecord,
@@ -98,6 +99,18 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 	private readonly slugOwners = new Map<string, string>();
 	private readonly androidPkgOwners = new Map<string, string>();
 	private readonly fleetNodes = new Map<string, FleetNodeRecord>();
+	private readonly subscriptions = new Map<
+		string,
+		{
+			readonly planCode: SaasPlanCode;
+			readonly latestOrderId: string;
+			readonly chairsLimit: number;
+			readonly startsAt: string;
+			readonly expiresAt: string;
+			readonly graceUntil: string;
+			readonly monthlyAiTokenQuota: number;
+		}
+	>();
 	private readonly releaseArtifacts = new Map<string, ReleaseArtifactWithRollout>();
 	private readonly tenantReleasePins = new Map<string, TenantReleasePinRecord>();
 	private readonly fleetReleaseHeartbeats = new Map<string, FleetNodeReleaseHeartbeatRecord>();
@@ -280,19 +293,31 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		});
 
 		const orderId = randomUUID();
-		const tenantId = randomUUID();
-		const nowIso = new Date().toISOString();
-
+		const existingTenantId = validateOptionalUuid(context?.existingTenantId, "existingTenantId");
 		const resolvedDeploymentMode: DeploymentMode = input.deploymentMode ?? "cloud_saas";
-		this.tenantsById.set(tenantId, {
-			tenantId,
-			clinicSlug: null,
-			androidPackageId: null,
-			deploymentMode: resolvedDeploymentMode,
-			relayCellId: "ru-msk-1",
-			createdAt: nowIso,
-			updatedAt: nowIso,
-		});
+		let tenantId: string;
+		const nowIso = new Date().toISOString();
+		if (existingTenantId) {
+			if (!this.tenantsById.has(existingTenantId)) {
+				throw new ControlPlaneBillingError(
+					404,
+					"TENANT_NOT_FOUND",
+					"Указанная клиника для продления подписки не найдена.",
+				);
+			}
+			tenantId = existingTenantId;
+		} else {
+			tenantId = randomUUID();
+			this.tenantsById.set(tenantId, {
+				tenantId,
+				clinicSlug: null,
+				androidPackageId: null,
+				deploymentMode: resolvedDeploymentMode,
+				relayCellId: "ru-msk-1",
+				createdAt: nowIso,
+				updatedAt: nowIso,
+			});
+		}
 
 		let paymentUrl: string | null = null;
 		let invoiceNumber: string | null = null;
@@ -416,7 +441,13 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		}
 
 		const now = new Date();
-		const expires = addUtcMonthsClamped(now, stored.record.months);
+		const existingSub = this.subscriptions.get(stored.record.tenantId);
+		const existingExpiresMs = existingSub ? Date.parse(existingSub.expiresAt) : Number.NaN;
+		const periodBase =
+			Number.isFinite(existingExpiresMs) && existingExpiresMs > now.getTime()
+				? new Date(existingExpiresMs)
+				: now;
+		const expires = addUtcMonthsClamped(periodBase, stored.record.months);
 		const issuedAt = now.toISOString();
 		const expiresAt = expires.toISOString();
 		const graceUntil = computeGraceUntilIso(expiresAt);
@@ -449,6 +480,19 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			licenseToken,
 		};
 		stored.record = updated;
+
+		this.subscriptions.set(updated.tenantId, {
+			planCode: updated.planCode,
+			latestOrderId: updated.id,
+			chairsLimit: updated.chairsCount,
+			startsAt:
+				existingSub && Date.parse(existingSub.expiresAt) > now.getTime()
+					? existingSub.startsAt
+					: issuedAt,
+			expiresAt,
+			graceUntil,
+			monthlyAiTokenQuota: entitlements.monthlyAiTokenQuota,
+		});
 
 		if (updated.referralCode) {
 			const partner = this.partners.get(updated.referralCode);

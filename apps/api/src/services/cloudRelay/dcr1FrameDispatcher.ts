@@ -1,4 +1,4 @@
-import { verify, type KeyObject } from "node:crypto";
+import { createHash, timingSafeEqual, verify, type KeyObject } from "node:crypto";
 import { PassThrough } from "node:stream";
 import type { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { safeLogError } from "../../observability/logger.js";
@@ -107,7 +107,7 @@ export async function handleInboundBinaryFrame(
 				decoded.streamId,
 				403,
 				"ForbiddenTunnelRoute",
-				"Доступ через туннель разрешен только к порталу зуботехнической лаборатории.",
+				"Запрошенный маршрут не входит в список разрешённых для облачного туннеля.",
 			);
 			return;
 		}
@@ -125,6 +125,8 @@ export async function handleInboundBinaryFrame(
 			bodyStream,
 			controller,
 			expectedSeq: 1,
+			bytesReceived: 0,
+			bodyHasher: createHash("sha256"),
 			completed: false,
 		};
 		ctx.inboundStreams.set(decoded.streamId, entry);
@@ -154,6 +156,10 @@ export async function handleInboundBinaryFrame(
 	active.expectedSeq++;
 
 	if (decoded.frameType === FrameType.REQ_CHUNK) {
+		if (decoded.payload.byteLength > 0) {
+			active.bytesReceived += decoded.payload.byteLength;
+			active.bodyHasher.update(decoded.payload);
+		}
 		if (decoded.payload.byteLength > 0 && !active.bodyStream.destroyed) {
 			const ok = active.bodyStream.write(decoded.payload);
 			const wsRef = ctx.getWs();
@@ -180,7 +186,50 @@ export async function handleInboundBinaryFrame(
 		}
 		const parsedEnd = dcr1EndSchema.safeParse(endJson);
 		if (!parsedEnd.success) {
-			active.bodyStream.destroy(new Error("Invalid REQ_END schema"));
+			active.completed = true;
+			active.integrityFailed = true;
+			ctx.inboundStreams.delete(decoded.streamId);
+			const schemaErr = new Error("Invalid REQ_END schema");
+			active.controller.abort(schemaErr);
+			active.bodyStream.destroy(schemaErr);
+			await sendBinaryErrorResponse(
+				ctx,
+				decoded.streamId,
+				400,
+				"StreamIntegrityMismatch",
+				"Некорректная контрольная метаинформация REQ_END потока.",
+			);
+			return;
+		}
+		const actualSha256 = active.bodyHasher.digest("hex");
+		const expectedSha256 = parsedEnd.data.sha256.toLowerCase();
+		const actualBuf = Buffer.from(actualSha256, "utf8");
+		const expectedBuf = Buffer.from(expectedSha256, "utf8");
+		const shaMatches =
+			actualBuf.byteLength === expectedBuf.byteLength &&
+			timingSafeEqual(actualBuf, expectedBuf);
+		if (parsedEnd.data.totalBytes !== active.bytesReceived || !shaMatches) {
+			ctx.log().warn(
+				{
+					streamId: decoded.streamId,
+					expectedBytes: parsedEnd.data.totalBytes,
+					actualBytes: active.bytesReceived,
+				},
+				"Rejected DCR1 REQ_END integrity mismatch (bytes or SHA-256)",
+			);
+			active.completed = true;
+			active.integrityFailed = true;
+			ctx.inboundStreams.delete(decoded.streamId);
+			const integrityErr = new Error("Stream integrity verification failed on REQ_END");
+			active.controller.abort(integrityErr);
+			active.bodyStream.destroy(integrityErr);
+			await sendBinaryErrorResponse(
+				ctx,
+				decoded.streamId,
+				400,
+				"StreamIntegrityMismatch",
+				"Нарушена целостность переданного тела запроса (размер или SHA-256 не совпали).",
+			);
 			return;
 		}
 		active.completed = true;

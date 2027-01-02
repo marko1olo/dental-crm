@@ -68,7 +68,9 @@ import {
 	activateOfflineLicenseCertificate,
 	evaluateOrganizationLicense,
 	LicenseServiceError,
+	signOfflineLicenseCertificate,
 	verifyDenteV2LicenseToken,
+	verifyOfflineLicenseCertificate,
 } from "../../services/licensing/index.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -227,6 +229,7 @@ describe("Batch597 — Audit55-RO DENTE2 licensing, onboarding roleTrackId, DENT
 		assert.equal(verified.mappedPayload.keyId, "cp-b597-k1");
 		assert.equal(verified.mappedPayload.maxChairs, 7);
 		assert.equal(verified.mappedPayload.maxStaff, 35);
+		assert.equal(verified.mappedPayload.monthlyAiTokenQuota, clinicEntitlements.monthlyAiTokenQuota);
 		assert.equal(verified.mappedPayload.gracePeriodDays, 14);
 		assert.equal(verified.mappedPayload.issuer, "DENTE SaaS Control Plane");
 
@@ -273,6 +276,8 @@ describe("Batch597 — Audit55-RO DENTE2 licensing, onboarding roleTrackId, DENT
 		assert.equal(activated.planTier, "small_clinic");
 		assert.equal(activated.maxChairs, 7);
 		assert.equal(activated.maxStaff, 35);
+		assert.equal(activated.monthlyAiTokenQuota, clinicEntitlements.monthlyAiTokenQuota);
+		assert.equal(activated.aiCloudEnabled, true);
 		assert.equal(activated.isOfflineVerified, true);
 		assert.equal(activated.signatureValid, true);
 		assert.equal(activated.keyId, "cp-b597-k1");
@@ -495,6 +500,80 @@ describe("Batch597 — Audit55-RO DENTE2 licensing, onboarding roleTrackId, DENT
 		assert.equal(tamperedDbEval.cloudSyncEnabled, false);
 		assert.equal(tamperedDbEval.aiCloudEnabled, false);
 		assert.notEqual(tamperedDbEval.maxChairs, 99);
+
+		// F-06: DENTE2 without "ai_cloud" feature must evaluate aiCloudEnabled === false even while active
+		const noAiToken = issueLicenseTokenV2(
+			{
+				schemaVersion: 2,
+				kid: "cp-b597-k1",
+				tenantId: ORG_A,
+				orderId: randomUUID(),
+				clinicName: "ООО Клиника B597 A",
+				inn: "7707083893",
+				planCode: "clinic",
+				chairsLimit: 4,
+				issuedAt,
+				expiresAt,
+				graceUntil,
+				features: ["whitelabel_pwa"],
+				monthlyAiTokenQuota: 0,
+			},
+			privPemA,
+		);
+		const noAiEval = await withTenantWriteCtx(ORG_A, (tx) =>
+			activateOfflineLicenseCertificate(tx, ORG_A, OWNER_A, noAiToken, {
+				publicKeysByKid: keyRing,
+				now: new Date("2026-12-15T12:00:00.000Z"),
+			}),
+		);
+		assert.equal(noAiEval.status, "active");
+		assert.equal(noAiEval.cloudSyncEnabled, true);
+		assert.equal(noAiEval.aiCloudEnabled, false);
+		assert.equal(noAiEval.monthlyAiTokenQuota, 0);
+
+		// F-06: verifyOfflineLicenseCertificate rejects inverted issuedAt > expiresAt and __proto__ keyId
+		const invertedV1Cert = signOfflineLicenseCertificate(
+			{
+				version: 1,
+				licenseId: randomUUID(),
+				organizationId: ORG_A,
+				keyId: "cp-b597-k1",
+				planTier: "solo",
+				maxChairs: 1,
+				maxStaff: 5,
+				features: ["ai_cloud"],
+				issuedAt: "2027-02-01T00:00:00.000Z",
+				expiresAt: "2026-12-01T00:00:00.000Z",
+				gracePeriodDays: 14,
+				issuer: "DENTE SaaS Control Plane",
+			},
+			privPemA,
+		);
+		assert.equal(
+			verifyOfflineLicenseCertificate(invertedV1Cert, { publicKeysByKid: keyRing }).reason,
+			"MalformedCertificate",
+		);
+		const protoV1Cert = signOfflineLicenseCertificate(
+			{
+				version: 1,
+				licenseId: randomUUID(),
+				organizationId: ORG_A,
+				keyId: "__proto__",
+				planTier: "solo",
+				maxChairs: 1,
+				maxStaff: 5,
+				features: ["ai_cloud"],
+				issuedAt,
+				expiresAt,
+				gracePeriodDays: 14,
+				issuer: "DENTE SaaS Control Plane",
+			},
+			privPemA,
+		);
+		assert.equal(
+			verifyOfflineLicenseCertificate(protoV1Cert, { publicKeysByKid: keyRing }).reason,
+			"UnknownSigningKey",
+		);
 	});
 
 	it("2. ROT-AUDIT55-05: onboarding/v2/my-progress returns roleTrackId: null under pre-PIN clinic_token and doctor role for doctor", async () => {

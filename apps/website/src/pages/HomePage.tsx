@@ -632,7 +632,7 @@ export const HomePage: React.FC = () => {
 							</h2>
 						</div>
 						<a href="/tariffs#checkout" className="dente-btn-secondary">
-							Скидка 20% при переезде
+							Скидка 20% после проверки
 						</a>
 					</div>
 

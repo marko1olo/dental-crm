@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { validateRussianInn } from "../../../../packages/shared/src/finance/tax/validators";
 import { CheckCircle2, Handshake, Lock } from "../components/Icons";
+import {
+	LEGAL_OPERATOR_CONFIG,
+	hasPublishedLegalRequisites,
+} from "../data/legalDocuments";
 import { formatWebsiteRubles } from "../lib/money";
 import {
 	PARTNER_CODE_REGEX,
@@ -115,6 +119,13 @@ export const PartnerCabinetIsland: React.FC = () => {
 		if (registerInFlightRef.current) return;
 		setRegisterError(null);
 		setRegistered(null);
+
+		if (!hasPublishedLegalRequisites(LEGAL_OPERATOR_CONFIG)) {
+			setRegisterError(
+				"Регистрация партнёров откроется после публикации реквизитов оператора. Пока изучите условия программы ниже.",
+			);
+			return;
+		}
 
 		const parsed = PartnerRegisterFormSchema.safeParse({
 			partnerName,
@@ -240,7 +251,7 @@ export const PartnerCabinetIsland: React.FC = () => {
 					</label>
 
 					<label className="flex flex-col gap-1.5 text-sm">
-						<span className="font-medium text-[var(--ink-2)]">ИНН (ООО или ИП)</span>
+						<span className="font-medium text-[var(--ink-2)]">ИНН (ООО или ИП РФ)</span>
 						<input
 							type="text"
 							inputMode="numeric"
@@ -274,7 +285,7 @@ export const PartnerCabinetIsland: React.FC = () => {
 				</div>
 
 				<p className="text-xs text-[var(--ink-muted)] leading-relaxed">
-					Латиница, цифры, дефис или подчёркивание — от 3 до 32 символов. Контакты и реквизиты для выплат согласуем отдельно при первой заявке на вывод.
+					Латиница, цифры, дефис или подчёркивание — от 3 до 32 символов. Сейчас регистрация открыта для юрлиц и ИП в РФ; контакты и реквизиты для выплат согласуем отдельно при первой заявке на вывод.
 				</p>
 
 				{registerError && (
@@ -336,6 +347,16 @@ export const PartnerCabinetIsland: React.FC = () => {
 								</button>
 							</div>
 						</label>
+					</div>
+				)}
+
+				{!hasPublishedLegalRequisites(LEGAL_OPERATOR_CONFIG) && (
+					<div
+						role="status"
+						data-testid="partner-prelaunch-notice"
+						className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3.5 py-2.5 text-xs text-[var(--ink-2)] leading-snug"
+					>
+						Реквизиты оператора ещё не опубликованы: условия программы доступны, а регистрация партнёров откроется перед запуском приёма платежей.
 					</div>
 				)}
 

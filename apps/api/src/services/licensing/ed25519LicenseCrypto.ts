@@ -157,6 +157,22 @@ export function verifyOfflineLicenseCertificate(
 	}
 
 	const cert = parsed.data;
+	if (FORBIDDEN_PROTO_KEYS.has(cert.payload.keyId)) {
+		return {
+			valid: false,
+			reason: "UnknownSigningKey",
+			message: "Недопустимый идентификатор ключа подписи лицензии.",
+		};
+	}
+	const issuedMs = Date.parse(cert.payload.issuedAt);
+	const expiresMs = Date.parse(cert.payload.expiresAt);
+	if (!Number.isFinite(issuedMs) || !Number.isFinite(expiresMs) || issuedMs > expiresMs) {
+		return {
+			valid: false,
+			reason: "MalformedCertificate",
+			message: "Дата выдачи сертификата лицензии не может быть позже даты окончания.",
+		};
+	}
 	const envKeys = loadLicensePublicKeysFromEnv();
 	const pem =
 		options.publicKeysByKid?.get(cert.payload.keyId) ??
@@ -400,6 +416,7 @@ export function verifyDenteV2LicenseToken(
 		planTier: mapDenteV2PlanCodeToTier(claims.planCode),
 		maxChairs: claims.chairsLimit,
 		maxStaff: computeMaxStaffForChairsLimit(claims.chairsLimit),
+		monthlyAiTokenQuota: claims.monthlyAiTokenQuota,
 		features: [...claims.features],
 		issuedAt: claims.issuedAt,
 		expiresAt: claims.expiresAt,

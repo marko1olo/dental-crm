@@ -487,7 +487,7 @@ export const CHANGELOG_ENTRIES: readonly ChangelogEntryDef[] = [
 	},
 	{
 		version: "2026.10",
-		date: "12 ноября 2026",
+		date: "12 октября 2026",
 		tag: "Одонтограмма и голос",
 		title: "2.5D зубная формула Wheeler для взрослого, сменного и молочного прикуса",
 		points: [

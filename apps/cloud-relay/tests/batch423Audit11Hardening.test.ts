@@ -33,6 +33,10 @@ import {
 	resolveControlPlanePaymentBaseUrl,
 	signReleaseManifestEd25519,
 } from "@dental/control-plane";
+import { Readable } from "node:stream";
+import { handleControlPlaneReleaseRoute } from "../src/controlPlane/releaseRoutes.js";
+import { BoundedTtlMap } from "../src/boundedTtlMap.js";
+import { createRelayLogger } from "../src/logger.js";
 import {
 	createCloudRelayServer,
 	generateEd25519KeyPair,
@@ -121,6 +125,7 @@ describe("Batch423 Audit11 — Deploy SSOT, Control Plane, AI Gateway & Release 
 		const allowItemRe = new RegExp(allowItemMatch[1]);
 		for (const adminPath of [
 			"/api/control-plane/checkout/ord-1/confirm",
+			"/api/control-plane/checkout/ord-1/trade-in/review",
 			"/api/control-plane/partner/P1/payout",
 			"/api/control-plane/tenants/reserve-slug",
 			"/api/control-plane/releases",
@@ -546,5 +551,89 @@ describe("Batch423 Audit11 — Deploy SSOT, Control Plane, AI Gateway & Release 
 		} finally {
 			rmSync(tmpDir, { recursive: true, force: true });
 		}
+	});
+
+	it("F-07: releaseRoutes rejects inherited prototype clinicPublicKeys and CloudRelayServer terminates unresponsive edge WS after 2 missed PONGs", async () => {
+		const keys = generateEd25519KeyPair();
+		const tenantId = randomUUID();
+		const rawBody = JSON.stringify({
+			tenantId,
+			nodeFingerprint: "hw-proto-test-01",
+			platform: "desktop_win",
+			channel: "stable",
+			currentVersion: "2026.10.0",
+		});
+		const ts = String(Date.now());
+		const nonce = `nonce-${randomUUID()}`;
+		const sig = sign(
+			null,
+			Buffer.from(`DENTE_CP_UPDATE_CHECK:${ts}:${nonce}:${rawBody}`, "utf8"),
+			keys.privateKeyPem,
+		).toString("base64url");
+
+		// Inherited prototype key MUST NOT be accepted even with a valid Ed25519 signature
+		const inheritedKeys = Object.create({ [tenantId]: keys.publicKeyPem }) as Readonly<Record<string, string>>;
+		const reqHeaders: Record<string, string> = {
+			"content-type": "application/json",
+			"x-dente-node-timestamp": ts,
+			"x-dente-node-nonce": nonce,
+			"x-dente-node-signature": sig,
+		};
+		const fakeReq = Object.assign(Readable.from([rawBody]), {
+			method: "POST",
+			url: "/api/control-plane/updates/check",
+			headers: reqHeaders,
+		}) as http.IncomingMessage;
+		const fakeRes = {} as http.ServerResponse;
+		let sentStatus = 0;
+		let sentBody: Record<string, unknown> = {};
+		const handled = await handleControlPlaneReleaseRoute({
+			req: fakeReq,
+			res: fakeRes,
+			rawUrl: "/api/control-plane/updates/check",
+			pathOnly: "/api/control-plane/updates/check",
+			releaseManager: new ReleaseManagerService(new InMemoryControlPlaneRepository()),
+			expectedAdminSecret: undefined,
+			clinicPublicKeys: inheritedKeys,
+			seenNonces: new BoundedTtlMap<string, true>({ maxEntries: 16, ttlMs: 60_000 }),
+			logger: createRelayLogger({ silent: true }),
+			isRateLimited: () => false,
+			readLimitedBodyText: async () => rawBody,
+			sendJson: (_r, code, body) => {
+				sentStatus = code;
+				sentBody = body;
+			},
+		});
+		assert.equal(handled, true);
+		assert.equal(sentStatus, 401);
+		assert.equal(sentBody.error, "INVALID_NODE_SIGNATURE");
+
+		// Heartbeat loop terminates unresponsive edge WS after 2 missed PONGs
+		server = createCloudRelayServer({
+			authToken: "hb-test-token-423",
+			controlPlaneEnabled: false,
+			silentLogs: true,
+			heartbeatIntervalMs: 30,
+		});
+		const addr = await server.start();
+		const edgeWs = new WebSocket(`ws://${addr.host}:${addr.port}/edge`, {
+			headers: {
+				authorization: "Bearer hb-test-token-423",
+				"x-dente-clinic-id": "clinic-hb-silent",
+			},
+		});
+		await new Promise<void>((resolve, reject) => {
+			edgeWs.once("open", () => resolve());
+			edgeWs.once("error", reject);
+		});
+		// Do NOT send any PING/PONG responses -> server must terminate socket after ~3 ticks (~90ms)
+		await new Promise<void>((resolve, reject) => {
+			const timeout = setTimeout(() => reject(new Error("Expected edge WS to be terminated on missed PONGs")), 1500);
+			edgeWs.once("close", () => {
+				clearTimeout(timeout);
+				resolve();
+			});
+		});
+		assert.equal(server.getRegistry().clinics.get("clinic-hb-silent"), undefined);
 	});
 });

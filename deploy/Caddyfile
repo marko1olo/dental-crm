@@ -28,7 +28,7 @@ relay.{$DOMAIN} {
 		respond "Forbidden" 403
 	}
 
-	@relay_blocked_internal_cp path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?)/?$
+	@relay_blocked_internal_cp path_regexp ^/api/control-plane/(checkout/[^/]+/(?:confirm|trade-in/review)|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?)/?$
 	handle @relay_blocked_internal_cp {
 		respond "Forbidden" 403
 	}

@@ -56,6 +56,9 @@ const BLOCKED_TUNNEL_HEADERS = new Set([
 	"x-admin-secret",
 	"x-dente-superadmin-secret",
 	"x-forwarded-for",
+	"x-forwarded-host",
+	"x-forwarded-proto",
+	"forwarded",
 	"x-real-ip",
 ]);
 

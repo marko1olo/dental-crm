@@ -27,6 +27,13 @@ import {
 	savePartnerAccess,
 } from "../lib/partnerClient";
 import { PartnerPage } from "../pages/TariffsAndDemoPages";
+import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
+import { COMPETITOR_COMPARISONS } from "../data/competitorPricingAtlas";
+import { CHANGELOG_ENTRIES } from "../data/siteCatalog";
+import { VariantCPage } from "../pages/AbVariantPages";
+import { HomePage } from "../pages/HomePage";
+import { CompetitorMigrationView } from "../pages/SeoClusterPages";
+import { TariffsPage } from "../pages/TariffsAndDemoPages";
 
 function makeMemoryStorage() {
 	const map = new Map<string, string>();
@@ -452,5 +459,36 @@ describe("Batch432 6G — Relay /health?clinicId, Booking OTP-6/SSRF/Landing, We
 		]) {
 			assert.equal(banned.test(visible), false, `Запрещённый паттерн ${banned} в PartnerCabinetIsland`);
 		}
+		// F-13: pre-launch gate notice & honest RU INN scope
+		assert.ok(islandOnly.includes('data-testid="partner-prelaunch-notice"'));
+		assert.ok(visible.includes("ИНН (ООО или ИП РФ)"));
+		assert.ok(visible.includes("юрлиц и ИП в РФ"));
+	});
+
+	it("7. F-16: Trade-In -20% wording, StomX migration duration, and changelog 2026.10 date stay honest & consistent", () => {
+		const abC = renderToStaticMarkup(React.createElement(VariantCPage));
+		assert.equal(abC.includes("сервер применит скидку 20%"), false);
+		assert.ok(abC.includes("после подтверждения документа"));
+
+		const home = renderToStaticMarkup(React.createElement(HomePage));
+		assert.ok(home.includes("Скидка 20% после проверки"));
+
+		const tariffs = renderToStaticMarkup(React.createElement(TariffsPage));
+		assert.ok(tariffs.includes("после подтверждения договора или счёта прежней программы"));
+
+		const stomxMigration = COMPETITOR_MIGRATIONS.find((item) => item.slug === "stomx");
+		assert.ok(stomxMigration);
+		const seoHtml = renderToStaticMarkup(React.createElement(CompetitorMigrationView, { page: stomxMigration }));
+		assert.ok(seoHtml.includes("Скидка 20% после проверки"));
+		assert.equal(stomxMigration.matrix[0]?.status.includes("15 минут"), false);
+		assert.ok(stomxMigration.matrix[0]?.status.includes("до 2 часов"));
+
+		const stomxComparison = COMPETITOR_COMPARISONS.find((item) => item.slug === "stomx");
+		assert.ok(stomxComparison);
+		const speedRow = stomxComparison.axes.find((row) => row.axis === "Скорость перехода");
+		assert.ok(speedRow?.dente.includes("до 2 часов"));
+
+		const octEntry = CHANGELOG_ENTRIES.find((entry) => entry.version === "2026.10");
+		assert.equal(octEntry?.date, "12 октября 2026");
 	});
 });

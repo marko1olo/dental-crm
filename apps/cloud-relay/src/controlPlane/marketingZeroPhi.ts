@@ -55,6 +55,7 @@ export const MarketingEventInputSchema = z
 		utmMedium: z.string().max(80).optional(),
 		utmCampaign: z.string().max(120).optional(),
 		utmContent: z.string().max(120).optional(),
+		utmTerm: z.string().max(120).optional(),
 		ctaId: z.enum(["primary", "secondary"]).optional(),
 		targetPath: SafeRelativePathSchema.optional(),
 		calcType: z.enum(["loss", "migration"]).optional(),

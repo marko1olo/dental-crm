@@ -41,7 +41,7 @@ export async function processJsonTunnelRequest(
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
 				error: "ForbiddenTunnelRoute",
-				message: "Доступ через туннель разрешен только к порталу зуботехнической лаборатории.",
+				message: "Запрошенный маршрут не входит в список разрешённых для облачного туннеля.",
 			}),
 		});
 		return;

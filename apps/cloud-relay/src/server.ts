@@ -521,9 +521,32 @@ export class CloudRelayServer {
 		const timer = setInterval(() => {
 			const now = Date.now();
 			const payload = JSON.stringify({ type: "PING", timestamp: now });
-			for (const [, conn] of this.registry.clinics.entries()) {
-				if (conn.ws.readyState === conn.ws.OPEN) {
+			for (const [clinicId, conn] of this.registry.clinics.entries()) {
+				if (conn.ws.readyState !== conn.ws.OPEN) continue;
+				if (conn.missedPongs >= 2) {
+					this.logger.warn(
+						{ clinicId, missedPongs: conn.missedPongs },
+						"Terminating unresponsive edge clinic tunnel after 2 missed PONGs",
+					);
+					this.registry.removeClinicIfMatches(clinicId, conn.ws);
+					try {
+						conn.ws.terminate();
+					} catch (termErr) {
+						this.logger.warn(
+							{ clinicId, err: serializeRelayError(termErr) },
+							"Error terminating unresponsive edge clinic WebSocket",
+						);
+					}
+					continue;
+				}
+				conn.missedPongs += 1;
+				try {
 					conn.ws.send(payload);
+				} catch (sendErr) {
+					this.logger.warn(
+						{ clinicId, err: serializeRelayError(sendErr) },
+						"Error sending heartbeat PING to edge clinic tunnel",
+					);
 				}
 			}
 		}, intervalMs);
@@ -691,6 +714,7 @@ export class CloudRelayServer {
 			remoteStaffAccessEnabled:
 				getOwnRecordValue(this.config.remoteStaffAccessClinics, clinicId) === true,
 			lastHeartbeatAtMs: Date.now(),
+			missedPongs: 0,
 		};
 		if (!this.registry.registerClinic(conn)) {
 			this.logger.warn(
@@ -756,6 +780,7 @@ export class CloudRelayServer {
 				appVersion: hello.data.appVersion,
 				remoteStaffAccessEnabled,
 				lastHeartbeatAtMs: Date.now(),
+				missedPongs: 0,
 			};
 			const pinnedClinicPubPem = getOwnRecordValue(this.config.clinicPublicKeys, conn.clinicId);
 			if (hello.data.authProof && conn.publicKey && typeof pinnedClinicPubPem === "string") {
@@ -776,6 +801,7 @@ export class CloudRelayServer {
 		const pingPong = pingPongSchema.safeParse(parsed);
 		if (pingPong.success) {
 			conn.lastHeartbeatAtMs = Date.now();
+			conn.missedPongs = 0;
 			if (pingPong.data.type === "PING") {
 				conn.ws.send(JSON.stringify({ type: "PONG", timestamp: Date.now() }));
 			}
@@ -1580,6 +1606,7 @@ export class CloudRelayServer {
 					utmMedium: parsed.data.utmMedium,
 					utmCampaign: parsed.data.utmCampaign,
 					utmContent: parsed.data.utmContent,
+					utmTerm: parsed.data.utmTerm,
 					deviceClass: parsed.data.deviceClass,
 					calcType: parsed.data.calcType,
 					chairsBucket: parsed.data.chairsBucket,

@@ -11,6 +11,7 @@ import {
 	type UpsertSubscriptionBody,
 } from "@dental/shared";
 import { eq } from "drizzle-orm";
+import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import type { TenantDb } from "../../db/client.js";
 import {
 	organizationSubscriptions,
@@ -135,6 +136,7 @@ function buildStateFromRow(
 			graceDaysRemaining: DEFAULT_LICENSE_GRACE_PERIOD_DAYS,
 			maxChairs: 3,
 			maxStaff: 15,
+			monthlyAiTokenQuota: null,
 			features: [],
 			monthlyPriceKopecks: 0,
 			canReadClinical: true,
@@ -154,6 +156,7 @@ function buildStateFromRow(
 	let planTier: LicensePlanTier = row.planTier;
 	let maxChairs = row.maxChairs;
 	let maxStaff = row.maxStaff;
+	let monthlyAiTokenQuota: number | null = null;
 	let features = normalizeFeatures(row.featuresJson);
 	let licenseId = row.licenseId ?? null;
 	let keyId = row.signingKeyId ?? null;
@@ -183,6 +186,7 @@ function buildStateFromRow(
 				planTier = payload.planTier;
 				maxChairs = payload.maxChairs;
 				maxStaff = payload.maxStaff;
+				monthlyAiTokenQuota = payload.monthlyAiTokenQuota ?? null;
 				features = [...payload.features];
 				licenseId = payload.licenseId;
 				keyId = payload.keyId;
@@ -208,6 +212,7 @@ function buildStateFromRow(
 					planTier = payload.planTier;
 					maxChairs = payload.maxChairs;
 					maxStaff = payload.maxStaff;
+					monthlyAiTokenQuota = payload.monthlyAiTokenQuota ?? null;
 					features = [...payload.features];
 					licenseId = payload.licenseId;
 					keyId = payload.keyId;
@@ -254,13 +259,17 @@ function buildStateFromRow(
 		graceDaysRemaining: timing.graceDaysRemaining,
 		maxChairs,
 		maxStaff,
+		monthlyAiTokenQuota,
 		features,
-		monthlyPriceKopecks: Number(row.monthlyPriceKopecks),
+		monthlyPriceKopecks: requireSafeKopecksNumber(
+			row.monthlyPriceKopecks,
+			"monthlyPriceKopecks",
+		),
 		canReadClinical: true,
 		canWriteClinical: true,
 		canCheckoutCashbox: true,
 		cloudSyncEnabled: cloudAllowed,
-		aiCloudEnabled: cloudAllowed,
+		aiCloudEnabled: cloudAllowed && features.includes("ai_cloud"),
 		softBannerRequired: timing.softBannerRequired,
 		bannerMessageRu: timing.bannerMessageRu,
 		evaluatedAt: now.toISOString(),

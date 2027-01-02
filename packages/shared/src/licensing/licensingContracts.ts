@@ -85,6 +85,7 @@ export const offlineLicenseCertificatePayloadSchema = z
 		maxChairs: z.number().int().min(1).max(500),
 		maxStaff: z.number().int().min(1).max(5000),
 		features: z.array(z.string().trim().min(1).max(64)).max(64),
+		monthlyAiTokenQuota: z.number().int().nonnegative().optional(),
 		issuedAt: z.string().datetime({ offset: true }),
 		expiresAt: z.string().datetime({ offset: true }),
 		gracePeriodDays: z
@@ -166,6 +167,7 @@ export interface EvaluatedLicenseState {
 	readonly graceDaysRemaining: number;
 	readonly maxChairs: number;
 	readonly maxStaff: number;
+	readonly monthlyAiTokenQuota?: number | null | undefined;
 	readonly features: readonly string[];
 	readonly monthlyPriceKopecks: number;
 	/**
@@ -199,6 +201,9 @@ export function canonicalizeLicensePayload(
 		licenseId: payload.licenseId,
 		maxChairs: payload.maxChairs,
 		maxStaff: payload.maxStaff,
+		...(payload.monthlyAiTokenQuota !== undefined
+			? { monthlyAiTokenQuota: payload.monthlyAiTokenQuota }
+			: {}),
 		organizationId: payload.organizationId,
 		planTier: payload.planTier,
 		version: payload.version,

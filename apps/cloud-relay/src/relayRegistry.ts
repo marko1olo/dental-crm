@@ -19,6 +19,7 @@ export interface EdgeClinicConnection {
 	readonly appVersion?: string | undefined;
 	readonly remoteStaffAccessEnabled?: boolean | undefined;
 	lastHeartbeatAtMs: number;
+	missedPongs: number;
 }
 
 export interface PendingStreamRelay {

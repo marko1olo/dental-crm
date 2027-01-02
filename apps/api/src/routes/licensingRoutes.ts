@@ -31,9 +31,10 @@ const offlineLicenseTokenStringSchema = z
 	)
 	.refine(
 		(value) =>
+			// Let legacy DENTE1. pass schema validation so verifyDenteV2LicenseToken returns explicit UnsupportedLicenseVersion (400).
 			value.startsWith(`${DENTE_LICENSE_TOKEN_V2_PREFIX}.`) ||
 			value.startsWith(`${DENTE_LICENSE_TOKEN_V1_PREFIX}.`),
-		"Неподдерживаемый формат токена лицензии. Ожидается строка DENTE2. или сертификат версии 1.",
+		"Неподдерживаемый формат токена лицензии. Ожидается строка DENTE2. или JSON-сертификат версии 1.",
 	);
 
 export const activateOfflineLicenseRouteBodySchema = z

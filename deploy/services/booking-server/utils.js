@@ -211,17 +211,26 @@ export function normalizeRelayBaseUrl(rawUrl, options = {}) {
   const isProduction = typeof options.isProduction === "boolean"
     ? options.isProduction
     : process.env.NODE_ENV?.trim().toLowerCase() === "production";
-  if (isProduction && parsed.protocol !== "https:") return "";
+  const envSource = options.env ?? process.env;
+  const allowInternalHttpRaw = typeof options.allowInternalHttp === "boolean"
+    ? (options.allowInternalHttp ? "1" : "0")
+    : String(envSource.CLOUD_RELAY_ALLOW_INTERNAL_HTTP ?? "").trim().toLowerCase();
+  const allowInternalHttp = allowInternalHttpRaw === "1" || allowInternalHttpRaw === "true";
   if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
   const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  const allowedHostsRaw = options.allowedHosts ?? process.env.CLOUD_RELAY_ALLOWED_HOSTS ?? "";
-  if (typeof allowedHostsRaw === "string" && allowedHostsRaw.trim()) {
-    const allowedSet = new Set(
-      allowedHostsRaw.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
-    );
-    if (allowedSet.size > 0 && !allowedSet.has(hostname)) {
-      return "";
-    }
+  const allowedHostsRaw = options.allowedHosts ?? envSource.CLOUD_RELAY_ALLOWED_HOSTS ?? "";
+  const explicitAllowedSet = typeof allowedHostsRaw === "string" && allowedHostsRaw.trim()
+    ? new Set(allowedHostsRaw.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean))
+    : null;
+  if (isProduction && parsed.protocol !== "https:") {
+    if (!allowInternalHttp) return "";
+    const httpAllowedSet = explicitAllowedSet && explicitAllowedSet.size > 0
+      ? explicitAllowedSet
+      : new Set(["localhost", "127.0.0.1", "::1", "cloud-relay"]);
+    if (!httpAllowedSet.has(hostname)) return "";
+  }
+  if (explicitAllowedSet && explicitAllowedSet.size > 0 && !explicitAllowedSet.has(hostname)) {
+    return "";
   }
   if (!isLoopbackHostname(hostname) && isForbiddenSsrfHostname(hostname)) {
     return "";

@@ -110,6 +110,8 @@ export interface CreateCheckoutOrderContext {
 	readonly dpaTextSha256?: string | undefined;
 	readonly countryCode?: string | undefined;
 	readonly legalBasis?: string | undefined;
+	/** Optional existing tenant UUID for paid renewal orders (server-verified; never trust unauthenticated public payloads). */
+	readonly existingTenantId?: string | undefined;
 	/** Server-side admin verification flag only; never trust unverified client claims for trade-in discount. */
 	readonly tradeInVerified?: boolean | undefined;
 }
@@ -468,14 +470,31 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 				partnerCommissionBps,
 			});
 
+			const existingTenantId = validateOptionalUuid(context?.existingTenantId, "existingTenantId");
 			const resolvedDeploymentMode: DeploymentMode = input.deploymentMode ?? "cloud_saas";
-			const tenantRes = await client.query(
-				`INSERT INTO "control_plane_tenants" ("deployment_mode") VALUES ($1) RETURNING "tenant_id"`,
-				[resolvedDeploymentMode],
-			);
-			const tenantRow = tenantRes.rows[0];
-			if (!tenantRow) throw new Error("Failed to allocate control_plane_tenants row");
-			const tenantId = readRowString(tenantRow, "tenant_id");
+			let tenantId: string;
+			if (existingTenantId) {
+				const existingTenantRes = await client.query(
+					`SELECT "tenant_id" FROM "control_plane_tenants" WHERE "tenant_id" = $1 FOR UPDATE`,
+					[existingTenantId],
+				);
+				if (!existingTenantRes.rows[0]) {
+					throw new ControlPlaneBillingError(
+						404,
+						"TENANT_NOT_FOUND",
+						"Указанная клиника для продления подписки не найдена.",
+					);
+				}
+				tenantId = existingTenantId;
+			} else {
+				const tenantRes = await client.query(
+					`INSERT INTO "control_plane_tenants" ("deployment_mode") VALUES ($1) RETURNING "tenant_id"`,
+					[resolvedDeploymentMode],
+				);
+				const tenantRow = tenantRes.rows[0];
+				if (!tenantRow) throw new Error("Failed to allocate control_plane_tenants row");
+				tenantId = readRowString(tenantRow, "tenant_id");
+			}
 
 			let invoiceNumber: string | null = null;
 			if (input.paymentMethod === "invoice_inn") {
@@ -615,7 +634,19 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 			}
 
 			const now = new Date();
-			const expires = addUtcMonthsClamped(now, existing.months);
+			const existingSubRes = await client.query(
+				`SELECT "expires_at" FROM "control_plane_subscriptions" WHERE "tenant_id" = $1 FOR UPDATE`,
+				[existing.tenantId],
+			);
+			const existingSubRow = existingSubRes.rows[0];
+			const existingExpiresMs = existingSubRow
+				? Date.parse(readRowString(existingSubRow, "expires_at"))
+				: Number.NaN;
+			const periodBase =
+				Number.isFinite(existingExpiresMs) && existingExpiresMs > now.getTime()
+					? new Date(existingExpiresMs)
+					: now;
+			const expires = addUtcMonthsClamped(periodBase, existing.months);
 			const issuedAt = now.toISOString();
 			const expiresAt = expires.toISOString();
 			const graceUntil = computeGraceUntilIso(expiresAt);
@@ -679,9 +710,13 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 					"latest_order_id" = EXCLUDED."latest_order_id",
 					"chairs_limit" = EXCLUDED."chairs_limit",
 					"status" = 'active',
-					"starts_at" = EXCLUDED."starts_at",
-					"expires_at" = EXCLUDED."expires_at",
-					"grace_until" = EXCLUDED."grace_until",
+					"starts_at" = CASE
+						WHEN "control_plane_subscriptions"."expires_at" > EXCLUDED."starts_at"
+							THEN "control_plane_subscriptions"."starts_at"
+						ELSE EXCLUDED."starts_at"
+					END,
+					"expires_at" = GREATEST("control_plane_subscriptions"."expires_at", EXCLUDED."expires_at"),
+					"grace_until" = GREATEST("control_plane_subscriptions"."grace_until", EXCLUDED."grace_until"),
 					"monthly_ai_token_quota" = EXCLUDED."monthly_ai_token_quota",
 					"updated_at" = now()`,
 				[

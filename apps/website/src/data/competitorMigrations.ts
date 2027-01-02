@@ -237,7 +237,7 @@ export const COMPETITOR_MIGRATIONS: readonly CompetitorMigrationPage[] = [
 		matrix: [
 			{
 				entity: "Пациенты, расписание и прайс",
-				status: "Переносится за 15 минут",
+				status: "Зависит от объёма (до 2 часов)",
 				detail: "Прямой импорт карточек, прайс-листа и расписания врачей",
 			},
 			{

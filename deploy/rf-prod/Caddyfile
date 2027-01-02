@@ -241,7 +241,7 @@ relay.dentecrm.ru {
 		respond "Forbidden" 403
 	}
 
-	@relay_blocked_internal_cp path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?)/?$
+	@relay_blocked_internal_cp path_regexp ^/api/control-plane/(checkout/[^/]+/(?:confirm|trade-in/review)|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?)/?$
 	handle @relay_blocked_internal_cp {
 		respond "Forbidden" 403
 	}
@@ -536,7 +536,7 @@ dentecrm.ru {
 
 	# Admin-only and fleet/release control-plane routes are blocked at the public website edge
 	@cp_admin_only {
-		path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?|fleet(?:/.*)?|updates(?:/.*)?)/?$
+		path_regexp ^/api/control-plane/(checkout/[^/]+/(?:confirm|trade-in/review)|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?|fleet(?:/.*)?|updates(?:/.*)?)/?$
 	}
 	handle @cp_admin_only {
 		respond "Forbidden" 403
@@ -613,7 +613,7 @@ partners.dentecrm.ru {
 	import dente_website_security_headers
 
 	@partner_admin_only {
-		path_regexp ^/api/control-plane/(checkout/[^/]+/confirm|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?|fleet(?:/.*)?|updates(?:/.*)?)/?$
+		path_regexp ^/api/control-plane/(checkout/[^/]+/(?:confirm|trade-in/review)|partner/[^/]+/payout|tenants/reserve-slug|releases(?:/.*)?|fleet(?:/.*)?|updates(?:/.*)?)/?$
 	}
 	handle @partner_admin_only {
 		respond "Forbidden" 403
@@ -695,8 +695,9 @@ partners.dentecrm.ru {
 
 # ------------------------------------------------------------------------------
 # 10. ISOLATED INTERACTIVE SANDBOX (demo.dentecrm.ru) (G-1)
-#     Separate tenant backend (opt-in `--profile demo` with DEMO_DATABASE_URL,
-#     or dedicated host via DEMO_API_UPSTREAM) with zero route to prod pg18-tenant.
+#     Dedicated sandbox host via DEMO_API_UPSTREAM / DEMO_WEB_UPSTREAM (zero route to prod pg18-tenant).
+#     NOTE: apps/api/src/security/bypass.ts blocks demo-showcase tokens under NODE_ENV=production
+#     and apps/api does not read X-Dente-Demo-Tenant; provision an isolated sandbox runtime + 2h reset job.
 # ------------------------------------------------------------------------------
 demo.dentecrm.ru {
 	import dente_demo_security_headers

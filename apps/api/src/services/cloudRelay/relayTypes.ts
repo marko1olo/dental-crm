@@ -1,3 +1,4 @@
+import type { Hash } from "node:crypto";
 import type { PassThrough } from "node:stream";
 import { z } from "zod";
 
@@ -88,7 +89,10 @@ export interface InboundBinaryStream {
 	readonly bodyStream: PassThrough;
 	readonly controller: AbortController;
 	expectedSeq: number;
+	bytesReceived: number;
+	readonly bodyHasher: Hash;
 	completed: boolean;
+	integrityFailed?: boolean | undefined;
 }
 
 export interface RelayLogLike {

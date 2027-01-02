@@ -10,6 +10,7 @@ import {
 	ControlPlaneBillingError,
 	ControlPlaneSaasBillingService,
 	createControlPlaneRepository,
+	DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS,
 	FleetNodeHeartbeatInputSchema,
 	getPlanEntitlements,
 	issueLicenseTokenV1Legacy,
@@ -576,5 +577,71 @@ describe("ROT-024 / H-55: Control Plane Fail-Closed Boot, Zero-PHI & RF-Prod Wir
 		);
 		assert.ok(verifyEd25519SaasLicenseAny(validV1, keys.publicKeyPem));
 		assert.equal(verifyEd25519SaasLicenseAny(`${validV1}!`, keys.publicKeyPem), null);
+
+		// F-08: Early renewal MUST extend from existing expiresAt rather than burning remaining paid months
+		const order1 = await svc.createCheckoutOrder({
+			clinicName: "ООО Ранее Продление",
+			inn: "7707083893",
+			contactEmail: "renew@clinic.ru",
+			contactPhone: "+79175551234",
+			planCode: "solo",
+			chairsCount: 2,
+			months: 6,
+			paymentMethod: "sbp",
+			dpaAccepted: true,
+			dpaVersion: "152fz-art6-2026.2",
+		});
+		const paid1 = await svc.confirmOrderPaidAndIssueLicense(order1.order.id, keys.privateKeyPem);
+		assert.ok(paid1.licenseToken);
+		const verified1 = verifyLicenseTokenV2(paid1.licenseToken, keys.publicKeyPem);
+		assert.equal(verified1.ok, true);
+		const order2 = await svc.createCheckoutOrder(
+			{
+				clinicName: "ООО Ранее Продление",
+				inn: "7707083893",
+				contactEmail: "renew@clinic.ru",
+				contactPhone: "+79175551234",
+				planCode: "solo",
+				chairsCount: 2,
+				months: 12,
+				paymentMethod: "sbp",
+				dpaAccepted: true,
+				dpaVersion: "152fz-art6-2026.2",
+			},
+			{ existingTenantId: order1.order.tenantId },
+		);
+		const paid2 = await svc.confirmOrderPaidAndIssueLicense(order2.order.id, keys.privateKeyPem);
+		assert.ok(paid2.licenseToken);
+		const verified2 = verifyLicenseTokenV2(paid2.licenseToken, keys.publicKeyPem);
+		assert.equal(verified2.ok, true);
+		if (verified1.ok && verified2.ok) {
+			const diffMs = Date.parse(verified2.claims.expiresAt) - Date.parse(verified1.claims.expiresAt);
+			assert.ok(
+				diffMs >= 360 * 24 * 60 * 60 * 1000 && diffMs <= 370 * 24 * 60 * 60 * 1000,
+				`Expected early renewal to add 12 full months on top of first expiry, got diffMs=${diffMs}`,
+			);
+		}
+		// F-08 negative: unknown existingTenantId fails closed with 404 TENANT_NOT_FOUND
+		await assert.rejects(
+			() =>
+				svc.createCheckoutOrder(
+					{
+						clinicName: "ООО Чужое Продление",
+						inn: "7707083893",
+						contactEmail: "renew@clinic.ru",
+						contactPhone: "+79175551234",
+						planCode: "solo",
+						chairsCount: 2,
+						months: 12,
+						paymentMethod: "sbp",
+						dpaAccepted: true,
+						dpaVersion: "152fz-art6-2026.2",
+					},
+					{ existingTenantId: randomUUID() },
+				),
+			(err: unknown) => err instanceof ControlPlaneBillingError && err.statusCode === 404 && err.code === "TENANT_NOT_FOUND",
+		);
+		// F-09: SSOT canary kill-switch threshold matches @dental/shared/release (200 bps = 2%)
+		assert.equal(DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS, 200);
 	});
 });

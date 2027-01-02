@@ -285,6 +285,9 @@ export async function executeBinaryTunnelRequest(
 			);
 		}
 	} catch (err: unknown) {
+		if (entry.integrityFailed) {
+			return;
+		}
 		const errorMsg = err instanceof Error ? err.message : String(err);
 		await sendBinaryErrorResponse(
 			ctx,

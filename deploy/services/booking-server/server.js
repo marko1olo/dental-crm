@@ -79,9 +79,28 @@ export function resolveBookingServerConfig(env = process.env, overrides = {}) {
   const jwtSecret = overrides.jwtSecret ?? env.JWT_SECRET;
   const clinicOrgId = (overrides.clinicOrgId ?? env.CLINIC_ORG_ID ?? "").trim();
   const relayClinicId = (overrides.relayClinicId ?? env.CLINIC_RELAY_CLINIC_ID ?? clinicOrgId).trim();
-  const cloudRelayUrl = normalizeRelayBaseUrl(
-    overrides.cloudRelayUrl ?? env.CLOUD_RELAY_URL ?? "http://cloud-relay:4050",
-  );
+  const rawCloudRelayUrl = String(
+    overrides.cloudRelayUrl ?? env.CLOUD_RELAY_URL ?? (isProduction ? "" : "http://cloud-relay:4050"),
+  ).trim();
+  const allowInternalHttpRaw = typeof overrides.allowInternalHttp === "boolean"
+    ? (overrides.allowInternalHttp ? "1" : "0")
+    : String(env.CLOUD_RELAY_ALLOW_INTERNAL_HTTP ?? "").trim().toLowerCase();
+  const allowInternalHttp = allowInternalHttpRaw === "1" || allowInternalHttpRaw === "true";
+  const allowedRelayHosts = overrides.allowedRelayHosts ?? env.CLOUD_RELAY_ALLOWED_HOSTS ?? "";
+  const cloudRelayUrl = rawCloudRelayUrl
+    ? normalizeRelayBaseUrl(rawCloudRelayUrl, {
+        isProduction,
+        allowInternalHttp,
+        allowedHosts: allowedRelayHosts,
+        env,
+      })
+    : "";
+  if (rawCloudRelayUrl && !cloudRelayUrl) {
+    console.error(
+      "[BookingServer:FATAL] CLOUD_RELAY_URL was provided but rejected by normalizeRelayBaseUrl (use https://, or in private compose networks set CLOUD_RELAY_ALLOW_INTERNAL_HTTP=1 and CLOUD_RELAY_ALLOWED_HOSTS).",
+    );
+    throw new Error("Invalid CLOUD_RELAY_URL configuration: rejected by relay URL security policy.");
+  }
   const defaultTz = resolveDefaultClinicTimezone(env);
   const rawTimezone = (overrides.clinicInfo?.timezone ?? env.CLINIC_TIMEZONE ?? defaultTz).trim() || defaultTz;
   try {

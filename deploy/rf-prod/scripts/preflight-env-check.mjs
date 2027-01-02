@@ -80,8 +80,8 @@ export const OPTIONAL_M2M_SECRET_SPECS = [
 	{ name: "DENTE_WARM_STANDBY_PULL_TOKEN", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
 	{ name: "DENTE_OFFSITE_BACKUP_TOKEN", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_phi"] },
 	{ name: "CLOUD_RELAY_OFFSITE_VAULT_TOKEN", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_cp"] },
-	{ name: "CONTROL_PLANE_ORDER_TOKEN_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all", "rf_cp"] },
-	{ name: "CONTROL_PLANE_IP_HASH_SALT", minLength: 16, minEntropyBitsPerChar: 2.5, profiles: ["all", "rf_cp"] },
+	{ name: "CONTROL_PLANE_ORDER_TOKEN_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0, profiles: ["all"] },
+	{ name: "CONTROL_PLANE_IP_HASH_SALT", minLength: 16, minEntropyBitsPerChar: 2.5, profiles: ["all"] },
 ];
 
 export const SECRET_SPECS = [
@@ -309,34 +309,40 @@ function validateOfflineLicensePublicKeys(env, errors, warnings) {
 const CA_EXPIRY_WARNING_MS = 30 * 24 * 60 * 60 * 1000;
 const PEM_CERT_BLOCK_RE = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
 
-function validateTlsConfig(env, errors, warnings) {
-	const rejectUnauth = String(env.NODE_TLS_REJECT_UNAUTHORIZED ?? "").trim();
-	if (rejectUnauth === "0") {
-		errors.push({
-			code: "INSECURE_TLS_VERIFICATION_DISABLED",
-			key: "NODE_TLS_REJECT_UNAUTHORIZED",
-			message: "NODE_TLS_REJECT_UNAUTHORIZED=0 disables TLS certificate verification and is forbidden in production",
-		});
+function validatePemCaBundleFile(caPath, keyName, errors, warnings, missingHint) {
+	if (!fs.existsSync(caPath)) {
+		warnings.push(missingHint);
+		return;
 	}
 
-	const extraCaPath = typeof env.NODE_EXTRA_CA_CERTS === "string" ? env.NODE_EXTRA_CA_CERTS.trim() : "";
-	if (!extraCaPath) return;
-
-	if (!fs.existsSync(extraCaPath)) {
-		warnings.push(
-			`NODE_EXTRA_CA_CERTS="${extraCaPath}" does not exist on this host; ensure the public Russian Trusted CA bundle is mounted at runtime`,
-		);
+	let stat;
+	try {
+		stat = fs.statSync(caPath);
+	} catch (err) {
+		errors.push({
+			code: "INVALID_CA_BUNDLE",
+			key: keyName,
+			message: `Failed to stat ${keyName} path "${caPath}": ${err instanceof Error ? err.message : String(err)}`,
+		});
+		return;
+	}
+	if (stat.isDirectory()) {
+		errors.push({
+			code: "INVALID_CA_BUNDLE",
+			key: keyName,
+			message: `${keyName}="${caPath}" is a directory, not a PEM file (remove empty directory and mount public CA bundle)`,
+		});
 		return;
 	}
 
 	let pemContent;
 	try {
-		pemContent = fs.readFileSync(extraCaPath, "utf8");
+		pemContent = fs.readFileSync(caPath, "utf8");
 	} catch (err) {
 		errors.push({
 			code: "INVALID_CA_BUNDLE",
-			key: "NODE_EXTRA_CA_CERTS",
-			message: `Failed to read NODE_EXTRA_CA_CERTS file "${extraCaPath}": ${err instanceof Error ? err.message : String(err)}`,
+			key: keyName,
+			message: `Failed to read ${keyName} file "${caPath}": ${err instanceof Error ? err.message : String(err)}`,
 		});
 		return;
 	}
@@ -344,8 +350,8 @@ function validateTlsConfig(env, errors, warnings) {
 	if (/-----BEGIN (?:[A-Z0-9 ]* )?PRIVATE KEY-----/i.test(pemContent)) {
 		errors.push({
 			code: "PRIVATE_KEY_IN_CA_BUNDLE",
-			key: "NODE_EXTRA_CA_CERTS",
-			message: `NODE_EXTRA_CA_CERTS="${extraCaPath}" contains a PRIVATE key block; mount public CA certificates only`,
+			key: keyName,
+			message: `${keyName}="${caPath}" contains a PRIVATE key block; mount public CA certificates only`,
 		});
 		return;
 	}
@@ -354,8 +360,8 @@ function validateTlsConfig(env, errors, warnings) {
 	if (blocks.length === 0) {
 		errors.push({
 			code: "INVALID_CA_BUNDLE",
-			key: "NODE_EXTRA_CA_CERTS",
-			message: `NODE_EXTRA_CA_CERTS="${extraCaPath}" contains no valid PEM certificate blocks`,
+			key: keyName,
+			message: `${keyName}="${caPath}" contains no valid PEM certificate blocks`,
 		});
 		return;
 	}
@@ -368,8 +374,8 @@ function validateTlsConfig(env, errors, warnings) {
 		} catch (err) {
 			errors.push({
 				code: "INVALID_CA_BUNDLE",
-				key: "NODE_EXTRA_CA_CERTS",
-				message: `NODE_EXTRA_CA_CERTS certificate #${idx + 1} failed to parse: ${err instanceof Error ? err.message : String(err)}`,
+				key: keyName,
+				message: `${keyName} certificate #${idx + 1} failed to parse: ${err instanceof Error ? err.message : String(err)}`,
 			});
 			continue;
 		}
@@ -377,22 +383,59 @@ function validateTlsConfig(env, errors, warnings) {
 		if (!Number.isFinite(validToMs)) {
 			errors.push({
 				code: "INVALID_CA_BUNDLE",
-				key: "NODE_EXTRA_CA_CERTS",
-				message: `NODE_EXTRA_CA_CERTS certificate #${idx + 1} has unparseable validTo "${cert.validTo}"`,
+				key: keyName,
+				message: `${keyName} certificate #${idx + 1} has unparseable validTo "${cert.validTo}"`,
 			});
 			continue;
 		}
 		if (validToMs < nowMs) {
 			errors.push({
 				code: "CA_CERT_EXPIRED",
-				key: "NODE_EXTRA_CA_CERTS",
-				message: `NODE_EXTRA_CA_CERTS certificate #${idx + 1} expired at ${cert.validTo}`,
+				key: keyName,
+				message: `${keyName} certificate #${idx + 1} expired at ${cert.validTo}`,
 			});
 		} else if (validToMs - nowMs <= CA_EXPIRY_WARNING_MS) {
 			warnings.push(
-				`NODE_EXTRA_CA_CERTS certificate #${idx + 1} expires within 30 days (${cert.validTo})`,
+				`${keyName} certificate #${idx + 1} expires within 30 days (${cert.validTo})`,
 			);
 		}
+	}
+}
+
+function validateTlsConfig(env, profile, errors, warnings) {
+	const rejectUnauth = String(env.NODE_TLS_REJECT_UNAUTHORIZED ?? "").trim();
+	if (rejectUnauth === "0") {
+		errors.push({
+			code: "INSECURE_TLS_VERIFICATION_DISABLED",
+			key: "NODE_TLS_REJECT_UNAUTHORIZED",
+			message: "NODE_TLS_REJECT_UNAUTHORIZED=0 disables TLS certificate verification and is forbidden in production",
+		});
+	}
+
+	const extraCaPath = typeof env.NODE_EXTRA_CA_CERTS === "string" ? env.NODE_EXTRA_CA_CERTS.trim() : "";
+	if (extraCaPath) {
+		validatePemCaBundleFile(
+			extraCaPath,
+			"NODE_EXTRA_CA_CERTS",
+			errors,
+			warnings,
+			`NODE_EXTRA_CA_CERTS="${extraCaPath}" does not exist on this host; ensure the public Russian Trusted CA bundle is mounted at runtime`,
+		);
+	}
+
+	const ruCaPath = typeof env.RU_TRUSTED_CA_BUNDLE_PATH === "string" ? env.RU_TRUSTED_CA_BUNDLE_PATH.trim() : "";
+	if (ruCaPath) {
+		validatePemCaBundleFile(
+			ruCaPath,
+			"RU_TRUSTED_CA_BUNDLE_PATH",
+			errors,
+			warnings,
+			`RU_TRUSTED_CA_BUNDLE_PATH="${ruCaPath}" does not exist on this host; docker compose bind-mount sets create_host_path=false and will refuse to start until provisioned`,
+		);
+	} else if (profile === "rf_phi" || profile === "all") {
+		warnings.push(
+			"RU_TRUSTED_CA_BUNDLE_PATH is unset; docker compose binds /etc/dente/certs/russian-trusted-ca-bundle.pem with create_host_path=false — provision that PEM file before docker compose up",
+		);
 	}
 }
 
@@ -1166,8 +1209,9 @@ export function validateProductionEnv(env, options = {}) {
 	}
 
 	if (checkCpNode && profile === "rf_cp") {
+		const cpApiDisabled = String(env.CLOUD_RELAY_DISABLE_CONTROL_PLANE_API ?? "").trim().toLowerCase() === "true";
 		const cpUrlRaw = env.CONTROL_PLANE_DATABASE_URL?.trim();
-		if (!cpUrlRaw && String(env.CLOUD_RELAY_DISABLE_CONTROL_PLANE_API ?? "").trim().toLowerCase() !== "true") {
+		if (!cpUrlRaw && !cpApiDisabled) {
 			errors.push({
 				code: "MISSING_CONTROL_PLANE_DATABASE_URL",
 				key: "CONTROL_PLANE_DATABASE_URL",
@@ -1184,6 +1228,70 @@ export function validateProductionEnv(env, options = {}) {
 				});
 			}
 		}
+
+		if (!cpApiDisabled) {
+			validateSecretSpec(
+				{ name: "CONTROL_PLANE_ORDER_TOKEN_SECRET", minLength: 24, minEntropyBitsPerChar: 3.0 },
+				env.CONTROL_PLANE_ORDER_TOKEN_SECRET,
+				errors,
+			);
+			const orderSecret = typeof env.CONTROL_PLANE_ORDER_TOKEN_SECRET === "string"
+				? env.CONTROL_PLANE_ORDER_TOKEN_SECRET.trim()
+				: "";
+			const adminSecret = typeof env.CONTROL_PLANE_ADMIN_SECRET === "string"
+				? env.CONTROL_PLANE_ADMIN_SECRET.trim()
+				: "";
+			const altAdminSecret = typeof env.DENTE_CONTROL_PLANE_ADMIN_SECRET === "string"
+				? env.DENTE_CONTROL_PLANE_ADMIN_SECRET.trim()
+				: "";
+			if (orderSecret && (orderSecret === adminSecret || orderSecret === altAdminSecret)) {
+				errors.push({
+					code: "REUSED_ADMIN_SECRET",
+					key: "CONTROL_PLANE_ORDER_TOKEN_SECRET",
+					message: "CONTROL_PLANE_ORDER_TOKEN_SECRET must not reuse CONTROL_PLANE_ADMIN_SECRET",
+				});
+			}
+			validateSecretSpec(
+				{ name: "CONTROL_PLANE_IP_HASH_SALT", minLength: 16, minEntropyBitsPerChar: 2.5 },
+				env.CONTROL_PLANE_IP_HASH_SALT,
+				errors,
+			);
+			const rawPaymentBase = (
+				env.APP_PAYMENT_BASE_URL ?? env.CONTROL_PLANE_PAYMENT_BASE_URL ?? ""
+			).trim();
+			if (!rawPaymentBase) {
+				errors.push({
+					code: "MISSING_PAYMENT_BASE_URL",
+					key: "APP_PAYMENT_BASE_URL",
+					message: "APP_PAYMENT_BASE_URL is required for rf_cp when Control Plane API is enabled",
+				});
+			} else {
+				try {
+					const parsedPayUrl = new URL(rawPaymentBase);
+					if (parsedPayUrl.protocol !== "https:") {
+						errors.push({
+							code: "INSECURE_PAYMENT_BASE_URL",
+							key: "APP_PAYMENT_BASE_URL",
+							message: "APP_PAYMENT_BASE_URL must use https:// in production",
+						});
+					}
+					const payHost = parsedPayUrl.hostname.toLowerCase();
+					if (FORBIDDEN_CORS_HOSTS.has(payHost) || payHost.endsWith(".local") || payHost.endsWith(".localhost")) {
+						errors.push({
+							code: "LOCALHOST_PAYMENT_BASE_URL",
+							key: "APP_PAYMENT_BASE_URL",
+							message: `APP_PAYMENT_BASE_URL forbids localhost/loopback host "${payHost}" in production`,
+						});
+					}
+				} catch {
+					errors.push({
+						code: "INVALID_PAYMENT_BASE_URL",
+						key: "APP_PAYMENT_BASE_URL",
+						message: "APP_PAYMENT_BASE_URL must be a valid HTTPS URL",
+					});
+				}
+			}
+		}
 	}
 
 	if (profile === "all") {
@@ -1192,7 +1300,7 @@ export function validateProductionEnv(env, options = {}) {
 
 	validateAiGatewayConfig(env, profile, errors, warnings);
 	validateProcessRoleAndRuntimeFlags(env, profile, errors, warnings);
-	validateTlsConfig(env, errors, warnings);
+	validateTlsConfig(env, profile, errors, warnings);
 
 	if (checkPhiNode) {
 		const awsEndpoint = env.AWS_ENDPOINT?.trim();

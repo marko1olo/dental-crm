@@ -34,7 +34,7 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 					</a>
 				)}
 				<a href="/tariffs#checkout" className="dente-btn-secondary">
-					Скидка 20% при переезде
+					Скидка 20% после проверки
 				</a>
 			</div>
 		</section>

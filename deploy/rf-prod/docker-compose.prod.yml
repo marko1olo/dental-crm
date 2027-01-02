@@ -49,6 +49,9 @@ services:
       - TZ=${TZ:-Europe/Moscow}
       - ACME_EMAIL=${ACME_EMAIL:?ACME_EMAIL is required}
       - RELAY_UPSTREAM=${RELAY_UPSTREAM:?RELAY_UPSTREAM is required}
+      - WEBSITE_UPSTREAM=${WEBSITE_UPSTREAM:-dente-website:8080}
+      - DEMO_API_UPSTREAM=${DEMO_API_UPSTREAM:-dente-api-demo:4100}
+      - DEMO_WEB_UPSTREAM=${DEMO_WEB_UPSTREAM:-dente-web:80}
       - UPDATES_S3_UPSTREAM=${UPDATES_S3_UPSTREAM:?UPDATES_S3_UPSTREAM is required}
       - UPDATES_S3_HOST=${UPDATES_S3_HOST:-dente-releases-public.s3.ru-1.storage.selcloud.ru}
       - STATUS_UPSTREAM=${STATUS_UPSTREAM:-uptime-kuma:3001}
@@ -136,10 +139,11 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
     volumes:
-      # Optional public Russian Trusted Root/Sub CA bundle (Минцифры РФ):
+      # Required public Russian Trusted Root/Sub CA bundle PEM file (Минцифры РФ):
       # https://www.gosuslugi.ru/crt / https://gu-st.ru/content/Other/doc/russian_trusted_root_ca.cer
       # Mount PUBLIC CA certificates only — NEVER private keys and NEVER NODE_TLS_REJECT_UNAUTHORIZED=0.
-      # create_host_path: false prevents Docker from silently creating an empty directory if the file is missing.
+      # create_host_path: false prevents Docker from silently creating an empty directory if missing —
+      # provision the PEM file at RU_TRUSTED_CA_BUNDLE_PATH before running docker compose up.
       - type: bind
         source: ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}
         target: /etc/ssl/certs/russian-trusted-ca-bundle.pem
@@ -245,10 +249,11 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
     volumes:
-      # Optional public Russian Trusted Root/Sub CA bundle (Минцифры РФ):
+      # Required public Russian Trusted Root/Sub CA bundle PEM file (Минцифры РФ):
       # https://www.gosuslugi.ru/crt / https://gu-st.ru/content/Other/doc/russian_trusted_root_ca.cer
       # Mount PUBLIC CA certificates only — NEVER private keys and NEVER NODE_TLS_REJECT_UNAUTHORIZED=0.
-      # create_host_path: false prevents Docker from silently creating an empty directory if the file is missing.
+      # create_host_path: false prevents Docker from silently creating an empty directory if missing —
+      # provision the PEM file at RU_TRUSTED_CA_BUNDLE_PATH before running docker compose up.
       - type: bind
         source: ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}
         target: /etc/ssl/certs/russian-trusted-ca-bundle.pem
@@ -339,8 +344,9 @@ services:
   # ZERO route to pg18-tenant (dente-tenant-db-net is NOT attached!).
   # NOTE: apps/api/src/security/bypass.ts:96 intentionally blocks demo-showcase
   # tokens under NODE_ENV=production even with DENTE_DEMO_MODE=1. Keep this
-  # service on a physically isolated demo database (DEMO_DATABASE_URL) and set
-  # DEMO_API_UPSTREAM in Caddy if hosting demo on a dedicated sandbox host.
+  # service strictly isolated from prod dente-tenant-app-net/pg18-tenant; host
+  # demo.dentecrm.ru on a dedicated sandbox stack (pg18-demo + 2h reset worker)
+  # via DEMO_API_UPSTREAM in Caddy without weakening prod bypass guards.
   # ----------------------------------------------------------------------------
   dente-api-demo:
     profiles: ["demo"]
@@ -393,7 +399,6 @@ services:
       retries: 3
       start_period: 15s
     networks:
-      - dente-tenant-app-net
       - dente-demo-net
 
   # ----------------------------------------------------------------------------

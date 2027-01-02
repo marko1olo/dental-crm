@@ -18,6 +18,8 @@ export const RELEASE_CHANNELS = [
 	"pinned",
 ] as const;
 
+export const DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS = 200; // >= 2%
+
 export const releaseChannelSchema = z.enum(RELEASE_CHANNELS);
 export type ReleaseChannel = z.infer<typeof releaseChannelSchema>;
 

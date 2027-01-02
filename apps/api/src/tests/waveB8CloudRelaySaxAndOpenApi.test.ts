@@ -18,6 +18,11 @@ import {
 	FrameType,
 	generateEd25519KeyPair,
 } from "../../../cloud-relay/src/index.js";
+import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
+import { handleInboundBinaryFrame } from "../services/cloudRelay/dcr1FrameDispatcher.js";
+import { processJsonTunnelRequest } from "../services/cloudRelay/jsonTunnelExecutor.js";
+import { sanitizeTunnelHeaders } from "../services/cloudRelay/relaySecurity.js";
+import type { InboundBinaryStream, RelayOutboundMessage } from "../services/cloudRelay/relayTypes.js";
 import {
 	findDuplicateRoutePairs,
 	generateOpenApiArtifacts,
@@ -470,5 +475,173 @@ describe("Wave B8: Stateless Edge Cloud Relay (50 MiB), CommerceML SAX & OpenAPI
 			() => sdk.get("/api/forbidden"),
 			(err: unknown) => err instanceof DenteApiError && err.status === 403 && err.code === "PermissionDenied",
 		);
+	});
+
+	it("F-07: strips forwarded headers, validates DCR1 REQ_END SHA-256/totalBytes, and updates forbidden route message", async () => {
+		const sanitized = sanitizeTunnelHeaders({
+			"x-forwarded-host": "evil.example",
+			"x-forwarded-proto": "http",
+			forwarded: "for=1.2.3.4;proto=http",
+			"x-forwarded-for": "1.2.3.4",
+			"x-real-ip": "1.2.3.4",
+			"content-type": "application/json",
+		});
+		assert.equal("x-forwarded-host" in sanitized, false);
+		assert.equal("x-forwarded-proto" in sanitized, false);
+		assert.equal("forwarded" in sanitized, false);
+		assert.equal("x-forwarded-for" in sanitized, false);
+		assert.equal("x-real-ip" in sanitized, false);
+		assert.equal(sanitized["content-type"], "application/json");
+
+		const legacyMessages: RelayOutboundMessage[] = [];
+		await processJsonTunnelRequest(
+			{
+				config: { enabled: true, relayUrl: "ws://127.0.0.1:4050", authToken: "t", clinicId: "c1" },
+				app: undefined,
+				sendMessage: (msg) => legacyMessages.push(msg),
+			},
+			{
+				type: "HTTP_REQUEST",
+				id: "r-forbid-1",
+				clinicId: "c1",
+				method: "GET",
+				url: "/api/patients",
+				headers: {},
+			},
+		);
+		assert.equal(legacyMessages.length, 1);
+		const firstMsg = legacyMessages[0];
+		assert.ok(firstMsg && firstMsg.type === "HTTP_RESPONSE");
+		assert.equal(firstMsg.statusCode, 403);
+		assert.equal(String(firstMsg.body).includes("только к порталу зуботехнической лаборатории"), false);
+
+		// DCR1 REQ_END integrity mismatch rejects stream with 400 StreamIntegrityMismatch over a real loopback WebSocket
+		const sentFrames: Buffer[] = [];
+		const captureWss = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+		await new Promise<void>((resolve) => captureWss.once("listening", () => resolve()));
+		const captureAddr = captureWss.address();
+		const capturePort = typeof captureAddr === "object" && captureAddr ? captureAddr.port : 0;
+		const serverAcceptedPromise = new Promise<WebSocket>((resolve) => {
+			captureWss.once("connection", (ws) => {
+				ws.on("message", (data, isBinary) => {
+					if (!isBinary) return;
+					sentFrames.push(Buffer.isBuffer(data) ? Buffer.from(data) : Buffer.from(data as ArrayBuffer));
+				});
+				resolve(ws);
+			});
+		});
+		const clientWs = new WebSocket(`ws://127.0.0.1:${capturePort}`);
+		await new Promise<void>((resolve, reject) => {
+			clientWs.once("open", () => resolve());
+			clientWs.once("error", reject);
+		});
+		await serverAcceptedPromise;
+		const inboundStreams = new BoundedTtlMap<string, InboundBinaryStream>({
+			maxEntries: 16,
+			ttlMs: 30_000,
+		});
+		const relayCtx = {
+			getWs: () => clientWs,
+			config: { enabled: true, relayUrl: `ws://127.0.0.1:${capturePort}`, authToken: "t", clinicId: "c1" },
+			app: Fastify({ logger: false }),
+			privateKey: undefined,
+			relayPublicKey: undefined,
+			inboundStreams,
+			setLastError: () => {},
+			log: () => ({ debug: () => {}, warn: () => {} }),
+		};
+		relayCtx.app.post("/api/public/booking/create", async (req) => ({ ok: true, body: req.body }));
+		await relayCtx.app.listen({ host: "127.0.0.1", port: 0 });
+		try {
+			const payloadBuf = Buffer.from(JSON.stringify({ hello: "dente" }), "utf8");
+			const badHead = encodeBinaryFrame({
+				frameType: FrameType.REQ_HEAD,
+				streamId: "req-bad-sha",
+				seq: 0,
+				payload: Buffer.from(
+					JSON.stringify({
+						id: "req-bad-sha",
+						clinicId: "c1",
+						method: "POST",
+						url: "/api/public/booking/create",
+						headers: { "content-type": "application/json" },
+						hasBody: true,
+					}),
+					"utf8",
+				),
+			});
+			const badChunk = encodeBinaryFrame({
+				frameType: FrameType.REQ_CHUNK,
+				streamId: "req-bad-sha",
+				seq: 1,
+				payload: payloadBuf,
+			});
+			const badEnd = encodeBinaryFrame({
+				frameType: FrameType.REQ_END,
+				streamId: "req-bad-sha",
+				seq: 2,
+				payload: Buffer.from(
+					JSON.stringify({ totalBytes: payloadBuf.byteLength, sha256: "0".repeat(64) }),
+					"utf8",
+				),
+			});
+			await handleInboundBinaryFrame(relayCtx, badHead);
+			await handleInboundBinaryFrame(relayCtx, badChunk);
+			await handleInboundBinaryFrame(relayCtx, badEnd);
+			await new Promise<void>((resolve) => setTimeout(resolve, 60));
+			assert.equal(inboundStreams.get("req-bad-sha"), undefined);
+			assert.equal(
+				sentFrames.some((buf) => buf.toString("utf8").includes("StreamIntegrityMismatch")),
+				true,
+			);
+
+			// Valid REQ_END matching totalBytes + SHA-256 succeeds
+			const goodFramesStart = sentFrames.length;
+			const goodHead = encodeBinaryFrame({
+				frameType: FrameType.REQ_HEAD,
+				streamId: "req-good-sha",
+				seq: 0,
+				payload: Buffer.from(
+					JSON.stringify({
+						id: "req-good-sha",
+						clinicId: "c1",
+						method: "POST",
+						url: "/api/public/booking/create",
+						headers: { "content-type": "application/json" },
+						hasBody: true,
+					}),
+					"utf8",
+				),
+			});
+			const goodChunk = encodeBinaryFrame({
+				frameType: FrameType.REQ_CHUNK,
+				streamId: "req-good-sha",
+				seq: 1,
+				payload: payloadBuf,
+			});
+			const goodEnd = encodeBinaryFrame({
+				frameType: FrameType.REQ_END,
+				streamId: "req-good-sha",
+				seq: 2,
+				payload: Buffer.from(
+					JSON.stringify({
+						totalBytes: payloadBuf.byteLength,
+						sha256: createHash("sha256").update(payloadBuf).digest("hex"),
+					}),
+					"utf8",
+				),
+			});
+			await handleInboundBinaryFrame(relayCtx, goodHead);
+			await handleInboundBinaryFrame(relayCtx, goodChunk);
+			await handleInboundBinaryFrame(relayCtx, goodEnd);
+			await new Promise<void>((resolve) => setTimeout(resolve, 100));
+			const goodOutput = sentFrames.slice(goodFramesStart).map((b) => b.toString("utf8")).join("");
+			assert.equal(goodOutput.includes("StreamIntegrityMismatch"), false);
+			assert.equal(goodOutput.includes('"statusCode":200'), true);
+		} finally {
+			clientWs.close();
+			await new Promise<void>((resolve) => captureWss.close(() => resolve()));
+			await relayCtx.app.close();
+		}
 	});
 });

@@ -704,6 +704,79 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 			if (!invertedRes.ok) {
 				assert.equal(invertedRes.reason, "INVALID_CLAIMS");
 			}
+
+			// F-08: PG18 early renewal preserves remaining paid period across subscription row & signed DENTE2 token
+			const order1 = await svc.createCheckoutOrder({
+				clinicName: "ООО ПГ18 Ранее Продление",
+				inn: "7707083893",
+				contactEmail: "pg18-renew@clinic.ru",
+				contactPhone: "+79175551234",
+				planCode: "solo",
+				chairsCount: 2,
+				months: 6,
+				paymentMethod: "sbp",
+				dpaAccepted: true,
+				dpaVersion: "152fz-art6-2026.2",
+			});
+			const paid1 = await svc.confirmOrderPaidAndIssueLicense(order1.order.id, keys.privateKeyPem);
+			assert.ok(paid1.licenseToken);
+			const v1 = verifyLicenseTokenV2(paid1.licenseToken, keys.publicKeyPem);
+			assert.equal(v1.ok, true);
+
+			const order2 = await svc.createCheckoutOrder(
+				{
+					clinicName: "ООО ПГ18 Ранее Продление",
+					inn: "7707083893",
+					contactEmail: "pg18-renew@clinic.ru",
+					contactPhone: "+79175551234",
+					planCode: "solo",
+					chairsCount: 2,
+					months: 12,
+					paymentMethod: "sbp",
+					dpaAccepted: true,
+					dpaVersion: "152fz-art6-2026.2",
+				},
+				{ existingTenantId: order1.order.tenantId },
+			);
+			const paid2 = await svc.confirmOrderPaidAndIssueLicense(order2.order.id, keys.privateKeyPem);
+			assert.ok(paid2.licenseToken);
+			const v2 = verifyLicenseTokenV2(paid2.licenseToken, keys.publicKeyPem);
+			assert.equal(v2.ok, true);
+			if (v1.ok && v2.ok) {
+				const diffMs = Date.parse(v2.claims.expiresAt) - Date.parse(v1.claims.expiresAt);
+				assert.ok(
+					diffMs >= 360 * 24 * 60 * 60 * 1000 && diffMs <= 370 * 24 * 60 * 60 * 1000,
+					`Expected PG18 early renewal to extend by 12 months from prior expiry, got diffMs=${diffMs}`,
+				);
+			}
+			const verifyPool = createControlPlanePool({
+				connectionString: dbUrl,
+				schemaName: testSchema,
+				maxConnections: 2,
+			});
+			try {
+				const subRowRes = await verifyPool.query(
+					`SELECT "starts_at", "expires_at" FROM "control_plane_subscriptions" WHERE "tenant_id" = $1`,
+					[order1.order.tenantId],
+				);
+				const subRow = subRowRes.rows[0];
+				assert.ok(subRow && v1.ok && v2.ok);
+				const dbStartsMs = Date.parse(String(Reflect.get(subRow, "starts_at")));
+				const firstIssuedMs = Date.parse(v1.claims.issuedAt);
+				assert.ok(
+					Math.abs(dbStartsMs - firstIssuedMs) <= 1000,
+					`Expected PG18 starts_at (${dbStartsMs}) to stay at first issuedAt (${firstIssuedMs})`,
+				);
+				// PostgreSQL timestamptz may round/truncate microseconds to whole seconds on driver/schema serialization; check exact match within 1s
+				const dbExpiresMs = Date.parse(String(Reflect.get(subRow, "expires_at")));
+				const tokenExpiresMs = Date.parse(v2.claims.expiresAt);
+				assert.ok(
+					Math.abs(dbExpiresMs - tokenExpiresMs) <= 1000,
+					`Expected PG18 expires_at (${dbExpiresMs}) to match DENTE2 expiresAt (${tokenExpiresMs})`,
+				);
+			} finally {
+				await verifyPool.end();
+			}
 		} finally {
 			await svc.close();
 		}

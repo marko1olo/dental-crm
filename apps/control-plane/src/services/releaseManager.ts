@@ -18,7 +18,10 @@ import {
 	verify,
 	type KeyObject,
 } from "node:crypto";
-import { isReleaseManifestExpired } from "@dental/shared/release";
+import {
+	DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS,
+	isReleaseManifestExpired,
+} from "@dental/shared/release";
 import type { ControlPlaneRepository } from "../db/controlPlaneRepository.js";
 import {
 	ControlPlaneBillingError,
@@ -52,7 +55,7 @@ const ED25519_SIGNATURE_BYTES = 64;
 const MS_PER_HOUR = 60 * 60 * 1000;
 export const DEFAULT_MAX_MANIFEST_TTL_HOURS = 72;
 export const DEFAULT_CANARY_WINDOW_HOURS = 24;
-export const DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS = 200; // >= 2%
+export { DEFAULT_CANARY_ROLLBACK_THRESHOLD_BPS };
 export const DEFAULT_CANARY_MIN_SAMPLE_SIZE = 5;
 
 export type ManifestVerifyFailureReason =
