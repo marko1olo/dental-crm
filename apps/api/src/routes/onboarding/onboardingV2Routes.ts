@@ -52,6 +52,8 @@ import {
 } from "./trainingSandboxService.js";
 import { z } from "zod";
 
+const ONBOARDING_INSERT_BATCH_SIZE = 250;
+
 const onboardingV2CompleteBodyWithOneChairSchema = onboardingV2CompleteBodySchema.extend({
 	mode: z.enum(["solo_doctor", "one_chair", "small_clinic", "clinic"]).default("small_clinic"),
 });
@@ -369,11 +371,16 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					.select({ code: serviceCatalogItems.code })
 					.from(serviceCatalogItems)
 					.where(eq(serviceCatalogItems.organizationId, organizationId));
-				const existingCodeSet = new Set(existingItems.map((row) => row.code));
+				const existingCodeSet = new Set(
+					existingItems.map((row) => row.code.trim().toUpperCase()),
+				);
 
+				const serviceRowsToInsert: Array<typeof serviceCatalogItems.$inferInsert> = [];
 				for (const svc of body.selectedServices) {
-					if (existingCodeSet.has(svc.code)) continue;
-					await tx.insert(serviceCatalogItems).values({
+					const normalizedCode = svc.code.trim().toUpperCase();
+					if (existingCodeSet.has(normalizedCode)) continue;
+					existingCodeSet.add(normalizedCode);
+					serviceRowsToInsert.push({
 						organizationId,
 						code: svc.code,
 						title: svc.title,
@@ -390,9 +397,12 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 						taxDeductible: true,
 						isActive: true,
 					});
-					existingCodeSet.add(svc.code);
-					servicesCreatedCount++;
 				}
+				for (let i = 0; i < serviceRowsToInsert.length; i += ONBOARDING_INSERT_BATCH_SIZE) {
+					const chunk = serviceRowsToInsert.slice(i, i + ONBOARDING_INSERT_BATCH_SIZE);
+					await tx.insert(serviceCatalogItems).values(chunk);
+				}
+				servicesCreatedCount = serviceRowsToInsert.length;
 			} else if (body.selectedServiceCodes && body.selectedServiceCodes.length > 0) {
 				servicesCreatedCount = await provisionInitialServices(
 					tx,
@@ -418,6 +428,8 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					existingStaff.map((u) => u.email?.trim().toLowerCase()).filter(Boolean),
 				);
 				const inviteExpiry = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+				const userRowsToInsert: Array<typeof users.$inferInsert> = [];
+				const inviteRowsToInsert: Array<typeof userInvitations.$inferInsert> = [];
 
 				for (let idx = 0; idx < body.staff.length; idx++) {
 					const member = body.staff[idx];
@@ -428,7 +440,8 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 					if (staffByName.has(normName) || (normEmail && staffByEmail.has(normEmail))) {
 						continue;
 					}
-					await tx.insert(users).values({
+					staffByName.add(normName);
+					userRowsToInsert.push({
 						organizationId,
 						fullName: member.fullName.trim(),
 						role: member.role,
@@ -437,11 +450,10 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 						pinCodeHash,
 						isActive: true,
 					});
-					staffByName.add(normName);
 					if (normEmail) {
 						staffByEmail.add(normEmail);
 						const rawInviteToken = randomUUID();
-						await tx.insert(userInvitations).values({
+						inviteRowsToInsert.push({
 							organizationId,
 							email: normEmail,
 							role: member.role,
@@ -456,8 +468,17 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 							expiresAt: inviteExpiry.toISOString(),
 						});
 					}
-					staffCreatedCount++;
 				}
+
+				for (let i = 0; i < userRowsToInsert.length; i += ONBOARDING_INSERT_BATCH_SIZE) {
+					const chunk = userRowsToInsert.slice(i, i + ONBOARDING_INSERT_BATCH_SIZE);
+					await tx.insert(users).values(chunk);
+				}
+				for (let i = 0; i < inviteRowsToInsert.length; i += ONBOARDING_INSERT_BATCH_SIZE) {
+					const chunk = inviteRowsToInsert.slice(i, i + ONBOARDING_INSERT_BATCH_SIZE);
+					await tx.insert(userInvitations).values(chunk);
+				}
+				staffCreatedCount = userRowsToInsert.length;
 			}
 
 			if (body.kkm) {

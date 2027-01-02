@@ -10,9 +10,12 @@ import {
 	sumKopecks,
 } from "@dental/shared";
 import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
-import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { bonusTransactions, patientBonusBalances, patients } from "../../db/schema.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("bonusBalanceService");
 
 type DatabaseTransaction = TenantDb;
 
@@ -439,59 +442,114 @@ export async function processPatientExpiredBonuses(
 	};
 }
 
+export const EXPIRED_BONUS_BATCH_SIZE = 200;
+const EXPIRED_BONUS_MAX_ITERATIONS = 5000;
+
+export interface ProcessExpiredBonusesOptions {
+	readonly processPatientFn?: typeof processPatientExpiredBonuses | undefined;
+}
+
 /**
- * Background / Cron service to process expired bonuses across the entire organization.
+ * Background / Cron service to process expired bonuses across the entire organization
+ * using deterministic keyset-batched cursor iterations (LIMIT 200 per short TX when txClient is omitted).
+ * When running in standalone batch mode (no external txClient), each patient executes inside a savepoint
+ * so a single poisoned patient record is logged and skipped without blocking the rest of the batch.
  */
 export async function processExpiredBonuses(
 	orgId: string,
 	asOfDate: Date = new Date(),
 	txClient?: DatabaseTransaction | undefined,
 	createdById?: string | null | undefined,
+	options?: ProcessExpiredBonusesOptions | undefined,
 ): Promise<{
 	readonly processedPatients: number;
 	readonly totalExpiredPoints: number;
 	readonly expiredTransactionsCount: number;
+	readonly failedPatientIds?: readonly string[] | undefined;
 }> {
-	const run = async (tx: DatabaseTransaction) => {
-		// Find all distinct patientIds with potentially expired unspent bonuses (clinicTimezone-safe +24h window)
-		const tzWindowCutoff = new Date(asOfDate.getTime() + 86_400_000);
+	const processPatient = options?.processPatientFn ?? processPatientExpiredBonuses;
+	const tzWindowCutoff = new Date(asOfDate.getTime() + 86_400_000);
+	let lastPatientId: string | null = null;
+	let totalExpiredPointsKop = 0;
+	let totalExpiredCount = 0;
+	let processedPatients = 0;
+	const failedPatientIds: string[] = [];
+
+	const processBatch = async (tx: DatabaseTransaction): Promise<{ count: number; nextCursor: string | null }> => {
+		const conditions = [
+			eq(bonusTransactions.organizationId, orgId),
+			isNotNull(bonusTransactions.expiresAt),
+			lte(bonusTransactions.expiresAt, tzWindowCutoff),
+			gt(sql`cast(${bonusTransactions.unspentPoints} as numeric)`, 0),
+		];
+		if (lastPatientId !== null) {
+			conditions.push(gt(bonusTransactions.patientId, lastPatientId));
+		}
+
 		const expiredCandidates = await tx
 			.selectDistinct({ patientId: bonusTransactions.patientId })
 			.from(bonusTransactions)
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, orgId),
-					isNotNull(bonusTransactions.expiresAt),
-					lte(bonusTransactions.expiresAt, tzWindowCutoff),
-					gt(sql`cast(${bonusTransactions.unspentPoints} as numeric)`, 0),
-				),
-			);
+			.where(and(...conditions))
+			.orderBy(asc(bonusTransactions.patientId))
+			.limit(EXPIRED_BONUS_BATCH_SIZE);
 
-		if (expiredCandidates.length === 0) {
-			return { processedPatients: 0, totalExpiredPoints: 0, expiredTransactionsCount: 0 };
-		}
-
-		let totalExpiredPointsKop = 0;
-		let totalExpiredCount = 0;
-		let processedPatients = 0;
-
-		for (const candidate of expiredCandidates) {
-			const res = await processPatientExpiredBonuses(tx, orgId, candidate.patientId, asOfDate, createdById);
-			if (res.expiredPoints > 0 || res.expiredTransactionsCount > 0) {
-				processedPatients += 1;
-				totalExpiredPointsKop = sumKopecks([totalExpiredPointsKop, parseKopecks(res.expiredPoints)]);
-				totalExpiredCount += res.expiredTransactionsCount;
+		for (let i = 0; i < expiredCandidates.length; i++) {
+			const candidate = expiredCandidates[i];
+			if (!candidate) continue;
+			try {
+				const res = await withSavepoint(tx, (spTx) =>
+					processPatient(spTx, orgId, candidate.patientId, asOfDate, createdById),
+				);
+				if (res.expiredPoints > 0 || res.expiredTransactionsCount > 0) {
+					processedPatients += 1;
+					totalExpiredPointsKop = sumKopecks([totalExpiredPointsKop, parseKopecks(res.expiredPoints)]);
+					totalExpiredCount += res.expiredTransactionsCount;
+				}
+			} catch (err) {
+				failedPatientIds.push(candidate.patientId);
+				logger.error(
+					{ orgId, patientId: candidate.patientId, err: safeLogError(err) },
+					"Failed to expire bonuses for patient; continuing batch",
+				);
 			}
 		}
 
+		const lastRow = expiredCandidates[expiredCandidates.length - 1];
 		return {
-			processedPatients,
-			totalExpiredPoints: Number(kopecksToNumericString(totalExpiredPointsKop)),
-			expiredTransactionsCount: totalExpiredCount,
+			count: expiredCandidates.length,
+			nextCursor: lastRow?.patientId ?? null,
 		};
 	};
 
-	return txClient ? run(txClient) : withTenantWriteCtx(orgId, run);
+	for (let iteration = 0; iteration < EXPIRED_BONUS_MAX_ITERATIONS; iteration++) {
+		const batchResult = txClient
+			? await processBatch(txClient)
+			: await withTenantWriteCtx(orgId, processBatch);
+		if (batchResult.count < EXPIRED_BONUS_BATCH_SIZE || !batchResult.nextCursor) {
+			break;
+		}
+		if (lastPatientId !== null && batchResult.nextCursor <= lastPatientId) {
+			logger.warn(
+				{ orgId, lastPatientId, nextCursor: batchResult.nextCursor },
+				"Non-monotonic cursor detected in processExpiredBonuses; stopping batch loop",
+			);
+			break;
+		}
+		lastPatientId = batchResult.nextCursor;
+		if (iteration === EXPIRED_BONUS_MAX_ITERATIONS - 1) {
+			logger.warn(
+				{ orgId, maxIterations: EXPIRED_BONUS_MAX_ITERATIONS, lastPatientId },
+				"processExpiredBonuses reached max iteration ceiling",
+			);
+		}
+	}
+
+	return {
+		processedPatients,
+		totalExpiredPoints: Number(kopecksToNumericString(totalExpiredPointsKop)),
+		expiredTransactionsCount: totalExpiredCount,
+		...(failedPatientIds.length > 0 ? { failedPatientIds } : {}),
+	};
 }
 
 /**

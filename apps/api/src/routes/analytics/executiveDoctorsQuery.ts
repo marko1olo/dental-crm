@@ -460,7 +460,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				doctorUserId: d.doctorUserId,
 				name,
 				specialty: formatDoctorSpecialtyFromRow(d.specialties, d.role),
-				initials: initials || "ВК",
+				initials: initials || "",
 				revenueKopecks: revKop,
 				revenueRub: kopecksToRubles(revKop),
 				revenueFormatted: formatKopecksRu(revKop),

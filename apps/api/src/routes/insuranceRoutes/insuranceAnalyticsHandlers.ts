@@ -16,7 +16,7 @@ import {
 	type DmsRegistryInsuranceCompanyInfo,
 	type DmsRegistryRecord,
 } from "@dental/shared";
-import { and, eq, gte, isNotNull, isNull, lte, ne, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lte, ne, or, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
@@ -46,6 +46,10 @@ function buildSafeAttachmentHeader(filename: string): string {
 	const encoded = encodeURIComponent(filename);
 	return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
 }
+
+const DMS_CONTRACTS_LIMIT = 500;
+const DMS_LETTERS_LIMIT = 5000;
+const DMS_TREATMENTS_LIMIT = 5000;
 
 function firstStringEntry(value: unknown): string {
 	if (!Array.isArray(value) || value.length === 0) return "";
@@ -148,7 +152,9 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 							eq(insuranceContracts.organizationId, orgId),
 							eq(insuranceContracts.isActive, true),
 						),
-					);
+					)
+					.orderBy(asc(insuranceContracts.createdAt), asc(insuranceContracts.id))
+					.limit(DMS_CONTRACTS_LIMIT);
 				const found = orgContracts.find((c) => {
 					const cName = c.companyName.toLowerCase().trim();
 					if (
@@ -175,14 +181,18 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				lettersQueryConditions.push(eq(dmsGuaranteeLetters.insurerKey, insurerKey));
 			}
 
-			const foundLetters = await tx
+			const rawLetters = await tx
 				.select({
 					letter: dmsGuaranteeLetters,
 					patientAdminProfile: patients.administrativeProfile,
 				})
 				.from(dmsGuaranteeLetters)
 				.leftJoin(patients, eq(patients.id, dmsGuaranteeLetters.patientId))
-				.where(and(...lettersQueryConditions));
+				.where(and(...lettersQueryConditions))
+				.orderBy(asc(dmsGuaranteeLetters.issueDate), asc(dmsGuaranteeLetters.id))
+				.limit(DMS_LETTERS_LIMIT + 1);
+			const lettersTruncated = rawLetters.length > DMS_LETTERS_LIMIT;
+			const foundLetters = lettersTruncated ? rawLetters.slice(0, DMS_LETTERS_LIMIT) : rawLetters;
 
 			const visitDateCondition = or(
 				isNull(treatmentItems.visitId),
@@ -201,7 +211,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				treatmentConditions.push(visitDateCondition);
 			}
 
-			const foundTreatments = await tx
+			const rawTreatments = await tx
 				.select({
 					id: treatmentItems.id,
 					patientId: treatmentItems.patientId,
@@ -234,7 +244,14 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				.leftJoin(serviceCatalogItems, eq(serviceCatalogItems.id, treatmentItems.serviceId))
 				.leftJoin(visits, eq(visits.id, treatmentItems.visitId))
 				.leftJoin(users, eq(users.id, treatmentItems.plannedDoctorUserId))
-				.where(and(...treatmentConditions));
+				.where(and(...treatmentConditions))
+				.orderBy(asc(treatmentItems.id))
+				.limit(DMS_TREATMENTS_LIMIT + 1);
+			const treatmentsTruncated = rawTreatments.length > DMS_TREATMENTS_LIMIT;
+			const foundTreatments = treatmentsTruncated
+				? rawTreatments.slice(0, DMS_TREATMENTS_LIMIT)
+				: rawTreatments;
+			const truncated = lettersTruncated || treatmentsTruncated;
 
 			const org = foundOrg ?? null;
 			const clinicRow = foundClinic ?? null;
@@ -288,32 +305,63 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			lettersWithPatients.map((r) => [r.letter.id, r.patientAdminProfile]),
 		);
 
-		const lettersByPatientId = new Map<string, Array<typeof dmsGuaranteeLetters.$inferSelect>>();
-		for (const letter of letters) {
-			const bucket = lettersByPatientId.get(letter.patientId);
-			if (bucket) {
-				bucket.push(letter);
-			} else {
-				lettersByPatientId.set(letter.patientId, [letter]);
+		type GuaranteeLetterRow = typeof dmsGuaranteeLetters.$inferSelect;
+		const eligibleActiveLettersByPatientId = new Map<string, GuaranteeLetterRow[]>();
+		const fallbackActiveLetterByPatientId = new Map<string, GuaranteeLetterRow>();
+		const firstLetterByPatientId = new Map<string, GuaranteeLetterRow>();
+		const letterMetaById = new Map<
+			string,
+			{
+				franchisePct: number;
+				exclusionsSet: Set<string>;
+				exclusionsLower: string[];
 			}
+		>();
+
+		for (const letter of letters) {
+			if (!firstLetterByPatientId.has(letter.patientId)) {
+				firstLetterByPatientId.set(letter.patientId, letter);
+			}
+			const isActive = letter.status === "active" || letter.status === "approved";
+			if (isActive && !fallbackActiveLetterByPatientId.has(letter.patientId)) {
+				fallbackActiveLetterByPatientId.set(letter.patientId, letter);
+			}
+			if (
+				isActive &&
+				(!contractId || letter.contractId === contractId) &&
+				(!insurerKey || insurerKey === "all" || letter.insurerKey === insurerKey)
+			) {
+				const bucket = eligibleActiveLettersByPatientId.get(letter.patientId);
+				if (bucket) {
+					bucket.push(letter);
+				} else {
+					eligibleActiveLettersByPatientId.set(letter.patientId, [letter]);
+				}
+			}
+			const exclusionsLower = (letter.programExclusions || []).map((ex) => ex.toLowerCase());
+			letterMetaById.set(letter.id, {
+				franchisePct: parseStrictFiniteNumber(letter.franchisePct) ?? 0,
+				exclusionsSet: new Set(exclusionsLower),
+				exclusionsLower,
+			});
 		}
 
 		const pickBestLetterForTreatment = (
 			patientUuid: string,
 			visitDateIso: string,
-		): typeof dmsGuaranteeLetters.$inferSelect | undefined => {
-			const candidates = lettersByPatientId.get(patientUuid);
-			if (!candidates || candidates.length === 0) return undefined;
-			const exact = candidates.find(
-				(l) =>
-					(!contractId || l.contractId === contractId) &&
-					(!insurerKey || insurerKey === "all" || l.insurerKey === insurerKey) &&
-					(l.status === "active" || l.status === "approved") &&
-					(!l.validFrom || l.validFrom <= visitDateIso) &&
-					(!l.validUntil || l.validUntil >= visitDateIso),
-			);
-			return exact ?? candidates.find((l) => l.status === "active" || l.status === "approved") ?? candidates[0];
+		): GuaranteeLetterRow | undefined => {
+			const eligible = eligibleActiveLettersByPatientId.get(patientUuid);
+			if (eligible) {
+				for (const l of eligible) {
+					if ((!l.validFrom || l.validFrom <= visitDateIso) && (!l.validUntil || l.validUntil >= visitDateIso)) {
+						return l;
+					}
+				}
+			}
+			return fallbackActiveLetterByPatientId.get(patientUuid) ?? firstLetterByPatientId.get(patientUuid);
 		};
+		const matchedInsurerNameLower = matchedInsurer?.name.toLowerCase() ?? null;
+		const searchLower = search && search.trim() ? search.trim().toLowerCase() : null;
 
 		const canonicalRecords: DmsRegistryRecord[] = [];
 		const serviceRecords: Array<{
@@ -373,7 +421,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			const serviceInsurerName = letter?.insurerName || insurerTitle;
 			if (insurerKey && insurerKey !== "all") {
 				if (letter && letter.insurerKey !== insurerKey) continue;
-				if (!letter && matchedInsurer && !serviceInsurerName.toLowerCase().includes(matchedInsurer.name.toLowerCase())) {
+				if (!letter && matchedInsurerNameLower && !serviceInsurerName.toLowerCase().includes(matchedInsurerNameLower)) {
 					continue;
 				}
 			}
@@ -394,11 +442,15 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 
 			const code804n = tr.catalogOrder804nCode || tr.catalogCode || "";
 			const serviceName = tr.title || tr.catalogTitle || "";
+			const serviceNameLower = serviceName.toLowerCase();
 			const toothCode = tr.toothCode ? Number(tr.toothCode.replace(/\D/g, "")) : undefined;
 
-			const franchisePct = letter ? Number(letter.franchisePct) : 0;
-			const exclusions = letter?.programExclusions || [];
-			const isExcluded = exclusions.some((ex) => serviceName.toLowerCase().includes(ex.toLowerCase()));
+			const letterMeta = letter ? letterMetaById.get(letter.id) : undefined;
+			const franchisePct = letterMeta?.franchisePct ?? 0;
+			const isExcluded = letterMeta
+				? letterMeta.exclusionsSet.has(serviceNameLower) ||
+					letterMeta.exclusionsLower.some((ex) => serviceNameLower.includes(ex))
+				: false;
 
 			let patientPaidKop = 0;
 			let insurerClaimKop = totalGrossKop;
@@ -430,13 +482,12 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				}
 			}
 
-			if (search && search.trim()) {
-				const q = search.trim().toLowerCase();
+			if (searchLower) {
 				const matchSearch =
-					tr.patientFullName.toLowerCase().includes(q) ||
-					policyNumber.toLowerCase().includes(q) ||
-					serviceName.toLowerCase().includes(q) ||
-					code804n.toLowerCase().includes(q);
+					tr.patientFullName.toLowerCase().includes(searchLower) ||
+					policyNumber.toLowerCase().includes(searchLower) ||
+					serviceNameLower.includes(searchLower) ||
+					code804n.toLowerCase().includes(searchLower);
 				if (!matchSearch) continue;
 			}
 
@@ -525,13 +576,12 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			const toothCode = Number(firstStringEntry(letter.approvedTeethFdi).replace(/\D/g, "")) || undefined;
 			const icd10 = firstStringEntry(letter.approvedDiagnosisCodes);
 
-			if (search && search.trim()) {
-				const q = search.trim().toLowerCase();
+			if (searchLower) {
 				const matchSearch =
-					letter.patientFullName.toLowerCase().includes(q) ||
-					letter.policyNumber.toLowerCase().includes(q) ||
-					letter.letterNumber.toLowerCase().includes(q) ||
-					serviceName.toLowerCase().includes(q);
+					letter.patientFullName.toLowerCase().includes(searchLower) ||
+					letter.policyNumber.toLowerCase().includes(searchLower) ||
+					letter.letterNumber.toLowerCase().includes(searchLower) ||
+					serviceName.toLowerCase().includes(searchLower);
 				if (!matchSearch) continue;
 			}
 
@@ -609,6 +659,9 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 		};
 
 		if (format === "xml") {
+			if (truncated) {
+				reply.header("X-Dente-Truncated", "true");
+			}
 			return reply
 				.code(200)
 				.header("Content-Type", "application/xml; charset=utf-8")
@@ -617,6 +670,9 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 		}
 
 		if (format === "csv") {
+			if (truncated) {
+				reply.header("X-Dente-Truncated", "true");
+			}
 			return reply
 				.code(200)
 				.header("Content-Type", "text/csv; charset=utf-8")
@@ -628,6 +684,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			...registryData,
 			serviceRecords,
 			totals,
+			truncated,
 		});
 		},
 	});

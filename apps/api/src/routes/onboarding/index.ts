@@ -316,31 +316,33 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				clinicId = insertedClinic.id;
 			}
 
-			// 3. Upsert chairs if provided
+			// 3. Upsert chairs if provided (single SELECT + batched INSERT <= 250)
 			if (body.chairs && body.chairs.length > 0) {
+				const existingChairs = await tx
+					.select({ name: chairs.name })
+					.from(chairs)
+					.where(eq(chairs.organizationId, organizationId));
+				const existingChairNames = new Set(existingChairs.map((row) => row.name));
+				const chairsToInsert: Array<typeof chairs.$inferInsert> = [];
+
 				for (let i = 0; i < body.chairs.length; i++) {
 					const c = body.chairs[i];
 					if (!c) continue;
 					const chairName = c.name?.trim() || `Кресло ${i + 1}`;
-					const existingChair = await tx
-						.select({ id: chairs.id })
-						.from(chairs)
-						.where(
-							and(
-								eq(chairs.organizationId, organizationId),
-								eq(chairs.name, chairName),
-							),
-						)
-						.limit(1);
+					if (existingChairNames.has(chairName)) continue;
+					existingChairNames.add(chairName);
+					chairsToInsert.push({
+						organizationId,
+						clinicId,
+						name: chairName,
+						isActive: true,
+					});
+				}
 
-					if (existingChair.length === 0) {
-						await tx.insert(chairs).values({
-							organizationId,
-							clinicId,
-							name: chairName,
-							isActive: true,
-						});
-					}
+				const CHAIR_INSERT_BATCH_SIZE = 250;
+				for (let i = 0; i < chairsToInsert.length; i += CHAIR_INSERT_BATCH_SIZE) {
+					const chunk = chairsToInsert.slice(i, i + CHAIR_INSERT_BATCH_SIZE);
+					await tx.insert(chairs).values(chunk);
 				}
 			}
 

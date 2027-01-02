@@ -154,7 +154,7 @@ export const handleUpdateInventoryItem = async (
 	}
 	const {
 		name,
-		criticalThreshold = 0,
+		criticalThreshold,
 		unitCostRub,
 		purchasePriceKopecks,
 		unitPriceKopecks,
@@ -164,10 +164,10 @@ export const handleUpdateInventoryItem = async (
 		unit,
 		category,
 		notes,
-		sku = null,
-		barcode = null,
-		lotNumber = null,
-		expirationDate = null,
+		sku,
+		barcode,
+		lotNumber,
+		expirationDate,
 	} = parsedUpdate.data;
 	if (!name?.trim()) {
 		return reply.status(400).send({
@@ -175,7 +175,8 @@ export const handleUpdateInventoryItem = async (
 			message: "Укажите название материала.",
 		});
 	}
-	const expiration = normalizedExpirationDate(expirationDate);
+	const expiration =
+		expirationDate !== undefined ? normalizedExpirationDate(expirationDate) : undefined;
 	if (expiration === INVALID_DATE) {
 		return reply.status(400).send({
 			error: "ExpirationDateInvalid",
@@ -205,7 +206,6 @@ export const handleUpdateInventoryItem = async (
 		),
 	);
 
-	const critStr = String(Math.max(0, criticalThreshold));
 	const costStr = hasCostInput ? String(kopecksToRubles(effectiveCostKopecks)) : "0";
 
 	const runUpdate = async (tx: TenantDb) => {
@@ -223,8 +223,6 @@ export const handleUpdateInventoryItem = async (
 
 		const updatePayload: Partial<typeof inventoryItems.$inferInsert> = {
 			name: name.trim(),
-			criticalThreshold: critStr,
-			minQty: critStr,
 			...(hasCostInput
 				? {
 						pricePerUnit: costStr,
@@ -232,12 +230,25 @@ export const handleUpdateInventoryItem = async (
 						pricePerUnitKopecks: BigInt(effectiveCostKopecks),
 					}
 				: {}),
-			sku: sku?.trim() || null,
-			barcode: barcode?.trim() || null,
-			lotNumber: lotNumber?.trim() || null,
-			expirationDate: expiration,
 			updatedAt: new Date(),
 		};
+		if (criticalThreshold !== undefined) {
+			const critStr = String(Math.max(0, criticalThreshold));
+			updatePayload.criticalThreshold = critStr;
+			updatePayload.minQty = critStr;
+		}
+		if (sku !== undefined) {
+			updatePayload.sku = sku?.trim() || null;
+		}
+		if (barcode !== undefined) {
+			updatePayload.barcode = barcode?.trim() || null;
+		}
+		if (lotNumber !== undefined) {
+			updatePayload.lotNumber = lotNumber?.trim() || null;
+		}
+		if (expiration !== undefined) {
+			updatePayload.expirationDate = expiration;
+		}
 		if (unit !== undefined) {
 			updatePayload.unit = unit?.trim() || "шт";
 		}

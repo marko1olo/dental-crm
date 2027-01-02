@@ -17,6 +17,8 @@ import {
 	type BankMatcherExpenseItem,
 } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
+import { requireSafeKopecksNumber } from "../core/safeJson.js";
+import type { TenantDb } from "../db/rls.js";
 import { FINANCE_CASHBOX_WRITE_PERMISSION } from "../security/financeWriteGuard.js";
 import {
 	bankStatements,
@@ -79,11 +81,54 @@ function decodeStatementContent(content: string, encoding: "utf-8" | "base64-win
 	return cleaned;
 }
 
+const BANK_STATEMENT_TX_LIMIT = 1000;
+
+function parseStatementKopecksBigInt(value: unknown, field: string): bigint {
+	if (value === null || value === undefined) return 0n;
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number") {
+		if (!Number.isSafeInteger(value)) {
+			throw new RangeError(`${field} out of safe integer range: ${String(value)}`);
+		}
+		return BigInt(value);
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (!/^-?\d+$/.test(trimmed)) {
+			throw new TypeError(`Invalid integer kopecks for ${field}: ${value}`);
+		}
+		return BigInt(trimmed);
+	}
+	throw new TypeError(`Unsupported kopecks value for ${field}: ${String(value)}`);
+}
+
+async function queryMatchedTotalKopecksInTx(
+	tx: TenantDb,
+	organizationId: string,
+	statementId: string,
+): Promise<number> {
+	const [agg] = await tx
+		.select({
+			totalMatchedKopecks: sql<string | bigint>`coalesce(sum(${bankStatementTransactions.amountKopecks}) filter (where ${bankStatementTransactions.matchStatus} = 'matched'), 0)::bigint`,
+		})
+		.from(bankStatementTransactions)
+		.where(
+			and(
+				eq(bankStatementTransactions.organizationId, organizationId),
+				eq(bankStatementTransactions.statementId, statementId),
+			),
+		);
+	return requireSafeKopecksNumber(
+		parseStatementKopecksBigInt(agg?.totalMatchedKopecks, "totalMatchedKopecks"),
+		"totalMatchedKopecks",
+	);
+}
+
 function serializeStatementHeader(row: typeof bankStatements.$inferSelect) {
-	const openingKop = Number(row.openingBalanceKopecks);
-	const closingKop = Number(row.closingBalanceKopecks);
-	const incomingKop = Number(row.totalIncomingKopecks);
-	const outgoingKop = Number(row.totalOutgoingKopecks);
+	const openingKop = requireSafeKopecksNumber(row.openingBalanceKopecks, "openingBalanceKopecks");
+	const closingKop = requireSafeKopecksNumber(row.closingBalanceKopecks, "closingBalanceKopecks");
+	const incomingKop = requireSafeKopecksNumber(row.totalIncomingKopecks, "totalIncomingKopecks");
+	const outgoingKop = requireSafeKopecksNumber(row.totalOutgoingKopecks, "totalOutgoingKopecks");
 	return {
 		id: row.id,
 		sourceFilename: row.sourceFilename,
@@ -107,7 +152,7 @@ function serializeStatementHeader(row: typeof bankStatements.$inferSelect) {
 }
 
 function serializeStatementTx(row: typeof bankStatementTransactions.$inferSelect) {
-	const amountKop = Number(row.amountKopecks);
+	const amountKop = requireSafeKopecksNumber(row.amountKopecks, "amountKopecks");
 	return {
 		id: row.id,
 		statementId: row.statementId,
@@ -236,6 +281,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 
 				let txResult: {
 					deduplicated: boolean;
+					truncated: boolean;
 					statement: typeof bankStatements.$inferSelect;
 					transactions: Array<typeof bankStatementTransactions.$inferSelect>;
 					registry: ReturnType<typeof parse1CBankStatement>;
@@ -243,7 +289,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 				};
 
 				if (existingStatement) {
-					const existingTxs = await tx
+					const rawExistingTxs = await tx
 						.select()
 						.from(bankStatementTransactions)
 						.where(
@@ -251,15 +297,24 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 								eq(bankStatementTransactions.organizationId, organizationId),
 								eq(bankStatementTransactions.statementId, existingStatement.id),
 							),
-						);
+						)
+						.orderBy(asc(bankStatementTransactions.createdAt), asc(bankStatementTransactions.id))
+						.limit(BANK_STATEMENT_TX_LIMIT + 1);
+					const truncated = rawExistingTxs.length > BANK_STATEMENT_TX_LIMIT;
+					const existingTxs = truncated
+						? rawExistingTxs.slice(0, BANK_STATEMENT_TX_LIMIT)
+						: rawExistingTxs;
 					txResult = {
 						deduplicated: true,
+						truncated,
 						statement: existingStatement,
 						transactions: existingTxs,
 						registry,
-						totalMatchedKopecks: existingTxs
-							.filter((t) => t.matchStatus === "matched")
-							.reduce((acc, t) => acc + Number(t.amountKopecks), 0),
+						totalMatchedKopecks: await queryMatchedTotalKopecksInTx(
+							tx,
+							organizationId,
+							existingStatement.id,
+						),
 					};
 				} else {
 					const openingKop = registry.openingBalanceKopecks ?? 0;
@@ -320,7 +375,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 					}
 
 					if (!insertedStatement) {
-						const existingTxs = await tx
+						const rawExistingTxs = await tx
 							.select()
 							.from(bankStatementTransactions)
 							.where(
@@ -329,15 +384,23 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 									eq(bankStatementTransactions.statementId, effectiveStatement.id),
 								),
 							)
-							.limit(1000);
+							.orderBy(asc(bankStatementTransactions.createdAt), asc(bankStatementTransactions.id))
+							.limit(BANK_STATEMENT_TX_LIMIT + 1);
+						const truncated = rawExistingTxs.length > BANK_STATEMENT_TX_LIMIT;
+						const existingTxs = truncated
+							? rawExistingTxs.slice(0, BANK_STATEMENT_TX_LIMIT)
+							: rawExistingTxs;
 						txResult = {
 							deduplicated: true,
+							truncated,
 							statement: effectiveStatement,
 							transactions: existingTxs,
 							registry,
-							totalMatchedKopecks: existingTxs
-								.filter((t) => t.matchStatus === "matched")
-								.reduce((acc, t) => acc + Number(t.amountKopecks), 0),
+							totalMatchedKopecks: await queryMatchedTotalKopecksInTx(
+								tx,
+								organizationId,
+								effectiveStatement.id,
+							),
 						};
 					} else {
 						const orderDateMs = registry.orders
@@ -383,10 +446,14 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 							.limit(1000);
 
 						const clinicExpenses: BankMatcherExpenseItem[] = expenseCashOps.map((op) => {
-							const resolvedKop = Number(op.amountKopecks ?? 0);
+							const resolvedKopBig = parseStatementKopecksBigInt(
+								op.amountKopecks,
+								"cashOperation.amountKopecks",
+							);
+							const absKopBig = resolvedKopBig < 0n ? -resolvedKopBig : resolvedKopBig;
 							return {
 								id: op.id,
-								amountKopecks: Math.abs(resolvedKop),
+								amountKopecks: requireSafeKopecksNumber(absKopBig, "cashOperation.amountKopecks"),
 								supplierName: op.reasonText,
 								date: formatDateIsoInTimeZone(op.createdAt, clinicTz),
 							};
@@ -464,6 +531,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 
 						txResult = {
 							deduplicated: false,
+							truncated: false,
 							statement: updatedStatement ?? insertedStatement,
 							transactions: insertedTxs,
 							registry,
@@ -472,15 +540,28 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 					}
 				}
 
-				const openingKop = Number(txResult.statement.openingBalanceKopecks);
-				const closingKop = Number(txResult.statement.closingBalanceKopecks);
-				const incomingKop = Number(txResult.statement.totalIncomingKopecks);
-				const outgoingKop = Number(txResult.statement.totalOutgoingKopecks);
+				const openingKop = requireSafeKopecksNumber(
+					txResult.statement.openingBalanceKopecks,
+					"openingBalanceKopecks",
+				);
+				const closingKop = requireSafeKopecksNumber(
+					txResult.statement.closingBalanceKopecks,
+					"closingBalanceKopecks",
+				);
+				const incomingKop = requireSafeKopecksNumber(
+					txResult.statement.totalIncomingKopecks,
+					"totalIncomingKopecks",
+				);
+				const outgoingKop = requireSafeKopecksNumber(
+					txResult.statement.totalOutgoingKopecks,
+					"totalOutgoingKopecks",
+				);
 
 				return {
 					success: true,
 					statementId: txResult.statement.id,
 					deduplicated: txResult.deduplicated,
+					truncated: txResult.truncated,
 					registry: txResult.registry,
 					count: txResult.registry.orders.length,
 					persistedCount: txResult.statement.transactionCount,
@@ -554,7 +635,7 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 						message: "Банковская выписка не найдена в вашей клинике.",
 					});
 				}
-				const txs = await tx
+				const rawTxs = await tx
 					.select()
 					.from(bankStatementTransactions)
 					.where(
@@ -563,12 +644,15 @@ export const registerBankStatementsRoutes: FastifyPluginAsync = async (server) =
 							eq(bankStatementTransactions.organizationId, principal.organizationId),
 						),
 					)
-					.orderBy(desc(bankStatementTransactions.createdAt))
-					.limit(1000);
+					.orderBy(desc(bankStatementTransactions.createdAt), desc(bankStatementTransactions.id))
+					.limit(BANK_STATEMENT_TX_LIMIT + 1);
+				const truncated = rawTxs.length > BANK_STATEMENT_TX_LIMIT;
+				const txs = truncated ? rawTxs.slice(0, BANK_STATEMENT_TX_LIMIT) : rawTxs;
 
 				return {
 					success: true,
 					statement: serializeStatementHeader(header),
+					truncated,
 					transactions: txs.map(serializeStatementTx),
 				};
 			},

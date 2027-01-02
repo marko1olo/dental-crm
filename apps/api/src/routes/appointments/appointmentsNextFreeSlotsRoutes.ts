@@ -1,6 +1,6 @@
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { formatDateKeyInTimeZone, shiftCalendarDay } from "@dental/shared";
-import { and, asc, eq, gt, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
@@ -146,10 +146,93 @@ function parseOffsetsList(raw: string): number[] | null {
 	return result;
 }
 
-function doesReservationMatchChair(
-	reservationChairName: string,
-	chair: { id: string; name: string } | null,
+const DAY_MS = 86_400_000;
+const ROSTERS_QUERY_LIMIT = 2000;
+const RESERVATIONS_QUERY_LIMIT = 2000;
+const APPOINTMENTS_QUERY_LIMIT = 10_000;
+const LEASES_QUERY_LIMIT = 5000;
+
+interface ParsedInterval {
+	readonly startMs: number;
+	readonly endMs: number;
+}
+
+interface IntervalIndex {
+	readonly starts: number[];
+	readonly ends: number[];
+	readonly maxEnds: number[];
+}
+
+function buildIntervalIndex(rawIntervals: readonly ParsedInterval[]): IntervalIndex {
+	if (rawIntervals.length === 0) {
+		return { starts: [], ends: [], maxEnds: [] };
+	}
+	const sorted = [...rawIntervals].sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+	const starts: number[] = [];
+	const ends: number[] = [];
+	const maxEnds: number[] = [];
+	let runningMaxEnd = Number.NEGATIVE_INFINITY;
+	for (const interval of sorted) {
+		starts.push(interval.startMs);
+		ends.push(interval.endMs);
+		if (interval.endMs > runningMaxEnd) {
+			runningMaxEnd = interval.endMs;
+		}
+		maxEnds.push(runningMaxEnd);
+	}
+	return { starts, ends, maxEnds };
+}
+
+function hasIntervalOverlap(
+	index: IntervalIndex | undefined,
+	startMs: number,
+	endMs: number,
 ): boolean {
+	if (!index || index.starts.length === 0) return false;
+	let lo = 0;
+	let hi = index.maxEnds.length - 1;
+	let firstCandidate = index.maxEnds.length;
+	while (lo <= hi) {
+		const mid = (lo + hi) >> 1;
+		const maxEndAtMid = index.maxEnds[mid];
+		if (maxEndAtMid !== undefined && maxEndAtMid > startMs) {
+			firstCandidate = mid;
+			hi = mid - 1;
+		} else {
+			lo = mid + 1;
+		}
+	}
+	for (let i = firstCandidate; i < index.starts.length; i++) {
+		const s = index.starts[i];
+		const e = index.ends[i];
+		if (s === undefined || s >= endMs) break;
+		if (e !== undefined && e > startMs) return true;
+	}
+	return false;
+}
+
+function appendInterval(
+	map: Map<string, ParsedInterval[]>,
+	key: string,
+	interval: ParsedInterval,
+): void {
+	const list = map.get(key);
+	if (list) {
+		list.push(interval);
+	} else {
+		map.set(key, [interval]);
+	}
+}
+
+function buildIndexMap(rawMap: Map<string, ParsedInterval[]>): Map<string, IntervalIndex> {
+	const result = new Map<string, IntervalIndex>();
+	for (const [key, list] of rawMap.entries()) {
+		result.set(key, buildIntervalIndex(list));
+	}
+	return result;
+}
+
+function normalizeReservationChairKey(reservationChairName: string): string | null {
 	const normalized = reservationChairName.trim().toLowerCase();
 	if (
 		!normalized ||
@@ -157,13 +240,66 @@ function doesReservationMatchChair(
 		normalized === "all" ||
 		normalized === "все кресла"
 	) {
-		return true;
+		return null;
 	}
-	if (!chair) return false;
-	return (
-		normalized === chair.name.trim().toLowerCase() ||
-		normalized === chair.id.trim().toLowerCase()
-	);
+	return normalized;
+}
+
+interface MergedOffsetWindow {
+	readonly startOffset: number;
+	readonly endOffset: number;
+	readonly rosterStartDateIso: string;
+	readonly rosterEndDateIso: string;
+	readonly resStartDateIso: string;
+	readonly resEndDateIso: string;
+	readonly startUtc: Date;
+	readonly endUtc: Date;
+}
+
+function buildMergedOffsetWindows(
+	todayClinicStr: string,
+	baseUtcDayMs: number,
+	offsets: readonly number[],
+): {
+	mergedWindows: MergedOffsetWindow[];
+	rosterDateIsos: string[];
+	rosterRangeStartIso: string;
+	rosterRangeEndIso: string;
+} {
+	const rawRanges = offsets
+		.map((offset) => ({ start: offset - 1, end: offset + 8 }))
+		.sort((a, b) => a.start - b.start);
+	const mergedNumeric: Array<{ start: number; end: number }> = [];
+	for (const range of rawRanges) {
+		const prev = mergedNumeric[mergedNumeric.length - 1];
+		if (prev && range.start <= prev.end + 1) {
+			prev.end = Math.max(prev.end, range.end);
+		} else {
+			mergedNumeric.push({ start: range.start, end: range.end });
+		}
+	}
+
+	const rosterDateSet = new Set<string>();
+	const mergedWindows: MergedOffsetWindow[] = mergedNumeric.map((w) => {
+		for (let d = w.start; d <= w.end; d++) {
+			rosterDateSet.add(shiftCalendarDay(todayClinicStr, d));
+		}
+		return {
+			startOffset: w.start,
+			endOffset: w.end,
+			rosterStartDateIso: shiftCalendarDay(todayClinicStr, w.start),
+			rosterEndDateIso: shiftCalendarDay(todayClinicStr, w.end),
+			resStartDateIso: shiftCalendarDay(todayClinicStr, w.start - 1),
+			resEndDateIso: shiftCalendarDay(todayClinicStr, w.end + 1),
+			startUtc: new Date(baseUtcDayMs + w.start * DAY_MS),
+			endUtc: new Date(baseUtcDayMs + (w.end + 2) * DAY_MS),
+		};
+	});
+
+	const rosterDateIsos = Array.from(rosterDateSet).sort();
+	const rosterRangeStartIso = rosterDateIsos[0] ?? todayClinicStr;
+	const rosterRangeEndIso = rosterDateIsos[rosterDateIsos.length - 1] ?? todayClinicStr;
+	return { mergedWindows, rosterDateIsos, rosterRangeStartIso, rosterRangeEndIso };
 }
 
 /**
@@ -235,6 +371,20 @@ export async function handleGetNextFreeSlots(
 			.from(chairs)
 			.where(and(eq(chairs.organizationId, orgId), eq(chairs.isActive, true)))
 			.orderBy(asc(chairs.name));
+		const activeChairIds = activeChairs.map((c) => c.id);
+
+		const now = new Date();
+		const wallNow = getClinicWallClockParts(now, clinicTimeZone);
+		const todayClinicStr = formatCalendarDateInZone(now, clinicTimeZone);
+		const todayParts = todayClinicStr.split("-").map(Number);
+		const baseUtcDayMs = Date.UTC(
+			todayParts[0] ?? wallNow.year,
+			(todayParts[1] ?? wallNow.month) - 1,
+			todayParts[2] ?? wallNow.day,
+		);
+
+		const { mergedWindows, rosterDateIsos, rosterRangeStartIso, rosterRangeEndIso } =
+			buildMergedOffsetWindows(todayClinicStr, baseUtcDayMs, offsets);
 
 		const rosters = await tx
 			.select({
@@ -248,8 +398,16 @@ export async function handleGetNextFreeSlots(
 				and(
 					eq(doctorShiftRosters.organizationId, orgId),
 					eq(doctorShiftRosters.doctorId, doctorId),
+					gte(doctorShiftRosters.dateIso, rosterRangeStartIso),
+					lte(doctorShiftRosters.dateIso, rosterRangeEndIso),
+					inArray(doctorShiftRosters.dateIso, rosterDateIsos),
 				),
-			);
+			)
+			.orderBy(asc(doctorShiftRosters.dateIso), asc(doctorShiftRosters.startTime))
+			.limit(ROSTERS_QUERY_LIMIT);
+		if (rosters.length === ROSTERS_QUERY_LIMIT) {
+			logger.warn({ orgId, doctorId, limit: ROSTERS_QUERY_LIMIT }, "doctorShiftRosters hit safety limit in next-free-slots");
+		}
 
 		const rosterByDate = new Map<
 			string,
@@ -264,36 +422,70 @@ export async function handleGetNextFreeSlots(
 			rosterByDate.set(r.dateIso, list);
 		}
 
+		const reservationWindowCond = or(
+			...mergedWindows.map((w) =>
+				and(
+					sql`substr(btrim(${scheduleTimeReservations.startTime}), 1, 10) <= ${w.resEndDateIso}`,
+					sql`substr(btrim(${scheduleTimeReservations.endTime}), 1, 10) >= ${w.resStartDateIso}`,
+				),
+			),
+		);
 		const reservations = await tx
-			.select()
+			.select({
+				chairName: scheduleTimeReservations.chairName,
+				startTime: scheduleTimeReservations.startTime,
+				endTime: scheduleTimeReservations.endTime,
+			})
 			.from(scheduleTimeReservations)
 			.where(
 				and(
 					eq(scheduleTimeReservations.organizationId, orgId),
 					eq(scheduleTimeReservations.bookingLocked, true),
+					reservationWindowCond,
 				),
-			);
+			)
+			.orderBy(asc(scheduleTimeReservations.startTime), asc(scheduleTimeReservations.id))
+			.limit(RESERVATIONS_QUERY_LIMIT);
+		if (reservations.length === RESERVATIONS_QUERY_LIMIT) {
+			logger.warn({ orgId, doctorId, limit: RESERVATIONS_QUERY_LIMIT }, "scheduleTimeReservations hit safety limit in next-free-slots");
+		}
 
-		const now = new Date();
-		const wallNow = getClinicWallClockParts(now, clinicTimeZone);
-		const todayClinicStr = formatCalendarDateInZone(now, clinicTimeZone);
-		const todayParts = todayClinicStr.split("-").map(Number);
-		const baseUtcDay = new Date(
-			Date.UTC(
-				todayParts[0] ?? wallNow.year,
-				(todayParts[1] ?? wallNow.month) - 1,
-				todayParts[2] ?? wallNow.day,
+		const windowIntervals = mergedWindows.map((w) => ({
+			startMs: w.startUtc.getTime(),
+			endMs: w.endUtc.getTime(),
+		}));
+		const globalReservationRaw: ParsedInterval[] = [];
+		const chairReservationRaw = new Map<string, ParsedInterval[]>();
+		for (const r of reservations) {
+			const startMs = parseReservationInstant(r.startTime, clinicTimeZone);
+			const endMs = parseReservationInstant(r.endTime, clinicTimeZone);
+			if (startMs === null || endMs === null || endMs <= startMs) continue;
+			const overlapsAnyWindow = windowIntervals.some(
+				(w) => startMs < w.endMs && endMs > w.startMs,
+			);
+			if (!overlapsAnyWindow) continue;
+			const key = normalizeReservationChairKey(r.chairName);
+			const interval: ParsedInterval = { startMs, endMs };
+			if (key === null) {
+				globalReservationRaw.push(interval);
+			} else {
+				appendInterval(chairReservationRaw, key, interval);
+			}
+		}
+		const globalReservationIndex = buildIntervalIndex(globalReservationRaw);
+		const chairReservationIndexByKey = buildIndexMap(chairReservationRaw);
+
+		const apptWindowCond = or(
+			...mergedWindows.map((w) =>
+				and(lt(appointments.startsAt, w.endUtc), gt(appointments.endsAt, w.startUtc)),
 			),
 		);
-
-		const minOffset = Math.min(...offsets);
-		const maxOffset = Math.max(...offsets) + 7;
-		const scanRangeStart = new Date(baseUtcDay.getTime() + minOffset * 86_400_000 - 86_400_000);
-		const scanRangeEnd = new Date(baseUtcDay.getTime() + (maxOffset + 2) * 86_400_000);
-
+		const apptResourceCond =
+			activeChairIds.length > 0
+				? or(eq(appointments.doctorUserId, doctorId), inArray(appointments.chairId, activeChairIds))
+				: eq(appointments.doctorUserId, doctorId);
 		const existingAppts = await tx
 			.select({
-				id: appointments.id,
 				doctorUserId: appointments.doctorUserId,
 				chairId: appointments.chairId,
 				startsAt: appointments.startsAt,
@@ -305,11 +497,28 @@ export async function handleGetNextFreeSlots(
 					eq(appointments.organizationId, orgId),
 					ne(appointments.status, "cancelled"),
 					ne(appointments.status, "no_show"),
-					lt(appointments.startsAt, scanRangeEnd),
-					gt(appointments.endsAt, scanRangeStart),
+					apptResourceCond,
+					apptWindowCond,
 				),
-			);
+			)
+			.orderBy(asc(appointments.startsAt), asc(appointments.id))
+			.limit(APPOINTMENTS_QUERY_LIMIT);
+		if (existingAppts.length === APPOINTMENTS_QUERY_LIMIT) {
+			logger.warn({ orgId, doctorId, limit: APPOINTMENTS_QUERY_LIMIT }, "appointments hit safety limit in next-free-slots");
+		}
 
+		const leaseWindowCond = or(
+			...mergedWindows.map((w) =>
+				and(lt(scheduleSlotLeases.startsAt, w.endUtc), gt(scheduleSlotLeases.endsAt, w.startUtc)),
+			),
+		);
+		const leaseResourceCond =
+			activeChairIds.length > 0
+				? or(
+						eq(scheduleSlotLeases.doctorUserId, doctorId),
+						inArray(scheduleSlotLeases.chairId, activeChairIds),
+					)
+				: eq(scheduleSlotLeases.doctorUserId, doctorId);
 		const activeLeases = await tx
 			.select({
 				doctorUserId: scheduleSlotLeases.doctorUserId,
@@ -322,10 +531,53 @@ export async function handleGetNextFreeSlots(
 				and(
 					eq(scheduleSlotLeases.organizationId, orgId),
 					gt(scheduleSlotLeases.expiresAt, now),
-					lt(scheduleSlotLeases.startsAt, scanRangeEnd),
-					gt(scheduleSlotLeases.endsAt, scanRangeStart),
+					leaseResourceCond,
+					leaseWindowCond,
 				),
-			);
+			)
+			.orderBy(asc(scheduleSlotLeases.startsAt), asc(scheduleSlotLeases.id))
+			.limit(LEASES_QUERY_LIMIT);
+		if (activeLeases.length === LEASES_QUERY_LIMIT) {
+			logger.warn({ orgId, doctorId, limit: LEASES_QUERY_LIMIT }, "scheduleSlotLeases hit safety limit in next-free-slots");
+		}
+
+		const doctorBusyRaw: ParsedInterval[] = [];
+		const chairBusyRaw = new Map<string, ParsedInterval[]>();
+		for (const a of existingAppts) {
+			const interval: ParsedInterval = {
+				startMs: a.startsAt.getTime(),
+				endMs: a.endsAt.getTime(),
+			};
+			if (interval.endMs <= interval.startMs) continue;
+			if (a.doctorUserId === doctorId) {
+				doctorBusyRaw.push(interval);
+			}
+			if (a.chairId) {
+				appendInterval(chairBusyRaw, a.chairId, interval);
+			}
+		}
+		for (const l of activeLeases) {
+			const interval: ParsedInterval = {
+				startMs: l.startsAt.getTime(),
+				endMs: l.endsAt.getTime(),
+			};
+			if (interval.endMs <= interval.startMs) continue;
+			if (l.doctorUserId === doctorId) {
+				doctorBusyRaw.push(interval);
+			}
+			if (l.chairId) {
+				appendInterval(chairBusyRaw, l.chairId, interval);
+			}
+		}
+		const doctorBusyIndex = buildIntervalIndex(doctorBusyRaw);
+		const chairBusyIndexById = buildIndexMap(chairBusyRaw);
+
+		const chairLookupKeys = activeChairs.map((ch) => ({
+			chair: ch,
+			nameKey: ch.name.trim().toLowerCase(),
+			idKey: ch.id.trim().toLowerCase(),
+		}));
+		const chairLookupById = new Map(chairLookupKeys.map((entry) => [entry.chair.id, entry]));
 
 		const resolveDoctorIntervalsForDate = (
 			dateIso: string,
@@ -407,26 +659,20 @@ export async function handleGetNextFreeSlots(
 						);
 						const slotEnd = new Date(slotStart.getTime() + durationMinutes * 60_000);
 
-						if (slotStart.getTime() < minLeadTimeMs) continue;
+						const slotStartMs = slotStart.getTime();
+						const slotEndMs = slotEnd.getTime();
 
-						// Проверка занятости врача приёмами и активными лизами
-						const doctorBusy =
-							existingAppts.some(
-								(a) =>
-									a.doctorUserId === doctorId &&
-									a.startsAt < slotEnd &&
-									a.endsAt > slotStart,
-							) ||
-							activeLeases.some(
-								(l) =>
-									l.doctorUserId === doctorId &&
-									l.startsAt < slotEnd &&
-									l.endsAt > slotStart,
-							);
-						if (doctorBusy) continue;
+						if (slotStartMs < minLeadTimeMs) continue;
 
-						// Проверка доступного кресла, активных лизов и блокировок scheduleTimeReservations
+						// Проверка занятости врача приёмами и активными лизами (O(log n))
+						if (hasIntervalOverlap(doctorBusyIndex, slotStartMs, slotEndMs)) continue;
+
+						// Проверка доступного кресла, активных лизов и предпарсированных блокировок scheduleTimeReservations
 						let chosenChair: { id: string; name: string } | null = null;
+
+						if (hasIntervalOverlap(globalReservationIndex, slotStartMs, slotEndMs)) {
+							continue;
+						}
 
 						if (activeChairs.length > 0) {
 							const orderedChairs = interval.preferredChairId
@@ -437,43 +683,22 @@ export async function handleGetNextFreeSlots(
 								: activeChairs;
 
 							const freeChair = orderedChairs.find((ch) => {
-								const chairBusyByAppt = existingAppts.some(
-									(a) =>
-										a.chairId === ch.id &&
-										a.startsAt < slotEnd &&
-										a.endsAt > slotStart,
-								);
-								if (chairBusyByAppt) return false;
-
-								const chairBusyByLease = activeLeases.some(
-									(l) =>
-										l.chairId === ch.id &&
-										l.startsAt < slotEnd &&
-										l.endsAt > slotStart,
-								);
-								if (chairBusyByLease) return false;
-
-								const chairLockedByReservation = reservations.some((r) => {
-									if (!doesReservationMatchChair(r.chairName, ch)) return false;
-									const rStart = parseReservationInstant(r.startTime, clinicTimeZone);
-									const rEnd = parseReservationInstant(r.endTime, clinicTimeZone);
-									if (rStart === null || rEnd === null) return false;
-									return rStart < slotEnd.getTime() && rEnd > slotStart.getTime();
-								});
-								return !chairLockedByReservation;
+								if (hasIntervalOverlap(chairBusyIndexById.get(ch.id), slotStartMs, slotEndMs)) {
+									return false;
+								}
+								const lookup = chairLookupById.get(ch.id);
+								if (
+									lookup &&
+									(hasIntervalOverlap(chairReservationIndexByKey.get(lookup.nameKey), slotStartMs, slotEndMs) ||
+										hasIntervalOverlap(chairReservationIndexByKey.get(lookup.idKey), slotStartMs, slotEndMs))
+								) {
+									return false;
+								}
+								return true;
 							});
 
 							if (!freeChair) continue;
 							chosenChair = freeChair;
-						} else {
-							const generalLocked = reservations.some((r) => {
-								if (!doesReservationMatchChair(r.chairName, null)) return false;
-								const rStart = parseReservationInstant(r.startTime, clinicTimeZone);
-								const rEnd = parseReservationInstant(r.endTime, clinicTimeZone);
-								if (rStart === null || rEnd === null) return false;
-								return rStart < slotEnd.getTime() && rEnd > slotStart.getTime();
-							});
-							if (generalLocked) continue;
 						}
 
 						const hh = String(Math.floor(slotMin / 60)).padStart(2, "0");

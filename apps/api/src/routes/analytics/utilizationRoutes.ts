@@ -2,7 +2,6 @@ import {
 	calculateChairHourlyCost,
 	kopecksToRubles,
 	resolveValidIanaTimeZone,
-	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq, gte, inArray, lte, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -10,7 +9,6 @@ import { z } from "zod";
 import { requireSafeKopecksNumber } from "../../core/safeJson.js";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { defineTenantQuery } from "../../core/routeFactories.js";
-import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	appointments,
 	cashOperations,
@@ -211,12 +209,11 @@ const utilizationQuerySchema = z.object({
 }).strict();
 type UtilizationQuery = z.infer<typeof utilizationQuerySchema>;
 
-function sumExpenseCategoryKopecks(
+export function sumExpenseCategoryKopecks(
 	rows: ReadonlyArray<{
-		amountKopecks: bigint | number | null;
-		amountRub?: number | string | null | undefined;
+		totalKopecks: bigint | number | string | null;
 		reasonCode: number | null;
-		metadata: unknown;
+		category: string | null;
 	}>,
 ) {
 	const totals = {
@@ -229,12 +226,11 @@ function sumExpenseCategoryKopecks(
 	};
 
 	for (const row of rows) {
-		const kopecks =
-			row.amountKopecks != null
-				? parseStrictBigIntKopecks(row.amountKopecks, "utilization.expense.amountKopecks")
-				: BigInt(rublesToKopecks(Number(row.amountRub || 0)));
-		const meta = toPlainRecordOrNull(row.metadata);
-		const category = typeof meta?.category === "string" ? meta.category : null;
+		const kopecks = parseStrictBigIntKopecks(
+			row.totalKopecks ?? 0n,
+			"utilization.expense.totalKopecks",
+		);
+		const category = row.category;
 		const reasonCode = row.reasonCode;
 
 		if (category === "rent" || reasonCode === 100) totals.rentKopecks += kopecks;
@@ -341,11 +337,12 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 				);
 				const activeChairsCount = chairData.chairUtilizationJson.length;
 
+				const expenseCategoryExpr = sql<string | null>`${cashOperations.metadata}->>'category'`;
 				const expenseRows = await tx
 					.select({
-						amountKopecks: cashOperations.amountKopecks,
 						reasonCode: cashOperations.reasonCode,
-						metadata: cashOperations.metadata,
+						category: expenseCategoryExpr,
+						totalKopecks: sql<string | bigint>`coalesce(sum(coalesce(${cashOperations.amountKopecks}, 0)), 0)::bigint`,
 					})
 					.from(cashOperations)
 					.where(
@@ -362,7 +359,8 @@ export async function registerUtilizationRoutes(app: FastifyInstance) {
 							sql`coalesce(${cashOperations.metadata}->>'type', '') != 'income_return'`,
 							notStornoedExpenseCondition(orgId),
 						),
-					);
+					)
+					.groupBy(cashOperations.reasonCode, expenseCategoryExpr);
 				const actualExpenses = sumExpenseCategoryKopecks(expenseRows);
 
 				const rentParsed = parseOptionalRubParam(query.monthlyRentRub, actualExpenses.rentKopecks);
