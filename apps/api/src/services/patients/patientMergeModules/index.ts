@@ -13,6 +13,10 @@ export {
 
 export {
 	resolveUniqueConflicts,
+	reconcileCommunicationConsents,
+	reconcileCrossOrgEmrConsents,
+	reconcilePatientRelationships,
+	canPatientHeadFamilyGroup,
 	reconcileToothStates,
 	reconcilePeriodontogramDrafts,
 	mergeBonusBalances,

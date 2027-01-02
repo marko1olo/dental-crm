@@ -22,6 +22,7 @@ import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import {
 	denteWhatsappBotConfigs,
 	messengerInboundEvents,
+	organizations,
 	patients,
 } from "../db/schema.js";
 import {
@@ -338,10 +339,10 @@ export async function registerWhatsappWebhookRoutes(
 						await resolveWhatsappPhoneNumberOrganizationId(phoneNumberId);
 					if (!inboundOrganizationId) continue;
 
-					const orgConfig = await withTenantReadCtx(
+					const orgMeta = await withTenantReadCtx(
 						inboundOrganizationId,
 						async (tx) => {
-							const [row] = await tx
+							const [cfg] = await tx
 								.select()
 								.from(denteWhatsappBotConfigs)
 								.where(
@@ -365,10 +366,21 @@ export async function registerWhatsappWebhookRoutes(
 									asc(denteWhatsappBotConfigs.id),
 								)
 								.limit(1);
-							return row ?? null;
+							if (!cfg) return null;
+							const [orgRow] = await tx
+								.select({ countryCode: organizations.countryCode })
+								.from(organizations)
+								.where(eq(organizations.id, inboundOrganizationId))
+								.limit(1);
+							return {
+								config: cfg,
+								countryCode: orgRow?.countryCode?.trim().toUpperCase() ?? "",
+							};
 						},
 					);
-					if (!orgConfig) continue;
+					if (!orgMeta) continue;
+					const orgConfig = orgMeta.config;
+					const isRuOrganization = orgMeta.countryCode === "RU";
 
 					const receipts = parseWhatsappStatuses(value.statuses);
 					if (receipts.length > 0) {
@@ -390,6 +402,13 @@ export async function registerWhatsappWebhookRoutes(
 					}
 
 					const messages = Array.isArray(value.messages) ? value.messages : [];
+					if (messages.length > 50) {
+						return reply.code(413).send({
+							ok: false,
+							error: "PayloadTooLarge",
+							message: "Превышен лимит сообщений в одном пакете вебхука WhatsApp (максимум 50).",
+						});
+					}
 
 					const newEvents: Array<typeof messengerInboundEvents.$inferInsert> = [];
 					const pendingInteractiveActions: Array<{
@@ -482,32 +501,45 @@ export async function registerWhatsappWebhookRoutes(
 								}
 							}
 
-							const msgId =
+							const rawMsgId =
 								typeof m.id === "string" && m.id.trim().length > 0
 									? m.id.trim()
 									: null;
-
-							if (msgId) {
-								const existing = await tx
-									.select({ id: messengerInboundEvents.id })
-									.from(messengerInboundEvents)
-									.where(
-										and(
-											eq(
-												messengerInboundEvents.organizationId,
-												inboundOrganizationId,
-											),
-											eq(messengerInboundEvents.externalId, msgId),
-										),
+							const msgId =
+								rawMsgId ??
+								`wa-anon:${fromId}:${msgTsSec ?? Math.floor(Date.now() / 1000)}:${createHash("sha256")
+									.update(
+										JSON.stringify({
+											fromId,
+											type: msgType ?? "",
+											body: resolvedBody ?? "",
+											buttonReplyId: buttonReplyId ?? "",
+										}),
+										"utf8",
 									)
-									.limit(1);
-								if (existing.length > 0) {
-									request.log.info(
-										{ msgId, inboundOrganizationId },
-										"WhatsApp message already ingested (replay skipped)",
-									);
-									continue;
-								}
+									.digest("hex")
+									.slice(0, 24)}`;
+
+							const existing = await tx
+								.select({ id: messengerInboundEvents.id })
+								.from(messengerInboundEvents)
+								.where(
+									and(
+										eq(
+											messengerInboundEvents.organizationId,
+											inboundOrganizationId,
+										),
+										eq(messengerInboundEvents.channel, "whatsapp"),
+										eq(messengerInboundEvents.externalId, msgId),
+									),
+								)
+								.limit(1);
+							if (existing.length > 0) {
+								request.log.info(
+									{ msgId, inboundOrganizationId },
+									"WhatsApp message already ingested (replay skipped)",
+								);
+								continue;
 							}
 
 							// Досье S53-D2 (P1): мутации приёмов (confirm/cancel/recall) —
@@ -515,22 +547,32 @@ export async function registerWhatsappWebhookRoutes(
 							// WhatsApp-отправителя с телефоном медкарты организации.
 							// Суффикс-поиск LIKE '%NNN' допускает коллизии чужих номеров —
 							// по нему можно мутировать приёмы других пациентов.
+							// Нормализация РФ 8XXXXXXXXXX <-> 7XXXXXXXXXX разрешена строго для RU-клиник,
+							// чтобы иностранные коды (+81/+82/...) не превращались в +7.
 							const cleanDigits = fromId.replace(/\D/g, "");
-							// Нормализация РФ 8XXXXXXXXXX <-> 7XXXXXXXXXX + запрет мутации при неоднозначном номере (>1 пациента)
-							const normalizedRuDigits =
-								cleanDigits.length === 11 && cleanDigits.startsWith("8")
-									? `7${cleanDigits.slice(1)}`
-									: cleanDigits;
-							const altRuDigits =
-								normalizedRuDigits.length === 11 && normalizedRuDigits.startsWith("7")
-									? `8${normalizedRuDigits.slice(1)}`
-									: normalizedRuDigits;
+							const phoneLookupCandidates = new Set<string>();
+							if (cleanDigits.length >= 10) {
+								if (isRuOrganization && cleanDigits.length === 11 && cleanDigits.startsWith("8")) {
+									phoneLookupCandidates.add(`7${cleanDigits.slice(1)}`);
+									phoneLookupCandidates.add(cleanDigits);
+								} else if (isRuOrganization && cleanDigits.length === 11 && cleanDigits.startsWith("7")) {
+									phoneLookupCandidates.add(cleanDigits);
+									phoneLookupCandidates.add(`8${cleanDigits.slice(1)}`);
+								} else {
+									phoneLookupCandidates.add(cleanDigits);
+								}
+							}
 
 							let patientRecord:
 								| { id: string; fullName: string; phone: string | null }
 								| null = null;
 							let mutationVerified = false;
-							if (normalizedRuDigits.length >= 10) {
+							if (phoneLookupCandidates.size > 0) {
+								const candidateList = Array.from(phoneLookupCandidates);
+								const sqlCandidateValues = sql.join(
+									candidateList.map((digits) => sql`${digits}`),
+									sql`, `,
+								);
 								const matchedPatients = await tx
 									.select({
 										id: patients.id,
@@ -541,7 +583,7 @@ export async function registerWhatsappWebhookRoutes(
 									.where(
 										and(
 											eq(patients.organizationId, inboundOrganizationId),
-											sql`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', ''), '(', ''), ')', '') IN (${normalizedRuDigits}, ${altRuDigits})`,
+											sql`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${patients.phone}, ''), '-', ''), ' ', ''), '+', ''), '(', ''), ')', '') IN (${sqlCandidateValues})`,
 										),
 									)
 									.limit(2);
@@ -555,7 +597,7 @@ export async function registerWhatsappWebhookRoutes(
 								buttonReplyId,
 								buttonReplyTitle || resolvedBody || "",
 								fromId,
-								msgId || "unknown",
+								msgId,
 								msgTsSec !== null ? new Date(msgTsSec * 1000) : new Date(),
 							);
 

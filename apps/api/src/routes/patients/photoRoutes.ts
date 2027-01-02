@@ -1,4 +1,4 @@
-import { and, desc, eq, like, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -17,6 +17,7 @@ import {
 import { safeLogError } from "../../observability/logger.js";
 import { isDemoShowcaseMode } from "../../security/bypass.js";
 import { getRequestIdentity } from "../../security/identity.js";
+import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
@@ -26,16 +27,37 @@ import {
 } from "./helpers.js";
 import { dsdAnalysisDataSchema, isDemoOrganizationId, isValidUuid } from "@dental/shared";
 
-const nonBlobString = z.string().refine((val) => !val.startsWith("blob:"), {
-	message: "Временный blob: URL не может быть сохранен в базу данных",
+const MAX_GALLERY_ITEMS = 200;
+
+function isSafePhotoMediaUrl(raw: string): boolean {
+	const trimmed = raw.trim();
+	if (trimmed === "") return true;
+	if (
+		trimmed.startsWith("blob:") ||
+		/^javascript:/i.test(trimmed) ||
+		/^vbscript:/i.test(trimmed)
+	) {
+		return false;
+	}
+	return (
+		trimmed.startsWith("/") ||
+		trimmed.startsWith("https://") ||
+		trimmed.startsWith("http://") ||
+		/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(trimmed)
+	);
+}
+
+const safePhotoUrlString = z.string().refine(isSafePhotoMediaUrl, {
+	message:
+		"Недопустимый URL снимка: разрешены только HTTPS/относительные пути или растровые изображения PNG/JPEG/WEBP.",
 });
 
 const photoSlotItemSchema = z.union([
-	nonBlobString,
+	safePhotoUrlString,
 	z.object({
-		imageUrl: nonBlobString.optional(),
-		url: nonBlobString.optional(),
-		previewUrl: z.string().optional(),
+		imageUrl: safePhotoUrlString.optional(),
+		url: safePhotoUrlString.optional(),
+		previewUrl: safePhotoUrlString.optional(),
 		isUploading: z.boolean().optional(),
 		storagePath: z.string().optional(),
 		uploadedAt: z.string().optional(),
@@ -116,6 +138,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		principal,
 		organizationId: orgId,
 		tx,
+		afterRead,
 		req,
 		reply,
 	}: TenantQueryContext) => {
@@ -182,15 +205,16 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 							eq(attachments.patientId, patientId),
 							eq(attachments.organizationId, orgId),
 							or(
-								like(attachments.mimeType, "image/%"),
-								like(attachments.fileName, "%.webp"),
-								like(attachments.fileName, "%.jpg"),
-								like(attachments.fileName, "%.jpeg"),
-								like(attachments.fileName, "%.png"),
+								ilike(attachments.mimeType, "image/%"),
+								ilike(attachments.fileName, "%.webp"),
+								ilike(attachments.fileName, "%.jpg"),
+								ilike(attachments.fileName, "%.jpeg"),
+								ilike(attachments.fileName, "%.png"),
 							),
 						),
 					)
-					.orderBy(desc(attachments.createdAt));
+					.orderBy(desc(attachments.createdAt))
+					.limit(MAX_GALLERY_ITEMS);
 
 				// 3. Получаем ссылки на фото визитов
 				const examLinks = await tx
@@ -208,13 +232,22 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 							eq(visitExaminationPhotoLinks.organizationId, orgId),
 						),
 					)
-					.orderBy(desc(visitExaminationPhotoLinks.createdAt));
+					.orderBy(desc(visitExaminationPhotoLinks.createdAt))
+					.limit(MAX_GALLERY_ITEMS);
 
-			const loaded = { latestProtocol, imageAttachments, examLinks };
-			const { latestProtocol: resolvedProtocol, imageAttachments: resolvedAttachments, examLinks: resolvedLinks } = loaded;
-			void resolvedProtocol;
-			void resolvedAttachments;
-			void resolvedLinks;
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(req, {
+					organizationId: orgId,
+					patientId,
+					action: "VIEW_PHOTO_PROTOCOL",
+					diagnosis: "Клинический фотопротокол пациента",
+					metadata: {
+						hasProtocol: Boolean(latestProtocol),
+						attachmentsCount: imageAttachments.length,
+						examLinksCount: examLinks.length,
+					},
+				});
+			});
 
 			const photos = [
 				...imageAttachments.map((att) => ({
@@ -309,21 +342,23 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 
 		const { presetId, slots, visitId, stage, notes, dsdAnalysis } = parseResult.data;
 
-		// Защита от утечки временных blob: URL в PostgreSQL 18 (Дефект 1 / Мандат 8aq)
-		const hasBlobUrl = Object.values(slots).some((item) => {
-			if (typeof item === "string") return item.startsWith("blob:");
+		// Проверка, что все строковые URL в slots/imageUrl/url/previewUrl проходят allowlist (бан blob:, javascript:, data:text/html и пр.)
+		const hasUnsafeUrl = Object.values(slots).some((item) => {
+			if (typeof item === "string") return !isSafePhotoMediaUrl(item);
 			if (item && typeof item === "object") {
 				const imageUrl = Reflect.get(item, "imageUrl");
 				const url = Reflect.get(item, "url");
-				if (typeof imageUrl === "string" && imageUrl.startsWith("blob:")) return true;
-				if (typeof url === "string" && url.startsWith("blob:")) return true;
+				const previewUrl = Reflect.get(item, "previewUrl");
+				if (typeof imageUrl === "string" && !isSafePhotoMediaUrl(imageUrl)) return true;
+				if (typeof url === "string" && !isSafePhotoMediaUrl(url)) return true;
+				if (typeof previewUrl === "string" && !isSafePhotoMediaUrl(previewUrl)) return true;
 			}
 			return false;
 		});
-		if (hasBlobUrl) {
+		if (hasUnsafeUrl) {
 			return reply.status(400).send({
 				error: "ValidationError",
-				message: "Недопустимо сохранение временного blob: URL в базу данных. Дождитесь завершения загрузки файла.",
+				message: "Недопустимый URL снимка: разрешены только HTTPS/относительные пути или растровые изображения PNG/JPEG/WEBP.",
 			});
 		}
 
@@ -334,12 +369,18 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 				const [visitRow] = await tx
 					.select({ id: visits.id })
 					.from(visits)
-					.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+					.where(
+						and(
+							eq(visits.id, visitId),
+							eq(visits.patientId, patientId),
+							eq(visits.organizationId, orgId),
+						),
+					)
 					.limit(1);
 				if (!visitRow) {
 					return reply.code(404).send({
 						error: "VisitNotFound",
-						message: "Указанный приём не найден в этой клинике.",
+						message: "Указанный приём не найден у этого пациента в текущей клинике.",
 					});
 				}
 			}
@@ -349,16 +390,17 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 					eq(patientPhotoProtocols.patientId, patientId),
 					eq(patientPhotoProtocols.organizationId, orgId),
 					eq(patientPhotoProtocols.stage, effectiveStage),
+					visitId
+						? eq(patientPhotoProtocols.visitId, visitId)
+						: isNull(patientPhotoProtocols.visitId),
 				];
-				if (visitId) {
-					conditions.push(eq(patientPhotoProtocols.visitId, visitId));
-				}
 
 				const [existing] = await tx
 					.select({ id: patientPhotoProtocols.id })
 					.from(patientPhotoProtocols)
 					.where(and(...conditions))
-					.orderBy(desc(patientPhotoProtocols.updatedAt))
+					.orderBy(desc(patientPhotoProtocols.updatedAt), asc(patientPhotoProtocols.id))
+					.for("update")
 					.limit(1);
 
 				let savedProtocol;
@@ -395,6 +437,19 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 						.returning();
 					savedProtocol = created;
 				}
+
+			await auditMedicalAccessFromRequest(req, {
+				organizationId: orgId,
+				patientId,
+				action: existing ? "UPDATE_PHOTO_PROTOCOL" : "CREATE_PHOTO_PROTOCOL",
+				diagnosis: "Клинический фотопротокол пациента",
+				metadata: {
+					protocolId: savedProtocol?.id ?? null,
+					visitId: visitId ?? null,
+					stage: effectiveStage,
+				},
+				tx,
+			});
 
 			return reply.code(200).send({
 				success: true,
@@ -439,7 +494,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		path: "/api/visits/:visitId/photo-protocol",
 		permission: "clinical.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, afterRead, request, reply }) => {
 			if (!ensureClinicalPhotoAccess(principal, request, reply, "visits.photos.read")) {
 				return reply;
 			}
@@ -472,6 +527,19 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 				.orderBy(desc(patientPhotoProtocols.updatedAt))
 				.limit(1);
 
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(request, {
+					organizationId: orgId,
+					patientId: visit.patientId,
+					action: "VIEW_PHOTO_PROTOCOL",
+					diagnosis: "Клинический фотопротокол визита",
+					metadata: {
+						visitId,
+						hasProtocol: Boolean(protocol),
+					},
+				});
+			});
+
 			return { success: true, protocol: protocol || null };
 		},
 	});
@@ -502,21 +570,23 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 
 		const { presetId, slots, stage, notes, dsdAnalysis } = parseResult.data;
 
-		// Защита от утечки временных blob: URL в PostgreSQL 18 (Дефект 1 / Мандат 8aq)
-		const hasBlobUrl = Object.values(slots).some((item) => {
-			if (typeof item === "string") return item.startsWith("blob:");
+		// Проверка, что все строковые URL в slots/imageUrl/url/previewUrl проходят allowlist (бан blob:, javascript:, data:text/html и пр.)
+		const hasUnsafeUrl = Object.values(slots).some((item) => {
+			if (typeof item === "string") return !isSafePhotoMediaUrl(item);
 			if (item && typeof item === "object") {
 				const imageUrl = Reflect.get(item, "imageUrl");
 				const url = Reflect.get(item, "url");
-				if (typeof imageUrl === "string" && imageUrl.startsWith("blob:")) return true;
-				if (typeof url === "string" && url.startsWith("blob:")) return true;
+				const previewUrl = Reflect.get(item, "previewUrl");
+				if (typeof imageUrl === "string" && !isSafePhotoMediaUrl(imageUrl)) return true;
+				if (typeof url === "string" && !isSafePhotoMediaUrl(url)) return true;
+				if (typeof previewUrl === "string" && !isSafePhotoMediaUrl(previewUrl)) return true;
 			}
 			return false;
 		});
-		if (hasBlobUrl) {
+		if (hasUnsafeUrl) {
 			return reply.status(400).send({
 				error: "ValidationError",
-				message: "Недопустимо сохранение временного blob: URL в базу данных. Дождитесь завершения загрузки файла.",
+				message: "Недопустимый URL снимка: разрешены только HTTPS/относительные пути или растровые изображения PNG/JPEG/WEBP.",
 			});
 		}
 
@@ -543,7 +613,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 					eq(patientPhotoProtocols.stage, effectiveStage),
 				),
 			)
-			.orderBy(desc(patientPhotoProtocols.updatedAt))
+			.orderBy(desc(patientPhotoProtocols.updatedAt), asc(patientPhotoProtocols.id))
 			.for("update")
 			.limit(1);
 
@@ -563,6 +633,14 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 					),
 				)
 				.returning();
+			await auditMedicalAccessFromRequest(req, {
+				organizationId: orgId,
+				patientId: visit.patientId,
+				action: "UPDATE_PHOTO_PROTOCOL",
+				diagnosis: "Клинический фотопротокол визита",
+				metadata: { protocolId: updated?.id ?? null, visitId, stage: effectiveStage },
+				tx,
+			});
 			return reply.send({ success: true, protocol: updated });
 		}
 
@@ -578,6 +656,14 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 				notes: notes || null,
 			})
 			.returning();
+		await auditMedicalAccessFromRequest(req, {
+			organizationId: orgId,
+			patientId: visit.patientId,
+			action: "CREATE_PHOTO_PROTOCOL",
+			diagnosis: "Клинический фотопротокол визита",
+			metadata: { protocolId: created?.id ?? null, visitId, stage: effectiveStage },
+			tx,
+		});
 		return reply.send({ success: true, protocol: created });
 		},
 	});

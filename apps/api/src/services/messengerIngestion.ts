@@ -52,6 +52,7 @@ import {
 	communicationTasks,
 	crmLeads,
 	messengerInboundEvents,
+	organizations,
 	patientCommunicationConsents,
 	patients,
 } from "../db/schema.js";
@@ -128,7 +129,24 @@ async function findPatientByPhone(
 ): Promise<PatientMatch> {
 	const digits = rawPhone.replace(/\D/g, "");
 	if (digits.length < 10) return { kind: "none" };
-	const suffix = digits.slice(-10);
+
+	const [orgRow] = await tx
+		.select({ countryCode: organizations.countryCode })
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+	const isRu = (orgRow?.countryCode?.trim().toUpperCase() ?? "") === "RU";
+
+	const candidates = new Set<string>([digits]);
+	if (isRu && digits.length === 11 && digits.startsWith("8")) {
+		candidates.add(`7${digits.slice(1)}`);
+	} else if (isRu && digits.length === 11 && digits.startsWith("7")) {
+		candidates.add(`8${digits.slice(1)}`);
+	}
+	const sqlCandidates = sql.join(
+		Array.from(candidates).map((d) => sql`${d}`),
+		sql`, `,
+	);
 
 	const rows = await tx
 		.select({ id: patients.id })
@@ -136,7 +154,7 @@ async function findPatientByPhone(
 		.where(
 			and(
 				eq(patients.organizationId, organizationId),
-				sql`right(regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g'), 10) = ${suffix}`,
+				sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') in (${sqlCandidates})`,
 			),
 		)
 		.limit(5);

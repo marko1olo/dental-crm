@@ -158,12 +158,12 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 				const livePresence = wsBroker.getPresence(organizationId);
 				const presenceByStaffId = new Map(livePresence.map((p) => [p.staffId, p]));
 
-				const members: StaffMemberPresenceItem[] = dbUsers.map((u) => {
+				const members: Array<Omit<StaffMemberPresenceItem, "lastSeenAt"> & { lastSeenAt: string | null }> = dbUsers.map((u) => {
 					const active = presenceByStaffId.get(u.id);
 					let status: StaffMemberPresenceItem["status"] = "offline";
 					let currentVisitId: string | null = null;
 					const currentPatientName: string | null = null;
-					let cabinetNumber: string | null = null;
+					const cabinetNumber: string | null = null;
 
 					if (active) {
 						if (active.visitId) {
@@ -172,7 +172,6 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 						} else {
 							status = "online";
 						}
-						cabinetNumber = active.role || null;
 					}
 
 					return {
@@ -184,7 +183,7 @@ export function registerStaffChatChannelRoutes(app: FastifyInstance): void {
 						status,
 						currentVisitId,
 						currentPatientName,
-						lastSeenAt: active ? new Date(active.lastSeen).toISOString() : "",
+						lastSeenAt: active ? new Date(active.lastSeen).toISOString() : null,
 					};
 				});
 

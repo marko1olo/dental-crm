@@ -493,7 +493,10 @@ export async function registerOmnichannelBotRoutes(
 			}
 
 			const { senderId } = params;
-			const res = await handleBookAppointment(organizationId, senderId, parsed.data);
+			const res = await handleBookAppointment(organizationId, senderId, {
+				...parsed.data,
+				...(idempotencyKey ? { idempotencyKey } : {}),
+			});
 			if (!res.ok) {
 				return reply.code(res.statusCode || 400).send({ error: res.error, message: res.message });
 			}

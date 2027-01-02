@@ -24,7 +24,8 @@ export function registerInboxThreadHandlers(app: FastifyInstance): void {
 			}
 			const { patientId } = paramsParsed.data;
 
-			if (principal.role === "marketer" || principal.role === "marketing") {
+			const normalizedRole = principal.role.toLowerCase();
+			if (normalizedRole === "marketer" || normalizedRole === "marketing") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "communications.inbox.read",
@@ -113,10 +114,10 @@ export function registerInboxThreadHandlers(app: FastifyInstance): void {
 					message: e.message,
 					channel: e.channel,
 					direction: e.direction,
-					status: e.status ?? "delivered",
+					status: e.status ?? "unknown",
 					createdAt: e.createdAt,
 					patientName: e.patientName,
-					readAt: e.createdAt,
+					readAt: e.direction === "inbound" ? null : e.createdAt,
 				})),
 			);
 		},

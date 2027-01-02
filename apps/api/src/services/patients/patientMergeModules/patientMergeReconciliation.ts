@@ -1,17 +1,41 @@
-import { parseKopecks, type PatientAdministrativeProfile } from "@dental/shared";
+import { invertRelationshipKind, parseKopecks, patientRelationshipKindSchema, type PatientAdministrativeProfile, type PatientRelationshipKind } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
-import {
-	familyGroups,
-	patientBonusBalances,
-	patientCommunicationConsents,
-	patientReferrals,
-	patientRelationships,
-	patients,
-	periodontogramSnapshots,
-	toothStates,
-} from "../../../db/schema.js";
+import { clinics, crossOrgEmrConsents, familyGroups, patientBonusBalances, patientCommunicationConsents, patientReferrals, patientRelationships, patients, periodontogramSnapshots, toothStates } from "../../../db/schema.js";
 import { rowCount, type UNIQUE_CONFLICT_TABLES } from "./patientReferenceInspector.js";
+
+function toPatientRelationshipKind(raw: string): PatientRelationshipKind {
+	const parsed = patientRelationshipKindSchema.safeParse(raw);
+	return parsed.success ? parsed.data : "other";
+}
+
+function isStrictAdultInTz(
+	birthDate: string | null | undefined,
+	ianaTz: string,
+	now: Date = new Date(),
+): boolean {
+	if (!birthDate) return false;
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthDate.trim());
+	if (!match) return false;
+	const bYear = Number(match[1]);
+	const bMonth = Number(match[2]);
+	const bDay = Number(match[3]);
+	const probe = new Date(Date.UTC(bYear, bMonth - 1, bDay));
+	if (
+		probe.getUTCFullYear() !== bYear ||
+		probe.getUTCMonth() !== bMonth - 1 ||
+		probe.getUTCDate() !== bDay
+	) {
+		return false;
+	}
+	const today = getClinicWallClockParts(now, ianaTz);
+	let age = today.year - bYear;
+	if (today.month < bMonth || (today.month === bMonth && today.day < bDay)) {
+		age -= 1;
+	}
+	return age >= 18;
+}
 
 function bigintKopecksToNumericString(kopecks: bigint): string {
 	const negative = kopecks < 0n;
@@ -90,10 +114,13 @@ export async function resolveUniqueConflicts(
 	for (const conflict of existingConflictTables) {
 		if (
 			conflict.table === "tooth_states" ||
-			conflict.table === "patient_communication_consents"
+			conflict.table === "patient_communication_consents" ||
+			conflict.table === "cross_org_emr_consents" ||
+			conflict.table === "patient_relationships"
 		) {
 			// Конфликты tooth_states разбирает reconcileToothStates,
-			// а согласия (revoked > granted) — reconcileCommunicationConsents.
+			// согласия (revoked > granted) — reconcileCommunicationConsents / reconcileCrossOrgEmrConsents,
+			// а связи и права семьи — reconcilePatientRelationships.
 			continue;
 		}
 		const scopeMatch =
@@ -209,6 +236,234 @@ export async function reconcileCommunicationConsents(
 				),
 			);
 		droppedCount += 1;
+	}
+
+	return droppedCount;
+}
+
+/**
+ * Бережное слияние кросс-юрлицевых согласий (`cross_org_emr_consents`, 152-ФЗ):
+ * при конфликте по (organization_id, target_organization_id) отзыв (`revoked`)
+ * всегда побеждает активное согласие (`active`/`granted`).
+ */
+export async function reconcileCrossOrgEmrConsents(
+	inner: TenantDb,
+	primaryPatientId: string,
+	duplicatePatientId: string,
+	organizationId: string,
+): Promise<number> {
+	const rows = await inner
+		.select()
+		.from(crossOrgEmrConsents)
+		.where(
+			and(
+				eq(crossOrgEmrConsents.organizationId, organizationId),
+				inArray(crossOrgEmrConsents.patientId, [
+					primaryPatientId,
+					duplicatePatientId,
+				]),
+			),
+		)
+		.orderBy(asc(crossOrgEmrConsents.id))
+		.for("update");
+
+	const primaryByTarget = new Map<string, (typeof rows)[number]>();
+	const duplicateByTarget = new Map<string, (typeof rows)[number]>();
+	for (const row of rows) {
+		if (row.patientId === primaryPatientId) {
+			primaryByTarget.set(row.targetOrganizationId, row);
+		} else if (row.patientId === duplicatePatientId) {
+			duplicateByTarget.set(row.targetOrganizationId, row);
+		}
+	}
+
+	let droppedCount = 0;
+	for (const [targetOrgId, dupRow] of duplicateByTarget.entries()) {
+		const primRow = primaryByTarget.get(targetOrgId);
+		if (!primRow) continue;
+
+		const dupIsRevoked = dupRow.status.toLowerCase() === "revoked";
+		const primIsRevoked = primRow.status.toLowerCase() === "revoked";
+		const dupRevokedAtMs = dupRow.revokedAt ? dupRow.revokedAt.getTime() : 0;
+		const primRevokedAtMs = primRow.revokedAt ? primRow.revokedAt.getTime() : 0;
+
+		if (dupIsRevoked && (!primIsRevoked || dupRevokedAtMs > primRevokedAtMs)) {
+			await inner
+				.update(crossOrgEmrConsents)
+				.set({
+					status: "revoked",
+					revokedAt: dupRow.revokedAt ?? new Date(),
+				})
+				.where(
+					and(
+						eq(crossOrgEmrConsents.id, primRow.id),
+						eq(crossOrgEmrConsents.organizationId, organizationId),
+					),
+				);
+		}
+
+		await inner
+			.delete(crossOrgEmrConsents)
+			.where(
+				and(
+					eq(crossOrgEmrConsents.id, dupRow.id),
+					eq(crossOrgEmrConsents.organizationId, organizationId),
+				),
+			);
+		droppedCount += 1;
+	}
+
+	return droppedCount;
+}
+
+/**
+ * Консервативное слияние связей пациента (`patient_relationships`) с канонизацией
+ * неориентированной пары `(min(a,b), max(a,b))` против встречных дублей `(A,C)+(C,A)`:
+ * - явный запрет `canSpendFamilyWallet: false` побеждает `true`;
+ * - `isLegalRepresentative`, `canSignConsents`, `canViewMedicalRecord`, `canViewRecords`,
+ *   `isPrimaryPayer` сохраняются через логическое OR, чтобы не потерять законные полномочия/ограничения;
+ * - минимальный неотрицательный `spendLimitKopecks` побеждает (более жёсткий лимит).
+ */
+export async function reconcilePatientRelationships(
+	inner: TenantDb,
+	primaryPatientId: string,
+	duplicatePatientId: string,
+	organizationId: string,
+): Promise<number> {
+	const rows = await inner
+		.select()
+		.from(patientRelationships)
+		.where(
+			and(
+				eq(patientRelationships.organizationId, organizationId),
+				or(
+					inArray(patientRelationships.patientId, [primaryPatientId, duplicatePatientId]),
+					inArray(patientRelationships.relatedPatientId, [primaryPatientId, duplicatePatientId]),
+				),
+			),
+		)
+		.orderBy(asc(patientRelationships.id))
+		.for("update");
+
+	type RelRow = (typeof rows)[number];
+	const groups = new Map<string, Array<{ row: RelRow; projectedPatientId: string; projectedRelatedId: string; projectedKind: PatientRelationshipKind }>>();
+
+	for (const row of rows) {
+		const rawA = row.patientId === duplicatePatientId ? primaryPatientId : row.patientId;
+		const rawB = row.relatedPatientId === duplicatePatientId ? primaryPatientId : row.relatedPatientId;
+		if (rawA === rawB) continue;
+
+		const rawKind = toPatientRelationshipKind(row.relationshipType);
+		const shouldSwap = rawA > rawB;
+		const canonicalA = shouldSwap ? rawB : rawA;
+		const canonicalB = shouldSwap ? rawA : rawB;
+		const canonicalKind = shouldSwap ? invertRelationshipKind(rawKind) : rawKind;
+		const pairKey = `${canonicalA}:${canonicalB}`;
+		const list = groups.get(pairKey) ?? [];
+		list.push({
+			row,
+			projectedPatientId: canonicalA,
+			projectedRelatedId: canonicalB,
+			projectedKind: canonicalKind,
+		});
+		groups.set(pairKey, list);
+	}
+
+	let droppedCount = 0;
+	for (const entries of groups.values()) {
+		if (entries.length === 0) continue;
+		// Выбираем запись, уже относящуюся к primary (если есть), как базовую; иначе первую.
+		entries.sort((left, right) => {
+			const leftIsPrim =
+				left.row.patientId === primaryPatientId || left.row.relatedPatientId === primaryPatientId ? 0 : 1;
+			const rightIsPrim =
+				right.row.patientId === primaryPatientId || right.row.relatedPatientId === primaryPatientId ? 0 : 1;
+			if (leftIsPrim !== rightIsPrim) return leftIsPrim - rightIsPrim;
+			return left.row.id.localeCompare(right.row.id);
+		});
+
+		const keeper = entries[0];
+		if (!keeper) continue;
+		const others = entries.slice(1);
+
+		const mergedCanSpend = entries.every((e) => e.row.canSpendFamilyWallet === true);
+		const mergedIsLegalRep = entries.some((e) => e.row.isLegalRepresentative === true);
+		const mergedCanViewMed = entries.some((e) => e.row.canViewMedicalRecord === true);
+		const mergedCanSign = entries.some((e) => e.row.canSignConsents === true);
+		const mergedIsPrimaryPayer = entries.some((e) => e.row.isPrimaryPayer === true);
+		const mergedCanViewRecords = entries.some((e) => e.row.canViewRecords === true);
+
+		let mergedSpendLimit: bigint | null = null;
+		for (const e of entries) {
+			if (e.row.spendLimitKopecks === null || e.row.spendLimitKopecks === undefined) continue;
+			const candidate = BigInt(e.row.spendLimitKopecks);
+			if (mergedSpendLimit === null || candidate < mergedSpendLimit) {
+				mergedSpendLimit = candidate;
+			}
+		}
+
+		const docProof = entries.map((e) => e.row.documentProofNumber?.trim()).find(Boolean) ?? null;
+		const mergedNotes = Array.from(
+			new Set(
+				entries
+					.map((e) => e.row.notes?.trim())
+					.filter((n): n is string => Boolean(n)),
+			),
+		).join("\n") || null;
+
+		// Удаляем остальные строки ДО канонического UPDATE keeper, чтобы не упереться в patient_relationships_pair_uniq_idx
+		for (const extra of others) {
+			await inner
+				.delete(patientRelationships)
+				.where(
+					and(
+						eq(patientRelationships.id, extra.row.id),
+						eq(patientRelationships.organizationId, organizationId),
+					),
+				);
+			droppedCount += 1;
+		}
+
+		const needsUpdate =
+			others.length > 0 ||
+			keeper.row.patientId !== keeper.projectedPatientId ||
+			keeper.row.relatedPatientId !== keeper.projectedRelatedId ||
+			keeper.row.relationshipType !== keeper.projectedKind ||
+			keeper.row.canSpendFamilyWallet !== mergedCanSpend ||
+			keeper.row.isLegalRepresentative !== mergedIsLegalRep ||
+			keeper.row.canViewMedicalRecord !== mergedCanViewMed ||
+			keeper.row.canSignConsents !== mergedCanSign ||
+			keeper.row.isPrimaryPayer !== mergedIsPrimaryPayer ||
+			keeper.row.canViewRecords !== mergedCanViewRecords ||
+			keeper.row.spendLimitKopecks !== mergedSpendLimit ||
+			keeper.row.documentProofNumber !== docProof ||
+			keeper.row.notes !== mergedNotes;
+
+		if (needsUpdate) {
+			await inner
+				.update(patientRelationships)
+				.set({
+					patientId: keeper.projectedPatientId,
+					relatedPatientId: keeper.projectedRelatedId,
+					relationshipType: keeper.projectedKind,
+					canSpendFamilyWallet: mergedCanSpend,
+					isLegalRepresentative: mergedIsLegalRep,
+					canViewMedicalRecord: mergedCanViewMed,
+					canSignConsents: mergedCanSign,
+					isPrimaryPayer: mergedIsPrimaryPayer,
+					canViewRecords: mergedCanViewRecords,
+					spendLimitKopecks: mergedSpendLimit,
+					documentProofNumber: docProof,
+					notes: mergedNotes,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(patientRelationships.id, keeper.row.id),
+						eq(patientRelationships.organizationId, organizationId),
+					),
+				);
+		}
 	}
 
 	return droppedCount;
@@ -477,13 +732,13 @@ export async function reconcileFamilyGroups(
 				dupFamily.balanceKopecks != null ? BigInt(dupFamily.balanceKopecks) : 0n;
 			const dupBalLegacyKop = BigInt(parseKopecks(dupFamily.balance));
 			const dupBalKop: bigint =
-				dupBalKopCol > 0n ? dupBalKopCol : dupBalLegacyKop;
-			if (dupBalKop > 0n) {
+				dupBalKopCol !== 0n ? dupBalKopCol : dupBalLegacyKop;
+			if (dupBalKop !== 0n) {
 				const primBalKopCol =
 					primFamily.balanceKopecks != null ? BigInt(primFamily.balanceKopecks) : 0n;
 				const primBalLegacyKop = BigInt(parseKopecks(primFamily.balance));
 				const primBalKop: bigint =
-					primBalKopCol > 0n ? primBalKopCol : primBalLegacyKop;
+					primBalKopCol !== 0n ? primBalKopCol : primBalLegacyKop;
 				const totalBalKop = primBalKop + dupBalKop;
 				await inner
 					.update(familyGroups)
@@ -513,7 +768,9 @@ export async function reconcileFamilyGroups(
 						),
 					);
 				filledFields.push(
-					`семейный кошелек (${bigintKopecksToNumericString(dupBalKop)} ₽ перенесено в основную группу)`,
+					dupBalKop > 0n
+						? `семейный кошелек (${bigintKopecksToNumericString(dupBalKop)} ₽ перенесено в основную группу)`
+						: `семейный долг (${bigintKopecksToNumericString(dupBalKop)} ₽ перенесено в основную группу)`,
 				);
 			}
 
@@ -531,6 +788,30 @@ export async function reconcileFamilyGroups(
 	}
 
 	return undefined;
+}
+
+/**
+ * Защита от автоматического назначения несовершеннолетнего, умершего или архивного
+ * пациента главой / основным плательщиком `family_groups` при слиянии.
+ */
+export async function canPatientHeadFamilyGroup(
+	inner: TenantDb,
+	organizationId: string,
+	patient: PatientRecord,
+	dupIsDeceased: boolean,
+): Promise<boolean> {
+	if (dupIsDeceased || patient.status === "archived") {
+		return false;
+	}
+	const [clinicRow] = await inner
+		.select({ timezone: clinics.timezone })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.orderBy(asc(clinics.createdAt), asc(clinics.id))
+		.limit(1);
+	const rawTz = clinicRow?.timezone?.trim() ?? "";
+	const tz = isValidIanaTimeZone(rawTz) ? rawTz : DEFAULT_CLINIC_TIMEZONE;
+	return isStrictAdultInTz(patient.birthDate, tz);
 }
 
 /**
@@ -626,8 +907,17 @@ export function reconcilePatientProfiles(
 					else if (key === "loyaltyTier") filledFields.push("уровень лояльности");
 				}
 			}
-			// Если основная карта была анонимной, а дубликат неанонимный - снимаем флаг анонимности
-			if (primary.administrativeProfile?.isAnonymous && !dupAdmin.isAnonymous) {
+			// Если основная карта была анонимной, а дубликат реально неанонимный с именем (не "Анонимный пациент") — снимаем флаг анонимности
+			const effectivePrimaryName = (fill.fullName ?? primary.fullName).trim().toLowerCase();
+			const primaryNameIsAnonymousPlaceholder =
+				effectivePrimaryName === "" ||
+				effectivePrimaryName.startsWith("uuid_anon") ||
+				effectivePrimaryName.startsWith("анонимный пациент");
+			if (
+				primary.administrativeProfile?.isAnonymous &&
+				!dupAdmin.isAnonymous &&
+				!primaryNameIsAnonymousPlaceholder
+			) {
 				nextAdminProfile.isAnonymous = false;
 			}
 		}

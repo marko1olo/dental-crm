@@ -8,22 +8,28 @@ import {
 	patients,
 } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	patientReferenceColumns,
 	rowCount,
 	UNIQUE_CONFLICT_TABLES,
 } from "./patientReferenceInspector.js";
 import {
+	canPatientHeadFamilyGroup,
 	mergeBonusBalances,
 	type PatientRecord,
 	reconcileCommunicationConsents,
+	reconcileCrossOrgEmrConsents,
 	reconcileFamilyGroups,
 	reconcilePatientProfiles,
+	reconcilePatientRelationships,
 	reconcilePeriodontogramDrafts,
 	reconcileToothStates,
 	removeSelfReferralLoops,
 	resolveUniqueConflicts,
 } from "./patientMergeReconciliation.js";
+
+const mergeLogger = createApiLogger("patientMergeExecutor");
 
 /**
  * Явный allowlist таблиц, для которых допустимо удаление строки дубликата при `23505`.
@@ -248,6 +254,19 @@ export async function mergePatients(
 				}
 			}
 
+			// 4б-2b. Кросс-юрлицевые согласия ЭМК: отзыв (`revoked`) побеждает `active` (152-ФЗ)
+			if (availableReferenceColumns.has("cross_org_emr_consents.patient_id")) {
+				const droppedCrossOrg = await reconcileCrossOrgEmrConsents(
+					tx,
+					input.primaryPatientId,
+					input.duplicatePatientId,
+					input.organizationId,
+				);
+				if (droppedCrossOrg > 0) {
+					droppedConflicts.cross_org_emr_consents = droppedCrossOrg;
+				}
+			}
+
 			// 4б-3. Фиксируем чёрный список / запрет записи / смерть на дубле ДО переноса строк в шаге 7
 			const dupArchiveRows = availableReferenceColumns.has(
 				"patient_archive_reasons_and_blacklists.patient_id",
@@ -304,6 +323,28 @@ export async function mergePatients(
 				input.organizationId,
 			);
 
+			// 5б. Консервативное слияние связей пациента (сохраняем запреты траты, представительство, лимиты, канонизацию пары)
+			if (availableReferenceColumns.has("patient_relationships.patient_id")) {
+				const droppedRels = await reconcilePatientRelationships(
+					tx,
+					input.primaryPatientId,
+					input.duplicatePatientId,
+					input.organizationId,
+				);
+				if (droppedRels > 0) {
+					droppedConflicts.patient_relationships =
+						(droppedConflicts.patient_relationships ?? 0) + droppedRels;
+				}
+			}
+
+			// 5в. Защита главы / плательщика семейной группы от назначения несовершеннолетнего, умершего или архивного
+			const allowFamilyHeadReassign = await canPatientHeadFamilyGroup(
+				tx,
+				input.organizationId,
+				primary,
+				dupIsDeceased,
+			);
+
 			// 6. Снимаем конфликты уникальности последовательно в транзакции
 			const resolvedConflicts = await resolveUniqueConflicts(
 				tx,
@@ -317,6 +358,14 @@ export async function mergePatients(
 			// 7. Переносим ссылки во всех таблицах последовательно через SAVEPOINT (динамическая защита от 23505)
 			for (const column of columns) {
 				const refKey = `${column.tableName}.${column.columnName}`;
+				if (
+					column.tableName === "family_groups" &&
+					(column.columnName === "head_patient_id" ||
+						column.columnName === "primary_patient_id") &&
+					!allowFamilyHeadReassign
+				) {
+					continue;
+				}
 				const orgClause = column.hasOrganizationId
 					? sql` and organization_id = ${input.organizationId}`
 					: sql``;
@@ -574,9 +623,23 @@ export async function mergePatients(
 			return outcome;
 		}
 	} catch (error) {
+		mergeLogger.error(
+			{
+				err: safeLogError(error),
+				organizationId: input.organizationId,
+				primaryPatientId: input.primaryPatientId,
+				duplicatePatientId: input.duplicatePatientId,
+			},
+			"Patient merge rolled back due to error",
+		);
+		const safeMessage =
+			error instanceof Error &&
+			error.message.startsWith("Невозможно безопасно объединить конфликт в таблице")
+				? error.message
+				: "Слияние отменено, карточки не изменены. Проверьте связанные записи и повторите попытку.";
 		return {
 			ok: false,
-			reason: `Слияние отменено, карточки не изменены: ${error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300)}`,
+			reason: safeMessage,
 		};
 	}
 

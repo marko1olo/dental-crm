@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { safeLogError } from "../observability/logger.js";
 import { z } from "zod";
-import { and, eq, gt, or } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
 import * as schema from "../db/schema.js";
 import { communicationEvents } from "../db/schema.js";
@@ -18,7 +18,7 @@ const chatSendSchema = z
 	.object({
 		patientId: z.string().uuid(),
 		message: z.string().min(1).max(2000),
-		idempotencyKey: z.string().min(1).max(128).optional(),
+		idempotencyKey: z.string().uuid().optional(),
 	})
 	.strict();
 
@@ -148,19 +148,41 @@ export async function registerChatRoutes(app: FastifyInstance) {
 				}
 
 				// Concurrency & idempotency guard: prevent double-clicks and repeated quota deductions
-				const thirtySecAgo = new Date(Date.now() - 30 * 1000);
-				const duplicateConditions = [
-					and(
-						eq(communicationEvents.message, parsed.data.message),
-						gt(communicationEvents.createdAt, thirtySecAgo),
-					),
-				];
+				// 1) idempotencyKey проверяется строго по organizationId (защита от повтора ключа с другим patientId)
 				if (effectiveIdempotencyKey) {
-					duplicateConditions.push(
-						eq(communicationEvents.idempotencyKey, effectiveIdempotencyKey),
+					await tx.execute(
+						sql`SELECT pg_advisory_xact_lock(hashtext(${`chat_sms:${organizationId}:${effectiveIdempotencyKey}`}))`,
 					);
+					const existingByKey = await tx
+						.select({
+							id: communicationEvents.id,
+							status: communicationEvents.status,
+							patientId: communicationEvents.patientId,
+						})
+						.from(communicationEvents)
+						.where(
+							and(
+								eq(communicationEvents.organizationId, organizationId),
+								eq(communicationEvents.idempotencyKey, effectiveIdempotencyKey),
+							),
+						)
+						.limit(1);
+					if (existingByKey.length > 0 && existingByKey[0]) {
+						if (existingByKey[0].patientId !== parsed.data.patientId) {
+							return { kind: "idempotency_conflict" as const };
+						}
+						return {
+							kind: "duplicate" as const,
+							event: {
+								id: existingByKey[0].id,
+								status: existingByKey[0].status,
+							},
+							remainingQuota: quota.remaining,
+						};
+					}
 				}
 
+				const thirtySecAgo = new Date(Date.now() - 30 * 1000);
 				const recentSms = await tx
 					.select({
 						id: communicationEvents.id,
@@ -173,7 +195,8 @@ export async function registerChatRoutes(app: FastifyInstance) {
 							eq(communicationEvents.patientId, parsed.data.patientId),
 							eq(communicationEvents.channel, "sms"),
 							eq(communicationEvents.direction, "outbound"),
-							or(...duplicateConditions),
+							eq(communicationEvents.message, parsed.data.message),
+							gt(communicationEvents.createdAt, thirtySecAgo),
 						),
 					)
 					.limit(1);
@@ -264,6 +287,11 @@ export async function registerChatRoutes(app: FastifyInstance) {
 						error: "MedicalSecrecyViolationError",
 						message: `Запрет передачи врачебной тайны по открытым SMS-каналам (323-ФЗ ст. 13, 152-ФЗ): обнаружены клинические данные (${leakCheck.reasons.join("; ")})`,
 						detectedTerms: leakCheck.detectedTerms,
+					});
+				case "idempotency_conflict":
+					throw new ChatRouteHttpError(409, {
+						error: "IdempotencyKeyConflict",
+						message: "Этот Idempotency-Key уже использован для отправки SMS другому пациенту.",
 					});
 				case "duplicate":
 					request.log.info(

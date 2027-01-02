@@ -17,6 +17,7 @@ import Fastify from "fastify";
 import { denteMaxBotConfigs, organizations } from "../../db/schema.js";
 import { registerMaxRoutes } from "../../routes/max.js";
 import { registerWhatsappRoutes } from "../../routes/whatsapp.js";
+import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -50,9 +51,12 @@ describe("Messenger webhooks — cast-after-200 body guard", () => {
 				id: MAX_ORG_ID,
 				name: "Клиника MAX Вебхук Тест",
 			});
+			const encryptedMaxSecret = OmnichannelTokenVault.encrypt(TEST_MAX_SECRET, MAX_ORG_ID);
 			await tx.insert(denteMaxBotConfigs).values({
 				organizationId: MAX_ORG_ID,
 				botId: TEST_MAX_BOT_ID,
+				tokenSecretRef: encryptedMaxSecret,
+				maxBotToken: encryptedMaxSecret,
 				isActive: true,
 				isEnabled: true,
 			});

@@ -132,18 +132,15 @@ function isValidTenantCiphertext(
 }
 
 function resolveMaxWebhookSecret(
-	orgConfig: { organizationId: string; tokenSecretRef: string | null } | null,
+	orgConfig: { organizationId: string; tokenSecretRef: string | null; maxBotToken?: string | null } | null,
 	logger: FastifyRequest["log"],
 ): string | null {
-	const envWebhookSecret = process.env.MAX_WEBHOOK_SECRET?.trim() || null;
-	if (envWebhookSecret) {
-		return envWebhookSecret;
-	}
-	if (!orgConfig?.tokenSecretRef) {
+	const rawSecret = orgConfig?.tokenSecretRef || orgConfig?.maxBotToken || null;
+	if (!rawSecret) {
 		return null;
 	}
 	return resolveDecryptedWebhookSecret(
-		orgConfig.tokenSecretRef,
+		rawSecret,
 		orgConfig.organizationId,
 		logger,
 	);
@@ -199,6 +196,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					.select({
 						organizationId: denteMaxBotConfigs.organizationId,
 						tokenSecretRef: denteMaxBotConfigs.tokenSecretRef,
+						maxBotToken: denteMaxBotConfigs.maxBotToken,
 					})
 					.from(denteMaxBotConfigs)
 					.where(
@@ -709,22 +707,25 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				});
 			}
 
+			const markReservedFailed = async (): Promise<void> => {
+				const failedReservedId = reserveMax.reserved?.id;
+				if (!failedReservedId) return;
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await tx
+						.update(communicationEvents)
+						.set({ status: "failed" })
+						.where(
+							and(
+								eq(communicationEvents.id, failedReservedId),
+								eq(communicationEvents.organizationId, orgId),
+							),
+						);
+				});
+			};
+
 			const config = reserveMax.config;
 			if (!config?.isActive) {
-				const failedReservedId = reserveMax.reserved?.id;
-				if (failedReservedId) {
-					await withTenantWriteCtx(orgId, async (tx) => {
-						await tx
-							.update(communicationEvents)
-							.set({ status: "failed" })
-							.where(
-								and(
-									eq(communicationEvents.id, failedReservedId),
-									eq(communicationEvents.organizationId, orgId),
-								),
-							);
-					});
-				}
+				await markReservedFailed();
 				return reply.code(400).send({
 					error: "MaxInactive",
 					message: "Интеграция VK Max неактивна или не настроена.",
@@ -733,6 +734,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 
 			const rawStoredToken = config.maxBotToken || config.tokenSecretRef;
 			if (!rawStoredToken) {
+				await markReservedFailed();
 				return reply.code(400).send({
 					error: "MaxTokenMissing",
 					message: "В конфигурации MAX не указан ключ доступа бота.",
@@ -741,6 +743,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 
 			const botToken = resolveDecryptedWebhookSecret(rawStoredToken, orgId, request.log);
 			if (!botToken) {
+				await markReservedFailed();
 				return reply.code(400).send({
 					error: "MaxTokenInvalid",
 					message: "Не удалось расшифровать ключ доступа бота MAX.",
@@ -751,6 +754,7 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				await resolveRecipientAddress(orgId, "max", patientId);
 
 			if (!recipientAddress) {
+				await markReservedFailed();
 				return reply.code(422).send({
 					error: "RecipientUnavailable",
 					message:

@@ -48,6 +48,7 @@ import {
 	patientAbonementUsages,
 	patientArchiveReasonsAndBlacklists,
 	patientCommunicationConsents,
+	patientConsents,
 	patients,
 	systemBackgroundJobs,
 	users,
@@ -237,6 +238,13 @@ describe("Batch415 — Patient merge safety, Portal cancel/reschedule/23P01, OTP
 				title: "Важное согласие на лечение",
 			});
 
+			await tx.insert(patientConsents).values({
+				organizationId: ORG_A,
+				patientId: PAT_DOC_DUP,
+				kind: "medical_intervention",
+				grantedAt: new Date("2026-06-01T10:00:00.000Z"),
+			});
+
 			await tx.insert(patientArchiveReasonsAndBlacklists).values([
 				{
 					organizationId: ORG_A,
@@ -416,7 +424,7 @@ describe("Batch415 — Patient merge safety, Portal cancel/reschedule/23P01, OTP
 
 	it("2. mergePatients rolls back cleanly on 23505 in generated_documents without deleting the document row", async () => {
 		const res = await withTenantWriteCtx(ORG_A, async (realTx) => {
-			// Inject a real PG 23505 error strictly on `UPDATE generated_documents` inside real PG18 TX
+			// Inject a real PG 23505 error strictly on `UPDATE patient_consents` (non-drop clinical/legal table) inside real PG18 TX
 			const wrapWith23505Proxy = (txObj: TenantDb): TenantDb =>
 				new Proxy(txObj, {
 					get(target, prop, receiver) {
@@ -430,13 +438,13 @@ describe("Batch415 — Patient merge safety, Portal cancel/reschedule/23P01, OTP
 								const serialized = JSON.stringify(rawSql?.queryChunks ?? args[0] ?? "").toLowerCase();
 								if (
 									serialized.includes("update ") &&
-									serialized.includes("generated_documents")
+									serialized.includes("patient_consents")
 								) {
 									throw Object.assign(
 										new Error("duplicate key value violates unique constraint"),
 										{
 											code: "23505",
-											constraint: "generated_documents_synthetic_uniq",
+											constraint: "patient_consents_synthetic_uniq",
 										},
 									);
 								}
@@ -451,13 +459,13 @@ describe("Batch415 — Patient merge safety, Portal cancel/reschedule/23P01, OTP
 				organizationId: ORG_A,
 				primaryPatientId: PAT_DOC_PRIM,
 				duplicatePatientId: PAT_DOC_DUP,
-				reason: "Тест запрета удаления generated_documents на 23505",
+				reason: "Тест запрета удаления защищённой таблицы на 23505",
 				tx: wrapWith23505Proxy(realTx),
 			});
 		});
 
 		assert.equal(res.ok, false);
-		assert.match(res.reason, /generated_documents/);
+		assert.match(res.reason, /patient_consents/);
 		assert.match(res.reason, /данные не удалены/);
 
 		// Verify live PG18 state: generated_documents row still intact on PAT_DOC_DUP, patient NOT merged

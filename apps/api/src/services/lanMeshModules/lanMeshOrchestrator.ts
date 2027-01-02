@@ -86,6 +86,7 @@ export class LanMeshService {
 		leaseHealthCheckTimer: null,
 	};
 	private isRunning = false;
+	private isFlushing = false;
 
 	constructor(config: LanMeshServiceConfig = {}) {
 		this.nodeId =
@@ -359,11 +360,17 @@ export class LanMeshService {
 	}
 
 	async flushOfflineMutationQueue(): Promise<number> {
-		return flushMeshOfflineQueue({
-			clinicId: this.clinicId,
-			nodeId: this.nodeId,
-			topologyManager: this.topologyManager,
-			logger: this.logger,
-		});
+		if (this.isFlushing) return 0;
+		this.isFlushing = true;
+		try {
+			return await flushMeshOfflineQueue({
+				clinicId: this.clinicId,
+				nodeId: this.nodeId,
+				topologyManager: this.topologyManager,
+				logger: this.logger,
+			});
+		} finally {
+			this.isFlushing = false;
+		}
 	}
 }

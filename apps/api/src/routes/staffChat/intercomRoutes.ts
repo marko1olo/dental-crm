@@ -3,10 +3,11 @@ import {
 	sendIntercomAckInputSchema,
 	sendIntercomPingInputSchema,
 } from "@dental/shared";
-import { safeLogError } from "../../observability/logger.js";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
+import { patients } from "../../db/schema.js";
 import {
 	getStaffChannelBySlug,
 	insertStaffMessage,
@@ -36,11 +37,12 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 		authOptions: staffChatAuthOptions,
 		idempotency: "optional_header",
 		onHandlerError: (error, reply) => {
-			reply.request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
-			reply.status(500).send({
-				error: "InternalServerError",
-				message: "Ошибка при выполнении вызова интеркома.",
-			});
+			sendMappedStaffChatError(
+				reply.request,
+				reply,
+				error,
+				"Ошибка при выполнении вызова интеркома.",
+			);
 			return true;
 		},
 		handler: async ({ tx, principal, organizationId, request, reply }) => {
@@ -74,8 +76,34 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 				targetSlug = "intercom_assistants";
 			}
 
+			let verifiedPatient: { id: string; fullName: string } | null = null;
+			if (parsed.data.patientId) {
+				const [patientRow] = await tx
+					.select({ id: patients.id, fullName: patients.fullName })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, parsed.data.patientId),
+							eq(patients.organizationId, organizationId),
+						),
+					)
+					.limit(1);
+				if (!patientRow) {
+					reply.code(404);
+					return {
+						error: "PatientNotFound",
+						message: "Указанный пациент не найден в текущей клинике.",
+					};
+				}
+				verifiedPatient = patientRow;
+			}
+
 			const formatParams: Parameters<typeof preset.formatMessage>[0] = {};
-			if (parsed.data.patientName) formatParams.patientName = parsed.data.patientName;
+			if (verifiedPatient) {
+				formatParams.patientName = verifiedPatient.fullName;
+			} else if (parsed.data.patientName) {
+				formatParams.patientName = parsed.data.patientName;
+			}
 			if (parsed.data.cabinetNumber) formatParams.cabinetNumber = parsed.data.cabinetNumber;
 			if (parsed.data.reason) formatParams.reason = parsed.data.reason;
 			if (parsed.data.delayMinutes !== undefined) {
@@ -94,10 +122,10 @@ export function registerStaffChatIntercomRoutes(app: FastifyInstance): void {
 				urgency = "critical";
 			}
 
-			const patientAttachment = parsed.data.patientId
+			const patientAttachment = verifiedPatient
 				? {
-						patientId: parsed.data.patientId,
-						fullName: parsed.data.patientName?.trim() || "",
+						patientId: verifiedPatient.id,
+						fullName: verifiedPatient.fullName,
 						cabinetNumber: parsed.data.cabinetNumber || null,
 						doctorName: parsed.data.doctorName || principal.fullName || null,
 					}

@@ -15,7 +15,8 @@ export function registerInboxSendHandlers(app: FastifyInstance): void {
 			requireStaffToken: true,
 		},
 		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
-			if (principal.role === "marketer" || principal.role === "marketing") {
+			const normalizedRole = principal.role.toLowerCase();
+			if (normalizedRole === "marketer" || normalizedRole === "marketing") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
 					permission: "communications.inbox.send",

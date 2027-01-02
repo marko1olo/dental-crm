@@ -23,9 +23,28 @@ type SchemaColumnRow = {
  * Все колонки базы данных, ссылающиеся на пациента: и по внешнему ключу, и по имени.
  * Список извлекается динамически из `information_schema` во избежание оставления сирот.
  */
+/**
+ * Исключаются иммутабельные и подписанные таблицы журнала/документов:
+ * - `audit_events` / `clinical_audit_logs`: журнал доступа 152-ФЗ (append-only, без FK на `patients`).
+ * - `generated_documents`: подписанные / выданные меддокументы и PDF/PKCS#7-снимки (323-ФЗ).
+ * - `sync_change_log`: append-only лог репликации.
+ */
+const IMMUTABLE_PATIENT_REF_TABLES = [
+	"patients",
+	"patient_duplicate_decisions",
+	"audit_events",
+	"clinical_audit_logs",
+	"generated_documents",
+	"sync_change_log",
+] as const;
+
 export async function patientReferenceColumns(
 	executor: TenantDb | typeof db = db,
 ): Promise<PatientReferenceColumn[]> {
+	const excludedTables = sql.join(
+		IMMUTABLE_PATIENT_REF_TABLES.map((name) => sql`${name}`),
+		sql`, `,
+	);
 	const result = await executor.execute<SchemaColumnRow>(sql`
 		with refs as (
 			select tc.table_name, kcu.column_name
@@ -40,14 +59,12 @@ export async function patientReferenceColumns(
 				and tc.table_schema = 'public'
 				and ccu.table_name = 'patients'
 				and ccu.column_name = 'id'
-				and tc.table_name <> 'patients'
-				and tc.table_name <> 'patient_duplicate_decisions'
+				and tc.table_name not in (${excludedTables})
 			union
 			select c.table_name, c.column_name
 			from information_schema.columns c
 			where c.table_schema = 'public'
-				and c.table_name <> 'patients'
-				and c.table_name <> 'patient_duplicate_decisions'
+				and c.table_name not in (${excludedTables})
 				and c.column_name in (
 					'patient_id',
 					'local_patient_id',

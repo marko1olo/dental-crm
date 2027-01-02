@@ -176,6 +176,8 @@ export async function submitMeshMutation(ctx: {
 	};
 }
 
+const inFlightFlushes = new WeakSet<LanMeshTopologyManager>();
+
 export async function flushMeshOfflineQueue(ctx: {
 	clinicId: string;
 	nodeId: string;
@@ -183,6 +185,7 @@ export async function flushMeshOfflineQueue(ctx: {
 	logger?: LanMeshLogger | undefined;
 }): Promise<number> {
 	const { clinicId, nodeId, topologyManager, logger } = ctx;
+	if (inFlightFlushes.has(topologyManager)) return 0;
 	const queue = topologyManager.getMutationQueue();
 	if (queue.size() === 0) return 0;
 
@@ -197,27 +200,32 @@ export async function flushMeshOfflineQueue(ctx: {
 	const batch = queue.peekBatch(25);
 	if (batch.length === 0) return 0;
 
-	const bodyBytes = Buffer.from(JSON.stringify({ mutations: batch }), "utf8");
-	const success = await postMasterMutationsBatch({
-		masterIp: master.ip,
-		masterPort: master.port,
-		bodyBytes,
-		headers: buildInternalAuthHeaders(clinicId, nodeId, {
-			"Content-Type": "application/json",
-			"Content-Length": bodyBytes.length,
-		}),
-		timeoutMs: 2000,
-	});
+	inFlightFlushes.add(topologyManager);
+	try {
+		const bodyBytes = Buffer.from(JSON.stringify({ mutations: batch }), "utf8");
+		const success = await postMasterMutationsBatch({
+			masterIp: master.ip,
+			masterPort: master.port,
+			bodyBytes,
+			headers: buildInternalAuthHeaders(clinicId, nodeId, {
+				"Content-Type": "application/json",
+				"Content-Length": bodyBytes.length,
+			}),
+			timeoutMs: 2000,
+		});
 
-	if (success) {
-		const syncedKeys = batch.map((m) => m.idempotencyKey);
-		const removed = queue.acknowledge(syncedKeys);
-		logger?.info?.(
-			`[LanMeshService] Flushed ${removed} offline mutations to Master '${master.nodeId}'`,
-		);
-		return removed;
+		if (success) {
+			const syncedKeys = batch.map((m) => m.idempotencyKey);
+			const removed = queue.acknowledge(syncedKeys);
+			logger?.info?.(
+				`[LanMeshService] Flushed ${removed} offline mutations to Master '${master.nodeId}'`,
+			);
+			return removed;
+		}
+
+		queue.recordFailure(batch.map((m) => m.idempotencyKey));
+		return 0;
+	} finally {
+		inFlightFlushes.delete(topologyManager);
 	}
-
-	queue.recordFailure(batch.map((m) => m.idempotencyKey));
-	return 0;
 }

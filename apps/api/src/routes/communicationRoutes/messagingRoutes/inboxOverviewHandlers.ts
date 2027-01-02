@@ -138,9 +138,10 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 
 			const rawRows = latestEvents.rows;
 			const summaries = rawRows.map((row) => {
-				const isUnread =
-					row.direction === "inbound" &&
-					(row.status === "needs_call" || row.status === "failed" || row.status === "queued");
+				// В communication_events пока нет персистентной колонки read_at —
+				// поэтому входящие события не помечаются автоматически как прочитанные,
+				// а неизвестный статус не подменяется ложным "delivered".
+				const isUnread = row.direction === "inbound";
 				return {
 					id: row.id,
 					patientId: row.patientId ?? null,
@@ -148,7 +149,7 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 					message: row.message,
 					channel: row.channel,
 					direction: row.direction,
-					status: row.status ?? "delivered",
+					status: row.status ?? "unknown",
 					createdAt: row.createdAt,
 					readAt: isUnread ? null : row.createdAt,
 					patientName: row.patientName,
