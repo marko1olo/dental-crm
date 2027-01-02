@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { isValidDateParts } from "@dental/shared/datetime";
 import { z } from "zod";
 import {
@@ -7,7 +7,10 @@ import {
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
-import { parseReservationInstant } from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import {
+	buildReservationDateWindowCondition,
+	parseReservationInstant,
+} from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { scheduleTimeReservations } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -130,17 +133,14 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 				const { dayStart, dayEnd } = resolveScheduleDateBounds(date, zone);
 				const dayStartMs = dayStart.getTime();
 				const dayEndMs = dayEnd.getTime();
-				// ±36h SQL window bounds any legacy ISO offset (-12..+14) without scanning 100k+ history rows.
-				const minWindowIso = new Date(dayStartMs - 36 * 3_600_000).toISOString();
-				const maxWindowIso = new Date(dayEndMs + 36 * 3_600_000).toISOString();
-				conditions.push(gte(scheduleTimeReservations.endTime, minWindowIso));
-				conditions.push(lte(scheduleTimeReservations.startTime, maxWindowIso));
+				// Safe ±2 day calendar window preserving offset-less, spaced, and non-ISO legacy rows across all IANA timezones.
+				conditions.push(buildReservationDateWindowCondition(date, date, 2));
 
 				const boundedRows = await tx
 					.select()
 					.from(scheduleTimeReservations)
 					.where(and(...conditions))
-					.orderBy(asc(scheduleTimeReservations.startTime))
+					.orderBy(asc(scheduleTimeReservations.startTime), asc(scheduleTimeReservations.id))
 					.limit(501);
 				hasMore = boundedRows.length > 500;
 
@@ -150,7 +150,7 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 					if (rStart !== null && rEnd !== null) {
 						return rStart <= dayEndMs && rEnd >= dayStartMs;
 					}
-					return row.startTime.startsWith(date);
+					return row.startTime.trim().startsWith(date);
 				});
 			} else {
 				const newestRows = await tx

@@ -21,6 +21,7 @@ import { registerSberPosWebhookRoutes } from "../../routes/payments/sberWebhook/
 import { registerSberbankRoutes } from "../../routes/sberbankRoutes/index.js";
 import { registerSbpRoutes } from "../../routes/sbp/sbpRouteHandlers.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -409,6 +410,39 @@ describe("Wave 7 Acquiring: UNIQUE(org_id, order_id), Advisory Locks, Refund Sho
 		const key1 = crypto.randomUUID();
 		const key2 = crypto.randomUUID();
 		const sbpOperationId = `SBPQR-${key1.slice(0, 12)}`;
+
+		// Negative: without Vault SBP credentials, endpoint fails closed with 501 SbpNotConfiguredError
+		const unconfiguredRes = await app.inject({
+			method: "POST",
+			url: "/api/sbp/generate-qr",
+			headers: {
+				"x-dente-staff-token": staffTokenA,
+				"idempotency-key": crypto.randomUUID(),
+			},
+			payload: {
+				operationId: `SBPQR-UNCFG-${key1.slice(0, 8)}`,
+				patientId: PATIENT_A_ID,
+				invoiceId: INVOICE_SBP_DOC_ID,
+				amountKopecks: 180000,
+			},
+		});
+		assert.equal(unconfiguredRes.statusCode, 501, unconfiguredRes.body);
+		assert.equal(unconfiguredRes.json().error, "SbpNotConfiguredError");
+
+		// Configure synthetic SBP merchant ID via real clinic secret Vault
+		await withFixtureTenant(ORG_A_ID, async (tx) => {
+			await upsertClinicSecret({
+				organizationId: ORG_A_ID,
+				scopeType: "org",
+				scopeId: ORG_A_ID,
+				secretKey: "acquiring.sbp.merchant_id",
+				providerGroup: "acquiring",
+				plaintextValue: "MS0000012345",
+				changeSource: "api",
+				tx,
+			});
+		});
+
 		const [res1, res2] = await Promise.all([
 			app.inject({
 				method: "POST",

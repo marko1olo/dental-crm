@@ -714,9 +714,9 @@ describe("Batch602 — Audit56-RO: T-Bank REFUNDING, SberWebhook, ResourceGovern
 		assert.equal(txRes.statusCode, 200, txRes.body);
 		const txBody = txRes.json();
 		assert.equal(txBody.merchantId, "");
-		assert.equal(txBody.cardIssuer, "");
-		assert.equal(txBody.aid, "");
-		assert.equal(txBody.tvr, "");
+		assert.equal(txBody.cardIssuer, null);
+		assert.equal(txBody.aid, null);
+		assert.equal(txBody.tvr, null);
 	});
 
 	it("5. ResourceLeaseArbitrator isolates eviction and masks other tenants' RAM usage", () => {

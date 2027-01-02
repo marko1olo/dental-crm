@@ -24,6 +24,7 @@ import {
 	AiQuotaExceededError,
 	prepareAiOutboundGuard,
 	recordAiUsage,
+	resolveCurrentOrganizationId,
 	stripImageDataUrlMetadata,
 } from "../privacy/index.js";
 import { recordModelCallOutcome } from "../modelManifestV2.js";
@@ -704,11 +705,20 @@ export async function runCascade(
 		}
 		const providerId =
 			slot.provider === "groq" ? GROQ_PROVIDER_ID : GEMINI_PROVIDER_ID;
+		const keyScopeOptions = {
+			model: slot.model,
+			orgScope: resolveCurrentOrganizationId(slot.organizationId),
+		};
 		const triedFingerprints = new Set<string>();
 		const maxAttempts = Math.max(1, keyRetryLimit(providerId));
 
 		for (let attempt = 0; attempt < maxAttempts; attempt++) {
-			const candidate = selectProviderKey(providerId, triedFingerprints);
+			const candidate = selectProviderKey(
+				providerId,
+				triedFingerprints,
+				"round_robin",
+				keyScopeOptions,
+			);
 			if (!candidate) break;
 
 			const apiKey = candidate.value || "";
@@ -731,7 +741,7 @@ export async function runCascade(
 				);
 
 				if (text.length >= minLength) {
-					recordProviderKeySuccess(providerId, candidate);
+					recordProviderKeySuccess(providerId, candidate, keyScopeOptions);
 					recordModelCallOutcome({
 						slot: "clinical_vision",
 						modelId: slot.model,
@@ -772,10 +782,7 @@ export async function runCascade(
 				}
 				const statusCode = err instanceof VisionHttpError ? err.statusCode : 0;
 				const nextSlot = slots[slotIdx + 1];
-				recordProviderKeyFailure(providerId, candidate, err, {
-					model: slot.model,
-					orgScope: slot.organizationId,
-				});
+				recordProviderKeyFailure(providerId, candidate, err, keyScopeOptions);
 				recordModelCallOutcome({
 					slot: "clinical_vision",
 					modelId: slot.model,

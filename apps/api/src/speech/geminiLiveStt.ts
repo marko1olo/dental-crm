@@ -96,6 +96,7 @@ export type GeminiLiveSessionConfig = {
 	maxRetryAttempts?: number | undefined;
 	sealedGatewayReconnectBaseMs?: number | undefined;
 	providerId?: ("google_speech" | "gemini_transcribe_live") | undefined;
+	organizationId?: string | null | undefined;
 	wsFactory?:
 		| ((
 				url: string,
@@ -276,6 +277,24 @@ export class GeminiLiveSession extends EventEmitter {
 			Math.max(1, keyRetryLimit(provider) || 8);
 	}
 
+	private get currentModel(): string {
+		return (
+			this.modelCascade[this.modelCascadeIndex] ??
+			this.config.model ??
+			getActiveDefaultGeminiBidiModel()
+		);
+	}
+
+	private get keyScopeOptions(): {
+		readonly model: string;
+		readonly orgScope: string | null;
+	} {
+		return {
+			model: this.currentModel,
+			orgScope: resolveCurrentOrganizationId(this.config.organizationId),
+		};
+	}
+
 	public async connect(): Promise<void> {
 		if (this.isClosed) {
 			throw new Error("Cannot connect a closed GeminiLiveSession");
@@ -322,7 +341,12 @@ export class GeminiLiveSession extends EventEmitter {
 		let apiKey = route.usesSealedGateway ? undefined : manualKey;
 		if (!route.usesSealedGateway) {
 			if (!apiKey) {
-				const candidate = selectProviderKey(provider, this.triedFingerprints);
+				const candidate = selectProviderKey(
+					provider,
+					this.triedFingerprints,
+					"round_robin",
+					this.keyScopeOptions,
+				);
 				if (!candidate) {
 					const error = new Error(
 						`No available API keys in key pool for provider "${provider}" (tried ${this.triedFingerprints.size} keys)`,
@@ -494,7 +518,7 @@ export class GeminiLiveSession extends EventEmitter {
 			const transcriptEvent = parsed.transcript;
 			if (this.currentKey) {
 				const provider = this.config.providerId || "google_speech";
-				recordProviderKeySuccess(provider, this.currentKey);
+				recordProviderKeySuccess(provider, this.currentKey, this.keyScopeOptions);
 			}
 
 			if (transcriptEvent.finalized || transcriptEvent.isFinal || transcriptEvent.turnComplete) {
@@ -544,7 +568,7 @@ export class GeminiLiveSession extends EventEmitter {
 
 		const provider = this.config.providerId || "google_speech";
 		if (this.currentKey) {
-			recordProviderKeyFailure(provider, this.currentKey, error);
+			recordProviderKeyFailure(provider, this.currentKey, error, this.keyScopeOptions);
 			this.triedFingerprints.add(this.currentKey.fingerprint);
 		}
 
@@ -590,7 +614,12 @@ export class GeminiLiveSession extends EventEmitter {
 
 		if (this.reconnectAttempts < this.maxRetries) {
 			this.reconnectAttempts++;
-			const nextKey = selectProviderKey(provider, this.triedFingerprints);
+			const nextKey = selectProviderKey(
+				provider,
+				this.triedFingerprints,
+				"round_robin",
+				this.keyScopeOptions,
+			);
 			if (nextKey) {
 				this.currentKey = nextKey;
 				this.emit("key_rotated", {
@@ -750,6 +779,7 @@ export async function transcribeWithGeminiLiveStt(input: {
 	specialty?: DentalSpecialty | null;
 	language?: string;
 	sampleRate?: number;
+	organizationId?: string | null | undefined;
 	config?: GeminiLiveSessionConfig;
 }): Promise<{
 	text: string;
@@ -760,6 +790,7 @@ export async function transcribeWithGeminiLiveStt(input: {
 		specialty: input.specialty,
 		sampleRate: input.sampleRate ?? DEFAULT_SAMPLE_RATE,
 		...input.config,
+		organizationId: input.config?.organizationId ?? input.organizationId,
 	});
 
 	await session.connect();

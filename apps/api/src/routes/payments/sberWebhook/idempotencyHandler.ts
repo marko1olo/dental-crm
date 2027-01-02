@@ -1314,9 +1314,9 @@ export const sberPosTransactionHandler = async (
 
 		// Zero fabricated EMV tags / card issuers / cross-tenant env merchantId: pass only terminal-provided fields.
 		const resolvedCardHash = input.cardHash?.trim() || "";
-		const resolvedCardIssuer = input.cardIssuer?.trim() || "";
-		const resolvedAid = input.aid?.trim() || "";
-		const resolvedTvr = input.tvr?.trim() || "";
+		const resolvedCardIssuer = input.cardIssuer?.trim() || null;
+		const resolvedAid = input.aid?.trim() || null;
+		const resolvedTvr = input.tvr?.trim() || null;
 		const slipData = {
 			operation: op,
 			amountKop: input.amountKopecks,

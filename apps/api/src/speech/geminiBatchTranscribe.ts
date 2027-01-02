@@ -898,12 +898,21 @@ async function executeGeminiBatchRequest(
 	}
 
 	// Direct Key Pool rotation (only when direct fallback is explicitly enabled)
+	const keyScopeOptions = {
+		model,
+		orgScope: resolveCurrentOrganizationId(input.organizationId),
+	};
 	const triedFingerprints = new Set<string>();
 	const maxAttempts = Math.max(1, keyRetryLimit("google_speech"));
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt++) {
-		const keyCandidate = selectProviderKey("google_speech", triedFingerprints);
+		const keyCandidate = selectProviderKey(
+			"google_speech",
+			triedFingerprints,
+			"round_robin",
+			keyScopeOptions,
+		);
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
 
@@ -936,11 +945,11 @@ async function executeGeminiBatchRequest(
 				warnings,
 				keyCandidate.fingerprint,
 			);
-			recordProviderKeySuccess("google_speech", keyCandidate);
+			recordProviderKeySuccess("google_speech", keyCandidate, keyScopeOptions);
 			return parsedResult;
 		} catch (err) {
 			lastError = err;
-			recordProviderKeyFailure("google_speech", keyCandidate, err);
+			recordProviderKeyFailure("google_speech", keyCandidate, err, keyScopeOptions);
 			if (input.signal?.aborted || !shouldTryNextProviderKey(err)) break;
 		}
 	}

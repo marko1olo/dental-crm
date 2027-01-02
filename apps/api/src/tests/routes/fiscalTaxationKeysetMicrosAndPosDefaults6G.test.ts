@@ -58,6 +58,7 @@ import {
 	upsertClinicTaxProfileInTx,
 } from "../../services/fiscal/taxProfileResolver.js";
 import { listColdBackfillQueueJobsInTx } from "../../services/imaging/mediaVaultService.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import {
 	queryBiPaymentFactsInTx,
 	queryBiUnitEconomicsFactsInTx,
@@ -219,6 +220,16 @@ describe("Fiscal taxation + ROT-KEYSET-MICROS + POS defaults + ClinicSettings 0|
 				settingKey: "finance.acquiring.fiscalization_owner",
 				valueJson: "acquirer_cloud_kkt",
 			}).onConflictDoNothing();
+			await upsertClinicSecret({
+				organizationId: ORG_ACQ_ID,
+				scopeType: "org",
+				scopeId: ORG_ACQ_ID,
+				secretKey: "acquiring.sberbank.token",
+				providerGroup: "acquiring",
+				plaintextValue: "synthetic-ecom-token-fiscal",
+				changeSource: "api",
+				tx,
+			});
 			await upsertClinicTaxProfileInTx(tx, ORG_ACQ_ID, {
 				taxSystem: "osn",
 				usnVatRegime: "standard_10_22",
@@ -466,8 +477,23 @@ describe("Fiscal taxation + ROT-KEYSET-MICROS + POS defaults + ClinicSettings 0|
 
 	test("1. /api/sberbank/pay & /api/portal/payments/create-card-order use real taxSystem, fiscalizationOwner, currencyCode, and receiptLines", async () => {
 		const staffToken = signStaffToken(ORG_ACQ_ID, OWNER_ACQ_ID);
+		const defaultOrgStaffToken = signStaffToken(ORG_DEFAULT_ID, OWNER_DEFAULT_ID);
 		const portalToken = signPortalToken(PATIENT_ACQ_ID, ORG_ACQ_ID);
 		capturedRegisterRequests = [];
+
+		// 1.0. Negative: org without Vault credentials fails closed with 501 even when process.env.SBERBANK_TERMINAL_TOKEN is set
+		const noVaultRes = await app.inject({
+			method: "POST",
+			url: "/api/sberbank/pay",
+			headers: {
+				"x-dente-staff-token": defaultOrgStaffToken,
+				"idempotency-key": crypto.randomUUID(),
+			},
+			payload: { patientId: PATIENT_DEFAULT_ID, amountKopecks: 150_000 },
+		});
+		assert.equal(noVaultRes.statusCode, 501, noVaultRes.body);
+		assert.equal(noVaultRes.json().error, "PaymentGatewayNotConfigured");
+		assert.equal(capturedRegisterRequests.length, 0);
 
 		// 1a. Negative: acquirer_cloud_kkt without invoiceId -> 422 FiscalReceiptLinesRequired (0 bank calls)
 		const noInvRes = await app.inject({

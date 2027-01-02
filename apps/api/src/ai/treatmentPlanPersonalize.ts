@@ -9,11 +9,13 @@ import {
 	recordProviderKeySuccess,
 	selectProviderKey,
 	shouldTryNextProviderKey,
+	type SpeechProviderKeyCandidate,
 } from "../speech/keyPool.js";
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
 	getActiveAiPrivacyContext,
+	resolveCurrentOrganizationId,
 } from "./privacy/index.js";
 import { agentRouterClient } from "./agentRouterClient.js";
 import { SEED_MODEL_MANIFEST_V2 } from "./modelManifestV2.js";
@@ -611,6 +613,11 @@ export async function personalizeTreatmentPlan(
 	}
 
 	// Primary provider attempt
+	const orgScope = resolveCurrentOrganizationId();
+	const primaryScope = {
+		model: config.modelName,
+		orgScope,
+	};
 	const useSealedDefault = !config.explicitApiKey && !isDirectProviderFallbackAllowed();
 	try {
 		if (useSealedDefault) {
@@ -635,6 +642,8 @@ export async function personalizeTreatmentPlan(
 				const keyCandidate = selectProviderKey(
 					keyProviderId,
 					triedFingerprints,
+					"round_robin",
+					primaryScope,
 				);
 				if (!keyCandidate) break;
 				triedFingerprints.add(keyCandidate.fingerprint);
@@ -644,7 +653,7 @@ export async function personalizeTreatmentPlan(
 						payload,
 						apiKey: keyCandidate.value,
 					});
-					recordProviderKeySuccess(keyProviderId, keyCandidate);
+					recordProviderKeySuccess(keyProviderId, keyCandidate, primaryScope);
 					return result;
 				} catch (error) {
 					if (
@@ -653,7 +662,7 @@ export async function personalizeTreatmentPlan(
 					) {
 						throw error;
 					}
-					recordProviderKeyFailure(keyProviderId, keyCandidate, error);
+					recordProviderKeyFailure(keyProviderId, keyCandidate, error, primaryScope);
 					if (!shouldTryNextProviderKey(error)) break;
 				}
 			}
@@ -680,9 +689,15 @@ export async function personalizeTreatmentPlan(
 			fallback.model === config.modelName
 		)
 			continue;
+		let fallbackKeyProviderId: "openai_transcribe" | "groq_whisper" | "google_speech" | null = null;
+		let fallbackKeyCandidate: SpeechProviderKeyCandidate | null = null;
+		const fallbackScope = {
+			model: fallback.model,
+			orgScope,
+		};
 		try {
 			const fallbackBaseUrl = baseUrlForProvider(fallback.provider);
-			const fallbackKeyProviderId = keyProviderForPolishProvider(
+			fallbackKeyProviderId = keyProviderForPolishProvider(
 				fallback.provider,
 			);
 			if (!fallbackBaseUrl) continue;
@@ -705,11 +720,13 @@ export async function personalizeTreatmentPlan(
 
 			if (!fallbackKeyProviderId) continue;
 			const triedFingerprints = new Set<string>();
-			const keyCandidate = selectProviderKey(
+			fallbackKeyCandidate = selectProviderKey(
 				fallbackKeyProviderId,
 				triedFingerprints,
+				"round_robin",
+				fallbackScope,
 			);
-			if (!keyCandidate) continue;
+			if (!fallbackKeyCandidate) continue;
 
 			const fallbackConfig: AIPlanNeuralConfig = {
 				neuralEnabled: true,
@@ -723,9 +740,9 @@ export async function personalizeTreatmentPlan(
 			const result = await callOpenAiCompatiblePlanPersonalize({
 				config: fallbackConfig,
 				payload,
-				apiKey: keyCandidate.value,
+				apiKey: fallbackKeyCandidate.value,
 			});
-			recordProviderKeySuccess(fallbackKeyProviderId, keyCandidate);
+			recordProviderKeySuccess(fallbackKeyProviderId, fallbackKeyCandidate, fallbackScope);
 			return result;
 		} catch (fallbackError) {
 			if (
@@ -733,6 +750,14 @@ export async function personalizeTreatmentPlan(
 				fallbackError instanceof AiQuotaExceededError
 			) {
 				throw fallbackError;
+			}
+			if (fallbackKeyProviderId && fallbackKeyCandidate) {
+				recordProviderKeyFailure(
+					fallbackKeyProviderId,
+					fallbackKeyCandidate,
+					fallbackError,
+					fallbackScope,
+				);
 			}
 			logger.warn(
 				{ err: safeLogError(fallbackError), provider: fallback.provider, model: fallback.model },

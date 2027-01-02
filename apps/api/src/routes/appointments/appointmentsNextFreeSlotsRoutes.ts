@@ -1,6 +1,6 @@
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { formatDateKeyInTimeZone, shiftCalendarDay } from "@dental/shared";
-import { and, asc, eq, gt, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt, lte, ne, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
@@ -16,7 +16,10 @@ import {
 	scheduleTimeReservations,
 	users,
 } from "../../db/schema.js";
-import { parseReservationInstant } from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import {
+	buildReservationDateWindowCondition,
+	parseReservationInstant,
+} from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { resolveDaySchedule } from "../publicBooking/slotAvailabilityEngine.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../services/reports/managerReports/timezone.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -424,10 +427,7 @@ export async function handleGetNextFreeSlots(
 
 		const reservationWindowCond = or(
 			...mergedWindows.map((w) =>
-				and(
-					sql`substr(btrim(${scheduleTimeReservations.startTime}), 1, 10) <= ${w.resEndDateIso}`,
-					sql`substr(btrim(${scheduleTimeReservations.endTime}), 1, 10) >= ${w.resStartDateIso}`,
-				),
+				buildReservationDateWindowCondition(w.rosterStartDateIso, w.rosterEndDateIso, 2),
 			),
 		);
 		const reservations = await tx

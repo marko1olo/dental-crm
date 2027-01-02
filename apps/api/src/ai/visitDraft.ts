@@ -13,11 +13,13 @@ import {
 	recordProviderKeySuccess,
 	selectProviderKey,
 	shouldTryNextProviderKey,
+	type SpeechProviderKeyCandidate,
 } from "../speech/keyPool.js";
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
 	getActiveAiPrivacyContext,
+	resolveCurrentOrganizationId,
 } from "./privacy/index.js";
 import { agentRouterClient } from "./agentRouterClient.js";
 import { SEED_MODEL_MANIFEST_V2 } from "./modelManifestV2.js";
@@ -395,6 +397,11 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 	}
 
 	// Попытка 1: Используем основную настроенную конфигурацию
+	const orgScope = resolveCurrentOrganizationId();
+	const primaryScope = {
+		model: input.config.modelName,
+		orgScope,
+	};
 	const useSealedDefault =
 		!input.config.explicitApiKey && !isDirectProviderFallbackAllowed();
 	try {
@@ -419,6 +426,8 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 					const keyCandidate = selectProviderKey(
 						keyProviderId,
 						triedFingerprints,
+						"round_robin",
+						primaryScope,
 					);
 					if (!keyCandidate) break;
 					triedFingerprints.add(keyCandidate.fingerprint);
@@ -427,7 +436,7 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 							...input,
 							apiKey: keyCandidate.value,
 						});
-						recordProviderKeySuccess(keyProviderId, keyCandidate);
+						recordProviderKeySuccess(keyProviderId, keyCandidate, primaryScope);
 						return result;
 					} catch (error) {
 						if (
@@ -436,7 +445,7 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 						) {
 							throw error;
 						}
-						recordProviderKeyFailure(keyProviderId, keyCandidate, error);
+						recordProviderKeyFailure(keyProviderId, keyCandidate, error, primaryScope);
 						if (!shouldTryNextProviderKey(error)) break;
 					}
 				}
@@ -467,11 +476,17 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 			continue;
 		}
 
+		let fallbackKeyProviderId: SpeechGatewayProvider | null = null;
+		let fallbackKeyCandidate: SpeechProviderKeyCandidate | null = null;
+		const fallbackScope = {
+			model: fallback.model,
+			orgScope,
+		};
 		try {
 			const fallbackBaseUrl = baseUrlForProvider(fallback.provider, {
 				useExplicitBaseUrl: fallback.provider === input.config.provider,
 			});
-			const fallbackKeyProviderId = keyProviderForPolishProvider(
+			fallbackKeyProviderId = keyProviderForPolishProvider(
 				fallback.provider,
 			);
 			if (!fallbackBaseUrl) continue;
@@ -496,11 +511,13 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 
 			if (!fallbackKeyProviderId) continue;
 			const triedFingerprints = new Set<string>();
-			const keyCandidate = selectProviderKey(
+			fallbackKeyCandidate = selectProviderKey(
 				fallbackKeyProviderId,
 				triedFingerprints,
+				"round_robin",
+				fallbackScope,
 			);
-			if (!keyCandidate) {
+			if (!fallbackKeyCandidate) {
 				logger.warn(
 					{ provider: fallback.provider },
 					"Нет доступных ключей для провайдера в каскаде ИИ-черновика",
@@ -522,10 +539,10 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 				config: fallbackConfig,
 				transcript: input.transcript,
 				specialty: input.specialty,
-				apiKey: keyCandidate.value,
+				apiKey: fallbackKeyCandidate.value,
 			});
 
-			recordProviderKeySuccess(fallbackKeyProviderId, keyCandidate);
+			recordProviderKeySuccess(fallbackKeyProviderId, fallbackKeyCandidate, fallbackScope);
 			return result;
 		} catch (fallbackError) {
 			if (
@@ -533,6 +550,14 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 				fallbackError instanceof AiQuotaExceededError
 			) {
 				throw fallbackError;
+			}
+			if (fallbackKeyProviderId && fallbackKeyCandidate) {
+				recordProviderKeyFailure(
+					fallbackKeyProviderId,
+					fallbackKeyCandidate,
+					fallbackError,
+					fallbackScope,
+				);
 			}
 			logger.warn(
 				{ err: safeLogError(fallbackError), model: fallback.model, provider: fallback.provider },

@@ -30,6 +30,7 @@ import {
 	AiQuotaExceededError,
 	prepareAiOutboundGuard,
 	recordAiUsage,
+	resolveCurrentOrganizationId,
 	stripImageDataUrlMetadata,
 } from "../../ai/privacy/index.js";
 import {
@@ -769,12 +770,21 @@ export async function callGroqPricelist(
 		return guard.session.restoreUnknownValue(parsedRows);
 	}
 
+	const keyScopeOptions = {
+		model: modelName,
+		orgScope: resolveCurrentOrganizationId(),
+	};
 	const tried = new Set<string>();
 	const maxAttempts = keyRetryLimit(groqProviderId);
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-		const key = selectProviderKey(groqProviderId, tried);
+		const key = selectProviderKey(
+			groqProviderId,
+			tried,
+			"round_robin",
+			keyScopeOptions,
+		);
 		if (!key) break;
 		tried.add(key.fingerprint);
 		try {
@@ -857,7 +867,7 @@ export async function callGroqPricelist(
 			if (!parsedRows.items.length) {
 				throw new Error("Модель вернула ответ без распознанных позиций прайс-листа.");
 			}
-			recordProviderKeySuccess(groqProviderId, key);
+			recordProviderKeySuccess(groqProviderId, key, keyScopeOptions);
 			await recordAiUsage({
 				organizationId: guard.organizationId,
 				userId: guard.userId,
@@ -878,7 +888,7 @@ export async function callGroqPricelist(
 				throw error;
 			}
 			lastError = error;
-			recordProviderKeyFailure(groqProviderId, key, error);
+			recordProviderKeyFailure(groqProviderId, key, error, keyScopeOptions);
 			if (!shouldTryNextProviderKey(error)) break;
 		}
 	}

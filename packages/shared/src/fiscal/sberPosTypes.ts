@@ -113,9 +113,9 @@ export interface SberPosTransactionResponse {
 	readonly rrn: string; // 12 digits
 	readonly authCode: string; // 6 chars
 	readonly cardHash: string; // Masked PAN e.g. "2200********4819"
-	readonly cardIssuer: string; // "МИР", "SberPay", "Visa", "MasterCard", "UnionPay"
-	readonly aid: string; // Application Identifier e.g. "A0000006581010"
-	readonly tvr: string; // Terminal Verification Results e.g. "0000008000"
+	readonly cardIssuer: string | null; // "МИР", "SberPay", "Visa", "MasterCard", "UnionPay"
+	readonly aid: string | null; // Application Identifier e.g. "A0000006581010"
+	readonly tvr: string | null; // Terminal Verification Results e.g. "0000008000"
 	readonly amountKop: number;
 	readonly transactionDateTime: string;
 	readonly operationType: SberPosOperationType;
@@ -370,9 +370,9 @@ export function formatSberBankSlip(
 		rrn: string;
 		authCode: string;
 		cardHash: string;
-		cardIssuer: string;
-		aid: string;
-		tvr: string;
+		cardIssuer: string | null;
+		aid: string | null;
+		tvr: string | null;
 		dateTime: string;
 		responseCode: string;
 		orderId: string;
@@ -401,7 +401,7 @@ export function formatSberBankSlip(
 		`ЗАКАЗ №:        ${data.orderId}`,
 		"----------------------------------------",
 		`ОПЕРАЦИЯ:       ${opTitle}`,
-		`ПЛАТ. СИСТЕМА:  ${data.cardIssuer}`,
+		`ПЛАТ. СИСТЕМА:  ${data.cardIssuer ?? "—"}`,
 		`КАРТА / СЧЕТ:   ${data.cardHash}`,
 		`СУММА:          ${amountRub} РУБ.`,
 		`КОМИССИЯ:       0.00 РУБ.`,
@@ -409,8 +409,8 @@ export function formatSberBankSlip(
 		"----------------------------------------",
 		`КОД АВТОР. (AUTH): ${data.authCode}`,
 		`НОМЕР RRN:         ${data.rrn}`,
-		`EMV AID:           ${data.aid}`,
-		`EMV TVR:           ${data.tvr}`,
+		`EMV AID:           ${data.aid ?? "—"}`,
+		`EMV TVR:           ${data.tvr ?? "—"}`,
 		"----------------------------------------",
 		`СТАТУС: [ ${statusStr} ]`,
 		data.isCustomerCopy

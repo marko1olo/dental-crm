@@ -492,9 +492,11 @@ export async function transcribeWithProvider(input: {
 	abortSignal?: AbortSignal;
 	isByok?: boolean | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	organizationId?: string | null | undefined;
 	/** Канал для сообщений, которые обязаны дойти до врача даже на отказе распознавания. */
 	warnings: string[];
 }): Promise<ProviderTranscript> {
+	const resolvedOrgScope = resolveCurrentOrganizationId(input.organizationId);
 	if (input.providerId === "local_whisper") {
 		return transcribeLocalWhisperBridge({
 			audio: input.audio,
@@ -593,8 +595,10 @@ export async function transcribeWithProvider(input: {
 				mimeType: input.mimeType,
 				specialty: input.specialty ?? null,
 				language: input.language,
+				organizationId: resolvedOrgScope,
 				config: {
 					providerId: "gemini_transcribe_live",
+					organizationId: resolvedOrgScope,
 				},
 			});
 		}
@@ -612,13 +616,39 @@ export async function transcribeWithProvider(input: {
 		);
 	}
 
+	const activeModelForKeyScope =
+		input.providerId === "groq_whisper"
+			? resolveActiveGroqWhisperModel({
+					preferEnvVars: ["GROQ_STT_MODEL", "GROQ_WHISPER_MODEL"],
+				})
+			: input.providerId === "openai_transcribe"
+				? resolveActiveOpenAiSttModel()
+				: input.providerId === "deepgram_streaming"
+					? resolveActiveDeepgramSttModel()
+					: input.providerId === "cloudflare_whisper"
+						? resolveActiveCloudflareWhisperModel()
+						: input.providerId === "google_speech"
+							? resolveActiveGeminiSpeechMultimodalModel()
+							: input.providerId === "gemini_transcribe_live"
+								? getActiveDefaultGeminiBidiModel()
+								: input.providerId;
+	const keyScopeOptions = {
+		model: activeModelForKeyScope,
+		orgScope: resolvedOrgScope,
+	};
+
 	const triedFingerprints = new Set<string>();
 	const maxAttempts = keyRetryLimit(input.providerId);
 	let lastError: unknown = null;
 
 	for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
 		if (input.abortSignal?.aborted) break;
-		const keyCandidate = selectProviderKey(input.providerId, triedFingerprints);
+		const keyCandidate = selectProviderKey(
+			input.providerId,
+			triedFingerprints,
+			"round_robin",
+			keyScopeOptions,
+		);
 		if (!keyCandidate) break;
 		triedFingerprints.add(keyCandidate.fingerprint);
 
@@ -719,9 +749,11 @@ export async function transcribeWithProvider(input: {
 					mimeType: input.mimeType,
 					specialty: input.specialty ?? null,
 					language: input.language,
+					organizationId: resolvedOrgScope,
 					config: {
 						apiKey: keyCandidate.value,
 						providerId: "gemini_transcribe_live",
+						organizationId: resolvedOrgScope,
 					},
 				});
 			} else {
@@ -730,7 +762,7 @@ export async function transcribeWithProvider(input: {
 				);
 			}
 
-			recordProviderKeySuccess(input.providerId, keyCandidate);
+			recordProviderKeySuccess(input.providerId, keyCandidate, keyScopeOptions);
 			if (attempt > 0) {
 				result.warnings.push(
 					`${providerLabels[input.providerId]} восстановился после резервной попытки N ${attempt + 1}.`,
@@ -742,7 +774,7 @@ export async function transcribeWithProvider(input: {
 			if (error instanceof SpeechAsyncJobTimeoutError) {
 				break;
 			}
-			recordProviderKeyFailure(input.providerId, keyCandidate, error);
+			recordProviderKeyFailure(input.providerId, keyCandidate, error, keyScopeOptions);
 			if (input.abortSignal?.aborted || !shouldTryNextProviderKey(error)) break;
 		}
 	}
@@ -959,6 +991,7 @@ export async function transcribeSpeechChunk(
 									source: input.source,
 									isByok: privacyPolicy.routingMode === "custom_byok",
 									privacyMode: privacyPolicy.privacyMode,
+									organizationId: effectiveOrgId,
 									...(options?.signal ? { abortSignal: options.signal } : {}),
 									warnings,
 								});

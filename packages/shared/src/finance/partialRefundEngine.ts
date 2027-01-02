@@ -18,7 +18,7 @@ import {
 } from "../fiscal/ffd12Types.js";
 import { kopecksToNumericString, kopecksToRub } from "../fiscal/kopecksArithmetic.js";
 import { type CanonicalTenderType, normalizeTenderType } from "../fiscal/tenderTypes.js";
-import { basisPointsFromPercent, formatMinorMoney, percentageOfKopecks, toExactKopecks, type WorldCurrencyCode } from "../money.js";
+import { basisPointsFromPercent, formatMinorMoney, percentageOfKopecks, rublesToKopecks, toExactKopecks, type WorldCurrencyCode } from "../money.js";
 import { generatePartialRefundOperationNumber } from "../utils/idGenerators.js";
 
 export type PartialRefundPaymentMethod =
@@ -144,6 +144,7 @@ export interface PartialRefundCalculationResult {
 	readonly reasonLabelRu: string;
 	readonly reasonDetailsRu: string;
 	readonly paymentMethod: string;
+	readonly currencyCode?: string | undefined;
 	readonly totalOriginalInvoiceKop: number;
 	readonly totalOriginalInvoiceRub: number;
 	readonly totalRefundKop: number;
@@ -404,6 +405,7 @@ export function calculatePartialRefund(
 		reasonLabelRu: REFUND_REASON_LABELS[input.reasonCategory],
 		reasonDetailsRu: input.customReasonDetailsRu || REFUND_REASON_LABELS[input.reasonCategory],
 		paymentMethod: input.paymentMethod,
+		currencyCode: effectiveCurrencyCode,
 		totalOriginalInvoiceKop: totalOriginalKop,
 		totalOriginalInvoiceRub: kopecksToRub(totalOriginalKop),
 		totalRefundKop,
@@ -480,8 +482,29 @@ export function generate54FzIncomeReturnQrPayload(params: {
 	return `t=${timeStr}&s=${sumStr}&fn=${fn}&i=${fd}&fp=${fpd}&n=${n}`;
 }
 
+function resolveReceiptCountryCode(
+	clinicCountryCode?: string | undefined,
+	clinicLocale?: string | undefined,
+	resultCurrencyCode?: string | undefined,
+): string {
+	const explicitCountry = clinicCountryCode?.trim().toUpperCase();
+	if (explicitCountry) return explicitCountry;
+	const loc = clinicLocale?.trim();
+	if (loc) {
+		const regionMatch = /^[a-z]{2,3}[-_]([a-z]{2})\b/i.exec(loc);
+		if (regionMatch?.[1]) return regionMatch[1].toUpperCase();
+		if (/^ru$/i.test(loc)) return "RU";
+	}
+	const curr = resultCurrencyCode?.trim().toUpperCase();
+	if (curr && curr !== "RUB") {
+		return "INTL";
+	}
+	return "RU";
+}
+
 /**
- * Generates thermal ASCII/text preview for 54-FZ "Возврат прихода" receipt.
+ * Generates thermal ASCII/text preview for a refund receipt.
+ * Gates RF-specific markers (ИНН/КПП, шт, ₽, ст. 149 НК РФ, ФФД 1.2) strictly to `countryCode === "RU"`.
  */
 export function generateThermalRefundReceiptText(
 	result: PartialRefundCalculationResult,
@@ -491,8 +514,31 @@ export function generateThermalRefundReceiptText(
 		readonly kpp?: string | undefined;
 		readonly address?: string | undefined;
 		readonly locale?: string | undefined;
+		readonly countryCode?: string | undefined;
+		readonly currencyCode?: string | undefined;
 	}
 ): string {
+	const effectiveCurrencyCode =
+		clinic.currencyCode?.trim().toUpperCase() ||
+		result.currencyCode?.trim().toUpperCase() ||
+		undefined;
+	const effectiveCountryCode = resolveReceiptCountryCode(
+		clinic.countryCode,
+		clinic.locale,
+		effectiveCurrencyCode,
+	);
+	const isRu = effectiveCountryCode === "RU";
+	const effectiveLocale = clinic.locale?.trim() || (isRu ? "ru-RU" : "en-US");
+	const fmtAmount = (minorUnits: number, rubValue: number): string => {
+		if (isRu && (!effectiveCurrencyCode || effectiveCurrencyCode === "RUB")) {
+			return `${rubValue.toFixed(2)} ₽`;
+		}
+		return formatMinorMoney(Math.round(minorUnits), {
+			currencyCode: effectiveCurrencyCode ?? (isRu ? "RUB" : "EUR"),
+			locale: effectiveLocale,
+		});
+	};
+
 	const lines: string[] = [];
 	const divider = "----------------------------------------";
 	const dblDivider = "========================================";
@@ -500,43 +546,62 @@ export function generateThermalRefundReceiptText(
 	lines.push(clinic.name.toUpperCase());
 	if (clinic.inn || clinic.kpp) {
 		const taxParts: string[] = [];
-		if (clinic.inn) taxParts.push(`ИНН ${clinic.inn}`);
-		if (clinic.kpp) taxParts.push(`КПП ${clinic.kpp}`);
+		if (isRu) {
+			if (clinic.inn) taxParts.push(`ИНН ${clinic.inn}`);
+			if (clinic.kpp) taxParts.push(`КПП ${clinic.kpp}`);
+		} else {
+			if (clinic.inn) taxParts.push(`Tax ID ${clinic.inn}`);
+			if (clinic.kpp) taxParts.push(`Reg ${clinic.kpp}`);
+		}
 		lines.push(taxParts.join(" "));
 	}
 	if (clinic.address) lines.push(clinic.address);
 	lines.push(dblDivider);
-	lines.push("КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА");
+	lines.push(isRu ? "КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА" : "КВИТАНЦИЯ ВОЗВРАТА");
 	lines.push(`Смена: 001   Чек №: ${result.refundOperationNumber.slice(-4)}`);
 	lines.push(`Кассир: ${result.cashierFullName}`);
-	lines.push(`Дата: ${new Intl.DateTimeFormat(clinic.locale?.trim() || "ru-RU", { dateStyle: "short", timeStyle: "medium" }).format(new Date(result.dateIso))}`);
+	lines.push(`Дата: ${new Intl.DateTimeFormat(effectiveLocale, { dateStyle: "short", timeStyle: "medium" }).format(new Date(result.dateIso))}`);
 	lines.push(`Пациент: ${result.patientName}`);
 	lines.push(`Основание: ${result.reasonLabelRu}`);
 	lines.push(divider);
 
 	for (const pos of result.refundedItems) {
 		lines.push(pos.tag1030_subjectName);
+		const unitText = fmtAmount(pos.unitPriceKop, pos.unitPriceRub);
+		const lineTotalText = fmtAmount(pos.refundedNetKop, pos.refundedNetRub);
 		lines.push(
-			`  ${pos.quantityRefunded} шт x ${pos.unitPriceRub.toFixed(2)} = ${pos.refundedNetRub.toFixed(2)} ₽`
+			isRu
+				? `  ${pos.quantityRefunded} шт x ${pos.unitPriceRub.toFixed(2)} = ${lineTotalText}`
+				: `  ${pos.quantityRefunded} × ${unitText} = ${lineTotalText}`
 		);
-		lines.push(`  НДС: ${result.vatSummary.vatRateLabelRu}`);
+		if (isRu) {
+			lines.push(`  НДС: ${result.vatSummary.vatRateLabelRu}`);
+		} else if (
+			result.vatSummary.vatRateLabelRu &&
+			!/нк\s*рф|ст\.\s*149/i.test(result.vatSummary.vatRateLabelRu)
+		) {
+			lines.push(`  Налог: ${result.vatSummary.vatRateLabelRu}`);
+		}
 	}
 
 	lines.push(divider);
-	lines.push(`ИТОГО К ВОЗВРАТУ: ${result.totalRefundRub.toFixed(2)} ₽`);
+	lines.push(`ИТОГО К ВОЗВРАТУ: ${fmtAmount(result.totalRefundKop, result.totalRefundRub)}`);
 
 	if (result.fiscal54FzPayload.tag1031_cashRub > 0) {
-		lines.push(`  НАЛИЧНЫМИ: ${result.fiscal54FzPayload.tag1031_cashRub.toFixed(2)} ₽`);
+		const cashMinor = result.fiscal54FzPayload.tag1031_cashKopecks ?? rublesToKopecks(result.fiscal54FzPayload.tag1031_cashRub);
+		lines.push(`  НАЛИЧНЫМИ: ${fmtAmount(cashMinor, result.fiscal54FzPayload.tag1031_cashRub)}`);
 	}
 	if (result.fiscal54FzPayload.tag1081_electronicRub > 0) {
-		lines.push(`  БЕЗНАЛИЧНЫМИ: ${result.fiscal54FzPayload.tag1081_electronicRub.toFixed(2)} ₽`);
+		const elMinor = result.fiscal54FzPayload.tag1081_electronicKopecks ?? rublesToKopecks(result.fiscal54FzPayload.tag1081_electronicRub);
+		lines.push(`  БЕЗНАЛИЧНЫМИ: ${fmtAmount(elMinor, result.fiscal54FzPayload.tag1081_electronicRub)}`);
 	}
 	if (result.fiscal54FzPayload.tag1215_advanceOffsetRub > 0) {
-		lines.push(`  ЗАЧЕТ АВАНСА: ${result.fiscal54FzPayload.tag1215_advanceOffsetRub.toFixed(2)} ₽`);
+		const advMinor = result.fiscal54FzPayload.tag1215_advanceOffsetKopecks ?? rublesToKopecks(result.fiscal54FzPayload.tag1215_advanceOffsetRub);
+		lines.push(`  ЗАЧЕТ АВАНСА: ${fmtAmount(advMinor, result.fiscal54FzPayload.tag1215_advanceOffsetRub)}`);
 	}
 
 	lines.push(dblDivider);
-	lines.push("ФФД 1.2 • ПРИЗНАК РАСЧЕТА = 2 (ВОЗВРАТ)");
+	lines.push(isRu ? "КАССОВЫЙ ЧЕК • ВОЗВРАТ ПРИХОДА (ПРИЗНАК РАСЧЕТА = 2)" : "ОПЕРАЦИЯ: ВОЗВРАТ");
 	lines.push("СПАСИБО ЗА ОБРАЩЕНИЕ!");
 
 	return lines.join("\n");
