@@ -1,6 +1,10 @@
 # `08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md` — Архитектура Omni-Offline: 5 платформ × 4 сетевых режима и Дельта-движок DENTE CRM
 
-> **Срез синхронизации `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B550` `da60af9aff` ✅, `B551` `b658e85987` ✅):**
+> **Срез синхронизации `2027-01-02` (`HEAD = a075257be3`, `DocsSync-Wave57` — `B576` `a7a6a42a73` ✅, `B583` `a075257be3` ✅ + `Audit51/53-RO`):**
+> - **✅ В `HEAD = a075257be3` (`Wave57`):** **`B576`** — cursor outbox (`idbDatabase.ts`, `idbMutationCrud.ts`, `idbQueueDedup.ts`, `syncBatchProcessor.ts`); **`B583`** — `lanMeshSyncRoutes.ts` (`verifyClinicBridgeAccess`).
+> - **🔴 Открыто (`Audit51/53-RO`):** **[Blocker]** `GET /api/sync/pull` (`routes/sync/index.ts:79-81,187-212`) отдаёт ПДн/ЭМК/финансы по pre-PIN `clinic_token`; **[Critical P1]** `DENTE_LOW_SPEC_MODE` vs `DENTE_LOW_SPEC` (Electron↔API на 4 ГБ ОЗУ); **[Major P1]** `backupRoutes`/`backupSnapshotRoutes`/`pruneOldBackups`/`DENTETB1` 256 MiB RAM, `rf-prod` `DENTE_BACKUP_MODE=off`, `lanMeshOrchestrator.ts:189-203` overlap.
+>
+> *Предыдущий срез синхронизации `2027-01-02` (`HEAD = da60af9aff`, `DocsSync-Wave54` — `B550` `da60af9aff` ✅, `B551` `b658e85987` ✅):**
 > - **✅ В `HEAD = da60af9aff` (`Wave54`):** **`B550` (`da60af9aff`, `11/11 mut`)** — закрыт **`A40-23`**: смонтирован защищённый **`dente://` `appUrlOpen`** listener (`apps/web/src/native/mobile/deepLinkListener.ts`, `AppShell.tsx`, `shareAndDeepLinkBridge.ts`, `deepLinkListener.test.ts`); **`B551` (`b658e85987`)** — `helium182ResilienceAndAuth.test.mjs` (`lastSeqId`/`mediaDeltaDegraded`) и очистка Win32 sidecar pipes.
 > - **🔒 `BLOCKED` / Открыто:** `A40-01`/`A40-19` (Ed25519 split-brain), `A40-10`/`A40-11`/`A40-27` (Android `BLOCKED SDK`), `DDL 0365+`.
 >
