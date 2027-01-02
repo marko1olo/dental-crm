@@ -9,6 +9,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
 	BOOKING_CHANNEL_CODES,
+	basisPointsFromPercent,
+	formatKopecksForInput,
+	parseStrictRublesToKopecks,
 	type BookingChannelCode,
 	type BookingCommissionModel,
 } from "@dental/shared";
@@ -63,6 +66,64 @@ function parseCommissionModel(val: string): BookingCommissionModel {
 	return "none";
 }
 
+export function formatBookingCommissionForInput(
+	model: BookingCommissionModel,
+	commissionValue: number,
+): string {
+	if (!Number.isFinite(commissionValue) || commissionValue <= 0) {
+		return "0";
+	}
+	if (model === "percent_first_visit") {
+		const bps = Math.round(commissionValue);
+		const whole = Math.floor(bps / 100);
+		const frac = bps % 100;
+		if (frac === 0) return String(whole);
+		return `${whole}.${String(frac).padStart(2, "0").replace(/0+$/, "")}`;
+	}
+	if (model === "fixed_per_visit") {
+		return formatKopecksForInput(Math.round(commissionValue));
+	}
+	return "0";
+}
+
+export function parseBookingCommissionToServerUnits(
+	model: BookingCommissionModel,
+	rawInput: string,
+): { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: string } {
+	if (model === "none") {
+		return { ok: true, value: 0 };
+	}
+	const trimmed = rawInput.trim();
+	if (trimmed === "") {
+		return { ok: true, value: 0 };
+	}
+	if (model === "percent_first_visit") {
+		const parsedPercent = parseStrictFiniteNumber(trimmed);
+		if (parsedPercent === null || parsedPercent < 0 || parsedPercent > 100) {
+			return {
+				ok: false,
+				error: "Укажите процент комиссии от 0 до 100 (до двух знаков после запятой).",
+			};
+		}
+		const scaled = parsedPercent * 100;
+		if (Math.abs(scaled - Math.round(scaled)) > 1e-6) {
+			return {
+				ok: false,
+				error: "Укажите процент комиссии не точнее сотых долей (например, 12,5).",
+			};
+		}
+		return { ok: true, value: basisPointsFromPercent(parsedPercent) };
+	}
+	const parsedKopecks = parseStrictRublesToKopecks(trimmed);
+	if (parsedKopecks === null || parsedKopecks < 0) {
+		return {
+			ok: false,
+			error: "Введите сумму комиссии за визит в рублях (от 0, не точнее копеек).",
+		};
+	}
+	return { ok: true, value: parsedKopecks };
+}
+
 export interface BookingChannelsSettingsCardProps {
 	readonly primaryAction?: boolean | undefined;
 }
@@ -102,7 +163,9 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 			if (conn) {
 				setExternalClinicId(conn.externalClinicId);
 				setCommissionModel(conn.commissionModel);
-				setCommissionValueInput(String(conn.commissionValue));
+				setCommissionValueInput(
+					formatBookingCommissionForInput(conn.commissionModel, conn.commissionValue),
+				);
 				setSlotHorizonInput(String(conn.slotHorizonDays));
 				setIsEnabled(conn.isEnabled);
 			} else {
@@ -187,22 +250,19 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 			showToast("Проверьте горизонт слотов: от 1 до 365 дней", "warning");
 			return;
 		}
-		const parsedCommission = commissionValueInput.trim() === ""
-			? 0
-			: parseStrictFiniteNumber(commissionValueInput);
-		const maxCommission = commissionModel === "percent_first_visit" ? 100 : Number.MAX_SAFE_INTEGER;
-		if (parsedCommission === null || parsedCommission < 0 || parsedCommission > maxCommission) {
-			const errText = commissionModel === "percent_first_visit"
-				? "Укажите процент от 0 до 100."
-				: "Введите сумму комиссии цифрами от 0.";
-			setCommissionInputError(errText);
-			showToast(errText, "warning");
+		const commissionResult = parseBookingCommissionToServerUnits(
+			commissionModel,
+			commissionValueInput,
+		);
+		if (!commissionResult.ok) {
+			setCommissionInputError(commissionResult.error);
+			showToast(commissionResult.error, "warning");
 			return;
 		}
 		setHorizonInputError(null);
 		setCommissionInputError(null);
 		const horizonDays = parsedHorizon;
-		const commissionVal = Math.round(parsedCommission);
+		const commissionVal = commissionResult.value;
 
 		void runStep("save", async () => {
 			await upsertBookingChannelApi(selectedChannel, {
@@ -322,21 +382,38 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 				<DenteSelect
 					label="Модель комиссии"
 					value={commissionModel}
-					onChange={(val) => setCommissionModel(parseCommissionModel(val))}
+					onChange={(val) => {
+						const nextModel = parseCommissionModel(val);
+						setCommissionModel(nextModel);
+						if (nextModel === "none") {
+							setCommissionValueInput("0");
+						}
+						setCommissionInputError(null);
+					}}
 					options={[...COMMISSION_MODEL_OPTIONS]}
 				/>
 				<div className="grid grid-cols-2 gap-2">
 					<DenteInput
 						type="text"
 						inputMode="decimal"
-						label="Значение комиссии"
+						label={
+							commissionModel === "percent_first_visit"
+								? "Комиссия с первого визита, %"
+								: commissionModel === "fixed_per_visit"
+									? "Комиссия за визит, ₽"
+									: "Значение комиссии"
+						}
 						value={commissionValueInput}
 						error={commissionInputError ?? undefined}
 						onChange={(e) => {
 							setCommissionValueInput(e.target.value);
 							setCommissionInputError(null);
 						}}
-						placeholder="0"
+						placeholder={
+							commissionModel === "percent_first_visit"
+								? "Например, 12,5"
+								: "0"
+						}
 					/>
 					<DenteInput
 						type="text"

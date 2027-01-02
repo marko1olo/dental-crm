@@ -13,6 +13,13 @@ import {
 
 export const labOrdersQuerySchema = z.object({
 	patientId: z.string().uuid("Параметр patientId должен быть валидным UUID.").optional().nullable(),
+	limit: z.coerce
+		.number()
+		.int("Параметр limit должен быть целым числом.")
+		.min(1, "Параметр limit должен быть от 1 до 500.")
+		.max(500, "Параметр limit должен быть от 1 до 500.")
+		.optional(),
+	cursor: z.string().trim().min(1).max(200).optional(),
 }).strict();
 export type LabOrdersQuery = z.infer<typeof labOrdersQuerySchema>;
 

@@ -106,6 +106,41 @@ export async function patchLabOrderHandler(
 			});
 		}
 
+		if (result.kind === "parent_order_not_found") {
+			return reply.code(404).send({
+				error: "ParentLabOrderNotFound",
+				message: "Исходный заказ ЗТЛ не найден в вашей клинике. Проверьте связь с предыдущим нарядом.",
+			});
+		}
+
+		if (result.kind === "appointment_not_found") {
+			return reply.code(404).send({
+				error: "AppointmentNotFound",
+				message: "Запись на примерку не найдена в вашей клинике. Выберите актуальный визит в расписании.",
+			});
+		}
+
+		if (result.kind === "laboratory_not_found") {
+			return reply.code(404).send({
+				error: "LabPartnerNotFound",
+				message: "Зуботехническая лаборатория не найдена в вашей клинике. Выберите лабораторию из списка.",
+			});
+		}
+
+		if (result.kind === "doctor_not_found") {
+			return reply.code(404).send({
+				error: "DoctorNotFound",
+				message: "Указанный врач не найден в вашей клинике или неактивен. Выберите сотрудника из списка.",
+			});
+		}
+
+		if (result.kind === "invalid_amount") {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Стоимость и себестоимость наряда ЗТЛ должны быть корректными неотрицательными целыми числами в копейках.",
+			});
+		}
+
 		if (result.kind === "locked_installed") {
 			return reply.code(409).send({
 				error: "LabOrderLockedInstalled",

@@ -308,16 +308,27 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 
 		assert.equal(putWarranty.statusCode, 200, `Гарантийный PUT вернул ${putWarranty.statusCode}: ${putWarranty.body}`);
 
-		// 5. Проверяем в БД: блокировка снята (is_locked_installed = false)
+		// 5. Проверяем в БД: исходный наряд остаётся completed & is_locked_installed = true (выручка сохранена),
+		//    а для гарантийной переделки создан сателлитный наряд-переделка со статусом refitting!
 		const checkRow = await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
-			return tx.execute<{ is_locked_installed: boolean; status: string }>(sql`
-				select is_locked_installed, status
+			return tx.execute<{ is_locked_installed: boolean; status: string; price_kopecks: string }>(sql`
+				select is_locked_installed, status, price_kopecks::text
 				  from lab_orders
 				 where id = ${orderId}::uuid
 			`);
 		});
-		assert.equal(checkRow.rows[0]?.is_locked_installed, false, "Гарантийная рекламация должна разблокировать наряд");
-		assert.equal(checkRow.rows[0]?.status, "refitting", "Статус должен перейти в refitting");
+		assert.equal(checkRow.rows[0]?.is_locked_installed, true, "Исходный наряд должен оставаться заблокированным (is_locked_installed = true)");
+		assert.equal(checkRow.rows[0]?.status, "completed", "Исходный наряд должен оставаться completed");
+		assert.equal(checkRow.rows[0]?.price_kopecks, "2500000", "Исходная выручка 25 000 ₽ должна сохраниться");
+
+		const putWarrantyJson = JSON.parse(putWarranty.body) as {
+			satelliteOrder?: { id: string; status: string; parentLabOrderId: string; priceKopecks: number; isLockedInstalled: boolean };
+		};
+		assert.ok(putWarrantyJson.satelliteOrder?.id, "Гарантийный PUT на completed наряд обязан создать сателлитный наряд");
+		assert.equal(putWarrantyJson.satelliteOrder.status, "refitting");
+		assert.equal(putWarrantyJson.satelliteOrder.parentLabOrderId, orderId);
+		assert.equal(putWarrantyJson.satelliteOrder.isLockedInstalled, false);
+		assert.equal(putWarrantyJson.satelliteOrder.priceKopecks, 0);
 	});
 
 	test("PATCH наряда с isLockedInstalled=true разрешен для клинических заметок врача (Мандат 8e Автономия)", async () => {

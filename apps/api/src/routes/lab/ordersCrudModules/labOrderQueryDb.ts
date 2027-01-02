@@ -1,17 +1,61 @@
-import { and, desc, eq, sql } from "drizzle-orm";
-import { formatShortEntityCode, kopecksToNumericString } from "@dental/shared";
+import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+import { formatShortEntityCode, isValidUuid, kopecksToNumericString } from "@dental/shared";
+import { requireSafeKopecksNumber } from "../../../core/safeJson.js";
 import type { TenantDb } from "../../../db/rls.js";
 import { labOrders, patients, users } from "../../../db/schema.js";
 
+export const DEFAULT_LAB_ORDERS_LIMIT = 100;
+export const MAX_LAB_ORDERS_LIMIT = 500;
+
+export interface LabOrdersQueryOptions {
+	readonly patientId?: string | undefined;
+	readonly limit?: number | undefined;
+	readonly cursor?: string | undefined;
+}
+
+export interface DecodedLabOrderCursor {
+	readonly createdAt: Date;
+	readonly id: string;
+}
+
+export function encodeLabOrderCursor(createdAt: Date, id: string): string {
+	return `${createdAt.toISOString()}|${id}`;
+}
+
+export function decodeLabOrderCursor(raw: string): DecodedLabOrderCursor | null {
+	const trimmed = raw.trim();
+	const sepIdx = trimmed.indexOf("|");
+	if (sepIdx <= 0 || sepIdx !== trimmed.lastIndexOf("|")) return null;
+	const isoPart = trimmed.slice(0, sepIdx);
+	const idPart = trimmed.slice(sepIdx + 1);
+	if (!isValidUuid(idPart)) return null;
+	const parsedDate = new Date(isoPart);
+	if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString() !== isoPart) {
+		return null;
+	}
+	return { createdAt: parsedDate, id: idPart };
+}
+
+function clampLabOrdersLimit(raw?: number): number {
+	if (raw === undefined || !Number.isFinite(raw)) return DEFAULT_LAB_ORDERS_LIMIT;
+	return Math.min(MAX_LAB_ORDERS_LIMIT, Math.max(1, Math.trunc(raw)));
+}
+
 /**
- * DB query helper: Select lab orders with joined patient and doctor details.
- * Мандат 8bm: чтение целочисленных копеек напрямую из БД и единое форматирование через @dental/shared.
+ * DB query helper: Keyset-paginated select of lab orders with joined patient and doctor details.
+ * Мандат 8bm: строгий requireSafeKopecksNumber вместо сырого Number(...) и единое форматирование через @dental/shared.
  */
-export async function selectLabOrdersQuery(
+export async function selectLabOrdersPageQuery(
 	tx: TenantDb,
 	orgId: string,
-	patientId?: string,
+	options?: LabOrdersQueryOptions,
 ) {
+	const effectiveLimit = clampLabOrdersLimit(options?.limit);
+	const decodedCursor = options?.cursor ? decodeLabOrderCursor(options.cursor) : null;
+	if (options?.cursor && !decodedCursor) {
+		return { kind: "invalid_cursor" as const };
+	}
+
 	const rows = await tx
 		.select({
 			id: labOrders.id,
@@ -56,14 +100,32 @@ export async function selectLabOrdersQuery(
 		.where(
 			and(
 				eq(labOrders.organizationId, orgId),
-				patientId ? eq(labOrders.patientId, patientId) : undefined,
+				options?.patientId ? eq(labOrders.patientId, options.patientId) : undefined,
+				decodedCursor
+					? or(
+							lt(labOrders.createdAt, decodedCursor.createdAt),
+							and(
+								eq(labOrders.createdAt, decodedCursor.createdAt),
+								lt(labOrders.id, decodedCursor.id),
+							),
+						)
+					: undefined,
 			),
 		)
-		.orderBy(desc(labOrders.createdAt));
+		.orderBy(desc(labOrders.createdAt), desc(labOrders.id))
+		.limit(effectiveLimit + 1);
 
-	return rows.map((r) => {
-		const finalPriceKopecks = Number(r.priceKopecks ?? 0);
-		const finalLabCostKopecks = Number(r.labCostKopecks ?? 0);
+	const hasMore = rows.length > effectiveLimit;
+	const pageRows = hasMore ? rows.slice(0, effectiveLimit) : rows;
+	const lastRow = hasMore ? pageRows[pageRows.length - 1] : undefined;
+	const nextCursor =
+		lastRow && lastRow.createdAt instanceof Date
+			? encodeLabOrderCursor(lastRow.createdAt, lastRow.id)
+			: null;
+
+	const orders = pageRows.map((r) => {
+		const finalPriceKopecks = requireSafeKopecksNumber(r.priceKopecks ?? 0n, "priceKopecks");
+		const finalLabCostKopecks = requireSafeKopecksNumber(r.labCostKopecks ?? 0n, "labCostKopecks");
 
 		return {
 			...r,
@@ -79,6 +141,18 @@ export async function selectLabOrdersQuery(
 			labCostRub: kopecksToNumericString(finalLabCostKopecks),
 		};
 	});
+
+	return { kind: "ok" as const, orders, hasMore, nextCursor };
+}
+
+export async function selectLabOrdersQuery(
+	tx: TenantDb,
+	orgId: string,
+	patientId?: string,
+) {
+	const page = await selectLabOrdersPageQuery(tx, orgId, { patientId });
+	if (page.kind !== "ok") return [];
+	return page.orders;
 }
 
 export { seedDemoLabOrdersIfEmpty } from "./labOrderSeedDb.js";

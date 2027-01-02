@@ -138,7 +138,12 @@ export async function batchPatchLabOrdersHandler(
 			const lockedById = new Map(lockedRows.map((row) => [row.id, row]));
 
 			const effectiveStage = stage ?? status;
-			const isWarrantyBatch = targetStatus === "refitting" || effectiveStage === "warranty_rework";
+			const isWarrantyBatch =
+				targetStatus === "refitting" ||
+				effectiveStage === "warranty_rework" ||
+				effectiveStage === "correction_remake" ||
+				effectiveStage === "correction_required" ||
+				effectiveStage === "refitting";
 			if (isWarrantyBatch) {
 				for (const id of sortedOrderIds) {
 					const result = await executeLabOrderPatchTx(
@@ -154,10 +159,20 @@ export async function batchPatchLabOrdersHandler(
 						updatedOrders.push(result.updated);
 					} else if (result.kind === "not_found") {
 						skippedOrders.push({ id, reason: "Заказ не найден" });
+					} else if (result.kind === "parent_order_not_found") {
+						skippedOrders.push({ id, reason: "Исходный заказ ЗТЛ не найден" });
+					} else if (result.kind === "appointment_not_found") {
+						skippedOrders.push({ id, reason: "Запись на примерку не найдена" });
+					} else if (result.kind === "laboratory_not_found") {
+						skippedOrders.push({ id, reason: "Зуботехническая лаборатория не найдена" });
+					} else if (result.kind === "doctor_not_found") {
+						skippedOrders.push({ id, reason: "Указанный врач не найден или неактивен" });
 					} else if (result.kind === "locked_installed") {
 						skippedOrders.push({ id, reason: "Заказ заблокирован в статусе installed" });
 					} else if (result.kind === "invalid_due_date") {
 						skippedOrders.push({ id, reason: "Некорректная дата срока выполнения" });
+					} else if (result.kind === "invalid_amount") {
+						skippedOrders.push({ id, reason: "Некорректная сумма наряда ЗТЛ" });
 					} else if (result.kind === "invalid_transition") {
 						skippedOrders.push({
 							id,
@@ -218,7 +233,9 @@ export async function batchPatchLabOrdersHandler(
 							...(canonicalTarget === "completed" ? { completedAt: sql`COALESCE(${labOrders.completedAt}, ${now})` } : {}),
 							...(canonicalTarget === "cancelled"
 								? { cancelledAt: sql`COALESCE(${labOrders.cancelledAt}, ${now})` }
-								: { cancelledAt: null }),
+								: {
+										cancelledAt: sql`CASE WHEN ${labOrders.status} = ${canonicalTarget} THEN ${labOrders.cancelledAt} ELSE NULL END`,
+									}),
 							...(isInstalledOrCompleted
 								? { isLockedInstalled: true, installedAt: sql`COALESCE(${labOrders.installedAt}, ${now})` }
 								: {}),

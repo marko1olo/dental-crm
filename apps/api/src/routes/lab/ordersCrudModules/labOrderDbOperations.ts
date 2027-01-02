@@ -5,5 +5,6 @@ export {
 } from "./labOrderMutateDb.js";
 export {
 	seedDemoLabOrdersIfEmpty,
+	selectLabOrdersPageQuery,
 	selectLabOrdersQuery,
 } from "./labOrderQueryDb.js";

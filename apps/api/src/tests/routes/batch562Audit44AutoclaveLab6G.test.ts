@@ -680,11 +680,11 @@ describe("Batch562: Audit44-RO Autoclave & Lab/Cashbox Hardening (6G PG18)", { c
 		);
 		assert.equal(created.kind, "ok");
 
-		// Cross-patient fittingAppointmentId rejected in normal path
+		// Cross-patient fittingAppointmentId rejected in normal path with honest FK error kind
 		const crossFitNormal = await withTenantWriteCtx(ORG_A, (tx) =>
 			executeLabOrderPatchTx(tx, ORG_A, created.order.id, { fittingAppointmentId: APPT_A2 }, undefined),
 		);
-		assert.equal(crossFitNormal.kind, "not_found");
+		assert.equal(crossFitNormal.kind, "appointment_not_found");
 
 		// Invalid dueDate rejected without wiping existing dueDate
 		const badDuePatch = await withTenantWriteCtx(ORG_A, (tx) =>
@@ -733,7 +733,7 @@ describe("Batch562: Audit44-RO Autoclave & Lab/Cashbox Hardening (6G PG18)", { c
 		});
 		assert.equal(httpBypass.statusCode, 400, httpBypass.body);
 
-		// Cross-patient fittingAppointmentId rejected in satellite path too
+		// Cross-patient fittingAppointmentId rejected in satellite path too with honest FK error kind
 		const crossFitSat = await withTenantWriteCtx(ORG_A, (tx) =>
 			executeLabOrderPatchTx(
 				tx,
@@ -743,7 +743,7 @@ describe("Batch562: Audit44-RO Autoclave & Lab/Cashbox Hardening (6G PG18)", { c
 				"refitting",
 			),
 		);
-		assert.equal(crossFitSat.kind, "not_found");
+		assert.equal(crossFitSat.kind, "appointment_not_found");
 
 		// patient_fault satellite sets isWarranty=false, honest title, preserves parentLabOrderId, warrantyLiabilityType, price
 		const pfSat1 = await withTenantWriteCtx(ORG_A, (tx) =>

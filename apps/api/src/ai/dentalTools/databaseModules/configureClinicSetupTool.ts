@@ -37,6 +37,46 @@ function toPlainFlagsRecord(raw: unknown): Record<string, unknown> {
 	return out;
 }
 
+const WORKSPACE_DEFAULT_MODULE_KEYS = [
+	"schedule",
+	"emr",
+	"billing",
+	"imaging",
+	"kkm",
+	"analytics",
+	"inventory",
+] as const;
+
+function hasConfiguredClinicSchedule(raw: unknown): raw is Record<string, unknown> {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return false;
+	}
+	return Object.keys(raw).length > 0;
+}
+
+function isSameClinicSchedule(
+	existing: Record<string, unknown>,
+	requested: {
+		workdayStart: string;
+		workdayEnd: string;
+		workingDays: number[];
+	},
+): boolean {
+	const existingDays = Array.isArray(existing.workingDays)
+		? existing.workingDays.filter((d): d is number => typeof d === "number")
+		: null;
+	if (!existingDays || existingDays.length !== requested.workingDays.length) {
+		return false;
+	}
+	const sortedExisting = [...existingDays].sort((a, b) => a - b);
+	const sortedRequested = [...requested.workingDays].sort((a, b) => a - b);
+	return (
+		existing.workdayStart === requested.workdayStart &&
+		existing.workdayEnd === requested.workdayEnd &&
+		sortedExisting.every((d, idx) => d === sortedRequested[idx])
+	);
+}
+
 function toCanonicalClinicSchedule(schedule: {
 	startHour: number;
 	endHour: number;
@@ -70,6 +110,7 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 		const [existingOrg] = await tx
 			.select({
 				id: organizations.id,
+				clinicSchedule: organizations.clinicSchedule,
 				workspaceFeatureFlags: organizations.workspaceFeatureFlags,
 			})
 			.from(organizations)
@@ -87,16 +128,43 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 			DEFAULT_CLINIC_TIMEZONE,
 		);
 		const existingFlags = toPlainFlagsRecord(existingOrg?.workspaceFeatureFlags);
-		const mergedFlags: Record<string, unknown> = {
-			...existingFlags,
-			schedule: true,
-			emr: true,
-			billing: true,
-			imaging: true,
-			kkm: true,
-			inventory: true,
-			analytics: true,
-		};
+		const mergedFlags: Record<string, unknown> = { ...existingFlags };
+		const shouldResetFlags = parsedArgs._confirmResetFeatureFlags === true;
+		const preservedDisabledModules: string[] = [];
+		for (const moduleKey of WORKSPACE_DEFAULT_MODULE_KEYS) {
+			if (shouldResetFlags || typeof existingFlags[moduleKey] !== "boolean") {
+				mergedFlags[moduleKey] = true;
+			} else if (existingFlags[moduleKey] === false) {
+				preservedDisabledModules.push(moduleKey);
+			}
+		}
+
+		const hasExistingSchedule = hasConfiguredClinicSchedule(existingOrg?.clinicSchedule);
+		const requestedCanonicalSchedule = toCanonicalClinicSchedule(parsedArgs.schedule);
+		const scheduleExplicitlyRequested = args.schedule !== undefined;
+		const scheduleDiffersFromExisting =
+			hasExistingSchedule &&
+			!isSameClinicSchedule(existingOrg.clinicSchedule, requestedCanonicalSchedule);
+		const shouldOverwriteSchedule =
+			!hasExistingSchedule || parsedArgs._confirmResetSchedule === true;
+		if (
+			!parsedArgs.dryRun &&
+			scheduleDiffersFromExisting &&
+			scheduleExplicitlyRequested &&
+			parsedArgs._confirmResetSchedule !== true
+		) {
+			return {
+				success: false,
+				code: "CONFLICT" as const,
+				statusCode: 409,
+				error: "ClinicScheduleResetConfirmRequired",
+				message:
+					"У клиники уже задан свой график работы. Чтобы не затереть его при повторной настройке, подтвердите перезапись (_confirmResetSchedule: true) или не передавайте параметр schedule.",
+			};
+		}
+		const effectiveSchedule = shouldOverwriteSchedule
+			? requestedCanonicalSchedule
+			: existingOrg?.clinicSchedule;
 
 		if (parsedArgs.dryRun) {
 			const plannedChairNames = buildPlannedChairNames(parsedArgs.chairsCount, parsedArgs.chairNames);
@@ -127,6 +195,8 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 					port: parsedArgs.kkmSettings.defaultPort ?? null,
 				},
 				workspaceFeatureFlags: mergedFlags,
+				preservedDisabledModules,
+				schedulePreserved: hasExistingSchedule && !shouldOverwriteSchedule,
 				message: `Предпросмотр настройки клиники '${parsedArgs.clinicName}': ${plannedChairNames.length} кресел, ${parsedArgs.doctors.length} врачей, ${plannedShiftDates.length * parsedArgs.doctors.length} смен на 30 дней, ${plannedServicesCount} услуг (запись в БД не выполнялась).`,
 			};
 		}
@@ -141,7 +211,7 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 				ogrn: parsedArgs.ogrn ?? null,
 				email: parsedArgs.email ?? null,
 				clinicMode: calculatedMode,
-				clinicSchedule: toCanonicalClinicSchedule(parsedArgs.schedule),
+				clinicSchedule: effectiveSchedule,
 				workspaceFeatureFlags: mergedFlags,
 				updatedAt: now,
 			})
@@ -222,6 +292,9 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 				active: configuredKkm.active,
 				port: parsedArgs.kkmSettings.defaultPort ?? null,
 			},
+			workspaceFeatureFlags: mergedFlags,
+			preservedDisabledModules,
+			schedulePreserved: hasExistingSchedule && !shouldOverwriteSchedule,
 			message: `Клиника «${parsedArgs.clinicName}» настроена: ${createdChairs.length} кресел, ${createdDoctors.length} врачей, ${createdShifts.length} смен на 30 дней, ${servicesAddedCount} новых услуг.`,
 		};
 	});

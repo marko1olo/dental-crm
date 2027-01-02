@@ -2,6 +2,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
 import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
+import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
+import { getRequestIdentity } from "../../../security/identity.js";
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
@@ -71,11 +73,26 @@ export async function putLabOrderHandler(
 	}
 
 	const updateData = parsed.data;
+	const container = getApiContainerForRequest(request);
+	const securityDeps = container
+		? {
+				allowEphemeralSecret: container.policies.allowEphemeralLabPortalSecret,
+				ephemeralSecretCache: container.state.labPortalEphemeralSecret,
+				clock: container.clock,
+			}
+		: undefined;
+	const identity = getRequestIdentity(request);
+	const actorNameRaw =
+		typeof request.user?.fullName === "string" ? request.user.fullName : null;
+	const putActor = {
+		userId: identity.userId ?? request.user?.id ?? null,
+		fullName: actorNameRaw,
+	};
 
 	const result = ctx?.tx
-		? await updateLabOrderInDb(ctx.tx, orgId, id, updateData)
+		? await updateLabOrderInDb(ctx.tx, orgId, id, updateData, securityDeps, putActor)
 		: await (ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn)))(async (tx) =>
-				updateLabOrderInDb(tx, orgId, id, updateData),
+				updateLabOrderInDb(tx, orgId, id, updateData, securityDeps, putActor),
 			);
 
 	if (result.kind === "not_found") {
@@ -158,5 +175,6 @@ export async function putLabOrderHandler(
 		success: true,
 		data: updated,
 		...updated,
+		...(result.satelliteOrder ? { satelliteOrder: result.satelliteOrder } : {}),
 	});
 }

@@ -25,6 +25,14 @@ export const configureClinicSetupSchema = z
 				timezone: z.string().min(1).optional().describe("Часовой пояс клиники (IANA)"),
 			})
 			.default({ startHour: 9, endHour: 21, workDays: [1, 2, 3, 4, 5, 6] }),
+		_confirmResetSchedule: z
+			.boolean()
+			.optional()
+			.describe("Явное подтверждение перезаписи существующего графика работы клиники"),
+		_confirmResetFeatureFlags: z
+			.boolean()
+			.optional()
+			.describe("Явное подтверждение принудительного включения отключённых модулей клиники"),
 		doctors: z
 			.array(
 				z.object({

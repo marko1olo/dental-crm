@@ -8,7 +8,7 @@ import { publicApiErrorMessage } from "../../../serverModules/lifecycleHooks.js"
 import { evaluateLabClinicalAccess } from "../ordersCrudRoutes.js";
 import {
 	seedDemoLabOrdersIfEmpty,
-	selectLabOrdersQuery,
+	selectLabOrdersPageQuery,
 } from "./labOrderDbOperations.js";
 import { labOrdersQuerySchema } from "./labOrderValidationSchemas.js";
 
@@ -68,6 +68,8 @@ export async function getLabOrdersHandler(
 		});
 	}
 	const patientId = parsedQuery.data.patientId ?? undefined;
+	const limit = parsedQuery.data.limit;
+	const cursor = parsedQuery.data.cursor;
 
 	const externalTx = ctx?.tx;
 	const readTx: TenantTxRunner = externalTx
@@ -77,12 +79,18 @@ export async function getLabOrdersHandler(
 		ctx?.runWriteTx ?? ((fn) => withTenantWriteCtx(orgId, fn));
 
 	try {
-		const initialOrders = await readTx(async (tx) =>
-			selectLabOrdersQuery(tx, orgId, patientId),
+		const initialPage = await readTx(async (tx) =>
+			selectLabOrdersPageQuery(tx, orgId, { patientId, limit, cursor }),
 		);
+		if (initialPage.kind === "invalid_cursor") {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный курсор пагинации нарядов ЗТЛ.",
+			});
+		}
 		const isDemoOrg = orgId === DEMO_SHOWCASE_ORG_ID || isDemoOrganizationId(orgId);
-		let orders = initialOrders;
-		if (initialOrders.length === 0 && !patientId && isDemoOrg) {
+		let page = initialPage;
+		if (initialPage.orders.length === 0 && !patientId && !cursor && isDemoOrg) {
 			if (ctx?.afterRead) {
 				ctx.afterRead(async () => {
 					await withTenantWriteCtx(orgId, (writeTxHandle) =>
@@ -90,14 +98,22 @@ export async function getLabOrdersHandler(
 					);
 				});
 			} else {
-				orders = await writeTx(async (tx) => {
+				const seededPage = await writeTx(async (tx) => {
 					await seedDemoLabOrdersIfEmpty(tx, orgId);
-					return selectLabOrdersQuery(tx, orgId, patientId);
+					return selectLabOrdersPageQuery(tx, orgId, { patientId, limit, cursor });
 				});
+				if (seededPage.kind === "ok") {
+					page = seededPage;
+				}
 			}
 		}
 
-		return reply.code(200).send({ success: true, data: orders });
+		return reply.code(200).send({
+			success: true,
+			data: page.orders,
+			hasMore: page.hasMore,
+			nextCursor: page.nextCursor,
+		});
 	} catch (err: unknown) {
 		request.log.error(
 			{ err, orgId, patientId },
