@@ -40,7 +40,8 @@ const MOBILE_COMPANION_ADMIN_AUTH = {
 	allowClinicTokenWithoutStaff: false,
 } as const;
 
-// Zero-ATS Android companion bridge uses paired clinic/device token (role: "clinic", pairedDevice).
+// Zero-ATS Android companion bridge accepts staff auth, configured companion secret,
+// or a clinic token explicitly scoped with `tokenScope: "mobile_companion"`.
 const MOBILE_COMPANION_DEVICE_AUTH = {
 	allowClinicTokenWithoutStaff: true,
 } as const;
@@ -227,12 +228,13 @@ export const mobileCompanionRoutes: FastifyPluginAsync = async (server) => {
 				secretEnvVar: "DENTE_MOBILE_COMPANION_SECRET",
 				secretHeaderName: "x-dente-companion-secret",
 				allowedScopes: ["mobile_companion"],
+				allowPairedDeviceClaim: false,
 				secretErrorCode: "MobileCompanionSecretRequired",
 				secretErrorMessage:
 					"Для приёма событий со смартфона клиники требуется корректный ключ интеграции.",
 				claimErrorCode: "PairedDeviceRequired",
 				claimErrorMessage:
-					"Для отправки событий звонка нужен вход сотрудника или токен сопряжённого устройства.",
+					"Для отправки событий звонка нужен вход сотрудника, ключ интеграции или отдельный токен мобильного компаньона.",
 			});
 			if (!bridgeAuth.ok) {
 				return reply.status(bridgeAuth.statusCode).send({

@@ -184,7 +184,8 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 						eq(clinicSettingsV2.organizationId, organizationId),
 						inArray(clinicSettingsV2.settingKey, [...BOOTSTRAP_SETTINGS_KEYS]),
 					),
-				);
+				)
+				.orderBy(asc(clinicSettingsV2.updatedAt), asc(clinicSettingsV2.id));
 			const workstationRows = query.deviceFingerprint
 				? await tx
 						.select({
@@ -211,16 +212,25 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 			const clinicMode = resolveClinicModeValue(org.clinicMode);
 			const isSoloDoctor = clinicMode === "solo_doctor";
 			const onboardingCompleted = Boolean(orgFlags.onboardingCompleted);
+			const workstationRow = workstationRows[0] ?? null;
 
 			const settingMap = new Map<string, unknown>();
 			const scopeOrder = ["org", "branch", "workstation", "user"] as const;
 			for (const scope of scopeOrder) {
 				for (const row of settingRows) {
 					if (row.scopeType !== scope) continue;
+					if (scope === "org" && row.scopeId !== organizationId) {
+						continue;
+					}
 					if (
 						scope === "branch" &&
-						activeClinic &&
-						row.scopeId !== activeClinic.id
+						(!activeClinic || row.scopeId !== activeClinic.id)
+					) {
+						continue;
+					}
+					if (
+						scope === "workstation" &&
+						(!workstationRow || row.scopeId !== workstationRow.id)
 					) {
 						continue;
 					}
@@ -255,7 +265,6 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 				true,
 			);
 			const telephonyProvider = settingMap.get("integrations.telephony.provider");
-			const workstationRow = workstationRows[0] ?? null;
 			const logoFromFlags =
 				typeof orgFlags.logoUrl === "string" && orgFlags.logoUrl.trim()
 					? orgFlags.logoUrl.trim()
@@ -288,7 +297,6 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 				capabilities: {
 					isSoloDoctor,
 					multiChair:
-						!isSoloDoctor &&
 						clinicMode !== "one_chair" &&
 						(Boolean(orgFlags.hasMultipleChairs) || clinicRows.length > 1),
 					multiBranch:

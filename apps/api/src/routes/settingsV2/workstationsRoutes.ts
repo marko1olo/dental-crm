@@ -106,19 +106,20 @@ export function registerWorkstationsRoutes(app: FastifyInstance): void {
 		},
 		handler: async ({ tx, organizationId, principal, request, body }) => {
 			const isClinicTokenOnly = principal.authMode === "clinic_token";
-			if (isClinicTokenOnly) {
-				const tokenFingerprint = extractClinicTokenDeviceFingerprint(request);
-				if (tokenFingerprint && tokenFingerprint !== body.deviceFingerprint) {
-					throw new SettingsEngineValidationError(
-						"Токен устройства не соответствует указанному идентификатору рабочей станции.",
-						403,
-					);
-				}
+			const tokenFingerprint = isClinicTokenOnly
+				? extractClinicTokenDeviceFingerprint(request)
+				: null;
+			if (isClinicTokenOnly && tokenFingerprint && tokenFingerprint !== body.deviceFingerprint) {
+				throw new SettingsEngineValidationError(
+					"Токен устройства не соответствует указанному идентификатору рабочей станции.",
+					403,
+				);
 			}
 			const workstation = await upsertWorkstationHeartbeat({
 				organizationId,
 				...body,
 				restrictToTelemetryOnly: isClinicTokenOnly,
+				...(isClinicTokenOnly ? { tokenDeviceFingerprint: tokenFingerprint } : {}),
 				tx,
 			});
 			return { ok: true, workstation };

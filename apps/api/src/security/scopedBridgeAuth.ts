@@ -1,9 +1,12 @@
 import type { FastifyRequest } from "fastify";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import { headerValue } from "./identityModules/tokenSignerAndVerifier.js";
 import { CLINIC_TOKEN_HEADER } from "./identityModules/identityTypes.js";
 import { verifyTokenWithKeyRing } from "./keyRing.js";
 import { looksLikeDemoToken } from "./identityModules/tokenSignerAndVerifier.js";
+
+const logger = createApiLogger("scopedBridgeAuth");
 
 export interface ClinicBridgeAuthConfig {
 	readonly secretEnvVar: string;
@@ -97,7 +100,13 @@ export function verifyClinicBridgeAccess(
 	let payload: Record<string, unknown> | null = null;
 	try {
 		payload = verifyTokenWithKeyRing(rawToken);
-	} catch {
+	} catch (err: unknown) {
+		const meta = { err: safeLogError(err) };
+		if (request.log?.debug) {
+			request.log.debug(meta, "[scopedBridgeAuth] Failed to verify clinic bridge token");
+		} else {
+			logger.debug(meta, "[scopedBridgeAuth] Failed to verify clinic bridge token");
+		}
 		payload = null;
 	}
 	if (!payload) {

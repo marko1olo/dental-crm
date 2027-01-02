@@ -101,6 +101,7 @@ describe("Batch572 — Audit48 NODE_ENV fail-closed, scoped bridges & bonus hygi
 	let liveRoleOnlyClinicToken = "";
 	let liveWhitespaceDeviceToken = "";
 	let livePairedDeviceToken = "";
+	let liveMobileCompanionToken = "";
 	let liveNodeIdToken = "";
 	let ghostClinicToken = "";
 	let liveOwnerStaffToken = "";
@@ -194,6 +195,11 @@ describe("Batch572 — Audit48 NODE_ENV fail-closed, scoped bridges & bonus hygi
 		);
 		livePairedDeviceToken = signToken(
 			{ organizationId: ORG_LIVE, role: "clinic", pairedDevice: "Android Desk B572" },
+			TEST_SECRET,
+			3600,
+		);
+		liveMobileCompanionToken = signToken(
+			{ organizationId: ORG_LIVE, role: "clinic", tokenScope: "mobile_companion" },
 			TEST_SECRET,
 			3600,
 		);
@@ -422,12 +428,29 @@ describe("Batch572 — Audit48 NODE_ENV fail-closed, scoped bridges & bonus hygi
 			assert.equal(amiBad.json<{ error?: string }>().error, "PbxBridgeAuthRequired");
 		}
 
-		// Paired device / nodeId tokens pass when env bridge secret is not configured
-		const mcPaired = await app.inject({
+		// Unscoped pairedDevice tablet token MUST be rejected by mobile-companion/event
+		const mcTabletDenied = await app.inject({
 			method: "POST",
 			url: "/api/telephony/mobile-companion/event",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: livePairedDeviceToken,
+				"idempotency-key": crypto.randomUUID(),
+			},
+			payload: {
+				event: "ringing",
+				phone: "+79995720001",
+				callId: `mc-tablet-deny-${Date.now()}`,
+			},
+		});
+		assert.equal(mcTabletDenied.statusCode, 401, mcTabletDenied.body);
+		assert.equal(mcTabletDenied.json<{ error?: string }>().error, "PairedDeviceRequired");
+
+		// Explicitly scoped mobile_companion / nodeId tokens pass when env bridge secret is not configured
+		const mcPaired = await app.inject({
+			method: "POST",
+			url: "/api/telephony/mobile-companion/event",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: liveMobileCompanionToken,
 				"idempotency-key": crypto.randomUUID(),
 			},
 			payload: {

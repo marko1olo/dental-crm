@@ -128,6 +128,7 @@ export function buildClinicSuggestionFromFields(
 
 export function buildManualClinicPublicLookupSuggestion(
 	fields: UpdateClinicProfileInput,
+	isRu = false,
 ): ClinicPublicLookupSuggestion | null {
 	const suggestion = buildClinicSuggestionFromFields(fields);
 	if (!suggestion) return null;
@@ -136,7 +137,9 @@ export function buildManualClinicPublicLookupSuggestion(
 		confidence: Math.min(0.74, suggestion.confidence),
 		fields: suggestion.fields,
 		warnings: [
-			"Это очищенные реквизиты из введенных данных клиники. Перед сохранением сверить с ФНС, лицензией или документами клиники.",
+			isRu
+				? "Это очищенные реквизиты из введенных данных клиники. Перед сохранением сверить с ФНС, лицензией или документами клиники."
+				: "Это очищенные реквизиты из введенных данных клиники. Перед сохранением сверить с официальным реестром и документами клиники.",
 			...suggestion.warnings,
 		].slice(0, 4),
 	};
@@ -186,7 +189,9 @@ export function addPublicLookupTarget(
 export function buildPublicLookupTargets(
 	clinicSuggestion: SmartImportClinicProfileSuggestion | null,
 	clinicRawText: string,
+	countryCode?: string | null | undefined,
 ): SmartImportPublicLookupTarget[] {
+	const isRu = (countryCode ?? "").trim().toUpperCase() === "RU";
 	const fields = clinicSuggestion?.fields ?? {};
 	const clinicQuery = publicLookupSafeQuery(
 		[fields.legalName, fields.clinicName, fields.address]
@@ -224,26 +229,28 @@ export function buildPublicLookupTargets(
 			nextAction:
 				"Сверить адрес, телефон и сайт, затем внести в профиль клиники.",
 		});
-		addPublicLookupTarget(targets, {
-			kind: "maps",
-			title: "Яндекс.Карты: карточка клиники",
-			query,
-			url: `https://yandex.ru/maps/?text=${encoded(query)}`,
-			privacy:
-				"Только название и адрес клиники; пациентские данные и снимки не вставлять.",
-			nextAction:
-				"Проверить карточку, часы, телефон, сайт и совпадение адреса.",
-		});
-		addPublicLookupTarget(targets, {
-			kind: "maps",
-			title: "2ГИС: карточка и филиалы",
-			query,
-			url: `https://2gis.ru/search/${encoded(query)}`,
-			privacy:
-				"Искать организацию по публичным реквизитам клиники; без выгрузок пациентов.",
-			nextAction:
-				"Проверить филиалы, адреса, телефоны и сайт по карточке 2ГИС.",
-		});
+		if (isRu) {
+			addPublicLookupTarget(targets, {
+				kind: "maps",
+				title: "Яндекс.Карты: карточка клиники",
+				query,
+				url: `https://yandex.ru/maps/?text=${encoded(query)}`,
+				privacy:
+					"Только название и адрес клиники; пациентские данные и снимки не вставлять.",
+				nextAction:
+					"Проверить карточку, часы, телефон, сайт и совпадение адреса.",
+			});
+			addPublicLookupTarget(targets, {
+				kind: "maps",
+				title: "2ГИС: карточка и филиалы",
+				query,
+				url: `https://2gis.ru/search/${encoded(query)}`,
+				privacy:
+					"Искать организацию по публичным реквизитам клиники; без выгрузок пациентов.",
+				nextAction:
+					"Проверить филиалы, адреса, телефоны и сайт по карточке 2ГИС.",
+			});
+		}
 		addPublicLookupTarget(targets, {
 			kind: "website_search",
 			title: "Google: официальный сайт клиники",
@@ -253,18 +260,20 @@ export function buildPublicLookupTargets(
 				"Только публичный поиск по клинике; медицинские данные не отправлять.",
 			nextAction: "Найти официальный сайт и контакты для заполнения шаблонов.",
 		});
-		addPublicLookupTarget(targets, {
-			kind: "website_search",
-			title: "Яндекс: официальный сайт клиники",
-			query,
-			url: `https://yandex.ru/search/?text=${encoded(query)}`,
-			privacy:
-				"Только публичный поиск по клинике; не добавлять пациентов, диагнозы, снимки или старые файлы.",
-			nextAction:
-				"Сверить сайт, бренд, телефон и адрес с карточками на картах.",
-		});
+		if (isRu) {
+			addPublicLookupTarget(targets, {
+				kind: "website_search",
+				title: "Яндекс: официальный сайт клиники",
+				query,
+				url: `https://yandex.ru/search/?text=${encoded(query)}`,
+				privacy:
+					"Только публичный поиск по клинике; не добавлять пациентов, диагнозы, снимки или старые файлы.",
+				nextAction:
+					"Сверить сайт, бренд, телефон и адрес с карточками на картах.",
+			});
+		}
 	}
-	if (registryQuery) {
+	if (isRu && registryQuery) {
 		addPublicLookupTarget(targets, {
 			kind: "company_registry",
 			title: "ФНС ЕГРЮЛ/ЕГРИП: юрлицо по ИНН или ОГРН",
@@ -283,7 +292,7 @@ export function buildPublicLookupTargets(
 			nextAction: "Сверить наименование, ОГРН, КПП и юридический адрес.",
 		});
 	}
-	if (licenseQuery) {
+	if (isRu && licenseQuery) {
 		addPublicLookupTarget(targets, {
 			kind: "medical_license_registry",
 			title: "Росздравнадзор: лицензия на меддеятельность",
@@ -298,9 +307,16 @@ export function buildPublicLookupTargets(
 	return targets;
 }
 
-export function dadataToken(vaultTokenOverride?: string | null): string {
+export function dadataToken(
+	vaultTokenOverride?: string | null,
+	options?: { readonly allowGlobalEnvFallback?: boolean | undefined },
+): string {
+	const vault = vaultTokenOverride?.trim() ?? "";
+	if (vault) return vault;
+	if (options?.allowGlobalEnvFallback === false) {
+		return "";
+	}
 	return (
-		vaultTokenOverride?.trim() ||
 		process.env.DENTAL_DADATA_API_KEY?.trim() ||
 		process.env.DADATA_API_KEY?.trim() ||
 		""
@@ -364,12 +380,15 @@ export async function fetchDadataClinicSuggestions(
 	input: ClinicPublicLookupRequest,
 	safeQuery: string,
 	vaultTokenOverride?: string | null,
+	options?: { readonly allowGlobalEnvFallback?: boolean | undefined },
 ): Promise<{
 	status: "not_configured" | "ready" | "error" | "skipped_no_safe_query";
 	suggestions: ClinicPublicLookupSuggestion[];
 	warnings: string[];
 }> {
-	const token = dadataToken(vaultTokenOverride);
+	const token = dadataToken(vaultTokenOverride, {
+		allowGlobalEnvFallback: options?.allowGlobalEnvFallback,
+	});
 	if (!safeQuery)
 		return {
 			status: "skipped_no_safe_query",
@@ -449,7 +468,12 @@ export async function fetchDadataClinicSuggestions(
 export async function buildClinicPublicLookup(
 	input: ClinicPublicLookupRequest,
 	vaultTokenOverride?: string | null,
+	options?: {
+		readonly countryCode?: string | null | undefined;
+		readonly allowGlobalEnvFallback?: boolean | undefined;
+	},
 ) {
+	const isRu = (options?.countryCode ?? "").trim().toUpperCase() === "RU";
 	const rawLookupValues = [
 		input.inn,
 		input.kpp,
@@ -503,6 +527,7 @@ export async function buildClinicPublicLookup(
 		]
 			.filter(Boolean)
 			.join("\n"),
+		options?.countryCode,
 	);
 	const safeQuery =
 		fields.inn ||
@@ -513,12 +538,18 @@ export async function buildClinicPublicLookup(
 				.filter(Boolean)
 				.join(" "),
 		);
-	const providerResult = await fetchDadataClinicSuggestions(
-		input,
-		safeQuery,
-		vaultTokenOverride,
-	);
-	const manualSuggestion = buildManualClinicPublicLookupSuggestion(fields);
+	const providerResult = isRu
+		? await fetchDadataClinicSuggestions(input, safeQuery, vaultTokenOverride, {
+				allowGlobalEnvFallback: options?.allowGlobalEnvFallback,
+			})
+		: {
+				status: "not_configured" as const,
+				suggestions: [] as ClinicPublicLookupSuggestion[],
+				warnings: [
+					"Автоподстановка по российским реестрам отключена для выбранной страны клиники; доступны общие ссылки поиска.",
+				],
+			};
+	const manualSuggestion = buildManualClinicPublicLookupSuggestion(fields, isRu);
 	const suggestions = uniqueClinicPublicLookupSuggestions(
 		manualSuggestion
 			? [...providerResult.suggestions, manualSuggestion]
@@ -534,10 +565,12 @@ export async function buildClinicPublicLookup(
 		publicLookupTargets,
 		warnings: [
 			...providerResult.warnings,
-			"Запрос публичного профиля клиники принимает только ИНН/ОГРН/КПП/название/адрес/лицензию. Пациентов, телефоны пациентов и снимки сюда не отправлять.",
+			"Запрос публичного профиля клиники принимает только налоговый номер, регистрационный номер, название, адрес и лицензию. Пациентов, телефоны пациентов и снимки сюда не отправлять.",
 		],
 		nextAction: suggestions.length
-			? "Сверить найденные реквизиты с ФНС/документами и перенести в профиль клиники."
+			? isRu
+				? "Сверить найденные реквизиты с ФНС/документами и перенести в профиль клиники."
+				: "Сверить найденные реквизиты с официальным реестром и документами клиники."
 			: "Открыть публичные ссылки или настроить ключ сервиса реквизитов в серверных настройках для автоподстановки.",
 	});
 }

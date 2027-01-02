@@ -95,12 +95,22 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 		});
 
 		tokenA = signToken(
-			{ organizationId: orgA, role: "clinic", pairedDevice: "Android Reception A" },
+			{
+				organizationId: orgA,
+				role: "clinic",
+				tokenScope: "mobile_companion",
+				pairedDevice: "Android Reception A",
+			},
 			authTokenSecret(),
 			3600,
 		);
 		tokenB = signToken(
-			{ organizationId: orgB, role: "clinic", pairedDevice: "Android Reception B" },
+			{
+				organizationId: orgB,
+				role: "clinic",
+				tokenScope: "mobile_companion",
+				pairedDevice: "Android Reception B",
+			},
 			authTokenSecret(),
 			3600,
 		);
@@ -150,6 +160,20 @@ describe("Zero-ATS Mobile Companion API (6G Behavioral)", () => {
 			payload: { event: "ringing", phone: "+79991112233", callId: "unauth-1" },
 		});
 		assert.equal(unauth.statusCode, 401);
+
+		const bareTabletToken = signToken(
+			{ organizationId: orgA, role: "clinic", pairedDevice: "Tablet Without Scope" },
+			authTokenSecret(),
+			3600,
+		);
+		const tabletDenied = await app.inject({
+			method: "POST",
+			url: "/api/telephony/mobile-companion/event",
+			headers: { authorization: `Bearer ${bareTabletToken}` },
+			payload: { event: "ringing", phone: "+79991112233", callId: "tablet-deny-1" },
+		});
+		assert.equal(tabletDenied.statusCode, 401);
+		assert.equal(JSON.parse(tabletDenied.body).error, "PairedDeviceRequired");
 
 		const bareStatus = await app.inject({
 			method: "GET",

@@ -25,18 +25,25 @@ const DADATA_VAULT_KEYS = [
 async function readClinicLookupContext(
 	organizationId: string | undefined,
 	includeVaultToken: boolean,
-): Promise<{ readonly onboardingCompleted: boolean; readonly vaultToken: string | null }> {
+): Promise<{
+	readonly onboardingCompleted: boolean;
+	readonly countryCode: string | null;
+	readonly vaultToken: string | null;
+}> {
 	if (!organizationId) {
-		return { onboardingCompleted: true, vaultToken: null };
+		return { onboardingCompleted: true, countryCode: null, vaultToken: null };
 	}
 	return await withTenantReadCtx(organizationId, async (tx) => {
 		const [orgRow] = await tx
-			.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
+			.select({
+				workspaceFeatureFlags: organizations.workspaceFeatureFlags,
+				countryCode: organizations.countryCode,
+			})
 			.from(organizations)
 			.where(eq(organizations.id, organizationId))
 			.limit(1);
 		if (!orgRow) {
-			return { onboardingCompleted: true, vaultToken: null };
+			return { onboardingCompleted: true, countryCode: null, vaultToken: null };
 		}
 		const flags =
 			orgRow.workspaceFeatureFlags &&
@@ -46,8 +53,12 @@ async function readClinicLookupContext(
 				: null;
 		const onboardingCompleted =
 			flags !== null && Reflect.get(flags, "onboardingCompleted") === true;
+		const countryCode =
+			typeof orgRow.countryCode === "string" && orgRow.countryCode.trim()
+				? orgRow.countryCode.trim().toUpperCase()
+				: null;
 		if (!includeVaultToken) {
-			return { onboardingCompleted, vaultToken: null };
+			return { onboardingCompleted, countryCode, vaultToken: null };
 		}
 		for (const secretKey of DADATA_VAULT_KEYS) {
 			const resolved = await resolveOperationalVaultSecret(
@@ -56,10 +67,14 @@ async function readClinicLookupContext(
 				{ tx },
 			);
 			if (resolved?.plaintext?.trim()) {
-				return { onboardingCompleted, vaultToken: resolved.plaintext.trim() };
+				return {
+					onboardingCompleted,
+					countryCode,
+					vaultToken: resolved.plaintext.trim(),
+				};
 			}
 		}
-		return { onboardingCompleted, vaultToken: null };
+		return { onboardingCompleted, countryCode, vaultToken: null };
 	});
 }
 
@@ -100,7 +115,10 @@ export function registerClinicPublicLookupRoutes(app: FastifyInstance): void {
 							"Для поиска реквизитов клиники после завершения настройки требуется вход сотрудника.",
 					});
 				}
-				return await buildClinicPublicLookup(body, lookupCtx.vaultToken);
+				return await buildClinicPublicLookup(body, lookupCtx.vaultToken, {
+					countryCode: lookupCtx.countryCode,
+					allowGlobalEnvFallback: !isClinicOnlyToken,
+				});
 			} catch (error) {
 				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.code(500).send({

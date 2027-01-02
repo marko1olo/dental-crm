@@ -13,7 +13,7 @@ import {
 	getClinicTodayYmd,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
@@ -177,15 +177,10 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				.limit(1);
 
 			if (requestedClinicId && !clinicRow) {
-				reply.code(404).send({
+				return reply.code(404).send({
 					error: "ClinicNotFound",
 					message: "Выбранный филиал не найден в текущей клинике.",
 				});
-				return {
-					clinic: { name: null, phone: null, guestWifiSsid: null, timezone: resolveClinicTimeZone(null) },
-					dateYmd: getClinicTodayYmd(resolveClinicTimeZone(null), new Date()),
-					items: [],
-				};
 			}
 
 			const isPrePinClinicToken = principal.authMode === "clinic_token";
@@ -208,6 +203,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const dateYmd = getClinicTodayYmd(timezone, now);
 			const { startUtc, endUtc } = getClinicDayBoundsUtc(dateYmd, timezone);
 
+			const plannedGraceCutoff = new Date(now.getTime() - 30 * 60_000);
 			const todayAppointments =
 				scopedChairIds.length > 0
 					? await tx
@@ -224,12 +220,22 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 								and(
 									eq(appointments.organizationId, organizationId),
 									inArray(appointments.chairId, scopedChairIds),
-									inArray(appointments.status, ["planned", "confirmed", "arrived", "in_treatment"]),
 									gte(appointments.startsAt, startUtc),
 									lt(appointments.startsAt, endUtc),
+									or(
+										inArray(appointments.status, ["arrived", "in_treatment"]),
+										and(
+											inArray(appointments.status, ["planned", "confirmed"]),
+											gte(appointments.endsAt, plannedGraceCutoff),
+										),
+									),
 								),
 							)
-							.orderBy(asc(appointments.startsAt), asc(appointments.id))
+							.orderBy(
+								sql`CASE ${appointments.status} WHEN 'arrived' THEN 0 WHEN 'in_treatment' THEN 1 WHEN 'confirmed' THEN 2 WHEN 'planned' THEN 3 ELSE 4 END`,
+								asc(appointments.startsAt),
+								asc(appointments.id),
+							)
 							.limit(12)
 					: [];
 

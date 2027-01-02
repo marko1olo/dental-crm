@@ -157,13 +157,34 @@ export async function registerWarmLanStandbyRoutes(app: FastifyInstance): Promis
 		path: "/api/network/lan-standby/status",
 		permission: lanReadPermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ tx, organizationId }) => {
+		handler: async ({ tx, principal, organizationId }) => {
 			const status = await getWarmStandbyClusterStatusInTx(tx, organizationId);
+			const snapshotSigningEnabled = isSnapshotSigningEnabled();
+			if (principal.authMode === "clinic_token") {
+				return {
+					ok: true,
+					status: {
+						organizationId: status.organizationId,
+						fencingEpoch: status.fencingEpoch,
+						heartbeatTimeoutSeconds: status.heartbeatTimeoutSeconds,
+						currentChangeLogHeadSeq: status.currentChangeLogHeadSeq,
+						primaryNode: null,
+						standbyNodes: [],
+						fencedNodes: [],
+						healthStatus: status.healthStatus,
+						canPromote: false,
+						promoteBlockReason: null,
+						lastFailover: null,
+						evaluatedAt: status.evaluatedAt,
+						snapshotSigningEnabled,
+					},
+				};
+			}
 			return {
 				ok: true,
 				status: {
 					...status,
-					snapshotSigningEnabled: isSnapshotSigningEnabled(),
+					snapshotSigningEnabled,
 				},
 			};
 		},

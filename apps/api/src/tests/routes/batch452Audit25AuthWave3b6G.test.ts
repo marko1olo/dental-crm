@@ -431,12 +431,39 @@ describe("Batch452: Audit25 Auth Wave 3b (PG18 + Fastify 6G)", () => {
 		assert.equal(pubRes.statusCode, 404);
 		assert.equal(pubRes.json<{ error?: string }>().error, "ImplantPassportNotFound");
 
-		// Hybrid Android companion event bridge accepts paired clinic device token
-		const mcRes = await app.inject({
+		// Hybrid Android companion event bridge rejects unscoped pairedDevice tablet token
+		const mcTabletDenied = await app.inject({
 			method: "POST",
 			url: "/api/telephony/mobile-companion/event",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicTokenWithRole,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {
+				event: "ringing",
+				phone: "+79004520001",
+				callId: `b452-mc-deny-${Date.now()}`,
+				deviceLabel: "Tablet Unscoped",
+			},
+		});
+		assert.equal(
+			mcTabletDenied.statusCode,
+			401,
+			`mobile-companion/event unscoped pairedDevice must be rejected -> ${mcTabletDenied.statusCode}: ${mcTabletDenied.body}`,
+		);
+		assert.equal(mcTabletDenied.json<{ error?: string }>().error, "PairedDeviceRequired");
+
+		// Hybrid Android companion event bridge accepts explicitly scoped mobile_companion token
+		const mobileCompanionToken = signToken(
+			{ organizationId: ORG_A, role: "clinic", tokenScope: "mobile_companion" },
+			TEST_SECRET,
+			3600,
+		);
+		const mcRes = await app.inject({
+			method: "POST",
+			url: "/api/telephony/mobile-companion/event",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: mobileCompanionToken,
 				"idempotency-key": randomUUID(),
 			},
 			payload: {

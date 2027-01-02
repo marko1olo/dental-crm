@@ -132,18 +132,44 @@ export function formatLoungeDoctorRoleRu(role: string | null | undefined): strin
 		case "owner":
 		case "head_doctor":
 		case "chief_doctor":
+		case "director":
 			return "Главный врач";
+		case "manager":
+			return "Управляющий";
+		case "accountant":
+			return "Бухгалтер";
+		case "senior_admin":
+			return "Старший администратор";
 		case "admin":
 		case "administrator":
 			return "Администратор";
+		case "registrar":
+			return "Регистратор";
+		case "senior_nurse":
+			return "Старшая медсестра";
 		case "hygienist":
 			return "Гигиенист";
 		case "assistant":
 			return "Ассистент";
-		default: {
-			const trimmed = (role ?? "").trim();
-			return trimmed.length > 0 ? trimmed : "Врач-стоматолог";
-		}
+		case "curator":
+			return "Куратор лечения";
+		case "marketer":
+		case "marketing":
+		case "smm":
+			return "Маркетолог";
+		case "lab_technician":
+		case "dental_technician":
+			return "Зубной техник";
+		case "system_admin":
+			return "Системный администратор";
+		case "call_center":
+		case "callcenter":
+		case "operator":
+		case "call_center_operator":
+		case "network_callcenter":
+			return "Оператор записи";
+		default:
+			return "Специалист";
 	}
 }
 

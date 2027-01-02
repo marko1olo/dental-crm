@@ -72,7 +72,8 @@ const verifyPairSchema = z
 	.object({
 		token: z.string().min(1),
 		pin: z.string().min(1),
-		deviceName: z.string().optional(),
+		deviceName: z.string().trim().max(120).optional(),
+		deviceFingerprint: z.string().trim().min(4).max(200).optional(),
 	})
 	.strict();
 
@@ -113,7 +114,7 @@ export interface ActivePairingNonceEntry {
 const DEFAULT_PAIRING_TTL_SECONDS = 15 * 60; // 15 minutes fresh pairing window
 const MAX_PAIRING_NONCE_PIN_FAILURES = 10;
 const AUTO_JOIN_ROUTE_MAX_FAILURES = 5;
-const AUTO_JOIN_GLOBAL_MAX_FAILURES = 30;
+const AUTO_JOIN_TOKEN_MAX_FAILURES = 30;
 const AUTO_JOIN_ROUTE_WINDOW_MS = 5 * 60 * 1000;
 
 const PAIRING_DELEGATE_ALLOWED_ROLES = new Set([
@@ -129,10 +130,6 @@ interface AutoJoinRouteRateLimitEntry {
 	lockedUntil: number;
 }
 
-let globalAutoJoinFailedAttempts = 0;
-let globalAutoJoinLastFailedAt = 0;
-let globalAutoJoinLockedUntil = 0;
-
 const activePairingNonces = new BoundedTtlMap<string, ActivePairingNonceEntry>({
 	maxEntries: 1024,
 	ttlMs: DEFAULT_PAIRING_TTL_SECONDS * 1000,
@@ -145,6 +142,17 @@ const autoJoinRouteRateLimits = new BoundedTtlMap<string, AutoJoinRouteRateLimit
 	maxEntries: 2048,
 	ttlMs: AUTO_JOIN_ROUTE_WINDOW_MS * 2,
 });
+const autoJoinTokenRateLimits = new BoundedTtlMap<string, AutoJoinRouteRateLimitEntry>({
+	maxEntries: 2048,
+	ttlMs: AUTO_JOIN_ROUTE_WINDOW_MS * 2,
+});
+
+function hashRateLimitTokenKey(rawToken: string | undefined): string | null {
+	if (!rawToken) return null;
+	const clean = rawToken.trim();
+	if (!clean) return null;
+	return crypto.createHash("sha256").update(clean.slice(0, 512)).digest("hex");
+}
 
 export function isPrivateOrLoopbackIp(rawIp: string): boolean {
 	const ip = rawIp.trim().replace(/^::ffff:/i, "");
@@ -171,18 +179,23 @@ export function isPrivateOrLoopbackIp(rawIp: string): boolean {
 
 export function checkAutoJoinRouteRateLimit(
 	clientIp: string,
+	rawTokenKey?: string,
 ): { locked: boolean; retryAfterSeconds?: number | undefined } {
 	const now = Date.now();
-	if (globalAutoJoinLockedUntil > now) {
-		return {
-			locked: true,
-			retryAfterSeconds: Math.max(1, Math.ceil((globalAutoJoinLockedUntil - now) / 1000)),
-		};
-	}
-	if (globalAutoJoinLastFailedAt > 0 && now - globalAutoJoinLastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS) {
-		globalAutoJoinFailedAttempts = 0;
-		globalAutoJoinLastFailedAt = 0;
-		globalAutoJoinLockedUntil = 0;
+	const tokenHash = hashRateLimitTokenKey(rawTokenKey);
+	if (tokenHash) {
+		const tokenEntry = autoJoinTokenRateLimits.get(tokenHash);
+		if (tokenEntry) {
+			if (tokenEntry.lockedUntil > now) {
+				return {
+					locked: true,
+					retryAfterSeconds: Math.max(1, Math.ceil((tokenEntry.lockedUntil - now) / 1000)),
+				};
+			}
+			if (now - tokenEntry.lastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS) {
+				autoJoinTokenRateLimits.delete(tokenHash);
+			}
+		}
 	}
 	const entry = autoJoinRouteRateLimits.get(clientIp);
 	if (!entry) return { locked: false };
@@ -200,22 +213,27 @@ export function checkAutoJoinRouteRateLimit(
 
 export function recordAutoJoinRouteFailure(
 	clientIp: string,
+	rawTokenKey?: string,
 ): { locked: boolean; retryAfterSeconds?: number | undefined } {
 	const now = Date.now();
-	if (globalAutoJoinLastFailedAt > 0 && now - globalAutoJoinLastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS) {
-		globalAutoJoinFailedAttempts = 0;
+	let tokenLocked = false;
+	const tokenHash = hashRateLimitTokenKey(rawTokenKey);
+	if (tokenHash) {
+		let tokenEntry = autoJoinTokenRateLimits.get(tokenHash);
+		if (
+			!tokenEntry ||
+			(tokenEntry.lockedUntil <= now && now - tokenEntry.lastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS)
+		) {
+			tokenEntry = { failedAttempts: 0, lastFailedAt: now, lockedUntil: 0 };
+			autoJoinTokenRateLimits.set(tokenHash, tokenEntry);
+		}
+		tokenEntry.failedAttempts += 1;
+		tokenEntry.lastFailedAt = now;
+		if (tokenEntry.failedAttempts >= AUTO_JOIN_TOKEN_MAX_FAILURES) {
+			tokenEntry.lockedUntil = now + AUTO_JOIN_ROUTE_WINDOW_MS;
+			tokenLocked = true;
+		}
 	}
-	globalAutoJoinFailedAttempts += 1;
-	globalAutoJoinLastFailedAt = now;
-	if (globalAutoJoinFailedAttempts >= AUTO_JOIN_GLOBAL_MAX_FAILURES) {
-		globalAutoJoinLockedUntil = now + AUTO_JOIN_ROUTE_WINDOW_MS;
-		globalAutoJoinFailedAttempts = 0;
-		return {
-			locked: true,
-			retryAfterSeconds: Math.ceil(AUTO_JOIN_ROUTE_WINDOW_MS / 1000),
-		};
-	}
-
 	let entry = autoJoinRouteRateLimits.get(clientIp);
 	if (
 		!entry ||
@@ -233,6 +251,12 @@ export function recordAutoJoinRouteFailure(
 			retryAfterSeconds: Math.ceil(AUTO_JOIN_ROUTE_WINDOW_MS / 1000),
 		};
 	}
+	if (tokenLocked) {
+		return {
+			locked: true,
+			retryAfterSeconds: Math.ceil(AUTO_JOIN_ROUTE_WINDOW_MS / 1000),
+		};
+	}
 	return { locked: false };
 }
 
@@ -242,15 +266,14 @@ export function resetAutoJoinRouteRateLimit(clientIp: string): void {
 
 export function clearAutoJoinRateLimitsForTest(): void {
 	autoJoinRouteRateLimits.clear();
-	globalAutoJoinFailedAttempts = 0;
-	globalAutoJoinLastFailedAt = 0;
-	globalAutoJoinLockedUntil = 0;
+	autoJoinTokenRateLimits.clear();
 }
 
 export function purgeExpiredPairingNonces(): void {
 	activePairingNonces.pruneExpired();
 	usedPairingNonces.pruneExpired();
 	autoJoinRouteRateLimits.pruneExpired();
+	autoJoinTokenRateLimits.pruneExpired();
 }
 
 export function getActivePairingNoncesCount(): number {
@@ -261,6 +284,7 @@ export function clearPairingNoncesForTest(): void {
 	activePairingNonces.clear();
 	usedPairingNonces.clear();
 	autoJoinRouteRateLimits.clear();
+	autoJoinTokenRateLimits.clear();
 }
 
 export function hasActivePairingNonceForOrg(organizationId: string): boolean {
@@ -395,7 +419,7 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 					step: 1,
 					title: "Параметры мобильного хот-спота",
 					description:
-						"Нажмите Win+I -> 'Сеть и Интернет' -> 'Мобильный хот-спот' (или запустите 'ms-settings:network-mobilehotspot').",
+						"Нажмите Win+I → 'Сеть и Интернет' → 'Мобильный хот-спот' (или запустите 'ms-settings:network-mobilehotspot').",
 					command: "ms-settings:network-mobilehotspot",
 				},
 				{
@@ -625,7 +649,15 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 						"Подтверждение QR-кода сопряжения доступно только из локальной сети клиники.",
 				});
 			}
-			const preCheckLimit = checkAutoJoinRouteRateLimit(clientIp);
+			const rawBodyRecord =
+				request.body && typeof request.body === "object" && !Array.isArray(request.body)
+					? request.body
+					: null;
+			const rawTokenForLimit =
+				rawBodyRecord && typeof Reflect.get(rawBodyRecord, "token") === "string"
+					? String(Reflect.get(rawBodyRecord, "token"))
+					: undefined;
+			const preCheckLimit = checkAutoJoinRouteRateLimit(clientIp, rawTokenForLimit);
 			if (preCheckLimit.locked) {
 				const retryAfter = preCheckLimit.retryAfterSeconds ?? 300;
 				reply.header("Retry-After", String(retryAfter));
@@ -638,7 +670,7 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			}
 
 			const rejectWithRateLimit = (statusCode: number, payload: Record<string, unknown>) => {
-				const failLimit = recordAutoJoinRouteFailure(clientIp);
+				const failLimit = recordAutoJoinRouteFailure(clientIp, rawTokenForLimit);
 				if (failLimit.locked) {
 					const retryAfter = failLimit.retryAfterSeconds ?? 300;
 					reply.header("Retry-After", String(retryAfter));
@@ -660,7 +692,7 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const { token, pin, deviceName } = parseRes.data;
+			const { token, pin, deviceName, deviceFingerprint } = parseRes.data;
 			purgeExpiredPairingNonces();
 
 			if (usedPairingNonces.has(token)) {
@@ -806,12 +838,15 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			activePairingNonces.delete(nonce);
 			usedPairingNonces.set(nonce, true);
 
-			// Issue valid clinic token
+			// Issue scoped clinic tablet token (never grants mobile_companion / pbx_bridge / mesh_bridge / sync_replicate)
+			const cleanDeviceName = (deviceName?.trim() || "Tablet Client").slice(0, 120);
 			const clinicToken = signToken(
 				{
 					organizationId: orgId,
 					role: "clinic",
-					pairedDevice: deviceName || "Tablet Client",
+					tokenScope: "paired_tablet",
+					pairedDevice: cleanDeviceName,
+					...(deviceFingerprint ? { deviceFingerprint } : {}),
 				},
 				authTokenSecret(),
 				60 * 60 * 24 * 7, // 7 days persistent tablet link

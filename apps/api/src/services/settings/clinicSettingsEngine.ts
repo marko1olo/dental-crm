@@ -832,11 +832,23 @@ export async function upsertWorkstationHeartbeat(input: {
 	lanIp?: string | null | undefined;
 	appVersion?: string | null | undefined;
 	restrictToTelemetryOnly?: boolean | undefined;
+	tokenDeviceFingerprint?: string | null | undefined;
 	tx?: TenantDb | undefined;
 }) {
+	const MAX_CLINIC_TOKEN_WORKSTATIONS = 50;
 	const now = new Date();
 	const run = async (tx: TenantDb) => {
 		if (input.restrictToTelemetryOnly === true) {
+			if (
+				input.tokenDeviceFingerprint !== undefined &&
+				input.tokenDeviceFingerprint !== null &&
+				input.tokenDeviceFingerprint !== input.deviceFingerprint
+			) {
+				throw new SettingsEngineValidationError(
+					"Токен устройства не соответствует указанному идентификатору рабочей станции.",
+					403,
+				);
+			}
 			if (
 				input.nodeRole === "server_host" ||
 				input.localBridgesJson !== undefined ||
@@ -850,6 +862,9 @@ export async function upsertWorkstationHeartbeat(input: {
 					403,
 				);
 			}
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtextextended(${`ws_fp:${input.organizationId}:${input.deviceFingerprint}`}, 0))`,
+			);
 			const [existingWs] = await tx
 				.select({
 					id: workstationProfiles.id,
@@ -867,6 +882,15 @@ export async function upsertWorkstationHeartbeat(input: {
 				.for("update")
 				.limit(1);
 			if (existingWs) {
+				if (
+					input.tokenDeviceFingerprint !== undefined &&
+					input.tokenDeviceFingerprint !== input.deviceFingerprint
+				) {
+					throw new SettingsEngineValidationError(
+						"Обновление существующей рабочей станции требует входа сотрудника или токена, привязанного к этому устройству.",
+						403,
+					);
+				}
 				if (existingWs.nodeRole === "server_host") {
 					throw new SettingsEngineValidationError(
 						"Обновление профиля главного сервера требует входа сотрудника.",
@@ -885,6 +909,24 @@ export async function upsertWorkstationHeartbeat(input: {
 				) {
 					throw new SettingsEngineValidationError(
 						"Изменение класса производительности рабочей станции требует входа сотрудника.",
+						403,
+					);
+				}
+			} else if (input.tokenDeviceFingerprint === null) {
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtextextended(${`ws_cap:${input.organizationId}`}, 0))`,
+				);
+				const [countRow] = await tx
+					.select({ total: sql<number>`count(*)::int` })
+					.from(workstationProfiles)
+					.where(eq(workstationProfiles.organizationId, input.organizationId));
+				const currentCount =
+					typeof countRow?.total === "number"
+						? countRow.total
+						: Number.parseInt(String(countRow?.total ?? ""), 10);
+				if (!Number.isFinite(currentCount) || currentCount >= MAX_CLINIC_TOKEN_WORKSTATIONS) {
+					throw new SettingsEngineValidationError(
+						"Превышен лимит автоматической регистрации рабочих станций. Выполните вход сотрудника.",
 						403,
 					);
 				}
