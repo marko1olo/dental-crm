@@ -183,3 +183,21 @@
 > - **✅ `DemoModeBanner` (`100d279b85`):** `< xl` использует `<DenteSelect>` (фикс клиппинга `768px`/`1440px` и сжатия пилюли `Главврач`).
 > - **🔴 `tablet768-sidebar-topbar` (`67f0debb REVISE 5.8/10`, R2 `868b4c3b`):** **`overflowMobileGridShields.css:6-11`** (`topbar.left = -12` срезает логотип на `767px`), оставшиеся `840px`/`max-[768px]`/`<=768` сайты, `1024×768` Icon Rail прячет `Смена/Расписание/Пациенты` + `44px` кнопки TopBar вместо `36px`.
 > *Ранее `19:56` (`HEAD = 08ec1cbe9f`):* ✅ `mobile390-patients-lab` R2 (`ACCEPT 9.4/9.5`): `DenteVirtualList` с точным `maxHeight` (`19px` над FAB, `Долг: 80 500 ₽` целиком виден на `390×844`), `Наряды v` в 1 строку, голый `<Sparkles />` убран из 52px топбара `#lab`. **Правило `odontogram-dark-32` (`REJECT 5.5/7.5` → R2 `REVISE 7.3/10` → R3 `a7fb268e`):** на `390×844` в профиле пациента запрещены `2×2` контакты, `Семейный счёт` над вкладками, `3×` дубли `[Приём]` и двухстрочные плашки статусов (цель `~260–340px` до вкладок).
+
+---
+
+### [DocsSync-Wave59 Archive 1:1 — 2027-01-02] .agents/MOBILE_DESIGN_APPLE_HIG.md L3..L15
+
+> **Срез `2027-01-02` (`HEAD = 01cd9c9e81`, `DocsSync-Wave58` — `B559` `1f69529f47` ✅, `B533` `6dade016e0` ✅, `waveD_r7 ACCEPT` + `Audit54-RO`):**
+> - **✅ В `HEAD = 01cd9c9e81`:** `1f69529f47` (`B559 waveB_r7`) — `051` компактный empty+CTA, `058` центр + `initialFocus="surface"`, `041/042`; `6dade016e0` (`B533 waveA_r6`) — светлая пилюля `15.25:1`. **`waveD` закрыта** (`waveD_r7 059` **ACCEPT `9.65/9.80`**); `waveC_r6` **ACCEPT `9.83/9.78`**; `waveA_r5` `002` mobile `OVERLAPPING_CONTROLS 14×44` + `hdr=183` → `B556`.
+> - **🚨 Новая Layer-0 находка `Batch559` (`390×844`):** **`apps/web/src/components/ui/ResponsiveModalSurface.tsx:136-160`** — `initialFocus="auto"` автоматически фокусирует поле поиска вверху модалки и **поднимает экранную клавиатуру на `390×844`** при открытии (в `058` локально выставлен `initialFocus="surface"`; требуется Layer-0 фикс дефолта!).
+> - **🔴 Открыто (`Audit54-RO`):**
+>   * **`MobileShiftCockpitFacade.tsx:5`** импортирует `mobile-shift.css` (и транзитивно `shiftCashTransactions.css`) **вне `@layer`**, перебивая Tailwind v4!
+>   * **`4` самописные мобильные шторки мимо `ResponsiveModalSurface`:** `MobileShiftCashInSheet`, `MobileShiftCashOutSheet`, `MobileShiftConsumablesSheet`, `MobileInventoryInboundDrawer` (нет `Escape`/Android Back, focus-trap, `handleSafeClose` при активном `POST`; вшиты `3000`/`[1000..10000]`).
+>   * **Тач/вёрстка/поповер:** `PatientChildRepresentativeSection.tsx:85` (`<44px` «Взять телефон ребёнка»), `MobileShiftCockpitFacade.tsx:197` (`font-mono` на деньгах), `22` прод-файла с `hidden md:block`, `StudioModalHeader.tsx:642-672` (нет `StudioHeaderMoreMenu`), `PatientBirthDateRow.tsx:41` (`max-md:px-3` проигрывает `DenteButton`).
+>
+> **Срез `2027-01-02` (`HEAD = a075257be3`, `DocsSync-Wave57` — `B559` `60e06f2c8a` ✅, `waveD_r7` `e6d785a062` ✅, `B585` `b7ae3a4c66` ✅ + `Audit50/52-RO`):**
+> - **✅ В `HEAD = a075257be3` (`Wave57`):** **`B585` (`b7ae3a4c66`)** — мобильные кнопки закрытия подняты до **`44×44px`** (`inventoryDrawerModal.css:63-64`, `shiftCashTransactions.css`) и выполнен **2FP `git rm AccessSecurityHero.tsx`** (`0` прод-импортов); **`B559` (`60e06f2c8a`)** — `waveB_r5→r6` (recalls/hygiene/telephony); **`e6d785a062` (`B530 waveD_r7`)** — **только `059 KB`** (scroll fade, compact cards, unified roles, mixed payment copy).
+> - **📊 VisualQA (`r5/r6/r7` вердикты; локальных `docs/proofs/wave*_r5/r6/r7` на диске нет):** `waveC_r6` **ACCEPT `9.83`**, `waveD_r6` **`12/16` ACCEPT**, `waveD_r7` только `059`, `waveB_r6`, `waveA_r5`.
+> - **🔴 Открыто (`Audit50-RO` + roadmap):** `11` inline JSX `backdropFilter` мимо `.low-spec-mode` (вкл. `SensorStudyMobileBar.tsx:37` `blur(20px)`, `ToothRadialMenu.tsx:64`, `VoiceDictationOverlay.tsx:120`) + CSS без `.low-spec-mode` (`modalBackdrop.css:34-39` только `data-perf="low"`, `inventoryDrawerModal.css:8-9`, `shiftCashTransactions.css:15-16`); **`DenteButton :where()` roadmap** (снять борьбу специфичности с `max-md:px-*/text-*`, `dente_button_max_md_override_trap = 89/43`).
+>

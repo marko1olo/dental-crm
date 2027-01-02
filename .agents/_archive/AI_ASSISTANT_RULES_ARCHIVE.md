@@ -141,3 +141,32 @@
 > - **✅ `c52d6aa684` (`B309`, `21` ф., `10/10 mut`, `4/4 ×2`, `7/7` regress) · `04601ff82b` (`B297`, `13` ф., `12/12 mut`, `6/6 ×2`, `66/66` regress) · `c9bd3bb6b2` (`B291`, `15` ф., `13/13 mut`, `5/5 ×2`):** **`apps/api/src/ai/` `\bNumber\([^;\n]*Kopecks` `22 → 0`** через SSOT `requireSafeKopecksNumber` (`apps/api/src/core/safeJson.ts:51-57`), прямой `bigint` в `kopecksToNumericString` (`7 → 0`), строгая проверка аргументов `mcpFiscalHandlers.ts`; в Copilot (`copilotActionConfirmCard.css`, `copilotProactiveAlertBody.css`, `copilotProactiveAlertHeader.css`) исправлен контраст WCAG AA во всех `11` темах и удалены `3` пустых CSS-блока; в `B309` белый текст в `CopilotVoiceStenographer.css` и `copilotStudio.css` заменён на `--bad-bg`/`--bad-fg` (`>=5.24:1`).
 > - **🟡 Открыто (`Wave35`):** 4-State PNG Copilot — в тихом окне `24 экрана`; риск `--warn-border` в `contrast`/`cyber_xray` (`01-tokens.css:295` наследуется от `:root`). *(Детали `B312` `8d73db0ca5` и `B334` `92c776adbf` — в `SYSTEMIC_ROT_RATCHET.md`.)*
 >
+
+---
+
+### [DocsSync-Wave59 Archive 1:1 — 2027-01-02] .agents/AI_ASSISTANT_RULES.md L4..L16
+
+> **Срез `2027-01-02` (`HEAD = 01cd9c9e81`, `DocsSync-Wave58` — `B582/B588/B589/B594` ✅ + `Audit56-RO`):**
+> - **✅ В `HEAD = 01cd9c9e81` (`Wave58`):** `B589` (`c6744a1068`) — `setup_complete` handshake, PCM flush, per-turn stream tracker, `confirmation_required`, снят хардкод `"caries"`, сохранены `additionalContext` и `totalActiveCount`; `B588` (`630a49ca08`) — `session_ready`/TOCTOU, изоляция BYOK/org/model, sync RBAC+Ed25519 clock, `HARD_LOCK` на отмену визита, SQL `activeCount`; `B582` (`8de371d29a`) — неразрушающий `configureClinicSetupTool`; `B594` (`bac0efe061`) — copilot `fadeIn` / без «СтАР».
+> - **🔴 Открыто (`Audit56-RO`):** `aiModelsSyncRoutes.ts:84-86` использует строковый список `owner | system_admin` вместо `PERMISSIONS` enum (`8bo`); `speechLive` / `modelHealthEngine` перепроверить по актуальным путям; `ai_jobs` дубли индексов (`:7655/7663`, `DDL 0365+`).
+>
+> **Срез `2027-01-02` (`HEAD = a075257be3`, `DocsSync-Wave57` — `Audit52-RO` + Addendum, `B581..B592` в работе):**
+> - **🔴 Открыто из `Audit52-RO` (`ROT-AUDIT52-01..10`, часть уже в WT):**
+>   * **`ROT-AUDIT52-01` [Blocker]:** Live STT handshake рассинхрон — `speechLive.ts:246,461,832-855,965,1039` шлёт только **`setup_complete`** (без `ackType` на subprotocol-билете), а `audioStreamTransport.ts:403,413-424,451` ждёт `session_ready || auth_ok` (`0` совпадений `setup_complete` в `apps/web/src`!) — 10с таймаут и тихий откат на Whisper (оба теста — зеркальные моки).
+>   * **`ROT-AUDIT52-02` [Critical]:** кросс-тенантный/кросс-модельный cooldown — `modelManifestV2.ts:471-585` + `agentRouterCore.ts:957-965` (пишут BYOK-ошибки глобально), `keyRotationEngine.ts:312-318,640-660` (`"google_family"`), `modelHealthEngine.ts:38,294-352` (`poolSize=1`), **Addendum: `bidiConnectionManager.ts:890-899`** (`recordProviderKeyFailure` ДО `if (this.options.apiKey || this.usingSealedGateway) return;`).
+>   * **`ROT-AUDIT52-03` [Critical]:** `useCopilotStream.ts:154-175` (мемоизирует `createStreamEventHandler` 1 раз — утечка `tracker`/`liveSteps` между ходами, `slice(0,120)`, потеряны 5 коллбэков), `tool_result` с `confirmation_required` без `setPending` (`copilotStreamEventHandler.ts:242-298` и `copilotStudioStreamHelpers.ts:449-480`), **`copilotStudioStreamHelpers.ts:683,695` (`state: stateCode || "caries"`)**, `copilotStreamReader.ts:24,47,62-63` (`\r\n`, `reader.cancel()`, buffer cap).
+>   * **`ROT-AUDIT52-04` [Critical]:** `aiModelsSyncRoutes.ts:76-89` (`agent.write` мутирует глобальный `syncState` через `manifestEndpointUrl`) + `modelManifestSyncService.ts:539-546` (`clockOffsetMs` ДО проверки Ed25519!).
+>   * **`ROT-AUDIT52-10` [Critical, Addendum]:** `scheduleOverviewAndManageTools.ts:403-417` + `dentalTools/index.ts:549,610-623` — прямой тул `update_appointment_status_or_reschedule({ status: "cancelled" })` без `isHardLockedForArgs` (обход `HARD_LOCK` в `autonomous`!).
+>   * **`ROT-AUDIT52-08/09` [Major]:** `audioStreamTransport.ts:480-505,520-536,567-574` (`pcmRingBuffer` drop, зомби-фолбэк, `4002/4029`), `useUnifiedDictation.ts:285,520` (`visitId: null->uuid` стирает диктовку), `speechLive.ts:246,803,1068-1079` (ticket TOCTOU, raw base64, backpressure), **`contextStoreReader.ts:115-128,271-281,328-334,441-452`** + `systemPromptBuilder.ts:384-396` (режет `additionalContext`/`anamnesis`/`objectiveStatus`/`recommendations`/долг/план/КТ, фантомный `activeDoctor` `staff.find`), `copilotStudioStreamHelpers.ts:508-545` (фейковый diff на read-only) и `:624` (`"Клинический протокол СтАР"` на финансах). **`[ПРОВЕРЕНО: ЧИСТО]` (`Audit52-RO`):** `compactStaticPrefix`, `sessionInit`, `0` model hardcodes в `copilot/`, `copilotStreamProtocol`, `manageBillingCashboxTool`, `agentChatRoutes:953`, `geminiTtsAdapter:586-590`, `0` `ELSE true` в `apps/api/src`.
+>
+
+### [DocsSync-Wave59 Archive 1:1 — 2027-01-02] .agents/AI_ASSISTANT_RULES.md L19..L26
+
+> **Срез `2026-12-31` (`Audit09-Full-RO` `93.1 KB` интегрирован; `B402` `5db37cbecb` ✅ + `B435`/`B436`/`B437` в работе):**
+> - **✅ `5db37cbecb` (`Batch402`, `12/12 mut`):** `CopilotReactTracker.tsx` очищен от `«успешно ...»` (остаток: `copilotStudioHelpers.ts:625`).
+> - **ℹ️ Статус старой краткой заметки:** прежний список из `2.7 KB` заменён полным разбором `Audit09-Full-RO` (`93 083 B / 358 L`) в шапке выше и в [`SYSTEMIC_ROT_RATCHET.md`](../SYSTEMIC_ROT_RATCHET.md) (`1.1–1.20`, `2.1–2.9`, `3.1–3.5`, `4.1–4.4`).
+>
+> **Срез `2026-12-31` (`HEAD = 9fdb1beed2`, `DocsSync-Wave40 / Batch396`):** свежие коммиты (`B379`/`B387`/`B380`/`B392`/`B389`/`B388`) и открытые задачи Copilot/ИИ — в [`00_MASTER_EXECUTION_ORDER.md`](./architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](../SYSTEMIC_ROT_RATCHET.md).
+> Главный закон: ИИ в DENTE — это не услужливый попугай и не процедурный симулятор реальности, а высокоточный клинический и операционный когнитивный харнесс, подчиненный законам доказательной стоматологии (EBM), автономии врача (Мандат 8e) и суверенитету соло-врача (Мандат 8n).
+
+---

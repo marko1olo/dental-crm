@@ -200,3 +200,20 @@
 > - **✅ `bcf2b9c2fb` (`Batch14`):** `34` CSS + `7` TSX модалки ужаты до `<=88dvh` (`flex min-h-0/shrink-0`), `sanitizeTelHref` (`ChairsidePatientQuickBar.tsx:79`), скрыт фейковый `+7800`.
 > - **✅ `cc96b2a667` (`Batch13`):** снят дубль «Закрыть» (`DocumentAuditModalFooter.tsx`), `44px` кнопки дублей (`PatientPotentialDuplicatesList.tsx`), `inputMode="decimal"`.
 >
+
+---
+
+### [DocsSync-Wave59 Archive 1:1 — 2027-01-02] .agents/UI_STANDARDS.md L3..L14
+
+> **Срез `2027-01-02` (`HEAD = 01cd9c9e81`, `DocsSync-Wave58` — `B559` `1f69529f47` ✅, `B533` `6dade016e0` ✅, `waveD_r7 ACCEPT` + `Audit54-RO`):**
+> - **✅ В `HEAD = 01cd9c9e81`:** `6dade016e0` (`B533 waveA_r6`) — light `.dente-pill-active` `var(--ink)` `15.25:1` и «Врач не выбран»; `1f69529f47` (`B559 waveB_r7`) — `041/051/058/042`. **VisualQA:** `waveC_r6` **ACCEPT `9.83/9.78`**, **`waveD` закрыта (`Batch530` закрыт):** `waveD_r7 059` **ACCEPT `9.65/9.80 (4/0/0)`**; `waveB_r6` REJECT `7.74/8.31` → `waveB_r7` снимается; `waveA_r5` REJECT `8.52/9.04` → `B533`+`B556`.
+> - **🔴 Открыто (`Audit54-RO` `ROT-AUDIT54-01..07`, план `Batch595`):**
+>   * **`DenteButton` Layer-0:** `DenteButton.tsx:46-61` в `@layer utilities` порождает `33` ф. / `120+` `[&.dente-ui-btn]:`; добавить `theme` в `styles/index.css:13` и убрать дубль `@layer` в `uiPrimitives.css:10`/`tailwind.css:32`; перенести размеры в `:where(.dente-ui-btn[data-size="..."])` в `@layer components`.
+>   * **CSS & `backdropFilter`:** `11` ф./`12` живых inline `backdropFilter`; `hardwareDrawerBackdrops.css:41-52` глобально ставит `rgba(15,23,42,0.45) !important` на `payment-modal-studio`/`shift-close-zreport-modal`; `modalBackdrop.css:15,30,34-39` без `.low-spec-mode`; `app-shell.css:28,190,213,362-377`; `surgeryHub.css:20,122,193,205` (*`shiftCashTransactions.css`/`inventoryDrawerModal.css` уже чисты по `.low-spec-mode` в `B585`*).
+>   * **Интерактив/копирайт:** `PatientSentimentBadge.tsx:50-58` (`e.stopPropagation()` блокирует `DentePopover`), `ChairsideSurgeryHubModal.tsx:113-124` (ручной `inert` блокирует порталы/`GlobalToast`), `EgiszMonitor.tsx:116,146,185,235,284` (UUID, 404, `disabled`+`clinicalAutonomy`), `RoleOnboardingPanel.tsx:215` (`font-mono`+`truncate`), `...` в `PhotoSlotCard:78`/`DoctorShiftCloseFooter:48`/`VoiceDictationOverlay:266`, `ClinicLocaleSwitcherPanel.tsx:247`.
+>
+> **Срез `2027-01-02` (`HEAD = a075257be3`, `DocsSync-Wave57` — `B559` `60e06f2c8a` ✅, `waveD_r7` `e6d785a062` ✅, `B585` `b7ae3a4c66` ✅ + `Audit50/52-RO`):**
+> - **✅ В `HEAD = a075257be3` (`Wave57`):** **`B585` (`b7ae3a4c66`)** — **2FP `git rm AccessSecurityHero.tsx`**, `44×44px` close btns (`inventoryDrawerModal.css:63-64`, `shiftCashTransactions.css`), честная сводка смены, SSOT-цены хирургии; **`e6d785a062` (`B530 waveD_r7`)** — **только `059 KB`**; **`B559` (`60e06f2c8a`)** — `waveB_r5→r6`.
+> - **📊 VisualQA (`r5/r6/r7`; локальных папок нет):** `waveC_r6` **ACCEPT `9.83`**, `waveD_r6` **`12/16` ACCEPT**, `waveD_r7` только `059`, `waveB_r6`, `waveA_r5`.
+> - **🔴 Открыто (`Audit50/52-RO` + roadmap):** `11` inline JSX `backdropFilter` + CSS без `.low-spec-mode` (`modalBackdrop.css:34-39`, `inventoryDrawerModal.css:8-9`, `shiftCashTransactions.css:15-16`, `app-shell.css:213,238`) + `fade-up`/`fadeIn opacity:0` (`app-shell:190`, `shiftCashTransactions:17,123`, `inventoryDrawerModal:13,27`, `copilotStudio:438`, `modalBackdrop:15,30,42`); `ShiftOpsAlertsSection.tsx:114,179` (`font-mono`); `EgiszMonitor.tsx:116` (`manualVisitId` UUID input); **`DenteButton :where()` roadmap** (`dente_button_max_md_override_trap = 89/43`).
+>

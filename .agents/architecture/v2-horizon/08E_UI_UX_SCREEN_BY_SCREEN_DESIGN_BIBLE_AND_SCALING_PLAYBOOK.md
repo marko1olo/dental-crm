@@ -1,5 +1,7 @@
 # 🎨 Том 08E — Поэкранная UI/UX Библия Идеальной Стоматологической CRM, Реестр Текущих Косяков и Дополнительные Волны Совершенства (`W43 → W48`)
 
+> **Срез `2027-01-02` (`HEAD = 1d7b753c91`, `DocsSync-Wave59` — `Wave B ACCEPT 9.63` + `waveA_r7`/`waveE1_r1` + `B599/B600/B601/B605/B608`):** **`Wave B` (`041/042/051/058`) ЗАКРЫТА: `ACCEPT 9.63/10 | Copy 9.68/10 | 14/2/0`** (`12` экранов закрыто с `Wave C 9.83` и `Wave D 9.65`). `waveA_r6` (`REJECT 8.65`, ложная «Не заполненно» опровергнута L1) → `B556 waveA_r7` (`7ea8967634`) + **`B533` `hardwareLightingSuppression.css`** (баг `!important` в `HEAD`, рефактор в WT). **`waveE1_r1`** (`001/049/011/059` `REJECT 9.06/9.31 | 4/10/2`) — `#communications 390px HEADER_STACK_OVERFLOW 131px` (`B614`). `[&.dente-ui-btn]: 34 → 17` ф. (`B608`), `denteGlassSurfaces.css` (`B601`), `FUNNEL_MODAL_OVERLAY_STYLE` (`B615`).
+>
 > **Срез `2027-01-02` (`HEAD = 01cd9c9e81`, `DocsSync-Wave58` — `waveC_r6 ACCEPT`, `waveD_r7 ACCEPT`, `B559` `1f69529f47` ✅, `B533` `6dade016e0` ✅ + `Audit54-RO`):**
 > - **📊 Актуальные вердикты VisualQA (`2027-01-02`):**
 >   * **`waveC_r6` (`015,016,017,018`):** **ACCEPT** (`Avg 9.83 | AvgCopy 9.78 | 16/16 ACCEPT`).

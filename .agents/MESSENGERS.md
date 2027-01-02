@@ -11,6 +11,10 @@
 
 > 🧭 **Navigation:** [🗺️ Master Documentation Index (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [📚 Documentation Knowledge Hub (docs/README.md)](file:///C:/Clinic_MVP/dental-crm/docs/README.md)
 > Status: IMPLEMENTED & VERIFIED (SEV-1/SEV-2 resolved, AES-256-GCM token encryption, dead duplicates purged, 4-state visual proofs verified).
+> **Срез синхронизации `2027-01-02` (`HEAD = 1d7b753c91`, `DocsSync-Wave59` — `B597/B604/B610` ✅):**
+> - **✅ В `HEAD = 1d7b753c91` (`Wave59`):** **`B604` (`59c87213ca`)** — снят phone-fallback на исходящих **`vk`/`max`** и усилены SQL-фильтры в **`triageConversationsQuery.ts` / `triageMessagesQuery.ts`**; **`B597` (`1c35741d99`)** — **`useOmnichannelOperatorDesk.ts`** честно читает **`confirmationSent`** (`:40-61`); **`B610` (`1d7b753c91`)** — hardening `deploy/docker-compose.telegram-bot.yml` (`DENTE_BACKUP_MODE=off`, `read_only`, `cap_drop`, `user: 1000:1000`) и **`booking-server`** (`smsClient.js` WebTruth + `sendFile` 404 fix).
+> - **🔴 Открыто:** **`waveE1_r1`** — `#communications 390px HEADER_STACK_OVERFLOW 131px` (`B614`).
+>
 > **Срез синхронизации `2027-01-02` (`HEAD = 01cd9c9e81`, `DocsSync-Wave58` — `B587/B590/B592` ✅ + `Audit55-RO`):**
 > - **✅ В `HEAD = 01cd9c9e81` (`Wave58`):** `B590` (`dadd75de89`) — RU-gated WA/ingestion, MAX per-org (уход от глобального секрета), triage idempotency, `chat.ts` / `inbox*Handlers` / `staffChat/*`; `B587` (`4b33af7955`) — triage E.164/channel filter (закрыт `slice(-10)` кросс-матч); `B592` (`d3bd1bbd56`) — правки `deploy/docker-compose.telegram-bot.yml`.
 > - **🔴 Остаётся открытым:** `deploy/` шаблоны для `DENTE_MOBILE_COMPANION_SECRET`/`DENTE_PBX_BRIDGE_SECRET` (`Audit55-RO`), `booking-server` `smsSender = null` (`501`).

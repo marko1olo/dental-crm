@@ -1,5 +1,7 @@
 # `08O_OMNI_OFFLINE_5_PLATFORMS_ARCHITECTURE.md` — Архитектура Omni-Offline: 5 платформ × 4 сетевых режима и Дельта-движок DENTE CRM
 
+> **Срез синхронизации `2027-01-02` (`HEAD = 1d7b753c91`, `DocsSync-Wave59` — `B595/B597/B603` ✅):** боевой эмитент **`POST /api/sync/replication-token/issue`** (`B595` `8cccc21763`) + 7 явных sync-проекций в `syncStreamTransport.ts` + Electron secret wiring; **`DENTE_LOW_SPEC`** синхронизирован в `service-bootstrap-core.mjs` и `windowLifecycleAndUpdater.cjs` (`B597` `1c35741d99`); Ed25519 offsite signing (`B603`). Открыто: `F-11` (`warmLanStandbyRoutes:159` pre-PIN), `F-20` (`idbClinicDashboard.ts:265` `one_chair`), сверить `"syncing"` в `idbMutationRecovery.ts`.
+>
 > **Срез синхронизации `2027-01-02` (`HEAD = a075257be3`, `DocsSync-Wave57` — `B576` `a7a6a42a73` ✅, `B583` `a075257be3` ✅ + `Audit51/53-RO`):**
 > - **✅ В `HEAD = a075257be3` (`Wave57`):** **`B576`** — cursor outbox (`idbDatabase.ts`, `idbMutationCrud.ts`, `idbQueueDedup.ts`, `syncBatchProcessor.ts`); **`B583`** — `lanMeshSyncRoutes.ts` (`verifyClinicBridgeAccess`).
 > - **🔴 Открыто (`Audit51/53-RO`):** **[Blocker]** `GET /api/sync/pull` (`routes/sync/index.ts:79-81,187-212`) отдаёт ПДн/ЭМК/финансы по pre-PIN `clinic_token`; **[Critical P1]** `DENTE_LOW_SPEC_MODE` vs `DENTE_LOW_SPEC` (Electron↔API на 4 ГБ ОЗУ); **[Major P1]** `backupRoutes`/`backupSnapshotRoutes`/`pruneOldBackups`/`DENTETB1` 256 MiB RAM, `rf-prod` `DENTE_BACKUP_MODE=off`, `lanMeshOrchestrator.ts:189-203` overlap.
