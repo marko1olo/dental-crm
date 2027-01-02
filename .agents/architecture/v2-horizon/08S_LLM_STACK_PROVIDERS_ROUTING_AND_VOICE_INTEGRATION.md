@@ -1,6 +1,10 @@
 # Том 08S-LLM — Стек провайдеров, маршрутизация квот, перенос `llm_stack_export_20261226`, Keenable MCP и голосовой контур (TTS) ИИ-ассистента DENTE CRM
 
-> **Срез `2027-01-02` (`HEAD = 3d9be9f536`, `DocsSync-Wave60` — `B613` `0cffb694be` ✅, `B614` `3ba091e019` ✅ + `Audit59-RO A59-21/22/27/30` + `Audit60-RO F-06`):**
+> **Срез `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61` — `B616/B622/B624/B625` ✅ + `waveE1_r2`):**
+> - **✅ В `HEAD = ee0f759563`:** **`B616` (`91fa37f16e`)** — `7×` scoped `selectProviderKey` (`treatmentPlanPersonalize`, `visionCascadeClient`, `visitDraft`, `aiParser`, `transcriptionEngine`, `geminiBatchTranscribe`, `geminiLiveStt`); **`B622` (`4b6eed8ad2`)** — `DENTE2.` лицензионная квота `monthlyAiTokenQuota` (`ed25519LicenseCrypto.ts`, `licensingService.ts`, `licensingContracts.ts`); **`B624` (`ee0f759563`)** — `AiActionUndoBar.tsx:16,89` ↔ `ALL_CRM_UNDO_INVALIDATION_KEYS` (`crmCallDomainHandlers.ts:47-69`, закрыт `A59-30`); **`B625` (`be9035d86d`)** — drag handle `h-1.5` (`copilotStudio.css:72`).
+> - **🔴 Открыто:** **`Batch620`** (`A59-21/22` + част. `A59-27` + `handleCrmCallBatch`) и **`Batch626`** (`"ДЕНТА" → "DENTE"` в `copilot/` + `knowledgeService.ts`) — **🟡 сданы, коммитятся L1 (пока нет в `HEAD = ee0f759563`)**; **`B624` side catch** `CopilotProtocolCard.test.tsx:24`; **`waveE1_r2` (`#copilot`):** Dark mob `[Агент|Чат]` серый vs ПК бирюзовый, тусклый плейсхолдер, `5` кнопок в шапке `1440px`; **`DeepSeek 4.1 LOCKED`** до решения владельца.
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = 3d9be9f536`, `DocsSync-Wave60` — `B613` `0cffb694be` ✅, `B614` `3ba091e019` ✅ + `Audit59-RO A59-21/22/27/30` + `Audit60-RO F-06`):*
 > - **✅ В `HEAD = 3d9be9f536`:** `B613` (`0cffb694be`) — `network-online` в `modelManifestClient.ts` ограничен `owner`/`director`/`system_admin`; `B614` (`3ba091e019`) — `DENTE` копирайт в Copilot/VoiceDock.
 > - **🔴 Открыто:** **`Audit60 F-06` [Major]** `DENTE2.` лицензии теряют `monthlyAiTokenQuota`; **`Audit59 A59-21/22/27/30`** (`domainToolGuards.ts:207-224` explicit-deny bypass, `HARD_LOCK` пробелы, мёртвые `selectRelevantDentalTools`/`buildLegacyFullStaticPrefix`, `AiActionUndoBar` `9 vs 17` доменов); `"ДЕНТА"` в `16` ф. `components/`.
 >

@@ -1,5 +1,7 @@
 # 🚀 DENTE CRM — Стратегическая Архитектура Будущего (`PILOT-0` → `Horizon v3 ROI` → `Horizon v4 2027–2028`)
 
+> **Актуализация `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61`):** живое состояние релизной очереди (`B615..B625`, `Audit61-RO A61-01..28`, `waveE1_r2 REJECT 6.80/8.40`, `DDL 0365+` `users.must_change_pin`) — в [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
+>
 > **Дата составления:** `2026-12-09` | **Актуализация среза:** `2026-12-31` (`Wave43`, `HEAD = 7d9972d529`, ветка `main`, `DDL 0364 → 0365`)
 > **Сверка по живому коду `Wave43` (`2026-12-31`, `1e70494c89..7d9972d529`):** токсичные `.onnx` (`apps/api/data/models/opg/{abychkov_fdi,liodon_best}.onnx`) **отсутствуют на диске** (папка `opg/` пуста), а **`scripts/check-model-licenses.mjs` (`318L`) уже в репо**; `apps/website/dist` пересобран (`B432` `9abc0bebd2`), закрыты `9` волновых коммитов `B408`, `B426`, `B425`, `B423`, `B421`, `B424`, `B432`, `B429`, `B433` (детали и актуальная очередь `Audit09-Full-RO` — в [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md)). **Hard Locks:** **`DDL 0365`**, **`apps/control-plane/drizzle/0003_*`**, `imaging_instances UNIQUE`, `DEFAULT_CLINIC_MODE`, `clinicalWorkloadReportsRoutes`, `senior_admin`, `accountant` `/accounting-periods`, `DeepSeek 4.1`, `backups/`, PAT rotation, `gitleaks MISSING`. *(Не затронутые разделами §0–§4 исторические таблицы ниже сохраняют срез `2026-12-09`.)*
 >

@@ -1,5 +1,7 @@
 # 📘 Том 08B — Эшелоны III и IV: База Данных PG18, Мультиязычность i18n/СНГ, Финансовый Леджер, Гибрид/Офлайн и Декомпозиция Монолитов (`W15 → W26`)
 
+> **Актуализация `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61`):** поверх `2026-12-30` в `main` закрыты `B616` (`sberPosTypes null`, `partialRefund` RU-gate), `B618` (`doctorShiftClose` 2FP → `shiftsApi`/`DoctorShiftEarningsCard`, `Invoices` keyed remount), `B624` (`effectiveFrom` в `clinicDomainAdminTools`/`doctorProfitabilityCalculator`/`unitEconomicsMaterializer`, `waveB3` 137 ТК РФ). Открыты: `B631` (`A61-01/05/08/09/10/11/12` ЗП lock order/LIFO/ст. 138), `B632` (`A61-02` `redactResponseForIdempotency`), `waveB3B:542` (`TRUNCATE CASCADE`), `DDL 0365+` (+ `users.must_change_pin`).
+>
 > **Синхронизация шапки `2026-12-30` (`Wave32`, `HEAD = 4b672721c6`):**
 > - **✅ `eabea4e95e` (`B310+B311`) & `8d73db0ca5` (`B312`):** `receiptRefundHandler.ts:159,225` `.trim()`, `money.ts` `assertIntegerKopecks → RangeError`, дедуп `requireSafeKopecksNumber`, прямой `bigint` в `kopecksToNumericString`, `apps/api/src/{ai,services/inventory,routes/inventory,db}` `Number(*Kopecks) = 0/0`.
 > - **🟡 Активные WT-хвосты (`не запушено`):** `B320` (`cashbox`/`lab` `kopecksToNumericString` BigInt), `B322` (`selectDistinct` fairness — `4/5` сервисов уже без `selectDistinct` в WT: `outboxRetryQueue`, `planHunterEngine`, `syncWatermarkMaintenanceService`, `TaskQueueService`; остаётся `messengerBridgeService.ts:561` + open handle в `cbctCoronalSagittalBuffer.test.ts`).

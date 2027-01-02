@@ -1,5 +1,7 @@
 # Том 08S-OSS — Бенчмарк 11 open-source харнесс-решений GitHub (2025–2026) и спецификация портирования в DENTE CRM
 
+> **Актуализация `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61`):** архивный read-only бенчмарк `2026-12-22`; свежий статус AI harness (`B616` `7×` scoped `selectProviderKey`, `B624` `AiActionUndoBar`, `CopilotProtocolCard.test.tsx:24`, `A61-12`) — в [`08J`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md) и [`08S_LLM`](./08S_LLM_STACK_PROVIDERS_ROUTING_AND_VOICE_INTEGRATION.md).
+>
 > **Синхронизация шапки `2026-12-30` (`HEAD = origin/main = 642519b37e`):** **архивный read-only бенчмарк `2026-12-22`**; актуальные статусы AI harness / `ai_hardcoded_domain_count=0` / `onDeviceStt` см. в [`AI_ASSISTANT_RULES.md`](../../AI_ASSISTANT_RULES.md) и [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 > **Статус:** Архитектурная спецификация разведки (`2026-12-22`, Neon-15, строго READ-ONLY по коду).
 > **Связка:** Дополняет [`08S`](./08S_UNIVERSAL_AGENT_HARNESS_TOKEN_ECONOMICS_MCP_AND_CROSS_DEVICE_SYNC.md), [`08J`](./08J_AI_EVAL_FLYWHEEL_VOICE_CLINICAL_BENCHMARK_AND_ZERO_HALLUCINATION_ARCHITECTURE.md), [`08R`](./08R_SEALED_VPS_AI_GATEWAY_ARCHITECTURE_AND_RUNBOOK.md), [`.agents/rules/ai_assistant.md`](../../rules/ai_assistant.md).

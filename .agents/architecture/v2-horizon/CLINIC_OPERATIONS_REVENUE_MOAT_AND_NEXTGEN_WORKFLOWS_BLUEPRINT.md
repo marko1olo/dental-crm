@@ -1,5 +1,7 @@
 # 🏥 DENTE CRM 2026–2027: Операционная Нервная Система Клиники, Экономические Рвы (Moat) и Сценарии Следующего Поколения
 
+> **Актуализация `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61`):** архивный чертёж рвов `Horizon v3+` (`O1–O6`, без изменений объёма); актуальный статус коммитов (`B615..B625`) и `Audit61-RO` (`A61-01..28`) — в [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md) и [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
+>
 > **Срез `2026-12-30` (`HEAD = origin/main = 642519b37e`, `DDL 0364 → 0365`):** **архивный горизонт v3 (`O1–O6`)**; длинные исторические срезы, SQL DDL и справочные листинги перенесены 1:1 без потерь в [`_archive/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT_ARCHIVE.md`](./_archive/CLINIC_OPERATIONS_REVENUE_MOAT_AND_NEXTGEN_WORKFLOWS_BLUEPRINT_ARCHIVE.md). Актуальная очередь волн — [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md), реестр долгов — [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md).
 
 

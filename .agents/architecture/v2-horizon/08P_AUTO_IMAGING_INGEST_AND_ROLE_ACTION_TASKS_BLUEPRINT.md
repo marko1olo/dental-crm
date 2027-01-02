@@ -1,6 +1,11 @@
 # 🩻📋 Том 08P — Авто-подхват КТ/Рентгенов (`Watch Folder` + `MatchConfidenceEngine` + `Unmatched Radiology Inbox`) и Ролевой Центр Задач Клиники (`Clinical & Operational Action Inbox`)
 
-> **Срез `2027-01-02` (`HEAD = 3d9be9f536`, `DocsSync-Wave60` — `Audit59-RO A59-10..14,20,26,28,29`):**
+> **Срез `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61` — `B624` ✅ + side catches):**
+> - **✅ В `HEAD = ee0f759563` (`B624`):** закрыты фронтенд/DICOM/CBCT позиции `Audit59-RO A59-12/13/26/28/29` — **`imagingApi.ts`** (`BigInt`, `capturedAt: null`), **`useDicomDaemonStatus.ts`** (обработка `401/403` + revive), **`useDicomImportManager.ts`**, **`DicomAutoDetectStatusBadge.tsx`**, **`DicomImportManagerModal.tsx`**, **`cbctAutoArchEngine.ts`**, **`cbctMemoryPurge.ts:18,182,256`** вызывает `disposeAllUnifiedCbctSharedGlEngines()`, **`UnifiedCbctSharedGlEngine.ts`** + `v33dGlAndCollageEngines.test.ts`.
+> - **⚠️ Side catches `B624` (НЕ `✅ DONE`):** мутант **`A59-13-ignore-z-sign` `SURVIVED`** (`cbctAutoArchEngine.ts:670`, `jawPresence: "unknown"`); **`cbctAutoArchEngine.test.ts:237`** (`focalTroughThicknessMm` `15 !== 16`); **`UnifiedCbctSharedGlEngine`** подключён в очистке `cbctMemoryPurge.ts`, **но всё ещё `0` вызовов из живого MPR UI**.
+> - **🔴 Открыты (`Audit59-RO` backend):** `A59-10`/`A59-14`/`A59-20` (**🟡 сдано в `Batch620`, коммитится L1 — нет в `HEAD = ee0f759563`!**); по-прежнему открыты **`A59-11` [Major]** (`studyIngestCore.ts` `ingestBatch(Buffer[])` потоковая запись под 4 ГБ ОЗУ) и `A59-15..17` (`DDL 0365+`).
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = 3d9be9f536`, `DocsSync-Wave60` — `Audit59-RO A59-10..14,20,26,28,29`):*
 > - **🔴 Открыто (`Audit59-RO` CBCT/DICOM):**
 >   * **`A59-10` [Critical]** (`ingestPipeline.ts:389-405+`): гонка промоушена `storagePath` (`auto-bound` до завершения копирования / перезаписи).
 >   * **`A59-11` [Major]** (`studyIngestCore.ts`): `ingestBatch(Buffer[])` держит все срезы в RAM → OOM на 4 ГБ ПК.

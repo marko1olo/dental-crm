@@ -1,6 +1,15 @@
 # 📄 Outpatient Documents, Legal Forms & PDF Lifecycle
 
-> **Срез синхронизации `2027-01-02` (`HEAD = 1d7b753c91`, `DocsSync-Wave59` — `B597/B599/B602/B604` ✅ + `pending_retry` в WT):**
+> **Срез синхронизации `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61` — `B625` ✅ + `Audit61-RO` `A61-15/22/25/19`):**
+> - **✅ В `HEAD = ee0f759563`:** **`B625` (`be9035d86d`)** — `selectedTier: null` + `400` проверки в `portalDocumentsRoutes.ts` и `portalProfileMedicalRecords.ts`. *(Side catch: `portalRoutes.test.ts:91,324` сидит `status: "Draft"`, который теперь отклоняется `portalDocumentsRoutes.ts:611,794,940,1004`.)*
+> - **🚧 В работе (`B633`, НЕ `✅ DONE`!):**
+>   * **`A61-15` [Critical UX]** (`PrescriptionModal.tsx:289-315`, `renderDocumentsAndSystemSurface.tsx:126-144`): закрытие окна и сброс черновика **до** `await savePrescriptionToBackend` + ложный тост без `onInsertToDiary`.
+>   * **`A61-22` [Major UX]** (`PrescriptionModal.tsx:262-265`, `PrescriptionPrintSheet.tsx:130,167,231-238`, `ClinicalSupportModals.tsx:506-539`): голый `window.print()` вместо `DentePrintEngine.printHtml`, бутафорский QR, `truncate` на ФИО, `"ru-RU"`, `"Медицинская организация"`, `setTimeout` (`:223,248`) без cleanup.
+>   * **`A61-25` [UX]** (`VisitAttendanceCertificateForm.tsx:23-39`, `VisitAttendanceFields.tsx:25-65`, `PrescriptionOrderForm.tsx:41-59`): поля спрятаны в `<details>`, сырые текстовые даты вместо `DenteDateInput`, inline `style`.
+>   * **`A61-19` [OPEN Minor]:** неполный охват `pending_retry` (`PublicConsentSignPage.tsx:416`, `publicBudgetClient.ts:341`, `treatmentPlansApi.ts:186`) и отсутствие фонового retry-воркера.
+>   * **Боковая находка `Batch626` (передано `B633`):** `PrescriptionPrintSheet.tsx:254,257`.
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = 1d7b753c91`, `DocsSync-Wave59` — `B597/B599/B602/B604` ✅ + `pending_retry` в WT):*
 > - **✅ В `HEAD = 1d7b753c91` (`Wave59`):** **`B602` (`89faf4f07c`)** — **`pepSigner` → `approveTreatmentPlanTx`**, закрыт **`404/Draft` до OTP** в `portalDocumentsRoutes.ts`, обновлён `buildEffectiveDraft.ts`; **`B604` (`59c87213ca`)** — `clinicTimezone` в **`ndflXmlGenerator.ts`/`xmlBuilderCore.ts`**, `visitDraftCompleteHandler.ts` (`body.idempotencyKey`); **`B597` (`1c35741d99`)** — лимит `200` в `portalProfileMedicalRecords.ts`; **`B599` (`27dad84d94`)** — `docTypeCode`, `KB` sentence case.
 > - **🔴 Открыто (`Audit58-RO` `F-22` / `B612`):** `snapshotStatus: "pending_retry"` имеет **`0` UI-читателей в `HEAD = 1d7b753c91`** (`8` файлов уже в грязном WT вместе с `batch612Audit58Day1PresetsPendingRetry6G.test.tsx`, ждут коммита L1).
 >

@@ -1,6 +1,13 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2027-01-02` (`HEAD = 1d7b753c91`, `DocsSync-Wave59` — `B591/B600/B602/B604` ✅):**
+> **Срез синхронизации `2027-01-02` (`HEAD = ee0f759563`, `DocsSync-Wave61` — `Audit61-RO` `A61-16/18/24/28` в работе `B633`):**
+> - **🚧 В работе (`B633`, НЕ `✅ DONE`!):**
+>   * **`A61-16` [Major]** (`useWarehouseInventoryState.ts:78-84,129-145`): stale closure в `handleConfirmShiftActuals` (сохраняет старые расхождения до применения `setAuditLines`), синхронизация `auditLines` только при `length === 0`, голый `catch` (`:137`).
+>   * **`A61-18` [Major]** (`InboundWaybillItemsTable.tsx:136-138`, `InboundWaybillModal.tsx:218-235,417-420`): нет редактируемых полей `lotNumber`/`expirationDate`, тихий `qty=0→1`, нет подтверждения `isDirty` при закрытии.
+>   * **`A61-24` [Major UX]** (`ServiceConsumableNormsDrawer.tsx:167-180,224-230,275-285`): ручной ввод кода услуги без searchable combobox из прайса, хардкод `count: 1` (нет батч-списания за смену).
+>   * **`A61-28` [Minor UX]** (`useWarehouseInventoryState.ts:49-56`): фейковые `SKU-0001` / `"Основной стеллаж"` вместо честных `""` / `"—"`.
+>
+> *Предыдущий срез `2027-01-02` (`HEAD = 1d7b753c91`, `DocsSync-Wave59` — `B591/B600/B602/B604` ✅):*
 > - **✅ В `HEAD = 1d7b753c91` (`Wave59`):** **`B602` (`89faf4f07c`)** + **`B591` test (`a16eed3b07`)** — добиты хвосты **5-значного SSOT `packaging_type`** без legacy (`sterilizationConsumablesTypes.ts`, `sterilizationEnums.ts`, `shiftCloseAutoclaveSaver.ts`, `shiftAutofillDateUtils.ts`, тесты `sanpinAndInventory`/`clinicTimezoneSweep`); **`B604` (`59c87213ca`)** — в **`labOrderMutationCore.ts`** добавлены `isValidUuid`, кросс-пациентный гард `parentLabOrderId`, проверка **`status === "active"`**, суффикс **`id.slice(-8)`** (`:449`, защита от коллизии `ЗТЛ-РЕМ-1`) и сохранение цены на **`patient_fault`**; **`B600` (`e89361869a`)** — `MobileInventoryInboundDrawer` на `ResponsiveModalSurface`, фиксы `surgeryCatalogData`/`useSurgeryHubState`.
 >
 > 📦 **Архив 1:1 (`DocsSync-Wave59`, `2027-01-02`):** срезы `Wave58` и `Wave57` (`L3..L11`, `9 L`) перенесены без потерь (`missingNonEmptyLines = 0`) в [`WAREHOUSE_AND_SUPPLY_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/_archive/WAREHOUSE_AND_SUPPLY_ARCHIVE.md).
