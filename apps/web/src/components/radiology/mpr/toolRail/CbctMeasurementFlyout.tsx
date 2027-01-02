@@ -268,7 +268,7 @@ export const CbctMeasurementFlyout: React.FC<CbctMeasurementFlyoutProps> = ({
 					onClick={() => setIsOpen(false)}
 					aria-label="Закрыть меню измерений"
 					data-testid="cbct-measurement-flyout-close-btn"
-					className="[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:p-0 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:min-w-[44px] shrink-0"
+					className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 max-md:h-11 max-md:w-11 max-md:min-h-[44px] max-md:min-w-[44px] shrink-0"
 					leftIcon={<X className="w-4 h-4 shrink-0" />}
 				/>
 			</div>
@@ -289,7 +289,7 @@ export const CbctMeasurementFlyout: React.FC<CbctMeasurementFlyoutProps> = ({
 							setIsOpen(false);
 						}}
 						data-testid={item.testId}
-						className={`w-full justify-between text-left [&.dente-ui-btn]:min-h-[34px] max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 px-2 py-1.5 gap-2 rounded-lg border ${
+						className={`w-full justify-between text-left min-h-[34px] max-md:min-h-[44px] max-md:h-11 px-2 py-1.5 gap-2 rounded-lg border ${
 							isActive
 								? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.16)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] [&.dente-ui-btn]:text-[var(--ink)] font-semibold"
 								: "[&.dente-ui-btn]:border-transparent hover:[&.dente-ui-btn]:bg-[var(--paper-soft)]"

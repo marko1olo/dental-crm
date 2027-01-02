@@ -54,7 +54,7 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 					variant="secondary"
 					size="sm"
 					onClick={handleExport}
-					className="hfi-secondary-btn [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-xs"
+					className="hfi-secondary-btn px-2 text-xs"
 					title="Экспорт DICOM"
 					data-testid="hfi-export-dicom-btn"
 					leftIcon={<Download className="w-3.5 h-3.5 shrink-0" />}
@@ -66,7 +66,7 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 					variant="secondary"
 					size="sm"
 					onClick={handleSendLab}
-					className="hfi-secondary-btn [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-xs"
+					className="hfi-secondary-btn px-2 text-xs"
 					title="Отправить в лабораторию"
 					data-testid="hfi-send-lab-btn"
 					leftIcon={<Send className="w-3.5 h-3.5 shrink-0" />}

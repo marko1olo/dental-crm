@@ -1945,7 +1945,7 @@ test("Guard-Hardener Batch568 UI: Europe/Moscow default param/ternary & dente_bu
 					>
 						Печать
 					</DenteButton>
-					<DenteButton className="max-md:px-3">По умолчанию md</DenteButton>
+					<DenteButton size="md" className="max-md:min-h-[36px]">Низкая</DenteButton>
 					<DenteButton size="sm" className="max-md:px-2 max-md:text-base max-md:h-8">Мелкая</DenteButton>
 					<DenteButton size="lg" className="max-md:min-h-[44px]">Большая</DenteButton>
 				</div>
@@ -1955,12 +1955,12 @@ test("Guard-Hardener Batch568 UI: Europe/Moscow default param/ternary & dente_bu
 	const btnHits = scanDenteButtonMaxMdOverrideTrap("apps/web/src/components/hygiene/BadFooter.tsx", badBtns);
 	assert.equal(btnHits.length, 4, `Ожидалось 4 срабатывания dente_button_max_md_override_trap, получено: ${JSON.stringify(btnHits)}`);
 	for (const h of btnHits) {
-		for (const marker of ["[ПРАВИЛО dente_button_max_md_override_trap", "[ПОЧЕМУ]", "[КАК ЧИНИТЬ]", "max-md:[&.dente-ui-btn]:", "[НЕ ЛЕЧИТЬ КОСТЫЛЁМ]"]) {
+		for (const marker of ["[ПРАВИЛО dente_button_max_md_override_trap", "[ПОЧЕМУ]", "[КАК ЧИНИТЬ]", "B599", "[НЕ ЛЕЧИТЬ КОСТЫЛЁМ]"]) {
 			assert.ok(h.message.includes(marker), `Отсутствует маркер ${marker} в ${h.message}`);
 		}
 	}
 
-	// Valid specificity overrides, winning utilities, icon-only px-0, multiline h-auto, shape="pin", allow comment, tests
+	// Clean Tailwind overrides win directly after B599 (:where() in @layer components); mobile heights >=44/52 pass
 	const cleanBtns = `
 		export function CleanFooter() {
 			return (
@@ -1968,18 +1968,19 @@ test("Guard-Hardener Batch568 UI: Europe/Moscow default param/ternary & dente_bu
 					<DenteButton
 						size="md"
 						className={\`w-full
-							max-md:[&.dente-ui-btn]:px-2.5
-							max-md:[&.dente-ui-btn]:rounded-lg
-							max-md:[&.dente-ui-btn]:text-xs\`}
+							max-md:px-2.5
+							max-md:rounded-lg
+							max-md:text-xs\`}
 					>
-						Эталон
+						Эталон B599
 					</DenteButton>
+					<DenteButton size="md" className="max-md:px-3">Узкая md</DenteButton>
 					<DenteButton size="md" className="max-md:px-4 max-md:text-sm max-md:h-12 max-md:min-h-[48px]">Побеждают</DenteButton>
 					<DenteButton size="sm" className="max-md:px-0" aria-label="Закрыть" />
 					<DenteButton size="md" multiline className="max-md:h-auto">Карточка</DenteButton>
 					<DenteButton shape="pin" size="sm" className="max-md:h-8">1</DenteButton>
 					{/* dente-allow-dente-btn-max-md: verified compact pin override */}
-					<DenteButton size="sm" className="max-md:px-2">Исключение</DenteButton>
+					<DenteButton size="sm" className="max-md:h-8">Исключение</DenteButton>
 				</div>
 			);
 		}

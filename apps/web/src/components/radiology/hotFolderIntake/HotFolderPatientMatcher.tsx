@@ -40,7 +40,7 @@ export const HotFolderPatientMatcher: React.FC<HotFolderPatientMatcherProps> = (
 					variant="ghost"
 					size="sm"
 					onClick={() => onSelectTeethBatch(["17", "16", "15", "14", "47", "46", "45", "44"])}
-					className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+					className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 					data-testid="hfi-bw-right-quick-btn"
 				>
 					Прикус R (14–47)
@@ -50,7 +50,7 @@ export const HotFolderPatientMatcher: React.FC<HotFolderPatientMatcherProps> = (
 					variant="ghost"
 					size="sm"
 					onClick={() => onSelectTeethBatch(["24", "25", "26", "27", "34", "35", "36", "37"])}
-					className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+					className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 					data-testid="hfi-bw-left-quick-btn"
 				>
 					Прикус L (24–37)

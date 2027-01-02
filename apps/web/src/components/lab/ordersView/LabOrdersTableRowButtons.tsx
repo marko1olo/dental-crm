@@ -32,10 +32,10 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 
 	const iconOnlyBtnClass = "w-8 min-w-[32px] px-0 shrink-0";
 	const rowBtnClass = compactLaptopActions
-		? "min-[769px]:[&.dente-ui-btn]:px-1.5 min-[1440px]:[&.dente-ui-btn]:px-2 min-[769px]:[&.dente-ui-btn]:gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
+		? "min-[769px]:px-1.5 min-[1440px]:px-2 min-[769px]:gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
 		: "px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip";
 	const secondaryPairBtnClass = compactLaptopActions
-		? "min-[769px]:[&.dente-ui-btn]:px-1.5 min-[1440px]:[&.dente-ui-btn]:px-2 min-[769px]:[&.dente-ui-btn]:gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
+		? "min-[769px]:px-1.5 min-[1440px]:px-2 min-[769px]:gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
 		: rowBtnClass;
 	const secondaryPairLabelClass = "";
 

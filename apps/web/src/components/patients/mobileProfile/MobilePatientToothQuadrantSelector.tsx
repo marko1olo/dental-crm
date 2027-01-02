@@ -185,7 +185,7 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 							role="tab"
 							aria-selected={isActive}
 							onClick={() => setActiveQuadrant(q)}
-							className={`min-h-[44px] h-11 min-w-0 max-md:[&.dente-ui-btn]:px-1 px-1 text-xs font-mono font-semibold rounded-lg whitespace-nowrap ${
+							className={`min-h-[44px] h-11 min-w-0 px-1 text-xs font-mono font-semibold rounded-lg whitespace-nowrap ${
 								isActive
 									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs border border-[var(--line)]"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -217,7 +217,7 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 							multiline
 							aria-pressed={isSelected}
 							onClick={() => handleToothClick(tooth)}
-							className={`min-h-[48px] h-12 min-w-0 max-md:[&.dente-ui-btn]:px-1.5 max-md:[&.dente-ui-btn]:py-1 px-1.5 py-1 rounded-xl gap-0 text-xs font-bold ${
+							className={`min-h-[48px] h-12 min-w-0 px-1.5 py-1 rounded-xl gap-0 text-xs font-bold ${
 								isSelected
 									? "border-[var(--primary)] bg-[var(--primary-soft)]"
 									: "bg-[var(--paper-soft)] hover:border-[var(--primary)]"

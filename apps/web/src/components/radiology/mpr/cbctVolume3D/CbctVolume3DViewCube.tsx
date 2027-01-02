@@ -248,12 +248,12 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 	const getCellClass = (preset: ViewCubePresetSpec, isCorner = false) => {
 		const isActive = checkIsAngleNear(yaw, pitch, preset.yaw, preset.pitch, 12);
 		const sizeCls = isCorner
-			? "[&.dente-ui-btn]:h-6 [&.dente-ui-btn]:min-h-[24px] [&.dente-ui-btn]:px-0 text-[10px]"
-			: "[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 text-[11px] font-semibold";
+			? "h-6 min-h-[24px] px-0 text-[10px]"
+			: "h-7 min-h-[28px] px-0 text-[11px] font-semibold";
 		const colorCls = isActive
 			? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
 			: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#cbd5e1] hover:[&.dente-ui-btn]:text-white hover:[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:border-[var(--line)]";
-		return `${sizeCls} max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 rounded-md border w-full shadow-none ${colorCls}`;
+		return `${sizeCls} max-md:min-h-[44px] max-md:h-11 rounded-md border w-full shadow-none ${colorCls}`;
 	};
 
 	if (!isExpanded) {
@@ -268,7 +268,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					aria-label="Открыть куб ориентации"
 					title={`Ориентация 3D: ${activeLabel}`}
 					data-testid="cbct-viewcube-toggle-btn"
-					className="[&.dente-ui-btn]:h-8 [&.dente-ui-btn]:min-h-[32px] max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:min-w-[44px] px-2.5 text-[11px] gap-1.5 bg-[var(--paper-strong)]/95 border-[var(--line)] text-[#f1f5f9] shadow-lg"
+					className="h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] max-md:min-w-[44px] px-2.5 text-[11px] gap-1.5 bg-[var(--paper-strong)]/95 border-[var(--line)] text-[#f1f5f9] shadow-lg"
 					leftIcon={<Compass className="w-4 h-4 shrink-0 text-[var(--palette-teal-200)]" />}
 				>
 					<span className="max-md:hidden whitespace-nowrap">Куб вида</span>
@@ -304,7 +304,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					aria-label="Свернуть куб ориентации"
 					title="Свернуть куб ориентации"
 					data-testid="cbct-viewcube-toggle-btn"
-					className="[&.dente-ui-btn]:h-5 [&.dente-ui-btn]:w-5 [&.dente-ui-btn]:min-h-[20px] [&.dente-ui-btn]:min-w-[20px] [&.dente-ui-btn]:p-0 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:min-w-[44px] text-[#cbd5e1] hover:text-white shrink-0"
+					className="h-5 w-5 min-h-[20px] min-w-[20px] p-0 max-md:h-11 max-md:w-11 max-md:min-h-[44px] max-md:min-w-[44px] text-[#cbd5e1] hover:text-white shrink-0"
 					leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
 				/>
 			</div>
@@ -367,7 +367,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					title="Сбросить вид по умолчанию"
 					aria-label="Сбросить вид"
 					data-testid="cbct-viewcube-center-reset"
-					className="[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-0 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[#5eead4] hover:text-white hover:bg-[var(--paper)] w-full shadow-none"
+					className="h-7 min-h-[28px] px-0 max-md:min-h-[44px] max-md:h-11 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[#5eead4] hover:text-white hover:bg-[var(--paper)] w-full shadow-none"
 					leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 				/>
 				<DenteButton
@@ -430,7 +430,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					title="Вид сверху (0°, 85°)"
 					aria-label="Сверху"
 					data-testid="cbct-viewcube-top-btn"
-					className={`[&.dente-ui-btn]:h-6 [&.dente-ui-btn]:min-h-[24px] [&.dente-ui-btn]:px-1 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
+					className={`h-6 min-h-[24px] px-1 max-md:min-h-[44px] max-md:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
 						topActive
 							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border-[var(--line)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"
@@ -446,7 +446,7 @@ export const CbctVolume3DViewCube: React.FC<CbctVolume3DViewCubeProps> = ({
 					title="Вид снизу (0°, -85°)"
 					aria-label="Снизу"
 					data-testid="cbct-viewcube-bottom-btn"
-					className={`[&.dente-ui-btn]:h-6 [&.dente-ui-btn]:min-h-[24px] [&.dente-ui-btn]:px-1 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
+					className={`h-6 min-h-[24px] px-1 max-md:min-h-[44px] max-md:h-11 rounded-md border text-[11px] font-medium whitespace-nowrap shadow-none ${
 						bottomActive
 							? "[&.dente-ui-btn]:bg-[rgba(94,234,212,0.20)] [&.dente-ui-btn]:text-white [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)]"
 							: "[&.dente-ui-btn]:bg-[var(--paper-soft)]/85 [&.dente-ui-btn]:text-[#e2e8f0] [&.dente-ui-btn]:border-[var(--line)] hover:[&.dente-ui-btn]:bg-[var(--paper)]"

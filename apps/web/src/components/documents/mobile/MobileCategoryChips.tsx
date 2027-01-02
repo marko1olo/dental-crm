@@ -88,7 +88,7 @@ export function MobileCategoryChips({
 							onSelectCategory(cat.id);
 						}}
 						leftIcon={<span className="hidden min-[420px]:inline-flex">{renderCategoryIcon(cat.iconName)}</span>}
-						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-3 [&.dente-ui-btn]:py-1 rounded-[12px] text-xs font-semibold whitespace-nowrap shrink-0 gap-1.5 ${
+						className={`min-h-[44px] h-11 px-3 py-1 rounded-[12px] text-xs font-semibold whitespace-nowrap shrink-0 gap-1.5 ${
 							isActive
 								? "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--primary-text)] [&.dente-ui-btn]:border-[var(--primary)] shadow-2xs"
 								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"

@@ -7162,7 +7162,7 @@ export function buildAdaptiveDiffCoaching(violations) {
 		rules.has("ANTI_BLIND_GUESSED_BIGINT_UNIT_MULTIPLIER") ||
 		rules.has("ANTI_BLIND_DENTE_BUTTON_MAX_MD_OVERRIDE")
 	) {
-		lines.push(" 2aj. [GUARD-HARDENER BATCH568 / Audit42-44]: (A) `.slice(-10)` на телефонах сталкивает страны — используй полный E.164 (`normalizePhone`); (B) не умножай `typeof x === 'bigint'` или `x <= 100n` на `100n` — передавай `*Kopecks`/`*Bps` явно; (C) на `<DenteButton size='sm|md|lg'>` повышай специфичность проигрывающих `max-md:*` через `max-md:[&.dente-ui-btn]:*` (без `!important`).");
+		lines.push(" 2aj. [GUARD-HARDENER BATCH568/BATCH608]: (A) `.slice(-10)` на телефонах сталкивает страны — используй полный E.164 (`normalizePhone`); (B) не умножай `typeof x === 'bigint'` или `x <= 100n` на `100n` — передавай `*Kopecks`/`*Bps` явно; (C) после B599 размеры `<DenteButton>` живут в `:where(.dente-ui-btn[data-size=...])` — не сжимай мобильные кнопки ниже `44px`/`52px`, а `max-md:px-*`/`rounded-*`/`text-*` пиши чистым Tailwind без `[&.dente-ui-btn]:`.");
 	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;

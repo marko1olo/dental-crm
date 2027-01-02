@@ -94,7 +94,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 							aria-pressed={isActive}
 							title={t.fullLabel}
 							style={{ minHeight: "44px", height: "44px" }}
-							className={`min-w-0 w-full [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-1 inline-flex items-center justify-center [&.dente-ui-btn]:text-xs [&.dente-ui-btn]:leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
+							className={`min-w-0 w-full min-h-[44px] h-11 px-1 inline-flex items-center justify-center text-xs leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
 								isActive
 									? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold shadow-xs"
 									: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-2)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/70 font-medium"
@@ -132,7 +132,7 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 								aria-pressed={isActive}
 								title={t.fullLabel}
 								style={{ minHeight: "44px", height: "44px" }}
-								className={`shrink-0 min-w-[44px] [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-3 [&.dente-ui-btn]:min-w-[44px] inline-flex items-center justify-center [&.dente-ui-btn]:text-xs [&.dente-ui-btn]:leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
+								className={`shrink-0 min-w-[44px] min-h-[44px] h-11 px-3 inline-flex items-center justify-center text-xs leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
 									isActive
 										? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--palette-teal-200)] [&.dente-ui-btn]:border-[rgba(94,234,212,0.55)] font-semibold shadow-xs"
 										: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-2)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/70 font-medium"

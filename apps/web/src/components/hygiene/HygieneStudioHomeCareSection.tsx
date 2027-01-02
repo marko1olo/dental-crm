@@ -34,7 +34,7 @@ export const HygieneStudioHomeCareSection: React.FC<HygieneStudioHomeCareSection
 							size="md"
 							data-testid="hygiene-mobile-print-memo-btn"
 							onClick={onPrint}
-							className="w-full min-w-0 max-md:[&.dente-ui-btn]:px-2.5 max-md:[&.dente-ui-btn]:text-xs rounded-xl min-h-[44px] whitespace-nowrap shadow-xs"
+							className="w-full min-w-0 max-md:px-2.5 max-md:text-xs rounded-xl min-h-[44px] whitespace-nowrap shadow-xs"
 						>
 							Печать памятки
 						</DenteButton>
@@ -46,7 +46,7 @@ export const HygieneStudioHomeCareSection: React.FC<HygieneStudioHomeCareSection
 							size="md"
 							data-testid="hygiene-mobile-copy-memo-btn"
 							onClick={onCopyMemo}
-							className="w-full min-w-0 max-md:[&.dente-ui-btn]:px-2.5 max-md:[&.dente-ui-btn]:text-xs rounded-xl min-h-[44px] whitespace-nowrap shadow-xs"
+							className="w-full min-w-0 max-md:px-2.5 max-md:text-xs rounded-xl min-h-[44px] whitespace-nowrap shadow-xs"
 						>
 							Копировать текст
 						</DenteButton>

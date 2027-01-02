@@ -192,7 +192,7 @@ export const CbctFullArchToothMapPanel: React.FC<CbctFullArchToothMapPanelProps>
 						variant="secondary"
 						size="sm"
 						onClick={handleRun}
-						className="w-full justify-center h-9 max-md:[&.dente-ui-btn]:min-h-[44px] gap-1.5"
+						className="w-full justify-center h-9 max-md:min-h-[44px] gap-1.5"
 						data-testid="cbct-full-arch-run-btn"
 						leftIcon={<ScanSearch className="w-4 h-4 shrink-0" />}
 					>
@@ -226,7 +226,7 @@ export const CbctFullArchToothMapPanel: React.FC<CbctFullArchToothMapPanelProps>
 						variant="ghost"
 						size="sm"
 						onClick={handleCancel}
-						className="w-full justify-center h-8 max-md:[&.dente-ui-btn]:min-h-[44px] gap-1.5"
+						className="w-full justify-center h-8 max-md:min-h-[44px] gap-1.5"
 						data-testid="cbct-full-arch-cancel-btn"
 						leftIcon={<Square className="w-3.5 h-3.5 shrink-0" />}
 					>
@@ -251,7 +251,7 @@ export const CbctFullArchToothMapPanel: React.FC<CbctFullArchToothMapPanelProps>
 							variant="secondary"
 							size="sm"
 							onClick={handleRun}
-							className="w-full justify-center h-8 max-md:[&.dente-ui-btn]:min-h-[44px] gap-1.5"
+							className="w-full justify-center h-8 max-md:min-h-[44px] gap-1.5"
 							data-testid="cbct-full-arch-retry-btn"
 							leftIcon={<RotateCw className="w-4 h-4 shrink-0" />}
 						>
@@ -274,7 +274,7 @@ export const CbctFullArchToothMapPanel: React.FC<CbctFullArchToothMapPanelProps>
 							variant="ghost"
 							size="sm"
 							onClick={handleRun}
-							className="h-7 min-h-0 max-md:[&.dente-ui-btn]:min-h-[44px] px-2 text-[11px] gap-1 shrink-0"
+							className="h-7 min-h-0 max-md:min-h-[44px] px-2 text-[11px] gap-1 shrink-0"
 							data-testid="cbct-full-arch-rerun-btn"
 							leftIcon={<RotateCw className="w-3.5 h-3.5 shrink-0" />}
 						>
@@ -292,7 +292,7 @@ export const CbctFullArchToothMapPanel: React.FC<CbctFullArchToothMapPanelProps>
 										variant="ghost"
 										size="sm"
 										onClick={() => onJumpToTooth?.(tooth.centroidMm, tooth.fdi)}
-										className="w-full h-auto min-h-0 px-2.5 py-2 max-md:[&.dente-ui-btn]:min-h-[44px] text-left justify-start items-stretch rounded-none font-normal flex flex-col gap-1"
+										className="w-full h-auto min-h-0 px-2.5 py-2 max-md:min-h-[44px] text-left justify-start items-stretch rounded-none font-normal flex flex-col gap-1"
 										data-testid={`cbct-full-arch-tooth-${tooth.fdi}`}
 									>
 										<div className="flex items-center justify-between gap-2 w-full">

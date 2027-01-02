@@ -5371,9 +5371,6 @@ export function scanClinicDogmaPresetUi(filePath, content) {
 	return findings;
 }
 
-const MAX_MD_PX_LOSES_TO_SM_RE = /^max-md:px-(?:0|0\.5|1|1\.5|2|2\.5|3)$/;
-const MAX_MD_PX_LOSES_TO_MD_RE = /^max-md:px-(?:0|0\.5|1|1\.5|2|2\.5|3|3\.5)$/;
-const MAX_MD_ROUNDED_LOSES_TO_XL_RE = /^max-md:rounded-(?:none|sm|md|lg)$/;
 const MAX_MD_H_LOSES_TO_44_RE = /^max-md:h-(?:0|0\.5|1|1\.5|2|2\.5|3|3\.5|4|5|6|7|8|9|10|px)$/;
 const MAX_MD_H_LOSES_TO_52_RE = /^max-md:h-(?:0|0\.5|1|1\.5|2|2\.5|3|3\.5|4|5|6|7|8|9|10|11|12|px)$/;
 const MAX_MD_MIN_H_PX_RE = /^max-md:min-h-\[(\d+(?:\.\d+)?)px\]$/;
@@ -5397,25 +5394,6 @@ function getDenteButtonLiteralAttr(opening, attrName, sf) {
 	return { present: false, value: undefined };
 }
 
-function isDenteButtonIconOnly(node) {
-	if (ts.isJsxSelfClosingElement(node)) return true;
-	if (!ts.isJsxElement(node)) return false;
-	return node.children.every((ch) => {
-		if (ts.isJsxText(ch)) return ch.text.trim().length === 0;
-		if (ts.isJsxExpression(ch)) {
-			if (!ch.expression) return true;
-			const e = rotUnwrap(ch.expression);
-			return Boolean(
-				e &&
-					(e.kind === ts.SyntaxKind.NullKeyword ||
-						e.kind === ts.SyntaxKind.FalseKeyword ||
-						(ts.isIdentifier(e) && e.text === "undefined")),
-			);
-		}
-		return false;
-	});
-}
-
 function extractDenteButtonMaxMdTokens(opening) {
 	const tokens = [];
 	for (const attr of opening.attributes?.properties || []) {
@@ -5435,39 +5413,30 @@ function extractDenteButtonMaxMdTokens(opening) {
 	return tokens;
 }
 
-function findLosingDenteBtnMaxMdOverride(tok, { size, isIconOnly, isMultiline }) {
+function findLosingDenteBtnMaxMdOverride(tok, { size, isMultiline }) {
 	if (tok.includes("[&.dente-ui-btn]:") || tok.startsWith("!") || tok.includes(":!")) return null;
-	if (!isIconOnly) {
-		if (size === "sm" && MAX_MD_PX_LOSES_TO_SM_RE.test(tok)) return { builtin: "max-md:px-3.5" };
-		if (size === "md" && MAX_MD_PX_LOSES_TO_MD_RE.test(tok)) return { builtin: "max-md:px-4" };
-	}
-	if (size === "sm" && tok === "max-md:text-base") return { builtin: "max-md:text-sm" };
-	if ((size === "sm" || size === "md") && MAX_MD_ROUNDED_LOSES_TO_XL_RE.test(tok)) return { builtin: "max-md:rounded-xl" };
 	if (!isMultiline) {
-		if ((size === "sm" || size === "md") && MAX_MD_H_LOSES_TO_44_RE.test(tok)) return { builtin: "max-md:h-11" };
-		if (size === "lg" && MAX_MD_H_LOSES_TO_52_RE.test(tok)) return { builtin: "max-md:h-[52px]" };
+		if ((size === "sm" || size === "md") && MAX_MD_H_LOSES_TO_44_RE.test(tok)) return { builtin: "44px" };
+		if (size === "lg" && MAX_MD_H_LOSES_TO_52_RE.test(tok)) return { builtin: "52px" };
 	}
 	if (tok === "max-md:min-h-0") {
-		return { builtin: size === "lg" ? "max-md:min-h-[52px]" : "max-md:min-h-[44px]" };
+		return { builtin: size === "lg" ? "52px" : "44px" };
 	}
 	const minHm = MAX_MD_MIN_H_PX_RE.exec(tok);
 	if (minHm) {
 		const px = Number(minHm[1]);
 		const target = size === "lg" ? 52 : 44;
-		if (px < target) return { builtin: `max-md:min-h-[${target}px]` };
+		if (px < target) return { builtin: `${target}px` };
 	}
 	return null;
 }
 
 /**
- * Guard-Hardener Batch568 (`dente_button_max_md_override_trap`, diff-scoped in check-staged-safety):
- * Catches `<DenteButton size="sm|md|lg">` classes whose unprefixed `max-md:*` utility mathematically
- * LOSES to `DenteButton.tsx` built-ins in Tailwind v4 `@layer utilities` declaration order
- * (verified via live Vite compile: `px-0..3.5 < px-4`, `h-8 < h-11`, `min-h-[36px] < min-h-[44px]`,
- * `rounded-lg < rounded-xl`, `text-base < text-sm`).
- * Supports multiline template literals, ternaries, and `cn(...)`; skips `max-md:[&.dente-ui-btn]:*`,
- * `[&.dente-ui-btn]:*`, `!`, `shape="pin"`, `iconOnly` `px-*`, `multiline` `h-*`, and winning overrides
- * (`max-md:h-12`, `max-md:min-h-[48px]`, `max-md:text-xs`, `max-md:text-sm` on `md`).
+ * Guard-Hardener Batch568 / Batch608 (`dente_button_max_md_override_trap`, diff-scoped in check-staged-safety):
+ * Since Batch599 moved `<DenteButton>` sizing into `:where(.dente-ui-btn[data-size=...])` inside `@layer components`,
+ * consumer `max-md:px-*`, `max-md:rounded-*`, and `max-md:text-*` utilities win cleanly without `[&.dente-ui-btn]:`.
+ * This guard now prevents shrinking mobile `<DenteButton size="sm|md|lg">` touch targets below Apple HIG floors
+ * (`44px` for `sm|md`, `52px` for `lg`), skipping `multiline` `h-*`, `shape="pin"`, and allow comments.
  */
 export function scanDenteButtonMaxMdOverrideTrap(filePath, content) {
 	const norm = String(filePath || "").replace(/\\/g, "/");
@@ -5496,7 +5465,6 @@ export function scanDenteButtonMaxMdOverrideTrap(filePath, content) {
 				if (shapeAttr.value !== "pin" && (size === "sm" || size === "md" || size === "lg")) {
 					const multilineAttr = getDenteButtonLiteralAttr(op, "multiline", sf);
 					const isMultiline = multilineAttr.present && multilineAttr.value !== false;
-					const isIconOnly = isDenteButtonIconOnly(node);
 					const lineIdx = sf.getLineAndCharacterOfPosition(op.getStart(sf)).line;
 					const hasAllow =
 						DENTE_BTN_ALLOW_MAX_MD_RE.test(sourceLines[lineIdx] || "") ||
@@ -5506,15 +5474,16 @@ export function scanDenteButtonMaxMdOverrideTrap(filePath, content) {
 						const seenTok = new Set();
 						for (const tok of extractDenteButtonMaxMdTokens(op)) {
 							if (seenTok.has(tok)) continue;
-							const hit = findLosingDenteBtnMaxMdOverride(tok, { size, isIconOnly, isMultiline });
+							const hit = findLosingDenteBtnMaxMdOverride(tok, { size, isMultiline });
 							if (hit) {
 								seenTok.add(tok);
 								bad.push({ tok, builtin: hit.builtin });
 							}
 						}
 						if (bad.length > 0) {
-							const pairs = bad.map((b) => `\`${b.tok}\` проигрывает \`${b.builtin}\``).join(", ");
-							const fixSample = bad[0].tok.replace(/^max-md:/, "max-md:[&.dente-ui-btn]:");
+							const pairs = bad.map((b) => `\`${b.tok}\` < \`${b.builtin}\``).join(", ");
+							const minPx = size === "lg" ? 52 : 44;
+							const fixSample = size === "lg" ? "max-md:min-h-[52px] max-md:h-[52px]" : "max-md:min-h-[44px] max-md:h-11";
 							findings.push({
 								rule: "dente_button_max_md_override_trap",
 								file: norm,
@@ -5522,10 +5491,10 @@ export function scanDenteButtonMaxMdOverrideTrap(filePath, content) {
 								element: `<DenteButton size="${size}">`,
 								snippet: bad.map((b) => b.tok).join(" ").slice(0, 140),
 								message:
-									`[ПРАВИЛО dente_button_max_md_override_trap | Tailwind v4 @layer utilities / Часть 23.6 #45] ` +
-									`[ПОЧЕМУ] На \`<DenteButton size="${size}">\` класс ${pairs}: в Tailwind v4 порядок в \`@layer utilities\` (не порядок в \`className\`) молча перебивает твой мобильный стиль! ` +
-									`[КАК ЧИНИТЬ] Повысь специфичность без \`!important\`: замени на \`${fixSample}\` (эталон: \`HygieneStudioFooter.tsx:36\`). ` +
-									`[НЕ ЛЕЧИТЬ КОСТЫЛЁМ] Не переставляй классы в конце \`className\`, не лепи inline \`style={{ ... }}\` и не ставь глобальный \`!important\` в CSS.`,
+									`[ПРАВИЛО dente_button_max_md_override_trap | Apple HIG / B599 Layer-0 :where()] ` +
+									`[ПОЧЕМУ] На \`<DenteButton size="${size}">\` мобильный класс ${pairs}: после Batch599 размеры в \`:where(.dente-ui-btn[data-size=...])\` (\`@layer components\`), поэтому чистый Tailwind побеждает и сжимает тач-цель ниже ${minPx}px! ` +
+									`[КАК ЧИНИТЬ] Сохрани мобильную высоту \`>= ${minPx}px\` (\`${fixSample}\`); для \`max-md:px-*\`/\`rounded-*\`/\`text-*\` пиши чистый Tailwind без \`[&.dente-ui-btn]:\`. ` +
+									`[НЕ ЛЕЧИТЬ КОСТЫЛЁМ] Не добавляй \`[&.dente-ui-btn]:\`, inline \`style={{ ... }}\` или \`!important\`.`,
 							});
 						}
 					}

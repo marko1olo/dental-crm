@@ -53,7 +53,7 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 				variant="secondary"
 				size="sm"
 				onClick={() => setIsStudioMenuOpen((prev) => !prev)}
-				className="w-8 h-8 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-w-[44px] max-md:[&.dente-ui-btn]:min-h-[44px] shrink-0 shadow-none"
+				className="w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] shrink-0 shadow-none"
 				title="Дополнительные опции"
 				aria-label="Дополнительные опции"
 				data-testid="cbct-header-studio-menu-btn"

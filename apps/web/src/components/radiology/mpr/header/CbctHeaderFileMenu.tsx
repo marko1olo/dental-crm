@@ -156,7 +156,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 	};
 
 	const itemCls =
-		"w-full justify-start text-left [&.dente-ui-btn]:min-h-[34px] max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 px-2.5 py-1.5 gap-2 rounded-lg text-xs text-[var(--ink)]";
+		"w-full justify-start text-left min-h-[34px] max-md:min-h-[44px] max-md:h-11 px-2.5 py-1.5 gap-2 rounded-lg text-xs text-[var(--ink)]";
 
 	const menuBody = isOpen ? (
 		<div
@@ -188,7 +188,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 					onClick={() => setIsOpen(false)}
 					aria-label="Закрыть меню файл"
 					data-testid="cbct-header-file-menu-close-btn"
-					className="[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:w-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:min-w-[28px] [&.dente-ui-btn]:p-0 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:min-w-[44px]"
+					className="h-7 w-7 min-h-[28px] min-w-[28px] p-0 max-md:h-11 max-md:w-11 max-md:min-h-[44px] max-md:min-w-[44px]"
 					leftIcon={<X className="w-4 h-4 shrink-0" />}
 				/>
 			</div>
@@ -368,7 +368,7 @@ export const CbctHeaderFileMenu: React.FC<CbctHeaderFileMenuProps> = ({
 				aria-label="Файл"
 				title="Файл: открытие и экспорт КТ"
 				data-testid="cbct-header-file-menu-btn"
-				className="h-8 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 text-xs gap-1 shadow-none whitespace-nowrap text-[var(--ink)]"
+				className="h-8 max-md:h-11 max-md:min-h-[44px] px-2.5 text-xs gap-1 shadow-none whitespace-nowrap text-[var(--ink)]"
 				rightIcon={
 					<ChevronDown
 						className={`w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)] transition-transform ${

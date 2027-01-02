@@ -39,7 +39,7 @@ export const RecallCycleSegmentedBar: React.FC<RecallCycleSegmentedBarProps> = (
 						size="sm"
 						data-testid={p.testId}
 						leftIcon={Icon ? <Icon size={15} /> : undefined}
-						className={`recall-preset-btn shrink-0 whitespace-nowrap max-md:[&.dente-ui-btn]:px-2.5 max-md:[&.dente-ui-btn]:text-xs max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:rounded-lg ${isActive ? "active" : ""}`}
+						className={`recall-preset-btn shrink-0 whitespace-nowrap max-md:px-2.5 max-md:text-xs max-md:min-h-[44px] max-md:h-11 max-md:rounded-lg ${isActive ? "active" : ""}`}
 						onClick={() => handleClick(p.id)}
 						title={p.title}
 					>

@@ -5147,7 +5147,7 @@ test("Guard-Hardener Batch568 diff guard: phone_slice_last_10 delta ratchet (all
 	const comboViolations = checkRot058AstDiffGuards(
 		[
 			diffWith("apps/api/src/services/bookingHub/x.ts", "export const f = (v: bigint) => (v <= 100n ? v * 100n : v);"),
-			diffWith("apps/web/src/components/hygiene/F.tsx", 'export const F = () => <DenteButton size="md" className="max-md:px-2.5">Печать</DenteButton>;'),
+			diffWith("apps/web/src/components/hygiene/F.tsx", 'export const F = () => <DenteButton size="md" className="max-md:min-h-[36px]">Печать</DenteButton>;'),
 		].join("\n"),
 		{ readFileText: () => null, readHeadText: () => null },
 	);
@@ -5155,6 +5155,12 @@ test("Guard-Hardener Batch568 diff guard: phone_slice_last_10 delta ratchet (all
 	assert.ok(comboRules.includes("ANTI_BLIND_GUESSED_BIGINT_UNIT_MULTIPLIER"), `Missing bigint rule in ${JSON.stringify(comboRules)}`);
 	assert.ok(comboRules.includes("ANTI_BLIND_DENTE_BUTTON_MAX_MD_OVERRIDE"), `Missing DenteButton max-md rule in ${JSON.stringify(comboRules)}`);
 
+	const b599CleanPadding = checkRot058AstDiffGuards(
+		diffWith("apps/web/src/components/hygiene/Clean.tsx", 'export const C = () => <DenteButton size="md" className="max-md:px-2.5 max-md:rounded-lg max-md:text-xs">Печать</DenteButton>;'),
+		{ readFileText: () => null, readHeadText: () => null },
+	).filter((v) => v.pattern.rule === "ANTI_BLIND_DENTE_BUTTON_MAX_MD_OVERRIDE");
+	assert.equal(b599CleanPadding.length, 0, "После B599 max-md:px-*/rounded-*/text-* не должны блокироваться.");
+
 	const coaching = buildAdaptiveDiffCoaching([...grewHits, ...comboViolations]).join("\n");
-	assert.ok(coaching.includes("2aj. [GUARD-HARDENER BATCH568 / Audit42-44]"), `Missing 2aj coaching: ${coaching}`);
+	assert.ok(coaching.includes("2aj. [GUARD-HARDENER BATCH568/BATCH608]"), `Missing 2aj coaching: ${coaching}`);
 });

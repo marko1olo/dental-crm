@@ -97,7 +97,7 @@ export const CbctStudioFooterAndOverlays: React.FC<CbctStudioFooterAndOverlaysPr
 							variant="secondary"
 							size="sm"
 							onClick={() => state.setIsSidebarOpen(true)}
-							className="[&.dente-ui-btn]:h-11 [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:px-3.5 shrink-0"
+							className="h-11 min-h-[44px] px-3.5 shrink-0"
 							data-testid="cbct-mobile-open-panel-btn"
 						>
 							<span>Настроить</span>
@@ -107,7 +107,7 @@ export const CbctStudioFooterAndOverlays: React.FC<CbctStudioFooterAndOverlaysPr
 							variant={!state.isSidebarOpen ? "primary" : "secondary"}
 							size="sm"
 							onClick={studioMode === "implant" ? (ctrl.handleExportCbctToFinance ?? ctrl.handleExportToPlan) : ctrl.handleExportToEmr}
-							className="flex-1 [&.dente-ui-btn]:h-[52px] [&.dente-ui-btn]:min-h-[52px] [&.dente-ui-btn]:px-4 [&.dente-ui-btn]:text-sm [&.dente-ui-btn]:font-semibold"
+							className="flex-1 h-[52px] min-h-[52px] px-4 text-sm font-semibold"
 							data-testid="cbct-mobile-save-btn"
 						>
 							<span>{studioMode === "implant" ? "В смету" : "В карту"}</span>

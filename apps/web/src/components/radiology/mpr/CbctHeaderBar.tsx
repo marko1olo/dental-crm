@@ -66,7 +66,7 @@ export const CbctHeaderBar: React.FC<CbctHeaderBarProps> = (props) => {
 							variant="secondary"
 							size="sm"
 							onClick={() => setIsContrastOpen((prev) => !prev)}
-							className="h-8 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:min-w-[44px] max-lg:px-0 max-lg:gap-0 lg:px-2 text-xs gap-1 shadow-none text-[var(--ink)]"
+							className="h-8 max-md:min-h-[44px] max-md:h-11 max-md:w-11 max-md:min-w-[44px] max-lg:px-0 max-lg:gap-0 lg:px-2 text-xs gap-1 shadow-none text-[var(--ink)]"
 							title="Настройка яркости и контраста снимка"
 							aria-label="Яркость и контраст снимка"
 							data-testid="cbct-header-wl-toggle-btn"

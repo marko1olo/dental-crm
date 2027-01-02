@@ -37,7 +37,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 				variant="ghost"
 				size="sm"
 				onClick={() => onToggleTooth(tooth)}
-				className={`hfi-tooth-btn [&.dente-ui-btn]:px-0 [&.dente-ui-btn]:min-w-0 [&.dente-ui-btn]:w-full [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:text-[11px] font-mono tabular-nums ${isSelected ? "selected" : ""}`}
+				className={`hfi-tooth-btn px-0 min-w-0 w-full h-7 min-h-[28px] text-[11px] font-mono tabular-nums ${isSelected ? "selected" : ""}`}
 				data-testid={`hfi-tooth-btn-${tooth}`}
 				title={`${tooth}: ${FDI_TOOTH_NAMES[tooth] ?? ""}`}
 			>
@@ -59,7 +59,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onSelectAllTeeth}
-						className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+						className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 						data-testid="hfi-fdi-all-btn"
 					>
 						Все (ОПТГ)
@@ -69,7 +69,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onSelectUpperArch}
-						className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+						className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 						data-testid="hfi-fdi-upper-btn"
 					>
 						Верхняя
@@ -79,7 +79,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onSelectLowerArch}
-						className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+						className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 						data-testid="hfi-fdi-lower-btn"
 					>
 						Нижняя
@@ -89,7 +89,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onSelectFrontal}
-						className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+						className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 						data-testid="hfi-fdi-frontal-btn"
 					>
 						Фронт
@@ -99,7 +99,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onSelectRightMolar}
-						className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+						className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 						data-testid="hfi-fdi-right-molar-btn"
 					>
 						Правые
@@ -109,7 +109,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={onSelectLeftMolar}
-						className="hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px]"
+						className="hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px]"
 						data-testid="hfi-fdi-left-molar-btn"
 					>
 						Левые
@@ -132,7 +132,7 @@ export const HotFolderFdiSelector: React.FC<HotFolderFdiSelectorProps> = ({
 						onClick={() => setIsChartOpen((v) => !v)}
 						data-testid="hfi-fdi-toggle-chart-btn"
 						aria-expanded={isChartOpen}
-						className="[&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px] shrink-0 gap-1"
+						className="h-7 min-h-[28px] px-2 text-[11px] shrink-0 gap-1"
 					>
 						<span>{isChartOpen ? "Скрыть" : "Выбрать"}</span>
 						{isChartOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}

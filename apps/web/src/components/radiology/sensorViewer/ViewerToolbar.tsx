@@ -102,7 +102,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						variant="secondary"
 						size="sm"
 						onClick={handleInsertNorma}
-						className={`[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-3 rounded-lg font-medium text-xs gap-1.5 ${
+						className={`min-h-[44px] h-11 px-3 rounded-lg font-medium text-xs gap-1.5 ${
 							isNormaApplied
 								? "border-[var(--palette-teal-300)] bg-[rgba(94,234,212,0.16)] text-[var(--palette-teal-200)]"
 								: "border-[var(--line)] text-[var(--ink)]"
@@ -116,7 +116,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						variant="secondary"
 						size="sm"
 						onClick={() => setIsFullscreen((prev) => !prev)}
-						className="[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:min-w-[44px] [&.dente-ui-btn]:w-11 [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-0 rounded-lg border-[var(--line)] text-[var(--ink)]"
+						className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg border-[var(--line)] text-[var(--ink)]"
 						title="Полноэкранный режим"
 						aria-label="Полноэкранный режим"
 					>
@@ -127,7 +127,7 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 							variant="secondary"
 							size="sm"
 							onClick={handleClose}
-							className="[&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:min-w-[44px] [&.dente-ui-btn]:w-11 [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-0 rounded-lg border-[var(--line)] text-[var(--ink)] hover:text-white"
+							className="min-h-[44px] min-w-[44px] w-11 h-11 px-0 rounded-lg border-[var(--line)] text-[var(--ink)] hover:text-white"
 							title="Закрыть"
 							aria-label="Закрыть"
 						>

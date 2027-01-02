@@ -37,7 +37,7 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 					variant="ghost"
 					size="sm"
 					onClick={onRescanFolder}
-					className="hfi-rescan-btn [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2"
+					className="hfi-rescan-btn h-7 min-h-[28px] px-2"
 					data-testid="hfi-rescan-btn"
 					title="Обновить каталог автозахвата снимков"
 					leftIcon={<RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin text-[var(--palette-teal-300)]" : ""}`} />}
@@ -64,7 +64,7 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 					variant="ghost"
 					size="sm"
 					onClick={() => onSourceFilterChange("all")}
-					className={`hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-2 [&.dente-ui-btn]:text-[11px] ${activeSourceFilter === "all" ? "active" : ""}`}
+					className={`hfi-fdi-quick-chip h-7 min-h-[28px] px-2 text-[11px] ${activeSourceFilter === "all" ? "active" : ""}`}
 					data-testid="hfi-filter-all-btn"
 				>
 					Все ({totalItemsCount})
@@ -74,7 +74,7 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 					variant="ghost"
 					size="sm"
 					onClick={() => onSourceFilterChange("fresh_15m")}
-					className={`hfi-fdi-quick-chip [&.dente-ui-btn]:h-7 [&.dente-ui-btn]:min-h-[28px] [&.dente-ui-btn]:px-1.5 [&.dente-ui-btn]:text-[11px] ${activeSourceFilter === "fresh_15m" ? "active" : ""}`}
+					className={`hfi-fdi-quick-chip h-7 min-h-[28px] px-1.5 text-[11px] ${activeSourceFilter === "fresh_15m" ? "active" : ""}`}
 					data-testid="hfi-filter-fresh-btn"
 					title="Свежие снимки за последние 15 минут"
 					leftIcon={<Clock className="w-3 h-3 shrink-0" />}

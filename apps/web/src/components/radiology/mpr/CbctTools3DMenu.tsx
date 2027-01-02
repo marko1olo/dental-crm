@@ -714,7 +714,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					size="sm"
 					onClick={() => setIsOpen(false)}
 					aria-label="Закрыть меню инструментов 3D"
-					className="h-7 w-7 min-h-0 px-0 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:min-h-[44px] max-md:[&.dente-ui-btn]:min-w-[44px]"
+					className="h-7 w-7 min-h-0 px-0 max-md:h-11 max-md:w-11 max-md:min-h-[44px] max-md:min-w-[44px]"
 					leftIcon={<X className="w-4 h-4 shrink-0" />}
 				/>
 			</div>
@@ -735,7 +735,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={handleBoneStlExport}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-bone-stl-btn"
 					leftIcon={<Download className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -750,7 +750,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={handleNiftiExport}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-volume-export-btn"
 					leftIcon={<FileBox className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -765,7 +765,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={() => fileDropzoneWrapRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-scan-import-btn"
 					leftIcon={<Upload className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -785,7 +785,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={handleAutoContrast}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-auto-contrast-btn"
 					leftIcon={<Contrast className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -800,7 +800,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={handleHeadMidline}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-head-midline-btn"
 					leftIcon={<Move3d className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -812,7 +812,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={handleToothAxis}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-tooth-axis-btn"
 					leftIcon={<Ruler className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -824,7 +824,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={handleTmjCheck}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-tmj-btn"
 					leftIcon={<Activity className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -836,7 +836,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={handleMandibleIsolation}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-mandible-mask-btn"
 					leftIcon={<Layers className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -851,7 +851,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 					variant="ghost"
 					size="sm"
 					onClick={() => compareDropzoneWrapRef.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}
-					className="w-full justify-start text-left min-h-[36px] max-md:[&.dente-ui-btn]:min-h-[44px] px-2.5 py-1.5 gap-2"
+					className="w-full justify-start text-left min-h-[36px] max-md:min-h-[44px] px-2.5 py-1.5 gap-2"
 					data-testid="cbct-tool-compare-volumes-btn"
 					leftIcon={<GitCompareArrows className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 				>
@@ -946,7 +946,7 @@ export const CbctTools3DMenu: React.FC<CbctTools3DMenuProps> = ({
 				aria-label="Инструменты 3D"
 				title="Инструменты 3D"
 				data-testid="cbct-tools-3d-trigger-btn"
-				className="h-8 max-md:[&.dente-ui-btn]:w-11 max-md:[&.dente-ui-btn]:h-11 max-md:[&.dente-ui-btn]:min-w-[44px] max-md:[&.dente-ui-btn]:min-h-[44px] max-lg:px-0 max-lg:gap-0 lg:px-2.5 text-xs gap-1.5 shadow-none whitespace-nowrap"
+				className="h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] max-lg:px-0 max-lg:gap-0 lg:px-2.5 text-xs gap-1.5 shadow-none whitespace-nowrap"
 				leftIcon={<Box className="w-4 h-4 shrink-0" />}
 			>
 				<span className="hidden lg:inline">Инструменты 3D</span>
