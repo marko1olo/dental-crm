@@ -1,8 +1,9 @@
-import React, { useState } from "react";
-import { CheckCircle2, Cpu, Plus, Sparkles, Trash2, UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, CheckCircle2, Copy, Cpu, Plus, Sparkles, Trash2, UserPlus } from "lucide-react";
 import type { StaffRole } from "@dental/shared";
 import { staffRoleLabels } from "../../../workspaceUiLabels";
-import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSelect, DenteStatusBanner } from "../../../components/ui";
+import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSelect, DenteStatusBanner, copyToClinicClipboard } from "../../../components/ui";
+import { showToast } from "../../../components/GlobalToast";
 import type {
 	LaunchScaleMode,
 	OnboardingV2CompleteResponse,
@@ -12,6 +13,7 @@ import type {
 } from "./onboardingV2Types";
 import { StarterDocumentsPackageCard } from "./StarterDocumentsPackageCard";
 import { ClinicMaterialStackFields } from "../sections/clinical/ClinicMaterialStackFields.js";
+import React from "react";
 import {
 	hasAnyMaterialStackDraftValue,
 	type ClinicMaterialStackDraft,
@@ -419,6 +421,47 @@ export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLa
 	);
 };
 
+export function buildAbsoluteInviteLink(rawLink: string | null | undefined, origin?: string): string {
+	const trimmed = (rawLink ?? "").trim();
+	if (!trimmed) return "";
+	if (/^https?:\/\//i.test(trimmed)) return trimmed;
+	const resolvedOrigin =
+		origin?.trim() ||
+		(typeof window !== "undefined" && window.location?.origin ? window.location.origin : "");
+	if (!resolvedOrigin) return trimmed;
+	return `${resolvedOrigin.replace(/\/+$/, "")}${trimmed.startsWith("/") ? trimmed : `/${trimmed}`}`;
+}
+
+export function formatAllOnboardingCredentialsText(
+	result: Pick<OnboardingV2CompleteResponse, "pendingCredentials" | "pendingInvites">,
+	origin?: string,
+): string {
+	const lines: string[] = [];
+	const visibleCredentials = (result.pendingCredentials ?? []).filter(
+		(cred) => !cred.redacted && Boolean(cred.tempPin?.trim()),
+	);
+	if (visibleCredentials.length > 0) {
+		lines.push("Временные PIN-коды сотрудников:");
+		for (const cred of visibleCredentials) {
+			const roleLabel = staffRoleLabels[cred.role as StaffRole] || cred.role;
+			lines.push(`- ${cred.fullName} (${roleLabel}): PIN ${cred.tempPin}`);
+		}
+	}
+	const visibleInvites = (result.pendingInvites ?? []).filter(
+		(invite) => !invite.redacted && Boolean(invite.inviteLink?.trim()),
+	);
+	if (visibleInvites.length > 0) {
+		if (lines.length > 0) lines.push("");
+		lines.push("Ссылки-приглашения сотрудников:");
+		for (const invite of visibleInvites) {
+			const roleLabel = staffRoleLabels[invite.role as StaffRole] || invite.role;
+			const fullUrl = buildAbsoluteInviteLink(invite.inviteLink, origin);
+			lines.push(`- ${invite.email} (${roleLabel}): ${fullUrl}`);
+		}
+	}
+	return lines.join("\n");
+}
+
 export interface ClinicLaunchSuccessScreenProps {
 	readonly result: OnboardingV2CompleteResponse;
 	readonly clinicProfile?: Partial<WizardProfileDraft> | null | undefined;
@@ -427,6 +470,7 @@ export interface ClinicLaunchSuccessScreenProps {
 	readonly onStartTrainingSandbox: () => void;
 	readonly isStartingSandbox: boolean;
 	readonly sandboxError: string | null;
+	readonly onCredentialsCopiedChange?: ((copied: boolean) => void) | undefined;
 }
 
 export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps> = ({
@@ -437,7 +481,42 @@ export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps>
 	onStartTrainingSandbox,
 	isStartingSandbox,
 	sandboxError,
+	onCredentialsCopiedChange,
 }) => {
+	const [allCopied, setAllCopied] = useState(false);
+	const hasPendingCredentials = Boolean(result.pendingCredentials && result.pendingCredentials.length > 0);
+	const hasPendingInvites = Boolean(result.pendingInvites && result.pendingInvites.length > 0);
+	const hasUnredactedCredentials = Boolean(
+		result.pendingCredentials?.some((cred) => !cred.redacted && Boolean(cred.tempPin?.trim())),
+	);
+	const hasUnredactedInvites = Boolean(
+		result.pendingInvites?.some((invite) => !invite.redacted && Boolean(invite.inviteLink?.trim())),
+	);
+	const hasSecretsToCopy = hasUnredactedCredentials || hasUnredactedInvites;
+
+	useEffect(() => {
+		if (!hasUnredactedCredentials || allCopied || typeof window === "undefined") return;
+		const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+			event.preventDefault();
+			event.returnValue = "";
+		};
+		window.addEventListener("beforeunload", handleBeforeUnload);
+		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+	}, [hasUnredactedCredentials, allCopied]);
+
+	const handleCopyAll = async () => {
+		const text = formatAllOnboardingCredentialsText(result);
+		if (!text) return;
+		const ok = await copyToClinicClipboard(text);
+		if (ok) {
+			setAllCopied(true);
+			onCredentialsCopiedChange?.(true);
+			showToast("PIN-коды и ссылки скопированы в буфер обмена", "success");
+		} else {
+			showToast("Не удалось скопировать PIN-коды. Выделите и сохраните их вручную.", "warning");
+		}
+	};
+
 	return (
 		<div className="space-y-4 py-2 min-w-0" data-testid="clinic-launch-success-screen">
 			<div className="flex items-start gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4">
@@ -455,52 +534,105 @@ export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps>
 
 			<DenteStatusBanner tone="warning" message={sandboxError} />
 
-			{result.pendingCredentials && result.pendingCredentials.length > 0 ? (
+			{hasSecretsToCopy ? (
+				<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-xs text-[var(--warn-fg)]">
+					<span>
+						{allCopied
+							? "Временные PIN-коды и ссылки скопированы — передайте их сотрудникам."
+							: "Сохраните временные PIN-коды до закрытия окна: повторно они не показываются."}
+					</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void handleCopyAll()}
+						leftIcon={allCopied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
+						data-testid="clinic-launch-copy-all-credentials-btn"
+					>
+						{allCopied ? "Скопировано" : "Скопировать все PIN и ссылки"}
+					</DenteButton>
+				</div>
+			) : null}
+
+			{hasPendingCredentials && result.pendingCredentials ? (
 				<DenteCard
 					padding="md"
 					title="Временные PIN-коды для сотрудников"
-					subtitle="Показываются один раз — передайте их лично и попросите сменить после первого входа."
+					subtitle={
+						hasUnredactedCredentials
+							? "Показываются один раз — передайте их лично и попросите сменить после первого входа."
+							: "Временные PIN-коды показывались один раз при первом ответе и скрыты."
+					}
 					data-testid="clinic-launch-pending-credentials-card"
 				>
 					<div className="space-y-2">
-						{result.pendingCredentials.map((cred) => (
-							<div
-								key={`${cred.fullName}-${cred.role}`}
-								className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs"
-							>
-								<span className="font-medium text-[var(--ink)]">
-									{cred.fullName} · {staffRoleLabels[cred.role as StaffRole] || cred.role}
-								</span>
-								<span className="dente-money font-semibold text-[var(--ink)] select-all">
-									PIN: {cred.tempPin}
-								</span>
-							</div>
-						))}
+						{result.pendingCredentials.map((cred) => {
+							const isRedacted = Boolean(cred.redacted || !cred.tempPin?.trim());
+							return (
+								<div
+									key={`${cred.fullName}-${cred.role}`}
+									className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs"
+								>
+									<span className="font-medium text-[var(--ink)]">
+										{cred.fullName} · {staffRoleLabels[cred.role as StaffRole] || cred.role}
+									</span>
+									{isRedacted ? (
+										<span
+											className="text-[var(--ink-muted)]"
+											data-testid="clinic-launch-pin-redacted"
+										>
+											PIN был показан ранее и скрыт
+										</span>
+									) : (
+										<span className="dente-money font-semibold text-[var(--ink)] select-all">
+											PIN: {cred.tempPin}
+										</span>
+									)}
+								</div>
+							);
+						})}
 					</div>
 				</DenteCard>
 			) : null}
 
-			{result.pendingInvites && result.pendingInvites.length > 0 ? (
+			{hasPendingInvites && result.pendingInvites ? (
 				<DenteCard
 					padding="md"
 					title="Приглашения для сотрудников по почте"
-					subtitle="Ссылки действуют 7 дней — их можно скопировать и отправить коллегам."
+					subtitle={
+						hasUnredactedInvites
+							? "Ссылки действуют 7 дней — их можно скопировать и отправить коллегам."
+							: "Ссылки-приглашения показывались один раз при первом ответе и скрыты."
+					}
 					data-testid="clinic-launch-pending-invites-card"
 				>
 					<div className="space-y-2">
-						{result.pendingInvites.map((invite) => (
-							<div
-								key={invite.email}
-								className="flex flex-col gap-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs"
-							>
-								<span className="font-medium text-[var(--ink)]">
-									{invite.email} · {staffRoleLabels[invite.role as StaffRole] || invite.role}
-								</span>
-								<span className="break-all text-[var(--ink-muted)] select-all">
-									{invite.inviteLink}
-								</span>
-							</div>
-						))}
+						{result.pendingInvites.map((invite) => {
+							const isRedacted = Boolean(invite.redacted || !invite.inviteLink?.trim());
+							const absoluteInviteUrl = isRedacted ? "" : buildAbsoluteInviteLink(invite.inviteLink);
+							return (
+								<div
+									key={invite.email}
+									className="flex flex-col gap-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs"
+								>
+									<span className="font-medium text-[var(--ink)]">
+										{invite.email} · {staffRoleLabels[invite.role as StaffRole] || invite.role}
+									</span>
+									{isRedacted ? (
+										<span
+											className="text-[var(--ink-muted)]"
+											data-testid="clinic-launch-invite-redacted"
+										>
+											Ссылка была показана ранее и скрыта
+										</span>
+									) : (
+										<span className="break-all text-[var(--ink-muted)] select-all">
+											{absoluteInviteUrl}
+										</span>
+									)}
+								</div>
+							);
+						})}
 					</div>
 				</DenteCard>
 			) : null}

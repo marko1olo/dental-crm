@@ -75,7 +75,7 @@ export function computeAuditLineItem(
 		unitRu: raw.unitRu, okeiCode: raw.okeiCode, batchNumber: raw.batchNumber,
 		manufactureDate: raw.manufactureDate, expiryDate: raw.expiryDate,
 		cabinetId: raw.cabinetId, chairId: raw.chairId,
-		storageLocationRu: raw.storageLocationRu || "Складской бокс A-1",
+		storageLocationRu: raw.storageLocationRu?.trim() || "",
 		temperatureRegimeRu: raw.temperatureRegimeRu || "+15°C..+25°C",
 		bookQuantity: bookQty, actualQuantity: actQty, unitCostKopecks: unitCost,
 		discrepancyType, discrepancyQuantity: qtyDiff,

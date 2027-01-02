@@ -19,7 +19,7 @@ export const PrescriptionFormFields: React.FC<PrescriptionFormFieldsProps> = Rea
 		} = useDocumentStore(useShallow((s) => ({ prescriptionMedication: s.prescriptionMedication, setPrescriptionMedication: s.setPrescriptionMedication, prescriptionDosage: s.prescriptionDosage, setPrescriptionDosage: s.setPrescriptionDosage, prescriptionInstructions: s.prescriptionInstructions, setPrescriptionInstructions: s.setPrescriptionInstructions, prescriptionDuration: s.prescriptionDuration, setPrescriptionDuration: s.setPrescriptionDuration, prescriptionSafetyNotes: s.prescriptionSafetyNotes, setPrescriptionSafetyNotes: s.setPrescriptionSafetyNotes, prescriptionUrgentContactReason: s.prescriptionUrgentContactReason, setPrescriptionUrgentContactReason: s.setPrescriptionUrgentContactReason })));
 
 		return (
-			<div className="document-payload-collapsed-content" style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "16px" }}>
+			<div className="mt-2 flex flex-col gap-3">
 				{typeof renderClinicalToothRowsEditor === "function" ? renderClinicalToothRowsEditor() : null}
 				<DenteInput
 					label="Препарат"

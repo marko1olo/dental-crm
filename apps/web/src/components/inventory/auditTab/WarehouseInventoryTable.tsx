@@ -80,8 +80,8 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 						<div className="truncate max-w-[240px] sm:max-w-xs font-semibold text-[var(--ink)]">
 							{line.nameRu}
 						</div>
-						<div className="text-xs text-[var(--ink-muted)] font-mono">
-							{line.sku} · {line.category}
+						<div className="text-xs text-[var(--ink-muted)] font-sans">
+							{[line.sku || "—", line.category].filter(Boolean).join(" · ")}
 						</div>
 					</div>
 				),
@@ -224,8 +224,8 @@ export const WarehouseInventoryTable: React.FC<WarehouseInventoryTableProps> = (
 									<div className="font-semibold text-sm text-[var(--ink)] break-words">
 										{line.nameRu}
 									</div>
-									<div className="text-xs text-[var(--ink-muted)] font-mono mt-0.5">
-										{line.sku} · {line.batchNumber || "партия не указана"} · {line.expiryDate ? `до ${line.expiryDate}` : "срок не указан"}
+									<div className="text-xs text-[var(--ink-muted)] font-sans mt-0.5">
+										{line.sku || "—"} · {line.batchNumber || "партия не указана"} · {line.expiryDate ? `до ${line.expiryDate}` : "срок не указан"}
 									</div>
 								</div>
 								<DenteBadge tone={isShortage ? "danger" : isSurplus ? "success" : "neutral"}>

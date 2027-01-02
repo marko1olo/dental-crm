@@ -6,22 +6,16 @@ export const PrescriptionValidationAlert: React.FC<{ validation: PrescriptionVal
 	if (!validation || (validation.isValid && validation.warnings.length === 0)) return null;
 
 	return (
-		<div
-			style={{
-				margin: "8px 0", padding: "8px 12px", borderRadius: "var(--radius-sm, 4px)",
-				backgroundColor: "var(--warn-bg)", border: "1px solid var(--warn-border)",
-				color: "var(--warn-fg)", fontSize: "0.8rem", display: "flex", flexDirection: "column", gap: "4px",
-			}}
-		>
+		<div className="my-2 flex flex-col gap-1 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-xs text-[var(--warn-fg)]">
 			{validation.errors.map((err, idx) => (
-				<div key={idx} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-					<AlertCircle size={13} aria-hidden="true" />
+				<div key={idx} className="flex items-center gap-1.5">
+					<AlertCircle size={13} className="shrink-0" aria-hidden="true" />
 					<span>{err}</span>
 				</div>
 			))}
 			{validation.warnings.map((warn, idx) => (
-				<div key={`w-${idx}`} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-					<AlertCircle size={13} aria-hidden="true" />
+				<div key={`w-${idx}`} className="flex items-center gap-1.5">
+					<AlertCircle size={13} className="shrink-0" aria-hidden="true" />
 					<span>{warn}</span>
 				</div>
 			))}

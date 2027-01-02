@@ -13,9 +13,10 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { AlertTriangle, PackageMinus, Plus, RefreshCw, Trash2 } from "lucide-react";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { emitClinicEvent } from "../../lib/clinicEventBus.js";
 import { denteQueryClient } from "../../lib/queryClient.js";
+import { useAppStore } from "../../store/appStore.js";
 import {
 	applyTreatmentConsumablesDeductionApi,
 	createTreatmentConsumableLinkApi,
@@ -29,17 +30,51 @@ import { showToast } from "../GlobalToast.js";
 import { DenteButton, DenteEmptyState, DenteInput, DenteSelect } from "../ui/index.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
 
+export interface ServiceCatalogOptionInput {
+	readonly id?: string | undefined;
+	readonly code?: string | undefined;
+	readonly title?: string | undefined;
+	readonly name?: string | undefined;
+}
+
 export interface ServiceConsumableNormsDrawerProps {
 	readonly inventoryItems: readonly InventoryItem[];
+	readonly serviceCatalogItems?: readonly ServiceCatalogOptionInput[] | undefined;
 	readonly onRulesUpdated?: (() => void) | undefined;
 	readonly getHeaders?: ((headers?: Record<string, string>) => Record<string, string>) | undefined;
 }
 
+export function buildServiceCatalogSelectOptions(
+	catalogItems: readonly ServiceCatalogOptionInput[],
+	links: readonly TreatmentConsumableLinkRow[],
+): Array<{ value: string; label: string; description?: string }> {
+	const byCode = new Map<string, { value: string; label: string; description?: string }>();
+	for (const svc of catalogItems) {
+		const code = (svc.code ?? "").trim();
+		if (!code || byCode.has(code)) continue;
+		const title = (svc.title ?? svc.name ?? "").trim();
+		byCode.set(code, {
+			value: code,
+			label: title ? `${title} (${code})` : code,
+			description: code,
+		});
+	}
+	for (const link of links) {
+		const code = link.catalogItemCode.trim();
+		if (!code || byCode.has(code)) continue;
+		byCode.set(code, { value: code, label: code, description: code });
+	}
+	return Array.from(byCode.values());
+}
+
 export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawerProps> = ({
 	inventoryItems,
+	serviceCatalogItems: serviceCatalogItemsProp,
 	onRulesUpdated,
 	getHeaders,
 }) => {
+	const storeServiceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
+	const effectiveCatalog = serviceCatalogItemsProp ?? storeServiceCatalog ?? [];
 	const [links, setLinks] = useState<readonly TreatmentConsumableLinkRow[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
@@ -50,7 +85,13 @@ export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawer
 	const [isSaving, setIsSaving] = useState(false);
 	const [deletingId, setDeletingId] = useState<string | null>(null);
 	const [deductCode, setDeductCode] = useState("");
+	const [deductCountInput, setDeductCountInput] = useState("1");
 	const [isDeducting, setIsDeducting] = useState(false);
+
+	const serviceOptions = useMemo(
+		() => buildServiceCatalogSelectOptions(effectiveCatalog, links),
+		[effectiveCatalog, links],
+	);
 
 	const loadLinks = useCallback(
 		async (signal?: AbortSignal) => {
@@ -164,7 +205,12 @@ export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawer
 	const handleApplyDeduction = async () => {
 		const targetCode = deductCode.trim() || links[0]?.catalogItemCode || "";
 		if (!targetCode) {
-			showToast("Укажите код услуги для списания по норме.", "warning");
+			showToast("Выберите услугу из прейскуранта для списания по норме.", "warning");
+			return;
+		}
+		const parsedCount = parseStrictFiniteNumber(deductCountInput);
+		if (parsedCount === null || !Number.isInteger(parsedCount) || parsedCount < 1) {
+			showToast("Укажите целое количество процедур не меньше 1.", "warning");
 			return;
 		}
 		setIsDeducting(true);
@@ -172,15 +218,15 @@ export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawer
 			const res = await applyTreatmentConsumablesDeductionApi(
 				{
 					treatment_reference_id: generateUuidV7(),
-					items: [{ catalogItemCode: targetCode, count: 1 }],
-					notes: `Списание по техкарте услуги ${targetCode}`,
+					items: [{ catalogItemCode: targetCode, count: parsedCount }],
+					notes: `Списание по техкарте услуги ${targetCode} (×${parsedCount})`,
 				},
 				getHeaders ? { headers: getHeaders() } : undefined,
 			);
 			showToast(
 				res.isOverdraft
-					? `Списано по коду ${targetCode} в минус — приём не блокируется.`
-					: `Материалы по коду ${targetCode} списаны (${res.deductions.length} поз.).`,
+					? `Списано по коду ${targetCode} (×${parsedCount}) в минус — приём не блокируется.`
+					: `Материалы по коду ${targetCode} (×${parsedCount}) списаны (${res.deductions.length} поз.).`,
 				res.isOverdraft ? "warning" : "success",
 			);
 			emitClinicEvent("inventory:reload", { source: "treatment-consumables-apply" });
@@ -214,13 +260,28 @@ export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawer
 				className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap lg:flex-nowrap items-end gap-2"
 				data-testid="service-consumable-norm-form"
 			>
-				<DenteInput
-					label="Код услуги"
-					value={serviceCode}
-					onChange={(e) => setServiceCode(e.target.value)}
-					placeholder="Код из прайса"
-					containerClassName="w-40 shrink-0"
-				/>
+				{serviceOptions.length > 0 ? (
+					<DenteSelect
+						label="Услуга из прейскуранта"
+						ariaLabel="Услуга из прейскуранта"
+						value={serviceCode}
+						onChange={setServiceCode}
+						options={serviceOptions}
+						placeholder="Выберите услугу"
+						searchable
+						searchPlaceholder="Поиск по названию или коду"
+						testId="select-consumable-norm-service"
+						className="w-64 max-md:w-full shrink-0"
+					/>
+				) : (
+					<DenteInput
+						label="Код услуги"
+						value={serviceCode}
+						onChange={(e) => setServiceCode(e.target.value)}
+						placeholder="Код из прайса"
+						containerClassName="w-40 shrink-0"
+					/>
+				)}
 				<div className="flex-1 min-w-[220px] max-md:w-full">
 					<DenteSelect
 						label="Материал со склада"
@@ -271,12 +332,37 @@ export const ServiceConsumableNormsDrawer: React.FC<ServiceConsumableNormsDrawer
 
 			<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-wrap items-end justify-between gap-2">
 				<div className="flex items-end gap-2 flex-wrap">
+					{serviceOptions.length > 0 ? (
+						<DenteSelect
+							label="Списать по услуге"
+							ariaLabel="Списать по услуге"
+							value={deductCode || links[0]?.catalogItemCode || ""}
+							onChange={setDeductCode}
+							options={serviceOptions}
+							placeholder="Выберите услугу"
+							searchable
+							searchPlaceholder="Поиск по названию или коду"
+							testId="select-consumable-deduct-service"
+							className="w-64 max-md:w-full"
+						/>
+					) : (
+						<DenteInput
+							label="Списать по коду услуги"
+							value={deductCode}
+							onChange={(e) => setDeductCode(e.target.value)}
+							placeholder={links[0]?.catalogItemCode || "Код из прайса"}
+							containerClassName="w-48"
+						/>
+					)}
 					<DenteInput
-						label="Списать по коду услуги"
-						value={deductCode}
-						onChange={(e) => setDeductCode(e.target.value)}
-						placeholder={links[0]?.catalogItemCode || "Код из прайса"}
-						containerClassName="w-48"
+						label="Количество процедур"
+						type="number"
+						min="1"
+						step="1"
+						value={deductCountInput}
+						onChange={(e) => setDeductCountInput(e.target.value)}
+						containerClassName="w-28 shrink-0"
+						data-testid="input-consumable-deduct-count"
 					/>
 					<DenteButton
 						variant="secondary"

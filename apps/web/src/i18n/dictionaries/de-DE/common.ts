@@ -44,4 +44,8 @@ export const deDeCommon = {
 	staffFallback: "Mitarbeiter",
 	doctorFallback: "Behandler",
 	unnamed: "Ohne Namen",
+	sendShiftSummary: "Bericht senden",
+	sendingShiftSummary: "Wird gesendet",
+	retrySendShiftSummary: "Erneut senden",
+	sendShiftSummaryTitle: "Schichtbericht per Telegram an die Praxisleitung senden",
 } as const;

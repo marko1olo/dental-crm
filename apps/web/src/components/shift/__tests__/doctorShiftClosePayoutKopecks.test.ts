@@ -18,9 +18,9 @@ describe("D-19 calculateDoctorShiftPayoutKopecks: целочисленные к�
 			fixedRentRub: 0,
 			baseSalaryRub: 0,
 		});
-		// 123455 * 3330 / 10000 = 41110.515 -> 41111 коп. (411.11 ₽)
-		assert.equal(payoutKop, 41_111);
-		assert.equal(kopecksToRubles(payoutKop), 411.11);
+		// percentageOfKopecks truncates: trunc(123455 * 3330 / 10000) = 41110 коп. (411.10 ₽)
+		assert.equal(payoutKop, 41_110);
+		assert.equal(kopecksToRubles(payoutKop), 411.1);
 	});
 
 	it("piece_rate с вычетом ЗТЛ не теряет дробные копейки", () => {
@@ -34,8 +34,8 @@ describe("D-19 calculateDoctorShiftPayoutKopecks: целочисленные к�
 			fixedRentRub: 0,
 			baseSalaryRub: 0,
 		});
-		// База = 150075 - 26620 = 123455 коп. -> 41111 коп. (411.11 ₽)
-		assert.equal(payoutKop, 41_111);
+		// База = 150075 - 26620 = 123455 коп. -> trunc(123455 * 3330 / 10000) = 41110 коп.
+		assert.equal(payoutKop, 41_110);
 	});
 
 	it("salary_plus_bonus складывает оклад и комиссию строго в копейках", () => {
@@ -43,15 +43,15 @@ describe("D-19 calculateDoctorShiftPayoutKopecks: целочисленные к�
 			compensationModel: "salary_plus_bonus",
 			totalRevenueRub: 1234.55,
 			doctorCommissionPct: 33.3,
-			estimatedDoctorPayoutRub: 411.11,
+			estimatedDoctorPayoutRub: 411.1,
 			commissionPct: 33.3,
 			labDeductionsRub: 0,
 			fixedRentRub: 0,
 			baseSalaryRub: 2500.45,
 		});
-		// 250045 + 41111 = 291156 коп. (2911.56 ₽)
-		assert.equal(payoutKop, 291_156);
-		assert.equal(kopecksToRubles(payoutKop), 2911.56);
+		// 250045 + 41110 = 291155 коп. (2911.55 ₽)
+		assert.equal(payoutKop, 291_155);
+		assert.equal(kopecksToRubles(payoutKop), 2911.55);
 	});
 
 	it("chair_rental вычитает аренду и ЗТЛ без float-дрейфа (0.3 - 0.1 - 0.2 === 0)", () => {

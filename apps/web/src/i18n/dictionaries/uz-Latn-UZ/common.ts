@@ -44,4 +44,8 @@ export const uzLatnUzCommon = {
 	staffFallback: "Xodim",
 	doctorFallback: "Shifokor",
 	unnamed: "Ismsiz",
+	sendShiftSummary: "Xulosani yuborish",
+	sendingShiftSummary: "Yuborilmoqda",
+	retrySendShiftSummary: "Qayta yuborish",
+	sendShiftSummaryTitle: "Smena xulosasini Telegram orqali rahbariyatga yuborish",
 } as const;

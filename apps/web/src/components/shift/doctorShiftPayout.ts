@@ -1,6 +1,7 @@
 import {
-	calculatePercentDiscountKopecks,
+	basisPointsFromPercent,
 	kopecksSub,
+	percentageOfKopecks,
 	rublesToKopecks,
 	sumKopecks,
 	toExactKopecks,
@@ -42,20 +43,17 @@ export function calculateDoctorShiftPayoutKopecks(input: DoctorShiftPayoutCalcul
 		if (effectiveCommissionPct === null || effectiveCommissionPct === 0) {
 			return baseSalaryKop;
 		}
-		const commissionKop = toExactKopecks(
-			calculatePercentDiscountKopecks(netBaseKop, effectiveCommissionPct),
+		const commissionKop = percentageOfKopecks(
+			netBaseKop,
+			basisPointsFromPercent(effectiveCommissionPct),
 		);
 		return sumKopecks([baseSalaryKop, commissionKop]);
 	}
 	if (effectiveCommissionPct === null || effectiveCommissionPct === 0) {
 		return toExactKopecks(0);
 	}
-	if (
-		labDeductionsKop === 0 &&
-		input.doctorCommissionPct !== null &&
-		effectiveCommissionPct === input.doctorCommissionPct
-	) {
-		return rublesToKopecks(input.estimatedDoctorPayoutRub);
-	}
-	return toExactKopecks(calculatePercentDiscountKopecks(netBaseKop, effectiveCommissionPct));
+	return percentageOfKopecks(
+		netBaseKop,
+		basisPointsFromPercent(effectiveCommissionPct),
+	);
 }

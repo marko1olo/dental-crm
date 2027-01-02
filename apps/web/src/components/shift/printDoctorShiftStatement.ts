@@ -29,6 +29,9 @@ export interface PrintDoctorShiftStatementParams {
 	fixedRentRub?: number | undefined;
 	baseSalaryRub?: number | undefined;
 	commissionPct?: number | null | undefined;
+	currencyCode?: string | undefined;
+	locale?: string | undefined;
+	clinicTimezone?: string | undefined;
 }
 
 export function printDoctorShiftStatement(params: PrintDoctorShiftStatementParams): void {

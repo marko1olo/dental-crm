@@ -1,4 +1,11 @@
-import { escapeHtml, formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
+import {
+	escapeHtml,
+	formatMinorMoney,
+	rublesToKopecks,
+	type WorldCurrencyCode,
+} from "@dental/shared";
+import { getCurrencySpec } from "@dental/shared/intl";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import type { DoctorShiftStats } from "./controlBarModules/shiftControlBarTypes";
 import type { DoctorShiftCompensationModel } from "./doctorShiftClose/doctorShiftCloseTypes";
 
@@ -28,6 +35,9 @@ export interface DoctorShiftStatementHtmlParams {
 	fixedRentRub?: number | undefined;
 	baseSalaryRub?: number | undefined;
 	commissionPct?: number | null | undefined;
+	currencyCode?: WorldCurrencyCode | string | undefined;
+	locale?: string | undefined;
+	clinicTimezone?: string | undefined;
 }
 
 export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlParams): string {
@@ -37,8 +47,14 @@ export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlP
 		countedCashRub, cashDifferenceRub, isCashBalanced, cashboxName, fiscalDocNumber,
 		fiscalDocumentNumber, fiscalSign, fiscalDriveNumber,
 		compensationModel, calculatedPayoutRub, labDeductionsRub, fixedRentRub = 0, baseSalaryRub = 0,
-		commissionPct,
+		commissionPct, currencyCode = "RUB", locale, clinicTimezone,
 	} = params;
+	const resolvedCurrencySpec = getCurrencySpec(currencyCode);
+	const resolvedLocale = locale?.trim() || resolvedCurrencySpec.defaultLocale;
+	const resolvedLang = resolvedLocale.split("-")[0] || "ru";
+	const resolvedDateLabel =
+		todayLabel.trim() ||
+		formatInClinicTz(new Date(), clinicTimezone?.trim() || DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
 	const effectiveCommissionPct =
 		commissionPct === undefined ? shiftStats.doctorCommissionPct : commissionPct;
 	const commissionLabel =
@@ -49,7 +65,7 @@ export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlP
 	const safeDoctorFullName = escapeHtml(doctorFullName);
 	const safeDoctorSpecialtyRu = escapeHtml(doctorSpecialtyRu);
 	const safeClinicName = escapeHtml(clinicName);
-	const safeTodayLabel = escapeHtml(todayLabel);
+	const safeTodayLabel = escapeHtml(resolvedDateLabel);
 	const safeCashboxName = escapeHtml(cashboxName);
 	const safeFiscalDocNumber = escapeHtml(fiscalDocNumber);
 
@@ -70,11 +86,20 @@ export function renderDoctorShiftStatementHtml(params: DoctorShiftStatementHtmlP
 		: compensationModel === "salary_plus_bonus" ? "Оклад за смену + % от услуг"
 		: "Сдельщина (% от услуг за вычетом ЗТЛ)";
 
-	const fmtRub = (value: number): string => escapeHtml(formatKopecksHumanRu(rublesToKopecks(value)));
-	const fmtSignedRub = (value: number, prefix: "+" | "-"): string =>
-		value > 0 ? `${prefix}${fmtRub(value)}` : fmtRub(0);
+	const fmtMoney = (value: number): string => {
+		const minor = rublesToKopecks(value);
+		const formatted = formatMinorMoney(minor, {
+			currencyCode: resolvedCurrencySpec.code,
+			locale: resolvedLocale,
+			displayFractionDigits: minor % 100 === 0 ? 0 : resolvedCurrencySpec.defaultDisplayFractionDigits,
+		}).replace(/\u202f/g, "\u00a0");
+		return escapeHtml(formatted);
+	};
+	const fmtSignedMoney = (value: number, prefix: "+" | "-"): string =>
+		value > 0 ? `${prefix}${fmtMoney(value)}` : fmtMoney(0);
+	const currencyHeader = escapeHtml(resolvedCurrencySpec.symbol || resolvedCurrencySpec.code);
 
-	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Сводка смены — ${safeDoctorFullName}</title>
+	return `<!DOCTYPE html><html lang="${escapeHtml(resolvedLang)}"><head><meta charset="utf-8"><title>Сводка смены — ${safeDoctorFullName}</title>
 <style>
 @page { size: A4; margin: 15mm; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; color: #111827; margin: 0; padding: 10px; }
@@ -101,31 +126,31 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <tr><td>Подписано медкарт</td><td class="num">${escapeHtml(emrSigned)}</td></tr>
 </tbody></table>
 <h3>2. Сданная выручка и касса по видам оплат</h3>
-<table class="table"><thead><tr><th>Вид оплаты</th><th style="width: 140px; text-align: right;">Сумма (руб.)</th></tr></thead><tbody>
-<tr><td>Наличные денежные средства</td><td class="num">${fmtRub(cashRub)}</td></tr>
-<tr><td>Банковские карты (POS-терминал / Эквайринг)</td><td class="num">${fmtRub(cardRub)}</td></tr>
-<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${fmtRub(sbpRub)}</td></tr>
-<tr><td>Списание с лицевых депозитов пациентов</td><td class="num">${fmtRub(depositRub)}</td></tr>
-<tr style="background: #f8fafc; font-weight: bold;"><td>Итого сданная касса:</td><td class="num">${fmtRub(effectiveTotalCashRub)}</td></tr>
+<table class="table"><thead><tr><th>Вид оплаты</th><th style="width: 140px; text-align: right;">Сумма (${currencyHeader})</th></tr></thead><tbody>
+<tr><td>Наличные денежные средства</td><td class="num">${fmtMoney(cashRub)}</td></tr>
+<tr><td>Банковские карты (POS-терминал / Эквайринг)</td><td class="num">${fmtMoney(cardRub)}</td></tr>
+<tr><td>Система быстрых платежей (СБП QR)</td><td class="num">${fmtMoney(sbpRub)}</td></tr>
+<tr><td>Списание с лицевых депозитов пациентов</td><td class="num">${fmtMoney(depositRub)}</td></tr>
+<tr style="background: #f8fafc; font-weight: bold;"><td>Итого сданная касса:</td><td class="num">${fmtMoney(effectiveTotalCashRub)}</td></tr>
 </tbody></table>
 <h3>3. Сверка кассы и фискальные реквизиты</h3>
 <table class="table"><thead><tr><th>Реквизит / Параметр</th><th style="width: 220px; text-align: right;">Значение</th></tr></thead><tbody>
 <tr><td>Кассовый аппарат (ККТ)</td><td class="num">${safeCashboxName || "—"}</td></tr>
 <tr><td>Фискальный Z-отчёт с гашением</td><td class="num">${safeFiscalDocNumber}</td></tr>
 <tr><td>Реквизиты фискализации</td><td class="num">${fiscalDetailsText}</td></tr>
-<tr><td>Учётный остаток наличных (по чекам)</td><td class="num">${fmtRub(cashRub)}</td></tr>
-<tr><td>Фактический остаток наличных (в ящике)</td><td class="num">${fmtRub(countedCashRub)}</td></tr>
-<tr style="background: #f8fafc; font-weight: bold;"><td>Расхождение кассы:</td><td class="num" style="color: ${isCashBalanced ? "#15803d" : "#b91c1c"};">${fmtRub(cashDifferenceRub)} (${isCashBalanced ? "Сверено без расхождений" : "Расхождение"})</td></tr>
+<tr><td>Учётный остаток наличных (по чекам)</td><td class="num">${fmtMoney(cashRub)}</td></tr>
+<tr><td>Фактический остаток наличных (в ящике)</td><td class="num">${fmtMoney(countedCashRub)}</td></tr>
+<tr style="background: #f8fafc; font-weight: bold;"><td>Расхождение кассы:</td><td class="num" style="color: ${isCashBalanced ? "#15803d" : "#b91c1c"};">${fmtMoney(cashDifferenceRub)} (${isCashBalanced ? "Сверено без расхождений" : "Расхождение"})</td></tr>
 </tbody></table>
 <h3>4. Расчёт заработка врача за смену</h3>
 <div class="total-box">
 <div class="total-row"><span>Модель расчёта:</span><strong>${escapeHtml(modelLabel)}</strong></div>
 ${compensationModel !== "chair_rental" ? `<div class="total-row"><span>Ставка врача:</span><strong>${commissionLabel}</strong></div>` : ""}
-<div class="total-row"><span>Общая выручка от услуг за смену:</span><strong>${fmtRub(shiftStats.totalRevenueRub)}</strong></div>
-${labDeductionsRub > 0 ? `<div class="total-row"><span>Вычет зуботехнической лаборатории (ЗТЛ):</span><span>${fmtSignedRub(labDeductionsRub, "-")}</span></div>` : ""}
-${compensationModel === "chair_rental" ? `<div class="total-row"><span>Фиксированная аренда смены кресла:</span><span>${fmtSignedRub(fixedRentRub, "-")}</span></div>` : ""}
-${compensationModel === "salary_plus_bonus" ? `<div class="total-row"><span>Фиксированный оклад за выход:</span><span>${fmtSignedRub(baseSalaryRub, "+")}</span></div>` : ""}
-<div class="total-row highlight"><span>ИТОГОВЫЙ ЗАРАБОТОК ВРАЧА ЗА СМЕНУ:</span><span>${fmtRub(calculatedPayoutRub)}</span></div>
+<div class="total-row"><span>Общая выручка от услуг за смену:</span><strong>${fmtMoney(shiftStats.totalRevenueRub)}</strong></div>
+${labDeductionsRub > 0 ? `<div class="total-row"><span>Вычет зуботехнической лаборатории (ЗТЛ):</span><span>${fmtSignedMoney(labDeductionsRub, "-")}</span></div>` : ""}
+${compensationModel === "chair_rental" ? `<div class="total-row"><span>Фиксированная аренда смены кресла:</span><span>${fmtSignedMoney(fixedRentRub, "-")}</span></div>` : ""}
+${compensationModel === "salary_plus_bonus" ? `<div class="total-row"><span>Фиксированный оклад за выход:</span><span>${fmtSignedMoney(baseSalaryRub, "+")}</span></div>` : ""}
+<div class="total-row highlight"><span>ИТОГОВЫЙ ЗАРАБОТОК ВРАЧА ЗА СМЕНУ:</span><span>${fmtMoney(calculatedPayoutRub)}</span></div>
 </div>
 <div class="signatures"><div><div>Смену сдал (врач):</div><div class="signature-line"></div></div><div><div>Смену принял (администратор / кассир):</div><div class="signature-line"></div></div></div>
 </body></html>`;

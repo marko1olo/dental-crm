@@ -26,7 +26,7 @@ export const WarehouseInventoryTab: React.FC<WarehouseInventoryTabProps> = ({
 }) => {
 	const {
 		totals, searchQuery, setSearchQuery, discrepancyOnly, setDiscrepancyOnly,
-		isApplying, filteredLines, handleActualQtyChange, handleReconcileAllMatch,
+		isApplying, filteredLines, handleActualQtyChange, handleReconcileAllMatch, handleSyncWithItems,
 		handleConfirmShiftActuals, handlePrintStockCountSheet, handlePrintDiscrepancySheet, handlePrintWriteoffAct,
 		handlePrintInv3, handlePrintInv19, handlePrintTorg16, handleApplyAuditDoc,
 	} = useWarehouseInventoryState(organizationId, items, onApplyAudit, onRefresh);
@@ -45,6 +45,7 @@ export const WarehouseInventoryTab: React.FC<WarehouseInventoryTabProps> = ({
 				onToggleDiscrepancy={() => setDiscrepancyOnly((prev) => !prev)}
 				totals={totals}
 				onReconcileAllMatch={handleReconcileAllMatch}
+				onSyncWithItems={handleSyncWithItems}
 				onConfirmShiftActuals={handleConfirmShiftActuals}
 				onPrintStockCountSheet={handlePrintStockCountSheet}
 				onPrintDiscrepancySheet={handlePrintDiscrepancySheet}

@@ -11,6 +11,7 @@ import { DentePopover } from "../ui/DentePopover";
 export interface PrescriptionFooterActionsProps {
 	readonly onPrint: () => void;
 	readonly onPrintMemo?: (() => void) | undefined;
+	readonly onSaveAndPrint?: (() => void) | undefined;
 	readonly onCopyPatientMemo: () => void;
 	readonly isMemoCopied: boolean;
 	readonly onCopySoap?: (() => void) | undefined;
@@ -18,12 +19,14 @@ export interface PrescriptionFooterActionsProps {
 	readonly hasActiveVisitContext?: boolean | undefined;
 	readonly onCancel?: (() => void) | undefined;
 	readonly onIssueAndSubmit: () => void;
+	readonly isSubmitting?: boolean | undefined;
 	readonly primaryCtaLabel?: string | undefined;
 }
 
 export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps> = ({
 	onPrint,
 	onPrintMemo,
+	onSaveAndPrint,
 	onCopyPatientMemo,
 	isMemoCopied,
 	onCopySoap,
@@ -31,6 +34,7 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 	hasActiveVisitContext = true,
 	onCancel,
 	onIssueAndSubmit,
+	isSubmitting = false,
 	primaryCtaLabel = "Выписать рецепт",
 }) => {
 	const handlePrintMemo = onPrintMemo || onPrint;
@@ -72,6 +76,25 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 				>
 					{(close) => (
 						<div className="flex flex-col gap-1" data-testid="prescription-footer-more-menu">
+							{onSaveAndPrint ? (
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									fullWidth
+									loading={isSubmitting}
+									onClick={() => {
+										close();
+										onSaveAndPrint();
+									}}
+									leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
+									className="justify-start h-9 max-md:h-11 max-md:min-h-[44px]"
+									data-testid="save-and-print-prescription-btn"
+								>
+									<span>Сохранить и распечатать</span>
+								</DenteButton>
+							) : null}
+
 							<DenteButton
 								type="button"
 								variant="ghost"
@@ -162,12 +185,13 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					type="button"
 					variant="primary"
 					size="md"
+					loading={isSubmitting}
 					onClick={onIssueAndSubmit}
 					leftIcon={<Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					className="dente-btn-primary rx-primary-cta-btn h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px]"
 					data-testid="med-rx-issue-btn"
 				>
-					<span>{primaryCtaLabel}</span>
+					<span>{isSubmitting ? "Сохраняем" : primaryCtaLabel}</span>
 				</DenteButton>
 			</div>
 		</footer>

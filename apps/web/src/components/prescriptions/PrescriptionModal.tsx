@@ -4,16 +4,19 @@
  * Mandates: 8e (zero disabled CTAs), 8am (1 Primary CTA var(--primary)), 8x/8zg (plain Russian), 8bn (resetDraft).
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, Clock, FileText, RefreshCw, Search, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
+import { DentePrintEngine } from "../print/DentePrintEngine";
+import { useClinicLocale } from "../../i18n/ClinicLocaleContext";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
 import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { searchPatientsList, type PatientSearchCandidate } from "../../services/patientsApi";
 import { fetchPatientPrescriptions, savePrescriptionToBackend } from "./prescriptionApiClient";
 import {
@@ -31,11 +34,35 @@ import {
 	parsePatientPrescriptionHistory,
 	type PatientPrescriptionHistoryRow,
 } from "./prescriptionHelpers";
-import { PrescriptionPrintSheet } from "./PrescriptionPrintSheet";
+import { generatePatientMemoPrintHtml } from "./prescriptionPrintHtml";
+import { PrescriptionPrintSheet, formatPrescriptionDateRu } from "./PrescriptionPrintSheet";
 import { PrescriptionQuickSets } from "./PrescriptionQuickSets";
 import { PrescriptionDrugList } from "./PrescriptionDrugList";
 import { PrescriptionFooterActions } from "./PrescriptionFooterActions";
 import "./prescriptionStudio.css";
+
+function extractIssuedMeta(saved: unknown): { seriesNumber: string; qrVerificationUrl: string } {
+	if (!isPlainRecord(saved)) {
+		return { seriesNumber: "", qrVerificationUrl: "" };
+	}
+	const seriesNumber =
+		typeof saved.prescriptionNumber === "string" && saved.prescriptionNumber.trim()
+			? saved.prescriptionNumber.trim()
+			: "";
+	const directQr =
+		typeof saved.qrVerificationUrl === "string" && saved.qrVerificationUrl.trim()
+			? saved.qrVerificationUrl.trim()
+			: "";
+	const savedId = typeof saved.id === "string" && saved.id.trim() ? saved.id.trim() : "";
+	const qrVerificationUrl =
+		directQr ||
+		(savedId && typeof window !== "undefined" && window.location?.origin
+			? `${window.location.origin}/#/prescriptions/verify/${encodeURIComponent(savedId)}`
+			: seriesNumber
+				? `RX:${seriesNumber}`
+				: "");
+	return { seriesNumber, qrVerificationUrl };
+}
 
 export { buildPrescriptionApiPayload, copyPrescriptionPatientMemo };
 
@@ -102,6 +129,8 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 	const brandingClinicAddress = useDocumentBrandingStore((s) => s.clinicAddress);
 	const brandingClinicPhone = useDocumentBrandingStore((s) => s.clinicPhone);
 	const brandingClinicOgrn = useDocumentBrandingStore((s) => s.clinicOgrn);
+	const clinicLocaleCtx = useClinicLocale();
+	const effectiveLocale = clinicLocaleCtx.patientPreferredLocale || clinicLocaleCtx.staffUiLocale;
 
 	const clinicName = (propClinicName ?? brandingClinicName ?? "").trim();
 	const clinicAddress = (propClinicAddress ?? brandingClinicAddress ?? "").trim();
@@ -168,10 +197,30 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 	const [searchQuery, setSearchQuery] = useState("");
 	const [isMemoCopied, setIsMemoCopied] = useState(false);
 	const [isSoapCopied, setIsSoapCopied] = useState(false);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [submitError, setSubmitError] = useState<string | null>(null);
+	const [issuedSeriesNumber, setIssuedSeriesNumber] = useState("");
+	const [issuedQrUrl, setIssuedQrUrl] = useState("");
 	const [historyRows, setHistoryRows] = useState<PatientPrescriptionHistoryRow[]>([]);
 	const [historyError, setHistoryError] = useState<string | null>(null);
 	const [historyLoading, setHistoryLoading] = useState(false);
 	const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
+	const memoCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const soapCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const savingRef = useRef(false);
+
+	useEffect(() => {
+		return () => {
+			if (memoCopyTimerRef.current !== null) {
+				clearTimeout(memoCopyTimerRef.current);
+				memoCopyTimerRef.current = null;
+			}
+			if (soapCopyTimerRef.current !== null) {
+				clearTimeout(soapCopyTimerRef.current);
+				soapCopyTimerRef.current = null;
+			}
+		};
+	}, []);
 
 	const patientUuid =
 		typeof effectivePatientId === "string" && PRESCRIPTION_UUID_RE.test(effectivePatientId.trim())
@@ -231,7 +280,11 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 		void copyPrescriptionPatientMemo({ selectedDrugs, clinicName, clinicPhone, patientName, doctorName, clinicTimezone }).then((res) => {
 			if (res.status === "copied") {
 				setIsMemoCopied(true);
-				setTimeout(() => setIsMemoCopied(false), 2500);
+				if (memoCopyTimerRef.current !== null) clearTimeout(memoCopyTimerRef.current);
+				memoCopyTimerRef.current = setTimeout(() => {
+					memoCopyTimerRef.current = null;
+					setIsMemoCopied(false);
+				}, 2500);
 			}
 		});
 	}, [clinicName, clinicPhone, patientName, doctorName, clinicTimezone, selectedDrugs]);
@@ -249,7 +302,11 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 		void copyToClinicClipboard(text).then((ok) => {
 			if (ok) {
 				setIsSoapCopied(true);
-				setTimeout(() => setIsSoapCopied(false), 2500);
+				if (soapCopyTimerRef.current !== null) clearTimeout(soapCopyTimerRef.current);
+				soapCopyTimerRef.current = setTimeout(() => {
+					soapCopyTimerRef.current = null;
+					setIsSoapCopied(false);
+				}, 2500);
 			} else {
 				emitClinicEvent("toast:show", {
 					text: "Назначения внесены в дневник, но не скопированы в буфер обмена",
@@ -259,12 +316,72 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 		});
 	}, [selectedDrugs, onInsertToDiary]);
 
+	const printPrescriptionHtml = useCallback(
+		(meta?: { readonly seriesNumber?: string; readonly qrVerificationUrl?: string; readonly memoMode?: boolean }) => {
+			if (onPrint) {
+				onPrint();
+				return;
+			}
+			const dateLabel = formatPrescriptionDateRu(new Date().toISOString());
+			const html = generatePatientMemoPrintHtml({
+				clinic: clinicName,
+				address: clinicAddress,
+				phone: clinicPhone,
+				patientName,
+				patientBirth: formatPrescriptionDateRu(patientBirthDate) || undefined,
+				patientCard: patientCard || undefined,
+				docName: doctorName,
+				docSpecialty: doctorSpecialty || undefined,
+				prescriptionDate: dateLabel,
+				activeItems: selectedDrugs,
+				isMemoMode: meta?.memoMode ?? false,
+				seriesNumber: meta?.seriesNumber || issuedSeriesNumber || undefined,
+				qrVerificationUrl: meta?.qrVerificationUrl || issuedQrUrl || undefined,
+				isSpecial: formType === "special",
+				clinicOgrn: clinicOgrn || undefined,
+				locale: effectiveLocale,
+			});
+			DentePrintEngine.printHtml(html, {
+				iframeId: "dente-prescription-a5-print-iframe",
+				title: `Рецепт ${meta?.seriesNumber || issuedSeriesNumber || patientName || "А5"}`.trim(),
+			});
+		},
+		[
+			onPrint,
+			clinicName,
+			clinicAddress,
+			clinicPhone,
+			patientName,
+			patientBirthDate,
+			patientCard,
+			doctorName,
+			doctorSpecialty,
+			selectedDrugs,
+			issuedSeriesNumber,
+			issuedQrUrl,
+			formType,
+			clinicOgrn,
+			effectiveLocale,
+		],
+	);
+
 	const handlePrint = useCallback(() => {
-		if (onPrint) onPrint();
-		else if (typeof window !== "undefined") window.print();
-	}, [onPrint]);
+		printPrescriptionHtml({ memoMode: false });
+	}, [printPrescriptionHtml]);
+
+	const handlePrintMemo = useCallback(() => {
+		printPrescriptionHtml({ memoMode: true });
+	}, [printPrescriptionHtml]);
 
 	const resetDraft = useCallback(() => {
+		if (memoCopyTimerRef.current !== null) {
+			clearTimeout(memoCopyTimerRef.current);
+			memoCopyTimerRef.current = null;
+		}
+		if (soapCopyTimerRef.current !== null) {
+			clearTimeout(soapCopyTimerRef.current);
+			soapCopyTimerRef.current = null;
+		}
 		setSelectedDrugIds(initialSelectedDrugIds !== undefined ? [...initialSelectedDrugIds] : []);
 		setSearchQuery("");
 		setActiveCategory("all");
@@ -272,6 +389,10 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 		setMobileTab("catalog");
 		setIsMemoCopied(false);
 		setIsSoapCopied(false);
+		setIsSubmitting(false);
+		setSubmitError(null);
+		setIssuedSeriesNumber("");
+		setIssuedQrUrl("");
 		setIsHistoryExpanded(false);
 		setHistoryError(null);
 		setPickedPatient(null);
@@ -282,41 +403,117 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 	}, [initialSelectedDrugIds]);
 
 	const handleClose = useCallback(() => {
+		if (isSubmitting || savingRef.current) return;
 		resetDraft();
 		onClose();
-	}, [resetDraft, onClose]);
+	}, [isSubmitting, resetDraft, onClose]);
+
+	const submitPrescription = useCallback(
+		async (opts: { readonly printAfterSave: boolean }) => {
+			if (isSubmitting || savingRef.current) return;
+			savingRef.current = true;
+			setSubmitError(null);
+			try {
+				const rxPayload = {
+					patientName,
+					doctorName,
+					clinicName,
+					formType,
+					drugs: selectedDrugs,
+					issuedAt: new Date().toISOString(),
+				};
+				let issuedMeta = { seriesNumber: issuedSeriesNumber, qrVerificationUrl: issuedQrUrl };
+				if (patientUuid && hasClinicalAuthToken()) {
+					const apiPayload = buildPrescriptionApiPayload({
+						patientId: patientUuid,
+						formType,
+						selectedDrugs,
+						patientAddress: patient?.address,
+						patientSnils: patient?.snils,
+						patientOmsPolicy: patient?.omsPolicy,
+						diagnosisIcd10: diary?.diagnosisIcd10,
+						notes: diary?.notes,
+					});
+					if (apiPayload) {
+						setIsSubmitting(true);
+						try {
+							const saved = await savePrescriptionToBackend(apiPayload);
+							issuedMeta = extractIssuedMeta(saved);
+							if (issuedMeta.seriesNumber) setIssuedSeriesNumber(issuedMeta.seriesNumber);
+							if (issuedMeta.qrVerificationUrl) setIssuedQrUrl(issuedMeta.qrVerificationUrl);
+							if (onPrescriptionCreated) onPrescriptionCreated(saved);
+						} catch (err: unknown) {
+							clientLogger.warn("[PrescriptionModal] savePrescriptionToBackend failed:", err);
+							const diaryHint = onInsertToDiary
+								? " Черновик остался в окне — можно повторить сохранение или внести текст в дневник."
+								: " Черновик остался в окне — проверьте связь и нажмите «Повторить».";
+							const message =
+								err instanceof Error && err.message.trim()
+									? `${err.message.trim()}${diaryHint}`
+									: `Не удалось сохранить рецепт на сервере.${diaryHint}`;
+							setSubmitError(message);
+							emitClinicEvent("toast:show", {
+								text: message,
+								type: "error",
+							});
+							return;
+						} finally {
+							setIsSubmitting(false);
+						}
+					}
+				}
+				if (onSave) onSave(rxPayload);
+				if (onInsertToDiary) onInsertToDiary(formatSoapPrescriptionText(selectedDrugs));
+				if (opts.printAfterSave) {
+					printPrescriptionHtml({
+						seriesNumber: issuedMeta.seriesNumber,
+						qrVerificationUrl: issuedMeta.qrVerificationUrl,
+						memoMode: false,
+					});
+				}
+				emitClinicEvent("toast:show", {
+					text: onInsertToDiary
+						? "Рецепт выписан и добавлен в дневник приёма"
+						: "Рецепт выписан",
+					type: "success",
+				});
+				resetDraft();
+				onClose();
+			} finally {
+				savingRef.current = false;
+			}
+		},
+		[
+			isSubmitting,
+			patientName,
+			doctorName,
+			clinicName,
+			formType,
+			selectedDrugs,
+			issuedSeriesNumber,
+			issuedQrUrl,
+			patientUuid,
+			patient?.address,
+			patient?.snils,
+			patient?.omsPolicy,
+			diary?.diagnosisIcd10,
+			diary?.notes,
+			onPrescriptionCreated,
+			onSave,
+			onInsertToDiary,
+			printPrescriptionHtml,
+			resetDraft,
+			onClose,
+		],
+	);
 
 	const handleIssueAndSubmit = useCallback(() => {
-		const rxPayload = { patientName, doctorName, clinicName, formType, drugs: selectedDrugs, issuedAt: new Date().toISOString() };
-		if (patientUuid && hasClinicalAuthToken()) {
-			const apiPayload = buildPrescriptionApiPayload({
-				patientId: patientUuid,
-				formType,
-				selectedDrugs,
-				patientAddress: patient?.address,
-				patientSnils: patient?.snils,
-				patientOmsPolicy: patient?.omsPolicy,
-				diagnosisIcd10: diary?.diagnosisIcd10,
-				notes: diary?.notes,
-			});
-			if (apiPayload) {
-				void savePrescriptionToBackend(apiPayload)
-					.then((saved) => {
-						if (onPrescriptionCreated) onPrescriptionCreated(saved);
-					})
-					.catch((err: unknown) => {
-						clientLogger.warn("[PrescriptionModal] savePrescriptionToBackend failed:", err);
-						emitClinicEvent("toast:show", {
-							text: err instanceof Error && err.message ? err.message : "Не удалось сохранить бланк на сервере — текст передан в карту.",
-							type: "warning",
-						});
-					});
-			}
-		}
-		if (onSave) onSave(rxPayload);
-		if (onInsertToDiary) onInsertToDiary(formatSoapPrescriptionText(selectedDrugs));
-		handleClose();
-	}, [patientName, doctorName, clinicName, formType, selectedDrugs, patientUuid, patient?.address, patient?.snils, patient?.omsPolicy, diary?.diagnosisIcd10, diary?.notes, onPrescriptionCreated, onSave, onInsertToDiary, handleClose]);
+		void submitPrescription({ printAfterSave: false });
+	}, [submitPrescription]);
+
+	const handleSaveAndPrint = useCallback(() => {
+		void submitPrescription({ printAfterSave: true });
+	}, [submitPrescription]);
 
 	if (!isOpen) return null;
 
@@ -339,6 +536,8 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 			footer={
 				<PrescriptionFooterActions
 					onPrint={handlePrint}
+					onPrintMemo={handlePrintMemo}
+					onSaveAndPrint={handleSaveAndPrint}
 					onCopyPatientMemo={handleCopyPatientMemo}
 					isMemoCopied={isMemoCopied}
 					onCopySoap={handleCopySoap}
@@ -346,6 +545,7 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 					hasActiveVisitContext={Boolean(onInsertToDiary)}
 					onCancel={handleClose}
 					onIssueAndSubmit={handleIssueAndSubmit}
+					isSubmitting={isSubmitting}
 				/>
 			}
 		>
@@ -360,6 +560,15 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 						</DenteButton>
 					</div>
 				</div>
+
+				{submitError ? (
+					<div role="alert" data-testid="prescription-submit-error-banner" className="rounded-xl border border-[var(--bad-fg)]/35 bg-[var(--bad-bg,var(--paper-soft))] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)] shrink-0">
+						<span>{submitError}</span>
+						<DenteButton type="button" variant="secondary" size="sm" loading={isSubmitting} className="max-md:min-h-[44px]" data-testid="prescription-submit-retry-btn" onClick={handleIssueAndSubmit} leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}>
+							<span>Повторить</span>
+						</DenteButton>
+					</div>
+				) : null}
 
 				{!patientName ? (
 					<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2.5 space-y-2 shrink-0" data-testid="prescription-patient-picker-banner">
@@ -497,6 +706,9 @@ export const PrescriptionModal: React.FC<PrescriptionModalProps> = ({
 								</span>
 							</div>
 							<PrescriptionPrintSheet
+								seriesNumber={issuedSeriesNumber || undefined}
+								qrVerificationUrl={issuedQrUrl || undefined}
+								locale={effectiveLocale}
 								formType={formType}
 								isSpecial={formType === "special"}
 								clinicName={clinicName}

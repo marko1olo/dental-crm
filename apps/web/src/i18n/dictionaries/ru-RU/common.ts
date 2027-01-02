@@ -44,4 +44,8 @@ export const ruRuCommon = {
 	staffFallback: "Сотрудник",
 	doctorFallback: "Врач",
 	unnamed: "Без имени",
+	sendShiftSummary: "Отправить сводку",
+	sendingShiftSummary: "Отправляем",
+	retrySendShiftSummary: "Повторить отправку",
+	sendShiftSummaryTitle: "Отправить сводку смены руководству в Telegram",
 } as const;

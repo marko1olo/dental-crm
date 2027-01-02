@@ -121,7 +121,7 @@ describe("renderDoctorShiftStatementHtml", () => {
 		);
 		assert.ok(html.includes("Оклад за смену + % от услуг"));
 		assert.ok(html.includes("Фиксированный оклад за выход:"));
-		assert.ok(html.includes("+3\u00a0000 ₽") || html.includes("+3 000 ₽"));
+		assert.ok(html.includes("+3\u00a0000\u00a0₽") || html.includes("+3 000 ₽") || html.includes("+3\u00a0000 ₽"));
 		assert.equal(/<script\b/i.test(html), false);
 	});
 
@@ -136,7 +136,7 @@ describe("renderDoctorShiftStatementHtml", () => {
 		assert.equal(rentHtml.includes("3 500"), false);
 		assert.equal(rentHtml.includes("3500"), false);
 		assert.equal(rentHtml.includes("-0 ₽"), false);
-		assert.ok(rentHtml.includes("<span>0 ₽</span>"));
+		assert.ok(rentHtml.includes("<span>0\u00a0₽</span>") || rentHtml.includes("<span>0 ₽</span>"));
 
 		const salaryHtml = renderDoctorShiftStatementHtml(
 			baseParams({
@@ -148,7 +148,7 @@ describe("renderDoctorShiftStatementHtml", () => {
 		assert.equal(salaryHtml.includes("2 500"), false);
 		assert.equal(salaryHtml.includes("2500"), false);
 		assert.equal(salaryHtml.includes("+0 ₽"), false);
-		assert.ok(salaryHtml.includes("<span>0 ₽</span>"));
+		assert.ok(salaryHtml.includes("<span>0\u00a0₽</span>") || salaryHtml.includes("<span>0 ₽</span>"));
 	});
 
 	it("prints 'Ставка не задана' for null commissionPct and preserves explicit 0%", () => {

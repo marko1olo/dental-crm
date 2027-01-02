@@ -534,7 +534,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 					clinicName={
 						readOptionalStringProp(clinicProfileRec, "brandName") ||
 						readOptionalStringProp(organizationRec, "name") ||
-						"Медицинская организация"
+						""
 					}
 					clinicAddress={
 						readOptionalStringProp(clinicProfileRec, "address") ||

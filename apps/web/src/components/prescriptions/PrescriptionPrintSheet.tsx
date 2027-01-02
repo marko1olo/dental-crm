@@ -3,8 +3,9 @@
  * Clean tokens, zero fabricated placeholders, DD.MM.YYYY clinicTimezone formatting.
  */
 
-import React from "react";
+import React, { useMemo } from "react";
 import { CheckCircle2, QrCode } from "lucide-react";
+import { generateQrCodeSvg, sanitizeSignatureSvg } from "@dental/shared";
 import { formatPlural } from "@dental/shared/intl";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
 import type { DentalOutpatientDrug } from "./prescriptionCatalogData";
@@ -45,6 +46,8 @@ export interface PrescriptionPrintSheetProps {
 		  }
 	)[];
 	readonly validityDays?: string | number | undefined;
+	readonly qrVerificationUrl?: string | undefined;
+	readonly locale?: string | undefined;
 	readonly isMemoMode?: boolean | undefined;
 	readonly className?: string | undefined;
 }
@@ -66,11 +69,27 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 	prescriptionDate,
 	items = [],
 	validityDays,
+	qrVerificationUrl = "",
+	locale,
 	isMemoMode = false,
 	className = "",
 }) => {
 	const isSpecial = propIsSpecial ?? (formType === "special" || formType === "148-1u-88");
 	const resolvedSeriesNumber = seriesNumber?.trim() || "";
+	const resolvedQrPayload = qrVerificationUrl.trim();
+	const realQrSvg = useMemo(() => {
+		if (!resolvedQrPayload) return "";
+		return sanitizeSignatureSvg(
+			generateQrCodeSvg(resolvedQrPayload, {
+				size: 44,
+				margin: 1,
+				foregroundColor: "#111827",
+				backgroundColor: "#ffffff",
+				title: resolvedSeriesNumber ? `QR-код рецепта ${resolvedSeriesNumber}` : "QR-код проверки рецепта",
+			}),
+		);
+	}, [resolvedQrPayload, resolvedSeriesNumber]);
+	const resolvedLocale = locale?.trim() || "ru-RU";
 	const resolvedValidity = validityDays ?? (isSpecial ? "15" : "60");
 	const resolvedDate =
 		formatPrescriptionDateRu(prescriptionDate) ||
@@ -129,7 +148,7 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 							? "Памятка пациента"
 							: isSpecial
 								? "Срок: 15 дней (учётный)"
-								: `Срок: ${formatPlural("ru-RU", Number(resolvedValidity) || 60, { one: "{count} день", few: "{count} дня", many: "{count} дней", other: "{count} дней" })}`}
+								: `Срок: ${formatPlural(resolvedLocale, Number(resolvedValidity) || 60, { one: "{count} день", few: "{count} дня", many: "{count} дней", other: "{count} дней" })}`}
 					</span>
 					<span className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] font-mono tabular-nums">
 						{resolvedDate}
@@ -166,10 +185,10 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 					<div className="flex flex-col gap-1 sm:text-right min-w-0">
 						<span className="text-xs font-semibold text-[var(--rx-ink-muted,var(--ink-2))]">Врач</span>
 						{cleanDoctorName ? (
-							<span className="font-bold text-[var(--ink)] text-sm leading-snug truncate">{cleanDoctorName}</span>
+							<span className="font-bold text-[var(--ink)] text-sm leading-snug break-words">{cleanDoctorName}</span>
 						) : null}
 						{cleanDoctorSpecialty ? (
-							<span className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] truncate">{cleanDoctorSpecialty}</span>
+							<span className="text-xs text-[var(--rx-ink-muted,var(--ink-2))] break-words">{cleanDoctorSpecialty}</span>
 						) : null}
 						{isSpecial ? (
 							<span className="text-xs font-bold text-rose-600 dark:text-rose-400">
@@ -231,12 +250,27 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 
 			<div className="mt-auto pt-3.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-4">
 				<div className="flex items-center gap-2.5">
-					<div className="w-11 h-11 p-1 bg-[var(--paper)] print:bg-white border border-[var(--line)] rounded-lg flex items-center justify-center text-[var(--ink)] print:text-slate-900">
-						<QrCode className="w-9 h-9" aria-hidden="true" />
-					</div>
+					{realQrSvg ? (
+						<div
+							data-testid="prescription-real-qr"
+							className="w-12 h-12 p-0.5 bg-[var(--paper-strong)] print:bg-white border border-[var(--line)] rounded-lg flex items-center justify-center shrink-0 overflow-hidden"
+						>
+							<img
+								src={`data:image/svg+xml;utf8,${encodeURIComponent(realQrSvg)}`}
+								alt={resolvedSeriesNumber ? `QR-код рецепта ${resolvedSeriesNumber}` : "QR-код проверки рецепта"}
+								width={44}
+								height={44}
+								className="w-11 h-11 block shrink-0 rounded-[4px]"
+							/>
+						</div>
+					) : (
+						<div className="w-11 h-11 p-1 bg-[var(--paper)] print:bg-white border border-[var(--line)] rounded-lg flex items-center justify-center text-[var(--ink-muted)] print:text-slate-900">
+							<QrCode className="w-7 h-7" aria-hidden="true" />
+						</div>
+					)}
 					<div className="flex flex-col text-xs text-[var(--rx-ink-muted,var(--ink-2))]">
 						<span className="font-semibold text-[var(--ink)]">Проверка бланка</span>
-						<span>Код добавляется при сохранении</span>
+						<span>{realQrSvg ? "Код готов к печати" : "Появится после сохранения"}</span>
 					</div>
 				</div>
 

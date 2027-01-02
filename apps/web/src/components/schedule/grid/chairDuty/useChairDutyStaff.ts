@@ -50,9 +50,7 @@ export function useChairDutyStaff(
 		return isSoloMode ? [DEFAULT_SOLO_CHAIR] : [];
 	}, [chairs, rawChairs, isSoloMode]);
 
-	const isSoloDoctor =
-		(isSoloMode && doctors.length <= 1) ||
-		(!profileMode && doctors.length <= 1 && effectiveChairs.length === 1);
+	const isSoloDoctor = isSoloMode && doctors.length <= 1;
 
 	return {
 		staff,

@@ -44,4 +44,8 @@ export const arAeCommon = {
 	staffFallback: "عضو الفريق",
 	doctorFallback: "الطبيب",
 	unnamed: "بدون اسم",
+	sendShiftSummary: "إرسال الملخص",
+	sendingShiftSummary: "جارٍ الإرسال",
+	retrySendShiftSummary: "إعادة الإرسال",
+	sendShiftSummaryTitle: "إرسال ملخص المناوبة إلى الإدارة عبر تيليجرام",
 } as const;

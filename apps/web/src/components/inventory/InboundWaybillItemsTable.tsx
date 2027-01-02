@@ -13,7 +13,7 @@ import {
 	parseNonNegativeMajorDraft,
 } from "../../i18n/formatDisplayMoney.js";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
-import { DenteButton, DenteInput, DenteMoney } from "../ui/index.js";
+import { DenteButton, DenteDateInput, DenteInput, DenteMoney } from "../ui/index.js";
 import type { InboundWaybillLineItem } from "./InboundWaybillModal.js";
 
 export interface InboundWaybillItemsTableProps {
@@ -32,6 +32,7 @@ export interface InboundWaybillItemsTableProps {
 	readonly datalistId?: string;
 	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly locale?: string | undefined;
+	readonly clinicTimezone?: string | undefined;
 }
 
 export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> = ({
@@ -43,6 +44,7 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 	datalistId,
 	currencyCode,
 	locale,
+	clinicTimezone,
 }) => {
 	const clinicLocale = useClinicLocale();
 	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
@@ -139,8 +141,22 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 										Дефицит у кресла: {currentStock} {matched?.unit || "шт."} (списание в минус)
 									</span>
 								)}
-								<div className="text-xs text-[var(--ink-muted)] mt-0.5 font-mono">
-									Партия: {line.lotNumber || "Не указана"} | Годен до: {line.expirationDate || "Не указан"}
+								<div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+									<DenteInput
+										label="Партия"
+										value={line.lotNumber || ""}
+										onChange={(e) => onUpdateLine(line.id, "lotNumber", e.target.value)}
+										placeholder="Не указана"
+										data-testid={`invoice-item-lot-${idx}`}
+									/>
+									<DenteDateInput
+										mode="date"
+										label="Годен до"
+										value={line.expirationDate || ""}
+										onChange={(val) => onUpdateLine(line.id, "expirationDate", val)}
+										clinicTimezone={clinicTimezone}
+										data-testid={`invoice-item-exp-${idx}`}
+									/>
 								</div>
 							</div>
 							<div className="flex items-center gap-2">
@@ -153,17 +169,14 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 										const rawValue = e.target.value;
 										setQtyDrafts((prev) => ({ ...prev, [line.id]: rawValue }));
 										if (rawValue.trim() === "") {
-											setQtyErrors((prev) => {
-												const next = { ...prev };
-												delete next[line.id];
-												return next;
-											});
+											setQtyErrors((prev) => ({ ...prev, [line.id]: "Укажите число больше 0" }));
 											onUpdateLine(line.id, "quantity", 0);
 											return;
 										}
 										const nextQty = parseStrictFiniteNumber(rawValue);
-										if (nextQty === null || nextQty < 0) {
-											setQtyErrors((prev) => ({ ...prev, [line.id]: "Введите число" }));
+										if (nextQty === null || nextQty <= 0) {
+											setQtyErrors((prev) => ({ ...prev, [line.id]: "Число больше 0" }));
+											onUpdateLine(line.id, "quantity", nextQty !== null ? nextQty : 0);
 											return;
 										}
 										setQtyErrors((prev) => {
@@ -175,7 +188,7 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 									}}
 									placeholder="Кол-во"
 									containerClassName="!w-20 shrink-0"
-									className="text-right font-mono"
+									className="text-right font-sans tabular-nums"
 									data-testid={`invoice-item-qty-${idx}`}
 								/>
 								<span className="w-10 text-[var(--ink-muted)] text-center">{line.unit || "шт."}</span>
@@ -235,6 +248,8 @@ export const InboundWaybillItemsTable: React.FC<InboundWaybillItemsTableProps> =
 											onUpdateLine(line.id, "name", "");
 											onUpdateLine(line.id, "quantity", 1);
 											onUpdateLine(line.id, "priceRub", 0);
+											onUpdateLine(line.id, "lotNumber", "");
+											onUpdateLine(line.id, "expirationDate", "");
 										}
 									}}
 									title={lines.length <= 1 ? "Очистить строку" : "Удалить строку"}

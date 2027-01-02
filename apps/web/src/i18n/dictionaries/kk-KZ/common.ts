@@ -44,4 +44,8 @@ export const kkKzCommon = {
 	staffFallback: "Қызметкер",
 	doctorFallback: "Дәрігер",
 	unnamed: "Аты жоқ",
+	sendShiftSummary: "Қорытындыны жіберу",
+	sendingShiftSummary: "Жіберілуде",
+	retrySendShiftSummary: "Қайта жіберу",
+	sendShiftSummaryTitle: "Ауысым қорытындысын Telegram арқылы басшылыққа жіберу",
 } as const;

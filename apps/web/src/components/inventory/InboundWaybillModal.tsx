@@ -147,7 +147,7 @@ function resolveInitialWaybillLinePriceKopecks(it: InitialWaybillItemData): numb
 
 function resolveInitialWaybillLineQuantity(rawQuantity: number | string | undefined, itemId?: string): number {
 	if (rawQuantity === undefined || rawQuantity === null || String(rawQuantity).trim() === "") {
-		return 1;
+		return 0;
 	}
 	const parsed = parseStrictFiniteNumber(rawQuantity);
 	if (parsed === null || parsed <= 0) {
@@ -155,7 +155,7 @@ function resolveInitialWaybillLineQuantity(rawQuantity: number | string | undefi
 			itemId,
 			rawQuantity: String(rawQuantity),
 		});
-		return 1;
+		return parsed !== null ? parsed : 0;
 	}
 	return parsed;
 }
@@ -221,6 +221,33 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	const [newItemCost, setNewItemCost] = useState("");
 	const [newItemCostError, setNewItemCostError] = useState<string | null>(null);
 	const [lines, setLines] = useState<InboundInvoiceItem[]>(() => buildInitialLines(initialWaybill));
+	const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+
+	const initialSnapshotRef = useRef<string>("");
+	const serializeDraft = (
+		invNo: string,
+		sup: string,
+		recDate: string,
+		draftLines: readonly InboundInvoiceItem[],
+	): string =>
+		JSON.stringify({
+			invoiceNumber: invNo,
+			supplierName: sup,
+			receiptDate: recDate,
+			lines: draftLines.map((l) => ({
+				name: l.name,
+				quantity: l.quantity,
+				priceKopecks: l.priceKopecks,
+				unit: l.unit || "шт.",
+				lotNumber: l.lotNumber || "",
+				expirationDate: l.expirationDate || "",
+			})),
+		});
+
+	const isDirty = useMemo(() => {
+		if (!initialSnapshotRef.current) return false;
+		return serializeDraft(invoiceNumber, supplierName, receiptDate, lines) !== initialSnapshotRef.current;
+	}, [invoiceNumber, supplierName, receiptDate, lines]);
 
 	const wasOpenRef = useRef(false);
 
@@ -229,17 +256,33 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		const justClosed = !isOpen && wasOpenRef.current;
 		wasOpenRef.current = isOpen;
 		if (!justOpened && !justClosed) return;
-		setInvoiceNumber(buildInitialInvoiceNumber(initialWaybill, clinicTimezone));
-		setSupplierName(buildInitialSupplierName(initialWaybill));
-		setReceiptDate(buildInitialReceiptDate(initialWaybill, clinicTimezone));
-		setLines(buildInitialLines(initialWaybill));
+		const nextInvNo = buildInitialInvoiceNumber(initialWaybill, clinicTimezone);
+		const nextSup = buildInitialSupplierName(initialWaybill);
+		const nextRecDate = buildInitialReceiptDate(initialWaybill, clinicTimezone);
+		const nextLines = buildInitialLines(initialWaybill);
+		setInvoiceNumber(nextInvNo);
+		setSupplierName(nextSup);
+		setReceiptDate(nextRecDate);
+		setLines(nextLines);
+		initialSnapshotRef.current = serializeDraft(nextInvNo, nextSup, nextRecDate, nextLines);
+		setConfirmCloseOpen(false);
 		setErrorBanner(null);
 		setIsAddingNewItem(false);
 		setNewItemName("");
 		setNewItemUnit("шт.");
 		setNewItemCost("");
 		setNewItemCostError(null);
-	}, [isOpen, initialWaybill]);
+	}, [isOpen, initialWaybill, clinicTimezone]);
+
+	const handleSafeClose = () => {
+		if (isPosting) return;
+		if (isDirty && !confirmCloseOpen) {
+			setConfirmCloseOpen(true);
+			return;
+		}
+		setConfirmCloseOpen(false);
+		onClose();
+	};
 
 	const totalKopecks = useMemo(
 		() =>
@@ -286,10 +329,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 					updated.quantity = 0;
 				} else {
 					const parsedQty = parseStrictFiniteNumber(val);
-					if (parsedQty === null || parsedQty < 0) {
-						return l;
-					}
-					updated.quantity = parsedQty;
+					updated.quantity = parsedQty === null ? 0 : parsedQty;
 				}
 			}
 			if (field === "name") {
@@ -444,8 +484,22 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	});
 
 	const handlePostInvoice = async () => {
-		setIsPosting(true);
 		setErrorBanner(null);
+		const invalidIndex = lines.findIndex((l) => {
+			const trimmedName = l.name.trim();
+			const parsedQty = parseStrictFiniteNumber(l.quantity);
+			return !trimmedName || parsedQty === null || parsedQty <= 0;
+		});
+		if (lines.length === 0 || invalidIndex >= 0) {
+			const rowNo = invalidIndex >= 0 ? invalidIndex + 1 : 1;
+			setErrorBanner(
+				lines.length === 0
+					? "Добавьте хотя бы одну позицию в накладную."
+					: `Проверьте строку ${rowNo}: укажите наименование и количество больше нуля.`,
+			);
+			return;
+		}
+		setIsPosting(true);
 		try {
 			const idempotencyHeaders = {
 				"Content-Type": "application/json",
@@ -460,12 +514,13 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 				receiptDate,
 				items: lines.map((l) => {
 					const parsedQty = parseStrictFiniteNumber(l.quantity);
+					const qty = parsedQty !== null && parsedQty > 0 ? parsedQty : 0;
 					const trimmedLot = (l.lotNumber || "").trim();
 					const trimmedExp = (l.expirationDate || "").trim();
 					return {
 						...(l.inventoryItemId ? { inventoryItemId: l.inventoryItemId } : {}),
-						name: l.name,
-						quantity: parsedQty !== null && parsedQty > 0 ? parsedQty : 1,
+						name: l.name.trim(),
+						quantity: qty,
 						purchasePriceKopecks: l.priceKopecks,
 						unitPriceKopecks: l.priceKopecks,
 						purchasePricePerUnit: l.priceRub,
@@ -503,6 +558,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			}
 			if (onInvoicePosted) await onInvoicePosted(resData);
 			if (onWaybillPosted) await onWaybillPosted(resData);
+			setConfirmCloseOpen(false);
 			onClose();
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : String(err);
@@ -515,7 +571,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
-			onClose={onClose}
+			onClose={handleSafeClose}
 			title="Приходная накладная поставщика"
 			subtitle="Оприходуйте материалы на склад — остатки в минусе закроются сами"
 			size="xl"
@@ -548,7 +604,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 						</DenteButton>
 					</div>
 					<div className="flex items-center gap-3 shrink-0 ml-auto">
-						<DenteButton variant="secondary" size="md" onClick={onClose}>
+						<DenteButton variant="secondary" size="md" onClick={handleSafeClose}>
 							Отмена
 						</DenteButton>
 						<DenteButton
@@ -568,6 +624,32 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		>
 			<div data-testid="warehouse-inbound-invoice-modal" className="space-y-4">
 				<DenteStatusBanner visible={Boolean(errorBanner)} tone="warning" message={errorBanner} />
+				{confirmCloseOpen ? (
+					<div
+						role="alertdialog"
+						aria-label="Подтверждение закрытия накладной"
+						data-testid="inbound-waybill-discard-confirm"
+						className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-xs text-[var(--warn-fg)]"
+					>
+						<span>В накладной есть несохранённые изменения. Закрыть без сохранения?</span>
+						<div className="flex items-center gap-2 shrink-0">
+							<DenteButton variant="secondary" size="sm" onClick={() => setConfirmCloseOpen(false)}>
+								Остаться
+							</DenteButton>
+							<DenteButton
+								variant="destructive"
+								size="sm"
+								data-testid="inbound-waybill-confirm-discard-btn"
+								onClick={() => {
+									setConfirmCloseOpen(false);
+									onClose();
+								}}
+							>
+								Закрыть без сохранения
+							</DenteButton>
+						</div>
+					</div>
+				) : null}
 				<DenteStatusBanner
 					visible={!clinicPrintMeta.hasClinicName || !clinicPrintMeta.hasInn}
 					tone="info"
@@ -683,6 +765,7 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 					datalistId={`cat-items-${defaultId}`}
 					currencyCode={effectiveCurrency}
 					locale={effectiveLocale}
+					clinicTimezone={clinicTimezone ?? undefined}
 				/>
 			</div>
 		</ResponsiveModalSurface>

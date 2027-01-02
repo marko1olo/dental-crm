@@ -44,4 +44,8 @@ export const esEsCommon = {
 	staffFallback: "Miembro del equipo",
 	doctorFallback: "Doctor",
 	unnamed: "Sin nombre",
+	sendShiftSummary: "Enviar resumen",
+	sendingShiftSummary: "Enviando",
+	retrySendShiftSummary: "Reintentar envío",
+	sendShiftSummaryTitle: "Enviar el resumen del turno a la dirección por Telegram",
 } as const;

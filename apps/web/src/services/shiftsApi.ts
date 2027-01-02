@@ -15,6 +15,7 @@ export interface DispatchDoctorShiftSummaryParams {
 	readonly doctorSpecialtyRu?: string | undefined;
 	readonly shiftDateLabel?: string | undefined;
 	readonly channel?: ShiftSummaryChannel | undefined;
+	readonly idempotencyKey?: string | undefined;
 	readonly fetchImpl?: typeof fetch | undefined;
 }
 
@@ -38,12 +39,13 @@ export async function dispatchDoctorShiftSummary(
 	const trimmedDoctorName = params.doctorFullName?.trim() ?? "";
 	const trimmedSpecialty = params.doctorSpecialtyRu?.trim() ?? "";
 	const trimmedShiftDate = params.shiftDateLabel?.trim() ?? "";
+	const idempotencyKey = params.idempotencyKey?.trim() || generateUuidV7();
 	try {
 		const res = await fetchFn("/api/shifts/send-shift-summary", {
 			method: "POST",
 			headers: denteClinicalMutationHeaders({
 				"Content-Type": "application/json",
-				"Idempotency-Key": generateUuidV7(),
+				"Idempotency-Key": idempotencyKey,
 			}),
 			body: JSON.stringify({
 				...(trimmedDoctorName ? { doctorFullName: trimmedDoctorName } : {}),

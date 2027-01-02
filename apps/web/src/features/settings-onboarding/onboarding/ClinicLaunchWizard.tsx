@@ -261,6 +261,8 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 	const [lookupError, setLookupError] = useState<string | null>(null);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [completeResult, setCompleteResult] = useState<OnboardingV2CompleteResponse | null>(null);
+	const [credentialsCopied, setCredentialsCopied] = useState(false);
+	const [confirmClosePinsOpen, setConfirmClosePinsOpen] = useState(false);
 
 	const [detectedLegacyCrmName, setDetectedLegacyCrmName] = useState<string | null>(null);
 	const [detectedHardware, setDetectedHardware] = useState<DetectedHardwareSummary[]>([]);
@@ -330,21 +332,44 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 		};
 	}, [open]);
 
+	const hasUncopiedPins =
+		screen === "success" &&
+		Boolean(
+			completeResult?.pendingCredentials?.some(
+				(cred) => !cred.redacted && Boolean(cred.tempPin?.trim()),
+			),
+		) &&
+		!credentialsCopied;
+
+	const handleSafeWizardClose = useCallback(
+		(onProceed: () => void) => {
+			if (hasUncopiedPins && !confirmClosePinsOpen) {
+				setConfirmClosePinsOpen(true);
+				return;
+			}
+			setConfirmClosePinsOpen(false);
+			onProceed();
+		},
+		[hasUncopiedPins, confirmClosePinsOpen],
+	);
+
 	const handleCollapseWithoutSkip = useCallback(() => {
-		safeLocalStorageSetItem(LAUNCH_WIZARD_COLLAPSED_STORAGE_KEY, "true");
-		const hasStaffSession = Boolean(safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY));
-		if (hasStaffSession) {
-			void patchProgressMutation
-				.mutateAsync({
-					status: "in_progress",
-					completedStepsJson: [screen],
-				})
-				.catch((err: unknown) => {
-					clientLogger.warn("[ClinicLaunchWizard] Failed to persist collapsed progress", err);
-				});
-		}
-		onClose();
-	}, [onClose, patchProgressMutation, screen]);
+		handleSafeWizardClose(() => {
+			safeLocalStorageSetItem(LAUNCH_WIZARD_COLLAPSED_STORAGE_KEY, "true");
+			const hasStaffSession = Boolean(safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY));
+			if (hasStaffSession) {
+				void patchProgressMutation
+					.mutateAsync({
+						status: "in_progress",
+						completedStepsJson: [screen],
+					})
+					.catch((err: unknown) => {
+						clientLogger.warn("[ClinicLaunchWizard] Failed to persist collapsed progress", err);
+					});
+			}
+			onClose();
+		});
+	}, [handleSafeWizardClose, onClose, patchProgressMutation, screen]);
 
 	const handleChangeScaleMode = (nextMode: LaunchScaleMode) => {
 		setScaleMode(nextMode);
@@ -576,6 +601,8 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 				onClose();
 				return;
 			}
+			setCredentialsCopied(false);
+			setConfirmClosePinsOpen(false);
 			setCompleteResult(result);
 			setScreen("success");
 		} catch (err: unknown) {
@@ -728,11 +755,13 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 				<DenteButton
 					variant="primary"
 					size="md"
-					onClick={() => {
-						setAppView("schedule");
-						navigateClinicHash({ view: "schedule", preserveParams: true });
-						onClose();
-					}}
+					onClick={() =>
+						handleSafeWizardClose(() => {
+							setAppView("schedule");
+							navigateClinicHash({ view: "schedule", preserveParams: true });
+							onClose();
+						})
+					}
 					data-testid="clinic-launch-go-schedule-btn"
 				>
 					Открыть расписание
@@ -910,31 +939,69 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 			) : null}
 
 			{screen === "success" && completeResult ? (
-				<ClinicLaunchSuccessScreen
-					result={completeResult}
-					clinicProfile={profile}
-					doctorFullName={
-						staff.find((member) => member.role === "doctor")?.fullName ||
-						(() => {
-							const cached = getCachedActiveStaffUser();
-							return cached && typeof cached === "object" && "fullName" in cached && typeof cached.fullName === "string"
-								? cached.fullName.trim()
-								: "";
-						})()
-					}
-					onOpenDocumentsSection={() => {
-						setAppView("documents");
-						navigateClinicHash({ view: "documents", preserveParams: true });
-						onClose();
-					}}
-					onStartTrainingSandbox={() => void handleStartSandboxFromSuccess()}
-					isStartingSandbox={activateSandboxMutation.isPending}
-					sandboxError={
-						activateSandboxMutation.error instanceof Error
-							? activateSandboxMutation.error.message
-							: null
-					}
-				/>
+				<>
+					{confirmClosePinsOpen ? (
+						<div
+							role="alertdialog"
+							aria-label="Несохранённые PIN-коды"
+							data-testid="clinic-launch-unsaved-pins-warning"
+							className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-xs text-[var(--warn-fg)]"
+						>
+							<span>Вы ещё не скопировали временные PIN-коды сотрудников. Закрыть окно?</span>
+							<div className="flex items-center gap-2 shrink-0">
+								<DenteButton variant="secondary" size="sm" onClick={() => setConfirmClosePinsOpen(false)}>
+									Остаться
+								</DenteButton>
+								<DenteButton
+									variant="destructive"
+									size="sm"
+									onClick={() => {
+										setConfirmClosePinsOpen(false);
+										setCredentialsCopied(true);
+										setAppView("schedule");
+										navigateClinicHash({ view: "schedule", preserveParams: true });
+										onClose();
+									}}
+								>
+									Закрыть без копирования
+								</DenteButton>
+							</div>
+						</div>
+					) : null}
+					<ClinicLaunchSuccessScreen
+						result={completeResult}
+						clinicProfile={profile}
+						doctorFullName={
+							staff.find((member) => member.role === "doctor")?.fullName ||
+							(() => {
+								const cached = getCachedActiveStaffUser();
+								return cached && typeof cached === "object" && "fullName" in cached && typeof cached.fullName === "string"
+									? cached.fullName.trim()
+									: "";
+							})()
+						}
+						onCredentialsCopiedChange={(copied) => {
+							setCredentialsCopied(copied);
+							if (copied) setConfirmClosePinsOpen(false);
+						}}
+						onOpenDocumentsSection={() =>
+							handleSafeWizardClose(() => {
+								setAppView("documents");
+								navigateClinicHash({ view: "documents", preserveParams: true });
+								onClose();
+							})
+						}
+						onStartTrainingSandbox={() =>
+							handleSafeWizardClose(() => void handleStartSandboxFromSuccess())
+						}
+						isStartingSandbox={activateSandboxMutation.isPending}
+						sandboxError={
+							activateSandboxMutation.error instanceof Error
+								? activateSandboxMutation.error.message
+								: null
+						}
+					/>
+				</>
 			) : null}
 		</ResponsiveModalSurface>
 	);

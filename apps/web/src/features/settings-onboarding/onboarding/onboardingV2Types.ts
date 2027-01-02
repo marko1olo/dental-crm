@@ -93,8 +93,9 @@ export const onboardingV2PendingInviteSchema = z
 	.object({
 		email: z.string(),
 		role: z.string(),
-		inviteLink: z.string(),
+		inviteLink: z.string().nullable(),
 		expiresAt: z.string(),
+		redacted: z.boolean().optional(),
 	})
 	.strict();
 
@@ -102,8 +103,9 @@ export const onboardingV2PendingCredentialSchema = z
 	.object({
 		fullName: z.string(),
 		role: z.string(),
-		tempPin: z.string(),
+		tempPin: z.string().nullable(),
 		note: z.string(),
+		redacted: z.boolean().optional(),
 	})
 	.strict();
 

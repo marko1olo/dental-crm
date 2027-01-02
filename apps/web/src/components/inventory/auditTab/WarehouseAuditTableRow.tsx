@@ -25,7 +25,7 @@ export const WarehouseAuditTableRow: React.FC<WarehouseAuditTableRowProps> = ({
 					{it.nameRu}
 				</div>
 				<div className="truncate" style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-					SKU: {it.sku} • {it.storageLocationRu}
+					{[it.sku ? `Артикул: ${it.sku}` : "Артикул: —", it.storageLocationRu].filter(Boolean).join(" · ")}
 				</div>
 			</td>
 

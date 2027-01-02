@@ -1,5 +1,4 @@
 import React, { useMemo } from "react";
-import { Edit3 } from "lucide-react";
 import { useDocumentStore } from "../../../store/documentStore";
 import { validatePrescriptionItemStrict } from "../prescriptionPrintEngine";
 import { PrescriptionQuickDrugsBar } from "./prescriptionOrder/PrescriptionQuickDrugsBar";
@@ -32,7 +31,7 @@ export const PrescriptionOrderForm: React.FC<PrescriptionOrderFormProps> = React
 		}, [prescriptionMedication, prescriptionDosage, prescriptionInstructions]);
 
 		return (
-			<article className="document-payload-card">
+			<article className="document-payload-card flex flex-col gap-3">
 				<div>
 					<h3>Назначение препаратов (Рецептурный бланк)</h3>
 					<p>Рецептурный бланк с выпиской по МНН для аптеки.</p>
@@ -41,28 +40,7 @@ export const PrescriptionOrderForm: React.FC<PrescriptionOrderFormProps> = React
 				<PrescriptionQuickDrugsBar />
 				<PrescriptionValidationAlert validation={validation} />
 
-				<details className="document-manual-override">
-					<summary
-						style={{
-							cursor: "pointer",
-							fontWeight: 600,
-							color: "var(--primary-text)",
-							userSelect: "none",
-						}}
-					>
-						<span
-							style={{
-								display: "inline-flex",
-								alignItems: "center",
-								gap: "6px",
-							}}
-						>
-							<Edit3 size={13} aria-hidden="true" />
-							Ручная корректировка полей (развернуть)
-						</span>
-					</summary>
-					<PrescriptionFormFields renderClinicalToothRowsEditor={renderClinicalToothRowsEditor} />
-				</details>
+				<PrescriptionFormFields renderClinicalToothRowsEditor={renderClinicalToothRowsEditor} />
 			</article>
 		);
 	},

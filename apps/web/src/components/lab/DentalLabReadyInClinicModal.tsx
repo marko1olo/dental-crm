@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { CalendarCheck, Copy, Send } from "lucide-react";
-import { DenteButton, ResponsiveModalSurface, copyToClinicClipboard } from "../ui/index.js";
+import { DenteButton, DenteSegmented, ResponsiveModalSurface, copyToClinicClipboard } from "../ui/index.js";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { openWhatsAppChat, generateOrthopedicReadyMessage } from "../../store/telephonyClinical";
@@ -138,16 +138,27 @@ export function DentalLabReadyInClinicModal({
 			orderId: order.id,
 			orderNumber: order.orderNumber,
 		};
+		let dispatched = true;
 		if (typeof window !== "undefined") {
 			try {
 				window.localStorage.setItem(buildScheduleQuickBookingDraftStorageKey(), JSON.stringify(draft));
 				emitClinicEvent("schedule:quick-appointment-draft", draft);
 				useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
 			} catch (err) {
+				dispatched = false;
 				clientLogger.warn("[DentalLabReadyInClinicModal] Failed to dispatch quick booking draft", err, { module: "DentalLab" });
+				showToast("Не удалось открыть запись на примерку. Попробуйте ещё раз.", "error");
+				return;
 			}
 		}
-		onScheduleAppointment?.(draft);
+		if (!dispatched) return;
+		try {
+			onScheduleAppointment?.(draft);
+		} catch (err) {
+			clientLogger.warn("[DentalLabReadyInClinicModal] onScheduleAppointment callback failed", err, { module: "DentalLab" });
+			showToast("Не удалось передать черновик записи. Попробуйте ещё раз.", "error");
+			return;
+		}
 		showToast("Открыта запись на примерку / фиксацию", "success");
 		onClose();
 	};
@@ -198,26 +209,16 @@ export function DentalLabReadyInClinicModal({
 			}
 		>
 			<div className="space-y-4">
-				<div className="flex gap-2 border-b border-[var(--line)] pb-2">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => setChannel("whatsapp")}
-						className={channel === "whatsapp" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
-					>
-						WhatsApp
-					</DenteButton>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => setChannel("sms")}
-						className={channel === "sms" ? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold" : ""}
-					>
-						СМС
-					</DenteButton>
-				</div>
+				<DenteSegmented<"whatsapp" | "sms">
+					size="sm"
+					value={channel}
+					onChange={setChannel}
+					ariaLabel="Канал уведомления пациента"
+					options={[
+						{ value: "whatsapp", label: "WhatsApp", testId: "lab-ready-channel-whatsapp" },
+						{ value: "sms", label: "СМС", testId: "lab-ready-channel-sms" },
+					]}
+				/>
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] text-xs text-[var(--ink)] whitespace-pre-wrap font-sans max-h-40 overflow-y-auto">
 					{msgText}
 				</div>

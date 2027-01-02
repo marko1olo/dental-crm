@@ -16,6 +16,7 @@ export interface WarehouseInventoryToolbarProps {
 	readonly onToggleDiscrepancy: () => void;
 	readonly totals: InventoryAuditTotals;
 	readonly onReconcileAllMatch: () => void;
+	readonly onSyncWithItems?: (() => void) | undefined;
 	readonly onConfirmShiftActuals: () => void;
 	readonly onPrintStockCountSheet?: () => void;
 	readonly onPrintDiscrepancySheet?: () => void;
@@ -30,7 +31,7 @@ export interface WarehouseInventoryToolbarProps {
 export const WarehouseInventoryToolbar: React.FC<WarehouseInventoryToolbarProps> = (props) => {
 	const {
 		searchQuery, onSearchChange, discrepancyOnly, onToggleDiscrepancy, totals,
-		onConfirmShiftActuals, onApplyAuditDoc, isApplying,
+		onSyncWithItems, onConfirmShiftActuals, onApplyAuditDoc, isApplying,
 	} = props;
 	const printStockCount = props.onPrintStockCountSheet ?? props.onPrintInv3;
 	const printDiscrepancy = props.onPrintDiscrepancySheet ?? props.onPrintInv19;
@@ -72,6 +73,17 @@ export const WarehouseInventoryToolbar: React.FC<WarehouseInventoryToolbarProps>
 				>
 					Подтвердить остатки на смену
 				</DenteButton>
+
+				{onSyncWithItems ? (
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={onSyncWithItems}
+						data-testid="btn-sync-audit-items"
+					>
+						Обновить из остатков
+					</DenteButton>
+				) : null}
 			</div>
 
 			<div className="flex flex-wrap items-center gap-1.5 shrink-0">

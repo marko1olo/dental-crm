@@ -44,7 +44,7 @@ export function useInventoryViewAudit(
 				organizationNameRu: clinicNameRu, organizationOkpo: "", organizationInn: clinicInn,
 			};
 		}
-		const auditItems: WarehouseAuditItemLine[] = items.map((it, idx) => {
+		const auditItems: WarehouseAuditItemLine[] = items.map((it) => {
 			const parsedQty = parseStrictFiniteNumber(it.stockQuantity);
 			if (
 				parsedQty === null &&
@@ -71,10 +71,10 @@ export function useInventoryViewAudit(
 				});
 			}
 			return computeAuditLineItem({
-				itemId: it.id, sku: it.sku || `SKU-${String(idx + 1).padStart(4, "0")}`, nameRu: it.name,
+				itemId: it.id, sku: it.sku?.trim() || "", nameRu: it.name,
 				category: it.category || "Расходные материалы", unitRu: it.unit || "шт.", okeiCode: "796",
 				batchNumber: it.lotNumber || "", expiryDate: it.expirationDate || "",
-				storageLocationRu: "Основной стеллаж", bookQuantity: stockQty, actualQuantity: Math.max(0, stockQty),
+				storageLocationRu: "", bookQuantity: stockQty, actualQuantity: Math.max(0, stockQty),
 				unitCostKopecks: parsedCostKop !== null && parsedCostKop >= 0 ? parsedCostKop : 0,
 			}, auditDate);
 		});

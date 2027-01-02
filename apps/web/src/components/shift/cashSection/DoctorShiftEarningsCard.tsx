@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Award, FileText, RefreshCw, Send, TrendingUp } from "lucide-react";
-import { basisPointsFromPercent, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
+import { basisPointsFromPercent, generateUuidV7, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n";
 import { dispatchDoctorShiftSummary } from "../../../services/shiftsApi";
 import { useSettingsStore } from "../../../store/settingsStore";
@@ -24,8 +24,8 @@ const DOCTOR_EARNINGS_VISIBLE_ROLES: ReadonlySet<string> = new Set([
  * (registrar, assistant, nurse, curator, marketer, lab_technician, system_admin).
  */
 export function isDoctorEarningsRoleVisible(userRole?: string | undefined): boolean {
-	if (userRole === undefined) return true;
-	return DOCTOR_EARNINGS_VISIBLE_ROLES.has(userRole);
+	if (userRole === undefined || !userRole.trim()) return false;
+	return DOCTOR_EARNINGS_VISIBLE_ROLES.has(userRole.trim().toLowerCase());
 }
 
 export interface DoctorShiftEarningsCardProps {
@@ -72,6 +72,16 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 	const [hoveredDay, setHoveredDay] = useState<DenteSparklineHoverPoint | null>(null);
 	const [isSendingSummary, setIsSendingSummary] = useState<boolean>(false);
 	const [summarySendError, setSummarySendError] = useState<string | null>(null);
+	const summaryIdempotencyKeyRef = useRef<string | null>(null);
+	const shiftContextKey = `${doctorId ?? ""}|${effectiveClinicMode ?? ""}|${userRole ?? ""}|${totalAppointmentsCount}|${completedPatientsCount}`;
+	const prevShiftContextRef = useRef(shiftContextKey);
+	useEffect(() => {
+		if (prevShiftContextRef.current !== shiftContextKey) {
+			prevShiftContextRef.current = shiftContextKey;
+			summaryIdempotencyKeyRef.current = null;
+			setSummarySendError(null);
+		}
+	}, [shiftContextKey]);
 	const trimmedDoc = doctorFullName.trim();
 	const strippedDoc = trimmedDoc.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim();
 
@@ -79,12 +89,18 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 		if (isSendingSummary) return;
 		setIsSendingSummary(true);
 		setSummarySendError(null);
+		if (!summaryIdempotencyKeyRef.current) {
+			summaryIdempotencyKeyRef.current = generateUuidV7();
+		}
+		const requestKey = summaryIdempotencyKeyRef.current;
 		try {
 			const res = await dispatchDoctorShiftSummary({
 				doctorFullName: trimmedDoc || undefined,
 				channel: "telegram",
+				idempotencyKey: requestKey,
 			});
-			if (res.ok) {
+			if (res.ok && res.delivered) {
+				summaryIdempotencyKeyRef.current = null;
 				setSummarySendError(null);
 				showToast(res.message, "success");
 			} else {
@@ -118,10 +134,11 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 			: stats.todayGrossRevenueKopecks > 0
 				? stats.todayGrossRevenueKopecks
 				: baseRevenueKopecks;
+	const hasExplicitBasePayout = estimatedDoctorPayoutKopecks !== undefined;
 	const basePayoutKopecks =
 		estimatedDoctorPayoutKopecks ?? rublesToKopecks(estimatedDoctorPayoutRub);
 	const payoutKopecks =
-		Number(basePayoutKopecks) > 0
+		hasExplicitBasePayout || Number(basePayoutKopecks) !== 0
 			? basePayoutKopecks
 			: stats.todayEarnedKopecks > 0
 				? stats.todayEarnedKopecks
@@ -231,7 +248,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 								<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
 									{t("nav.shiftKpiPatients")}
 								</span>
-								<div dir="ltr" className="inline-flex items-baseline gap-1 font-mono tabular-nums">
+								<div dir="ltr" className="inline-flex items-baseline gap-1 font-sans tabular-nums">
 									<strong className="text-lg font-extrabold text-[var(--ink)]">
 										{completedPatientsCount}
 									</strong>
@@ -294,7 +311,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 								</div>
 							) : hoveredDay ? (
 								<div className="flex items-baseline gap-2" data-testid="doctor-30d-hovered-day">
-									<span dir="ltr" className="text-base font-bold font-mono tabular-nums text-[var(--ink)]">
+									<span dir="ltr" className="text-base font-bold font-sans tabular-nums text-[var(--ink)]">
 										{hoveredDay.formattedValue}
 									</span>
 									{hoveredDay.label ? (
@@ -358,15 +375,15 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 								aria-busy={isSendingSummary}
 								onClick={() => void handleSendShiftSummary()}
 								data-testid="btn-send-shift-summary"
-								title="Отправить сводку смены руководству в Telegram"
+								title={t("common.sendShiftSummaryTitle")}
 								leftIcon={<Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							>
 								<span>
 									{isSendingSummary
-										? "Отправляем"
+										? t("common.sendingShiftSummary")
 										: summarySendError
-											? "Повторить отправку"
-											: "Отправить сводку"}
+											? t("common.retrySendShiftSummary")
+											: t("common.sendShiftSummary")}
 								</span>
 							</DenteButton>
 						) : null}
