@@ -1,12 +1,41 @@
+import { shiftCalendarDay } from "@dental/shared";
 import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import * as schema from "../schema.js";
 import type { DbClientOrTransaction } from "./appointmentValidationHelpers.js";
 import { normalizeIsoDateTimeString } from "../../routes/appointments/appointmentsHelpers.js";
+import { createApiLogger } from "../../observability/logger.js";
 import {
 	clinicTimeZone,
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../services/reports/managerReports/timezone.js";
+
+const logger = createApiLogger("scheduleReservationLockHelpers");
+
+export const SCHEDULE_RESERVATIONS_QUERY_LIMIT = 2000;
+
+/**
+ * Строит безопасный SQL-фильтр по окну дат для `schedule_time_reservations`
+ * с запасом `marginDays` (по умолчанию ±1 день на любую IANA таймзону) и без потери
+ * нестандартных записей без префикса `YYYY-MM-DD` и глобальных wildcard-резервов по креслу.
+ */
+export function buildReservationDateWindowCondition(
+	startYmd: string,
+	endYmd: string,
+	marginDays = 1,
+): SQL {
+	const safeMargin = Math.max(0, Math.trunc(marginDays));
+	const windowStartIso = shiftCalendarDay(startYmd, -safeMargin);
+	const windowEndIso = shiftCalendarDay(endYmd, safeMargin);
+	return sql`(
+		(
+			substr(btrim(${schema.scheduleTimeReservations.startTime}), 1, 10) <= ${windowEndIso}
+			AND substr(btrim(${schema.scheduleTimeReservations.endTime}), 1, 10) >= ${windowStartIso}
+		)
+		OR substr(btrim(${schema.scheduleTimeReservations.startTime}), 1, 10) !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+		OR substr(btrim(${schema.scheduleTimeReservations.endTime}), 1, 10) !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+	)`;
+}
 
 /**
  * Каноническая advisory-блокировка ресурсов расписания (Chair -> Doctor).
@@ -135,6 +164,8 @@ export async function findConflictingTimeReservation(
 		return null;
 	}
 
+	const windowStartYmd = formatDateIsoInTimeZone(candidate.startsAt, "UTC");
+	const windowEndYmd = formatDateIsoInTimeZone(candidate.endsAt, "UTC");
 	const rows = await executor
 		.select({
 			id: schema.scheduleTimeReservations.id,
@@ -149,8 +180,26 @@ export async function findConflictingTimeReservation(
 			and(
 				eq(schema.scheduleTimeReservations.organizationId, organizationId),
 				eq(schema.scheduleTimeReservations.bookingLocked, true),
+				buildReservationDateWindowCondition(windowStartYmd, windowEndYmd, 2),
 			),
+		)
+		.orderBy(
+			asc(schema.scheduleTimeReservations.startTime),
+			asc(schema.scheduleTimeReservations.id),
+		)
+		.limit(SCHEDULE_RESERVATIONS_QUERY_LIMIT);
+
+	if (rows.length === SCHEDULE_RESERVATIONS_QUERY_LIMIT) {
+		logger.warn(
+			{
+				organizationId,
+				limit: SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+				windowStartYmd,
+				windowEndYmd,
+			},
+			"scheduleTimeReservations hit safety limit in findConflictingTimeReservation",
 		);
+	}
 
 	if (rows.length === 0) return null;
 

@@ -254,7 +254,21 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 
 		assert.ok(queueItem);
 		assert.equal(queueItem.status, "hardware_offline");
-		assert.equal(queueItem.retryCount, 1);
+		assert.equal(queueItem.retryCount, 0);
+		const offlinePayload =
+			typeof queueItem.payloadJson === "object" &&
+			queueItem.payloadJson !== null &&
+			!Array.isArray(queueItem.payloadJson)
+				? queueItem.payloadJson
+				: {};
+		const offlineAttempts = Reflect.get(offlinePayload, "offlineAttempts");
+		const nextRetryAt = Reflect.get(offlinePayload, "nextRetryAt");
+		assert.equal(offlineAttempts, 1);
+		assert.equal(typeof nextRetryAt, "string");
+		assert.ok(
+			typeof nextRetryAt === "string" && Number.isFinite(Date.parse(nextRetryAt)),
+			`Expected valid ISO nextRetryAt, got ${String(nextRetryAt)}`,
+		);
 		assert.match(queueItem.lastError || "", /offline|timed out/i);
 	});
 
@@ -278,7 +292,7 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		assert.ok(offlineItem, "Should include the hardware_offline item");
 	});
 
-	it("1.4 POST /api/fiscal/queue/:id/retry increments retryCount if hardware still offline", async () => {
+	it("1.4 POST /api/fiscal/queue/:id/retry keeps retryCount at 0 and increments offlineAttempts if hardware still offline", async () => {
 		process.env.KKM_FORCE_OFFLINE = "1";
 
 		// Get pending offline item
@@ -294,6 +308,13 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 			.json()
 			.items.find((i: { status: string }) => i.status === "hardware_offline");
 		assert.ok(offlineItem);
+		const prevPayload =
+			typeof offlineItem.payloadJson === "object" &&
+			offlineItem.payloadJson !== null &&
+			!Array.isArray(offlineItem.payloadJson)
+				? offlineItem.payloadJson
+				: {};
+		const prevOfflineAttempts = Number(Reflect.get(prevPayload, "offlineAttempts") ?? 0);
 
 		const retryRes = await app.inject({
 			method: "POST",
@@ -309,7 +330,21 @@ describe("Milestone 1: Offline 54-FZ KKT Fiscal Print Buffer (TASK-1.3)", () => 
 		const retryJson = retryRes.json();
 		assert.equal(retryJson.success, false);
 		assert.equal(retryJson.status, "hardware_offline");
-		assert.equal(retryJson.retryCount, offlineItem.retryCount + 1);
+		assert.equal(retryJson.retryCount, 0);
+		const nextPayload =
+			typeof retryJson.item?.payloadJson === "object" &&
+			retryJson.item.payloadJson !== null &&
+			!Array.isArray(retryJson.item.payloadJson)
+				? retryJson.item.payloadJson
+				: {};
+		const nextOfflineAttempts = Reflect.get(nextPayload, "offlineAttempts");
+		const nextRetryAt = Reflect.get(nextPayload, "nextRetryAt");
+		assert.equal(nextOfflineAttempts, prevOfflineAttempts + 1);
+		assert.equal(typeof nextRetryAt, "string");
+		assert.ok(
+			typeof nextRetryAt === "string" && Number.isFinite(Date.parse(nextRetryAt)),
+			`Expected valid ISO nextRetryAt, got ${String(nextRetryAt)}`,
+		);
 	});
 
 	it("1.5 POST /api/fiscal/queue/:id/retry successfully transitions to printed upon hardware recovery", async () => {

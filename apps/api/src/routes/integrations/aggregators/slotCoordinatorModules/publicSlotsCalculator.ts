@@ -1,7 +1,12 @@
 import { resolveValidIanaTimeZone, shiftCalendarDay } from "@dental/shared";
 import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gt, inArray, lt, notInArray } from "drizzle-orm";
+import {
+	buildReservationDateWindowCondition,
+	SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+} from "../../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import type { TenantDb } from "../../../../db/rls.js";
+import { createApiLogger } from "../../../../observability/logger.js";
 import {
 	appointments,
 	chairs,
@@ -32,6 +37,8 @@ import {
 	UUID_RE,
 } from "./slotCoordinatorHelpers.js";
 import { computeAvailableSlotsForDoctor } from "./slotWindowCalculator.pure.js";
+
+const logger = createApiLogger("publicSlotsCalculator");
 
 export async function calculatePublicSlotsForAggregatorInTx(
 	tx: TenantDb,
@@ -181,9 +188,23 @@ export async function calculatePublicSlotsForAggregatorInTx(
 			and(
 				eq(scheduleTimeReservations.organizationId, organizationId),
 				eq(scheduleTimeReservations.bookingLocked, true),
+				buildReservationDateWindowCondition(effectiveStartYmd, effectiveEndYmd, 1),
 			),
 		)
-		.limit(500);
+		.orderBy(asc(scheduleTimeReservations.startTime), asc(scheduleTimeReservations.id))
+		.limit(SCHEDULE_RESERVATIONS_QUERY_LIMIT);
+	if (reservations.length === SCHEDULE_RESERVATIONS_QUERY_LIMIT) {
+		logger.warn(
+			{
+				organizationId,
+				channel,
+				effectiveStartYmd,
+				effectiveEndYmd,
+				limit: SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+			},
+			"scheduleTimeReservations hit safety limit in publicSlotsCalculator",
+		);
+	}
 	const catalogItems = await tx
 		.select({
 			title: serviceCatalogItems.title,

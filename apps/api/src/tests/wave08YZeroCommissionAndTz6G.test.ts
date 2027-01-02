@@ -347,7 +347,9 @@ describe("08Y: zero commission integrity (no silent 25%) and Europe/Moscow clini
 		assert.equal(rowMissing.revenueKopecks, 500_000);
 		assert.equal(rowMissing.doctorPayrollKopecks, 0);
 		assert.equal(rowMissing.commissionRateConfigured, false);
-		assert.equal(rowMissing.clinicMarginKopecks, 500_000);
+		assert.equal(rowMissing.clinicMarginKopecks, null);
+		assert.equal(rowMissing.clinicMarginRub, null);
+		assert.equal(rowMissing.margin, null);
 	});
 
 	it("GET /api/doctor-portal/today-summary returns commissionPercent 0 and distinguishes configured 0% vs unconfigured doctor", async () => {

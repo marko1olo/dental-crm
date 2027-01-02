@@ -266,7 +266,19 @@ describe("FINANCIAL CORRECTION, FAMILY WALLET & CASH LEDGER SUITE", { concurrenc
 
 			assert.ok(stored);
 			assert.ok(["hardware_offline", "offline_pending"].includes(stored.status));
-			assert.equal(stored.retryCount, 1);
+			assert.equal(stored.retryCount, 0);
+			const storedPayload =
+				typeof stored.payloadJson === "object" && stored.payloadJson !== null && !Array.isArray(stored.payloadJson)
+					? stored.payloadJson
+					: {};
+			const offlineAttempts = Reflect.get(storedPayload, "offlineAttempts");
+			const nextRetryAt = Reflect.get(storedPayload, "nextRetryAt");
+			assert.equal(offlineAttempts, 1);
+			assert.equal(typeof nextRetryAt, "string");
+			assert.ok(
+				typeof nextRetryAt === "string" && Number.isFinite(Date.parse(nextRetryAt)),
+				`Expected valid ISO nextRetryAt, got ${String(nextRetryAt)}`,
+			);
 		});
 
 		it("2.2 Background retry flushes queue and transitions offline receipts to printed when KKT is restored", async () => {

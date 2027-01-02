@@ -1,11 +1,14 @@
 import { and, asc, eq, gt, inArray, isNotNull, lt, notInArray } from "drizzle-orm";
 import type { FastifyReply } from "fastify";
 import {
+	buildReservationDateWindowCondition,
 	isReservationMatchingChair,
 	parseReservationInstant,
+	SCHEDULE_RESERVATIONS_QUERY_LIMIT,
 } from "../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { createApiLogger } from "../../../observability/logger.js";
 import {
 	appointments,
 	chairs,
@@ -46,6 +49,8 @@ import {
 } from "@dental/shared";
 
 export type DatabaseTransaction = TenantDb;
+
+const logger = createApiLogger("publicBookingSlotEngine");
 
 function isRosterRowDayOff(row: {
 	readonly role?: string | null | undefined;
@@ -312,8 +317,17 @@ export async function calculateAvailableSlots(
 			and(
 				eq(scheduleTimeReservations.organizationId, organizationId),
 				eq(scheduleTimeReservations.bookingLocked, true),
+				buildReservationDateWindowCondition(date, date, 1),
 			),
+		)
+		.orderBy(asc(scheduleTimeReservations.startTime), asc(scheduleTimeReservations.id))
+		.limit(SCHEDULE_RESERVATIONS_QUERY_LIMIT);
+	if (lockedReservations.length === SCHEDULE_RESERVATIONS_QUERY_LIMIT) {
+		logger.warn(
+			{ organizationId, date, limit: SCHEDULE_RESERVATIONS_QUERY_LIMIT },
+			"scheduleTimeReservations hit safety limit in publicBookingSlotEngine",
 		);
+	}
 
 	// Load explicit doctor shift rosters for the target date
 	const doctorIds = targetDoctors.map((d) => d.id);

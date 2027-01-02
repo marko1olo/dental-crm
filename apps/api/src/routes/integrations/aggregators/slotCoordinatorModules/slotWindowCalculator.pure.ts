@@ -1,6 +1,9 @@
 import { shiftCalendarDay, wallClockToUtcInTimeZone } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { isReservationMatchingChair } from "../../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import {
+	isReservationMatchingChair,
+	parseReservationInstant,
+} from "../../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { DENTAL_SPECIALTIES_RU } from "../../prodoctorov/index.js";
 import type { AggregatorPublicDoctorSlots, AggregatorPublicSlotItem } from "../aggregatorTypes.js";
 import { extractWorkingWindowForDay, toBigIntKopecks } from "./slotCoordinatorHelpers.js";
@@ -145,14 +148,24 @@ export function computeAvailableSlotsForDoctor(params: {
 
 						const chairReserved = reservations.some((r) => {
 							if (!isReservationMatchingChair(r.chairName, ch.name)) return false;
-							const rStart = Date.parse(r.startTime);
-							const rEnd = Date.parse(r.endTime);
-							return Number.isFinite(rStart) && Number.isFinite(rEnd)
+							const rStart = parseReservationInstant(r.startTime, tz);
+							const rEnd = parseReservationInstant(r.endTime, tz);
+							return rStart !== null && rEnd !== null
 								? rStart < slotEnd.getTime() && rEnd > slotStart.getTime()
 								: false;
 						});
 						return !chairReserved;
 					});
+				} else {
+					const generalReserved = reservations.some((r) => {
+						if (!isReservationMatchingChair(r.chairName, null)) return false;
+						const rStart = parseReservationInstant(r.startTime, tz);
+						const rEnd = parseReservationInstant(r.endTime, tz);
+						return rStart !== null && rEnd !== null
+							? rStart < slotEnd.getTime() && rEnd > slotStart.getTime()
+							: false;
+					});
+					chairFree = !generalReserved;
 				}
 
 				if (!chairFree) continue;

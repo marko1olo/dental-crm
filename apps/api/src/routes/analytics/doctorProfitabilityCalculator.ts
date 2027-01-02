@@ -43,6 +43,8 @@ import {
 
 const logger = createApiLogger("doctorProfitabilityCalculator");
 
+export const DOCTOR_COMMISSIONS_QUERY_LIMIT = 2000;
+
 export interface DoctorProfitabilityItem {
 	doctorId: string | null;
 	name: string;
@@ -298,7 +300,14 @@ export async function calculateDoctorProfitability(
 					eq(doctorCommissions.isActive, true),
 				),
 			)
-			.orderBy(desc(doctorCommissions.effectiveFrom), desc(doctorCommissions.createdAt), desc(doctorCommissions.id));
+			.orderBy(desc(doctorCommissions.effectiveFrom), desc(doctorCommissions.createdAt), desc(doctorCommissions.id))
+			.limit(DOCTOR_COMMISSIONS_QUERY_LIMIT);
+		if (commRows.length === DOCTOR_COMMISSIONS_QUERY_LIMIT) {
+			logger.warn(
+				{ organizationId: orgId, limit: DOCTOR_COMMISSIONS_QUERY_LIMIT },
+				"doctorCommissions hit safety limit in doctorProfitabilityCalculator",
+			);
+		}
 
 		const commMap = new Map<string, number>();
 		for (const c of commRows) {

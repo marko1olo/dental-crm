@@ -13,7 +13,12 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { type TenantDb } from "../../../db/client.js";
-import { isReservationMatchingChair } from "../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import {
+	buildReservationDateWindowCondition,
+	isReservationMatchingChair,
+	parseReservationInstant,
+	SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+} from "../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { withSavepoint } from "../../../db/rls.js";
 import {
 	appointments,
@@ -508,16 +513,36 @@ export async function calculateAvailableSlots(
 			),
 		);
 
-	// 5. Загрузка технологических блокировок (scheduleTimeReservations)
+	// 5. Загрузка технологических блокировок (scheduleTimeReservations) в окне дат ±1 день
+	const effectiveEndDateStr = formatDateKeyInTimeZone(effectiveEndCalendar, "UTC");
 	const reservations = await tx
-		.select()
+		.select({
+			id: scheduleTimeReservations.id,
+			chairName: scheduleTimeReservations.chairName,
+			startTime: scheduleTimeReservations.startTime,
+			endTime: scheduleTimeReservations.endTime,
+		})
 		.from(scheduleTimeReservations)
 		.where(
 			and(
 				eq(scheduleTimeReservations.organizationId, organizationId),
 				eq(scheduleTimeReservations.bookingLocked, true),
+				buildReservationDateWindowCondition(effectiveStartStr, effectiveEndDateStr, 1),
 			),
+		)
+		.orderBy(asc(scheduleTimeReservations.startTime), asc(scheduleTimeReservations.id))
+		.limit(SCHEDULE_RESERVATIONS_QUERY_LIMIT);
+	if (reservations.length === SCHEDULE_RESERVATIONS_QUERY_LIMIT) {
+		slotsSyncLogger.warn(
+			{
+				organizationId,
+				effectiveStartStr,
+				effectiveEndDateStr,
+				limit: SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+			},
+			"[ProdoctorovSlotsSync] scheduleTimeReservations hit safety limit",
 		);
+	}
 
 	// 6. Генерация слотов в часовом поясе клиники
 	const doctorsWithSlots: ProdoctorovSlotsResponse["doctors"] = [];
@@ -622,15 +647,11 @@ export async function calculateAvailableSlots(
 							if (chairBusy) return false;
 
 							const chairReserved = reservations.some((r) => {
-								const matchesChair =
-									isReservationMatchingChair(r.chairName, ch.name) ||
-									Reflect.get(r, "chairId") === ch.id;
+								if (!isReservationMatchingChair(r.chairName, ch.name)) return false;
 
-								if (!matchesChair) return false;
-
-								const rStart = Date.parse(r.startTime);
-								const rEnd = Date.parse(r.endTime);
-								if (Number.isFinite(rStart) && Number.isFinite(rEnd)) {
+								const rStart = parseReservationInstant(r.startTime, clinicTimeZone);
+								const rEnd = parseReservationInstant(r.endTime, clinicTimeZone);
+								if (rStart !== null && rEnd !== null) {
 									return rStart < slotEnd.getTime() && rEnd > slotStart.getTime();
 								}
 								return false;
@@ -647,9 +668,9 @@ export async function calculateAvailableSlots(
 					} else {
 						const generalResBusy = reservations.some((r) => {
 							if (!isReservationMatchingChair(r.chairName, null)) return false;
-							const rStart = Date.parse(r.startTime);
-							const rEnd = Date.parse(r.endTime);
-							if (Number.isFinite(rStart) && Number.isFinite(rEnd)) {
+							const rStart = parseReservationInstant(r.startTime, clinicTimeZone);
+							const rEnd = parseReservationInstant(r.endTime, clinicTimeZone);
+							if (rStart !== null && rEnd !== null) {
 								return rStart < slotEnd.getTime() && rEnd > slotStart.getTime();
 							}
 							return false;

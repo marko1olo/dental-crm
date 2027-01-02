@@ -205,16 +205,35 @@ export async function computeChairUtilizationAll(
 }
 
 let biSnapshotInFlight = false;
+let biWorkerStopped = false;
 
 /**
- * Выполнение фонового сбора снапшотов с перехватом ошибок и защитой от наложения тиков.
+ * Выполнение фонового сбора снапшотов с перехватом ошибок, защитой от наложения тиков,
+ * фильтром свежих не-sandbox организаций и лимитом/тайм-бюджетом на тик.
  */
 export function runScheduledSnapshots(): void {
-	if (biSnapshotInFlight) {
+	if (biSnapshotInFlight || biWorkerStopped) {
 		return;
 	}
 	biSnapshotInFlight = true;
-	void computeBiAnalyticsSnapshots()
+	void computeBiAnalyticsSnapshots(undefined, {
+		shouldStop: () => biWorkerStopped,
+	})
+		.then((summary) => {
+			if (summary.truncated || summary.stoppedByBudget || summary.stoppedBySignal) {
+				logger.info(
+					{
+						organizations: summary.organizations,
+						succeeded: summary.succeeded,
+						failed: summary.failed.length,
+						truncated: summary.truncated,
+						stoppedByBudget: summary.stoppedByBudget,
+						stoppedBySignal: summary.stoppedBySignal,
+					},
+					"Плановый прогон BI-снимков завершился с усечением/остановкой",
+				);
+			}
+		})
 		.catch((err) => {
 			logger.error({ err: safeLogError(err) }, "Плановый прогон снимков отказал");
 		})
@@ -236,6 +255,7 @@ export function startBiAnalyticsWorker(): NodeJS.Timeout {
 	if (biWorkerInterval) {
 		return biWorkerInterval;
 	}
+	biWorkerStopped = false;
 
 	biStartupTimeout = setTimeout(() => {
 		biStartupTimeout = null;
@@ -259,6 +279,7 @@ export function startBiAnalyticsWorker(): NodeJS.Timeout {
  * Остановка фонового планировщика BI-аналитики (graceful shutdown).
  */
 export function stopBiAnalyticsWorker(): void {
+	biWorkerStopped = true;
 	if (biStartupTimeout) {
 		clearTimeout(biStartupTimeout);
 		biStartupTimeout = null;
