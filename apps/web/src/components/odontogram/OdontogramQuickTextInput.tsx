@@ -55,9 +55,9 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 
 	const effectivePlaceholder =
 		isMobileViewport && placeholder === "Быстрый ввод: 16к 25п 36о"
-			? "16 кариес, 25 пломба, 36 отсутствует"
+			? "16к 25п 36о"
 			: placeholder === "Быстрый ввод: 16к 25п 36о"
-				? "Например: 16 кариес, 25 пломба, 36 отсутствует (или 16к 25п 36о)"
+				? "16 кариес, 25 пломба или 16к 25п 36о"
 				: placeholder;
 
 	const parseResult = useMemo(() => {
@@ -121,7 +121,8 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 					data-testid="odontogram-quick-input-field"
 					id="odontogram-quick-formula-input"
 					containerClassName="flex-1 min-w-0"
-					leftIcon={<Keyboard className="w-4 h-4 shrink-0" />}
+					className="max-md:pl-3"
+					leftIcon={<Keyboard className="w-4 h-4 shrink-0 max-md:hidden" />}
 					rightSlot={
 						text ? (
 							<DenteButton
@@ -143,7 +144,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 					variant="secondary"
 					size="md"
 					onClick={handleApply}
-					className="h-9 min-h-[36px] max-md:min-h-[44px] max-md:h-11 max-md:px-3 shrink-0"
+					className="h-9 min-h-[36px] max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 shrink-0"
 					data-testid="odontogram-quick-input-apply-btn"
 					title={
 						parseResult.items.length > 0

@@ -542,7 +542,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 				) : (
 					<div className="flex items-center justify-between gap-2 w-full sm:w-auto">
 						<span className="text-xs font-medium text-[var(--ink-muted)]">
-							Быстрые статусы:
+							Быстрые статусы
 						</span>
 					</div>
 				)}
@@ -786,11 +786,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 			{/* Neutral Secondary Stamps with 8px semantic dot — Zero Rainbow Confetti */}
 			<div
-				className={`max-md:order-2 md:order-4 md:w-full flex items-center gap-1.5 ${
-					compact && !showAllQuickStamps
-						? "max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:pb-0.5 md:flex-wrap"
-						: "flex-wrap"
-				}`}
+				className="max-md:order-2 md:order-4 md:w-full flex flex-wrap items-center gap-1.5"
 				role="group"
 				aria-label="Штампы патологий и состояний зубов"
 			>

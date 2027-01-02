@@ -182,13 +182,13 @@
 }
 /* Dark Mode overrides — keep neutral surface */
 :is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-tool-btn {
-	background: rgba(255, 255, 255, 0.04);
-	border-color: var(--line);
+	background: rgba(255, 255, 255, 0.05);
+	border-color: var(--line-strong);
 	color: var(--ink);
 }
 :is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-tool-btn:hover {
-	background: rgba(255, 255, 255, 0.08);
-	border-color: var(--line-strong);
+	background: rgba(255, 255, 255, 0.09);
+	border-color: color-mix(in srgb, var(--primary-text) 45%, var(--line-strong));
 }
 
 :is([data-theme="dark"], [data-theme="oled"], html.dark:not([data-theme="light"])) .odontogram-stamp-tool-btn--active {

@@ -383,7 +383,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								title="Окклюзионная плоскость смыкания"
 							>
 								{isMobileViewport ? (
-									<div className="w-full h-px bg-[var(--line)] opacity-80" />
+									<div className="w-full h-0 border-t border-[var(--line)] self-stretch" />
 								) : (
 									<>
 										<span className="hidden md:inline text-[11px] font-medium text-[var(--ink-muted)] select-none shrink-0" data-testid="arch-side-left-label">

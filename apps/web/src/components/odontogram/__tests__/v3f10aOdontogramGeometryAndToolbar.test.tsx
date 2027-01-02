@@ -105,12 +105,18 @@ describe("V3-F10A: Odontogram Wheeler Geometry, <=2 Toolbars, Single Norm & Neut
 
 		assert.ok(slotHtml.includes("Ещё (+11)"), "Compact palette should show 4 core stamps + Ещё (+11)");
 		assert.equal(slotHtml.includes('data-testid="quick-trigger-implant-btn"'), false, "Compact palette keeps secondary stamps behind Ещё");
-		assert.ok(slotHtml.includes("Например: 16 кариес, 25 пломба, 36 отсутствует"));
+		assert.ok(slotHtml.includes("16 кариес, 25 пломба или 16к 25п 36о"));
+		assert.equal(slotHtml.includes("Быстрые статусы:"), false, "Quick statuses label must not have trailing colon");
+		assert.ok(slotHtml.includes("Быстрые статусы"), "Quick statuses label must remain visible");
+		assert.equal(slotHtml.includes("Например: 16 кариес"), false, "Desktop placeholder must omit verbose prefix/parens");
 		const quickInputIdx = slotHtml.indexOf('data-testid="odontogram-quick-text-input"');
 		const stampPaletteIdx = slotHtml.indexOf('data-testid="odontogram-stamp-palette"');
 		assert.ok(quickInputIdx > 0 && stampPaletteIdx > 0, "Both console sections must render");
 		assert.ok(quickInputIdx < stampPaletteIdx, "QuickTextInput must sit above StampPalette so AI FAB never overlaps Применить к формуле");
-		assert.ok(slotHtml.includes("max-md:flex-nowrap"), "Compact mobile quick stamps must stay on 1 horizontal scrollable row");
+		assert.equal(slotHtml.includes("max-md:flex-nowrap max-md:overflow-x-auto"), false, "Mobile quick statuses must wrap instead of clipping Ещё");
+		assert.ok(slotHtml.includes("flex flex-wrap items-center gap-1.5"), "Quick statuses row must use flex-wrap");
+		assert.ok(slotHtml.includes("max-md:pl-3"), "Mobile quick input must reclaim left icon padding when icon is hidden");
+		assert.ok(slotHtml.includes("max-md:hidden"), "Quick input keyboard icon must hide on mobile to prevent placeholder clipping");
 	});
 
 	it("4. Syncs odontogram perspective through useOdontogram3dDisplayStore", () => {
