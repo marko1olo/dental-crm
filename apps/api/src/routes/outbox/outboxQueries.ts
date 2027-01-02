@@ -1,3 +1,4 @@
+import { isValidDateParts, isValidTimeParts, isValidTimezoneOffset } from "@dental/shared";
 import { and, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
 import {
 	buildDescTimestampIdKeysetCondition,
@@ -12,12 +13,30 @@ import {
 	patientCommunicationConsents,
 	patients,
 } from "../../db/schema.js";
-import { createApiLogger } from "../../observability/logger.js";
 import { parseAudienceCriteria } from "../../services/communications/campaigns.js";
 import { resolveCommunicationSettings } from "../../services/communications/dispatcher.js";
 import { type OutboxQuery, parseVariables } from "./types.js";
 
-const logger = createApiLogger("outboxQueries");
+function parseStrictOutboxFilterDate(raw: string, fieldName: "from" | "to"): Date {
+	const trimmed = raw.trim();
+	const match =
+		/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+			trimmed,
+		);
+	if (
+		!match ||
+		!isValidDateParts(Number(match[1]), Number(match[2]), Number(match[3])) ||
+		(match[4] !== undefined && !isValidTimeParts(match[4], match[5], match[6])) ||
+		(match[7] !== undefined && !isValidTimezoneOffset(match[7]))
+	) {
+		throw new RangeError(`Некорректная календарная дата фильтра ${fieldName}.`);
+	}
+	const parsed = new Date(trimmed);
+	if (Number.isNaN(parsed.getTime())) {
+		throw new RangeError(`Некорректная календарная дата фильтра ${fieldName}.`);
+	}
+	return parsed;
+}
 
 export async function fetchTemplateList(organizationId: string) {
 	const rows = await withTenantReadCtx(organizationId, async (tx) =>
@@ -135,10 +154,14 @@ export async function fetchOutboxJournal(
 		filters.push(eq(communicationOutbox.campaignId, query.campaignId));
 	}
 	if (query.from) {
-		filters.push(gte(communicationOutbox.createdAt, new Date(query.from)));
+		filters.push(
+			gte(communicationOutbox.createdAt, parseStrictOutboxFilterDate(query.from, "from")),
+		);
 	}
 	if (query.to) {
-		filters.push(lte(communicationOutbox.createdAt, new Date(query.to)));
+		filters.push(
+			lte(communicationOutbox.createdAt, parseStrictOutboxFilterDate(query.to, "to")),
+		);
 	}
 	const cursorCond = buildDescTimestampIdKeysetCondition(
 		communicationOutbox.createdAt,

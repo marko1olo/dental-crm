@@ -77,6 +77,7 @@ export interface TaxDeductionPersonParams {
 	readonly fullName: string;
 	readonly inn?: string | undefined;
 	readonly birthDate?: string | undefined;
+	readonly identityDocumentType?: string | null | undefined;
 	readonly identityDocumentSeries?: string | undefined;
 	readonly identityDocumentNumber?: string | undefined;
 	readonly identityDocumentIssuedBy?: string | undefined;

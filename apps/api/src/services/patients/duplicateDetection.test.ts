@@ -57,21 +57,24 @@ describe("phoneKey", () => {
 	test("should return null for null input", () => {
 		assert.equal(phoneKey(null), null);
 	});
-	test("should extract digits and return last 10", () => {
-		assert.equal(phoneKey("+7 (916) 123-45-67"), "9161234567");
-		assert.equal(phoneKey("89161234567"), "9161234567");
+	test("should extract full E.164 key and require explicit RU/KZ for local formats", () => {
+		assert.equal(phoneKey("+7 (916) 123-45-67"), "79161234567");
+		assert.equal(phoneKey("89161234567"), null);
+		assert.equal(phoneKey("89161234567", "RU"), "79161234567");
+		assert.equal(phoneKey("03012345678", "DE"), "493012345678");
 	});
-	test("should handle non-digit characters", () => {
-		assert.equal(phoneKey("916-123-45-67!"), "9161234567");
+	test("should handle non-digit characters with explicit country context", () => {
+		assert.equal(phoneKey("916-123-45-67!"), null);
+		assert.equal(phoneKey("916-123-45-67!", "RU"), "79161234567");
 	});
 	test("should return null if less than 10 digits", () => {
-		assert.equal(phoneKey("1234567"), null);
+		assert.equal(phoneKey("1234567", "RU"), null);
 	});
 	test("should handle empty string", () => {
 		assert.equal(phoneKey(""), null);
 	});
 	test("should strip extension numbers", () => {
-		assert.equal(phoneKey("+7 (916) 123-45-67 доб. 105"), "9161234567");
+		assert.equal(phoneKey("+7 (916) 123-45-67 доб. 105"), "79161234567");
 	});
 });
 

@@ -14,6 +14,11 @@
 import { z } from "zod";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "../time/clinicTime.js";
 import {
+	FNS_IDENTITY_DOC_TYPE_CODES,
+	FNS_IDENTITY_DOC_TYPES,
+	type FnsIdentityDocCode,
+} from "./fnsIdentityDocument.js";
+import {
 	ANNUAL_TAX_DEDUCTION_LIMIT_RUB,
 	ANNUAL_TAX_DEDUCTION_LIMIT_RUB_2024,
 	ANNUAL_TAX_DEDUCTION_LIMIT_RUB_PRE2024,
@@ -224,17 +229,11 @@ export const SUPPORTED_TAX_YEARS: readonly [number, number, number, number] = ge
 export type SupportedTaxYear = number;
 
 /** Справочник кодов документов, удостоверяющих личность налогоплательщика / пациента */
-export const FNS_IDENTITY_DOC_TYPES = [
-	{ code: "21", label: "Паспорт гражданина Российской Федерации" },
-	{ code: "03", label: "Свидетельство о рождении" },
-	{ code: "07", label: "Военный билет" },
-	{ code: "10", label: "Паспорт иностранного гражданина" },
-	{ code: "12", label: "Вид на жительство в Российской Федерации" },
-	{ code: "14", label: "Временное удостоверение личности гражданина РФ" },
-	{ code: "91", label: "Иные документы, признаваемые в РФ" },
-] as const;
-
-export type FnsIdentityDocCode = (typeof FNS_IDENTITY_DOC_TYPES)[number]["code"];
+export {
+	FNS_IDENTITY_DOC_TYPE_CODES,
+	FNS_IDENTITY_DOC_TYPES,
+	type FnsIdentityDocCode,
+};
 
 /** Степень родства пациента к налогоплательщику (Приказ № ЕА-7-11/824@) */
 export const FNS_KINSHIP_PRESETS = {
@@ -306,8 +305,13 @@ export const fnsFullNameSchema = z.object({
 }).strict();
 
 export const fnsIdentityDocumentSchema = z.object({
-	docTypeCode: z.string().default("21"),
-	seriesAndNumber: z.string().min(1, "Серия и номер документа обязательны"),
+	docTypeCode: z.enum(FNS_IDENTITY_DOC_TYPE_CODES, {
+		errorMap: () => ({
+			message:
+				"Укажите допустимый код вида документа ФНС (21, 03, 07, 10, 12, 14 или 91).",
+		}),
+	}),
+	seriesAndNumber: z.string().trim().min(1, "Серия и номер документа обязательны"),
 	issueDate: z.string().optional().nullable(),
 	issuedBy: z.string().optional().nullable(),
 	subdivisionCode: z.string().optional().nullable(),

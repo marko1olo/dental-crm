@@ -1,4 +1,5 @@
 import React from "react";
+import { mapFnsCodeToUiDocType, mapUiDocTypeToFnsCode } from "@dental/shared";
 import { DenteDateInput, DenteInput, DenteSelect } from "../../../ui";
 import type { IdentityDocType, PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 import { IDENTITY_DOCUMENT_TYPES } from "./constants";
@@ -8,12 +9,14 @@ function toIdentityDocType(value: string): IdentityDocType {
 	switch (value) {
 		case "passport_rf":
 		case "birth_certificate":
+		case "military_id":
 		case "foreign_passport":
 		case "residence_permit":
+		case "temporary_id":
 		case "other":
 			return value;
 		default:
-			return "other";
+			return mapFnsCodeToUiDocType(value) ?? "other";
 	}
 }
 
@@ -26,6 +29,11 @@ interface IdentityDocumentFieldsProps {
 export const IdentityDocumentFields: React.FC<IdentityDocumentFieldsProps> = ({
 	patient, onUpdatePatient, disabled = false,
 }) => {
+	const resolvedDocType: IdentityDocType =
+		(typeof patient?.docType === "string" && patient.docType.trim()
+			? toIdentityDocType(patient.docType)
+			: mapFnsCodeToUiDocType(patient?.identityDocumentType)) ?? "passport_rf";
+
 	return (
 		<>
 			<div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--glass-border)]">
@@ -39,8 +47,12 @@ export const IdentityDocumentFields: React.FC<IdentityDocumentFieldsProps> = ({
 					<DenteSelect
 						id="select-doc-type-field"
 						testId="select-doc-type"
-						value={patient?.docType ?? "passport_rf"}
-						onChange={(val) => onUpdatePatient?.("docType", toIdentityDocType(val))}
+						value={resolvedDocType}
+						onChange={(val) => {
+							const nextDocType = toIdentityDocType(val);
+							onUpdatePatient?.("docType", nextDocType);
+							onUpdatePatient?.("identityDocumentType", mapUiDocTypeToFnsCode(nextDocType) ?? "");
+						}}
 						disabled={disabled}
 						options={IDENTITY_DOCUMENT_TYPES.map((dt) => ({
 							value: dt.code,
@@ -50,7 +62,7 @@ export const IdentityDocumentFields: React.FC<IdentityDocumentFieldsProps> = ({
 				</div>
 			</div>
 
-			{!patient?.docType || patient?.docType === "passport_rf" ? (
+			{resolvedDocType === "passport_rf" ? (
 				<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
 					<DenteInput
 						label="Серия (4 цифры)"

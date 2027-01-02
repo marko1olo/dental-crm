@@ -9,7 +9,14 @@ export type {
 	RepresentativeRelationshipMeta,
 };
 
-export type IdentityDocType = "passport_rf" | "birth_certificate" | "foreign_passport" | "residence_permit" | "other";
+export type IdentityDocType =
+	| "passport_rf"
+	| "birth_certificate"
+	| "military_id"
+	| "foreign_passport"
+	| "residence_permit"
+	| "temporary_id"
+	| "other";
 
 export interface PatientVisitHistoryItem {
 	id: string;
@@ -44,6 +51,7 @@ export interface PatientGeneralInfo {
 
 	// 1. Паспортные данные (для договоров и чеков)
 	docType?: IdentityDocType | string | null | undefined;
+	identityDocumentType?: string | null | undefined;
 	identityDocument?: string | null | undefined;
 	passportSeries?: string | null | undefined;
 	passportNumber?: string | null | undefined;

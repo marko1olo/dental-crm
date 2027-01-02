@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { kopecksToRubles, resolveCostKopecks } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { requireSafeKopecksNumber } from "../procedureRuleRoutes.js";
 import {
@@ -22,7 +23,7 @@ const INVENTORY_READ_AUTH = {
 
 export const calculateAlertsFromItems = (
 	items: Array<typeof inventoryItems.$inferSelect>,
-	timeZone: string = "Europe/Moscow",
+	timeZone: string = DEFAULT_CLINIC_TIMEZONE,
 ) => {
 	const now = new Date();
 	const todayStr = formatDateIsoInTimeZone(now, timeZone);

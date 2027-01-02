@@ -8,7 +8,10 @@ import type {
 	UpdateClinicProfileInput,
 	UpdatePatientAdministrativeProfileInput,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+} from "@dental/shared/time/clinicTime";
+import { mapUiDocTypeToFnsCode } from "@dental/shared";
 import type { PatientAdministrativeProfileDraft } from "../constants/onboardingConstants";
 import { specialtyLabels, staffRoleLabels } from "../workspaceUiLabels";
 import {
@@ -223,6 +226,7 @@ export function patientAdministrativeProfileDraftFromPatient(
 	const loyaltyTier = profile?.loyaltyTier;
 	return {
 		identityDocument: safeProfileString(profile?.identityDocument),
+		identityDocumentType: safeProfileString(profile?.identityDocumentType),
 		taxpayerInn: safeProfileString(profile?.taxpayerInn),
 		registrationAddress: safeProfileString(profile?.registrationAddress),
 		residentialAddress: safeProfileString(profile?.residentialAddress),
@@ -366,8 +370,18 @@ export function buildPatientAdministrativeProfilePayload(
 		preferredDocumentRecipient = null;
 	}
 
+	const rawIdentityDocType = nullablePatientDraftValue(
+		draft.identityDocumentType,
+	);
+	const identityDocumentType = rawIdentityDocType
+		? mapUiDocTypeToFnsCode(rawIdentityDocType)
+		: null;
+
 	return {
 		identityDocument: nullablePatientDraftValue(draft.identityDocument),
+		...(draft.identityDocumentType !== undefined
+			? { identityDocumentType }
+			: {}),
 		taxpayerInn,
 		registrationAddress: nullablePatientDraftValue(draft.registrationAddress),
 		residentialAddress: nullablePatientDraftValue(draft.residentialAddress),

@@ -33,7 +33,7 @@ import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { patientAccountBalancesRub } from "../../db/patientsQueryModules/patientBalanceAndDebtsQuery.js";
 import { queryPatientDuplicateCandidates } from "../../db/patientsQueryModules/patientMergeAndArchiveQuery.js";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
-import { patientBonusBalances, patients, visits } from "../../db/schema.js";
+import { organizations, patientBonusBalances, patients, visits } from "../../db/schema.js";
 export * from "./duplicateFuzzyMetrics.js";
 import {
 	areSurnamesMatching,
@@ -152,7 +152,10 @@ function extractProfileSnils(
 export function evaluatePatientMatch(
 	existing: PatientCandidateData,
 	incoming: IncomingPatientData,
-	options: { requireDistinguishingData?: boolean } = {},
+	options: {
+		requireDistinguishingData?: boolean | undefined;
+		defaultCountryCode?: string | null | undefined;
+	} = {},
 ): PatientMatchEvaluation | null {
 	if (existing.status !== "active" || existing.mergedIntoPatientId) {
 		return null;
@@ -169,11 +172,17 @@ export function evaluatePatientMatch(
 
 	const nameScore = nameFuzzySimilarity(existing.fullName, incoming.fullName);
 	const dobScore = birthDateFuzzySimilarity(existing.birthDate, incoming.birthDate);
-	const phoneScore = phoneFuzzySimilarity(existing.phone, incoming.phone);
+	const phoneScore = phoneFuzzySimilarity(
+		existing.phone,
+		incoming.phone,
+		options.defaultCountryCode,
+	);
 	const snilsScore = snilsFuzzySimilarity(existingSnils, incomingSnils);
 
 	const hasIncomingDob = Boolean((incoming.birthDate ?? "").trim());
-	const hasIncomingPhone = Boolean(phoneKey(incoming.phone ?? null));
+	const hasIncomingPhone = Boolean(
+		phoneKey(incoming.phone ?? null, options.defaultCountryCode),
+	);
 	const hasIncomingSnils = Boolean(snilsKey(incomingSnils));
 
 	const nothingToDistinguishBy =
@@ -448,6 +457,13 @@ export async function findDuplicateCandidates(
 	const limit = Math.max(1, Math.min(500, options.limit ?? 100));
 
 	const runScan = async (executor: TenantDb): Promise<DuplicateReport> => {
+		const [orgRow] = await executor
+			.select({ countryCode: organizations.countryCode })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		const orgCountryCode = orgRow?.countryCode?.trim().toUpperCase() || undefined;
+
 		const rawRows = await executor
 			.select({
 				id: patients.id,
@@ -504,7 +520,7 @@ export async function findDuplicateCandidates(
 				bucket.push(row);
 				byName.set(name, bucket);
 			}
-			const pKeys = phoneKeys(row.phone);
+			const pKeys = phoneKeys(row.phone, orgCountryCode);
 			for (const phone of pKeys) {
 				const bucket = byPhone.get(phone) ?? [];
 				bucket.push(row);
@@ -699,6 +715,13 @@ export async function duplicatesForPatient(
 	const minConfidence = 0.3;
 
 	const runForPatient = async (executor: TenantDb): Promise<DuplicateCandidate[]> => {
+		const [orgRow] = await executor
+			.select({ countryCode: organizations.countryCode })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1);
+		const orgCountryCode = orgRow?.countryCode?.trim().toUpperCase() || undefined;
+
 		const [targetRow] = await executor
 			.select({
 				id: patients.id,
@@ -782,7 +805,7 @@ export async function duplicatesForPatient(
 			decisionRows.map((row) => pairKey(row.leftPatientId, row.rightPatientId)),
 		);
 		const targetName = nameKey(target.fullName);
-		const targetPhones = new Set(phoneKeys(target.phone));
+		const targetPhones = new Set(phoneKeys(target.phone, orgCountryCode));
 		const targetEmail = target.email?.trim().toLowerCase() ?? "";
 		const targetSnils = snilsKey(target.snils);
 
@@ -839,7 +862,7 @@ export async function duplicatesForPatient(
 				consider(candidate, "same_name_and_birth_date");
 			}
 
-			const candidatePhones = phoneKeys(candidate.phone);
+			const candidatePhones = phoneKeys(candidate.phone, orgCountryCode);
 			if (
 				targetPhones.size > 0 &&
 				candidatePhones.some((p) => targetPhones.has(p)) &&
@@ -898,7 +921,8 @@ export async function patientBelongsToOrganization(
 }
 
 export type PatientDuplicateOptions = {
-	requireDistinguishingData?: boolean;
+	requireDistinguishingData?: boolean | undefined;
+	defaultCountryCode?: string | null | undefined;
 };
 
 export type PatientDuplicateCandidate = {

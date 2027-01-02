@@ -328,7 +328,8 @@ describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 			assert.equal(normalizePhoneE164("invalid-phone"), null);
 			assert.equal(normalizePhoneE164("no-digits-here"), null);
 			assert.equal(normalizePhoneE164(""), null);
-			assert.equal(normalizePhoneE164("8 (999) 123-45-67"), "+79991234567");
+			assert.equal(normalizePhoneE164("8 (999) 123-45-67"), null);
+			assert.equal(normalizePhoneE164("8 (999) 123-45-67", "RU"), "+79991234567");
 
 			const existing = {
 				id: "00000000-0000-0000-0000-000000000101",

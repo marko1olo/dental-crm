@@ -3,6 +3,10 @@ import {
 	normalizeDataMatrixSeparators,
 	parseMdlpExpirationDate,
 } from "../mdlp/parser.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 
 export type ImplantBoneDensity = "D1" | "D2" | "D3" | "D4";
 
@@ -277,10 +281,10 @@ function formatDateYyyyMmDd(date: Date, timeZone: string): string {
 export function addDaysToDateKey(
 	baseDate: Date,
 	days: number,
-	timeZone: string = "Europe/Moscow",
+	timeZone: string = DEFAULT_CLINIC_TIMEZONE,
 ): string {
 	const target = new Date(baseDate.getTime() + days * 86_400_000);
-	return formatDateYyyyMmDd(target, timeZone);
+	return formatDateYyyyMmDd(target, resolveClinicTimeZone(timeZone));
 }
 
 /**
@@ -294,7 +298,7 @@ export function calculateExpectedLoadingDate(params: {
 	sinusLiftPerformed?: boolean | undefined;
 	timeZone?: string | undefined;
 }): string {
-	const tz = params.timeZone ?? "Europe/Moscow";
+	const tz = resolveClinicTimeZone(params.timeZone);
 	let integrationDays = 126;
 
 	if (params.boneDensityType === "D1" || params.boneDensityType === "D2") {

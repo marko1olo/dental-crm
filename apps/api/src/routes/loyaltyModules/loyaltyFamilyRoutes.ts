@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { familyDebitBodySchema } from "@dental/shared";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
-import { familyGroups, patientBonusBalances, patientRelationships, patients } from "../../db/schema.js";
+import { familyGroups, organizations, patientBonusBalances, patientRelationships, patients } from "../../db/schema.js";
 import { normalizePhoneE164 } from "../../services/patients/duplicateFuzzyMetrics.js";
 import { executeFamilyBonusRedeem } from "./bonusRedemptionService.js";
 import { executeCreateFamilyGroup, executeAddFamilyMember } from "../family/familyGroupWriteRoutes.js";
@@ -365,7 +365,13 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 			}
 
 			if (!relative) {
-				const normalizedE164 = normalizePhoneE164(cleanRelativeInput);
+				const [orgRow] = await tx
+					.select({ countryCode: organizations.countryCode })
+					.from(organizations)
+					.where(eq(organizations.id, orgId))
+					.limit(1);
+				const orgCountryCode = orgRow?.countryCode?.trim().toUpperCase() || undefined;
+				const normalizedE164 = normalizePhoneE164(cleanRelativeInput, orgCountryCode);
 				const escapedInput = cleanRelativeInput.replace(/[\\%_]/g, "\\$&");
 				const searchConditions = [ilike(patients.fullName, `%${escapedInput}%`)];
 				if (normalizedE164) {
@@ -384,7 +390,7 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 						.from(patients)
 						.where(and(eq(patients.organizationId, orgId), ilike(patients.phone, `%${normalizedE164.slice(-7)}%`)))
 						.limit(25);
-					matches = phoneCandidates.filter((p) => normalizePhoneE164(p.phone) === normalizedE164);
+					matches = phoneCandidates.filter((p) => normalizePhoneE164(p.phone, orgCountryCode) === normalizedE164);
 				}
 				const nonSelfMatches = matches.filter((p) => p.id !== primary.id);
 				if (nonSelfMatches.length > 1) {

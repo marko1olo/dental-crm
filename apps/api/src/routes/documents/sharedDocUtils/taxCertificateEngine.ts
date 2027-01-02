@@ -6,7 +6,6 @@ import type {
 	Payment,
 	TaxPaymentSnapshot,
 	TaxXmlSourceSnapshot,
-	FnsIdentityDocument,
 	FnsKinshipCode,
 	FnsTaxPayload,
 } from "@dental/shared";
@@ -19,6 +18,8 @@ import {
 	parseFio,
 	parseKopecks,
 	preflightValidatePayload,
+	readExplicitIdentityDocTypeCode,
+	resolveFnsIdentityDocTypeCode,
 	resolveTaxDeductionCategoryShared,
 	sumKopecks,
 	validateFnsNdflXmlStructure,
@@ -449,83 +450,11 @@ function mapRelationshipToKinshipCode(relationship?: string | null): FnsKinshipC
 	return "1";
 }
 
-const VALID_FNS_IDENTITY_DOC_CODES: ReadonlySet<string> = new Set([
-	"21",
-	"03",
-	"07",
-	"10",
-	"12",
-	"14",
-	"91",
-]);
-
-type ParsedIdentityDocResult =
-	| { ok: true; doc: FnsIdentityDocument | undefined }
-	| { ok: false; error: string };
-
-function readExplicitIdentityDocTypeCode(
-	source: object | null | undefined,
-	keys: readonly string[],
-): string | undefined {
-	if (!source) return undefined;
-	for (const key of keys) {
-		const value = cleanString(readOptionalStringProp(source, key));
-		if (value) return value;
-	}
-	return undefined;
-}
-
 function parseIdentityDoc(
 	raw?: string | null,
 	explicitDocTypeCode?: string | null,
-): ParsedIdentityDocResult {
-	const cleanCode = cleanString(explicitDocTypeCode);
-	if (cleanCode && !VALID_FNS_IDENTITY_DOC_CODES.has(cleanCode)) {
-		return {
-			ok: false,
-			error: `Неподдерживаемый код вида документа (${cleanCode}) для справки КНД 1151156. Укажите допустимый код ФНС (21, 03, 07, 10, 12, 14 или 91).`,
-		};
-	}
-	const clean = cleanString(raw);
-	if (!clean) return { ok: true, doc: undefined };
-	if (cleanCode) {
-		return {
-			ok: true,
-			doc: {
-				docTypeCode: cleanCode,
-				seriesAndNumber: clean,
-			},
-		};
-	}
-
-	const lower = clean.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
-	if (/(?:паспорт\s+иностран|иностранн\p{L}*\s+паспорт|зарубежн\p{L}*\s+паспорт|foreign\s+passport)/iu.test(lower)) {
-		return { ok: true, doc: { docTypeCode: "10", seriesAndNumber: clean } };
-	}
-	if (/(?:вид\s+на\s+жительство|(?<![\p{L}\d])внж(?![\p{L}\d]))/iu.test(lower)) {
-		return { ok: true, doc: { docTypeCode: "12", seriesAndNumber: clean } };
-	}
-	if (/(?:свидетельств\p{L}*\s+о\s+рождени)/iu.test(lower)) {
-		return { ok: true, doc: { docTypeCode: "03", seriesAndNumber: clean } };
-	}
-	if (/(?:военн\p{L}*\s+билет)/iu.test(lower)) {
-		return { ok: true, doc: { docTypeCode: "07", seriesAndNumber: clean } };
-	}
-	if (/(?:временн\p{L}*\s+удостоверени)/iu.test(lower)) {
-		return { ok: true, doc: { docTypeCode: "14", seriesAndNumber: clean } };
-	}
-	if (
-		/(?:паспорт\s+(?:гражданина\s+)?(?:рф|росси)|^паспорт\s+\d{2}\s*\d{2}\s*\d{6}(?:\D|$)|^\d{4}\s+\d{6}$|^\d{2}\s+\d{2}\s+\d{6}$)/iu.test(
-			lower,
-		)
-	) {
-		return { ok: true, doc: { docTypeCode: "21", seriesAndNumber: clean } };
-	}
-
-	return {
-		ok: false,
-		error: `Не удалось однозначно определить вид документа личности («${clean}») для XML КНД 1151156. Укажите тип документа явно (например, «Паспорт РФ», «Паспорт иностранного гражданина», «Свидетельство о рождении» или «ВНЖ»).`,
-	};
+) {
+	return resolveFnsIdentityDocTypeCode(cleanString(raw), cleanString(explicitDocTypeCode));
 }
 
 type ResolvedSignatoryRoleResult =

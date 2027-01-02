@@ -110,6 +110,7 @@ import {
 } from "../finance/tax/calculation.js";
 import { resolveTaxDeductionCategoryShared } from "../finance/tax/classification.js";
 import { rublesToKopecks } from "../money.js";
+import { resolveFnsIdentityDocTypeCode } from "./fnsIdentityDocument.js";
 
 function parseFioParts(fullName: string) {
 	const parts = (fullName || "").trim().split(/\s+/);
@@ -148,6 +149,22 @@ export function mapCertificateParamsToFnsTaxPayload(
 	const rawTaxOfficeCode = (params.taxOfficeCode ?? "").replace(/\D/g, "");
 	const derivedTaxOfficeCode = /^\d{4}$/.test(rawTaxOfficeCode) ? rawTaxOfficeCode : "";
 
+	const payerSeriesAndNumber = `${params.payer.identityDocumentSeries ? params.payer.identityDocumentSeries + " " : ""}${params.payer.identityDocumentNumber ?? ""}`.trim();
+	const payerIdentityResolved = params.payer.identityDocumentNumber
+		? resolveFnsIdentityDocTypeCode(payerSeriesAndNumber, params.payer.identityDocumentType)
+		: null;
+	if (payerIdentityResolved && !payerIdentityResolved.ok) {
+		throw new Error(payerIdentityResolved.error);
+	}
+
+	const patientSeriesAndNumber = `${params.patient.identityDocumentSeries ? params.patient.identityDocumentSeries + " " : ""}${params.patient.identityDocumentNumber ?? ""}`.trim();
+	const patientIdentityResolved = params.patient.identityDocumentNumber
+		? resolveFnsIdentityDocTypeCode(patientSeriesAndNumber, params.patient.identityDocumentType)
+		: null;
+	if (patientIdentityResolved && !patientIdentityResolved.ok) {
+		throw new Error(patientIdentityResolved.error);
+	}
+
 	return {
 		filePrefix,
 		taxInspectionCode: derivedTaxOfficeCode,
@@ -174,10 +191,10 @@ export function mapCertificateParamsToFnsTaxPayload(
 			snils: params.payer.snils,
 			birthDate: params.payer.birthDate ? params.payer.birthDate.slice(0, 10) : "",
 			fullName: payerFio,
-			identityDocument: params.payer.identityDocumentNumber
+			identityDocument: payerIdentityResolved?.ok && payerIdentityResolved.doc
 				? {
-						docTypeCode: "21",
-						seriesAndNumber: `${params.payer.identityDocumentSeries ? params.payer.identityDocumentSeries + " " : ""}${params.payer.identityDocumentNumber}`.trim(),
+						docTypeCode: payerIdentityResolved.doc.docTypeCode,
+						seriesAndNumber: payerIdentityResolved.doc.seriesAndNumber,
 						issueDate: params.payer.identityDocumentIssueDate,
 						issuedBy: params.payer.identityDocumentIssuedBy,
 				  }
@@ -189,10 +206,10 @@ export function mapCertificateParamsToFnsTaxPayload(
 			birthDate: params.patient.birthDate ? params.patient.birthDate.slice(0, 10) : undefined,
 			inn: params.patient.inn,
 			snils: params.patient.snils,
-			identityDocument: params.patient.identityDocumentNumber
+			identityDocument: patientIdentityResolved?.ok && patientIdentityResolved.doc
 				? {
-						docTypeCode: "21",
-						seriesAndNumber: `${params.patient.identityDocumentSeries ? params.patient.identityDocumentSeries + " " : ""}${params.patient.identityDocumentNumber}`.trim(),
+						docTypeCode: patientIdentityResolved.doc.docTypeCode,
+						seriesAndNumber: patientIdentityResolved.doc.seriesAndNumber,
 				  }
 				: undefined,
 		},

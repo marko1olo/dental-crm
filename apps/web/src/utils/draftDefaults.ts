@@ -33,6 +33,7 @@ export type { AppointmentScheduleDraft, PatientAdministrativeProfileDraft };
 export function emptyPatientAdministrativeProfileDraft(): PatientAdministrativeProfileDraft {
 	return {
 		identityDocument: "",
+		identityDocumentType: "",
 		taxpayerInn: "",
 		registrationAddress: "",
 		residentialAddress: "",

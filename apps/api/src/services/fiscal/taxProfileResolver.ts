@@ -17,8 +17,10 @@ import {
 	type ResolvedPositionTaxation,
 	type UsnVatRegime,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import type { TenantDb } from "../../db/client.js";
 import { clinics } from "../../db/schema/auth.js";
+import { clinicTimeZone as getOrgClinicTimeZone } from "../reports/managerReports/timezone.js";
 import { getClinicFiscalSettingsFromDb } from "../../db/settings/clinicFiscalQueries.js";
 import {
 	clinicTaxProfiles,
@@ -136,7 +138,7 @@ export async function resolveClinicTaxProfile(
 	clinicId?: string | null | undefined,
 	operationDate?: string | undefined,
 ): Promise<ClinicTaxProfile> {
-	let clinicTimeZone = "Europe/Moscow";
+	let resolvedClinicTimeZone: string | null = null;
 	if (clinicId) {
 		const clinicRows = await tx
 			.select({ timezone: clinics.timezone })
@@ -149,11 +151,17 @@ export async function resolveClinicTaxProfile(
 			)
 			.limit(1);
 		if (clinicRows[0]?.timezone) {
-			clinicTimeZone = clinicRows[0].timezone;
+			resolvedClinicTimeZone = clinicRows[0].timezone;
 		}
 	}
+	if (!resolvedClinicTimeZone) {
+		resolvedClinicTimeZone = await getOrgClinicTimeZone(organizationId, tx);
+	}
 	const targetDate =
-		operationDate ?? todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimeZone));
+		operationDate ??
+		todayDateKeyInTimeZone(
+			resolveValidIanaTimeZone(resolvedClinicTimeZone, DEFAULT_CLINIC_TIMEZONE),
+		);
 
 	const clinicScopeCondition = clinicId
 		? or(

@@ -34,6 +34,7 @@ import {
 	generateUuidV7,
 	kopecksToRubles,
 	normalizePaymentsForTaxCertificate,
+	resolveFnsIdentityDocTypeCode,
 	type TaxDeductionRelationship,
 } from "@dental/shared";
 import { parseStrictRublesToKopecks } from "../../../utils/strictNumberParsing";
@@ -993,6 +994,13 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				options.directPayerDocTypeCode ||
 				""
 			).trim();
+			const payerIdentityResolved = payerPassport?.trim()
+				? resolveFnsIdentityDocTypeCode(payerPassport, explicitDocTypeCode)
+				: null;
+			if (payerIdentityResolved && !payerIdentityResolved.ok) {
+				options.showToast(payerIdentityResolved.error, "error");
+				return;
+			}
 			const payload = {
 				documentNumber: certParams.certificateNumber,
 				documentDate: certParams.issueDateIso,
@@ -1023,11 +1031,11 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 					},
 					inn: certParams.payer.inn || null,
 					birthDate,
-					...(payerPassport?.trim()
+					...(payerIdentityResolved?.ok && payerIdentityResolved.doc
 						? {
 								identityDocument: {
-									...(explicitDocTypeCode ? { docTypeCode: explicitDocTypeCode } : {}),
-									seriesAndNumber: payerPassport.trim(),
+									docTypeCode: payerIdentityResolved.doc.docTypeCode,
+									seriesAndNumber: payerIdentityResolved.doc.seriesAndNumber,
 								},
 							}
 						: {}),

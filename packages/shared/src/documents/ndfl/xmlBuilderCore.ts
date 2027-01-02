@@ -18,6 +18,7 @@ import {
 	FNS_KINSHIP_PRESETS,
 	type FnsTaxPayload,
 } from "../fnsSchema1151156.js";
+import { isValidFnsIdentityDocTypeCode } from "../fnsIdentityDocument.js";
 import {
 	injectVisualSignatureStampIntoHtml,
 	renderDigitalSignatureStampHtml,
@@ -195,13 +196,19 @@ export function buildFnsKnd1151156Xml(
 
 	let payerDocXml = "";
 	if (payer.identityDocument && payer.identityDocument.seriesAndNumber) {
+		const payerDocCode = payer.identityDocument.docTypeCode?.trim() ?? "";
+		if (!isValidFnsIdentityDocTypeCode(payerDocCode)) {
+			throw new Error(
+				"Для налогоплательщика указан документ личности без допустимого кода вида документа ФНС (21, 03, 07, 10, 12, 14 или 91).",
+			);
+		}
 		const docDateAttr = payer.identityDocument.issueDate
 			? ` ДатаДок="${formatFnsRuDate(payer.identityDocument.issueDate)}"`
 			: "";
 		const docIssuerAttr = payer.identityDocument.issuedBy
 			? ` КемВыд="${escapeXmlAttr(payer.identityDocument.issuedBy)}"`
 			: "";
-		payerDocXml = `\n      <УдЛичнФЛ КодВидДок="${escapeXmlAttr(payer.identityDocument.docTypeCode || "21")}" СерНомДок="${escapeXmlAttr(payer.identityDocument.seriesAndNumber)}"${docDateAttr}${docIssuerAttr}/>`;
+		payerDocXml = `\n      <УдЛичнФЛ КодВидДок="${escapeXmlAttr(payerDocCode)}" СерНомДок="${escapeXmlAttr(payer.identityDocument.seriesAndNumber)}"${docDateAttr}${docIssuerAttr}/>`;
 	}
 
 	const payerBlockXml = `    <СвФЛ ${payerAttrs}>
@@ -233,13 +240,19 @@ export function buildFnsKnd1151156Xml(
 
 		let patientDocXml = "";
 		if (patient.identityDocument && patient.identityDocument.seriesAndNumber) {
+			const patientDocCode = patient.identityDocument.docTypeCode?.trim() ?? "";
+			if (!isValidFnsIdentityDocTypeCode(patientDocCode)) {
+				throw new Error(
+					"Для пациента указан документ личности без допустимого кода вида документа ФНС (21, 03, 07, 10, 12, 14 или 91).",
+				);
+			}
 			const docDateAttr = patient.identityDocument.issueDate
 				? ` ДатаДок="${formatFnsRuDate(patient.identityDocument.issueDate)}"`
 				: "";
 			const docIssuerAttr = patient.identityDocument.issuedBy
 				? ` КемВыд="${escapeXmlAttr(patient.identityDocument.issuedBy)}"`
 				: "";
-			patientDocXml = `\n      <УдЛичнФЛ КодВидДок="${escapeXmlAttr(patient.identityDocument.docTypeCode || "21")}" СерНомДок="${escapeXmlAttr(patient.identityDocument.seriesAndNumber)}"${docDateAttr}${docIssuerAttr}/>`;
+			patientDocXml = `\n      <УдЛичнФЛ КодВидДок="${escapeXmlAttr(patientDocCode)}" СерНомДок="${escapeXmlAttr(patient.identityDocument.seriesAndNumber)}"${docDateAttr}${docIssuerAttr}/>`;
 		}
 
 		patientBlockXml = `    <СвПациент ${patientAttrs}>${patientFioXml}${patientDocXml}
@@ -652,7 +665,7 @@ export function generateFnsNdflPrintHtml(
       ${
 			payer.identityDocument
 				? `<tr>
-        <td class="label">Документ, удостоверяющий личность (код ${escapeXmlAttr(payer.identityDocument.docTypeCode || "21")}):</td>
+        <td class="label">Документ, удостоверяющий личность${payer.identityDocument.docTypeCode?.trim() ? ` (код ${escapeXmlAttr(payer.identityDocument.docTypeCode.trim())})` : ""}:</td>
         <td class="value">Серия и номер: ${escapeXmlAttr(payer.identityDocument.seriesAndNumber)}${payer.identityDocument.issueDate ? `, выдан ${formatFnsRuDate(payer.identityDocument.issueDate)}` : ""}</td>
       </tr>`
 				: ""
@@ -720,7 +733,7 @@ export function generateFnsNdflPrintHtml(
       ${
 			patient.patientKinshipCode !== "1" && patient.identityDocument
 				? `<tr>
-        <td class="label">Документ пациента (код ${escapeXmlAttr(patient.identityDocument.docTypeCode || "21")}):</td>
+        <td class="label">Документ пациента${patient.identityDocument.docTypeCode?.trim() ? ` (код ${escapeXmlAttr(patient.identityDocument.docTypeCode.trim())})` : ""}:</td>
         <td class="value">${escapeXmlAttr(patient.identityDocument.seriesAndNumber)}</td>
       </tr>`
 				: ""

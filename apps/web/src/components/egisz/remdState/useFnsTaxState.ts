@@ -4,7 +4,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { parseRublesToKopecks } from "@dental/shared";
+import { parseRublesToKopecks, resolveFnsIdentityDocTypeCode } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	type EgiszClinicInfo,
@@ -49,21 +49,13 @@ export function useFnsTaxState(
 		clinic.clinicTaxOfficeCode?.trim() ||
 		undefined;
 	const fnsPayload: FnsTaxCertificatePayload = useMemo(() => {
-		const explicitOrInferredDocType = (() => {
-			const explicit = taxpayerDocTypeCode.trim();
-			if (explicit) return explicit;
-			const rawDoc = taxpayerPassport.trim();
-			if (!rawDoc) return undefined;
-			const lower = rawDoc.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
-			if (/(?:паспорт\s+иностран|иностранн\p{L}*\s+паспорт|зарубежн\p{L}*\s+паспорт|foreign\s+passport)/iu.test(lower)) return "10";
-			if (/(?:вид\s+на\s+жительство|(?<![\p{L}\d])внж(?![\p{L}\d]))/iu.test(lower)) return "12";
-			if (/(?:свидетельств\p{L}*\s+о\s+рождени)/iu.test(lower)) return "03";
-			if (/(?:военн\p{L}*\s+билет)/iu.test(lower)) return "07";
-			if (/(?:временн\p{L}*\s+удостоверени)/iu.test(lower)) return "14";
-			// Accepts 10-digit RU passport without spaces per validateRussianPassport in packages/shared/src/finance/tax/validators.ts.
-			if (/(?:паспорт\s+(?:гражданина\s+)?(?:рф|росси)|^паспорт\s+\d{2}\s*\d{2}\s*\d{6}(?:\D|$)|^\d{2}\s*\d{2}\s*\d{6}$)/iu.test(lower)) return "21";
-			return undefined;
-		})();
+		const resolvedDoc = resolveFnsIdentityDocTypeCode(
+			taxpayerPassport,
+			taxpayerDocTypeCode,
+		);
+		const explicitOrInferredDocType = resolvedDoc.ok
+			? resolvedDoc.doc?.docTypeCode
+			: undefined;
 		return {
 			documentNumber: taxDocNumber, documentDate: new Date().toISOString(), taxYear,
 			clinic: {

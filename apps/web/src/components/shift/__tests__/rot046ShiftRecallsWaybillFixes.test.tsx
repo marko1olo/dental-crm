@@ -249,10 +249,12 @@ describe("ROT-046.6: shift clinicTimezone across 3 timezones around midnight", (
 describe("ROT-046.6: sanitizeTelHref and recall cards safe tel: links", () => {
 	it("normalizes valid numbers and rejects empty, malformed, and XSS inputs", () => {
 		assert.equal(sanitizeTelHref("+7 (916) 123-45-67"), "tel:+79161234567");
-		assert.equal(sanitizeTelHref("  8 (916) 123-45-67  "), "tel:+79161234567");
-		assert.equal(sanitizeTelHref("9161234567"), "tel:+79161234567");
+		assert.equal(sanitizeTelHref("  8 (916) 123-45-67  "), "tel:89161234567");
+		assert.equal(sanitizeTelHref("  8 (916) 123-45-67  ", "RU"), "tel:+79161234567");
+		assert.equal(sanitizeTelHref("9161234567"), "tel:9161234567");
+		assert.equal(sanitizeTelHref("9161234567", "RU"), "tel:+79161234567");
 		assert.equal(sanitizeTelHref("+49 30 12345678"), "tel:+493012345678");
-		assert.equal(sanitizeTelHref("123-45-67"), "tel:+1234567");
+		assert.equal(sanitizeTelHref("123-45-67"), "tel:1234567");
 
 		for (const bad of [
 			null,

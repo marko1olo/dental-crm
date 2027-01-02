@@ -22,6 +22,7 @@ import {
 	weekdayIndexSchema,
 } from "../datetime/index.js";
 import { documentKindSchema } from "../documents/documentKind.js";
+import { FNS_IDENTITY_DOC_TYPE_CODES } from "../documents/fnsIdentityDocument.js";
 import { moneyRubSchema, nonNegativeMoneyRubSchema } from "../money.js";
 import { normalizePhone } from "../telephony/index.js";
 
@@ -82,6 +83,10 @@ export const patientAdministrativeTextSchema = z
 
 export const patientAdministrativeProfileBaseSchema = z.object({
 	identityDocument: z.string().trim().max(240).nullable().default(null),
+	identityDocumentType: z
+		.enum(FNS_IDENTITY_DOC_TYPE_CODES)
+		.nullable()
+		.optional(),
 	taxpayerInn: z
 		.string()
 		.trim()

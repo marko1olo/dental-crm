@@ -1,7 +1,9 @@
 import {
 	DENTE_REPRESENTATIVE_RELATIONSHIP_CATALOG,
+	FNS_IDENTITY_DOC_TYPES,
 	REPRESENTATIVE_RELATIONSHIP_CATALOG,
 	isStatutoryLegalRepresentative,
+	mapFnsCodeToUiDocType,
 } from "@dental/shared";
 import type { IdentityDocType } from "./types";
 
@@ -13,14 +15,13 @@ export {
 
 export const IDENTITY_DOCUMENT_TYPES: Array<{
 	readonly code: IdentityDocType;
+	readonly fnsCode: string;
 	readonly labelRu: string;
-}> = [
-	{ code: "passport_rf", labelRu: "Паспорт гражданина РФ" },
-	{ code: "birth_certificate", labelRu: "Свидетельство о рождении" },
-	{ code: "foreign_passport", labelRu: "Заграничный паспорт" },
-	{ code: "residence_permit", labelRu: "Вид на жительство (ВНЖ)" },
-	{ code: "other", labelRu: "Иной документ" },
-] as const;
+}> = FNS_IDENTITY_DOC_TYPES.map((dt) => ({
+	code: mapFnsCodeToUiDocType(dt.code) ?? "other",
+	fnsCode: dt.code,
+	labelRu: dt.label,
+}));
 
 export const REGISTRY_SERVICE_TAGS = [
 	"Сложный пациент",

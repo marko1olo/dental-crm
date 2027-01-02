@@ -17,6 +17,7 @@ export * from "./formsRadiologyReferral.js";
 export * from "./clinicalHtmlRenderers.js";
 export * from "./dentalFormulaRenderer.js";
 export * from "./formsContractAndConsents.js";
+export * from "./fnsIdentityDocument.js";
 export * from "./fnsSchema1151156.js";
 export * from "./ndflXmlGenerator.js";
 export {

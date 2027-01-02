@@ -1,3 +1,5 @@
+import { getCallingCodeForE164, normalizePhone } from "@dental/shared";
+
 /**
  * duplicateFuzzyMetrics.ts — Математика нечеткого сопоставления пациентов,
  * защита от подмены букв (гомоглифы Cyrillic vs Latin), нормализация телефонов и СНИЛС,
@@ -56,112 +58,111 @@ export function canonicalizeHomoglyphs(raw: string): string {
 	});
 }
 
-/**
- * Извлекает канонический 10-значный национальный ключ телефона с устойчивостью к:
- * 1. Форматам РФ/Казахстана: +7, 8, без префикса (9161234567), европейский префикс 007.
- * 2. Разделителям: дефисы, скобки, точки, слэши, обычные пробелы, неразрывные пробелы (\u00A0), узкие пробелы (\u2009, \u202F).
- * 3. Добавочным номерам: «доб. 12», «ext 5», «#101» — добавочный отрезается и не искажает хвост номера.
- * 4. Нескольким номерам в одной строке: «8(916)123-45-67, 8(495)999-88-77» — берётся первый номер.
- * 5. Международным кодам (Беларусь +375 / 80).
- */
-export function phoneKey(raw: string | null): string | null {
-	if (!raw) return null;
-	// 1. Отрезаем добавочный номер (доб., добавочный, ext, x, #)
-	const text = raw.replace(/(?:доб\.?|добавочный|ext\.?|extension|x|#)\s*\d+.*$/i, "");
-	// 2. Если в строке несколько номеров через запятую/точку с запятой/слэш — берем первый
-	// Но если всего 10 или 11 цифр, это один номер (например, 123-45/67)
+function splitPhoneSegments(raw: string | null | undefined): string[] {
+	if (!raw) return [];
+	const text = raw.replace(/(?:доб\.?|добавочный|ext\.?|extension|x|#)\s*\d+.*$/i, "").trim();
+	if (!text) return [];
 	const totalDigits = text.replace(/\D/g, "");
-	let firstSegment = text;
-	if (totalDigits.length > 11) {
-		firstSegment = text.split(/[,;]|\s\/\s|\sили\s|\sи\s/i)[0] ?? text;
-		if (firstSegment.replace(/\D/g, "").length > 11) {
-			firstSegment = firstSegment.split("/")[0] ?? firstSegment;
-		}
+	let delimiter = /[,;]|\s\/\s|\sили\s|\sи\s/i;
+	if (totalDigits.length > 11 && text.includes("/")) {
+		delimiter = /[,;/]|\sили\s|\sи\s/i;
 	}
-	// 3. Извлекаем только цифры
-	let digits = firstSegment.replace(/\D/g, "");
-	if (!digits) return null;
+	return text.split(delimiter).map((s) => s.trim()).filter(Boolean);
+}
 
-	// Европейский выход 007 -> 7, 00375 -> 375, 00998 -> 998
-	if (digits.startsWith("007") && digits.length === 13) {
-		digits = digits.slice(2);
-	} else if (
-		(digits.startsWith("00375") || digits.startsWith("00998")) &&
-		digits.length === 14
-	) {
-		digits = digits.slice(2);
+/**
+ * Классифицирует E.164-ключ (цифры без `+`) по коду страны ITU-T и различает
+ * Казахстан (`+7 6xx / +7 7xx`) и Россию (`+7 3xx / 4xx / 8xx / 9xx`) внутри `+7`.
+ */
+export function getPhoneCountryBucket(digitsKey: string): string | null {
+	const cc = getCallingCodeForE164(digitsKey);
+	if (!cc) return null;
+	if (cc === "7" && digitsKey.length === 11) {
+		return digitsKey[1] === "6" || digitsKey[1] === "7" ? "7:KZ" : "7:RU";
 	}
-	// Узбекистан +998 -> сохраняем полный 12-значный ключ 998XXXXXXXXX
-	if (digits.startsWith("998") && digits.length === 12) {
-		return digits;
-	}
-	// Беларусь +375 -> 9 цифр номера; 80 -> 9 цифр
-	if (digits.startsWith("375") && digits.length === 12) {
-		return digits.slice(3);
-	}
-	if (digits.startsWith("80") && digits.length === 11) {
-		return digits.slice(2);
-	}
+	return cc;
+}
 
-	// РФ / Казахстан: 11 цифр, начинающихся с 7 или 8 -> последние 10 цифр
-	if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
-		return digits.slice(-10);
+/**
+ * Извлекает канонический полный E.164 ключ телефона (цифры без `+`, с сохранением кода страны).
+ * Делегирует нормализацию в SSOT `normalizePhone` (`@dental/shared`), никогда не отбрасывает код
+ * страны у `+375`/`+49`/`+1`/`+996`/`+995`/`+971`/`+998` и не переписывает `8…` → `+7…` без `RU`/`KZ`.
+ */
+export function phoneKey(
+	raw: string | null,
+	defaultCountryCode?: string | null | undefined,
+): string | null {
+	const segments = splitPhoneSegments(raw);
+	const firstSegment = segments[0];
+	if (!firstSegment) return null;
+
+	const e164 = normalizePhone(firstSegment, defaultCountryCode);
+	if (e164) {
+		return e164.slice(1);
 	}
-	// Если передано ровно 10 цифр без кода страны
-	if (digits.length === 10) {
-		return digits;
-	}
-	// В остальных случаях, если 10+ цифр, берем последние 10 цифр
-	return digits.length >= 10 ? digits.slice(-10) : null;
+	return null;
 }
 
 /**
  * Извлекает нормализованную строку цифр для поиска по номеру телефона (включая частичный ввод):
- * - `+7 (999) 123-45-67`, `89991234567`, `9991234567` → `9991234567`
- * - `+7 (701) 123-45-67`, `87011234567` (КЗ) → `7011234567`
- * - `+998 (90) 123-45-67` (УЗ) → `998901234567`
- * - `8 (999) 123`, `+7 701 123`, `8701123`, `8999123` → снимаем российский/КЗ код `7`/`8`
+ * - `+998 (90) 123-45-67`, `+375 29 123-45-67`, `+49 170 1234567`, `+84 912 345678` → полный код страны.
+ * - `+7 (999) 123-45-67`, `89991234567`, `9991234567` → национальный 10-значный needle (только RU/KZ).
+ * - `8 (999) 123`, `+7 701 123`, `8701555` → снимаем RU/KZ префикс только вне чужих `defaultCountryCode`.
  * - последние 4 цифры `4567` → `4567`.
  */
-export function extractPhoneSearchNeedle(raw: string | null | undefined): string | null {
+export function extractPhoneSearchNeedle(
+	raw: string | null | undefined,
+	defaultCountryCode?: string | null | undefined,
+): string | null {
 	if (!raw) return null;
-	const fullKey = phoneKey(raw);
-	if (fullKey) return fullKey;
-
 	const withoutExt = raw.replace(/(?:доб\.?|добавочный|ext\.?|extension|x|#)\s*\d+.*$/i, "").trim();
+	if (!withoutExt) return null;
 	const digits = withoutExt.replace(/\D/g, "");
 	if (digits.length < 4) return null;
 
-	// Международные коды СНГ (Узбекистан +998, Беларусь +375) не режем как РФ/КЗ
-	if (digits.startsWith("998") || digits.startsWith("375")) {
+	// Явные международные номера не-'+7' и выход '00...' всегда сохраняют код страны целиком.
+	if (withoutExt.startsWith("+") && !withoutExt.startsWith("+7")) {
 		return digits;
 	}
+	if (digits.startsWith("00") && digits.length >= 6) {
+		return digits.slice(2);
+	}
 
-	const startsWithRuOrKzPrefix =
-		withoutExt.startsWith("+7") ||
+	const normalizedCountry = defaultCountryCode?.trim().toUpperCase() || null;
+	const isRuOrKz = normalizedCountry === "RU" || normalizedCountry === "KZ";
+
+	if (withoutExt.startsWith("+7")) {
+		return digits.length >= 5 ? digits.slice(1) : digits;
+	}
+
+	const fullKey = phoneKey(raw, defaultCountryCode);
+	if (fullKey) {
+		if (fullKey.startsWith("7") && fullKey.length === 11 && (isRuOrKz || normalizedCountry === null)) {
+			return fullKey.slice(1);
+		}
+		return fullKey;
+	}
+
+	const looksLikeLocalRuOrKzPrefix =
 		/^[78][\s\-().]/.test(withoutExt) ||
-		(digits.length >= 6 && /^[78][34789]/.test(digits));
-	if (startsWithRuOrKzPrefix && digits.length >= 5 && digits.length <= 11) {
+		(digits.length >= 6 && /^[78][346789]/.test(digits));
+	if ((isRuOrKz || normalizedCountry === null) && looksLikeLocalRuOrKzPrefix && digits.length >= 5 && digits.length <= 11) {
 		return digits.slice(1);
 	}
 	return digits;
 }
 
 /**
- * Извлекает все возможные ключи номеров телефонов из строки (если указано несколько).
+ * Извлекает все возможные полные E.164 ключи номеров телефонов из строки (если указано несколько).
  */
-export function phoneKeys(raw: string | null): string[] {
-	if (!raw) return [];
-	const text = raw.replace(/(?:доб\.?|добавочный|ext\.?|extension|x|#)\s*\d+.*$/i, "");
-	const totalDigits = text.replace(/\D/g, "");
-	let delimiter = /[,;]|\s\/\s|\sили\s|\sи\s/i;
-	if (totalDigits.length > 11 && text.includes("/")) {
-		delimiter = /[,;/]|\sили\s|\sи\s/i;
-	}
-	const segments = text.split(delimiter).map((s) => s.trim()).filter(Boolean);
+export function phoneKeys(
+	raw: string | null,
+	defaultCountryCode?: string | null | undefined,
+): string[] {
+	const segments = splitPhoneSegments(raw);
 	const keys = new Set<string>();
 	for (const seg of segments) {
-		const key = phoneKey(seg);
+		const key = phoneKey(seg, defaultCountryCode);
 		if (key) keys.add(key);
 	}
 	return [...keys];
@@ -375,30 +376,12 @@ export function snilsKey(raw: string | null | undefined): string | null {
 	return digits.length === 11 ? digits : null;
 }
 
-/** Нормализация номера телефона в формат E.164 с сохранением кода страны (`+1...`, `+7...`, `+998...`, `+375...`). */
-export function normalizePhoneE164(raw: string | null | undefined): string | null {
-	const trimmed = (raw ?? "").trim();
-	if (!trimmed) return null;
-	const digits = trimmed.replace(/\D/g, "");
-	if (digits.length < 10 || digits.length > 15) return null;
-	if (trimmed.startsWith("+")) {
-		return `+${digits}`;
-	}
-	if (digits.startsWith("00") && digits.length >= 12 && digits.length <= 17) {
-		const stripped = digits.slice(2);
-		return stripped.length >= 10 && stripped.length <= 15 ? `+${stripped}` : null;
-	}
-	// РФ/Казахстан без `+`: 8XXXXXXXXXX (11 цифр) -> +7XXXXXXXXXX
-	if (digits.length === 11 && digits.startsWith("8")) {
-		return `+7${digits.slice(1)}`;
-	}
-	if (digits.length === 11 && digits.startsWith("7")) {
-		return `+${digits}`;
-	}
-	if (digits.length === 10) {
-		return `+7${digits}`;
-	}
-	return `+${digits}`;
+/** Нормализация номера телефона в формат E.164 через SSOT `normalizePhone` (`@dental/shared`). */
+export function normalizePhoneE164(
+	raw: string | null | undefined,
+	defaultCountryCode?: string | null | undefined,
+): string | null {
+	return normalizePhone(raw, defaultCountryCode);
 }
 
 /** Нормализация даты рождения (DD.MM.YYYY, DD/MM/YYYY, YYYY-MM-DD) в ISO YYYY-MM-DD. */
@@ -441,26 +424,30 @@ export function snilsFuzzySimilarity(
 	return 0.0;
 }
 
-/** Сходство телефона (1.0 при совпадении канонических ключей, 0.85 при опечатке в 1 цифру). */
+/** Сходство телефона по полному E.164 ключу (1.0 — точное совпадение, 0.85 — опечатка в 1 цифру строго внутри одной страны и одного региона `+7` RU vs KZ). */
 export function phoneFuzzySimilarity(
 	phoneA: string | null | undefined,
 	phoneB: string | null | undefined,
+	defaultCountryCode?: string | null | undefined,
 ): number | null {
-	const keysA = phoneKeys(phoneA ?? null);
-	const keysB = phoneKeys(phoneB ?? null);
+	const keysA = phoneKeys(phoneA ?? null, defaultCountryCode);
+	const keysB = phoneKeys(phoneB ?? null, defaultCountryCode);
 	if (keysA.length === 0 || keysB.length === 0) return null;
 
-	// Проверяем точное пересечение среди любых указанных номеров
+	// Проверяем точное пересечение среди любых указанных полных E.164 номеров
 	for (const a of keysA) {
 		for (const b of keysB) {
 			if (a === b) return 1.0;
 		}
 	}
 
-	// Проверяем Левенштейн для опечатки в 1 цифру между первыми номерами
+	// Нечёткий матч (опечатка в 1 цифру) разрешён только внутри одной страны (и отдельно KZ vs RU в +7)
 	const primaryA = keysA[0];
 	const primaryB = keysB[0];
-	if (!primaryA || !primaryB) return 0.0;
+	if (!primaryA || !primaryB || primaryA.length !== primaryB.length) return 0.0;
+	const bucketA = getPhoneCountryBucket(primaryA);
+	const bucketB = getPhoneCountryBucket(primaryB);
+	if (!bucketA || bucketA !== bucketB) return 0.0;
 	if (damerauLevenshteinDistance(primaryA, primaryB) === 1) return 0.85;
 
 	return 0.0;

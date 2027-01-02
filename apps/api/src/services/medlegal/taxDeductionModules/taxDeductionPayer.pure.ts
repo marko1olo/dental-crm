@@ -1,81 +1,26 @@
 import {
-	FNS_IDENTITY_DOC_TYPES,
+	readExplicitIdentityDocTypeCode,
+	resolveFnsIdentityDocTypeCode,
 	type FnsIdentityDocument,
 	type FnsKinshipCode,
 } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import type { TaxPayerResolutionResult } from "./taxDeductionTypes.js";
 
-const VALID_FNS_IDENTITY_DOC_CODES = new Set<string>(
-	FNS_IDENTITY_DOC_TYPES.map((item) => item.code),
-);
-
-export function readExplicitIdentityDocTypeCode(
-	source: unknown,
-	keys: readonly string[],
-): string | undefined {
-	if (!isPlainRecord(source)) return undefined;
-	for (const key of keys) {
-		const rawVal = Reflect.get(source, key);
-		if (typeof rawVal === "string") {
-			const trimmed = rawVal.trim();
-			if (trimmed) return trimmed;
-		}
-	}
-	return undefined;
-}
+export { readExplicitIdentityDocTypeCode };
 
 export function parseIdentityDocString(
 	raw: string | null | undefined,
 	explicitDocTypeCode?: string | null | undefined,
 ): FnsIdentityDocument | undefined {
-	if (!raw) return undefined;
-	const trimmed = raw.trim();
-	if (!trimmed) return undefined;
-
-	const explicitCode = explicitDocTypeCode?.trim();
-	if (explicitCode) {
-		if (!VALID_FNS_IDENTITY_DOC_CODES.has(explicitCode)) {
-			return undefined;
-		}
-		return {
-			docTypeCode: explicitCode,
-			seriesAndNumber: trimmed,
-		};
-	}
-
-	const lower = trimmed.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
-	if (/(?:паспорт\s+иностран|иностранн\p{L}*\s+паспорт|зарубежн\p{L}*\s+паспорт|foreign\s+passport)/iu.test(lower)) {
-		return { docTypeCode: "10", seriesAndNumber: trimmed };
-	}
-	if (/(?:вид\s+на\s+жительство|(?<![\p{L}\d])внж(?![\p{L}\d]))/iu.test(lower)) {
-		return { docTypeCode: "12", seriesAndNumber: trimmed };
-	}
-	if (/(?:свидетельств\p{L}*\s+о\s+рождени)/iu.test(lower)) {
-		return { docTypeCode: "03", seriesAndNumber: trimmed };
-	}
-	if (/(?:военн\p{L}*\s+билет)/iu.test(lower)) {
-		return { docTypeCode: "07", seriesAndNumber: trimmed };
-	}
-	if (/(?:временн\p{L}*\s+удостоверени)/iu.test(lower)) {
-		return { docTypeCode: "14", seriesAndNumber: trimmed };
-	}
-	// Accepts 10-digit RU passport without spaces (e.g. "4510123456") per validateRussianPassport in packages/shared/src/finance/tax/validators.ts.
-	if (
-		/(?:паспорт\s+(?:гражданина\s+)?(?:рф|росси)|^паспорт\s+\d{2}\s*\d{2}\s*\d{6}(?:\D|$)|^\d{2}\s*\d{2}\s*\d{6}$)/iu.test(
-			lower,
-		)
-	) {
-		return { docTypeCode: "21", seriesAndNumber: trimmed };
-	}
-
-	return undefined;
+	const resolved = resolveFnsIdentityDocTypeCode(raw, explicitDocTypeCode);
+	return resolved.ok ? resolved.doc : undefined;
 }
 
 export function inferKinshipCodeFromRelationship(
 	relationshipType: string | null | undefined,
 ): FnsKinshipCode {
-	const relType = (relationshipType ?? "").toLowerCase();
+	const relType = (relationshipType ?? "").toLowerCase().replaceAll("ё", "е");
 	if (relType.includes("spouse") || relType.includes("супруг")) return "2";
 	if (relType.includes("parent") || relType.includes("родит")) return "3";
 	if (relType.includes("child") || relType.includes("ребен")) return "4";

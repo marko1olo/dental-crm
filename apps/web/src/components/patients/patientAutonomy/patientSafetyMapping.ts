@@ -1,3 +1,4 @@
+import { mapFnsCodeToUiDocType } from "@dental/shared";
 import {
 	DEFAULT_SOMATIC_HEALTHY_NORM,
 	type PatientClinicalSafetyProfile,
@@ -7,6 +8,7 @@ import type { PatientGeneralInfo } from "../tabs/PatientGeneralInfoTab";
 
 export interface RawPatientAdministrativeProfile {
 	identityDocument?: string | null | undefined;
+	identityDocumentType?: string | null | undefined;
 	snils?: string | null | undefined;
 	taxpayerInn?: string | null | undefined;
 	insurancePolicyNumber?: string | null | undefined;
@@ -63,20 +65,22 @@ export function mapPatientToGeneralInfo(raw: RawPatientInput | null | undefined)
 
 	let passportSeries = raw.passportSeries ?? "";
 	let passportNumber = raw.passportNumber ?? "";
+	const rawIdentityDocType =
+		typeof admin.identityDocumentType === "string" && admin.identityDocumentType.trim()
+			? admin.identityDocumentType.trim()
+			: undefined;
+	const mappedDocType = rawIdentityDocType ? mapFnsCodeToUiDocType(rawIdentityDocType) : null;
 	const rawIdentityDoc = typeof admin.identityDocument === "string" ? admin.identityDocument.trim() : "";
 	if ((!passportSeries || !passportNumber) && rawIdentityDoc) {
-		const digitsOnly = rawIdentityDoc.replace(/\D/g, "");
-		if (digitsOnly.length >= 10) {
+		const shouldSplitAsRfPassport =
+			rawIdentityDocType === "21" ||
+			(!rawIdentityDocType && /^\d{2}\s*\d{2}\s*\d{6}$/.test(rawIdentityDoc));
+		if (shouldSplitAsRfPassport) {
+			const digitsOnly = rawIdentityDoc.replace(/\D/g, "");
 			if (!passportSeries) passportSeries = digitsOnly.slice(0, 4);
 			if (!passportNumber) passportNumber = digitsOnly.slice(4, 10);
 		} else {
-			const parts = rawIdentityDoc.split(/\s+/);
-			if (parts.length >= 2) {
-				if (!passportSeries) passportSeries = parts[0] ?? "";
-				if (!passportNumber) passportNumber = parts.slice(1).join(" ");
-			} else if (!passportNumber) {
-				passportNumber = rawIdentityDoc;
-			}
+			if (!passportNumber) passportNumber = rawIdentityDoc;
 		}
 	}
 
@@ -84,6 +88,8 @@ export function mapPatientToGeneralInfo(raw: RawPatientInput | null | undefined)
 
 	return {
 		...raw,
+		...(rawIdentityDocType ? { identityDocumentType: rawIdentityDocType } : {}),
+		...(mappedDocType ? { docType: mappedDocType } : {}),
 		passportSeries,
 		passportNumber,
 		snils: raw.snils ?? admin.snils ?? "",

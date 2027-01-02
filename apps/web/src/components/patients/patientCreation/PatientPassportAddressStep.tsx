@@ -19,6 +19,8 @@ export function PatientPassportAddressStep({
 	onInsurancePolicyNumberChange,
 	identityDocument,
 	onIdentityDocumentChange,
+	identityDocumentType,
+	onIdentityDocumentTypeChange,
 	registrationAddress,
 	onRegistrationAddressChange,
 }: PatientPassportAddressStepProps) {
@@ -57,6 +59,8 @@ export function PatientPassportAddressStep({
 				onInsurancePolicyNumberChange={onInsurancePolicyNumberChange}
 				identityDocument={identityDocument}
 				onIdentityDocumentChange={onIdentityDocumentChange}
+				identityDocumentType={identityDocumentType}
+				onIdentityDocumentTypeChange={onIdentityDocumentTypeChange}
 				registrationAddress={registrationAddress}
 				onRegistrationAddressChange={onRegistrationAddressChange}
 			/>

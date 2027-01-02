@@ -147,7 +147,10 @@ export interface NormalizedPhone {
 	isValid: boolean;
 }
 
-export function normalizePhoneNumber(rawPhone?: string | null): NormalizedPhone {
+export function normalizePhoneNumber(
+	rawPhone?: string | null,
+	defaultCountryCode?: string | null | undefined,
+): NormalizedPhone {
 	if (!rawPhone || typeof rawPhone !== "string") {
 		return { raw: "", cleanDigits: "", e164: "", national10: "", isValid: false };
 	}
@@ -161,7 +164,8 @@ export function normalizePhoneNumber(rawPhone?: string | null): NormalizedPhone 
 
 	const national10 = getNationalPhoneDigits(cleanDigits);
 	const e164 =
-		normalizePhoneToE164(cleanDigits) || (cleanDigits ? `+${cleanDigits}` : "");
+		normalizePhoneToE164(raw, defaultCountryCode) ||
+		(cleanDigits ? `+${cleanDigits}` : "");
 
 	return {
 		raw,

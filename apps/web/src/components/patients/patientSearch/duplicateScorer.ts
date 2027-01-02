@@ -41,7 +41,7 @@ function normalizeComparableE164(raw: string | null | undefined): string {
 	if (!trimmed.startsWith("+") && digits.length < 10) {
 		return "";
 	}
-	return normalizePhoneE164(trimmed);
+	return normalizePhoneE164(trimmed, "RU");
 }
 
 function compareFullPhoneE164(

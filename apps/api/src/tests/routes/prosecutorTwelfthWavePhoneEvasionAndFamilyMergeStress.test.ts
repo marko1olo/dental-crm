@@ -286,66 +286,73 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("1.1. [PHONE EVASION DEFENSE]: Все форматы (+7, 8, без плюса, скобки, дефисы, точки) приводятся к единому каноническому ключу", () => {
-		const expectedKey = "9161234567";
+	it("1.1. [PHONE EVASION DEFENSE]: Все форматы (+7, 8 с RU, без плюса, скобки, дефисы, точки) приводятся к единому E.164 ключу", () => {
+		const expectedKey = "79161234567";
 
 		assert.equal(phoneKey("+7 (916) 123-45-67"), expectedKey);
-		assert.equal(phoneKey("8 (916) 123-45-67"), expectedKey);
-		assert.equal(phoneKey("89161234567"), expectedKey);
-		assert.equal(phoneKey("9161234567"), expectedKey);
+		assert.equal(phoneKey("8 (916) 123-45-67"), null);
+		assert.equal(phoneKey("8 (916) 123-45-67", "RU"), expectedKey);
+		assert.equal(phoneKey("89161234567", "RU"), expectedKey);
+		assert.equal(phoneKey("9161234567", "RU"), expectedKey);
 		assert.equal(phoneKey("+7.916.123-45/67"), expectedKey);
 		assert.equal(phoneKey("007 (916) 123-45-67"), expectedKey);
 	});
 
 	it("1.2. [UNICODE SPACES & EXTENSIONS]: Неразрывные пробелы и добавочные номера не ломают распознавание", () => {
-		const expectedKey = "9161234567";
+		const expectedKey = "79161234567";
 
 		// Неразрывные (\u00A0), узкие (\u2009, \u202F) и нулевые пробелы
 		assert.equal(phoneKey("+7\u00A0916\u202F123\u200945\u00A067"), expectedKey);
 
 		// Добавочные номера (доб., добавочный, ext, x, #)
 		assert.equal(phoneKey("+7 (916) 123-45-67 доб. 205"), expectedKey);
-		assert.equal(phoneKey("8-916-123-45-67 ext 12"), expectedKey);
-		assert.equal(phoneKey("8 (916) 123-45-67 #42"), expectedKey);
+		assert.equal(phoneKey("8-916-123-45-67 ext 12", "RU"), expectedKey);
+		assert.equal(phoneKey("8 (916) 123-45-67 #42", "RU"), expectedKey);
 
 		// Сходство между номером с добавочным и чистым номером = 1.0
 		const sim = phoneFuzzySimilarity(
 			"+7 (916) 123-45-67 доб. 205",
 			"8 (916) 123-45-67",
+			"RU",
 		);
 		assert.equal(sim, 1.0, "Номер с добавочным должен совпадать с чистым номером на 100%");
 	});
 
 	it("1.3. [MULTIPLE PHONES IN FIELD]: Распознает пересечение, если в одном поле указано несколько номеров через запятую/слэш", () => {
 		const multi = "8-916-123-45-67, 8-495-000-11-22";
-		const keys = phoneKeys(multi);
+		const keys = phoneKeys(multi, "RU");
 
 		assert.equal(keys.length, 2);
-		assert.ok(keys.includes("9161234567"));
-		assert.ok(keys.includes("4950001122"));
+		assert.ok(keys.includes("79161234567"));
+		assert.ok(keys.includes("74950001122"));
 
 		// Проверяем, что совпадение по любому из номеров дает similarity 1.0
 		assert.equal(
-			phoneFuzzySimilarity(multi, "+7 (916) 123-45-67"),
+			phoneFuzzySimilarity(multi, "+7 (916) 123-45-67", "RU"),
 			1.0,
 			"Должно совпадать по первому номеру",
 		);
 		assert.equal(
-			phoneFuzzySimilarity(multi, "+7 (495) 000-11-22"),
+			phoneFuzzySimilarity(multi, "+7 (495) 000-11-22", "RU"),
 			1.0,
 			"Должно совпадать по второму номеру",
 		);
 	});
 
-	it("1.4. [INTERNATIONAL CIS FORMATS]: Беларусь (+375 / 80) нормализуются к единому ключу", () => {
+	it("1.4. [INTERNATIONAL CIS FORMATS]: Беларусь (+375 / 80 с BY) нормализуются к полному E.164 без коллизий с РФ", () => {
 		const keyInternational = phoneKey("+375 29 123-45-67");
-		const keyNational = phoneKey("80 29 123-45-67");
+		const keyNational = phoneKey("80 29 123-45-67", "BY");
 
-		assert.equal(keyInternational, "291234567");
-		assert.equal(keyNational, "291234567");
+		assert.equal(keyInternational, "375291234567");
+		assert.equal(keyNational, "375291234567");
+		assert.equal(phoneKey("80 29 123-45-67"), null);
 		assert.equal(
-			phoneFuzzySimilarity("+375 29 123-45-67", "80 29 123-45-67"),
+			phoneFuzzySimilarity("+375 29 123-45-67", "80 29 123-45-67", "BY"),
 			1.0,
+		);
+		assert.equal(
+			phoneFuzzySimilarity("+375 29 123-45-67", "+7 929 123-45-67", "RU"),
+			0.0,
 		);
 	});
 

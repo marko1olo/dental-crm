@@ -378,6 +378,7 @@ export * from "./intl/dateAndLocaleFormatters.js";
 export * from "./aesthetic/index.js";
 export * from "./intl/icuMessageEngine.js";
 export {
+	getCallingCodeForE164,
 	normalizeInternationalPhoneToE164,
 	formatPhoneForLocale,
 	formatPersonFullName,

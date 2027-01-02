@@ -68,6 +68,10 @@ export const PatientCreationExtraFields: React.FC<PatientCreationExtraFieldsProp
 				onIdentityDocumentChange={(doc) =>
 					form.setPatientAdministrativeProfileDraft((prev) => ({ ...prev, identityDocument: doc }))
 				}
+				identityDocumentType={form.patientAdministrativeProfileDraft.identityDocumentType || ""}
+				onIdentityDocumentTypeChange={(docTypeCode) =>
+					form.setPatientAdministrativeProfileDraft((prev) => ({ ...prev, identityDocumentType: docTypeCode }))
+				}
 				registrationAddress={form.patientAdministrativeProfileDraft.registrationAddress || ""}
 				onRegistrationAddressChange={(addr) =>
 					form.setPatientAdministrativeProfileDraft((prev) => ({ ...prev, registrationAddress: addr }))

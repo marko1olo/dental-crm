@@ -35,6 +35,8 @@ export interface PatientPassportAddressStepProps {
 	readonly onInsurancePolicyNumberChange: (policy: string) => void;
 	readonly identityDocument: string;
 	readonly onIdentityDocumentChange: (passport: string) => void;
+	readonly identityDocumentType?: string | null | undefined;
+	readonly onIdentityDocumentTypeChange?: ((docTypeCode: string) => void) | undefined;
 	readonly registrationAddress?: string | undefined;
 	readonly onRegistrationAddressChange?: ((address: string) => void) | undefined;
 }

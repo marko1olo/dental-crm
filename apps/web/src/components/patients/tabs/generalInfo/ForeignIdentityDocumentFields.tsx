@@ -19,7 +19,7 @@ export const ForeignIdentityDocumentFields: React.FC<ForeignIdentityDocumentFiel
 				className="text-xs"
 				value={patient?.passportNumber ?? patient?.passportSeries ?? ""}
 				onChange={(e) => onUpdatePatient?.("passportNumber", e.target.value)}
-				placeholder="Номер свидетельства / ВНЖ" disabled={disabled} data-testid="input-passport-number"
+				placeholder="Серия и номер документа" disabled={disabled} data-testid="input-passport-number"
 			/>
 
 			<DenteDateInput

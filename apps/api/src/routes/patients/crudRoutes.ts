@@ -151,14 +151,22 @@ async function handlePatientCreateError(
 
 	if (ctx) {
 		try {
-			const candidatePatients = await withTenantReadCtx(ctx.orgId, (readTx) =>
-				queryPatientDuplicateCandidates(ctx.orgId, ctx.inputWithSnils, readTx),
-			);
+			const { candidatePatients, orgCountryCode } = await withTenantReadCtx(ctx.orgId, async (readTx) => {
+				const [orgRow] = await readTx
+					.select({ countryCode: organizations.countryCode })
+					.from(organizations)
+					.where(eq(organizations.id, ctx.orgId))
+					.limit(1);
+				return {
+					candidatePatients: await queryPatientDuplicateCandidates(ctx.orgId, ctx.inputWithSnils, readTx),
+					orgCountryCode: orgRow?.countryCode?.trim().toUpperCase() || undefined,
+				};
+			});
 			const duplicate = findPatientDuplicate(
 				candidatePatients,
 				ctx.inputWithSnils,
 				undefined,
-				{ requireDistinguishingData: false },
+				{ requireDistinguishingData: false, defaultCountryCode: orgCountryCode },
 			);
 			if (duplicate) {
 				sendPatientDuplicate(reply, duplicate);
@@ -616,6 +624,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			.select({
 				clinicMode: organizations.clinicMode,
 				flags: organizations.workspaceFeatureFlags,
+				countryCode: organizations.countryCode,
 			})
 			.from(organizations)
 			.where(eq(organizations.id, orgId))
@@ -690,6 +699,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			(patients, inp) => {
 				return findPatientDuplicate(patients, inp, undefined, {
 					requireDistinguishingData: true,
+					defaultCountryCode: orgSettings?.countryCode?.trim().toUpperCase() || undefined,
 				});
 			},
 			{ allowDuplicate },
@@ -862,6 +872,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 						candidatePatients,
 						inputWithSnils,
 						targetPatientId,
+						{ defaultCountryCode: normalizedCountry || undefined },
 					);
 					if (duplicate) {
 						txResult = { kind: "duplicate", duplicate };
@@ -882,6 +893,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				candidatePatients,
 				inputWithSnils,
 				targetPatientId,
+				{ defaultCountryCode: normalizedCountry || undefined },
 			);
 			if (duplicate) {
 				txResult = { kind: "duplicate", duplicate };

@@ -92,6 +92,18 @@ function findItuRuleForInternationalDigits(digits: string): ItuCallingRule | nul
 	return null;
 }
 
+/**
+ * Returns the ITU-T calling code prefix (e.g. "7", "1", "49", "375", "998")
+ * for an E.164 string or international digit sequence.
+ */
+export function getCallingCodeForE164(raw: string | null | undefined): string | null {
+	if (!raw) return null;
+	const digits = raw.replace(/\D/g, "");
+	if (!digits) return null;
+	const rule = findItuRuleForInternationalDigits(digits);
+	return rule ? rule.callingDigits : null;
+}
+
 function validateInternationalDigits(digits: string): string | null {
 	if (!/^[1-9]\d{6,14}$/.test(digits)) {
 		return null;

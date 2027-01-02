@@ -22,7 +22,7 @@ import {
 } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit } from "../../db/rls.js";
-import { communicationEvents } from "../../db/schema.js";
+import { communicationEvents, organizations } from "../../db/schema.js";
 import { MissedCallService } from "../../services/telephony/missedCallService.js";
 import { verifyClinicBridgeAccess } from "../../security/scopedBridgeAuth.js";
 import { findActivePatientByPhoneInTx } from "../../services/telephony/telephonyPatientLookup.js";
@@ -241,7 +241,15 @@ export const mobileCompanionRoutes: FastifyPluginAsync = async (server) => {
 				});
 			}
 
-			const callerPhone = normalizePhoneNumber(body.phone);
+			const [orgRow] = await tx
+				.select({ countryCode: organizations.countryCode })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+			const callerPhone = normalizePhoneNumber(
+				body.phone,
+				orgRow?.countryCode ?? undefined,
+			);
 			if (!callerPhone.isValid) {
 				return reply.status(400).send({
 					error: "InvalidPhoneNumber",

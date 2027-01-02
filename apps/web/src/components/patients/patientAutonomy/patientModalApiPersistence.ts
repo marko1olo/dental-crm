@@ -1,4 +1,4 @@
-import { type Patient, type Dashboard, rublesToKopecks } from "@dental/shared";
+import { type Patient, type Dashboard, mapUiDocTypeToFnsCode } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	updatePatientAdministrativeProfileRecord,
@@ -21,13 +21,18 @@ function buildAdministrativeDraftFromGeneralInfo(
 	general: PatientGeneralInfo,
 	covLimitKop: number | null,
 ): PatientAdministrativeProfileDraft {
-	const identityDoc = (general.passportSeries || general.passportNumber)
+	const resolvedIdentityDocType =
+		general.identityDocumentType?.trim() ||
+		mapUiDocTypeToFnsCode(general.docType) ||
+		"";
+	const identityDoc = resolvedIdentityDocType === "21" && (general.passportSeries || general.passportNumber)
 		? `${general.passportSeries ?? ""} ${general.passportNumber ?? ""}`.trim()
-		: (general.identityDocument ?? "");
+		: (general.passportNumber || general.passportSeries || general.identityDocument || "").trim();
 
 	return {
 		...emptyPatientAdministrativeProfileDraft(),
 		identityDocument: identityDoc,
+		identityDocumentType: resolvedIdentityDocType,
 		taxpayerInn: general.inn ?? general.taxpayerInn ?? "",
 		registrationAddress: general.registrationAddress ?? "",
 		residentialAddress: general.residentialAddress ?? "",
@@ -120,10 +125,17 @@ export async function executePatientCardModalSaveAutonomy({
 	if (updatedGeneral.dmsPolicyNumber !== undefined) updatePatientAdministrativeProfileDraft("dmsPolicyNumber", updatedGeneral.dmsPolicyNumber ?? "");
 	if (updatedGeneral.dmsGuaranteeLetterNumber !== undefined) updatePatientAdministrativeProfileDraft("dmsGuaranteeLetterNumber", updatedGeneral.dmsGuaranteeLetterNumber ?? "");
 
-	const identityDoc = (updatedGeneral.passportSeries || updatedGeneral.passportNumber)
+	const resolvedIdentityDocType =
+		updatedGeneral.identityDocumentType?.trim() ||
+		mapUiDocTypeToFnsCode(updatedGeneral.docType) ||
+		"";
+	const identityDoc = resolvedIdentityDocType === "21" && (updatedGeneral.passportSeries || updatedGeneral.passportNumber)
 		? `${updatedGeneral.passportSeries ?? ""} ${updatedGeneral.passportNumber ?? ""}`.trim()
-		: (updatedGeneral.identityDocument ?? "");
+		: (updatedGeneral.passportNumber || updatedGeneral.passportSeries || updatedGeneral.identityDocument || "").trim();
 	if (identityDoc) updatePatientAdministrativeProfileDraft("identityDocument", identityDoc);
+	if (updatedGeneral.identityDocumentType !== undefined || updatedGeneral.docType !== undefined) {
+		updatePatientAdministrativeProfileDraft("identityDocumentType", resolvedIdentityDocType);
+	}
 	if (updatedGeneral.representativeFullName !== undefined) updatePatientAdministrativeProfileDraft("legalRepresentativeFullName", updatedGeneral.representativeFullName ?? "");
 	if (updatedGeneral.representativeType !== undefined) updatePatientAdministrativeProfileDraft("legalRepresentativeRelationship", updatedGeneral.representativeType ?? "");
 	const repDoc = updatedGeneral.representativeDoc ?? updatedGeneral.representativePassportDetails;

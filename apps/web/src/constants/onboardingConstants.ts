@@ -113,6 +113,7 @@ export type PatientAdministrativeProfileDraft = {
 		| "chronicConditions"
 		| "needsProfileCompletion"
 		| "preferredLocale"
+		| "identityDocumentType"
 	>]: string;
 } & {
 	preferredAppointmentWeekdays: number[];
@@ -144,6 +145,7 @@ export type PatientAdministrativeProfileDraft = {
 	chronicConditions?: string | null | undefined;
 	needsProfileCompletion?: boolean | null | undefined;
 	preferredLocale?: ClinicLocaleCode | null | undefined;
+	identityDocumentType?: string | null | undefined;
 };
 
 export type PatientAdministrativeProfileSaveState =

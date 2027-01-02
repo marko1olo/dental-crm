@@ -1,12 +1,18 @@
 import { ShieldCheck } from "lucide-react";
 import React from "react";
-import { DenteInput } from "../../ui";
+import { FNS_IDENTITY_DOC_TYPES } from "@dental/shared";
+import { DenteInput, DenteSelect } from "../../ui";
 import {
 	formatOmsPolicy,
 	formatRussianPassport,
 	formatSnils,
 } from "../../../utils/inputSanitation";
 import type { PatientPassportAddressStepProps } from "./types";
+
+const CREATION_DOC_TYPE_OPTIONS = [
+	{ value: "", label: "Не указан" },
+	...FNS_IDENTITY_DOC_TYPES.map((dt) => ({ value: dt.code, label: dt.label })),
+];
 
 export type PatientPassportFieldsProps = Omit<
 	PatientPassportAddressStepProps,
@@ -22,9 +28,31 @@ export function PatientPassportFields({
 	onInsurancePolicyNumberChange,
 	identityDocument,
 	onIdentityDocumentChange,
+	identityDocumentType,
+	onIdentityDocumentTypeChange,
 	registrationAddress,
 	onRegistrationAddressChange,
 }: PatientPassportFieldsProps) {
+	const selectedDocType = identityDocumentType ?? "";
+	const isRfPassport = selectedDocType === "21";
+	const docLabel = (() => {
+		if (selectedDocType === "03") return "Свидетельство о рождении";
+		if (selectedDocType === "07") return "Военный билет";
+		if (selectedDocType === "10") return "Паспорт иностранного гражданина";
+		if (selectedDocType === "12") return "Вид на жительство";
+		if (selectedDocType === "14") return "Временное удостоверение личности";
+		if (selectedDocType === "91") return "Иной документ";
+		if (selectedDocType === "21") return "Паспорт РФ";
+		return isMinorUnder14 ? "Свидетельство о рождении или паспорт" : "Паспорт РФ или другой документ";
+	})();
+	const docPlaceholder = (() => {
+		if (isRfPassport) return "Серия и номер 0000 000000";
+		if (selectedDocType === "03") return "Серия и номер, например I-МЮ 123456";
+		if (selectedDocType === "10") return "Номер иностранного паспорта";
+		if (isMinorUnder14) return "Серия и номер свидетельства о рождении";
+		return "Серия и номер документа";
+	})();
+
 	return (
 		<div className="create-patient-grid-2 mt-2 gap-3" data-testid="patient-creation-docs-spoiler">
 			<div className="create-patient-form-field">
@@ -58,16 +86,33 @@ export function PatientPassportFields({
 			</div>
 
 			<div className="create-patient-form-field create-patient-full-width">
+				<label htmlFor="patient-create-doc-type" className="create-patient-label">
+					Вид документа <span className="text-xs text-[var(--muted)] font-normal">(опция, для договора и вычета)</span>
+				</label>
+				<DenteSelect
+					id="patient-create-doc-type"
+					testId="patient-creation-doc-type-select"
+					value={selectedDocType}
+					onChange={(val) => onIdentityDocumentTypeChange?.(val)}
+					options={CREATION_DOC_TYPE_OPTIONS}
+				/>
+			</div>
+
+			<div className="create-patient-form-field create-patient-full-width">
 				<label htmlFor="patient-create-passport" className="create-patient-label">
-					{isMinorUnder14 ? "Свидетельство о рождении / Паспорт РФ" : "Паспорт РФ"}{" "}
+					{docLabel}{" "}
 					<span className="text-xs text-[var(--muted)] font-normal">(опция, для договора и вычета)</span>
 				</label>
 				<DenteInput
 					id="patient-create-passport"
 					data-testid="patient-creation-passport-input"
-					placeholder={isMinorUnder14 ? "Серия (римские) № 000000 или паспорт" : "Серия и номер 0000 000000"}
+					placeholder={docPlaceholder}
 					value={identityDocument || ""}
-					onChange={(e) => onIdentityDocumentChange(formatRussianPassport(e.target.value))}
+					onChange={(e) =>
+						onIdentityDocumentChange(
+							isRfPassport ? formatRussianPassport(e.target.value) : e.target.value,
+						)
+					}
 					error={validationErrors.identityDocument}
 					hint="Не блокирует регистрацию. Можно внести позже при оформлении договора."
 				/>

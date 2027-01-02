@@ -29,6 +29,7 @@ import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { formatDoctorSpecialtyLabelForCda } from "../egisz/helpers.js";
 import { BOOKABLE_CLINICAL_ROLES } from "../publicBooking/slotAvailabilityEngine.js";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
 	type DoctorCompletedServiceItem,
 	type DoctorRefundDeductionItem,
@@ -695,7 +696,7 @@ export async function fetchActiveDoctorProfiles(
 
 /**
  * */
-export const DEFAULT_PAYROLL_TIMEZONE = "Europe/Moscow";
+export const DEFAULT_PAYROLL_TIMEZONE = DEFAULT_CLINIC_TIMEZONE;
 const payrollQueriesLog = createApiLogger("payrollTypesAndQueries");
 
 export function formatDateIsoInTimeZone(
