@@ -1,10 +1,13 @@
 import { and, asc, eq, gt, gte, lt, lte } from "drizzle-orm";
 import type { FastifyReply } from "fastify";
 import { areIntervalsOverlapping, clinicScheduleDefaultsSchema, parseStrictInteger } from "@dental/shared";
+import { formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import { PatientDeceasedError } from "../db/appointmentsQueryModules/emergencyBookingCheck.js";
 import {
+	buildReservationDateWindowCondition,
 	isReservationMatchingChair,
 	parseReservationInstant,
+	SCHEDULE_RESERVATIONS_QUERY_LIMIT,
 } from "../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { withTenantReadCtx } from "../db/rls.js";
 import {
@@ -421,6 +424,9 @@ export async function findSuggestedAvailableSlots(
 		const reqEnd = params.endsAt
 			? new Date(params.endsAt)
 			: new Date(reqStart.getTime() + 30 * 60 * 1000);
+		if (!Number.isFinite(reqStart.getTime()) || !Number.isFinite(reqEnd.getTime())) {
+			return [];
+		}
 		const durationMs = Math.max(
 			reqEnd.getTime() - reqStart.getTime(),
 			15 * 60 * 1000,
@@ -439,6 +445,8 @@ export async function findSuggestedAvailableSlots(
 
 		const dayStart = new Date(reqStart.getTime() - 36 * 60 * 60 * 1000);
 		const dayEnd = new Date(reqEnd.getTime() + 36 * 60 * 60 * 1000);
+		const windowStartYmd = formatDateIsoInTimeZone(reqStart, "UTC");
+		const windowEndYmd = formatDateIsoInTimeZone(reqEnd, "UTC");
 
 		// Чтение расписания дня, резервов и активных лизов — только в RLS-контексте организации.
 		const now = new Date();
@@ -475,10 +483,14 @@ export async function findSuggestedAvailableSlots(
 						and(
 							eq(scheduleTimeReservations.organizationId, orgId),
 							eq(scheduleTimeReservations.bookingLocked, true),
+							buildReservationDateWindowCondition(windowStartYmd, windowEndYmd, 2),
 						),
 					)
-					.orderBy(asc(scheduleTimeReservations.startTime))
-					.limit(500);
+					.orderBy(
+						asc(scheduleTimeReservations.startTime),
+						asc(scheduleTimeReservations.id),
+					)
+					.limit(SCHEDULE_RESERVATIONS_QUERY_LIMIT);
 				const leaseRows = await tx
 					.select({
 						doctorUserId: scheduleSlotLeases.doctorUserId,
@@ -514,6 +526,19 @@ export async function findSuggestedAvailableSlots(
 				};
 			},
 		);
+
+		if (reservations.length === SCHEDULE_RESERVATIONS_QUERY_LIMIT) {
+			const activeLogger = params.logger ?? defaultStructuredLogger;
+			activeLogger.warn?.(
+				{
+					orgId,
+					limit: SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+					windowStartYmd,
+					windowEndYmd,
+				},
+				"[appointmentErrors] scheduleTimeReservations hit safety limit in findSuggestedAvailableSlots",
+			);
+		}
 
 		const activeAppts = dayAppointments.filter(
 			(a) => a.status !== "cancelled" && a.status !== "no_show",

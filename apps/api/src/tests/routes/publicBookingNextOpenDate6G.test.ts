@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { PUBLIC_BOOKING_SETTING_KEYS } from "@dental/shared";
+import { PUBLIC_BOOKING_SETTING_KEYS, shiftCalendarDay } from "@dental/shared";
+import { formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
@@ -247,17 +248,39 @@ describe("GET /api/public/booking/next-open-date & timezone/horizon edges (6G)",
 		await app?.close();
 	});
 
-	it("1. returns Monday 2026-12-28 in 1 HTTP 200 (0x 409) when queried on Sunday 2026-12-27 with zero PII", async () => {
+	it("1. returns next Monday in 1 HTTP 200 (0x 409) when queried on upcoming Sunday with zero PII, and clamps past fromDate to clinic today", async () => {
 		assert.ok(dbAvailable, "PG18 unavailable");
+		const todayMsk = formatDateIsoInTimeZone(new Date(), "Europe/Moscow");
+		const [ty, tm, td] = todayMsk.split("-").map(Number);
+		assert.ok(ty && tm && td);
+		const dow = new Date(Date.UTC(ty, tm - 1, td)).getUTCDay();
+		const daysToNextSunday = dow === 0 ? 7 : 7 - dow;
+		const upcomingSunday = shiftCalendarDay(todayMsk, daysToNextSunday);
+		const expectedMonday = shiftCalendarDay(upcomingSunday, 1);
+
 		const res = await app.inject({
 			method: "GET",
-			url: `/api/public/booking/next-open-date?organizationId=${ORG_SUN_CLOSED}&fromDate=2026-12-27`,
+			url: `/api/public/booking/next-open-date?organizationId=${ORG_SUN_CLOSED}&fromDate=${upcomingSunday}`,
 		});
 		assert.equal(res.statusCode, 200, res.body);
 		const body = res.json() as Record<string, unknown>;
 		assert.deepEqual(Object.keys(body).sort(), ["checkedDays", "nextOpenDate"]);
-		assert.equal(body.nextOpenDate, "2026-12-28");
+		assert.equal(body.nextOpenDate, expectedMonday);
 		assert.equal(body.checkedDays, 2);
+
+		// Verify production clamp is intact using explicit now injection (past date clamps to Sunday 2026-12-27 -> Monday 2026-12-28)
+		const clampedPast = await withFixtureTenant(ORG_SUN_CLOSED, (tx) =>
+			findNextOpenBookingDate(tx, {
+				organizationId: ORG_SUN_CLOSED,
+				fromDate: "2026-12-20",
+				now: new Date("2026-12-27T07:00:00.000Z"),
+			}),
+		);
+		assert.equal(clampedPast.success, true);
+		if (clampedPast.success) {
+			assert.equal(clampedPast.nextOpenDate, "2026-12-28");
+			assert.equal(clampedPast.checkedDays, 2);
+		}
 	});
 
 	it("2. returns { nextOpenDate: null, checkedDays } when horizon_days=1 and all days in horizon are closed", async () => {

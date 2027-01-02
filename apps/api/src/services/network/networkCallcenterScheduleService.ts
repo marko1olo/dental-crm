@@ -3,8 +3,16 @@ import {
 	type NetworkAvailableSlotsQuery,
 	shiftCalendarDay,
 } from "@dental/shared";
+import { formatDateIsoInTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gt, inArray, lt, ne } from "drizzle-orm";
+import {
+	buildReservationDateWindowCondition,
+	isReservationMatchingChair,
+	parseReservationInstant,
+	SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+} from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import type { TenantDb } from "../../db/rls.js";
+import { createApiLogger } from "../../observability/logger.js";
 import {
 	appointments,
 	chairs,
@@ -32,6 +40,8 @@ import {
 	resolveSafeTimeZone,
 	zonedWallClockToUtc,
 } from "./networkHelpers.js";
+
+const logger = createApiLogger("networkCallcenterScheduleService");
 
 function parseHhMmToMinutes(raw: string | null | undefined): number | null {
 	if (!raw) return null;
@@ -286,6 +296,8 @@ export async function findNetworkAvailableSlotsInTx(
 			),
 		);
 
+	const resWindowStartYmd = formatDateIsoInTimeZone(fromResolved.date, "UTC");
+	const resWindowEndYmd = formatDateIsoInTimeZone(effectiveEnd, "UTC");
 	const reservations = await tx
 		.select({
 			chairName: scheduleTimeReservations.chairName,
@@ -297,8 +309,25 @@ export async function findNetworkAvailableSlotsInTx(
 			and(
 				eq(scheduleTimeReservations.organizationId, params.organizationId),
 				eq(scheduleTimeReservations.bookingLocked, true),
+				buildReservationDateWindowCondition(resWindowStartYmd, resWindowEndYmd, 2),
 			),
+		)
+		.orderBy(
+			asc(scheduleTimeReservations.startTime),
+			asc(scheduleTimeReservations.id),
+		)
+		.limit(SCHEDULE_RESERVATIONS_QUERY_LIMIT);
+	if (reservations.length === SCHEDULE_RESERVATIONS_QUERY_LIMIT) {
+		logger.warn(
+			{
+				organizationId: params.organizationId,
+				limit: SCHEDULE_RESERVATIONS_QUERY_LIMIT,
+				windowStartYmd: resWindowStartYmd,
+				windowEndYmd: resWindowEndYmd,
+			},
+			"scheduleTimeReservations hit safety limit in findNetworkAvailableSlotsInTx",
 		);
+	}
 
 	const rosterByDoctorDate = new Map<
 		string,
@@ -337,11 +366,14 @@ export async function findNetworkAvailableSlotsInTx(
 		chairName: string | null,
 		slotStart: Date,
 		slotEnd: Date,
-		slotStartMin: number,
+		clinicReservations: ReadonlyArray<{
+			readonly chairName: string | null;
+			readonly startMs: number;
+			readonly endMs: number;
+		}>,
 	): boolean => {
 		const sMs = slotStart.getTime();
 		const eMs = slotEnd.getTime();
-		const slotEndMin = slotStartMin + params.query.durationMinutes;
 
 		for (const a of existingAppts) {
 			const sameDoctor = a.doctorUserId === doctorId;
@@ -361,15 +393,10 @@ export async function findNetworkAvailableSlotsInTx(
 			}
 		}
 
-		if (chairName) {
-			for (const resv of reservations) {
-				if (resv.chairName !== chairName) continue;
-				const rStart = parseHhMmToMinutes(resv.startTime);
-				const rEnd = parseHhMmToMinutes(resv.endTime);
-				if (rStart === null || rEnd === null) continue;
-				if (slotStartMin < rEnd && slotEndMin > rStart) {
-					return true;
-				}
+		for (const resv of clinicReservations) {
+			if (!isReservationMatchingChair(resv.chairName, chairName)) continue;
+			if (resv.startMs < eMs && resv.endMs > sMs) {
+				return true;
 			}
 		}
 		return false;
@@ -377,6 +404,12 @@ export async function findNetworkAvailableSlotsInTx(
 
 	for (const clinic of targetClinics) {
 		const clinicTz = resolveSafeTimeZone(clinic.timezone, primaryTz);
+		const clinicReservations = reservations.flatMap((resv) => {
+			const startMs = parseReservationInstant(resv.startTime, clinicTz);
+			const endMs = parseReservationInstant(resv.endTime, clinicTz);
+			if (startMs === null || endMs === null || endMs <= startMs) return [];
+			return [{ chairName: resv.chairName, startMs, endMs }];
+		});
 		const clinicChairs = activeChairs.filter((ch) => ch.clinicId === clinic.id);
 		const startCal = formatCalendarDateInZone(fromResolved.date, clinicTz);
 		const endCal = formatCalendarDateInZone(effectiveEnd, clinicTz);
@@ -499,7 +532,7 @@ export async function findNetworkAvailableSlotsInTx(
 								matchedChair?.name ?? null,
 								slotStart,
 								slotEnd,
-								slotMin,
+								clinicReservations,
 							)
 						) {
 							continue;

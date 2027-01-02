@@ -1,8 +1,11 @@
 import {
-	activateOfflineLicenseBodySchema,
+	DENTE_LICENSE_TOKEN_V1_PREFIX,
+	DENTE_LICENSE_TOKEN_V2_PREFIX,
+	signedOfflineLicenseCertificateSchema,
 	upsertSubscriptionBodySchema,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
 	defineTenantMutation,
 	defineTenantQuery,
@@ -15,6 +18,32 @@ import {
 	LicenseServiceError,
 	upsertOrganizationSubscription,
 } from "../services/licensing/index.js";
+
+const MAX_OFFLINE_LICENSE_TOKEN_LENGTH = 16_384;
+
+const offlineLicenseTokenStringSchema = z
+	.string()
+	.trim()
+	.min(1, "Укажите токен лицензии формата DENTE2.")
+	.max(
+		MAX_OFFLINE_LICENSE_TOKEN_LENGTH,
+		"Размер токена лицензии превышает допустимый лимит.",
+	)
+	.refine(
+		(value) =>
+			value.startsWith(`${DENTE_LICENSE_TOKEN_V2_PREFIX}.`) ||
+			value.startsWith(`${DENTE_LICENSE_TOKEN_V1_PREFIX}.`),
+		"Неподдерживаемый формат токена лицензии. Ожидается строка DENTE2. или сертификат версии 1.",
+	);
+
+export const activateOfflineLicenseRouteBodySchema = z
+	.object({
+		certificate: z.union([
+			offlineLicenseTokenStringSchema,
+			signedOfflineLicenseCertificateSchema,
+		]),
+	})
+	.strict();
 
 export interface LicensingRoutesOptions {
 	readonly publicKeysByKid?: ReadonlyMap<string, string> | undefined;
@@ -82,7 +111,7 @@ export async function registerLicensingRoutes(
 		permission: { anyOf: ["settings.write", "system.it_admin"] },
 		authOptions: { requireStaffToken: true },
 		idempotency: "required_header",
-		bodySchema: activateOfflineLicenseBodySchema,
+		bodySchema: activateOfflineLicenseRouteBodySchema,
 		onHandlerError: (err, reply) => {
 			if (err instanceof LicenseServiceError) {
 				reply.code(err.statusCode).send({

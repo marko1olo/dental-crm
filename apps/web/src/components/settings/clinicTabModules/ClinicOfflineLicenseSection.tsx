@@ -6,6 +6,8 @@
  */
 
 import {
+	DENTE_LICENSE_TOKEN_V1_PREFIX,
+	DENTE_LICENSE_TOKEN_V2_PREFIX,
 	signedOfflineLicenseCertificateSchema,
 	type SignedOfflineLicenseCertificate,
 } from "@dental/shared";
@@ -15,21 +17,67 @@ import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	activateOfflineLicenseCertificateApi,
+	SettingsApiError,
 	type ClinicLicenseStatusDto,
 } from "../../../services/settingsApi";
 import { showToast } from "../../GlobalToast";
 import { DenteButton, DenteFileDropzone, DenteTextarea } from "../../ui/index.js";
 
 const MAX_CERT_FILE_BYTES = 64 * 1024;
+const MAX_OFFLINE_LICENSE_TOKEN_LENGTH = 16_384;
+const BASE64URL_PART_RE = /^[A-Za-z0-9_-]+$/;
+
+export type OfflineLicensePayloadInput = SignedOfflineLicenseCertificate | string;
 
 export interface ParsedOfflineLicenseCertificateResult {
 	readonly ok: true;
-	readonly certificate: SignedOfflineLicenseCertificate;
+	readonly certificate: OfflineLicensePayloadInput;
 }
 
 export interface ParsedOfflineLicenseCertificateError {
 	readonly ok: false;
 	readonly errorMessage: string;
+}
+
+function parseOfflineLicenseTokenString(
+	rawToken: string,
+): ParsedOfflineLicenseCertificateResult | ParsedOfflineLicenseCertificateError | null {
+	const trimmed = rawToken.trim();
+	if (!trimmed) {
+		return null;
+	}
+	if (trimmed.startsWith(`${DENTE_LICENSE_TOKEN_V1_PREFIX}.`)) {
+		return {
+			ok: false,
+			errorMessage:
+				"Этот сертификат устарел. Запросите новый сертификат лицензии у поставщика.",
+		};
+	}
+	if (!trimmed.startsWith(`${DENTE_LICENSE_TOKEN_V2_PREFIX}.`)) {
+		return null;
+	}
+	if (trimmed.length > MAX_OFFLINE_LICENSE_TOKEN_LENGTH) {
+		return {
+			ok: false,
+			errorMessage:
+				"Размер сертификата превышает допустимый лимит. Проверьте, что вставлен только один сертификат.",
+		};
+	}
+	const parts = trimmed.split(".");
+	if (
+		parts.length !== 3 ||
+		!parts[1] ||
+		!parts[2] ||
+		!BASE64URL_PART_RE.test(parts[1]) ||
+		!BASE64URL_PART_RE.test(parts[2])
+	) {
+		return {
+			ok: false,
+			errorMessage:
+				"Файл сертификата повреждён. Проверьте, что содержимое скопировано целиком.",
+		};
+	}
+	return { ok: true, certificate: trimmed };
 }
 
 export function parseAndValidateOfflineLicenseText(
@@ -41,6 +89,18 @@ export function parseAndValidateOfflineLicenseText(
 			ok: false,
 			errorMessage: "Выберите файл сертификата лицензии или вставьте его содержимое.",
 		};
+	}
+	if (trimmed.length > MAX_CERT_FILE_BYTES) {
+		return {
+			ok: false,
+			errorMessage:
+				"Размер сертификата превышает 64 КБ. Проверьте, что содержимое скопировано целиком.",
+		};
+	}
+
+	const directToken = parseOfflineLicenseTokenString(trimmed);
+	if (directToken) {
+		return directToken;
 	}
 
 	let parsedJson: unknown;
@@ -64,6 +124,18 @@ export function parseAndValidateOfflineLicenseText(
 			? parsedJson.certificate
 			: parsedJson;
 
+	if (typeof candidate === "string") {
+		const wrappedToken = parseOfflineLicenseTokenString(candidate);
+		if (wrappedToken) {
+			return wrappedToken;
+		}
+		return {
+			ok: false,
+			errorMessage:
+				"Сертификат не соответствует ожидаемому формату. Проверьте файл и повторите попытку.",
+		};
+	}
+
 	const validation = signedOfflineLicenseCertificateSchema.safeParse(candidate);
 	if (!validation.success) {
 		clientLogger.warn(
@@ -85,11 +157,22 @@ export function humanizeLicenseActivationError(err: unknown): string {
 	const fallback =
 		"Не удалось активировать сертификат лицензии. Проверьте файл и повторите попытку.";
 	if (!(err instanceof Error)) return fallback;
+	const rawCode =
+		err instanceof SettingsApiError && err.code ? err.code.toLowerCase() : "";
 	const raw = err.message.trim();
-	if (!raw) return fallback;
+	if (!raw && !rawCode) return fallback;
 
 	const lower = raw.toLowerCase();
 	if (
+		rawCode === "unsupportedlicenseversion" ||
+		lower.includes("unsupportedlicenseversion") ||
+		lower.includes("dente1") ||
+		lower.includes("устаревший формат")
+	) {
+		return "Этот сертификат устарел. Запросите новый сертификат лицензии у поставщика.";
+	}
+	if (
+		rawCode === "unknownsigningkey" ||
 		lower.includes("unknownsigningkey") ||
 		lower.includes("keyid") ||
 		lower.includes("публичный ключ")
@@ -97,6 +180,7 @@ export function humanizeLicenseActivationError(err: unknown): string {
 		return "Для этого сертификата не найден доверенный ключ на сервере. Проверьте настройки сервера или обратитесь в поддержку.";
 	}
 	if (
+		rawCode === "invalidlicensesignature" ||
 		lower.includes("invalidlicensesignature") ||
 		lower.includes("ed25519") ||
 		lower.includes("криптографическ") ||
@@ -106,13 +190,23 @@ export function humanizeLicenseActivationError(err: unknown): string {
 		return "Подпись сертификата не прошла проверку. Убедитесь, что файл не изменён, и повторите попытку.";
 	}
 	if (
+		rawCode === "licensetenantmismatch" ||
 		lower.includes("licensetenantmismatch") ||
 		lower.includes("другой клиники")
 	) {
 		return "Сертификат лицензии выдан для другой клиники.";
 	}
+	if (
+		rawCode === "invalidlicenseformat" ||
+		lower.includes("invalidlicenseformat") ||
+		lower.includes("неподдерживаемый формат") ||
+		lower.includes("повреждена структура") ||
+		lower.includes("не удалось прочитать полезную нагрузку")
+	) {
+		return "Сертификат не соответствует ожидаемому формату. Проверьте файл и повторите попытку.";
+	}
 	const sanitized = raw
-		.replace(/\b(?:Ed25519|UUID|JSON|API|keyId)\b/gi, "")
+		.replace(/\b(?:Ed25519|UUID|JSON|API|keyId|DENTE1|DENTE2)\b/gi, "")
 		.replace(/\s{2,}/g, " ")
 		.trim();
 	return sanitized || fallback;
@@ -243,7 +337,7 @@ export const ClinicOfflineLicenseSection: React.FC<ClinicOfflineLicenseSectionPr
 					<DenteFileDropzone
 						compact
 						multiple={false}
-						accept=".json,application/json"
+						accept=".json,.txt,.lic,.dente,application/json,text/plain"
 						maxBytes={MAX_CERT_FILE_BYTES}
 						files={certFiles}
 						onFilesSelected={(files) => void handleSelectFiles(files)}
@@ -255,7 +349,7 @@ export const ClinicOfflineLicenseSection: React.FC<ClinicOfflineLicenseSectionPr
 						onReject={(reason) => setCertError(reason)}
 						label="Файл сертификата лицензии"
 						title="Перетащите файл сертификата или выберите на компьютере"
-						hint="Файл сертификата до 64 КБ"
+						hint="Файл сертификата или код лицензии до 64 КБ"
 						selectLabel="Выбрать файл"
 						showImagePreviews={false}
 						testId="clinic-license-cert-dropzone"
@@ -269,7 +363,7 @@ export const ClinicOfflineLicenseSection: React.FC<ClinicOfflineLicenseSectionPr
 							setCertText(e.target.value);
 							if (certError) setCertError(null);
 						}}
-						placeholder="Вставьте текст из файла сертификата"
+						placeholder="Вставьте код лицензии или содержимое файла сертификата"
 						data-testid="clinic-license-cert-textarea"
 					/>
 
