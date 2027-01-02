@@ -172,7 +172,7 @@ export function PatientAvatar({
 
 	return (
 		<div
-			className={`patient-avatar ${className}`.trim()}
+			className={`patient-avatar ${isUnknown ? "patient-avatar--unknown" : "patient-avatar--known"} ${className}`.trim()}
 			style={{
 				width: size,
 				height: size,
@@ -181,7 +181,7 @@ export function PatientAvatar({
 				background: isUnknown
 					? "var(--line, rgba(140, 140, 160, 0.15))"
 					: "var(--teal-soft)",
-				color: isUnknown ? "var(--ink-muted, #888)" : "var(--primary-text)",
+				...(isUnknown ? { color: "var(--ink-muted, #888)" } : {}),
 				border: border ? "1px solid var(--glass-border, var(--line))" : "none",
 				boxShadow: "var(--shadow-1)",
 				display: "flex",

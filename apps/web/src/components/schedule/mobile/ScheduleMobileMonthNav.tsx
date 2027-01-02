@@ -53,7 +53,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
         <DenteButton
           variant="ghost"
           size="sm"
-          className="schedule-mobile-nav-btn"
+          className="schedule-mobile-nav-btn w-11 min-w-[44px] max-w-[44px] h-11 min-h-[44px] p-0 gap-0"
           onClick={() => onShiftWeek(-7)}
           aria-label="Предыдущая неделя"
           title="Неделя назад"
@@ -63,7 +63,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
           <DenteButton
             variant="ghost"
             size="sm"
-            className="schedule-mobile-month-title min-h-[44px] h-11 px-1.5 text-[14px] font-semibold"
+            className="schedule-mobile-month-title min-w-[44px] min-h-[44px] h-11 px-0.5 gap-0 text-[13px] font-semibold"
             onClick={onTodayClick}
             title={`${monthHeaderTitle} — перейти на сегодня`}
             aria-label={`${monthHeaderTitle} — перейти на сегодня`}
@@ -72,14 +72,14 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
             {compactTitle}
           </DenteButton>
         ) : (
-          <div className="schedule-mobile-month-title px-1.5" title={monthHeaderTitle}>
+          <div className="schedule-mobile-month-title px-0.5" title={monthHeaderTitle}>
             {compactTitle}
           </div>
         )}
         <DenteButton
           variant="ghost"
           size="sm"
-          className="schedule-mobile-nav-btn"
+          className="schedule-mobile-nav-btn w-11 min-w-[44px] max-w-[44px] h-11 min-h-[44px] p-0 gap-0"
           onClick={() => onShiftWeek(7)}
           aria-label="Следующая неделя"
           title="Неделя вперёд"
@@ -87,7 +87,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
         />
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1 shrink-0">
         {onOpenFilters && (
           <DenteButton
             type="button"
@@ -118,7 +118,7 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
             ariaLabel="Режим отображения расписания"
             value={viewMode}
             onChange={onViewModeChange}
-            className="schedule-mobile-mode-switch shrink-0 p-0.5 rounded-[10px] [&_[role=tab]]:max-md:px-2.5 [&_[role=tab]]:max-md:text-[13px]"
+            className="schedule-mobile-mode-switch shrink-0 p-0.5 gap-0.5 rounded-[10px] [&_[role=tab]]:max-md:px-2 [&_[role=tab]]:max-md:text-[13px]"
             options={[
               {
                 value: "agenda",

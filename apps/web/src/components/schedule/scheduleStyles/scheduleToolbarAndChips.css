@@ -10,9 +10,9 @@
 	justify-content: space-between;
 	width: 100%;
 	height: auto;
-	min-height: 38px;
+	min-height: 36px;
 	max-height: none;
-	padding: 4px 12px;
+	padding: 1px 12px;
 	box-sizing: border-box;
 	border-bottom: 1px solid var(--line);
 	background: var(--paper);

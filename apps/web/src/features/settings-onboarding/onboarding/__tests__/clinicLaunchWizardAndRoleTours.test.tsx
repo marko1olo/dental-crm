@@ -382,7 +382,7 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 				settingsHtml.includes('data-testid="setup-checklist-settings-widget"'),
 				`Role ${role} must render settings checklist widget`,
 			);
-			assert.ok(settingsHtml.includes("Запуск клиники: 1 из 2"));
+			assert.ok(settingsHtml.includes("Настройка клиники: 1 из 2"));
 
 			const sidebarHtml = renderWithQuery(
 				React.createElement(ProgressiveSetupChecklistWidget, {
@@ -393,7 +393,7 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 				}),
 			);
 			assert.ok(sidebarHtml.includes('data-testid="setup-checklist-sidebar-pill"'));
-			assert.ok(sidebarHtml.includes("Запуск 1/2"));
+			assert.ok(sidebarHtml.includes("Настройка клиники: 1 из 2"));
 		}
 	});
 

@@ -570,7 +570,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 									isMediumCard
 										? "h-5 min-h-[20px] [&_.dente-ui-btn]:!h-5 [&_.dente-ui-btn]:!min-h-[20px] [&_.dente-ui-btn]:!max-h-[20px] [&_.dente-ui-btn]:!px-1.5 [&_.dente-ui-btn]:!text-[11px]"
 										: isCompactStandardHeader
-											? "h-[22px] min-h-[22px] [&_.dente-ui-btn]:!h-[22px] [&_.dente-ui-btn]:!min-h-[22px] [&_.dente-ui-btn]:!max-h-[22px] [&_.dente-ui-btn]:!px-2 [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
+											? "h-7 min-h-[28px] [&_.dente-ui-btn]:!h-7 [&_.dente-ui-btn]:!min-h-[28px] [&_.dente-ui-btn]:!max-h-[28px] [&_.dente-ui-btn]:!px-2 [&_.dente-ui-btn]:!text-[11px] [&_.dente-ui-btn]:!leading-none"
 											: "h-7 min-h-[28px]"
 								}`}>
 									<div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">

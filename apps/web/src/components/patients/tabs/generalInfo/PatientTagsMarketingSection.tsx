@@ -41,7 +41,7 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 							</span>
 							<span className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-3">
 								<span className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-snug whitespace-normal">
-									Заметки и особенности обслуживания
+									Заметки о пациенте
 								</span>
 								<span
 									className={`text-xs font-normal sm:font-semibold truncate sm:whitespace-normal sm:text-right sm:leading-snug sm:max-w-[440px] sm:px-2.5 sm:py-0.5 sm:rounded-full transition-colors ${

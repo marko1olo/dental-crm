@@ -53,7 +53,7 @@ export function AppointmentStatusBadgeSelector({
 			<div
 				className={`appointment-status-badge-selector relative inline-flex items-center gap-1 ${
 					compactMicro
-						? "h-6 min-h-[24px] max-h-6 px-1.5 py-0 rounded-md text-[11px]"
+						? "h-7 min-h-[28px] max-h-7 px-1.5 py-0 rounded-md text-[11px]"
 						: "min-h-[44px] md:min-h-0 md:h-8 px-2 py-0.5 rounded-xl text-xs"
 				} font-bold border transition-colors shrink-0 ${
 					displayStatus === "in_treatment"

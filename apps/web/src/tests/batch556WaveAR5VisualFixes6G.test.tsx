@@ -22,6 +22,13 @@ import { DEMO_PATIENT_CATALOG } from "../components/patients/patientCatalogData"
 import { DEFAULT_SOMATIC_HEALTHY_NORM } from "../components/patients/safetyMath";
 import { PatientDemographicsBasicCard } from "../components/patients/tabs/generalInfo/PatientDemographicsBasicCard";
 import { ResponsiveModalSurface } from "../components/ui/ResponsiveModalSurface";
+import { ScheduleMobileMonthNav } from "../components/schedule/mobile/ScheduleMobileMonthNav";
+import { WhatsappSendActions } from "../components/patients/whatsapp/WhatsappSendActions";
+import { PatientAvatar } from "../components/PatientAvatar";
+import { ProgressiveSetupChecklistWidget } from "../features/settings-onboarding/onboarding/ProgressiveSetupChecklistWidget";
+import { AppointmentStatusBadgeSelector } from "../components/schedule/appointmentPaymentBadges/AppointmentStatusBadgeSelector";
+import { ScheduleUnifiedToolbar } from "../components/schedule/ScheduleUnifiedToolbar";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const WEB_SRC = path.resolve(process.cwd(), "apps/web/src");
 
@@ -259,7 +266,30 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 		assert.equal(pickerHtml.includes("flex-col items-start justify-center"), false);
 
 		const policyHtml = renderToStaticMarkup(<InsurancePolicySection />);
-		assert.ok(policyHtml.includes("Работа по гарантийным письмам страховых компаний"));
+		assert.ok(policyHtml.includes("Приём по гарантийным письмам ДМС"));
+		assert.equal(policyHtml.includes("страховых компаний"), false);
+
+		const waActionsHtml = renderToStaticMarkup(
+			<WhatsappSendActions
+				busy={false}
+				cleanPhone="79164421890"
+				phoneHint="+7 (916) 442-18-90"
+				message=""
+				channel="whatsapp"
+				onSend={() => {}}
+				onOpenWebWhatsApp={() => {}}
+			/>,
+		);
+		assert.ok(waActionsHtml.includes("Отправить в WhatsApp"));
+		assert.equal(waActionsHtml.includes("wa.me"), false, "Duplicate wa.me quick link must be removed");
+		assert.equal(waActionsHtml.includes(">Telegram<"), false, "Duplicate Telegram quick link must be removed");
+		assert.equal(waActionsHtml.includes(">SMS<"), false, "Duplicate SMS quick link must be removed");
+		assert.equal(waActionsHtml.includes(">Звонок<"), false, "Duplicate call quick link must be removed");
+		assert.equal(waActionsHtml.includes("patient-whatsapp-send-hint"), false, "Empty message hides redundant hint");
+
+		const avatarHtml = renderToStaticMarkup(<PatientAvatar fullName="Смирнова Екатерина" size={34} mode="auto" />);
+		assert.ok(avatarHtml.includes("patient-avatar--known"), "Known patient avatar uses light/dark WCAG class");
+		assert.ok(avatarHtml.includes(">СЕ<"));
 
 		const unmaskedHtml = renderToStaticMarkup(
 			<PatientTopHeaderIdentity
@@ -308,6 +338,8 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 		const notesHtml = renderToStaticMarkup(
 			<PatientTagsMarketingSection isOpen={false} onToggle={() => {}} summary="Заметок нет" onToggleServiceTag={() => {}} onAppendDoctorTag={() => {}} />,
 		);
+		assert.ok(notesHtml.includes("Заметки о пациенте"), "Notes accordion uses concise clinical title");
+		assert.equal(notesHtml.includes("Заметки и особенности обслуживания"), false);
 		for (const html of [idHtml, insHtml, notesHtml]) {
 			assert.ok(html.includes("bg-[var(--paper-soft)] text-[var(--ink-muted)] flex items-center justify-center shrink-0"), "Accordion icon badges must stay monochrome");
 			assert.equal(html.includes("sm:border sm:border-[var(--glass-border)]"), false, "Empty status pills must not carry nested borders");
@@ -341,5 +373,171 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 			false,
 			"Global ResponsiveModalSurface must not shrink inline header width",
 		);
+	});
+
+	it("6. waveA_r5 -> waveA_r6: mobile month nav non-overlapping compact targets, light tooth/avatar WCAG contrast, full-width mobile CTA, and setup checklist copy", () => {
+		const monthNavHtml = renderToStaticMarkup(
+			<ScheduleMobileMonthNav
+				monthHeaderTitle="Январь 2027"
+				isDifferentFromToday={true}
+				viewMode="agenda"
+				onViewModeChange={() => {}}
+				onTodayClick={() => {}}
+				onShiftWeek={() => {}}
+				onOpenFilters={() => {}}
+				activeFilterCount={0}
+			/>,
+		);
+		assert.ok(monthNavHtml.includes("w-11 min-w-[44px] max-w-[44px] h-11 min-h-[44px] p-0 gap-0"), "Prev/Next arrows keep exact 44x44px width without padding inflation");
+		assert.ok(monthNavHtml.includes("Янв 2027"), "Compact month label keeps year intact");
+		assert.ok(monthNavHtml.includes('data-testid="schedule-mobile-filters-btn"'));
+
+		const monthNavCss = readFileSync(path.join(WEB_SRC, "components/schedule/mobile/agendaStyles/agendaMonthNav.css"), "utf8");
+		const monthNavRoot = postcss.parse(monthNavCss);
+		let hasCompactMedia = false;
+		let hasClusterNoShrink = false;
+		monthNavRoot.walkAtRules("media", (at) => {
+			if (at.params.includes("max-width: 420px")) hasCompactMedia = true;
+		});
+		monthNavRoot.walkRules((rule) => {
+			if (rule.selector.trim() === ".schedule-mobile-month-cluster") {
+				rule.walkDecls("flex-shrink", (d) => {
+					if (d.value.trim() === "0") hasClusterNoShrink = true;
+				});
+			}
+		});
+		assert.equal(hasCompactMedia, true, "Compact phones hide segmented icons to guarantee 0px overlap");
+		assert.equal(hasClusterNoShrink, true, "Month cluster must never shrink children under filter button");
+
+		const tokensCss = readFileSync(path.join(WEB_SRC, "styles/layers/01-tokens.css"), "utf8");
+		const cardMetaCss = readFileSync(path.join(WEB_SRC, "components/schedule/mobile/agendaStyles/agendaCardMeta.css"), "utf8");
+		const patientsMobCss = readFileSync(path.join(WEB_SRC, "styles/modules/mobile-patients-list.css"), "utf8");
+		const tokensRoot = postcss.parse(tokensCss);
+		const themeTokens = new Map<string, Map<string, string>>();
+		tokensRoot.walkRules((rule) => {
+			for (const match of rule.selector.matchAll(/data-theme="([^"]+)"/g)) {
+				const key = match[1];
+				if (!key) continue;
+				let map = themeTokens.get(key);
+				if (!map) {
+					map = new Map();
+					themeTokens.set(key, map);
+				}
+				rule.walkDecls((decl) => {
+					if (decl.prop.startsWith("--")) map.set(decl.prop, decl.value.trim());
+				});
+			}
+		});
+		for (const theme of ["light", "calm_teal", "sakura", "warm_sand", "contrast"] as const) {
+			const map = themeTokens.get(theme);
+			assert.ok(map, `Missing tokens for ${theme}`);
+			const paper = parseHexRgb(map.get("--paper") ?? "#ffffff");
+			const ink = parseHexRgb(map.get("--ink") ?? "#0f1e1b");
+			const primaryText = parseHexRgb(map.get("--primary-text") ?? "#0f766e");
+			const softRaw = map.get("--teal-soft") ?? "#ccfbf1";
+			const softRgba = parseRgbaTuple(softRaw);
+			const chipBg = softRgba
+				? mixRgb([softRgba[0], softRgba[1], softRgba[2]], paper, softRgba[3])
+				: parseHexRgb(softRaw);
+			const fgMixed = mixRgb(primaryText, ink, 0.6);
+			const ratio = contrastRatio(fgMixed, chipBg);
+			assert.ok(ratio >= 5.0, `${theme}: tooth/avatar mixed fg contrast ${ratio.toFixed(2)} < 5.0:1`);
+		}
+		const cardMetaRoot = postcss.parse(cardMetaCss);
+		let hasToothLightMix = false;
+		cardMetaRoot.walkRules((rule) => {
+			if (rule.selector.includes('data-theme="light"') && rule.selector.includes(".schedule-mobile-tooth-badge")) {
+				rule.walkDecls("color", (d) => {
+					if (d.value.includes("color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%)")) {
+						hasToothLightMix = true;
+					}
+				});
+			}
+		});
+		assert.equal(hasToothLightMix, true, "Tooth badge light themes must deepen text contrast with color-mix");
+
+		const patientsMobRoot = postcss.parse(patientsMobCss);
+		let hasAvatarLightMix = false;
+		let hasFullWidthStickyCta = false;
+		patientsMobRoot.walkRules((rule) => {
+			if (rule.selector.includes('data-theme="light"') && rule.selector.includes(".patient-avatar--known")) {
+				rule.walkDecls("color", (d) => {
+					if (d.value.includes("color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%)")) {
+						hasAvatarLightMix = true;
+					}
+				});
+			}
+			if (rule.selector.trim() === ".mobile-patients-fab") {
+				let hasLeft = false;
+				let hasRight = false;
+				rule.walkDecls("left", (d) => {
+					if (d.value.trim() === "12px") hasLeft = true;
+				});
+				rule.walkDecls("right", (d) => {
+					if (d.value.trim() === "12px") hasRight = true;
+				});
+				hasFullWidthStickyCta = hasLeft && hasRight;
+			}
+		});
+		assert.equal(hasAvatarLightMix, true, "PatientAvatar light themes must deepen contrast with color-mix");
+		assert.equal(hasFullWidthStickyCta, true, "Mobile patients Primary CTA must span full width so it is counted as Primary CTA and never covers row actions");
+
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const checklistHtml = renderToStaticMarkup(
+			<QueryClientProvider client={client}>
+				<ProgressiveSetupChecklistWidget
+					role="owner"
+					variant="sidebar"
+					forceVisible={true}
+					initialChecklist={{
+						onboardingCompleted: false,
+						completionPercent: 50,
+						items: [
+							{ key: "k1", title: "1", completed: true, href: "settings" },
+							{ key: "k2", title: "2", completed: true, href: "settings" },
+							{ key: "k3", title: "3", completed: true, href: "settings" },
+							{ key: "k4", title: "4", completed: false, href: "settings" },
+							{ key: "k5", title: "5", completed: false, href: "settings" },
+							{ key: "k6", title: "6", completed: false, href: "settings" },
+						],
+					}}
+				/>
+			</QueryClientProvider>,
+		);
+		assert.ok(checklistHtml.includes("Настройка клиники: 3 из 6"));
+		assert.equal(checklistHtml.includes("Запуск 3/6"), false);
+
+		const statusMicroHtml = renderToStaticMarkup(
+			<AppointmentStatusBadgeSelector
+				appointmentId="a-micro"
+				displayStatus="confirmed"
+				appointmentLabels={{
+					planned: "Запланирован",
+					confirmed: "Подтверждён",
+					arrived: "В холле",
+					in_treatment: "В кресле",
+					completed: "Ожидает оплаты",
+					cancelled: "Отменён",
+					no_show: "Не явился",
+				}}
+				isQuickStatusUpdating={false}
+				isLocked={false}
+				compactMicro={true}
+				onStatusChange={() => {}}
+			/>,
+		);
+		assert.ok(statusMicroHtml.includes("h-7 min-h-[28px] max-h-7"), "Compact micro status selector must meet >=28px desktop target");
+		assert.equal(statusMicroHtml.includes("min-h-[24px]"), false);
+
+		const toolbarHtml = renderToStaticMarkup(
+			<ScheduleUnifiedToolbar
+				todayIso="2027-01-01"
+				scheduleDateFilter="2027-01-01"
+				scheduleViewMode="grid"
+				onQuickBooking={() => {}}
+			/>,
+		);
+		assert.ok(toolbarHtml.includes("sm:min-h-[36px]"), "Schedule toolbar uses compact 36px min-height for <=176px header stack");
+		assert.ok(toolbarHtml.includes("py-0"));
 	});
 });

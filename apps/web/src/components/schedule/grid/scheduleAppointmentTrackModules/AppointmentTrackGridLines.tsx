@@ -495,7 +495,7 @@ export function AppointmentTrackGridLines({
   const nightNoticeNode =
     props.earlyNightSummary && props.earlyNightSummary.count > 0 && props.onToggleNightHours ? (
       <div
-        className="flex items-center justify-between gap-2 px-3 py-0.5 bg-[var(--paper-soft)] border-b border-[var(--line)] text-xs text-[var(--ink-muted)]"
+        className="flex items-center justify-between gap-2 px-3 py-0 bg-[var(--paper-soft)] border-b border-[var(--line)] text-xs text-[var(--ink-muted)]"
         data-testid="schedule-night-appointments-bar"
       >
         <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
@@ -512,7 +512,7 @@ export function AppointmentTrackGridLines({
           size="sm"
           onClick={props.onToggleNightHours}
           data-testid="btn-toggle-night-hours"
-          className="md:h-6 md:min-h-[24px] px-2 text-xs text-[var(--primary-text)] shrink-0"
+          className="md:h-7 md:min-h-[28px] px-2 text-xs text-[var(--primary-text)] shrink-0"
         >
           {props.showNightHours ? "Скрыть" : "Показать"}
         </DenteButton>

@@ -422,7 +422,7 @@ describe("Batch523 waveA_r2 Visual & P0 Runtime Fixes (6G Live SUT)", () => {
 		assert.ok(policyHtml.includes("Полис не добавлен"));
 		assert.equal(policyHtml.includes("Не указан"), false);
 		assert.equal(policyHtml.includes("Нет полиса ДМС / ОМС"), false);
-		assert.ok(policyHtml.includes("Работа по гарантийным письмам страховых компаний"));
+		assert.ok(policyHtml.includes("Приём по гарантийным письмам ДМС"));
 
 		const odoHtml = renderToStaticMarkup(
 			<PatientFirstScreenOdontogramCard patientId="pat-healthy-odo" />,
@@ -563,8 +563,8 @@ describe("Batch523 waveA_r2 Visual & P0 Runtime Fixes (6G Live SUT)", () => {
 				/>
 			</QueryClientProvider>,
 		);
-		assert.ok(checklistHtml.includes("Запуск 3/5"));
-		assert.equal(checklistHtml.includes("Запуск: 3 из 5"), false);
+		assert.ok(checklistHtml.includes("Настройка клиники: 3 из 5"));
+		assert.equal(checklistHtml.includes("Запуск 3/5"), false);
 
 		const sidebarHtml = renderToStaticMarkup(
 			<QueryClientProvider client={client}>

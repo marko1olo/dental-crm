@@ -403,11 +403,28 @@
 	display: none;
 }
 
-/* Thumb Zone Floating Primary CTA (above mobile bottom nav, hidden in empty state) */
+.patient-avatar--known {
+	color: var(--primary-text);
+}
+
+:is(
+	:root:not([data-theme]):not(.dark),
+	:root[data-theme="light"],
+	:root[data-theme="calm_teal"],
+	:root[data-theme="sakura"],
+	:root[data-theme="warm_sand"],
+	:root[data-theme="contrast"]
+) .patient-avatar--known {
+	color: color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%);
+}
+
+/* Thumb Zone Sticky Primary CTA (full width above mobile bottom nav; never overlaps card Call/Chat actions) */
 .mobile-patients-fab {
 	position: fixed;
+	left: 12px;
 	right: 12px;
 	bottom: calc(var(--bottom-nav-height, 68px) + env(safe-area-inset-bottom, 0px) + 12px);
+	width: calc(100% - 24px);
 	z-index: 35;
 	height: 44px;
 	min-height: 44px;

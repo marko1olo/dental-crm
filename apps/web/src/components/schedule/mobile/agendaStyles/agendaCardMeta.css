@@ -32,6 +32,17 @@
   line-height: 1.2;
 }
 
+:is(
+  :root:not([data-theme]):not(.dark),
+  :root[data-theme="light"],
+  :root[data-theme="calm_teal"],
+  :root[data-theme="sakura"],
+  :root[data-theme="warm_sand"],
+  :root[data-theme="contrast"]
+) .schedule-mobile-tooth-badge {
+  color: color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%);
+}
+
 .schedule-mobile-patient-name {
   font-size: 15px;
   font-weight: 700;

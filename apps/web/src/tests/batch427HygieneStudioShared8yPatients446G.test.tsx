@@ -429,8 +429,9 @@ describe("Batch427 — HygieneStudio Day-1 Null, Shared Perio Null, 8y Word Boun
 				onOpenWebWhatsApp={noop}
 			/>,
 		);
-		assert.ok(waHtml.includes("min-h-[44px] md:min-h-[32px]"));
+		assert.ok(waHtml.includes("md:min-h-[32px]"));
 		assert.ok(waHtml.includes("max-md:min-h-[44px]"));
+		assert.equal(waHtml.includes("wa.me"), false);
 		for (const tag of findButtonTags(waHtml)) {
 			assert.equal(getTagClassAttr(tag).includes("max-sm:min-h-[44px]"), false);
 		}

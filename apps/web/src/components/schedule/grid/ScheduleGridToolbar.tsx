@@ -82,7 +82,7 @@ export function ScheduleGridTimeCorner({
   }
   return (
     <div
-      className="px-1 h-full min-h-[48px] text-xs font-medium text-[var(--ink-muted)] border-r border-[var(--line)] flex flex-col justify-center items-center py-1 sticky left-0 z-20 bg-[var(--paper-soft)] select-none"
+      className="px-1 h-full min-h-[40px] text-xs font-medium text-[var(--ink-muted)] border-r border-[var(--line)] flex flex-col justify-center items-center py-0.5 sticky left-0 z-20 bg-[var(--paper-soft)] select-none"
       title="Шаг сетки расписания"
     >
       <div data-testid="schedule-grid-step-selector" className="w-full max-w-[116px]">

@@ -117,10 +117,10 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 					className={
 						collapsed
 							? "setup-checklist-sidebar-btn dente-tablet-touch-target"
-							: "setup-checklist-sidebar-btn justify-between px-2 gap-1 [&>span]:flex-1 [&>span]:min-w-0 [&>span]:whitespace-nowrap [&>span]:text-left dente-tablet-touch-target"
+							: "setup-checklist-sidebar-btn justify-between px-1.5 gap-1 text-[11px] [&>span]:flex-1 [&>span]:min-w-0 [&>span]:whitespace-nowrap [&>span]:text-left dente-tablet-touch-target"
 					}
-					title={`Запуск клиники: ${completedCount} из ${totalCount}`}
-					aria-label={`Запуск клиники: ${completedCount} из ${totalCount}`}
+					title={`Настройка клиники: ${completedCount} из ${totalCount}`}
+					aria-label={`Настройка клиники: ${completedCount} из ${totalCount}`}
 					leftIcon={<Rocket className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 					rightIcon={
 						!collapsed ? (
@@ -128,7 +128,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 						) : undefined
 					}
 				>
-					{!collapsed ? `Запуск ${completedCount}/${totalCount}` : undefined}
+					{!collapsed ? `Настройка клиники: ${completedCount} из ${totalCount}` : undefined}
 				</DenteButton>
 			</div>
 		);
@@ -143,7 +143,7 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 				<div className="flex items-center gap-2 min-w-0">
 					<Rocket className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
 					<span className="text-sm font-semibold text-[var(--ink)]">
-						Запуск клиники: {completedCount} из {totalCount}
+						Настройка клиники: {completedCount} из {totalCount}
 					</span>
 					<DenteBadge tone={completedCount >= totalCount ? "success" : "accent"}>
 						{checklist.completionPercent}%

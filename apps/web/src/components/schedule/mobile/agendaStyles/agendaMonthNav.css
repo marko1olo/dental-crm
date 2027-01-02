@@ -21,7 +21,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
   padding: 2px 4px;
   min-height: 48px;
   width: 100%;
@@ -37,6 +37,19 @@
   min-height: 44px;
 }
 
+@media (max-width: 420px) {
+  .schedule-mobile-mode-switch [role="tab"] {
+    padding-left: 8px;
+    padding-right: 8px;
+    gap: 0;
+    font-size: 12.5px;
+  }
+
+  .schedule-mobile-mode-switch [role="tab"] > span:first-child:has(svg) {
+    display: none;
+  }
+}
+
 @media (max-width: 767.98px) {
   .schedule-mobile-agenda {
     margin-top: -12px;
@@ -50,19 +63,19 @@
 .schedule-mobile-month-cluster {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   min-width: 0;
-  flex-shrink: 1;
+  flex-shrink: 0;
 }
 
 .schedule-mobile-month-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink);
   letter-spacing: -0.01em;
   white-space: nowrap;
   flex-shrink: 0;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 
 .schedule-mobile-nav-buttons {

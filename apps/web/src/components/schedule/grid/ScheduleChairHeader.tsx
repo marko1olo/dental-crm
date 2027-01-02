@@ -64,7 +64,7 @@ export function ScheduleChairHeader(props: ScheduleChairHeaderProps) {
   return (
     <div
       key={chair.id}
-      className={`px-2.5 pt-1 pb-2 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-0.5 relative overflow-visible bg-[var(--paper-soft)] select-none @container ${
+      className={`px-2.5 pt-0.5 pb-2 text-xs border-r border-[var(--line)] last:border-r-0 flex flex-col justify-start gap-0 relative overflow-visible bg-[var(--paper-soft)] select-none @container ${
         canInlineSingleShift ? "@[560px]:flex-row @[560px]:flex-wrap @[560px]:items-center @[560px]:gap-x-2 @[560px]:gap-y-0" : ""
       }`}
       style={{ borderTop: `2px solid color-mix(in srgb, ${chairAccentColor} 45%, var(--line))` }}
