@@ -77,10 +77,16 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 			hash: "finance",
 			label: t("nav.patientTileFinanceAria"),
 			title: t("nav.patientTileFinanceTitle"),
-			meta: t("nav.patientTileFinanceMeta", {
-				paid: fmtOptionalRub(dashboard?.billingSummary?.totalPaidRub),
-				due: fmtOptionalRub(dashboard?.billingSummary?.totalDueRub),
-			}),
+			meta:
+				(dashboard?.billingSummary?.totalPaidRub ?? 0) === 0 &&
+				(dashboard?.billingSummary?.totalDueRub ?? 0) === 0
+					? t("nav.patientTileFinanceNoPayments")
+					: (dashboard?.billingSummary?.totalDueRub ?? 0) === 0
+						? t("nav.patientTileFinanceBalanceOnly", { due: fmtOptionalRub(0) })
+						: t("nav.patientTileFinanceMeta", {
+								paid: fmtOptionalRub(dashboard?.billingSummary?.totalPaidRub),
+								due: fmtOptionalRub(dashboard?.billingSummary?.totalDueRub),
+							}),
 			icon: <CreditCard aria-hidden="true" size={24} className="shrink-0" />,
 		},
 		{

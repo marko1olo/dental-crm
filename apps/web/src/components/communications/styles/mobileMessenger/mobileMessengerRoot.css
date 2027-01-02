@@ -19,7 +19,6 @@
 
 /* ─── 1. Header Bar ─── */
 .mobile-messenger-header {
-	position: static;
 	display: flex;
 	flex-direction: column;
 	width: 100%;
@@ -28,14 +27,26 @@
 	background: var(--paper);
 	border-bottom: 1px solid var(--line);
 	padding: 0;
+	position: relative;
+}
+
+.mobile-messenger-header::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 24px;
+	pointer-events: none;
+	background: linear-gradient(to left, var(--paper), transparent);
 }
 
 .mobile-messenger-segmented-bar.dente-segmented-bar {
-	padding: 0 4px;
+	padding: 0 24px 0 4px;
 	border: 0;
 	border-radius: 0;
 	background: transparent;
-	gap: 2px;
+	gap: 0;
 }
 
 .mobile-messenger-segmented-bar.dente-segmented-bar .dente-segmented-pill,

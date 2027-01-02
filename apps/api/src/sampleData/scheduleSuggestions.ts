@@ -456,7 +456,7 @@ function buildRecommendedActions(
 			patientId: confirmedAppointment.patientId,
 			title: "Подготовить кабинет",
 			detail:
-				"Проверить кресло, согласия, снимки и расходники до посадки пациента.",
+				"Проверьте кресло, согласия, снимки и расходники до приёма.",
 			metricLabel: "кресло",
 			actionLabel: "Открыть смену",
 			source: "appointment.confirmed",

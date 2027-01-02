@@ -412,7 +412,7 @@ export const ROLE_ONBOARDING_TRACKS: Readonly<
 			{
 				id: "owner_backups",
 				title: "Ежедневные шифрованные копии",
-				description: "Настройте автоматическое сохранение шифрованной резервной копии базы на внешний диск или в сетевую папку.",
+				description: "Настройте автосохранение зашифрованной копии базы на внешний диск или в сетевую папку.",
 				targetView: "settings",
 				targetSubTab: "backup",
 				targetSelector: '[data-testid="settings-workspace"], main',

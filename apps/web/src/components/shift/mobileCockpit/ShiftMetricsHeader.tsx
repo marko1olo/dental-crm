@@ -62,7 +62,7 @@ export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 				title={hasLiveTimer ? t("nav.shiftMobileStatusTimerTitle") : t("nav.shiftMobileStatusTitle")}
 			>
 				<span
-					className={`w-2 h-2 rounded-full shrink-0 ${isShiftOpen ? "bg-[var(--ok-fg)]" : "bg-[var(--warn-fg)]"}`}
+					className={`w-2 h-2 rounded-full shrink-0 ${isShiftOpen ? "bg-[var(--ok-fg)]" : "bg-[var(--ink-muted)]"}`}
 					aria-hidden="true"
 				/>
 				<span>{isShiftOpen ? t("nav.shiftMobileStatusOpen") : t("nav.shiftMobileStatusClosed")}</span>

@@ -180,6 +180,15 @@
   background-color: var(--paper);
   box-shadow: 0 1px 3px rgba(15, 30, 27, 0.14), 0 0 0 1px var(--line);
 }
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .copilot-mode-segmented .dente-segmented-pill,
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .copilot-mode-segmented [role="tab"].dente-segmented-tab--active-surface {
+  background-color: var(--teal-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .copilot-mode-segmented [role="tab"][aria-selected="true"] {
+  color: var(--primary-text);
+  font-weight: 600;
+}
 
 /* Баннер записи голоса */
 .copilot-voice-banner {
@@ -345,7 +354,11 @@ body:has(.copilot-studio-overlay) .copilot-trigger-btn {
   border-color: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
 }
-.copilot-text-input::placeholder { color: var(--muted, #64748b); }
+.copilot-text-input::placeholder { color: var(--muted, #64748b); opacity: 1; }
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]), .dark) .copilot-text-input::placeholder {
+  color: var(--ink-2, #b9c9c4);
+  opacity: 0.9;
+}
 
 /* Карточки быстрых действий */
 .copilot-actions-grid {

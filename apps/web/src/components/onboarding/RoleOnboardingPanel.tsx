@@ -54,6 +54,7 @@ export interface RoleOnboardingPanelProps {
 	readonly showCollapseButton?: boolean | undefined;
 	readonly compactCards?: boolean | undefined;
 	readonly collapsibleOnMobileDefaultCollapsed?: boolean | undefined;
+	readonly collapseDesktopStepsByDefault?: boolean | undefined;
 	readonly onOpenStep?: ((step: RoleOnboardingStep) => void) | undefined;
 	readonly onOpenArticle?: ((articleId: RoleOnboardingStep["articleId"]) => void) | undefined;
 	readonly onDismiss?: (() => void) | undefined;
@@ -71,6 +72,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 	showCollapseButton = true,
 	compactCards = false,
 	collapsibleOnMobileDefaultCollapsed = false,
+	collapseDesktopStepsByDefault = false,
 	onOpenStep,
 	onOpenArticle,
 	onDismiss,
@@ -81,6 +83,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 	);
 	const [collapsed, setCollapsed] = useState(defaultCollapsed);
 	const [mobileStepsExpanded, setMobileStepsExpanded] = useState(false);
+	const [desktopStepsExpanded, setDesktopStepsExpanded] = useState(!collapseDesktopStepsByDefault);
 	const [localKnownSteps, setLocalKnownSteps] = useState<Set<string>>(() =>
 		readLocallyKnownSteps(),
 	);
@@ -99,6 +102,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 		track.steps.length > 0 ? Math.round((completedCount / track.steps.length) * 100) : 0;
 	const firstIncompleteIndex = track.steps.findIndex((step) => !completedSet.has(step.id));
 	const activeStepIndex = firstIncompleteIndex >= 0 ? firstIncompleteIndex : -1;
+	const activeStep = activeStepIndex >= 0 ? track.steps[activeStepIndex] ?? null : null;
 
 	if (dismissed && !forceVisible) {
 		return null;
@@ -210,7 +214,10 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 				</div>
 
 				<div className="flex flex-wrap items-center gap-2">
-					<DenteBadge tone="accent" className="shrink-0">
+					<DenteBadge
+						tone="neutral"
+						className="shrink-0 border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+					>
 						{track.roleLabel}
 					</DenteBadge>
 					<span
@@ -220,7 +227,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 						{completedCount} из {track.steps.length}
 					</span>
 					<div
-						className={`flex-1 ${collapsibleOnMobileDefaultCollapsed ? "min-w-[48px]" : "min-w-[96px]"} h-1.5 rounded-full bg-[var(--paper-soft)] overflow-hidden`}
+						className={`flex-1 ${collapsibleOnMobileDefaultCollapsed ? "min-w-[48px]" : "min-w-[96px]"} h-2 rounded-full bg-[var(--line-strong)]/70 overflow-hidden`}
 						aria-hidden="true"
 					>
 						<div
@@ -236,7 +243,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 							onClick={() => setMobileStepsExpanded((prev) => !prev)}
 							aria-expanded={mobileStepsExpanded}
 							data-testid="role-onboarding-mobile-toggle-btn"
-							className="md:hidden max-md:min-h-[44px] shrink-0"
+							className="md:hidden min-h-[44px] h-11 px-3 shadow-none shrink-0"
 							rightIcon={
 								<ChevronDown
 									className={`w-4 h-4 shrink-0 transition-transform duration-150 ${mobileStepsExpanded ? "rotate-180" : ""}`}
@@ -247,14 +254,72 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 							{mobileStepsExpanded ? "Скрыть шаги" : "Показать шаги"}
 						</DenteButton>
 					) : null}
+					{collapseDesktopStepsByDefault ? (
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setDesktopStepsExpanded((prev) => !prev)}
+							aria-expanded={desktopStepsExpanded}
+							data-testid="role-onboarding-desktop-toggle-btn"
+							className="hidden md:inline-flex shrink-0 text-[var(--primary-text)]"
+							rightIcon={
+								<ChevronDown
+									className={`w-4 h-4 shrink-0 transition-transform duration-150 ${desktopStepsExpanded ? "rotate-180" : ""}`}
+									aria-hidden="true"
+								/>
+							}
+						>
+							{desktopStepsExpanded ? "Скрыть шаги" : "Все шаги"}
+						</DenteButton>
+					) : null}
 				</div>
+				{activeStep && (collapsibleOnMobileDefaultCollapsed || collapseDesktopStepsByDefault) ? (
+					<div
+						className={[
+							"items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2",
+							collapsibleOnMobileDefaultCollapsed && collapseDesktopStepsByDefault
+								? !mobileStepsExpanded && !desktopStepsExpanded
+									? "flex"
+									: !mobileStepsExpanded
+										? "flex md:hidden"
+										: !desktopStepsExpanded
+											? "hidden md:flex"
+											: "hidden"
+								: collapsibleOnMobileDefaultCollapsed && !mobileStepsExpanded
+									? "flex md:hidden"
+									: collapseDesktopStepsByDefault && !desktopStepsExpanded
+										? "hidden md:flex"
+										: "hidden",
+						].join(" ")}
+						data-testid="role-onboarding-next-step-strip"
+					>
+						<div className="min-w-0 flex-1">
+							<div className="text-xs font-semibold text-[var(--ink)] truncate">
+								{activeStepIndex + 1}. {activeStep.title}
+							</div>
+						</div>
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="sm"
+							onClick={() => handleShowOnScreen(activeStep)}
+							leftIcon={<Play className="w-3.5 h-3.5 shrink-0" />}
+							className="shrink-0 max-md:min-h-[44px] max-md:h-11"
+							data-testid="role-onboarding-next-step-cta"
+						>
+							Начать шаг
+						</DenteButton>
+					</div>
+				) : null}
 			</div>
 
-			{!collapsed ? (
+			{!collapsed && !(collapsibleOnMobileDefaultCollapsed && !mobileStepsExpanded && collapseDesktopStepsByDefault && !desktopStepsExpanded) ? (
 				<ol
 					className={[
-						"m-0 p-0 list-none grid-cols-1 md:grid-cols-2",
-						collapsibleOnMobileDefaultCollapsed && !mobileStepsExpanded ? "hidden md:grid" : "grid",
+						"m-0 p-0 list-none",
+						collapsibleOnMobileDefaultCollapsed && !mobileStepsExpanded ? "hidden" : "flex flex-col",
+						collapseDesktopStepsByDefault && !desktopStepsExpanded ? "md:hidden" : "md:grid md:grid-cols-2",
 						compactCards ? "gap-1.5" : "gap-2",
 					].join(" ")}
 				>

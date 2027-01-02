@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "../../i18n";
+import { useClinicLocale } from "../../i18n";
 import { DoctorShiftVisitItem } from "./visitsKpi/DoctorShiftVisitItem";
 import { DoctorShiftVisitsHeader } from "./visitsKpi/DoctorShiftVisitsHeader";
 import { DoctorShiftQueueFilterTabs, type QueueFilterId } from "./visitsKpi/DoctorShiftQueueFilterTabs";
 import { DoctorShiftVisitsEmptyState } from "./visitsKpi/DoctorShiftVisitsEmptyState";
-import type {
-	DoctorShiftVisitsKpiSectionProps,
-	ShiftVisitAppointment,
+import {
+	formatClockTime,
+	type DoctorShiftVisitsKpiSectionProps,
+	type ShiftVisitAppointment,
 } from "./visitsKpi/visitsKpiTypes";
 
 export type { DoctorShiftVisitsKpiSectionProps };
@@ -28,7 +29,7 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 	canOpenCashier = false,
 	className = "",
 }) => {
-	const { t } = useTranslation("nav");
+	const { t, staffUiLocale, clinicTimeZone } = useClinicLocale();
 	const [queueFilter, setQueueFilter] = useState<QueueFilterId>("all");
 	const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -38,6 +39,11 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 		if (queueFilter === "payment" && canOpenCashier) return awaitingPaymentAppointments;
 		return todayAppointments;
 	}, [queueFilter, todayAppointments, inChairAppointments, waitingAppointments, awaitingPaymentAppointments, canOpenCashier]);
+	const singlePatientMatchesHero =
+		queueFilter === "all" &&
+		todayAppointments.length === 1 &&
+		Boolean(currentPatient?.id) &&
+		todayAppointments[0]?.patientId === currentPatient?.id;
 
 	useEffect(() => {
 		const activeEl = listRef.current?.querySelector<HTMLElement>(".today-schedule-item.current-active");
@@ -73,7 +79,15 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 						showPaymentTab={canOpenCashier}
 					/>
 
-					{displayedAppointments.length > 0 ? (
+					{singlePatientMatchesHero && todayAppointments[0] ? (
+						<div
+							className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)] leading-snug"
+							data-testid="shift-single-patient-hero-note"
+						>
+							<span className="today-schedule-time inline-block font-sans tabular-nums shrink-0 self-start text-start"><bdi dir="ltr">{formatClockTime(todayAppointments[0].startsAt, staffUiLocale, clinicTimeZone)}–{formatClockTime(todayAppointments[0].endsAt, staffUiLocale, clinicTimeZone)}</bdi></span>
+							<span>{t("nav.shiftSinglePatientHeroNote")}</span>
+						</div>
+					) : displayedAppointments.length > 0 ? (
 						<div ref={listRef} className="today-schedule-list">
 							{displayedAppointments.map((app: ShiftVisitAppointment) => {
 								const patient = app.patientId ? patientsById.get(app.patientId) : undefined;

@@ -768,7 +768,7 @@ describe("Legacy clinicalHelpCatalog.ts Registry, Synonyms, Closed Modal & Topba
 			React.createElement(KnowledgeBaseHubModal, { isOpen: true, onClose: () => {}, initialTab: "schedule" }),
 		);
 		assert.ok(scheduleHtml.includes("Обучение и база знаний DENTE"));
-		assert.ok(scheduleHtml.includes("Интерактивный тренажёр"));
+		assert.ok(scheduleHtml.includes("Практика"));
 		assert.ok(scheduleHtml.includes("Клавиши"));
 		assert.ok(scheduleHtml.includes("Расписание и приём пациентов"));
 

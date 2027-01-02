@@ -381,7 +381,7 @@ describe("CoreFlow R5 Surgical Fixes (6G — Allergy Isolation, Cockpit Patient 
 			assert.equal(mismatchedNoFallbackHtml.includes("67 700"), false, "Foreign patient debt MUST NOT render under Smirnova");
 			assert.equal(mismatchedNoFallbackHtml.includes("Напомнить об оплате счёта"), false);
 			assert.ok(mismatchedNoFallbackHtml.includes("По этому визиту документов нет"), "Foreign documents MUST be filtered out in PatientCockpit");
-			assert.ok(mismatchedNoFallbackHtml.includes("Задач нет"), "Foreign communication tasks MUST be filtered out in PatientCockpit");
+			assert.ok(mismatchedNoFallbackHtml.includes("Обращений нет"), "Foreign communication tasks MUST be filtered out in PatientCockpit");
 			assert.ok(mismatchedNoFallbackHtml.includes("Снимков нет"), "Foreign imaging studies MUST be filtered out in PatientCockpit");
 
 			// Mismatched prop WITH Smirnova's own insight in dashboard -> resolves Smirnova's insight strictly by ID
@@ -400,7 +400,7 @@ describe("CoreFlow R5 Surgical Fixes (6G — Allergy Isolation, Cockpit Patient 
 			assert.ok(resolvedFromDashboardHtml.includes("Завершить плановый осмотр"));
 			assert.equal(resolvedFromDashboardHtml.includes("67 700"), false);
 			assert.ok(resolvedFromDashboardHtml.includes("1 снимок"));
-			assert.ok(resolvedFromDashboardHtml.includes("Задач нет"));
+			assert.ok(resolvedFromDashboardHtml.includes("Обращений нет"));
 			assert.ok(resolvedFromDashboardHtml.includes("По этому визиту документов нет"));
 
 			// Rapid switching Patient A (67 700 ₽) -> Patient B (0 ₽) -> Patient A (67 700 ₽) with stale insight/list props never leaks
@@ -434,7 +434,7 @@ describe("CoreFlow R5 Surgical Fixes (6G — Allergy Isolation, Cockpit Patient 
 			);
 			assert.equal(step2SmirnovaWithStaleKuzPropHtml.includes("67 700"), false);
 			assert.ok(step2SmirnovaWithStaleKuzPropHtml.includes("Завершить плановый осмотр"));
-			assert.ok(step2SmirnovaWithStaleKuzPropHtml.includes("Задач нет"));
+			assert.ok(step2SmirnovaWithStaleKuzPropHtml.includes("Обращений нет"));
 			assert.ok(step2SmirnovaWithStaleKuzPropHtml.includes("По этому визиту документов нет"));
 
 			const step3BackToKuzWithStaleSmirnovaPropHtml = normalizeNbsp(

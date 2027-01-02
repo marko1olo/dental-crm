@@ -39,9 +39,10 @@ export function CommunicationsConversationsList({
 			<MissedCallsQuickPanel />
 
 			{isCompletelyEmpty ? (
-				<div className="mb-5 space-y-2.5" data-testid="communications-unified-empty-state">
+				<div className="mb-5 py-6 flex justify-center" data-testid="communications-unified-empty-state">
 					<DenteEmptyState
 						illustration="communications"
+						className="w-full max-w-xl"
 						icon={<MessageSquare className="w-10 h-10 stroke-1 text-[var(--primary-text)]" />}
 						title="Подключите каналы связи с пациентами"
 						description="Подключите Telegram, WhatsApp или SMS в настройках клиники — здесь появятся задачи на подтверждение визитов, журнал доставки сообщений и рассылки."

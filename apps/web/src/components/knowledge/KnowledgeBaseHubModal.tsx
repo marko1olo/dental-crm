@@ -19,7 +19,6 @@ import {
 	Compass,
 	CreditCard,
 	FileText,
-	Gamepad2,
 	HelpCircle,
 	Keyboard,
 	Megaphone,
@@ -343,11 +342,11 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							type="button"
 							variant="ghost"
 							size="sm"
-							leftIcon={<Gamepad2 className="w-3.5 h-3.5 shrink-0" />}
-							onClick={() => handleLaunchTour(activeArticle.tourTrack)}
+							leftIcon={<PlayCircle className="w-3.5 h-3.5 shrink-0" />}
+							onClick={handleLaunchTour.bind(null, activeArticle.tourTrack)}
 							className="max-md:min-h-[44px] max-sm:flex-1 max-sm:min-w-0 max-sm:px-2 max-sm:gap-1 max-sm:text-xs"
 						>
-							Открыть тренажёр
+							Практика
 						</DenteButton>
 					</div>
 				</div>
@@ -510,6 +509,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 								showCollapseButton={false}
 								compactCards
 								collapsibleOnMobileDefaultCollapsed
+								collapseDesktopStepsByDefault
 								onOpenArticle={(articleId) => {
 									setActiveArticleId(articleId);
 									setMobileView("detail");

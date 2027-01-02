@@ -49,8 +49,8 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 			`KB quick_start must have exactly 1 Primary CTA, found ${primaryButtons.length}: ${primaryButtons.join(" | ")}`,
 		);
 		assert.ok(
-			primaryButtons[0]?.includes("role-onboarding-open-"),
-			"The single Primary CTA on quick_start must belong to the active onboarding step",
+			primaryButtons[0]?.includes("role-onboarding-next-step-cta"),
+			"The single Primary CTA on quick_start must belong to the active collapsed onboarding step",
 		);
 		assert.equal(hasDisabledAttrOnTag(primaryButtons[0] ?? ""), false);
 
@@ -104,8 +104,19 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.ok(visibleText.includes("Выбор нескольких зубов и три тарифа"));
 		assert.equal(visibleText.includes("Мультивыбор зубов и три тарифа"), false);
 		assert.ok(hubHtml.includes('data-testid="role-onboarding-mobile-toggle-btn"'));
+		assert.ok(hubHtml.includes('data-testid="role-onboarding-desktop-toggle-btn"'));
+		assert.ok(hubHtml.includes('data-testid="role-onboarding-next-step-strip"'));
 		assert.ok(hubHtml.includes("Показать шаги"));
-		assert.ok(hubHtml.includes("hidden md:grid"));
+		assert.ok(hubHtml.includes("Все шаги"));
+		assert.ok(hubHtml.includes("hidden md:flex") || hubHtml.includes("md:hidden"));
+		assert.equal(hubHtml.includes("Нажимайте на цифры ① ② ③"), false);
+		assert.ok(hubHtml.includes("Нажимайте на цифры 1, 2, 3 на схеме"));
+		assert.ok(hubHtml.includes("За минуту покажем, как переключать разделы"));
+		assert.equal(hubHtml.includes("Помогает сориентироваться в программе за минуту"), false);
+		const ownerTrackText = JSON.stringify(ROLE_ONBOARDING_TRACKS.owner);
+		assert.ok(ownerTrackText.includes("автосохранение зашифрованной копии базы"));
+		assert.equal(ownerTrackText.includes("автоматическое сохранение шифрованной резервной копии"), false);
+		assert.equal(hubHtml.includes("автоматическое сохранение шифрованной резервной копии"), false);
 		assert.equal(
 			ILLUSTRATED_KB_ARTICLES.some((a) => a.roleLabels.includes("Администратор") || a.roleLabels.includes("Руководитель")),
 			false,
@@ -119,8 +130,9 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.ok(footerSlice.length > 0, "Expected KB modal-footer");
 		assert.equal(footerSlice.includes("<kbd"), false, "KB modal footer must drop redundant Esc kbd badge");
 		assert.ok(visibleText.includes("Показать подсказки"));
-		assert.ok(visibleText.includes("Открыть тренажёр"));
-		assert.ok(hubHtml.includes('aria-label="Отметить пройденным"'));
+		assert.ok(visibleText.includes("Практика"));
+		assert.equal(visibleText.includes("Открыть тренажёр"), false);
+		assert.equal(hubHtml.includes("role-onboarding-open-"), false, "Collapsed KB onboarding must not mount step list buttons in SSR HTML");
 		assert.ok(hubHtml.includes('data-testid="kb-sidebar-group-start_clinical"'));
 		assert.ok(hubHtml.includes('data-testid="kb-sidebar-group-assistant_system"'));
 		assert.equal(hubHtml.includes('data-testid="role-onboarding-toggle-btn"'), false);
@@ -140,6 +152,7 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		const soloPrimaries = findButtonTags(soloHtml).filter(isPrimaryButtonTag);
 		assert.equal(soloPrimaries.length, 1);
 		assert.ok(soloHtml.includes("Начать шаг"));
+		assert.ok(soloHtml.includes("Отметить пройденным"));
 		assert.ok(soloPrimaries[0] === undefined || soloHtml.slice(soloHtml.indexOf("role-onboarding-open-"), soloHtml.indexOf("role-onboarding-open-") + 200).length > 0);
 		const startStepStart = soloHtml.indexOf("lucide-play");
 		assert.ok(startStepStart >= 0, "Начать шаг must render Play icon, not Eye");
@@ -338,6 +351,8 @@ describe("Batch530 — Wave D r2 repair verification (059 KB, 076 Presentation, 
 		assert.equal(html.includes("Ассистент DENTEАссистент"), false, "Heading must never glue duplicate responsive spans");
 		assert.ok(html.includes('placeholder="Спросите или продиктуйте задачу"'));
 		assert.equal(html.includes('placeholder="Запрос или голос"'), false);
+		assert.ok(html.includes("copilot-studio-header-divider"));
+		assert.ok(html.includes("copilot-mode-segmented"));
 		assert.equal(html.includes("Ассистент готов к задаче"), false);
 		assert.ok(html.includes("Задайте вопрос, продиктуйте ход приёма или выберите сценарий:"));
 		assert.equal(html.includes("Начните диалог с ассистентом"), false);

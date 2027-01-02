@@ -71,12 +71,18 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 					isSecondaryExpanded ? "border-b border-[var(--line)]" : ""
 				}`}
 			>
-				<div className="flex flex-wrap items-center gap-2">
+				<div className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] p-1">
 					<DenteButton
 						type="button"
 						variant={secondaryTab === "emk" && isSecondaryExpanded ? "secondary" : "ghost"}
 						size="sm"
 						data-testid="tab-shift-secondary-emk"
+						aria-pressed={secondaryTab === "emk" && isSecondaryExpanded}
+						className={
+							secondaryTab === "emk" && isSecondaryExpanded
+								? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)]/35 font-semibold"
+								: "text-[var(--ink-muted)]"
+						}
 						onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "select_tab", tab: "emk" }))}
 					>
 						{t("nav.shiftSecondaryEmkTab")}
@@ -86,6 +92,12 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 						variant={secondaryTab === "intelligence" && isSecondaryExpanded ? "secondary" : "ghost"}
 						size="sm"
 						data-testid="tab-shift-secondary-intelligence"
+						aria-pressed={secondaryTab === "intelligence" && isSecondaryExpanded}
+						className={
+							secondaryTab === "intelligence" && isSecondaryExpanded
+								? "bg-[var(--teal-soft)] text-[var(--primary-text)] border-[var(--primary)]/35 font-semibold"
+								: "text-[var(--ink-muted)]"
+						}
 						onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "select_tab", tab: "intelligence" }))}
 					>
 						{t("nav.shiftSecondaryIntelTab")}

@@ -28,6 +28,7 @@ export interface ShiftActionsToolbarProps extends MobileShiftCockpitProps {
 	handleAdjustConsumable?: (id: string, delta: number) => void;
 	primaryShiftToggleVariant?: "primary" | "secondary" | undefined;
 	hideShiftToggleWhenClosed?: boolean | undefined;
+	hideCashOpsWhenInTabBar?: boolean | undefined;
 }
 
 export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
@@ -59,6 +60,7 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 	userRole,
 	primaryShiftToggleVariant = "primary",
 	hideShiftToggleWhenClosed = false,
+	hideCashOpsWhenInTabBar = false,
 }) => {
 	const isDoctor = userRole === "doctor";
 
@@ -74,6 +76,7 @@ export const ShiftActionsToolbar: React.FC<ShiftActionsToolbarProps> = ({
 			userRole={userRole}
 			primaryShiftToggleVariant={primaryShiftToggleVariant}
 			hideShiftToggleWhenClosed={hideShiftToggleWhenClosed}
+			hideCashOpsWhenInTabBar={hideCashOpsWhenInTabBar}
 		/>
 
 		{!isDoctor && (

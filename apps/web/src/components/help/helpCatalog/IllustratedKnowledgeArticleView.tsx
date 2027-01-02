@@ -12,7 +12,7 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { AlertCircle, ArrowUpRight, Clock, Gamepad2, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Clock, PlayCircle, Sparkles } from "lucide-react";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { launchCopilotWithContext } from "../../../store/copilotStore";
 import { DenteBadge, DenteButton } from "../../ui";
@@ -81,7 +81,11 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 			<div className="space-y-2">
 				<div className="flex flex-wrap items-center gap-1.5">
 					{article.roleLabels.map((roleLabel) => (
-						<DenteBadge key={roleLabel} tone="accent">
+						<DenteBadge
+							key={roleLabel}
+							tone="neutral"
+							className="border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+						>
 							{roleLabel}
 						</DenteBadge>
 					))}
@@ -90,7 +94,7 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 						<span>{article.readTimeLabel}</span>
 					</span>
 					{article.hotkeys.length > 0 ? (
-						<div className="flex items-center gap-1 flex-wrap ml-auto">
+						<div className="hidden md:flex items-center gap-1 flex-wrap ml-auto">
 							{article.hotkeys.map((key) => (
 								<ClinicalHelpHotkeyBadge key={key} hotkey={key} />
 							))}
@@ -236,11 +240,11 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 						variant="ghost"
 						size="md"
 						onClick={() => onLaunchTour(article.tourTrack)}
-						leftIcon={<Gamepad2 className="w-4 h-4 shrink-0" />}
+						leftIcon={<PlayCircle className="w-4 h-4 shrink-0" />}
 						className="max-md:w-full"
 						data-testid={`kb-launch-tour-${article.id}`}
 					>
-						Интерактивный тренажёр
+						Практика
 					</DenteButton>
 				) : null}
 			</div>

@@ -30,6 +30,8 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 	const { t, formatMoney, direction } = useClinicLocale();
 	const isRtl = direction === "rtl";
 	const fmtRub = (rub: number) => formatMoney(rublesToKopecks(rub));
+	const shiftKpiVal = isChairRental ? chairRentalNetIncomeRub : hidePayrollControls ? shiftStats.totalRevenueRub : shiftStats.estimatedDoctorPayoutRub;
+	const shiftKpiIsZero = shiftKpiVal === 0;
 	return (
 	<div
 		className={`grid grid-cols-1 ${hideDoctorIncomeMetrics ? "" : "sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line-subtle,var(--line))]"} pt-2 border-t border-[var(--line-subtle,var(--line))] gap-y-1.5 sm:gap-y-0`}
@@ -76,7 +78,12 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 					<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
 						<strong
 							className="dente-money font-sans tabular-nums"
-							style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text, var(--accent-text, #0f766e))", textAlign: "start" }}
+							style={{
+								fontSize: "14px",
+								fontWeight: 800,
+								color: shiftKpiIsZero ? "var(--ink)" : "var(--primary-text, var(--accent-text, #0f766e))",
+								textAlign: "start",
+							}}
 							data-testid="topbar-doctor-net-income"
 						>
 							<bdi dir="ltr">{fmtRub(isChairRental ? chairRentalNetIncomeRub : hidePayrollControls ? shiftStats.totalRevenueRub : shiftStats.estimatedDoctorPayoutRub)}</bdi>
@@ -87,7 +94,7 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 								variant="ghost"
 								size="sm"
 								onClick={isChairRental ? onOpenChairRentalAct : onOpenPayrollModal}
-								className="w-8 h-8 min-w-[32px] min-h-[32px] p-0 text-[var(--primary-text,var(--accent-text))]"
+								className={`w-8 h-8 min-w-[32px] min-h-[32px] p-0 ${shiftKpiIsZero ? "text-[var(--ink-muted)]" : "text-[var(--primary-text,var(--accent-text))]"}`}
 								title={isChairRental ? t("nav.shiftKpiOpenSubleaseAct") : t("nav.shiftKpiOpenPayrollSheet")}
 								aria-label={isChairRental ? t("nav.shiftKpiOpenSubleaseAct") : t("nav.shiftKpiOpenPayrollSheet")}
 								leftIcon={<ChevronRight className="w-4 h-4 shrink-0 text-current dente-rtl-mirror-icon" aria-hidden="true" />}

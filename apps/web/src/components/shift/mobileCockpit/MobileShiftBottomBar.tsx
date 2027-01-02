@@ -13,6 +13,7 @@ export interface MobileShiftBottomBarProps {
 	readonly userRole?: string | undefined;
 	readonly primaryShiftToggleVariant?: "primary" | "secondary" | undefined;
 	readonly hideShiftToggleWhenClosed?: boolean | undefined;
+	readonly hideCashOpsWhenInTabBar?: boolean | undefined;
 }
 
 export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
@@ -25,9 +26,11 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 	userRole,
 	primaryShiftToggleVariant = "primary",
 	hideShiftToggleWhenClosed = false,
+	hideCashOpsWhenInTabBar = false,
 }) => {
 	const { t } = useTranslation("nav");
 	const isDoctor = userRole === "doctor";
+	const shouldRenderCashOps = !isDoctor && !hideCashOpsWhenInTabBar;
 	const shouldRenderShiftToggle = !(hideShiftToggleWhenClosed && !isShiftOpen);
 
 	const handleCashOpsClick = () => {
@@ -40,8 +43,8 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 
 	return (
 		<footer className="mobile-shift-bottom-bar" data-testid="mobile-shift-bottom-bar">
-			<div className="mobile-shift-quick-actions-row">
-				{!isDoctor && (
+			<div className={`mobile-shift-quick-actions-row ${shouldRenderCashOps ? "" : "single-action"}`.trim()}>
+				{shouldRenderCashOps && (
 					<DenteButton
 						type="button"
 						variant="secondary"

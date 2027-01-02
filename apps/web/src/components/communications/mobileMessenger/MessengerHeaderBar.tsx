@@ -39,7 +39,7 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 					value={activeSection}
 					onChange={setActiveSection}
 					ariaLabel="Разделы коммуникаций"
-					className="mobile-messenger-segmented-bar w-max min-w-full flex-nowrap [&_[role=tab]]:whitespace-nowrap [&_[role=tab]]:shrink-0 [&_[role=tab]]:snap-start [&_[role=tab]]:px-2 [&_[role=tab]]:min-h-[44px] [&_[role=tab]]:h-11 [&_[role=tab]]:text-xs [&_[role=tab]]:gap-1"
+					className="mobile-messenger-segmented-bar w-max min-w-full flex-nowrap [&_[role=tab]]:whitespace-nowrap [&_[role=tab]]:shrink-0 [&_[role=tab]]:snap-start [&_[role=tab]]:px-1.5 [&_[role=tab]]:min-h-[38px] [&_[role=tab]]:h-[38px] [&_[role=tab]]:text-[11px] [&_[role=tab]]:gap-1"
 					options={[
 						{
 							value: "tasks",

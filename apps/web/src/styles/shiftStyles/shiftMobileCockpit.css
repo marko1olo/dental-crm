@@ -56,11 +56,11 @@
 	bottom: 0;
 	z-index: 35;
 	margin-top: auto;
-	width: 100%; background: var(--paper-strong, var(--paper)); border-top: 1px solid var(--line);
-	border-radius: 16px 16px 0 0;
-	padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+	width: 100%; background: var(--paper-strong, var(--paper)); border-top: 0;
+	border-radius: 0;
+	padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
 	display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
-	box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+	box-shadow: none;
 }
 
 body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-cockpit {
@@ -79,6 +79,7 @@ body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-
 }
 
 .mobile-shift-quick-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.mobile-shift-quick-actions-row.single-action { grid-template-columns: 1fr; }
 
 .mobile-shift-btn-secondary {
 	min-height: 44px; height: 44px; border-radius: 12px; background: var(--paper);

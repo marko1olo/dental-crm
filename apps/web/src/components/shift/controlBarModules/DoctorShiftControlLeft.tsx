@@ -61,7 +61,7 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 			</h3>
 
 			<span
-				className={`status-pill ${isShiftOpen ? "status-in_treatment" : "status-pending"}`}
+				className={`status-pill ${isShiftOpen ? "status-in_treatment" : "status-planned"}`}
 				style={{ fontSize: "10.5px", fontWeight: 700, padding: "2px 7px", whiteSpace: "nowrap", flexShrink: 0 }}
 			>
 				{isShiftOpen

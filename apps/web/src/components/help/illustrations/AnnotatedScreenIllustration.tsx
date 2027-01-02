@@ -192,10 +192,10 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 			>
 				{enableZoom && !showFallbackSvg ? (
 					<div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper)]">
-						<span className="text-xs font-medium text-[var(--ink-muted)] truncate">
+						<span className="text-xs font-medium text-[var(--ink-muted)] min-w-0 leading-snug">
 							{isExpanded
 								? "Увеличенный просмотр · Esc чтобы свернуть"
-								: "Нажимайте на цифры ① ② ③ на экране"}
+								: "Нажимайте на цифры 1, 2, 3 на схеме"}
 						</span>
 						<DenteButton
 							type="button"
@@ -212,14 +212,14 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 							aria-label={isExpanded ? "Свернуть скриншот" : "Увеличить скриншот экрана"}
 							title={isExpanded ? "Свернуть скриншот (Esc)" : "Увеличить скриншот"}
 							data-testid={`kb-screen-zoom-btn-${screenId}`}
-							className="shrink-0"
+							className="shrink-0 max-md:min-h-[36px] max-md:h-9 max-md:min-w-[36px] max-md:px-2"
 						>
 							<span className="hidden sm:inline">{isExpanded ? "Свернуть" : "Увеличить"}</span>
 						</DenteButton>
 					</div>
 				) : null}
 
-				<div className="relative w-full">
+				<div className="relative w-full overflow-hidden">
 					{showFallbackSvg ? (
 						resolvedFallbackId === "install_windows" ? (
 							<>
@@ -310,14 +310,16 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 						/>
 					)}
 
-					{/* Интерактивный векторный слой аккуратных круглых выносок ① ② ③ ④ поверх реального экрана */}
+					{/* Интерактивный векторный слой аккуратных круглых выносок 1, 2, 3 поверх реального экрана */}
 					{!showFallbackSvg && callouts.length > 0 ? (
 						<div
-							className="pointer-events-none absolute inset-0"
+							className="pointer-events-none absolute inset-0 overflow-hidden"
 							aria-label="Метки областей на экране"
 						>
 							{callouts.map((callout) => {
 								const isActive = activeCallout?.number === callout.number;
+								const clampedLeftPct = Math.min(92, Math.max(8, callout.xPct));
+								const clampedTopPct = Math.min(86, Math.max(14, callout.yPct));
 								return (
 									<DenteButton
 										key={callout.number}
@@ -329,8 +331,8 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 										aria-pressed={isActive}
 										data-testid={`kb-screen-pin-${screenId}-${callout.number}`}
 										style={{
-											left: `${callout.xPct}%`,
-											top: `${callout.yPct}%`,
+											left: `${clampedLeftPct}%`,
+											top: `${clampedTopPct}%`,
 										}}
 										onClick={(event) => {
 											event.stopPropagation();
@@ -368,16 +370,16 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 
 			{!hideActiveCaption && activeCallout ? (
 				<figcaption
-					className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 flex items-start gap-2 text-xs"
+					className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2.5 flex items-start gap-2.5 text-xs"
 					data-testid={`kb-screen-caption-${screenId}`}
 				>
 					<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-fg)] inline-flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
 						{activeCallout.number}
 					</span>
-					<div className="min-w-0 flex-1">
-						<span className="font-semibold text-[var(--ink)]">{activeCallout.label}</span>
+					<div className="min-w-0 flex-1 flex flex-col gap-1">
+						<span className="font-semibold text-[var(--ink)] leading-snug break-words">{activeCallout.label}</span>
 						{activeCallout.hint ? (
-							<span className="text-[var(--ink-muted)]"> — {activeCallout.hint}</span>
+							<span className="text-[var(--ink-muted)] leading-snug break-words">{activeCallout.hint}</span>
 						) : null}
 					</div>
 				</figcaption>

@@ -301,6 +301,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             aria-label="Свернуть в панель у кресла"
             leftIcon={<Minimize2 size={15} className="shrink-0" />}
           />
+					<span className="copilot-studio-header-divider hidden md:block h-5 w-px bg-[var(--line)] mx-0.5 shrink-0" aria-hidden="true" />
           <DenteButton
             type="button"
             variant="secondary"
@@ -322,13 +323,13 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
             data-testid="copilot-mobile-patient-context"
             title={mobilePatientFullTitle}
           >
-            <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
               {ctxSnapshot.activeViewLabel ? (
                 <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0 whitespace-nowrap">
                   {ctxSnapshot.activeViewLabel}
                 </span>
               ) : null}
-              <span className="text-xs text-[var(--muted)] font-medium truncate min-w-0">
+              <span className="text-xs text-[var(--muted)] font-medium truncate min-w-0 flex-1">
                 {mobilePatientSubtitle}
               </span>
               {mobileFillPct > 0 ? (
@@ -347,6 +348,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
                 <DenteSegmented
                   size="sm"
                   ariaLabel="Режим работы ассистента"
+                  className="copilot-mode-segmented"
                   options={[
                     { value: "agent", label: "Агент" },
                     { value: "chat", label: "Чат" },

@@ -82,6 +82,41 @@
 	border-color: var(--line);
 }
 
+[data-theme="dark"] .shift-todo-item.priority-important,
+.dark .shift-todo-item.priority-important,
+[data-theme="oled"] .shift-todo-item.priority-important {
+	border-left-color: var(--warn-fg);
+}
+
+[data-theme="dark"] .shift-todo-priority.priority-urgent,
+.dark .shift-todo-priority.priority-urgent,
+[data-theme="oled"] .shift-todo-priority.priority-urgent {
+	background: var(--bad-bg);
+	color: var(--bad-fg);
+}
+
+[data-theme="dark"] .shift-todo-priority.priority-important,
+.dark .shift-todo-priority.priority-important,
+[data-theme="oled"] .shift-todo-priority.priority-important {
+	background: var(--warn-bg);
+	color: var(--warn-fg);
+}
+
+[data-theme="dark"] .shift-todo-priority.priority-routine,
+.dark .shift-todo-priority.priority-routine,
+[data-theme="oled"] .shift-todo-priority.priority-routine {
+	background: var(--paper);
+	color: var(--ink-2);
+}
+
+[data-theme="dark"] .mobile-shift-cabinet-chip,
+.dark .mobile-shift-cabinet-chip,
+[data-theme="oled"] .mobile-shift-cabinet-chip {
+	background: var(--paper-soft);
+	color: var(--ink);
+	border: 1px solid var(--line);
+}
+
 [data-theme="dark"] .mode-fit-card,
 .dark .mode-fit-card,
 [data-theme="dark"] .role-queue-card,

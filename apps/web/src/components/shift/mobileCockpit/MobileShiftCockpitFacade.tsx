@@ -29,9 +29,9 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 		appointments[0] ??
 		null;
 	const revenueDisplay = formatMoney(rublesToKopecks(props.totalRevenueRub ?? 0));
-	const payoutDisplay = formatMoney(
-		rublesToKopecks(isSoloDoctor ? (props.totalRevenueRub ?? 0) : (props.estimatedDoctorPayoutRub ?? 0)),
-	);
+	const payoutValue = isSoloDoctor ? (props.totalRevenueRub ?? 0) : (props.estimatedDoctorPayoutRub ?? 0);
+	const payoutDisplay = formatMoney(rublesToKopecks(payoutValue));
+	const payoutIsZero = payoutValue === 0;
 
 	return (
 		<main
@@ -105,9 +105,9 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									<DenteButton
 										type="button"
 										variant="secondary"
-										size="md"
+										size="sm"
 										fullWidth
-										className="min-h-[44px] h-11 rounded-xl"
+										className="min-h-[44px] h-11 rounded-xl text-sm"
 										onClick={() => props.onOpenPatientEmk?.(heroAppt.patientId)}
 										leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									>
@@ -215,7 +215,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 								<span className="flex items-center gap-1.5 text-[var(--ink-muted)] dente-money font-sans tabular-nums whitespace-nowrap">
 									<span className="whitespace-nowrap"><bdi dir="ltr">{t("nav.shiftMobileFinanceServices", { amount: revenueDisplay })}</bdi></span>
 									<span className="opacity-40" aria-hidden="true">·</span>
-									<span className="font-semibold text-[var(--primary-text,var(--primary))] whitespace-nowrap">
+									<span className={`font-semibold whitespace-nowrap ${payoutIsZero ? "text-[var(--ink-muted)]" : "text-[var(--primary-text,var(--primary))]"}`}>
 										<bdi dir="ltr">
 											{isSoloDoctor
 												? t("nav.shiftMobileFinanceTotal", { amount: payoutDisplay })
@@ -250,7 +250,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 				)}
 			</div>
 
-			<ShiftActionsToolbar {...props} {...state} primaryShiftToggleVariant="secondary" hideShiftToggleWhenClosed />
+			<ShiftActionsToolbar {...props} {...state} primaryShiftToggleVariant="secondary" hideShiftToggleWhenClosed hideCashOpsWhenInTabBar />
 		</main>
 	);
 };

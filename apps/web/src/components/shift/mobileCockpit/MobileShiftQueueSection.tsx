@@ -92,12 +92,12 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 					<div className="max-w-full overflow-x-auto no-scrollbar">
 						<DenteSegmented<"all" | "in_chair" | "waiting" | "payment">
 							size="sm"
-							fullWidth={false}
+							fullWidth
 							mobileLayout="default"
 							value={activePatientFilter}
 							onChange={setActivePatientFilter}
 							ariaLabel={t("nav.shiftMobileFilterAria")}
-							className="min-w-max"
+							className="w-full"
 							options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
 						/>
 					</div>

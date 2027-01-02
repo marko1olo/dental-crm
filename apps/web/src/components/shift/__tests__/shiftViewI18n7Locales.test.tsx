@@ -79,7 +79,7 @@ async function createLoadedStore(locale: SupportedUiLocale) {
 describe("ShiftView 7-locale i18n, RTL BiDi & ClinicWorkingHoursBlock 24h", () => {
 	it("1. Renders desktop + mobile ShiftView surfaces cleanly across all 7 locales with 0 Cyrillic leaks and LTR time ranges in RTL", async () => {
 		const expectedTokens: Record<SupportedUiLocale, readonly string[]> = {
-			"ru-RU": ["Пациенты за смену", "Сводка приёмов за день", "Касса смены и инкассация", "Смена врача"],
+			"ru-RU": ["Пациенты за смену", "Приёмы за день", "Касса смены и инкассация", "Смена врача"],
 			"en-US": ["Shift patients", "Today&#x27;s visits", "Shift cashbox &amp; cash drop", "Doctor shift"],
 			"kk-KZ": ["Ауысым пациенттері", "Күндік қабылдау жиынтығы", "Ауысым кассасы және инкассация", "Дәрігер ауысымы"],
 			"uz-Latn-UZ": ["Smena bemorlari", "Kunlik qabullar xulosasi", "Smena kassasi va inkassatsiya", "Shifokor smenasi"],

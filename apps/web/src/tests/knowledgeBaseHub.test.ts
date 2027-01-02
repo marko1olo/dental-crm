@@ -131,7 +131,7 @@ describe("Knowledge Base & Learning Hub — Live Illustrated Articles SSR & Clin
 			}),
 		);
 		assert.ok(openHtml.includes("Обучение и база знаний DENTE"));
-		assert.ok(openHtml.includes("Интерактивный тренажёр"));
+		assert.ok(openHtml.includes("Практика"));
 		assert.ok(openHtml.includes("Клавиши"));
 		assert.ok(openHtml.includes("Расписание и приём пациентов"));
 

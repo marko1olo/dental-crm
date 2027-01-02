@@ -32,7 +32,7 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 		<>
 			{hasToolbarActions && (
 				<div
-					className="flex items-center justify-end gap-2 px-4 pt-2 pb-1 shrink-0"
+					className={`grid gap-2 px-4 pt-2 pb-1 shrink-0 ${setIsSearchOpen && onGoToSchedule ? "grid-cols-2" : "grid-cols-1"}`}
 					data-testid="mobile-dialogs-content-toolbar"
 				>
 					{setIsSearchOpen && (
@@ -40,10 +40,11 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 							type="button"
 							variant="secondary"
 							size="sm"
+							fullWidth
 							onClick={() => setIsSearchOpen((prev) => !prev)}
 							aria-label="Поиск диалогов"
 							aria-pressed={isSearchOpen}
-							className="min-h-[44px] h-11 px-3 rounded-xl shrink-0"
+							className="min-h-[44px] h-11 px-3 rounded-xl justify-center"
 							data-testid="btn-mobile-messenger-search-toggle"
 							leftIcon={<Search className="w-4 h-4 shrink-0 text-current" />}
 						>
@@ -55,9 +56,10 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 							type="button"
 							variant="secondary"
 							size="sm"
+							fullWidth
 							onClick={onGoToSchedule}
 							aria-label="Перейти в расписание"
-							className="min-h-[44px] h-11 px-3 rounded-xl shrink-0"
+							className="min-h-[44px] h-11 px-3 rounded-xl justify-center"
 							data-testid="btn-mobile-messenger-schedule"
 							leftIcon={<Calendar className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 						>

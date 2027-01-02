@@ -1,4 +1,4 @@
-import { Bell, CheckSquare, MessageSquare, MoreHorizontal, Radio, Settings, Zap } from "lucide-react";
+import { Bell, CheckSquare, MessageSquare, Radio, Settings, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { openSettingsSection } from "../../settings/settingsDeepLink";
 import { DenteButton, DenteSegmented } from "../../ui";
@@ -57,12 +57,13 @@ export function CommunicationsChannelFilterBar({
 					variant="secondary"
 					size="sm"
 					onClick={onToggleMoreMenu}
-					className="!px-2"
 					data-testid="communications-more-menu-btn"
 					aria-label="Дополнительные действия связи"
-					title="Дополнительные действия: Профосмотры и реколлы, Расписание"
-					leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0 text-current" />}
-				/>
+					title="Дополнительные действия: Диалоги, Профосмотры и реколлы, Расписание"
+					aria-expanded={isMoreMenuOpen}
+				>
+					<span>Ещё</span>
+				</DenteButton>
 				<CommunicationsMoreMenu
 					isOpen={isMoreMenuOpen} onClose={onCloseMoreMenu}
 					onOpenRecallsHub={onOpenRecallsHub} onGoToSchedule={onGoToSchedule}
