@@ -255,7 +255,7 @@ describe("Knowledge Base & Learning Hub — Component SSR Rendering & Human Russ
 				initialTab: "schedule",
 			}),
 		);
-		assert.ok(openHtml.includes("Обучение и База знаний DENTE"));
+		assert.ok(openHtml.includes("Обучение и база знаний DENTE"));
 		assert.ok(openHtml.includes("Интерактивный тренажёр"));
 		assert.ok(openHtml.includes("Клавиши"));
 		assert.ok(openHtml.includes("Расписание и приём пациентов"));
@@ -332,7 +332,7 @@ describe("Knowledge Base & Learning Hub — All 12 Guides Live SSR & Clinical La
 				initialTab: "cashier",
 			}),
 		);
-		assert.equal(html.includes("Обучение и База знаний DENTE"), true);
+		assert.equal(html.includes("Обучение и база знаний DENTE"), true);
 		assert.equal(searchClinicalGuides("КЛКТ").some((g) => g.id === "imaging"), true);
 		assert.equal(getGuidesByCategory("finance").length >= 1, true);
 		assert.equal(GUIDE_CATEGORIES.length >= 3, true);

@@ -26,13 +26,22 @@ interface IdentityDocumentFieldsProps {
 	disabled?: boolean | undefined;
 }
 
+const IDENTITY_DOC_TYPE_SELECT_OPTIONS = [
+	{ value: "", label: "Не указан" },
+	...IDENTITY_DOCUMENT_TYPES.map((dt) => ({
+		value: dt.code,
+		label: dt.labelRu,
+	})),
+];
+
 export const IdentityDocumentFields: React.FC<IdentityDocumentFieldsProps> = ({
 	patient, onUpdatePatient, disabled = false,
 }) => {
-	const resolvedDocType: IdentityDocType =
-		(typeof patient?.docType === "string" && patient.docType.trim()
-			? toIdentityDocType(patient.docType)
-			: mapFnsCodeToUiDocType(patient?.identityDocumentType)) ?? "passport_rf";
+	const rawDocType =
+		typeof patient?.docType === "string" && patient.docType.trim()
+			? toIdentityDocType(patient.docType.trim())
+			: mapFnsCodeToUiDocType(patient?.identityDocumentType) ?? "";
+	const resolvedDocType: IdentityDocType | "" = rawDocType;
 
 	return (
 		<>
@@ -49,15 +58,32 @@ export const IdentityDocumentFields: React.FC<IdentityDocumentFieldsProps> = ({
 						testId="select-doc-type"
 						value={resolvedDocType}
 						onChange={(val) => {
-							const nextDocType = toIdentityDocType(val);
+							const trimmed = val.trim();
+							if (!trimmed) {
+								onUpdatePatient?.("docType", "");
+								onUpdatePatient?.("identityDocumentType", "");
+								return;
+							}
+							const nextDocType = toIdentityDocType(trimmed);
+							const nextFnsCode = mapUiDocTypeToFnsCode(nextDocType) ?? "";
+							if (resolvedDocType === "passport_rf" && nextDocType !== "passport_rf") {
+								const combined = `${patient?.passportSeries ?? ""} ${patient?.passportNumber ?? ""}`.trim();
+								onUpdatePatient?.("passportSeries", "");
+								if (combined) {
+									onUpdatePatient?.("passportNumber", combined);
+								}
+							} else if (resolvedDocType !== "passport_rf" && nextDocType === "passport_rf") {
+								const rawCombined = (patient?.passportNumber || patient?.passportSeries || "").replace(/\D/g, "");
+								if (rawCombined) {
+									onUpdatePatient?.("passportSeries", rawCombined.slice(0, 4));
+									onUpdatePatient?.("passportNumber", rawCombined.slice(4, 10));
+								}
+							}
 							onUpdatePatient?.("docType", nextDocType);
-							onUpdatePatient?.("identityDocumentType", mapUiDocTypeToFnsCode(nextDocType) ?? "");
+							onUpdatePatient?.("identityDocumentType", nextFnsCode);
 						}}
 						disabled={disabled}
-						options={IDENTITY_DOCUMENT_TYPES.map((dt) => ({
-							value: dt.code,
-							label: dt.labelRu,
-						}))}
+						options={IDENTITY_DOC_TYPE_SELECT_OPTIONS}
 					/>
 				</div>
 			</div>
@@ -106,7 +132,7 @@ export const IdentityDocumentFields: React.FC<IdentityDocumentFieldsProps> = ({
 						className="text-xs"
 						value={patient?.passportIssuedBy ?? ""}
 						onChange={(e) => onUpdatePatient?.("passportIssuedBy", e.target.value)}
-						placeholder="Отделом УФМС России по гор. Москве..." disabled={disabled} data-testid="input-passport-issued-by"
+						placeholder="Название органа выдачи" disabled={disabled} data-testid="input-passport-issued-by"
 					/>
 				</div>
 			) : (

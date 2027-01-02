@@ -170,7 +170,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 							className="w-4 h-4 text-[var(--primary-text)] shrink-0"
 							aria-hidden="true"
 						/>
-						<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug truncate">
+						<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug break-words">
 							{track.headline}
 						</h3>
 					</div>
@@ -212,7 +212,7 @@ export const RoleOnboardingPanel: React.FC<RoleOnboardingPanelProps> = React.mem
 					</DenteBadge>
 					<span
 						data-testid="role-onboarding-counter"
-						className="text-xs text-[var(--ink-muted)] font-mono tabular-nums whitespace-nowrap shrink-0"
+						className="text-xs text-[var(--ink-muted)] font-sans tabular-nums whitespace-nowrap shrink-0"
 					>
 						{completedCount} из {track.steps.length}
 					</span>

@@ -34,7 +34,19 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 			Вид документа
 			<DenteSelect
 				value={selectedDocType}
-				onChange={(val) => updateDraft("identityDocumentType", val)}
+				onChange={(val) => {
+					const prevType = selectedDocType;
+					updateDraft("identityDocumentType", val);
+					if (prevType === "21" && val !== "21") {
+						return;
+					}
+					if (val === "21" && draft.identityDocument) {
+						const digits = draft.identityDocument.replace(/\D/g, "");
+						if (digits.length === 10) {
+							updateDraft("identityDocument", formatRussianPassport(draft.identityDocument));
+						}
+					}
+				}}
 				options={IDENTITY_DOC_TYPE_OPTIONS}
 				testId="select-patient-admin-doc-type"
 			/>
@@ -51,6 +63,11 @@ export const PatientIdentityFields: React.FC<PatientIdentityFieldsProps> = ({
 					)
 				}
 				placeholder={isRfPassport ? "0000 000000" : "Серия и номер документа"}
+				hint={
+					isRfPassport && draft.identityDocument.trim().length > 0 && !/^\d{4}\s\d{6}$/.test(draft.identityDocument.trim())
+						? "Для паспорта РФ нужны 4 цифры серии и 6 цифр номера."
+						: undefined
+				}
 				data-testid="input-patient-admin-identity-doc"
 			/>
 		</label>

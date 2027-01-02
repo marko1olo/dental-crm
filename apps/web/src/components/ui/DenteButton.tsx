@@ -43,22 +43,12 @@ const VARIANT_CLASSES: Readonly<Record<DenteButtonVariant, string>> = {
 		"bg-transparent hover:bg-[var(--bad-bg)] text-[var(--bad-fg)] border border-transparent",
 };
 
-const SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
-	sm: "h-8 min-h-[32px] px-2.5 rounded-lg text-xs gap-1.5 max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm max-md:rounded-xl",
-	md: "h-9 min-h-[36px] px-3.5 rounded-lg text-sm gap-2 max-md:min-h-[44px] max-md:h-11 max-md:px-4 max-md:text-base max-md:rounded-xl",
-	lg: "h-11 min-h-[44px] px-4 rounded-xl text-sm gap-2 max-md:min-h-[52px] max-md:h-[52px] max-md:text-base",
-};
-
-const MULTILINE_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
-	sm: "min-h-[32px] h-auto px-2.5 py-2 rounded-lg text-xs gap-1.5 max-md:min-h-[44px] max-md:h-auto max-md:px-3.5 max-md:text-sm max-md:rounded-xl",
-	md: "min-h-[36px] h-auto px-3.5 py-2.5 rounded-lg text-sm gap-2 max-md:min-h-[44px] max-md:h-auto max-md:px-4 max-md:text-base max-md:rounded-xl",
-	lg: "min-h-[44px] h-auto px-4 py-3 rounded-xl text-sm gap-2 max-md:min-h-[52px] max-md:h-auto max-md:text-base",
-};
-
-const ICON_ONLY_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
-	sm: "h-8 min-h-[32px] w-8 min-w-[32px] px-0 rounded-lg text-xs gap-0 max-md:min-h-[44px] max-md:h-11 max-md:w-11 max-md:min-w-[44px] max-md:px-0 max-md:rounded-xl dente-ui-btn--icon-only",
-	md: "h-9 min-h-[36px] w-9 min-w-[36px] px-0 rounded-lg text-sm gap-0 max-md:min-h-[44px] max-md:h-11 max-md:w-11 max-md:min-w-[44px] max-md:px-0 max-md:rounded-xl dente-ui-btn--icon-only",
-	lg: "h-11 min-h-[44px] w-11 min-w-[44px] px-0 rounded-xl text-sm gap-0 max-md:min-h-[52px] max-md:h-[52px] max-md:w-[52px] max-md:min-w-[52px] max-md:px-0 dente-ui-btn--icon-only",
+/* Sizing/padding/radius/font-size live in uiPrimitives.css under :where(.dente-ui-btn[data-size=...])
+ * inside @layer components so consumer Tailwind utilities win cleanly without [&.dente-ui-btn]: overrides. */
+const ICON_ONLY_MARKER_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
+	sm: "dente-ui-btn--icon-only",
+	md: "dente-ui-btn--icon-only",
+	lg: "dente-ui-btn--icon-only",
 };
 
 const ICON_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
@@ -154,10 +144,8 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 		const resolvedSizeClass = isPin
 			? "w-8 h-8 min-w-[32px] min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] p-0 gap-0 rounded-full bg-transparent hover:bg-transparent border-0 shadow-none"
 			: isIconOnly
-				? ICON_ONLY_SIZE_CLASSES[size]
-				: multiline
-					? MULTILINE_SIZE_CLASSES[size]
-					: SIZE_CLASSES[size];
+				? ICON_ONLY_MARKER_CLASSES[size]
+				: "";
 
 		const classTokens = className.length > 0 ? className.split(/\s+/) : [];
 		const hasExplicitBaseDisplay = classTokens.some((cls) => BASE_DISPLAY_CLASSES.has(cls));
@@ -169,6 +157,10 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 				type={type}
 				disabled={effectiveDisabled}
 				aria-busy={loading ? "true" : undefined}
+				data-size={isPin ? undefined : size}
+				data-multiline={!isPin && !isIconOnly && multiline ? "true" : undefined}
+				data-icon-only={!isPin && isIconOnly ? "true" : undefined}
+				data-shape={isPin ? "pin" : undefined}
 				onClick={handleClick}
 				className={[
 					"dente-ui-btn box-border appearance-none font-[inherit] items-center justify-center shrink-0 font-medium leading-tight cursor-pointer",

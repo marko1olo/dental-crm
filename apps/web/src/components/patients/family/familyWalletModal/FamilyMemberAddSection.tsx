@@ -4,7 +4,7 @@
  * Follows Mandates 8am, 8e, 8n, and Apple HIG.
  */
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Plus, UserPlus, Users, Search, Check, X } from "lucide-react";
 import { searchPatientsList, type FamilyGroupListItem } from "../../../../services/patientsApi";
 import { DenteButton, DenteCheckbox, DenteInput } from "../../../ui";
@@ -50,18 +50,64 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 		const [canSpend, setCanSpend] = useState(false);
 		const [joinCanSpend, setJoinCanSpend] = useState(false);
 		const [isSubmitting, setIsSubmitting] = useState(false);
-		const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+		const [actionError, setActionError] = useState<string | null>(null);
+		const [searchError, setSearchError] = useState<string | null>(null);
+		const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+		const searchSeqRef = useRef(0);
+		const searchAbortRef = useRef<AbortController | null>(null);
+		const groupSearchSeqRef = useRef(0);
+		const hasAutoSeededGroupNameRef = useRef(false);
+		const prevPatientIdRef = useRef(currentPatientId);
+
+		const resetDraft = useCallback(() => {
+			if (searchTimeoutRef.current) {
+				clearTimeout(searchTimeoutRef.current);
+				searchTimeoutRef.current = null;
+			}
+			searchAbortRef.current?.abort();
+			searchAbortRef.current = null;
+			searchSeqRef.current += 1;
+			groupSearchSeqRef.current += 1;
+			setIsOpen(false);
+			setSelectedPatient(null);
+			setSearchQuery("");
+			setSearchResults([]);
+			setSearchError(null);
+			setCanSpend(false);
+			setJoinCanSpend(false);
+			setExistingGroups([]);
+			setGroupSearchQuery("");
+			setActionError(null);
+		}, []);
 
 		useEffect(() => {
-			if (!groupName && currentPatientName) {
-				const surname = currentPatientName.split(" ")[0] || "";
-				setGroupName(surname ? `Семья ${surname}` : "Семейный счёт");
+			if (prevPatientIdRef.current !== currentPatientId) {
+				prevPatientIdRef.current = currentPatientId;
+				hasAutoSeededGroupNameRef.current = false;
+				setGroupName("");
+				resetDraft();
 			}
-		}, [currentPatientName, groupName]);
+		}, [currentPatientId, resetDraft]);
+
+		useEffect(() => {
+			if (!hasAutoSeededGroupNameRef.current && currentPatientName) {
+				const surname = currentPatientName.trim().split(/\s+/)[0] || "";
+				setGroupName(surname ? `Семья ${surname}` : "Семейный счёт");
+				hasAutoSeededGroupNameRef.current = true;
+			}
+		}, [currentPatientName]);
 
 		useEffect(() => {
 			if (!searchQuery.trim() || searchQuery.trim().length < 2) {
+				if (searchTimeoutRef.current) {
+					clearTimeout(searchTimeoutRef.current);
+					searchTimeoutRef.current = null;
+				}
+				searchAbortRef.current?.abort();
+				searchAbortRef.current = null;
+				searchSeqRef.current += 1;
 				setSearchResults([]);
+				setSearchError(null);
 				return;
 			}
 
@@ -69,22 +115,72 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 				clearTimeout(searchTimeoutRef.current);
 			}
 
-			searchTimeoutRef.current = setTimeout(async () => {
-				try {
-					const patientsList = await searchPatientsList(searchQuery, 10);
-					const filtered = patientsList.filter(
-						(p) => p.id !== currentPatientId && !existingMemberIds.includes(p.id),
-					);
-					setSearchResults(filtered);
-				} catch (err) {
-					logger.warn("Patient search for family member failed", err);
-				}
+			const querySnapshot = searchQuery;
+			searchTimeoutRef.current = setTimeout(() => {
+				searchAbortRef.current?.abort();
+				const controller = new AbortController();
+				searchAbortRef.current = controller;
+				const reqSeq = ++searchSeqRef.current;
+				setSearchError(null);
+				void searchPatientsList(querySnapshot, 10, { signal: controller.signal })
+					.then((patientsList) => {
+						if (reqSeq !== searchSeqRef.current || controller.signal.aborted) return;
+						const filtered = patientsList.filter(
+							(p) => p.id !== currentPatientId && !existingMemberIds.includes(p.id),
+						);
+						setSearchResults(filtered);
+					})
+					.catch((err: unknown) => {
+						if (
+							reqSeq !== searchSeqRef.current ||
+							controller.signal.aborted ||
+							(err instanceof Error && err.name === "AbortError")
+						) {
+							return;
+						}
+						logger.warn("Patient search for family member failed", err);
+						setSearchError(
+							err instanceof Error
+								? err.message
+								: "Не удалось найти пациентов. Повторите поиск.",
+						);
+					});
 			}, 250);
 
 			return () => {
-				if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+				if (searchTimeoutRef.current) {
+					clearTimeout(searchTimeoutRef.current);
+					searchTimeoutRef.current = null;
+				}
+				searchAbortRef.current?.abort();
 			};
 		}, [searchQuery, currentPatientId, existingMemberIds]);
+
+		const runGroupSearch = () => {
+			if (!onSearchFamilyGroups) return;
+			const reqSeq = ++groupSearchSeqRef.current;
+			setIsSearchingGroups(true);
+			setActionError(null);
+			void onSearchFamilyGroups(groupSearchQuery)
+				.then((items) => {
+					if (reqSeq !== groupSearchSeqRef.current) return;
+					setExistingGroups(items);
+				})
+				.catch((err: unknown) => {
+					if (reqSeq !== groupSearchSeqRef.current) return;
+					logger.warn("Family group search failed", err);
+					setActionError(
+						err instanceof Error
+							? err.message
+							: "Не удалось найти семейные группы. Повторите попытку.",
+					);
+				})
+				.finally(() => {
+					if (reqSeq === groupSearchSeqRef.current) {
+						setIsSearchingGroups(false);
+					}
+				});
+		};
 
 		const handleCreateGroup = async (e: React.FormEvent) => {
 			e.preventDefault();
@@ -95,9 +191,17 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 			}
 			if (!onCreateFamilyGroup) return;
 			setIsSubmitting(true);
+			setActionError(null);
 			try {
 				await onCreateFamilyGroup(groupName.trim());
-				setIsOpen(false);
+				resetDraft();
+			} catch (err: unknown) {
+				logger.warn("Create family group failed", err);
+				setActionError(
+					err instanceof Error
+						? err.message
+						: "Не удалось создать семейную группу. Повторите попытку.",
+				);
 			} finally {
 				setIsSubmitting(false);
 			}
@@ -112,15 +216,41 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 			}
 			if (!onAddMember) return;
 			setIsSubmitting(true);
+			setActionError(null);
 			try {
 				await onAddMember(selectedPatient.id, canSpend);
-				setSelectedPatient(null);
-				setSearchQuery("");
-				setSearchResults([]);
-				setIsOpen(false);
+				resetDraft();
+			} catch (err: unknown) {
+				logger.warn("Add family member failed", err);
+				setActionError(
+					err instanceof Error
+						? err.message
+						: "Не удалось прикрепить пациента к семье. Повторите попытку.",
+				);
 			} finally {
 				setIsSubmitting(false);
 			}
+		};
+
+		const handleJoinGroup = (groupId: string) => {
+			if (!onJoinFamilyGroup || isSubmitting) return;
+			setIsSubmitting(true);
+			setActionError(null);
+			void onJoinFamilyGroup(groupId, joinCanSpend)
+				.then(() => {
+					resetDraft();
+				})
+				.catch((err: unknown) => {
+					logger.warn("Join family group failed", err);
+					setActionError(
+						err instanceof Error
+							? err.message
+							: "Не удалось присоединить пациента к семье. Повторите попытку.",
+					);
+				})
+				.finally(() => {
+					setIsSubmitting(false);
+				});
 		};
 
 		if (!familyGroupId) {
@@ -144,7 +274,11 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 						<DenteInput
 							type="text"
 							value={groupName}
-							onChange={(e) => setGroupName(e.target.value)}
+							onChange={(e) => {
+								hasAutoSeededGroupNameRef.current = true;
+								setGroupName(e.target.value);
+								setActionError(null);
+							}}
 							placeholder="Название (например, Семейный счёт)"
 							containerClassName="flex-1"
 							data-testid="input-create-family-group-name"
@@ -161,6 +295,24 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 							<span>Создать семью</span>
 						</DenteButton>
 					</form>
+
+					{actionError && (
+						<div
+							role="alert"
+							data-testid="family-group-action-error"
+							className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] px-2.5 py-2 text-xs text-[var(--bad-fg)]"
+						>
+							<span>{actionError}</span>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setActionError(null)}
+							>
+								Понятно
+							</DenteButton>
+						</div>
+					)}
 
 					{onSearchFamilyGroups && onJoinFamilyGroup && (
 						<div className="pt-2 border-t border-[var(--line-subtle)] flex flex-col gap-2">
@@ -180,12 +332,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 									size="sm"
 									disabled={isSearchingGroups}
 									className="shrink-0"
-									onClick={() => {
-										setIsSearchingGroups(true);
-										void onSearchFamilyGroups(groupSearchQuery)
-											.then((items) => setExistingGroups(items))
-											.finally(() => setIsSearchingGroups(false));
-									}}
+									onClick={runGroupSearch}
 									data-testid="btn-search-existing-family-groups"
 								>
 									{isSearchingGroups ? "Ищем" : "Найти"}
@@ -213,10 +360,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 													variant="secondary"
 													size="sm"
 													disabled={isSubmitting}
-													onClick={() => {
-														setIsSubmitting(true);
-														void onJoinFamilyGroup(group.id, joinCanSpend).finally(() => setIsSubmitting(false));
-													}}
+													onClick={() => handleJoinGroup(group.id)}
 													data-testid={`btn-join-family-group-${group.id}`}
 												>
 													Присоединить
@@ -256,17 +400,31 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 								type="button"
 								variant="ghost"
 								size="sm"
-								onClick={() => {
-									setIsOpen(false);
-									setSelectedPatient(null);
-									setSearchQuery("");
-								}}
+								onClick={resetDraft}
 								className="w-7 h-7 md:min-h-[28px] md:min-w-[28px] max-md:min-h-[44px] max-md:min-w-[44px] max-md:h-11 max-md:w-11 p-0 text-[var(--muted)] hover:text-[var(--ink)]"
 								title="Отмена"
 								aria-label="Отменить добавление родственника"
 								leftIcon={<X className="w-4 h-4 shrink-0" />}
 							/>
 						</div>
+
+						{actionError && (
+							<div
+								role="alert"
+								data-testid="family-member-action-error"
+								className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] px-2.5 py-2 text-xs text-[var(--bad-fg)]"
+							>
+								<span>{actionError}</span>
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setActionError(null)}
+								>
+									Понятно
+								</DenteButton>
+							</div>
+						)}
 
 						{selectedPatient ? (
 							<form onSubmit={handleAddSelectedMember} className="flex flex-col gap-3">
@@ -295,7 +453,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 								<DenteCheckbox
 									checked={canSpend}
 									onCheckedChange={setCanSpend}
-									label="Разрешить списание с общего семейного счета"
+									label="Разрешить списание с общего семейного счёта"
 								/>
 
 								<div className="flex items-center justify-end gap-2 pt-1">
@@ -303,10 +461,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 										type="button"
 										variant="secondary"
 										size="sm"
-										onClick={() => {
-											setIsOpen(false);
-											setSelectedPatient(null);
-										}}
+										onClick={resetDraft}
 									>
 										Отмена
 									</DenteButton>
@@ -360,7 +515,29 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 									</div>
 								)}
 
-								{searchQuery.trim().length >= 2 && searchResults.length === 0 && (
+								{searchError && (
+									<div
+										role="alert"
+										data-testid="family-member-search-error"
+										className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] px-2.5 py-2 text-xs text-[var(--bad-fg)]"
+									>
+										<span>{searchError}</span>
+										<DenteButton
+											type="button"
+											variant="secondary"
+											size="sm"
+											onClick={() => {
+												const q = searchQuery;
+												setSearchQuery("");
+												setTimeout(() => setSearchQuery(q), 0);
+											}}
+										>
+											Повторить
+										</DenteButton>
+									</div>
+								)}
+
+								{!searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
 									<span className="text-[11px] text-[var(--muted)] px-1">
 										Пациенты не найдены
 									</span>

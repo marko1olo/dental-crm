@@ -52,20 +52,18 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 				if (onClick) {
 					e.stopPropagation();
 					onClick();
-					return;
 				}
-				e.stopPropagation();
 			}}
 			className="font-bold px-2.5 shadow-2xs hover:border-[var(--teal)] gap-1.5 text-xs"
 			data-testid={`sentiment-badge-${info.type}`}
-			title={`${info.label} • ${info.shortLabel}`}
+			title={`${info.label} · ${info.shortLabel}`}
 			leftIcon={
 				info.type === "loyal_vip" ? (
-					<Crown className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+					<Crown className="w-3.5 h-3.5 text-[var(--ok-fg)] shrink-0" />
 				) : info.type === "cancellation_risk" ? (
-					<Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+					<Clock className="w-3.5 h-3.5 text-[var(--warn-fg)] shrink-0" />
 				) : info.type === "strict_ids_required" ? (
-					<ShieldAlert className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+					<ShieldAlert className="w-3.5 h-3.5 text-[var(--bad-fg)] shrink-0" />
 				) : (
 					<UserCheck className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
 				)
@@ -104,7 +102,7 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 								/>
 							</div>
 							<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{info.description}</p>
-							<div className="text-xs font-medium text-[var(--teal-text)] bg-[var(--paper-soft)] p-2 rounded-lg">{info.clinicalDirective}</div>
+							<div className="text-xs font-medium text-[var(--primary-text)] bg-[var(--paper-soft)] p-2 rounded-lg">{info.clinicalDirective}</div>
 						</div>
 					)}
 				</DentePopover>

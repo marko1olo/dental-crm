@@ -35,6 +35,12 @@ export function PatientPassportFields({
 }: PatientPassportFieldsProps) {
 	const selectedDocType = identityDocumentType ?? "";
 	const isRfPassport = selectedDocType === "21";
+	const docMismatchHint =
+		isRfPassport &&
+		(identityDocument ?? "").trim().length > 0 &&
+		!/^\d{4}\s\d{6}$/.test((identityDocument ?? "").trim())
+			? "Для паспорта РФ нужны 4 цифры серии и 6 цифр номера."
+			: undefined;
 	const docLabel = (() => {
 		if (selectedDocType === "03") return "Свидетельство о рождении";
 		if (selectedDocType === "07") return "Военный билет";
@@ -114,7 +120,7 @@ export function PatientPassportFields({
 						)
 					}
 					error={validationErrors.identityDocument}
-					hint="Не блокирует регистрацию. Можно внести позже при оформлении договора."
+					hint={docMismatchHint ?? "Можно внести позже при оформлении договора."}
 				/>
 			</div>
 

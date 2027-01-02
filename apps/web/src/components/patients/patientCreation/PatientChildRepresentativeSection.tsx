@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import React from "react";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import { DenteButton, DenteInput } from "../../ui";
 import { CHILD_REPRESENTATIVE_ROLES } from "./constants";
 
@@ -24,6 +25,8 @@ export function PatientChildRepresentativeSection({
 	onCopyChildPhone,
 	hasEffectivePhone,
 }: PatientChildRepresentativeSectionProps) {
+	const { countryCode } = useClinicLocale();
+	const phonePlaceholder = getSamplePhoneForCountry(countryCode);
 	return (
 		<div
 			className="p-3 rounded-xl border border-[var(--teal-border)] bg-[var(--teal-surface)] space-y-2.5 mt-2 animate-in fade-in duration-200"
@@ -34,7 +37,7 @@ export function PatientChildRepresentativeSection({
 					<Users size={14} className="text-[var(--teal-text)] shrink-0" />
 					<span>Привязка родителя / опекуна</span>
 				</div>
-				<span className="text-[11px] text-[var(--muted)]">Быстрое оформление • Для записи и звонков</span>
+				<span className="text-[11px] text-[var(--muted)]">Для записи и звонков</span>
 			</div>
 
 			<div className="flex items-center gap-1.5 flex-wrap">
@@ -64,7 +67,7 @@ export function PatientChildRepresentativeSection({
 						id="patient-create-parent-name"
 						label="Имя родителя"
 						type="text"
-						placeholder="Например: Анна Смирнова"
+						placeholder="Имя и фамилия"
 						value={parentName}
 						onChange={(e) => onParentNameChange(e.target.value)}
 						className="text-xs"
@@ -73,7 +76,7 @@ export function PatientChildRepresentativeSection({
 				</div>
 
 				<div className="create-patient-form-field">
-					<div className="flex items-center justify-between">
+					<div className="flex items-center justify-between gap-2">
 						<label htmlFor="patient-create-parent-phone" className="create-patient-label text-xs">
 							Телефон родителя
 						</label>
@@ -83,8 +86,8 @@ export function PatientChildRepresentativeSection({
 								variant="ghost"
 								size="sm"
 								onClick={onCopyChildPhone}
-								className="text-[10px] text-[var(--teal-text)] hover:underline font-semibold h-auto min-h-0 p-0"
-								title="Скопировать телефон ребенка родителю"
+								className="text-xs text-[var(--primary-text)] hover:underline font-semibold md:h-auto md:min-h-0 md:p-0 max-md:min-h-[44px] max-md:px-2"
+								title="Скопировать телефон ребёнка родителю"
 								data-testid="btn-copy-child-phone"
 							>
 								Взять телефон ребёнка
@@ -95,7 +98,7 @@ export function PatientChildRepresentativeSection({
 						id="patient-create-parent-phone"
 						type="tel"
 						inputMode="tel"
-						placeholder="+7 (999) 000-00-00"
+						placeholder={phonePlaceholder}
 						value={parentPhone}
 						onChange={(e) => onParentPhoneChange(e.target.value)}
 						className="text-xs"

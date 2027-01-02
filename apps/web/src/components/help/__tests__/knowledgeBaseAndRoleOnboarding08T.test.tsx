@@ -767,7 +767,7 @@ describe("Legacy clinicalHelpCatalog.ts Registry, Synonyms, Closed Modal & Topba
 		const scheduleHtml = renderToStaticMarkup(
 			React.createElement(KnowledgeBaseHubModal, { isOpen: true, onClose: () => {}, initialTab: "schedule" }),
 		);
-		assert.ok(scheduleHtml.includes("Обучение и База знаний DENTE"));
+		assert.ok(scheduleHtml.includes("Обучение и база знаний DENTE"));
 		assert.ok(scheduleHtml.includes("Интерактивный тренажёр"));
 		assert.ok(scheduleHtml.includes("Клавиши"));
 		assert.ok(scheduleHtml.includes("Расписание и приём пациентов"));
@@ -775,7 +775,7 @@ describe("Legacy clinicalHelpCatalog.ts Registry, Synonyms, Closed Modal & Topba
 		const cashierHtml = renderToStaticMarkup(
 			React.createElement(KnowledgeBaseHubModal, { isOpen: true, onClose: () => {}, initialTab: "cashier" }),
 		);
-		assert.ok(cashierHtml.includes("Обучение и База знаний DENTE"));
+		assert.ok(cashierHtml.includes("Обучение и база знаний DENTE"));
 	});
 
 	it("4. workspaceTopbarLabels provides learning button configuration", () => {

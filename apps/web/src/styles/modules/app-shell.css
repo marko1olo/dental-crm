@@ -190,6 +190,22 @@
 	animation: fade-up 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+html.low-spec-mode .role-switcher-options,
+.low-spec-mode .role-switcher-options,
+html[data-perf="low"] .role-switcher-options {
+	animation: none;
+	opacity: 1;
+	transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.role-switcher-options {
+		animation: none;
+		opacity: 1;
+		transform: none;
+	}
+}
+
 /* ───────────────────────────────────────────────
    BRAND MARK SUBTLE ANIMATION
    ─────────────────────────────────────────────── */

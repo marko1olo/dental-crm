@@ -17,8 +17,13 @@ export const ForeignIdentityDocumentFields: React.FC<ForeignIdentityDocumentFiel
 				label="Серия и номер документа"
 				type="text"
 				className="text-xs"
-				value={patient?.passportNumber ?? patient?.passportSeries ?? ""}
-				onChange={(e) => onUpdatePatient?.("passportNumber", e.target.value)}
+				value={patient?.passportNumber || patient?.passportSeries || ""}
+				onChange={(e) => {
+					if (patient?.passportSeries) {
+						onUpdatePatient?.("passportSeries", "");
+					}
+					onUpdatePatient?.("passportNumber", e.target.value);
+				}}
 				placeholder="Серия и номер документа" disabled={disabled} data-testid="input-passport-number"
 			/>
 

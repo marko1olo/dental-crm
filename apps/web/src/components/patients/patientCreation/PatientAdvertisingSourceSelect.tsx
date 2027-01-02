@@ -23,13 +23,13 @@ export function PatientAdvertisingSourceSelect({
 					<Megaphone size={14} className="text-[var(--teal-text)]" />
 					Рекламный источник{" "}
 					{requireAdvertisingSource ? (
-						<span className="text-rose-500 font-bold">*</span>
+						<span className="text-[var(--bad-fg)] font-bold">*</span>
 					) : (
 						<span className="text-xs text-[var(--muted)] font-normal">(для аналитики)</span>
 					)}
 				</span>
 				{requireAdvertisingSource && (
-					<span className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">
+					<span className="text-[11px] text-[var(--warn-fg)] font-medium">
 						Обязательно по настройке клиники
 					</span>
 				)}

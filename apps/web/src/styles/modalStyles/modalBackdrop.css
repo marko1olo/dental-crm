@@ -12,7 +12,7 @@
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	z-index: var(--z-modal-overlay, 110);
-	animation: modal-fade-in 0.2s ease-out;
+	animation: modal-fade-in 0.2s ease-out forwards;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -27,15 +27,29 @@
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
 	z-index: var(--z-drawer-overlay, 100);
-	animation: modal-fade-in 0.2s ease-out;
+	animation: modal-fade-in 0.2s ease-out forwards;
 }
 
 /* Low-performance hardware fallback */
 html[data-perf="low"] .modal-overlay,
-html[data-perf="low"] .drawer-overlay {
+html[data-perf="low"] .drawer-overlay,
+html.low-spec-mode .modal-overlay,
+html.low-spec-mode .drawer-overlay,
+.low-spec-mode .modal-overlay,
+.low-spec-mode .drawer-overlay {
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 	background: rgba(15, 23, 42, 0.75);
+	animation: none;
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.modal-overlay,
+	.drawer-overlay {
+		animation: none;
+		opacity: 1;
+	}
 }
 
 /* Standard Fade-in Keyframes */

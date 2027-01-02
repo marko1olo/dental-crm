@@ -6,7 +6,7 @@
  * POST /api/integrations/booking-channels/:channelCode/resync-slots.
  */
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
 	BOOKING_CHANNEL_CODES,
 	basisPointsFromPercent,
@@ -155,6 +155,11 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [busyKey, setBusyKey] = useState<string | null>(null);
 	const [lastResyncSummary, setLastResyncSummary] = useState<string | null>(null);
+	const selectedChannelRef = useRef<BookingChannelCode>(selectedChannel);
+	selectedChannelRef.current = selectedChannel;
+	const loadSeqRef = useRef(0);
+	const loadAbortRef = useRef<AbortController | null>(null);
+	const dirtyFieldsRef = useRef(false);
 
 	const hydrateFormFromChannels = useCallback(
 		(list: readonly BookingChannelEntry[], code: BookingChannelCode) => {
@@ -178,18 +183,33 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 			setWebhookSecret("");
 			setCommissionInputError(null);
 			setHorizonInputError(null);
+			dirtyFieldsRef.current = false;
 		},
 		[],
 	);
 
-	const loadChannels = useCallback(async () => {
+	const loadChannels = useCallback(async (options?: { readonly forceHydrate?: boolean | undefined }) => {
+		loadAbortRef.current?.abort();
+		const controller = new AbortController();
+		loadAbortRef.current = controller;
+		const reqSeq = ++loadSeqRef.current;
 		setIsLoading(true);
 		setLoadError(null);
 		try {
-			const list = await fetchBookingChannelsApi();
+			const list = await fetchBookingChannelsApi({ signal: controller.signal });
+			if (reqSeq !== loadSeqRef.current || controller.signal.aborted) return;
 			setChannels(list);
-			hydrateFormFromChannels(list, selectedChannel);
+			if (options?.forceHydrate || !dirtyFieldsRef.current) {
+				hydrateFormFromChannels(list, selectedChannelRef.current);
+			}
 		} catch (err: unknown) {
+			if (
+				reqSeq !== loadSeqRef.current ||
+				controller.signal.aborted ||
+				(err instanceof Error && err.name === "AbortError")
+			) {
+				return;
+			}
 			clientLogger.warn("[BookingChannelsSettingsCard] Load booking channels failed", err);
 			setLoadError(
 				err instanceof Error
@@ -197,12 +217,18 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 					: "Не удалось загрузить каналы онлайн-записи. Повторите попытку.",
 			);
 		} finally {
-			setIsLoading(false);
+			if (reqSeq === loadSeqRef.current) {
+				setIsLoading(false);
+			}
 		}
-	}, [hydrateFormFromChannels, selectedChannel]);
+	}, [hydrateFormFromChannels]);
 
 	useEffect(() => {
 		void loadChannels();
+		return () => {
+			loadAbortRef.current?.abort();
+			loadSeqRef.current += 1;
+		};
 	}, [loadChannels]);
 
 	const handleSelectChannel = (next: string) => {
@@ -212,6 +238,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 			return;
 		}
 		setSelectedChannel(code);
+		selectedChannelRef.current = code;
 		setLastResyncSummary(null);
 		hydrateFormFromChannels(channels, code);
 	};
@@ -281,7 +308,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 				`Канал «${CHANNEL_LABELS_RU[selectedChannel]}» сохранён`,
 				"success",
 			);
-			await loadChannels();
+			await loadChannels({ forceHydrate: true });
 		});
 	};
 
@@ -289,19 +316,21 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 		const parsedHorizon = slotHorizonInput.trim() === ""
 			? 30
 			: parseStrictFiniteNumber(slotHorizonInput);
-		if (parsedHorizon === null || !Number.isInteger(parsedHorizon) || parsedHorizon < 1 || parsedHorizon > 90) {
-			setHorizonInputError("Для выгрузки слотов укажите от 1 до 90 дней.");
-			showToast("Проверьте горизонт слотов: от 1 до 90 дней", "warning");
+		if (parsedHorizon === null || !Number.isInteger(parsedHorizon) || parsedHorizon < 1 || parsedHorizon > 365) {
+			setHorizonInputError("Укажите целое число дней от 1 до 365.");
+			showToast("Проверьте горизонт слотов: от 1 до 365 дней", "warning");
 			return;
 		}
 		setHorizonInputError(null);
-		const horizonDays = parsedHorizon;
+		const horizonDays = Math.min(parsedHorizon, 90);
 		void runStep("resync", async () => {
 			const res = await resyncBookingChannelSlotsApi(selectedChannel, {
 				...(activeClinicId ? { clinicId: activeClinicId } : {}),
 				horizonDays,
 			});
-			const msg = `Выгружено слотов за ${res.horizonDays} дн.: ${res.slotsExportedCount}`;
+			const msg = parsedHorizon > 90
+				? `Разовая выгрузка ограничена 90 дн. (в настройках ${parsedHorizon} дн.). Выгружено слотов за ${res.horizonDays} дн.: ${res.slotsExportedCount}`
+				: `Выгружено слотов за ${res.horizonDays} дн.: ${res.slotsExportedCount}`;
 			setLastResyncSummary(msg);
 			showToast(msg, "success");
 		});
@@ -339,7 +368,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 						type="button"
 						variant="ghost"
 						size="sm"
-						onClick={() => void loadChannels()}
+						onClick={() => void loadChannels({ forceHydrate: true })}
 						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />}
 					>
 						Обновить
@@ -354,7 +383,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 						type="button"
 						variant="secondary"
 						size="sm"
-						onClick={() => void loadChannels()}
+						onClick={() => void loadChannels({ forceHydrate: true })}
 					>
 						Повторить
 					</DenteButton>
@@ -375,7 +404,10 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 				<DenteInput
 					label="Идентификатор клиники на площадке"
 					value={externalClinicId}
-					onChange={(e) => setExternalClinicId(e.target.value)}
+					onChange={(e) => {
+						dirtyFieldsRef.current = true;
+						setExternalClinicId(e.target.value);
+					}}
 					placeholder="Например, clinic-4821"
 					data-testid="booking-channel-external-id-input"
 				/>
@@ -383,6 +415,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 					label="Модель комиссии"
 					value={commissionModel}
 					onChange={(val) => {
+						dirtyFieldsRef.current = true;
 						const nextModel = parseCommissionModel(val);
 						setCommissionModel(nextModel);
 						if (nextModel === "none") {
@@ -406,6 +439,7 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 						value={commissionValueInput}
 						error={commissionInputError ?? undefined}
 						onChange={(e) => {
+							dirtyFieldsRef.current = true;
 							setCommissionValueInput(e.target.value);
 							setCommissionInputError(null);
 						}}
@@ -421,7 +455,9 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 						label="Горизонт слотов, дн."
 						value={slotHorizonInput}
 						error={horizonInputError ?? undefined}
+						hint="Разовая выгрузка слотов ограничена 90 днями; сохранять можно до 365."
 						onChange={(e) => {
+							dirtyFieldsRef.current = true;
 							setSlotHorizonInput(e.target.value);
 							setHorizonInputError(null);
 						}}
@@ -433,7 +469,10 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 						type="password"
 						label="Секрет подписи вебхука (необязательно, от 8 символов)"
 						value={webhookSecret}
-						onChange={(e) => setWebhookSecret(e.target.value)}
+						onChange={(e) => {
+							dirtyFieldsRef.current = true;
+							setWebhookSecret(e.target.value);
+						}}
 						placeholder="Оставьте пустым, чтобы не менять текущий секрет"
 					/>
 				</div>
@@ -442,7 +481,10 @@ export const BookingChannelsSettingsCard: React.FC<BookingChannelsSettingsCardPr
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<DenteCheckbox
 					checked={isEnabled}
-					onCheckedChange={setIsEnabled}
+					onCheckedChange={(checked) => {
+						dirtyFieldsRef.current = true;
+						setIsEnabled(checked);
+					}}
 					label="Принимать записи по этому каналу"
 				/>
 				<div className="flex flex-wrap items-center gap-2">

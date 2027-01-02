@@ -109,7 +109,10 @@ export async function executePatientCardModalSaveAutonomy({
 	updatedGeneral: PatientGeneralInfo;
 	updatedSafety: PatientClinicalSafetyProfile;
 	updatePatientCoreDraft: (field: keyof PatientCoreDraft, value: string) => void;
-	updatePatientAdministrativeProfileDraft: (field: keyof PatientAdministrativeProfileDraft, value: string | number[]) => void;
+	updatePatientAdministrativeProfileDraft: (
+		field: keyof PatientAdministrativeProfileDraft,
+		value: string | number[] | number | null,
+	) => void;
 	setDashboard?: ((updater: (curr: Dashboard | null) => Dashboard | null) => void) | undefined;
 }) {
 	if (updatedGeneral.fullName?.trim()) updatePatientCoreDraft("fullName", updatedGeneral.fullName.trim());
@@ -124,6 +127,11 @@ export async function executePatientCardModalSaveAutonomy({
 	if (updatedGeneral.dmsInsuranceCompany !== undefined) updatePatientAdministrativeProfileDraft("dmsInsuranceCompany", updatedGeneral.dmsInsuranceCompany ?? "");
 	if (updatedGeneral.dmsPolicyNumber !== undefined) updatePatientAdministrativeProfileDraft("dmsPolicyNumber", updatedGeneral.dmsPolicyNumber ?? "");
 	if (updatedGeneral.dmsGuaranteeLetterNumber !== undefined) updatePatientAdministrativeProfileDraft("dmsGuaranteeLetterNumber", updatedGeneral.dmsGuaranteeLetterNumber ?? "");
+	// Канон 8bm (ROT-030, S54): лимит ДМС хранится только целыми копейками.
+	const covLimitKop = updatedGeneral.dmsCoverageLimitKopecks ?? null;
+	if (updatedGeneral.dmsCoverageLimitKopecks !== undefined) {
+		updatePatientAdministrativeProfileDraft("dmsCoverageLimitKopecks", covLimitKop);
+	}
 
 	const resolvedIdentityDocType =
 		updatedGeneral.identityDocumentType?.trim() ||
@@ -132,7 +140,13 @@ export async function executePatientCardModalSaveAutonomy({
 	const identityDoc = resolvedIdentityDocType === "21" && (updatedGeneral.passportSeries || updatedGeneral.passportNumber)
 		? `${updatedGeneral.passportSeries ?? ""} ${updatedGeneral.passportNumber ?? ""}`.trim()
 		: (updatedGeneral.passportNumber || updatedGeneral.passportSeries || updatedGeneral.identityDocument || "").trim();
-	if (identityDoc) updatePatientAdministrativeProfileDraft("identityDocument", identityDoc);
+	const hasIdentityFieldUpdate =
+		updatedGeneral.identityDocument !== undefined ||
+		updatedGeneral.passportSeries !== undefined ||
+		updatedGeneral.passportNumber !== undefined;
+	if (hasIdentityFieldUpdate) {
+		updatePatientAdministrativeProfileDraft("identityDocument", identityDoc);
+	}
 	if (updatedGeneral.identityDocumentType !== undefined || updatedGeneral.docType !== undefined) {
 		updatePatientAdministrativeProfileDraft("identityDocumentType", resolvedIdentityDocType);
 	}
@@ -155,8 +169,6 @@ export async function executePatientCardModalSaveAutonomy({
 			somaticNotes: updatedSafety.somaticNotes?.trim() || updatedSafety.customChronicNotes?.trim() || null,
 			clinicalSafetyProfile: updatedSafety,
 		});
-		// Канон 8bm (ROT-030, S54): лимит ДМС хранится только целыми копейками.
-		const covLimitKop = updatedGeneral.dmsCoverageLimitKopecks ?? null;
 		const adminDraft = buildAdministrativeDraftFromGeneralInfo(updatedGeneral, covLimitKop);
 		const adminPayload = {
 			...buildPatientAdministrativeProfilePayload(adminDraft),

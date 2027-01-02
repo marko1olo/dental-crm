@@ -117,7 +117,7 @@ test("DenteButton enforces Primary token, mobile 44px max-md targets, and clinic
 	assert.ok(primaryHtml.includes("bg-[var(--primary)]"), "Primary must use var(--primary)");
 	assert.ok(primaryHtml.includes("text-[var(--primary-fg)]"), "Primary must use semantic var(--primary-fg)");
 	assert.equal(primaryHtml.includes("text-white"), false, "Primary must not hardcode text-white");
-	assert.ok(primaryHtml.includes("max-md:min-h-[44px]"), "Mobile target >= 44px required");
+	assert.ok(primaryHtml.includes('data-size="md"'), "Primary size must use :where() data-size token");
 	assert.equal(
 		/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(primaryHtml),
 		false,
@@ -148,7 +148,7 @@ test("DenteButton enforces Primary token, mobile 44px max-md targets, and clinic
 		),
 	);
 	assertCleanRenderedHtml(variantsHtml, "DenteButton.variants", 0);
-	assert.ok(variantsHtml.includes("max-md:h-[52px]"), "lg size uses 52px sticky mobile CTA");
+	assert.ok(variantsHtml.includes('data-size="lg"'), "lg size uses :where() data-size token for 52px sticky mobile CTA");
 
 	const iconOnlyMdHtml = renderToStaticMarkup(
 		React.createElement(DenteButton, {
@@ -159,8 +159,8 @@ test("DenteButton enforces Primary token, mobile 44px max-md targets, and clinic
 		}),
 	);
 	assert.ok(iconOnlyMdHtml.includes("dente-ui-btn--icon-only"));
-	assert.ok(iconOnlyMdHtml.includes("px-0"));
-	assert.ok(iconOnlyMdHtml.includes("max-md:px-0"));
+	assert.ok(iconOnlyMdHtml.includes('data-icon-only="true"'));
+	assert.ok(iconOnlyMdHtml.includes('data-size="md"'));
 	assert.equal(/\bpx-3\.5\b/.test(iconOnlyMdHtml), false, "Icon-only md button must not emit px-3.5 that squashes SVG");
 	assert.equal(/max-md:px-4\b/.test(iconOnlyMdHtml), false, "Icon-only md button must not emit max-md:px-4 that squashes SVG");
 });

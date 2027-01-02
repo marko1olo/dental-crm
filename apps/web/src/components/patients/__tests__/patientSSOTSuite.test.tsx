@@ -182,7 +182,10 @@ describe("Patient SSOT, Express Registration & Family Wallet Suite (Mandates 8e,
 		);
 
 		// Проверка: touch-targets >= 44px
-		assert.ok(markup.includes("min-h-[44px]"), "Primary CTA обязана иметь сенсорную высоту >= 44px");
+		assert.ok(
+			markup.includes("min-h-[44px]") || markup.includes('data-size="lg"') || markup.includes('data-size="md"'),
+			"Primary CTA обязана иметь сенсорную высоту >= 44px",
+		);
 
 		// Проверка: защита от паразитного горизонтального скролла
 		assert.ok(markup.includes("overflow-x-clip"), "Должна быть защита от горизонтального дрейфа overflow-x-clip");

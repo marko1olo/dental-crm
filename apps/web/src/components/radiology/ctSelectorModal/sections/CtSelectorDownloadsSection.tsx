@@ -1,5 +1,7 @@
 import React from "react";
 import { ChevronRight, FileArchive, FolderDown, FolderSearch, RefreshCw } from "lucide-react";
+import { useClinicLocale } from "../../../../i18n";
+import { formatTime } from "../../../../utils/dateTimeUtils";
 import type { CtDownloadItem } from "../types";
 import { DenteButton } from "../../../ui";
 
@@ -25,6 +27,14 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 	refreshDownloads,
 	launchStudy,
 }) => {
+	const { clinicTimeZone } = useClinicLocale();
+	const formatDownloadTime = (iso: string | null | undefined): string => {
+		if (!iso) return "Сегодня";
+		const parsed = new Date(iso);
+		if (Number.isNaN(parsed.getTime())) return "Дата не распознана";
+		return formatTime(iso, clinicTimeZone);
+	};
+
 	return (
 		<section
 			className="flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]"
@@ -85,15 +95,10 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 										</span>
 										<span>·</span>
 										<span>
-											{item.detectedAtIso
-												? new Date(item.detectedAtIso).toLocaleTimeString("ru-RU", {
-														hour: "2-digit",
-														minute: "2-digit",
-													})
-												: "Сегодня"}
+											{formatDownloadTime(item.detectedAtIso)}
 										</span>
 										<span
-											className="px-1 py-0.2 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+											className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--info-bg)] text-[var(--info-fg)]"
 											data-testid={`ct-download-modality-${item.id}`}
 										>
 											{DOWNLOAD_MODALITY_LABELS[item.modality]}

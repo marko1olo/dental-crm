@@ -146,25 +146,28 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 	onOpenShortcuts,
 	onOpenWelcomeSlideshow,
 }) => {
-	const resolvedInitialId = resolveKnowledgeArticleId(initialTab);
+	const hasExplicitInitialTab = initialTab !== undefined;
+	const resolvedInitialId = resolveKnowledgeArticleId(initialTab ?? "quick_start");
 	const currentRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const [activeArticleId, setActiveArticleId] = useState<KnowledgeArticleId>(resolvedInitialId);
 	const [selectedRole, setSelectedRole] = useState<KnowledgeRoleFilter>(initialRoleFilter);
 	const [searchQuery, setSearchQuery] = useState("");
-	const [mobileView, setMobileView] = useState<"list" | "detail">("list");
+	const [mobileView, setMobileView] = useState<"list" | "detail">(
+		hasExplicitInitialTab ? "detail" : "list",
+	);
 	const [isIllustrationZoomed, setIsIllustrationZoomed] = useState(false);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	useEffect(() => {
 		if (!isOpen) return;
-		const nextId = resolveKnowledgeArticleId(initialTab);
+		const nextId = resolveKnowledgeArticleId(initialTab ?? "quick_start");
 		setActiveArticleId(nextId);
 		setSelectedRole(initialRoleFilter);
 		setSearchQuery("");
-		setMobileView(initialTab ? "detail" : "list");
+		setMobileView(hasExplicitInitialTab ? "detail" : "list");
 		setIsIllustrationZoomed(false);
-	}, [isOpen, initialTab, initialRoleFilter]);
+	}, [isOpen, initialTab, initialRoleFilter, hasExplicitInitialTab]);
 
 	const filteredArticles = useMemo(
 		() => searchKnowledgeArticles(searchQuery, selectedRole),
@@ -254,7 +257,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
-			title="Обучение и База знаний DENTE"
+			title="Обучение и база знаний DENTE"
 			mobileTitle="База знаний"
 			subtitle="Пошаговые инструкции со схемами экранов"
 			hideSubtitleOnMobile
@@ -272,7 +275,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							size="sm"
 							leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
 							onClick={() => setMobileView("list")}
-							className="sm:hidden max-md:min-h-[44px] max-md:[&.dente-ui-btn]:px-2"
+							className="sm:hidden max-md:min-h-[44px] max-md:px-2"
 							aria-label="Все разделы"
 							title="Все разделы"
 							data-testid="kb-mobile-back-btn"
@@ -330,7 +333,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							size="sm"
 							leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 							onClick={handleResetHints}
-							className="max-md:min-h-[44px] max-sm:flex-1 max-sm:min-w-0 max-sm:[&.dente-ui-btn]:px-2 max-sm:[&.dente-ui-btn]:gap-1 max-sm:[&.dente-ui-btn]:text-xs"
+							className="max-md:min-h-[44px] max-sm:flex-1 max-sm:min-w-0 max-sm:px-2 max-sm:gap-1 max-sm:text-xs"
 							data-testid="kb-reset-hints-btn"
 						>
 							Показать подсказки
@@ -342,7 +345,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							size="sm"
 							leftIcon={<Gamepad2 className="w-3.5 h-3.5 shrink-0" />}
 							onClick={() => handleLaunchTour(activeArticle.tourTrack)}
-							className="max-md:min-h-[44px] max-sm:flex-1 max-sm:min-w-0 max-sm:[&.dente-ui-btn]:px-2 max-sm:[&.dente-ui-btn]:gap-1 max-sm:[&.dente-ui-btn]:text-xs"
+							className="max-md:min-h-[44px] max-sm:flex-1 max-sm:min-w-0 max-sm:px-2 max-sm:gap-1 max-sm:text-xs"
 						>
 							Открыть тренажёр
 						</DenteButton>

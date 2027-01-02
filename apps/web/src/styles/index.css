@@ -10,7 +10,7 @@
      6. overrides   — Contrast, overflow, touch (<=768px), dark/print/low-spec
    ========================================================================== */
 
-@layer tokens, base, legacy, components, utilities, overrides;
+@layer tokens, theme, base, legacy, components, utilities, overrides;
 
 /* ── 1. TOKENS ────────────────────────────────────────────────────────────── */
 @import "./layers/01-tokens.css" layer(tokens);
@@ -30,6 +30,7 @@
 @import "../styles.css" layer(legacy);
 @import "./modules/mobile-touch.css" layer(legacy);
 @import "./modules/mobile-inventory.css" layer(legacy);
+@import "./modules/mobile-shift.css" layer(legacy);
 @import "./modules/mobile-doctor-payout.css" layer(legacy);
 @import "./dente-operations.css" layer(legacy);
 @import "./themes.css" layer(legacy);
