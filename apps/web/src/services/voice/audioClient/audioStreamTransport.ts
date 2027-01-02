@@ -200,6 +200,7 @@ export class AudioStreamTransport {
 	private ticketAbortController: AbortController | null = null;
 	private ticketTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 	private fallbackInFlight = false;
+	private awaitSetupComplete = false;
 	private lastWsCloseNonRetryable = false;
 	private browserRecognitionFatalError = false;
 	private browserRecognitionRestartTimestamps: number[] = [];
@@ -311,7 +312,7 @@ export class AudioStreamTransport {
 		if (TtsPlaybackGate.isMicLocked()) {
 			return;
 		}
-		if (this.ws && this.ws.readyState === WebSocket.OPEN && !this.isReconnecting) {
+		if (this.ws && this.ws.readyState === WebSocket.OPEN && !this.awaitSetupComplete && !this.isReconnecting) {
 			try {
 				const base64 = encodePcm16ToBase64(pcm);
 				this.ws.send(JSON.stringify({ type: "audio_chunk", audioBase64: base64, rms, timestamp: Date.now() }));
@@ -322,7 +323,12 @@ export class AudioStreamTransport {
 			}
 		} else {
 			this.bufferPcmChunk(pcm, rms);
-			if (this.host.getState() === "listening" && !this.isReconnecting && !this.host.getIsDisposed()) {
+			if (
+				this.host.getState() === "listening" &&
+				!this.isReconnecting &&
+				!this.awaitSetupComplete &&
+				!this.host.getIsDisposed()
+			) {
 				void this.reconnectGeminiLiveWs();
 			}
 		}
@@ -430,6 +436,7 @@ export class AudioStreamTransport {
 			};
 
 			try {
+				this.awaitSetupComplete = true;
 				const ws = new WebSocket(wsUrl, [`dente-ticket.${ticket}`]);
 				this.ws = ws;
 				this.clearConnectTimeout();
@@ -463,11 +470,13 @@ export class AudioStreamTransport {
 							return;
 						}
 						const msgType = readStringField(rawData, "type") ?? "";
-						if (
-							msgType === "session_ready" ||
-							msgType === "auth_ok" ||
-							msgType === "setup_complete"
-						) {
+						if (msgType === "session_ready" || msgType === "auth_ok") {
+							// Keep pcmRingBuffer intact until upstream bridge confirms setup_complete.
+							logger.info(`[DENTE Voice] Speech session authenticated (${msgType}), waiting for setup_complete`);
+							return;
+						}
+						if (msgType === "setup_complete") {
+							this.awaitSetupComplete = false;
 							if (this.pcmRingBuffer.length > 0) this.flushBufferedPcmChunks();
 							finish(true);
 							return;
@@ -494,6 +503,7 @@ export class AudioStreamTransport {
 							logger.warn("[DENTE Voice] Gemini Live server error:", message);
 							const wasListening = this.host.getState() === "listening";
 							if (!settled) {
+								this.awaitSetupComplete = false;
 								finish(false);
 							}
 							if (this.host.getOptions().autoFallback && wasListening && !this.isReconnecting) {
@@ -506,6 +516,7 @@ export class AudioStreamTransport {
 				};
 
 				ws.onerror = (err) => {
+					this.awaitSetupComplete = false;
 					logger.warn("[DENTE Voice] Gemini Live WebSocket error:", err);
 					if (this.host.getState() === "listening" && !this.isReconnecting && !this.host.getIsDisposed()) {
 						void this.reconnectGeminiLiveWs();
@@ -514,6 +525,7 @@ export class AudioStreamTransport {
 				};
 
 				ws.onclose = (event) => {
+					this.awaitSetupComplete = false;
 					if (FATAL_WS_CLOSE_CODES.has(event.code)) {
 						logger.warn(`[DENTE Voice] Gemini Live WebSocket closed fatally (${event.code})`);
 						const currentState = this.host.getState();
@@ -835,6 +847,7 @@ export class AudioStreamTransport {
 	}
 
 	private detachAndCloseSocket(sendSessionClose: boolean): void {
+		this.awaitSetupComplete = false;
 		if (!this.ws) return;
 		try {
 			this.ws.onopen = null;
@@ -860,6 +873,7 @@ export class AudioStreamTransport {
 		this.clearConnectTimeout();
 		this.clearBrowserRecognitionRestartTimer();
 		this.fallbackInFlight = false;
+		this.awaitSetupComplete = false;
 		this.lastWsCloseNonRetryable = false;
 		this.browserRecognitionFatalError = false;
 		this.browserRecognitionRestartTimestamps = [];

@@ -19,8 +19,8 @@ interface QuickCreateFormFieldsProps {
 	readonly setNewPatientName: (v: string) => void;
 	readonly newServiceName: string;
 	readonly setNewServiceName: (v: string) => void;
-	readonly newServicePriceRub: number;
-	readonly setNewServicePriceRub: (v: number) => void;
+	readonly newServicePriceRub: number | null;
+	readonly setNewServicePriceRub: (v: number | null) => void;
 	readonly newIsWarranty100: boolean;
 	readonly currentDoctorName: string;
 	readonly currencyCode?: WorldCurrencyCode | undefined;
@@ -41,10 +41,17 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 	const clinicLocale = useClinicLocale();
 	const effectiveCurrency = currencyCode ?? clinicLocale.currencyCode;
 	const inputMeta = getCurrencyInputMeta(effectiveCurrency);
-	const [priceDraft, setPriceDraft] = useState<string>(() => String(newServicePriceRub));
+	const [priceDraft, setPriceDraft] = useState<string>(() =>
+		newServicePriceRub === null ? "" : String(newServicePriceRub),
+	);
 	const [priceError, setPriceError] = useState<string | undefined>(undefined);
 
 	useEffect(() => {
+		if (newServicePriceRub === null) {
+			if (priceDraft !== "") setPriceDraft("");
+			setPriceError(undefined);
+			return;
+		}
 		const parsedCurrent = parseNonNegativeMajorDraft(priceDraft, effectiveCurrency);
 		if (parsedCurrent.kind === "valid" && parsedCurrent.majorAmount === newServicePriceRub) return;
 		if (parsedCurrent.kind === "empty" && newServicePriceRub === 0) return;
@@ -57,7 +64,7 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 		const parsed = parseNonNegativeMajorDraft(rawValue, effectiveCurrency);
 		if (parsed.kind === "empty") {
 			setPriceError(undefined);
-			setNewServicePriceRub(0);
+			setNewServicePriceRub(null);
 			return;
 		}
 		if (parsed.kind === "valid") {
@@ -76,7 +83,7 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 		<div className="space-y-4">
 			<div className="space-y-1.5">
 				<label htmlFor="input-new-invoice-patient" className="text-xs font-semibold text-[var(--muted,#64748b)]">
-					ФИО Пациента <span className="text-red-500">*</span>
+					ФИО пациента <span className="text-red-500">*</span>
 				</label>
 				<DenteInput
 					id="input-new-invoice-patient"
@@ -120,7 +127,7 @@ export const QuickCreateFormFields: React.FC<QuickCreateFormFieldsProps> = ({
 						error={newIsWarranty100 ? undefined : priceError}
 						onChange={(e) => handlePriceChange(e.target.value)}
 						data-testid="input-new-invoice-price"
-						className="font-mono font-bold"
+						className="font-sans tabular-nums font-bold"
 						containerClassName="min-w-0"
 					/>
 				</div>

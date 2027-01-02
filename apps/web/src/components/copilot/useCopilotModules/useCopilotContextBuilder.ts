@@ -1,15 +1,24 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useAppStore } from "../../../store/appStore";
 import { useVisitStore } from "../../../store/visitStore";
 import { getCurrentCopilotUiContext } from "../contextSync/contextStoreReader";
 import type { CopilotContext, CopilotNudge } from "./types";
 
-const ICD10_CODE_RE = /\b([A-Z]\d{2}(?:\.\d{1,2})?)\b/i;
+const ICD10_CODE_RE = /(?<![A-Za-zА-Яа-яЁё0-9])([A-Z]\d{2}(?:\.\d{1,2})?)(?![A-Za-zА-Яа-яЁё0-9])/g;
+const NON_ICD_PREFIX_RE = /(?:витамин(?:а|ом|у|ы|ов|ами)?|vitamin)\s*$/iu;
 
 export function extractIcd10Code(diagnosis?: string | null): string | undefined {
 	if (!diagnosis || typeof diagnosis !== "string") return undefined;
-	const match = ICD10_CODE_RE.exec(diagnosis);
-	return match?.[1] ? match[1].toUpperCase() : undefined;
+	ICD10_CODE_RE.lastIndex = 0;
+	let match: RegExpExecArray | null;
+	while ((match = ICD10_CODE_RE.exec(diagnosis)) !== null) {
+		const code = match[1];
+		if (!code) continue;
+		const prefix = diagnosis.slice(0, match.index);
+		if (NON_ICD_PREFIX_RE.test(prefix)) continue;
+		return code;
+	}
+	return undefined;
 }
 
 interface UseCopilotContextBuilderParams {
@@ -24,9 +33,14 @@ export function useCopilotContextBuilder({
 	const activeSurfaceSnapshot = useAppStore((s) => s.activeSurfaceSnapshot);
 	const visitToothStateByCode = useVisitStore((s) => s.visitToothStateByCode);
 	const visitAiDiagnosesByCode = useVisitStore((s) => s.visitAiDiagnosesByCode);
+	const prevPatientIdRef = useRef<string | null>(activePatientId);
 
 	// Proactive clinical nudge generation based on active tooth & explicit pathology (Mandates 8y/8ba)
 	useEffect(() => {
+		if (prevPatientIdRef.current !== activePatientId) {
+			prevPatientIdRef.current = activePatientId;
+			setNudges((prev) => prev.filter((n) => n.kind !== "clinical_tooth_protocol"));
+		}
 		if (!activeTooth) {
 			setNudges((prev) => prev.filter((n) => n.kind !== "clinical_tooth_protocol"));
 			return;
@@ -36,16 +50,16 @@ export function useCopilotContextBuilder({
 		const diag = visitAiDiagnosesByCode?.[toothCode] || "";
 		const state = visitToothStateByCode?.[toothCode] ?? null;
 		const lowerDiag = diag.toLowerCase();
-
-		const nudgeId = `nudge_tooth_${toothCode}`;
+		const parsedIcd10 = extractIcd10Code(diag);
 
 		if (
 			lowerDiag.includes("пульпит") ||
 			lowerDiag.includes("k04.0") ||
 			lowerDiag.includes("pulpitis")
 		) {
-			const parsedIcd10 = extractIcd10Code(diag);
+			const nudgeId = `nudge_tooth_${toothCode}_pulpitis_${parsedIcd10 ?? "generic"}`;
 			const icdLabel = parsedIcd10 ? ` ${parsedIcd10}` : "";
+			const nextDiagnosis = diag.trim() || `Пульпит зуба #${activeTooth}`;
 			const pulpitisNudge: CopilotNudge = {
 				id: nudgeId,
 				kind: "clinical_tooth_protocol",
@@ -58,7 +72,7 @@ export function useCopilotContextBuilder({
 					actionPrompt: `Открой черновик дневника приёма для зуба #${activeTooth} (диагноз пульпит${icdLabel}, поля жалоб и осмотра оставь для врача).`,
 					visitDraft: {
 						tooth: activeTooth,
-						diagnosis: diag.trim() || `Пульпит зуба #${activeTooth}`,
+						diagnosis: nextDiagnosis,
 						complaint: "",
 						anamnesis: "",
 						objectiveStatus: "",
@@ -67,25 +81,34 @@ export function useCopilotContextBuilder({
 				},
 			};
 
-			setNudges((prev) =>
-				prev.some((n) => n.id === nudgeId)
-					? prev
-					: [pulpitisNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")],
-			);
+			setNudges((prev) => {
+				const existing = prev.find((n) => n.id === nudgeId);
+				if (
+					existing &&
+					existing.payload?.icd10 === (parsedIcd10 ?? "") &&
+					existing.payload?.visitDraft?.diagnosis === nextDiagnosis
+				) {
+					return prev;
+				}
+				return [pulpitisNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")];
+			});
 		} else if (lowerDiag.includes("кариес") || lowerDiag.includes("k02") || state === "caries") {
+			const nudgeId = `nudge_tooth_${toothCode}_caries_${parsedIcd10 ?? "generic"}`;
+			const icdLabel = parsedIcd10 ? ` ${parsedIcd10}` : "";
+			const nextDiagnosis = diag.trim() || `Кариес зуба #${activeTooth}`;
 			const cariesNudge: CopilotNudge = {
 				id: nudgeId,
 				kind: "clinical_tooth_protocol",
 				created_at: new Date().toISOString(),
 				payload: {
 					tooth: activeTooth,
-					title: `Шаблон дневника: зуб #${activeTooth} (кариес)`,
-					icd10: extractIcd10Code(diag) ?? "",
+					title: `Шаблон дневника: зуб #${activeTooth} (кариес${icdLabel})`,
+					icd10: parsedIcd10 ?? "",
 					description: "Подготовить пустой шаблон дневника приёма для осмотра зуба?",
 					actionPrompt: `Открой черновик дневника приёма для зуба #${activeTooth} (поля жалоб и осмотра оставь для врача).`,
 					visitDraft: {
 						tooth: activeTooth,
-						diagnosis: diag.trim() || `Кариес зуба #${activeTooth}`,
+						diagnosis: nextDiagnosis,
 						complaint: "",
 						anamnesis: "",
 						objectiveStatus: "",
@@ -94,11 +117,17 @@ export function useCopilotContextBuilder({
 				},
 			};
 
-			setNudges((prev) =>
-				prev.some((n) => n.id === nudgeId)
-					? prev
-					: [cariesNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")],
-			);
+			setNudges((prev) => {
+				const existing = prev.find((n) => n.id === nudgeId);
+				if (
+					existing &&
+					existing.payload?.icd10 === (parsedIcd10 ?? "") &&
+					existing.payload?.visitDraft?.diagnosis === nextDiagnosis
+				) {
+					return prev;
+				}
+				return [cariesNudge, ...prev.filter((n) => n.kind !== "clinical_tooth_protocol")];
+			});
 		} else {
 			// Healthy, unset, or generic "treatment" tooth without explicit diagnosis: zero phantom pathology noise (8y / 8ba / 8bi)
 			setNudges((prev) => prev.filter((n) => n.kind !== "clinical_tooth_protocol"));

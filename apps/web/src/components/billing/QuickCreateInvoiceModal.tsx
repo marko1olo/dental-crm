@@ -4,7 +4,7 @@
  * Fast Invoice Creation Modal with clinical presets.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { showToast } from "../GlobalToast.js";
 import { DenteButton, ResponsiveModalSurface } from "../ui";
@@ -35,12 +35,36 @@ export const QuickCreateInvoiceModal: React.FC<QuickCreateInvoiceModalProps> = (
 }) => {
 	const [newPatientName, setNewPatientName] = useState<string>(patientName || "");
 	const [newServiceName, setNewServiceName] = useState<string>("");
-	const [newServicePriceRub, setNewServicePriceRub] = useState<number>(5000);
+	const [newServicePriceRub, setNewServicePriceRub] = useState<number | null>(null);
 	const [newIsWarranty100, setNewIsWarranty100] = useState<boolean>(false);
+	const prevOpenRef = useRef<boolean>(isOpen);
+	const prevPatientNameRef = useRef<string | undefined>(patientName);
+
+	const resetDraft = useCallback(() => {
+		setNewPatientName(patientName || "");
+		setNewServiceName("");
+		setNewServicePriceRub(null);
+		setNewIsWarranty100(false);
+	}, [patientName]);
+
+	const handleSafeClose = useCallback(() => {
+		resetDraft();
+		onClose();
+	}, [resetDraft, onClose]);
 
 	useEffect(() => {
-		if (patientName) setNewPatientName(patientName);
-	}, [patientName]);
+		if (prevOpenRef.current && !isOpen) {
+			resetDraft();
+		}
+		prevOpenRef.current = isOpen;
+	}, [isOpen, resetDraft]);
+
+	useEffect(() => {
+		if (prevPatientNameRef.current !== patientName) {
+			prevPatientNameRef.current = patientName;
+			resetDraft();
+		}
+	}, [patientName, resetDraft]);
 
 	const handleSelectPreset = (serviceName: string, priceRub: number, isWarranty: boolean) => {
 		setNewServiceName(serviceName);
@@ -51,26 +75,27 @@ export const QuickCreateInvoiceModal: React.FC<QuickCreateInvoiceModalProps> = (
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!newPatientName.trim()) {
-			showToast("Введите ФИО пациента для создания счета", "warning");
+			showToast("Введите ФИО пациента для создания счёта", "warning");
+			return;
+		}
+		if (!newIsWarranty100 && (newServicePriceRub === null || !Number.isFinite(newServicePriceRub) || newServicePriceRub < 0)) {
+			showToast("Укажите сумму к оплате", "warning");
 			return;
 		}
 		onCreateInvoice({
 			patientName: newPatientName.trim(),
 			serviceName: newServiceName.trim(),
-			servicePriceRub: newServicePriceRub,
+			servicePriceRub: newIsWarranty100 ? 0 : (newServicePriceRub ?? 0),
 			isWarranty100: newIsWarranty100,
 		});
-		setNewPatientName(patientName || "");
-		setNewServiceName("");
-		setNewServicePriceRub(5000);
-		setNewIsWarranty100(false);
+		resetDraft();
 	};
 
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
-			onClose={onClose}
-			title="Создать счет"
+			onClose={handleSafeClose}
+			title="Создать счёт"
 			size="md"
 			closeOnBackdrop={false}
 		>
@@ -87,7 +112,7 @@ export const QuickCreateInvoiceModal: React.FC<QuickCreateInvoiceModalProps> = (
 						currentDoctorName={currentDoctorName}
 					/>
 					<div className="pt-2 flex items-center justify-end gap-2">
-						<DenteButton variant="secondary" size="md" onClick={onClose} clinicalAutonomy>
+						<DenteButton variant="secondary" size="md" onClick={handleSafeClose} clinicalAutonomy>
 							Отмена
 						</DenteButton>
 						<DenteButton
@@ -98,7 +123,7 @@ export const QuickCreateInvoiceModal: React.FC<QuickCreateInvoiceModalProps> = (
 							data-testid="btn-new-invoice-submit"
 							leftIcon={<Plus className="w-4 h-4" />}
 						>
-							Создать счет
+							Создать счёт
 						</DenteButton>
 					</div>
 			</form>

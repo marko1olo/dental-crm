@@ -436,6 +436,10 @@ export function useCopilotActions({
 			);
 			const previousResolved = targetMsg?.resolved;
 
+			const nextUnresolved = messages.find(
+				(m): m is ConfirmUiMessage =>
+					m.kind === "confirmation" && m.callId !== callId && !m.resolved,
+			);
 			setMessages((prev) =>
 				prev.map((m) =>
 					m.kind === "confirmation" && m.callId === callId
@@ -447,7 +451,15 @@ export function useCopilotActions({
 						: m,
 				),
 			);
-			setPending(null);
+			setPending(
+				nextUnresolved
+					? {
+							callId: nextUnresolved.callId,
+							name: nextUnresolved.name,
+							args: nextUnresolved.args,
+						}
+					: null,
+			);
 			setBusy(true);
 			setPhase("working");
 

@@ -30,13 +30,20 @@ import {
 	sortOpsAlertsByPriority,
 	type OpsAlertNavigationAction,
 } from "./opsAlertHelpers";
-import { useClinicalOpsAlertsFeed } from "./useClinicalOpsAlertsFeed";
+import {
+	OPS_ALERTS_SERVER_MAX_LIMIT,
+	useClinicalOpsAlertsFeed,
+} from "./useClinicalOpsAlertsFeed";
 
 const DEFAULT_VISIBLE_LIMIT = 3;
 
 export interface ShiftOpsAlertsCardProps {
 	readonly items: readonly ClinicalOpsAlertDto[];
 	readonly totalActiveCount?: number | undefined;
+	readonly hasMoreOnServer?: boolean | undefined;
+	readonly isCappedByServerLimit?: boolean | undefined;
+	readonly isLoadingMore?: boolean | undefined;
+	readonly isBatchBusy?: boolean | undefined;
 	readonly error?: string | null | undefined;
 	readonly actionError?: string | null | undefined;
 	readonly acknowledgingId?: string | null | undefined;
@@ -45,14 +52,20 @@ export interface ShiftOpsAlertsCardProps {
 	readonly isSoloDoctor?: boolean | undefined;
 	readonly className?: string | undefined;
 	readonly onRetry?: (() => void) | undefined;
+	readonly onLoadMore?: (() => void) | undefined;
 	readonly onDismissActionError?: (() => void) | undefined;
 	readonly onAcknowledge: (alertId: string) => void;
+	readonly onAcknowledgeBatch?: ((alertIds: readonly string[]) => void) | undefined;
 	readonly onNavigate: (nav: OpsAlertNavigationAction) => void;
 }
 
 export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 	items,
 	totalActiveCount,
+	hasMoreOnServer = false,
+	isCappedByServerLimit = false,
+	isLoadingMore = false,
+	isBatchBusy = false,
 	error = null,
 	actionError = null,
 	acknowledgingId = null,
@@ -61,17 +74,57 @@ export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 	isSoloDoctor = false,
 	className = "",
 	onRetry,
+	onLoadMore,
 	onDismissActionError,
 	onAcknowledge,
+	onAcknowledgeBatch,
 	onNavigate,
 }) => {
 	const [isExpanded, setIsExpanded] = useState(false);
+	const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
 	const sortedItems = useMemo(() => sortOpsAlertsByPriority(items), [items]);
+	const categoryGroups = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const item of sortedItems) {
+			const label = resolveOpsAlertCategoryLabel(item);
+			counts.set(label, (counts.get(label) ?? 0) + 1);
+		}
+		return Array.from(counts.entries()).map(([label, count]) => ({ label, count }));
+	}, [sortedItems]);
+	const effectiveCategory =
+		selectedCategory !== "all" && categoryGroups.some((g) => g.label === selectedCategory)
+			? selectedCategory
+			: "all";
+	const filteredItems = useMemo(
+		() =>
+			effectiveCategory === "all"
+				? sortedItems
+				: sortedItems.filter((item) => resolveOpsAlertCategoryLabel(item) === effectiveCategory),
+		[sortedItems, effectiveCategory],
+	);
 	const visibleItems = isExpanded
-		? sortedItems
-		: sortedItems.slice(0, DEFAULT_VISIBLE_LIMIT);
-	const hiddenCount = Math.max(0, sortedItems.length - visibleItems.length);
+		? filteredItems
+		: filteredItems.slice(0, DEFAULT_VISIBLE_LIMIT);
+	const hiddenCount = Math.max(0, filteredItems.length - visibleItems.length);
+	const remainingOnServer =
+		totalActiveCount !== undefined ? Math.max(0, totalActiveCount - sortedItems.length) : 0;
+	const canLoadMore = Boolean(
+		onLoadMore &&
+			(hasMoreOnServer ||
+				(remainingOnServer > 0 && sortedItems.length < OPS_ALERTS_SERVER_MAX_LIMIT)) &&
+			(isExpanded || hiddenCount === 0),
+	);
+	const loadableCount = Math.max(
+		0,
+		Math.min(remainingOnServer, OPS_ALERTS_SERVER_MAX_LIMIT - sortedItems.length),
+	);
+	const showServerCapNotice = Boolean(
+		(isCappedByServerLimit ||
+			(remainingOnServer > 0 && sortedItems.length >= OPS_ALERTS_SERVER_MAX_LIMIT)) &&
+			(isExpanded || hiddenCount === 0),
+	);
+	const showBatchButton = Boolean(onAcknowledgeBatch && visibleItems.length >= 2);
 
 	if (!error && sortedItems.length === 0) {
 		return null;
@@ -140,6 +193,35 @@ export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 					>
 						{error ? "Повторить" : "Скрыть"}
 					</DenteButton>
+				</div>
+			) : null}
+
+			{isExpanded && categoryGroups.length >= 2 ? (
+				<div
+					className="px-3.5 py-2 border-b border-[var(--line-subtle,var(--line))] bg-[var(--paper-soft)] flex flex-wrap items-center gap-1.5"
+					data-testid="shift-ops-alerts-categories"
+				>
+					<DenteButton
+						type="button"
+						variant={effectiveCategory === "all" ? "secondary" : "ghost"}
+						size="sm"
+						className="h-7 max-md:min-h-[44px] max-md:h-11 px-2.5 text-xs"
+						onClick={() => setSelectedCategory("all")}
+					>
+						Все ({sortedItems.length})
+					</DenteButton>
+					{categoryGroups.map((group) => (
+						<DenteButton
+							key={group.label}
+							type="button"
+							variant={effectiveCategory === group.label ? "secondary" : "ghost"}
+							size="sm"
+							className="h-7 max-md:min-h-[44px] max-md:h-11 px-2.5 text-xs"
+							onClick={() => setSelectedCategory(group.label)}
+						>
+							{group.label} ({group.count})
+						</DenteButton>
+					))}
 				</div>
 			) : null}
 
@@ -214,7 +296,7 @@ export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 									variant="ghost"
 									size="sm"
 									clinicalAutonomy
-									disabled={isBusy}
+									disabled={isBusy || isBatchBusy}
 									className="h-9 max-md:min-h-[44px] max-md:h-11 shrink-0 whitespace-nowrap text-[var(--ink-muted)] hover:text-[var(--ink)]"
 									leftIcon={<Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									aria-label={`Отметить выполненным: ${title}`}
@@ -228,27 +310,77 @@ export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 				})}
 			</ul>
 
-			{hiddenCount > 0 || (isExpanded && sortedItems.length > DEFAULT_VISIBLE_LIMIT) ? (
-				<div className="px-3.5 py-2 border-t border-[var(--line-subtle,var(--line))] bg-[var(--paper-soft)]">
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						fullWidth
-						className="h-8 max-md:min-h-[44px] max-md:h-11 justify-center text-xs text-[var(--primary-text)]"
-						rightIcon={
-							isExpanded ? (
-								<ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-							) : (
-								<ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
-							)
-						}
-						onClick={() => setIsExpanded((prev) => !prev)}
-					>
-						{isExpanded
-							? "Свернуть список"
-							: formatOpsMoreTasksLabelRu(hiddenCount)}
-					</DenteButton>
+			{hiddenCount > 0 ||
+			(isExpanded && filteredItems.length > DEFAULT_VISIBLE_LIMIT) ||
+			canLoadMore ||
+			showServerCapNotice ||
+			showBatchButton ? (
+				<div className="px-3.5 py-2 border-t border-[var(--line-subtle,var(--line))] bg-[var(--paper-soft)] space-y-2">
+					<div className="flex flex-wrap items-center gap-2">
+						{hiddenCount > 0 || (isExpanded && filteredItems.length > DEFAULT_VISIBLE_LIMIT) ? (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="flex-1 min-w-[140px] h-8 max-md:min-h-[44px] max-md:h-11 justify-center text-xs text-[var(--primary-text)]"
+								rightIcon={
+									isExpanded ? (
+										<ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+									) : (
+										<ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+									)
+								}
+								onClick={() => setIsExpanded((prev) => !prev)}
+							>
+								{isExpanded
+									? "Свернуть список"
+									: formatOpsMoreTasksLabelRu(hiddenCount)}
+							</DenteButton>
+						) : null}
+						{canLoadMore && onLoadMore ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								disabled={isLoadingMore}
+								data-testid="shift-ops-alerts-load-more"
+								className="flex-1 min-w-[140px] h-8 max-md:min-h-[44px] max-md:h-11 justify-center text-xs"
+								onClick={onLoadMore}
+							>
+								{isLoadingMore
+									? "Загружаем"
+									: loadableCount > 0
+										? formatOpsMoreTasksLabelRu(loadableCount)
+										: "Показать ещё"}
+							</DenteButton>
+						) : null}
+						{showBatchButton && onAcknowledgeBatch ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								clinicalAutonomy
+								disabled={isBatchBusy}
+								data-testid="shift-ops-alerts-batch-ack"
+								className="h-8 max-md:min-h-[44px] max-md:h-11 shrink-0 whitespace-nowrap text-xs"
+								leftIcon={<Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+								onClick={() => onAcknowledgeBatch(visibleItems.map((it) => it.id))}
+							>
+								{isBatchBusy
+									? "Закрываем"
+									: `Отметить показанные (${visibleItems.length})`}
+							</DenteButton>
+						) : null}
+					</div>
+					{showServerCapNotice ? (
+						<p
+							className="m-0 text-[11px] text-[var(--ink-muted)] leading-snug"
+							data-testid="shift-ops-alerts-cap-notice"
+						>
+							Показаны первые {sortedItems.length} срочных задач. Остальные{" "}
+							{remainingOnServer} появятся после закрытия текущих.
+						</p>
+					) : null}
 				</div>
 			) : null}
 		</section>
@@ -280,6 +412,7 @@ export const ShiftOpsAlertsSection: React.FC<ShiftOpsAlertsSectionProps> = ({
 	const enabled = hasRealStaffToken();
 	const feed = useClinicalOpsAlertsFeed(enabled);
 	const [acknowledgingId, setAcknowledgingId] = useState<string | null>(null);
+	const [isBatchBusy, setIsBatchBusy] = useState(false);
 	const [actionError, setActionError] = useState<string | null>(null);
 
 	if (!enabled) {
@@ -290,7 +423,7 @@ export const ShiftOpsAlertsSection: React.FC<ShiftOpsAlertsSectionProps> = ({
 		isSoloDoctor || feed.clinicMode === "solo_doctor";
 
 	const handleAcknowledge = async (alertId: string) => {
-		if (!alertId || acknowledgingId === alertId) return;
+		if (!alertId || acknowledgingId === alertId || isBatchBusy) return;
 		setAcknowledgingId(alertId);
 		setActionError(null);
 		try {
@@ -312,6 +445,38 @@ export const ShiftOpsAlertsSection: React.FC<ShiftOpsAlertsSectionProps> = ({
 		}
 	};
 
+	const handleAcknowledgeBatch = async (alertIds: readonly string[]) => {
+		if (isBatchBusy || alertIds.length === 0) return;
+		setIsBatchBusy(true);
+		setActionError(null);
+		try {
+			const result = await feed.acknowledgeBatch(alertIds);
+			if (result.failed.length === 0) {
+				showToast(
+					`Закрыто ${formatOpsTaskCountRu(result.succeededIds.length)}`,
+					"info",
+				);
+			} else {
+				const firstMsg = result.failed[0]?.message ?? "нет связи с сервером.";
+				const summary = `Закрыто ${result.succeededIds.length} из ${alertIds.length}. Не удалось закрыть ${result.failed.length}: ${firstMsg}`;
+				setActionError(summary);
+				showToast(summary, "error");
+			}
+		} catch (err: unknown) {
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось закрыть выбранные задачи. Попробуйте ещё раз.";
+			clientLogger.warn("[ShiftOpsAlertsSection] Batch acknowledge failed", {
+				message: msg,
+			});
+			setActionError(msg);
+			showToast(msg, "error");
+		} finally {
+			setIsBatchBusy(false);
+		}
+	};
+
 	const handleNavigate = (nav: OpsAlertNavigationAction) => {
 		if (nav.patientId) {
 			onSelectPatient?.(nav.patientId);
@@ -323,6 +488,10 @@ export const ShiftOpsAlertsSection: React.FC<ShiftOpsAlertsSectionProps> = ({
 		<ShiftOpsAlertsCard
 			items={feed.items}
 			totalActiveCount={feed.totalActiveCount}
+			hasMoreOnServer={feed.hasMoreOnServer}
+			isCappedByServerLimit={feed.isCappedByServerLimit}
+			isLoadingMore={feed.isLoadingMore}
+			isBatchBusy={isBatchBusy}
 			error={feed.error}
 			actionError={actionError}
 			acknowledgingId={acknowledgingId}
@@ -331,9 +500,13 @@ export const ShiftOpsAlertsSection: React.FC<ShiftOpsAlertsSectionProps> = ({
 			isSoloDoctor={effectiveSolo}
 			className={className}
 			onRetry={feed.refresh}
+			onLoadMore={feed.loadMore}
 			onDismissActionError={() => setActionError(null)}
 			onAcknowledge={(id) => {
 				void handleAcknowledge(id);
+			}}
+			onAcknowledgeBatch={(ids) => {
+				void handleAcknowledgeBatch(ids);
 			}}
 			onNavigate={handleNavigate}
 		/>

@@ -182,9 +182,29 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
   } = params;
 
   const tracker = createCopilotSseDedupeTracker();
+  const pendingQueue: PendingConfirmation[] = [];
+  const seenConfirmationCallIds = new Set<string>();
   let liveSteps: CopilotLiveStep[] = [];
   let latestTurnSummary: AgentTurnSummary | undefined;
   let lastPendingToolName = "";
+
+  const enqueueConfirmation = (cMsg: ConfirmUiMessage) => {
+    if (seenConfirmationCallIds.has(cMsg.callId)) {
+      return;
+    }
+    seenConfirmationCallIds.add(cMsg.callId);
+    setMessages((prev) => {
+      if (prev.some((m) => m.kind === "confirmation" && m.callId === cMsg.callId)) {
+        return prev;
+      }
+      return [...prev, cMsg];
+    });
+    pendingQueue.push({ callId: cMsg.callId, name: cMsg.name, args: cMsg.args });
+    if (pendingQueue.length === 1) {
+      setPending(pendingQueue[0] ?? { callId: cMsg.callId, name: cMsg.name, args: cMsg.args });
+      syncFileDiffPreview(cMsg.name, cMsg.args, false);
+    }
+  };
 
   const emitLiveSteps = () => {
     onLiveStepsChange?.([...liveSteps]);
@@ -277,6 +297,7 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
         };
       };
       const updated = prev.map((m) =>
+        !matched &&
         m.kind === "tool" &&
         m.status === "running" &&
         ((payload.hasExplicitCallId && m.callId === payload.callId) ||
@@ -322,20 +343,12 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
           ? resRec.args
           : toolArgs;
       lastPendingToolName = confirmToolName;
-      setMessages((prev) => {
-        if (prev.some((m) => m.kind === "confirmation" && m.callId === confirmCallId)) {
-          return prev;
-        }
-        const cMsg: ConfirmUiMessage = {
-          kind: "confirmation",
-          callId: confirmCallId,
-          name: confirmToolName,
-          args: confirmArgs,
-        };
-        return [...prev, cMsg];
+      enqueueConfirmation({
+        kind: "confirmation",
+        callId: confirmCallId,
+        name: confirmToolName,
+        args: confirmArgs,
       });
-      setPending({ callId: confirmCallId, name: confirmToolName, args: confirmArgs });
-      syncFileDiffPreview(confirmToolName, confirmArgs, false);
       return;
     }
 
@@ -357,15 +370,12 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
     lastPendingToolName = payload.toolName;
     liveSteps = upsertLiveStepFromConfirmation(liveSteps, payload);
     emitLiveSteps();
-    const cMsg: ConfirmUiMessage = {
+    enqueueConfirmation({
       kind: "confirmation",
       callId: payload.callId,
       name: payload.toolName,
       args: payload.args,
-    };
-    setMessages((prev) => [...prev, cMsg]);
-    setPending({ callId: cMsg.callId, name: cMsg.name, args: cMsg.args });
-    syncFileDiffPreview(payload.toolName, payload.args, false);
+    });
   };
 
   return (event: string, data: Record<string, unknown>) => {

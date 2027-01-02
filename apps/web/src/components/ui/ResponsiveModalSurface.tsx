@@ -41,13 +41,25 @@ export interface ResponsiveModalSurfaceProps {
 		| ((id: string, handler: () => boolean | void) => () => void)
 		| undefined;
 	readonly testId?: string | undefined;
-	readonly initialFocus?: "auto" | "surface" | undefined;
+	readonly initialFocus?: "auto" | "surface" | "first-input" | undefined;
 	readonly disablePortal?: boolean | undefined;
 	readonly opaqueBackdrop?: boolean | undefined;
 	readonly fillBody?: boolean | undefined;
 	readonly inlineMobileHeaderActions?: boolean | undefined;
 	readonly hideSubtitleOnMobile?: boolean | undefined;
 	readonly children: React.ReactNode;
+}
+
+function isMobileModalViewport(): boolean {
+	if (typeof window === "undefined") return false;
+	const isNarrow =
+		typeof window.matchMedia === "function"
+			? window.matchMedia("(max-width: 767.98px)").matches
+			: window.innerWidth < 768;
+	const hasTouchShell =
+		typeof document !== "undefined" &&
+		document.documentElement?.classList?.contains("mobile-touch-shell") === true;
+	return isNarrow || hasTouchShell;
 }
 
 const SIZE_CLASSES: Readonly<Record<ResponsiveModalSize, string>> = {
@@ -103,6 +115,18 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 
 	const surfaceRef = useRef<HTMLDivElement | null>(null);
 	const previousActiveRef = useRef<HTMLElement | null>(null);
+	const focusOptsRef = useRef({
+		initialFocus,
+		mobilePresentation,
+		placement,
+		testId,
+	});
+	focusOptsRef.current = {
+		initialFocus,
+		mobilePresentation,
+		placement,
+		testId,
+	};
 	const touchStartYRef = useRef<number | null>(null);
 	const touchDeltaYRef = useRef(0);
 	const [showDirtyConfirm, setShowDirtyConfirm] = useState(false);
@@ -133,7 +157,17 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 		const focusTimer = window.setTimeout(() => {
 			const surface = surfaceRef.current;
 			if (!surface) return;
-			if (initialFocus === "surface") {
+			const focusOpts = focusOptsRef.current;
+			if (focusOpts.initialFocus === "surface") {
+				surface.focus({ preventScroll: true });
+				return;
+			}
+			const isMobileSheet =
+				isMobileModalViewport() &&
+				(focusOpts.mobilePresentation === "bottom-sheet" ||
+					focusOpts.mobilePresentation === "fullscreen-sheet") &&
+				focusOpts.placement !== "top";
+			if (focusOpts.initialFocus === "auto" && isMobileSheet) {
 				surface.focus({ preventScroll: true });
 				return;
 			}
@@ -146,7 +180,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				surface.querySelectorAll<HTMLElement>(FOCUSABLE_ELEMENTS_SELECTOR),
 			).find(
 				(el) =>
-					el.dataset.testid !== `${testId}-close-btn` &&
+					el.dataset.testid !== `${focusOpts.testId}-close-btn` &&
 					el.getAttribute("aria-label") !== "Закрыть" &&
 					el.getAttribute("role") !== "tab" &&
 					!el.classList.contains("sr-only"),

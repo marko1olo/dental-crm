@@ -6,7 +6,7 @@
 
 import React from "react";
 import { Sparkles } from "lucide-react";
-import { TOOTH_804N_PRESETS, type WorldCurrencyCode } from "@dental/shared";
+import type { WorldCurrencyCode } from "@dental/shared";
 import { useClinicLocale } from "../../../i18n/ClinicLocaleContext";
 import {
 	formatMajorDisplayMoney,
@@ -37,53 +37,33 @@ export const QuickCreatePresets: React.FC<QuickCreatePresetsProps> = ({
 		locale: effectiveLocale,
 		trimWholeFraction: true,
 	};
-	const presets = [
-		{
-			label: "Осмотр + КЛКТ",
-			serviceName: "Первичный осмотр + Компьютерная томография (КЛКТ)",
-			code804n: "A06.07.013",
-			defaultPriceRub: TOOTH_804N_PRESETS.extractionPermanent.priceRub,
-		},
-		{
-			label: "Профгигиена GBT",
-			serviceName: "Профессиональная гигиена полости рта (GBT)",
-			code804n: "A16.07.051",
-			defaultPriceRub: 10000,
-		},
-		{
-			label: "Кариес (пломба)",
-			serviceName: "Лечение глубокого кариеса с пломбой светового отверждения",
-			code804n: TOOTH_804N_PRESETS.cariesFilling.code804n,
-			defaultPriceRub: TOOTH_804N_PRESETS.cariesFilling.priceRub,
-		},
-	];
+	const realPresets = (catalogServices ?? [])
+		.filter((cs) => cs.name.trim().length > 0 && Number.isFinite(cs.priceRub) && cs.priceRub >= 0)
+		.slice(0, 6);
 
 	return (
 		<div className="space-y-1.5">
 			<div className="text-xs font-bold text-[var(--ink-muted)] flex items-center gap-1">
 				<Sparkles size={13} className="text-[var(--warning)]" />
-				<span>Быстрые пресеты услуг:</span>
+				<span>Быстрые пресеты из прейскуранта</span>
 			</div>
+			{realPresets.length === 0 ? (
+				<p className="m-0 text-xs text-[var(--ink-muted)]" data-testid="quick-create-presets-empty">
+					Пресеты появятся после заполнения прейскуранта клиники.
+				</p>
+			) : null}
 			<div className="flex items-center gap-1.5 flex-wrap">
-				{presets.map((preset) => {
-					const catalogMatch = catalogServices?.find(
-						(cs) =>
-							(cs.code804n && cs.code804n === preset.code804n) ||
-							cs.name.toLowerCase().includes(preset.label.toLowerCase()),
-					);
-					const priceRub = catalogMatch?.priceRub ?? preset.defaultPriceRub;
-					return (
-						<DenteButton
-							key={preset.label}
-							variant="secondary"
-							size="sm"
-							onClick={() => onSelectPreset(preset.serviceName, priceRub, false)}
-							clinicalAutonomy
-						>
-							{preset.label} ({formatMajorDisplayMoney(priceRub, moneyOpts)})
-						</DenteButton>
-					);
-				})}
+				{realPresets.map((preset) => (
+					<DenteButton
+						key={`${preset.code804n ?? "svc"}-${preset.name}`}
+						variant="secondary"
+						size="sm"
+						onClick={() => onSelectPreset(preset.name, preset.priceRub, false)}
+						clinicalAutonomy
+					>
+						{preset.name} ({formatMajorDisplayMoney(preset.priceRub, moneyOpts)})
+					</DenteButton>
+				))}
 				<DenteButton
 					variant="secondary"
 					size="sm"

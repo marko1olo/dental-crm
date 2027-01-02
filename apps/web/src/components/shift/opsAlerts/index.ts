@@ -5,10 +5,16 @@ export {
 	type ShiftOpsAlertsSectionProps,
 } from "./ShiftOpsAlertsSection";
 export {
+	OPS_ALERTS_INITIAL_LIMIT,
+	OPS_ALERTS_LIMIT_STEP,
+	OPS_ALERTS_SERVER_MAX_LIMIT,
+	acknowledgeBatchClinicalOpsAlertsInFeed,
 	acknowledgeClinicalOpsAlertInFeed,
+	loadMoreClinicalOpsAlertsInFeed,
 	refreshClinicalOpsAlertsFeed,
 	resetClinicalOpsAlertsFeedForTests,
 	useClinicalOpsAlertsFeed,
+	type BatchAcknowledgeResult,
 	type UseClinicalOpsAlertsFeedResult,
 } from "./useClinicalOpsAlertsFeed";
 export {
