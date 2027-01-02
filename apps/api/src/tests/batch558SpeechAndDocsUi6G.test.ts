@@ -135,9 +135,13 @@ describe("Batch558 — Speech/TTS Reliability (6G)", () => {
 		);
 		const after401Revoked = getProviderKeyHealthSnapshots("gemini")[0];
 		assert.ok(after401Revoked?.coolingDownUntil);
-		assert.ok(Date.parse(after401Revoked.coolingDownUntil) - Date.now() > 300 * 24 * 60 * 60 * 1000);
+		const after401Ms = Date.parse(after401Revoked.coolingDownUntil) - Date.now();
+		assert.ok(
+			after401Ms > 0 && after401Ms <= 24 * 60 * 60 * 1000,
+			`Expected bounded auth cooldown (<=24h) for generic 401 invalid api key, got ${after401Ms}ms`,
+		);
 
-		// Explicit 400 API_KEY_INVALID from provider triggers 365d permanent ban
+		// Explicit 400 API_KEY_INVALID from provider triggers bounded recheck cooldown (1h base, never 365d permanent lockout)
 		clearSpeechKeyHealthMemoryForTests();
 		recordProviderKeyFailure(
 			"gemini",
@@ -151,8 +155,8 @@ describe("Batch558 — Speech/TTS Reliability (6G)", () => {
 		assert.ok(afterRevoked?.coolingDownUntil);
 		const revokedMs = Date.parse(afterRevoked.coolingDownUntil) - Date.now();
 		assert.ok(
-			revokedMs > 300 * 24 * 60 * 60 * 1000,
-			`Expected ~365d permanent ban (>300d), got ${revokedMs}ms`,
+			revokedMs >= 55 * 60 * 1000 && revokedMs <= 2 * 60 * 60 * 1000,
+			`Expected bounded ~1h recheck cooldown for explicit API_KEY_INVALID, got ${revokedMs}ms`,
 		);
 	});
 

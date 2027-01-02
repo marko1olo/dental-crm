@@ -167,6 +167,8 @@ export const modelManifestSyncResultSchema = z
 		antiRollbackPassed: z.boolean(),
 		clockOffsetMs: z.number().int(),
 		modelsUpdated: z.number().int().nonnegative(),
+		diskPersisted: z.boolean().optional(),
+		warnings: z.array(z.string().max(400)).optional(),
 		errorCode: z.string().max(120).nullable(),
 		errorMessage: z.string().max(600).nullable(),
 		summary: modelAvailabilitySummarySchema,

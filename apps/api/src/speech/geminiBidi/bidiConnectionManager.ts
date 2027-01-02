@@ -409,6 +409,7 @@ export class GeminiBidiBridge extends EventEmitter {
 	private lastUsageMetadata: GeminiBidiUsageMetadata | null = null;
 	private isResumingFromGoAway = false;
 	private isFallingBackModel = false;
+	private pendingEndAudioStream = false;
 
 	constructor(options: GeminiBidiBridgeOptions = {}) {
 		super();
@@ -579,7 +580,15 @@ export class GeminiBidiBridge extends EventEmitter {
 		let apiKey = route.usesSealedGateway ? undefined : manualKey;
 		if (!route.usesSealedGateway) {
 			if (!apiKey) {
-				const candidate = selectProviderKey(provider, this.triedFingerprints);
+				const candidate = selectProviderKey(
+					provider,
+					this.triedFingerprints,
+					"round_robin",
+					{
+						model: this.activeModel,
+						orgScope: this.options.organizationId,
+					},
+				);
 				if (!candidate) {
 					const error = new Error(
 						`[GeminiBidiBridge] No available API keys in key pool for provider "${provider}" (tried ${this.triedFingerprints.size} keys)`,
@@ -699,8 +708,12 @@ export class GeminiBidiBridge extends EventEmitter {
 			this.emit("setup_complete");
 			this.emit("ready");
 
-			// Flush queued audio chunks if any
+			// Flush queued audio chunks if any, then deliver deferred audioStreamEnd
 			this.flushQueuedAudio();
+			if (this.pendingEndAudioStream) {
+				this.pendingEndAudioStream = false;
+				this.endAudioStream();
+			}
 			return;
 		}
 
@@ -824,6 +837,7 @@ export class GeminiBidiBridge extends EventEmitter {
 	}
 
 	private handleSocketClose(code: number, reason: string): void {
+		const wasSetupDone = this.isSetupDone;
 		this.isConnected = false;
 		this.isSetupDone = false;
 		if (this.ws) {
@@ -840,7 +854,7 @@ export class GeminiBidiBridge extends EventEmitter {
 
 		// Fallback from Transcribe Live 1 -> gemini-3.5-transcribe-live when server closes with 404/unsupported
 		if (
-			!this.isSetupDone &&
+			!wasSetupDone &&
 			isBidiModelUnsupportedError({ code, message: reason }) &&
 			this.fallbackToNextModel(sanitizeProviderErrorMessage(reason))
 		) {
@@ -1129,8 +1143,13 @@ export class GeminiBidiBridge extends EventEmitter {
 	 * Flushes any queued PCM frames first so trailing speech is never clipped.
 	 */
 	public endAudioStream(): void {
-		if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-			if (this.ready && this.queuedChunksCount > 0) {
+		if (this.isClosed) {
+			this.pendingEndAudioStream = false;
+			return;
+		}
+		if (this.ready && this.ws && this.ws.readyState === WebSocket.OPEN) {
+			this.pendingEndAudioStream = false;
+			if (this.queuedChunksCount > 0) {
 				this.flushQueuedAudio();
 			}
 			try {
@@ -1144,7 +1163,9 @@ export class GeminiBidiBridge extends EventEmitter {
 			} catch (err) {
 				logger.debug({ err: safeLogError(err) }, "Failed to send Bidi audioStreamEnd frame");
 			}
+			return;
 		}
+		this.pendingEndAudioStream = true;
 	}
 
 	/**
@@ -1152,6 +1173,7 @@ export class GeminiBidiBridge extends EventEmitter {
 	 */
 	public close(code = 1000, reason = "Client Closed"): void {
 		this.isClosed = true;
+		this.pendingEndAudioStream = false;
 		this.clearReconnectTimer();
 		this.streamer.clear();
 

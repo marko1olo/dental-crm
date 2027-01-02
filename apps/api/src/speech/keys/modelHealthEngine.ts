@@ -234,10 +234,16 @@ export function isModelBanned(
 	triggerModelHealthLoad();
 	const now = Date.now();
 	const scopedKey = buildModelHealthScopeKey(modelName, options);
+	const sharedProviderKey = buildModelHealthScopeKey(modelName, {
+		provider: options?.provider,
+	});
+	const sharedDefaultKey = buildModelHealthScopeKey(modelName);
 	const keysToCheck = [scopedKey];
-	const sharedKey = buildModelHealthScopeKey(modelName);
-	if (scopedKey !== sharedKey) {
-		keysToCheck.push(sharedKey);
+	if (sharedProviderKey !== scopedKey) {
+		keysToCheck.push(sharedProviderKey);
+	}
+	if (sharedDefaultKey !== scopedKey && sharedDefaultKey !== sharedProviderKey) {
+		keysToCheck.push(sharedDefaultKey);
 	}
 	for (const key of keysToCheck) {
 		const health = modelHealthByName.get(key);
@@ -258,24 +264,61 @@ export function getBannedModels(
 	const now = Date.now();
 	sweepExpiredModelHealth(now);
 	const out: Record<string, { bannedUntil: number; reason?: string | undefined }> = {};
-	const scopePrefix =
-		options && (options.orgScope?.trim() || options.provider?.trim())
-			? `${options.orgScope?.trim() || SHARED_MODEL_HEALTH_SCOPE}::${options.provider?.trim().toLowerCase() || DEFAULT_MODEL_HEALTH_PROVIDER}::`
-			: null;
-	for (const [name, h] of modelHealthByName.entries()) {
-		if (!Number.isFinite(h.bannedUntil) || h.bannedUntil <= now) continue;
-		if (scopePrefix !== null) {
-			if (!name.startsWith(scopePrefix)) continue;
-			out[name.slice(scopePrefix.length)] = {
+	const hasFilter = Boolean(options && (options.orgScope?.trim() || options.provider?.trim()));
+	if (!hasFilter) {
+		for (const [name, h] of modelHealthByName.entries()) {
+			if (!Number.isFinite(h.bannedUntil) || h.bannedUntil <= now) continue;
+			out[toExternalModelHealthKey(name)] = {
 				bannedUntil: h.bannedUntil,
 				reason: h.lastError ?? undefined,
 			};
+		}
+		return out;
+	}
+	const targetOrg = options?.orgScope?.trim() || SHARED_MODEL_HEALTH_SCOPE;
+	const targetProvider = options?.provider?.trim().toLowerCase() || null;
+	const preferredPrefixes: string[] = [];
+	if (targetProvider) {
+		preferredPrefixes.push(`${targetOrg}::${targetProvider}::`);
+		const sharedProv = `${SHARED_MODEL_HEALTH_SCOPE}::${targetProvider}::`;
+		if (!preferredPrefixes.includes(sharedProv)) {
+			preferredPrefixes.push(sharedProv);
+		}
+	}
+	const sharedDefault = `${SHARED_MODEL_HEALTH_SCOPE}::${DEFAULT_MODEL_HEALTH_PROVIDER}::`;
+	if (!preferredPrefixes.includes(sharedDefault)) {
+		preferredPrefixes.push(sharedDefault);
+	}
+	for (const [name, h] of modelHealthByName.entries()) {
+		if (!Number.isFinite(h.bannedUntil) || h.bannedUntil <= now) continue;
+		if (!targetProvider) {
+			const firstSep = name.indexOf("::");
+			const secondSep = firstSep >= 0 ? name.indexOf("::", firstSep + 2) : -1;
+			if (firstSep < 0 || secondSep < 0) continue;
+			const entryOrg = name.slice(0, firstSep);
+			const entryModel = name.slice(secondSep + 2);
+			if (entryOrg !== targetOrg && entryOrg !== SHARED_MODEL_HEALTH_SCOPE) continue;
+			const existing = out[entryModel];
+			if (!existing || h.bannedUntil > existing.bannedUntil) {
+				out[entryModel] = {
+					bannedUntil: h.bannedUntil,
+					reason: h.lastError ?? undefined,
+				};
+			}
 			continue;
 		}
-		out[toExternalModelHealthKey(name)] = {
-			bannedUntil: h.bannedUntil,
-			reason: h.lastError ?? undefined,
-		};
+		for (const prefix of preferredPrefixes) {
+			if (!name.startsWith(prefix)) continue;
+			const modelKey = name.slice(prefix.length);
+			const existing = out[modelKey];
+			if (!existing || h.bannedUntil > existing.bannedUntil) {
+				out[modelKey] = {
+					bannedUntil: h.bannedUntil,
+					reason: h.lastError ?? undefined,
+				};
+			}
+			break;
+		}
 	}
 	return out;
 }
@@ -374,10 +417,10 @@ export function recordModelFailure(
 
 	const isNotFound = /\b404\b|not_?found|does not exist/i.test(errLower);
 	if (isNotFound) {
-		if (inferredPoolSize >= 2) {
+		if (inferredPoolSize >= 2 && keyHash) {
 			const distinct404Count = recordDistinctErrorKey(
 				`${scopedKey}:404`,
-				keyHash ?? `anon_404_${Math.floor(now / 1000)}`,
+				keyHash,
 				now,
 			);
 			if (distinct404Count < 2) {

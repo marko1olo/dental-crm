@@ -730,6 +730,14 @@ async function executeManifestSync(
 		syncState.clockOffsetMs = clockOffsetMs;
 
 		const verifiedWithPublicKey = Boolean(publicKeyPem);
+		const uniqueModels = new Set<string>();
+		for (const slot of Object.values(applied.slots)) {
+			if (!slot) continue;
+			for (const model of slot.models) {
+				uniqueModels.add(model);
+			}
+		}
+
 		try {
 			await writeAtomicManifestDiskCache(cachePath, applied);
 		} catch (diskErr: unknown) {
@@ -740,11 +748,12 @@ async function executeManifestSync(
 			);
 			syncState.syncSource = "remote_network";
 			syncState.onlineState = "online";
-			syncState.lastSyncedAt = new Date().toISOString();
+			// Intentionally do NOT advance lastSyncedAt so the next sync retries persisting to disk within TTL.
 			syncState.signatureVerified = verifiedWithPublicKey;
-			syncState.warnings = [
+			const diskWarnings = [
 				"Конфигурация получена по сети, но не сохранена в локальный кэш.",
 			];
+			syncState.warnings = diskWarnings;
 			const summary = buildModelAvailabilitySummary({
 				privacyMode: options.privacyMode,
 				onlineState: "online",
@@ -757,7 +766,7 @@ async function executeManifestSync(
 				sttLocalReadyModels: options.sttLocalReadyModels,
 			});
 			return {
-				synced: false,
+				synced: true,
 				source: "remote_network",
 				trigger,
 				manifestSeq: applied.manifestSeq,
@@ -765,7 +774,9 @@ async function executeManifestSync(
 				signatureVerified: verifiedWithPublicKey,
 				antiRollbackPassed: true,
 				clockOffsetMs,
-				modelsUpdated: 0,
+				modelsUpdated: uniqueModels.size,
+				diskPersisted: false,
+				warnings: diskWarnings,
 				errorCode: "disk_cache_error",
 				errorMessage: diskMsg,
 				summary,
@@ -778,14 +789,6 @@ async function executeManifestSync(
 		syncState.warnings = verifiedWithPublicKey
 			? []
 			: ["Конфигурация обновлена без проверки цифровой подписи (ключ проверки не задан)."];
-
-		const uniqueModels = new Set<string>();
-		for (const slot of Object.values(applied.slots)) {
-			if (!slot) continue;
-			for (const model of slot.models) {
-				uniqueModels.add(model);
-			}
-		}
 
 		const summary = buildModelAvailabilitySummary({
 			privacyMode: options.privacyMode,

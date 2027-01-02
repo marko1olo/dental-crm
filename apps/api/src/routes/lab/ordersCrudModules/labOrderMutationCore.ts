@@ -261,8 +261,14 @@ async function validateLabOrderForeignKeysInTx(
 		laboratoryId?: string | null | undefined;
 		doctorId?: string | null | undefined;
 	},
+	options?: {
+		readonly currentLaboratoryId?: string | null | undefined;
+	},
 ): Promise<FkValidationOutcome> {
 	if (fks.parentLabOrderId) {
+		if (!isValidUuid(fks.parentLabOrderId)) {
+			return { ok: false, kind: "parent_order_not_found" };
+		}
 		const [parentOrder] = await tx
 			.select({ id: labOrders.id })
 			.from(labOrders)
@@ -270,6 +276,7 @@ async function validateLabOrderForeignKeysInTx(
 				and(
 					eq(labOrders.id, fks.parentLabOrderId),
 					eq(labOrders.organizationId, orgId),
+					eq(labOrders.patientId, patientId),
 				),
 			)
 			.limit(1);
@@ -277,6 +284,9 @@ async function validateLabOrderForeignKeysInTx(
 	}
 
 	if (fks.fittingAppointmentId) {
+		if (!isValidUuid(fks.fittingAppointmentId)) {
+			return { ok: false, kind: "appointment_not_found" };
+		}
 		const [appt] = await tx
 			.select({ id: appointments.id })
 			.from(appointments)
@@ -295,14 +305,23 @@ async function validateLabOrderForeignKeysInTx(
 		if (!isValidUuid(fks.laboratoryId)) {
 			return { ok: false, kind: "laboratory_not_found" };
 		}
+		const isChangingLab =
+			!options?.currentLaboratoryId ||
+			options.currentLaboratoryId !== fks.laboratoryId;
 		const [lab] = await tx
 			.select({ id: dentalLabPartners.id })
 			.from(dentalLabPartners)
 			.where(
-				and(
-					eq(dentalLabPartners.id, fks.laboratoryId),
-					eq(dentalLabPartners.organizationId, orgId),
-				),
+				isChangingLab
+					? and(
+							eq(dentalLabPartners.id, fks.laboratoryId),
+							eq(dentalLabPartners.organizationId, orgId),
+							eq(dentalLabPartners.status, "active"),
+						)
+					: and(
+							eq(dentalLabPartners.id, fks.laboratoryId),
+							eq(dentalLabPartners.organizationId, orgId),
+						),
 			)
 			.limit(1);
 		if (!lab) return { ok: false, kind: "laboratory_not_found" };
@@ -310,6 +329,9 @@ async function validateLabOrderForeignKeysInTx(
 
 	let resolvedDoctorName: string | null | undefined = undefined;
 	if (fks.doctorId) {
+		if (!isValidUuid(fks.doctorId)) {
+			return { ok: false, kind: "doctor_not_found" };
+		}
 		const [doc] = await tx
 			.select({ id: users.id, fullName: users.fullName })
 			.from(users)
@@ -352,6 +374,7 @@ export async function createWarrantySatelliteInTx(
 			laboratoryId: input.laboratoryId,
 			doctorId: input.doctorId,
 		},
+		{ currentLaboratoryId: currentOrder.laboratoryId },
 	);
 	if (!fkOutcome.ok) {
 		return { kind: fkOutcome.kind };
@@ -400,12 +423,30 @@ export async function createWarrantySatelliteInTx(
 			: "Гарантийная рекламация / переделка");
 	const { liabilityLabel } = buildWarrantyLiabilityNote(liabilityType, remakeReasonText);
 
-	const satellitePriceKopecks = isPatientFault ? (currentOrder.priceKopecks ?? 0n) : 0n;
-	const satelliteLabCostKopecks =
+	let satellitePriceKopecks = isPatientFault ? (currentOrder.priceKopecks ?? 0n) : 0n;
+	if (isPatientFault && input.hasPriceUpdate) {
+		const parsedPrice = parseKopecksOrRubUpdate(
+			input.rawPriceKopecks,
+			input.priceRub,
+			"priceKopecks",
+		);
+		if (!parsedPrice.ok) return { kind: "invalid_amount" };
+		satellitePriceKopecks = parsedPrice.value;
+	}
+	let satelliteLabCostKopecks =
 		liabilityType === "lab_defect" ? 0n : (currentOrder.labCostKopecks ?? 0n);
+	if (isPatientFault && input.hasLabCostUpdate) {
+		const parsedCost = parseKopecksOrRubUpdate(
+			input.rawLabCostKopecks,
+			input.labCostRub,
+			"labCostKopecks",
+		);
+		if (!parsedCost.ok) return { kind: "invalid_amount" };
+		satelliteLabCostKopecks = parsedCost.value;
+	}
 	const satelliteOrderNumber = currentOrder.orderNumber
 		? `${currentOrder.orderNumber}-РЕМ-${remakeSeq}`
-		: `ЗТЛ-РЕМ-${remakeSeq}`;
+		: `ЗТЛ-${currentOrder.id.slice(-8).toUpperCase()}-РЕМ-${remakeSeq}`;
 	const satelliteToken = generateLabGuestPortalToken(
 		satelliteOrderId,
 		orgId,
@@ -471,8 +512,34 @@ export async function createWarrantySatelliteInTx(
 		);
 
 	if (originalItems.length > 0) {
+		let allocatedSatellitePrices: bigint[];
+		if (!isPatientFault) {
+			allocatedSatellitePrices = originalItems.map(() => 0n);
+		} else if (!input.hasPriceUpdate) {
+			allocatedSatellitePrices = originalItems.map((item) => item.priceKopecks ?? 0n);
+		} else if (originalItems.length === 1) {
+			allocatedSatellitePrices = [satellitePriceKopecks];
+		} else {
+			const originalSum = originalItems.reduce(
+				(acc, item) => acc + (item.priceKopecks ?? 0n),
+				0n,
+			);
+			if (originalSum <= 0n) {
+				allocatedSatellitePrices = originalItems.map((_, idx) =>
+					idx === 0 ? satellitePriceKopecks : 0n,
+				);
+			} else {
+				let remaining = satellitePriceKopecks;
+				allocatedSatellitePrices = originalItems.map((item, idx) => {
+					if (idx === originalItems.length - 1) return remaining;
+					const share = (satellitePriceKopecks * (item.priceKopecks ?? 0n)) / originalSum;
+					remaining -= share;
+					return share;
+				});
+			}
+		}
 		await tx.insert(labItems).values(
-			originalItems.map((item) => ({
+			originalItems.map((item, idx) => ({
 				organizationId: orgId,
 				labOrderId: satelliteOrderId,
 				toothFdi: item.toothFdi,
@@ -489,7 +556,7 @@ export async function createWarrantySatelliteInTx(
 				implantSystem: item.implantSystem,
 				implantPlatformDiameterMm: item.implantPlatformDiameterMm,
 				tiBaseHeightMm: item.tiBaseHeightMm,
-				priceKopecks: isPatientFault ? (item.priceKopecks ?? 0n) : 0n,
+				priceKopecks: allocatedSatellitePrices[idx] ?? 0n,
 			})),
 		);
 	}
@@ -623,6 +690,17 @@ export async function applyLabOrderMutationTx(
 		return { kind: "locked_installed" };
 	}
 
+	const isInstalledOrCompleted =
+		canonicalTarget === "completed" ||
+		input.stage === "installed" ||
+		input.stage === "fixed" ||
+		input.stage === "patient_fixation" ||
+		input.rawStatusField === "installed";
+
+	if (isInstalledOrCompleted && !isWarrantyRequest && canonicalTarget !== "completed") {
+		canonicalTarget = "completed";
+	}
+
 	if (canonicalTarget && canonicalTarget !== currentOrder.status) {
 		const currentStatus = toCanonicalLabOrderStatus(currentOrder.status) ?? "draft";
 		if (
@@ -648,6 +726,7 @@ export async function applyLabOrderMutationTx(
 			laboratoryId: input.laboratoryId,
 			doctorId: input.doctorId,
 		},
+		{ currentLaboratoryId: currentOrder.laboratoryId },
 	);
 	if (!fkOutcome.ok) {
 		return { kind: fkOutcome.kind };
@@ -779,16 +858,14 @@ export async function applyLabOrderMutationTx(
 	if (canonicalTarget !== undefined) {
 		updateValues.status = canonicalTarget;
 	}
-	const isInstalledOrCompleted =
-		canonicalTarget === "completed" ||
-		input.stage === "installed" ||
-		input.stage === "fixed" ||
-		input.stage === "patient_fixation" ||
-		input.rawStatusField === "installed";
 	if (isInstalledOrCompleted && !isWarrantyRequest) {
+		updateValues.status = "completed";
 		updateValues.isLockedInstalled = true;
 		if (!currentOrder.installedAt) {
 			updateValues.installedAt = now;
+		}
+		if (!currentOrder.completedAt) {
+			updateValues.completedAt = now;
 		}
 	}
 

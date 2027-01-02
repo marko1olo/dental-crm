@@ -204,11 +204,14 @@ interface VerifiedWsSession {
 	readonly sessionId?: string | null | undefined;
 	readonly rawStaffToken?: string | null | undefined;
 	readonly ticketJti?: string | null | undefined;
+	readonly specialty?: DentalSpecialty | undefined;
+	readonly sampleRate?: number | undefined;
+	readonly model?: string | undefined;
 }
 
 const WS_TICKET_TTL_SECONDS = 60;
 const WS_FIRST_FRAME_AUTH_TIMEOUT_MS = 1200;
-const MAX_PRE_BRIDGE_BUFFER_BYTES = 128_000;
+const MAX_PRE_BRIDGE_BUFFER_BYTES = 1_048_576;
 const MAX_PRE_BRIDGE_FRAMES = 64;
 const SPEECH_LIVE_REQUIRED_PERMISSIONS = [
 	"clinical.read",
@@ -266,12 +269,21 @@ function verifySpeechWsTicket(
 		consumedSpeechWsTickets.set(jti, true);
 	}
 	const rawRole = typeof payload.role === "string" ? payload.role.trim() : "";
+	const ticketSpecialty = parseDentalSpecialty(payload.specialty);
+	const ticketSampleRate = normalizeSampleRate(payload.sampleRate);
+	const ticketModel =
+		typeof payload.model === "string" && payload.model.trim().length > 0
+			? payload.model.trim().slice(0, 120)
+			: undefined;
 	return {
 		organizationId: payload.organizationId,
 		userId: typeof payload.userId === "string" ? payload.userId : null,
 		role: rawRole || "unknown",
 		sessionId: typeof payload.sessionId === "string" ? payload.sessionId : null,
 		ticketJti: jti,
+		...(ticketSpecialty ? { specialty: ticketSpecialty } : {}),
+		...(ticketSampleRate !== undefined ? { sampleRate: ticketSampleRate } : {}),
+		...(ticketModel ? { model: ticketModel } : {}),
 	};
 }
 
@@ -475,6 +487,12 @@ export async function registerSpeechLiveRoutes(
 		}
 
 		let ticket: string;
+		const ticketSpecialty = parseDentalSpecialty(parsedBody.data.specialty);
+		const ticketSampleRate = normalizeSampleRate(parsedBody.data.sampleRate);
+		const ticketModel =
+			typeof parsedBody.data.model === "string" && parsedBody.data.model.trim().length > 0
+				? parsedBody.data.model.trim().slice(0, 120)
+				: undefined;
 		try {
 			const signed = signTokenWithKeyRing(
 				{
@@ -484,6 +502,9 @@ export async function registerSpeechLiveRoutes(
 					userId: principal?.userId ?? null,
 					role: principal?.role ?? "clinic",
 					...(principal?.sessionId ? { sessionId: principal.sessionId } : {}),
+					...(ticketSpecialty ? { specialty: ticketSpecialty } : {}),
+					...(ticketSampleRate !== undefined ? { sampleRate: ticketSampleRate } : {}),
+					...(ticketModel ? { model: ticketModel } : {}),
 				},
 				WS_TICKET_TTL_SECONDS,
 			);
@@ -784,10 +805,10 @@ export async function registerSpeechLiveRoutes(
 						return;
 					}
 				}
-				const specialty = overrides?.specialty ?? baseSpecialty;
-				const sampleRate = overrides?.sampleRate ?? baseSampleRate;
+				const specialty = overrides?.specialty ?? session.specialty ?? baseSpecialty;
+				const sampleRate = overrides?.sampleRate ?? session.sampleRate ?? baseSampleRate;
 				const customTerms = overrides?.customTerms ?? baseCustomTerms;
-				const model = overrides?.model ?? baseModel;
+				const model = overrides?.model ?? session.model ?? baseModel;
 				const effectiveModel =
 					model ||
 					process.env.GEMINI_BIDI_MODEL ||
@@ -916,20 +937,26 @@ export async function registerSpeechLiveRoutes(
 					activeBridge.endAudioStream();
 				}
 
-				if (ackType && clientSocket.readyState === clientSocket.OPEN && !clientClosed) {
-					clientSocket.send(
-						JSON.stringify({
-							type: ackType,
-							organizationId: session.organizationId,
-							timestampMs: Date.now(),
-						}),
-					);
-				}
+				let ackSent = false;
+				const emitAckOnce = () => {
+					if (ackSent || !ackType) return;
+					if (clientSocket.readyState === clientSocket.OPEN && !clientClosed) {
+						ackSent = true;
+						clientSocket.send(
+							JSON.stringify({
+								type: ackType,
+								organizationId: session.organizationId,
+								timestampMs: Date.now(),
+							}),
+						);
+					}
+				};
 
 				activeBridge.on("setup_complete", () => {
 					if (bridgeConnectedAtMs === null) {
 						bridgeConnectedAtMs = Date.now();
 					}
+					emitAckOnce();
 					if (clientSocket.readyState === clientSocket.OPEN) {
 						clientSocket.send(
 							JSON.stringify({
@@ -1042,26 +1069,31 @@ export async function registerSpeechLiveRoutes(
 					safeCloseWsSocket(clientSocket, code, reason || "Bridge Closed");
 				});
 
-				activeBridge.connect().catch((connectErr: unknown) => {
-					finalizeBridgeQuotaAndUsage(activeBridge.activeModel || effectiveModel);
-					const connectMsg =
-						connectErr instanceof Error ? connectErr.message : String(connectErr);
-					const safeMessage = formatBidiErrorRu(connectMsg);
-					request.log.error(
-						{ err: connectMsg },
-						"[speechLive] Failed to initiate Gemini BiDi Bridge connection",
-					);
-					if (clientSocket.readyState === clientSocket.OPEN) {
-						clientSocket.send(
-							JSON.stringify({
-								type: "error",
-								message: safeMessage,
-								timestampMs: Date.now(),
-							}),
+				activeBridge
+					.connect()
+					.then(() => {
+						emitAckOnce();
+					})
+					.catch((connectErr: unknown) => {
+						finalizeBridgeQuotaAndUsage(activeBridge.activeModel || effectiveModel);
+						const connectMsg =
+							connectErr instanceof Error ? connectErr.message : String(connectErr);
+						const safeMessage = formatBidiErrorRu(connectMsg);
+						request.log.error(
+							{ err: connectMsg },
+							"[speechLive] Failed to initiate Gemini BiDi Bridge connection",
 						);
-						clientSocket.close(1011, "Bridge Connection Error");
-					}
-				});
+						if (clientSocket.readyState === clientSocket.OPEN) {
+							clientSocket.send(
+								JSON.stringify({
+									type: "error",
+									message: safeMessage,
+									timestampMs: Date.now(),
+								}),
+							);
+							safeCloseWsSocket(clientSocket, 1011, "Bridge Connection Error");
+						}
+					});
 				} catch (startErr: unknown) {
 					bridgeStarting = false;
 					clearPendingFrames();
@@ -1071,8 +1103,38 @@ export async function registerSpeechLiveRoutes(
 				}
 			};
 
+			const handleStartBridgeError = (startErr: unknown, modelHint: string): void => {
+				bridgeStarting = false;
+				clearPendingFrames();
+				finalizeBridgeQuotaAndUsage(modelHint);
+				const safeMessage = "Не удалось запустить потоковое распознавание речи. Повторите попытку.";
+				request.log.error(
+					{ err: safeLogError(startErr) },
+					"[speechLive] Unexpected error while starting Gemini BiDi Bridge",
+				);
+				if (clientSocket.readyState === clientSocket.OPEN) {
+					clientSocket.send(
+						JSON.stringify({
+							type: "error",
+							code: "BridgeStartFailed",
+							message: safeMessage,
+							timestampMs: Date.now(),
+						}),
+					);
+				}
+				safeCloseWsSocket(clientSocket, 1011, "Bridge Start Error");
+			};
+
 			if (activeSession) {
-				void startBridge(activeSession, undefined, "session_ready");
+				const initialModelHint =
+					activeSession.model ||
+					baseModel ||
+					process.env.GEMINI_BIDI_MODEL ||
+					process.env.GEMINI_LIVE_STT_MODEL ||
+					getActiveDefaultGeminiBidiModel();
+				void startBridge(activeSession, undefined, "session_ready").catch((err: unknown) => {
+					handleStartBridgeError(err, initialModelHint);
+				});
 			} else {
 				authTimer = setTimeout(() => {
 					if (!activeSession) {
@@ -1151,6 +1213,13 @@ export async function registerSpeechLiveRoutes(
 						const initCustomTerms = normalizeCustomTerms(authMsg.customTerms);
 						const ackType = authMsg.type === "auth" ? "auth_ok" : "session_ready";
 
+						const initModelHint =
+							initModel ||
+							verified.model ||
+							baseModel ||
+							process.env.GEMINI_BIDI_MODEL ||
+							process.env.GEMINI_LIVE_STT_MODEL ||
+							getActiveDefaultGeminiBidiModel();
 						void startBridge(
 							verified,
 							{
@@ -1160,7 +1229,9 @@ export async function registerSpeechLiveRoutes(
 								model: initModel,
 							},
 							ackType,
-						);
+						).catch((err: unknown) => {
+							handleStartBridgeError(err, initModelHint);
+						});
 						return;
 					}
 

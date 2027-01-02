@@ -11,6 +11,8 @@ export type * from "./ndfl/index.js";
 
 import {
 	buildFnsKnd1151156Xml as baseBuildFnsKnd1151156Xml,
+	FNS_XML_DEFAULT_SOFTWARE_VERSION,
+	FNS_XML_FORMAT_VERSION,
 	generateFnsNdflPrintHtml as baseGenerateFnsNdflPrintHtml,
 	generateFnsFileNameAndId,
 	preflightValidatePayload as basePreflightValidatePayload,
@@ -20,6 +22,15 @@ import {
 	type FnsNdflPrintSigningOptions,
 	type FnsTaxPayload,
 } from "./ndfl/index.js";
+import { formatDateIsoInTimeZone, resolveClinicTimeZone } from "../time/clinicTime.js";
+
+function toYmdInClinicTz(raw: string, clinicTimezone?: string | null): string {
+	const trimmed = raw.trim();
+	if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+		return trimmed;
+	}
+	return formatDateIsoInTimeZone(trimmed, resolveClinicTimeZone(clinicTimezone));
+}
 
 export type FnsNdflXmlPayload = Omit<FnsTaxPayload, "patient" | "expenses"> & {
 	patient: Partial<FnsTaxPayload["patient"]> & { kinshipCode?: string | undefined };
@@ -143,7 +154,7 @@ export function mapCertificateParamsToFnsTaxPayload(
 		params.taxYear,
 		params.clinicTimezone,
 	);
-	const docDate = params.issueDateIso.slice(0, 10);
+	const docDate = toYmdInClinicTz(params.issueDateIso, params.clinicTimezone);
 	const isIp = params.clinic.isSoleProprietor ?? (params.clinic.inn.replace(/\D/g, "").length === 12);
 
 	const rawTaxOfficeCode = (params.taxOfficeCode ?? "").replace(/\D/g, "");
@@ -189,7 +200,7 @@ export function mapCertificateParamsToFnsTaxPayload(
 		payer: {
 			inn: params.payer.inn,
 			snils: params.payer.snils,
-			birthDate: params.payer.birthDate ? params.payer.birthDate.slice(0, 10) : "",
+			birthDate: params.payer.birthDate ? toYmdInClinicTz(params.payer.birthDate, params.clinicTimezone) : "",
 			fullName: payerFio,
 			identityDocument: payerIdentityResolved?.ok && payerIdentityResolved.doc
 				? {
@@ -203,7 +214,7 @@ export function mapCertificateParamsToFnsTaxPayload(
 		patient: {
 			patientKinshipCode: toFnsKinshipCode(rel.code),
 			fullName: patientFio,
-			birthDate: params.patient.birthDate ? params.patient.birthDate.slice(0, 10) : undefined,
+			birthDate: params.patient.birthDate ? toYmdInClinicTz(params.patient.birthDate, params.clinicTimezone) : undefined,
 			inn: params.patient.inn,
 			snils: params.patient.snils,
 			identityDocument: patientIdentityResolved?.ok && patientIdentityResolved.doc
@@ -222,7 +233,7 @@ export function mapCertificateParamsToFnsTaxPayload(
 			receiptNumber: p.receiptNumber || String(idx + 1),
 			fiscalDocumentNumber: p.fiscalDocumentNumber || String(idx + 1),
 			fiscalSign: p.fiscalSign || "",
-			receiptDate: p.dateIso.slice(0, 10),
+			receiptDate: toYmdInClinicTz(p.dateIso, params.clinicTimezone),
 			serviceName: p.serviceName,
 			code804n: p.code804n,
 			deductionCode:
@@ -296,12 +307,15 @@ export function generateFnsTaxDeductionBatchXml(batch: TaxDeductionBatchParams):
 		const payload = mapCertificateParamsToFnsTaxPayload(cert, "UT_SVOPLMEDUSL");
 		const res = baseBuildFnsKnd1151156Xml(payload);
 		const match = res.xmlContent.match(/<Документ[\s\S]*?<\/Документ>/);
-		if (match) {
-			docBlocks.push(match[0]);
+		if (!match) {
+			throw new Error(
+				`Не удалось извлечь блок <Документ> для справки № ${cert.certificateNumber || "без номера"} при формировании пакета ФНС`,
+			);
 		}
+		docBlocks.push(match[0]);
 	}
 
-	const batchXml = `<?xml version="1.0" encoding="UTF-8"?>\n<Файл ИдФайл="${firstRes.fileId}" ВерсПрог="Dente_FNS_Gateway_v1.0.0" ВерсФорм="5.01">\n${docBlocks.join("\n")}\n</Файл>`;
+	const batchXml = `<?xml version="1.0" encoding="UTF-8"?>\n<Файл ИдФайл="${firstRes.fileId}" ВерсПрог="${FNS_XML_DEFAULT_SOFTWARE_VERSION}" ВерсФорм="${FNS_XML_FORMAT_VERSION}">\n${docBlocks.join("\n")}\n</Файл>`;
 
 	return {
 		fileName: firstRes.fileName,

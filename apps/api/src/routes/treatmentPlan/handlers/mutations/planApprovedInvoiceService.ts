@@ -200,7 +200,13 @@ export async function createInvoiceForApprovedPlan(
 
 		let sumOfLineDiscountsKopecksBig = 0n;
 		const rawLineData = planItems.map((it, idx) => {
-			const qty = Math.max(1, it.quantity || 1);
+			const rawQty = it.quantity ?? 1;
+			if (typeof rawQty !== "number" || !Number.isFinite(rawQty) || !Number.isInteger(rawQty) || rawQty < 1) {
+				throw new RangeError(
+					`Количество позиции плана "${it.name || it.id}" должно быть целым положительным числом (получено: ${String(rawQty)}).`,
+				);
+			}
+			const qty = rawQty;
 			const qtyBig = BigInt(qty);
 			const storedUnitKop =
 				it.priceKopecks != null
@@ -359,7 +365,8 @@ export async function createInvoiceForApprovedPlan(
 					"treatment_plans.total_price_kopecks",
 				)
 			: (safeParseKopecks(planTotalPriceRub ?? 0) ?? 0);
-		const isDiscountDisabled = (params.discountMode ?? "plan_fixed") === "none";
+		const isDiscountDisabled =
+			params.discountMode === "none" || params.discountMode === "on_selection";
 		// В treatment_plans.total_price_kopecks хранится net-сумма; восстанавливаем gross
 		// только когда скидка активна и положительный planDiscountKopecks уже вычтен из net.
 		// Если planDiscountKopecks === 0n, а задан только planDiscountPercent > 0, считаем

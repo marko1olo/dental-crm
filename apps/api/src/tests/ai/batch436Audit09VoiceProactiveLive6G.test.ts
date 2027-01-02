@@ -766,7 +766,7 @@ describe("Batch436 Audit09: Proactive Approve, SpeechLive, GeminiBatch, KeyRotat
 			assert.ok(selectProviderKey("gemini"));
 			assert.ok(selectProviderKey("gemini_transcribe_live"));
 
-			// 4c. Explicit API_KEY_INVALID triggers ~365-day ban
+			// 4c. Explicit API_KEY_INVALID triggers bounded ~1h recheck cooldown (never 365d permanent lockout)
 			recordProviderKeyFailure(
 				"google_speech",
 				candidate,
@@ -778,7 +778,10 @@ describe("Batch436 Audit09: Proactive Approve, SpeechLive, GeminiBatch, KeyRotat
 			const snapAfterRevoked = getProviderKeyHealthSnapshots("gemini")[0];
 			assert.ok(snapAfterRevoked?.coolingDownUntil);
 			const revokedMs = new Date(snapAfterRevoked.coolingDownUntil).getTime() - Date.now();
-			assert.ok(revokedMs > 300 * 24 * 60 * 60 * 1000, "API_KEY_INVALID must ban ~365d");
+			assert.ok(
+				revokedMs >= 55 * 60 * 1000 && revokedMs <= 2 * 60 * 60 * 1000,
+				`API_KEY_INVALID must apply bounded ~1h recheck cooldown, got ${revokedMs}ms`,
+			);
 
 			// Wait for debounced atomic persist
 			await new Promise((resolve) => setTimeout(resolve, 400));

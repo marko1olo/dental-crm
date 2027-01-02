@@ -38,6 +38,8 @@ import {
 } from "./taxpayerValidator.js";
 
 export type FnsXmlEncoding = "UTF-8" | "windows-1251";
+export const FNS_XML_DEFAULT_SOFTWARE_VERSION = "Dente_FNS_Gateway_v1.0.0";
+export const FNS_XML_FORMAT_VERSION = "5.01";
 
 export interface BuildFnsKndXmlOptions {
 	encoding?: FnsXmlEncoding | undefined;
@@ -116,7 +118,7 @@ export function buildFnsKnd1151156Xml(
 	const taxYear = String(payload.taxYear || currentClinicYear).slice(0, 4);
 	const certKind = payload.certificateKind || "1";
 	const corrNumber = payload.correctionNumber ?? (certKind === "1" ? 0 : 1);
-	const progVersion = payload.softwareVersion || "Dente_FNS_Gateway_v1.0.0";
+	const progVersion = payload.softwareVersion || FNS_XML_DEFAULT_SOFTWARE_VERSION;
 
 	const clinicInn = cleanDigits(payload.clinic.inn);
 	const clinicKpp = payload.clinic.kpp ? cleanDigits(payload.clinic.kpp) : undefined;
@@ -345,7 +347,7 @@ export function buildFnsKnd1151156Xml(
 	const xmlContent = `<?xml version="1.0" encoding="${xmlEncoding}"?>
 <Файл ИдФайл="${fileId}" 
       ВерсПрог="${escapeXmlAttr(progVersion)}" 
-      ВерсФорм="5.01">
+      ВерсФорм="${FNS_XML_FORMAT_VERSION}">
   <Документ КНД="1184043" 
             ДатаДок="${docDateFormatted}" 
             НомСпр="${escapeXmlAttr(resolvedDocNumber)}" 

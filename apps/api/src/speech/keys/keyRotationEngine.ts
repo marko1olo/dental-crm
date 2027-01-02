@@ -40,6 +40,7 @@ const KEY_HEALTH_MAX_ENTRIES = 500;
 const MAX_KEY_HEALTH_FILE_BYTES = 1024 * 1024;
 const ROUND_ROBIN_PROVIDER_MAX_ENTRIES = 200;
 const SHARED_POOL_SCOPE = "shared_pool";
+const REVOKED_KEY_RECHECK_COOLDOWN_MS = 60 * 60 * 1000; // 1h bounded cooldown with retry (never 365d permanent lockout)
 const keyHealthByFingerprint = new BoundedTtlMap<string, KeyHealth>({
 	maxEntries: KEY_HEALTH_MAX_ENTRIES,
 	touchOnGet: true,
@@ -651,8 +652,26 @@ export function recordProviderKeySuccess(
 	candidate: SpeechProviderKeyCandidate,
 	options?: KeyHealthScopeOptions,
 ): void {
-	if (options?.model?.trim() || options?.orgScope?.trim()) {
+	const hasScope = Boolean(options?.model?.trim() || options?.orgScope?.trim());
+	if (hasScope) {
 		modelRateLimitByKey.delete(scopedRateLimitKey(providerId, candidate, options));
+		const key = healthKey(providerId, candidate);
+		const existingGlobal = keyHealthByFingerprint.get(key);
+		if (existingGlobal) {
+			const now = Date.now();
+			const isGlobalCooling = existingGlobal.cooldownUntil > now;
+			keyHealthByFingerprint.set(key, {
+				cooldownUntil: isGlobalCooling ? existingGlobal.cooldownUntil : 0,
+				failures: isGlobalCooling ? existingGlobal.failures : 0,
+				consecutiveFailures: isGlobalCooling ? existingGlobal.consecutiveFailures : 0,
+				successes: existingGlobal.successes + 1,
+				lastUsedAt: now,
+				lastStatusCode: isGlobalCooling ? existingGlobal.lastStatusCode : null,
+				lastError: isGlobalCooling ? existingGlobal.lastError : null,
+			});
+			saveKeyHealthToDisk();
+		}
+		return;
 	}
 	const previous = healthFor(providerId, candidate);
 	keyHealthByFingerprint.set(healthKey(providerId, candidate), {
@@ -699,8 +718,9 @@ export function recordProviderKeyFailure(
 		statusCode === 429 ||
 		/\b429\b|rate[ _-]?limit|quota|resource[_ ]exhausted/i.test(errLower);
 
-	const hasExplicitRevokedPattern =
-		/\bapi_key_invalid\b|\bconsumer_invalid\b|api key has been revoked|key has been revoked|\bkey_revoked\b|\binvalid api key\b/i.test(errLower);
+	const hasExplicitRevokedCode =
+		/\bapi_key_invalid\b|\bconsumer_invalid\b|api key has been revoked|key has been revoked|\bkey_revoked\b/i.test(errLower);
+	const hasGenericInvalidKeyPhrase = /\binvalid api key\b/i.test(errLower);
 	const isExplicitKeyAuthStatus =
 		statusCode === 400 || statusCode === 401 || statusCode === 403;
 	const looksLikeProxyError =
@@ -709,7 +729,7 @@ export function recordProviderKeyFailure(
 	const isAuthFailure =
 		statusCode === 401 ||
 		statusCode === 403 ||
-		(statusCode === 400 && hasExplicitRevokedPattern) ||
+		(statusCode === 400 && (hasExplicitRevokedCode || hasGenericInvalidKeyPhrase)) ||
 		(statusCode === null &&
 			/\b(401|403)\b|unauthorized|forbidden|permission|key invalid|policy violation/i.test(errLower));
 
@@ -760,11 +780,12 @@ export function recordProviderKeyFailure(
 	if (isRateLimit) {
 		baseCooldownMs = rateLimitCooldownMs();
 	} else if (isAuthFailure) {
-		// Permanent 365-day ban ONLY for explicit per-key 400/401/403 responses without proxy hints.
-		const isPermanentRevoked =
-			isExplicitKeyAuthStatus && hasExplicitRevokedPattern && !looksLikeProxyError;
-		baseCooldownMs = isPermanentRevoked
-			? 365 * 24 * 60 * 60 * 1000
+		// Bounded recheck cooldown for explicit provider revocation codes (1h base, capped at 16h backoff);
+		// never permanently locks a shared key for 365 days from a single 400/proxy error.
+		const isExplicitProviderRevoked =
+			isExplicitKeyAuthStatus && hasExplicitRevokedCode && !looksLikeProxyError;
+		baseCooldownMs = isExplicitProviderRevoked
+			? Math.max(authCooldownMs(), REVOKED_KEY_RECHECK_COOLDOWN_MS)
 			: authCooldownMs();
 	} else if (isServerError || isLikelyTransientProviderError(error)) {
 		baseCooldownMs = errorCooldownMs();
@@ -810,7 +831,31 @@ export function recordProviderKeyFailure(
 	saveKeyHealthToDisk();
 }
 
-export function resetProviderKeyCooldowns(providerId?: KeyPoolProviderId): void {
+export function resetProviderKeyCooldowns(
+	providerId?: KeyPoolProviderId,
+	options?: KeyHealthScopeOptions,
+): void {
+	const orgScope = options?.orgScope?.trim();
+	const modelScope = options?.model?.trim();
+	if (orgScope || modelScope) {
+		const targetOrg = orgScope ? normalizeScopeToken(orgScope) : null;
+		const targetNs = providerId ? canonicalHealthNamespace(providerId) : null;
+		const targetModel = modelScope ? normalizeModelScopeToken(modelScope) : null;
+		for (const key of Array.from(modelRateLimitByKey.keys())) {
+			const parts = key.split(":");
+			const entryOrg = parts[0];
+			const entryNs = parts[1];
+			const entryModel = parts.slice(3).join(":");
+			if (targetOrg && entryOrg !== targetOrg) continue;
+			if (targetNs && entryNs !== targetNs) continue;
+			if (targetModel && entryModel !== targetModel) continue;
+			modelRateLimitByKey.delete(key);
+		}
+		if (!targetOrg && !providerId) {
+			roundRobinIndexByProvider.clear();
+		}
+		return;
+	}
 	if (providerId) {
 		const ns = canonicalHealthNamespace(providerId);
 		const prefix = `${ns}:`;

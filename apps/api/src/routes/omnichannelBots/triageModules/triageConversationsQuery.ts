@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { normalizePhoneToE164 } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import {
@@ -11,6 +11,7 @@ import { denteTelegramChatLinks } from "../../../db/schema/communications/channe
 import { formatBotChannelPlaceholderName } from "../../../services/bots/channelLabels.js";
 import { omnichannelBotEngine } from "../../../services/bots/OmnichannelBotEngine.js";
 import type { BotChannel } from "../../../services/bots/types.js";
+import { hashTelegramChatFingerprint } from "../../../utils/telegramChatHash.js";
 import type { InboxConversation } from "../types.js";
 
 interface InboundRawPayload {
@@ -119,30 +120,72 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 		if (e.patientId) patientIds.add(e.patientId);
 	}
 
-	// Загружаем активные связки Telegram-чатов организации
-	const chatLinks = await tx
-		.select({
-			subjectId: denteTelegramChatLinks.subjectId,
-			chatTransportRef: denteTelegramChatLinks.chatTransportRef,
-		})
-		.from(denteTelegramChatLinks)
-		.where(
-			and(
-				eq(denteTelegramChatLinks.organizationId, orgId),
-				eq(denteTelegramChatLinks.subjectType, "patient"),
-				eq(denteTelegramChatLinks.status, "active"),
-			),
-		)
-		.limit(MAX_CHAT_LINKS_LOOKUP);
+	// Загружаем только релевантные активные связки Telegram-чатов по senderId / chatFingerprint / patientId
+	// (без слепого .limit(500) на всей таблице клиники).
+	const tgSenderIds = new Set<string>();
+	const tgFingerprints = new Set<string>();
+	for (const evt of inboundEvents) {
+		if (parseBotChannel(evt.channel) !== "telegram" || !evt.externalChatId) continue;
+		tgSenderIds.add(evt.externalChatId);
+		tgFingerprints.add(hashTelegramChatFingerprint(evt.externalChatId));
+	}
+	const tgPatientIds = new Set<string>();
+	for (const evt of outboundEvents) {
+		if (parseBotChannel(evt.channel) === "telegram" && evt.patientId) {
+			tgPatientIds.add(evt.patientId);
+		}
+	}
+
+	const tgLinkConds: SQL[] = [];
+	if (tgSenderIds.size > 0) {
+		tgLinkConds.push(inArray(denteTelegramChatLinks.chatTransportRef, Array.from(tgSenderIds)));
+	}
+	if (tgFingerprints.size > 0) {
+		tgLinkConds.push(inArray(denteTelegramChatLinks.chatFingerprint, Array.from(tgFingerprints)));
+	}
+	if (tgPatientIds.size > 0) {
+		tgLinkConds.push(inArray(denteTelegramChatLinks.subjectId, Array.from(tgPatientIds)));
+	}
+
+	const chatLinks =
+		tgLinkConds.length > 0
+			? await tx
+					.select({
+						subjectId: denteTelegramChatLinks.subjectId,
+						chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+						chatFingerprint: denteTelegramChatLinks.chatFingerprint,
+					})
+					.from(denteTelegramChatLinks)
+					.where(
+						and(
+							eq(denteTelegramChatLinks.organizationId, orgId),
+							eq(denteTelegramChatLinks.subjectType, "patient"),
+							eq(denteTelegramChatLinks.status, "active"),
+							or(...tgLinkConds),
+						),
+					)
+					.orderBy(desc(denteTelegramChatLinks.lastUpdateAt), desc(denteTelegramChatLinks.id))
+					.limit(MAX_CHAT_LINKS_LOOKUP)
+			: [];
 
 	const chatRefToPatientId = new Map<string, string>();
+	const chatFingerprintToPatientId = new Map<string, string>();
 	const patientIdToChatRef = new Map<string, string>();
 	for (const cl of chatLinks) {
-		if (cl.chatTransportRef && cl.subjectId) {
-			chatRefToPatientId.set(cl.chatTransportRef, cl.subjectId);
-			patientIdToChatRef.set(cl.subjectId, cl.chatTransportRef);
-			patientIds.add(cl.subjectId);
+		if (!cl.subjectId) continue;
+		if (cl.chatFingerprint && !chatFingerprintToPatientId.has(cl.chatFingerprint)) {
+			chatFingerprintToPatientId.set(cl.chatFingerprint, cl.subjectId);
 		}
+		if (cl.chatTransportRef) {
+			if (!chatRefToPatientId.has(cl.chatTransportRef)) {
+				chatRefToPatientId.set(cl.chatTransportRef, cl.subjectId);
+			}
+			// Keep the newest active Telegram chat link per patient (rows are ordered DESC by lastUpdateAt, id).
+			if (!patientIdToChatRef.has(cl.subjectId)) {
+				patientIdToChatRef.set(cl.subjectId, cl.chatTransportRef);
+			}
+		}
+		patientIds.add(cl.subjectId);
 	}
 
 	// Телефонный матч разрешён ТОЛЬКО для телефонных каналов (whatsapp) и ТОЛЬКО по полному E.164
@@ -179,6 +222,7 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 	}
 
 	const phoneCandidates: ClinicPatientRecord[] = [];
+	const e164DigitsList = phoneE164List.map((e164) => e164.slice(1));
 	if (phoneE164List.length > 0) {
 		const rawPhoneVariants = new Set<string>();
 		for (const e164 of phoneE164List) {
@@ -195,7 +239,10 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 			.where(
 				and(
 					eq(patients.organizationId, orgId),
-					inArray(patients.phone, Array.from(rawPhoneVariants)),
+					or(
+						inArray(patients.phone, Array.from(rawPhoneVariants)),
+						inArray(sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g')`, e164DigitsList),
+					),
 				),
 			)
 			.limit(MAX_PATIENTS_LOOKUP);
@@ -244,7 +291,10 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 			.where(
 				and(
 					eq(crmLeads.organizationId, orgId),
-					inArray(crmLeads.phone, Array.from(rawPhoneVariants)),
+					or(
+						inArray(crmLeads.phone, Array.from(rawPhoneVariants)),
+						inArray(sql`regexp_replace(coalesce(${crmLeads.phone}, ''), '[^0-9]', '', 'g')`, e164DigitsList),
+					),
 				),
 			)
 			.limit(MAX_LEADS_LOOKUP);
@@ -254,6 +304,7 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 		inboundEvents,
 		outboundEvents,
 		chatRefToPatientId,
+		chatFingerprintToPatientId,
 		patientIdToChatRef,
 		patientMap,
 		patientPhoneMap,
@@ -272,6 +323,7 @@ export async function fetchInboxConversations(
 		inboundEvents,
 		outboundEvents,
 		chatRefToPatientId,
+		chatFingerprintToPatientId,
 		patientIdToChatRef,
 		patientMap,
 		patientPhoneMap,
@@ -335,7 +387,11 @@ export async function fetchInboxConversations(
 		const phoneKey = channel === "whatsapp" ? normalizeWhatsappE164(senderId) : null;
 
 		let matchedPatient = evt.patientId ? patientMap.get(evt.patientId) : undefined;
-		const linkedPatientId = channel === "telegram" ? chatRefToPatientId.get(senderId) : undefined;
+		const linkedPatientId =
+			channel === "telegram"
+				? (chatRefToPatientId.get(senderId) ??
+					chatFingerprintToPatientId.get(hashTelegramChatFingerprint(senderId)))
+				: undefined;
 		if (!matchedPatient && linkedPatientId) {
 			matchedPatient = patientMap.get(linkedPatientId);
 		}
@@ -402,8 +458,9 @@ export async function fetchInboxConversations(
 			senderId = linkedChatRef;
 		} else if (knownExternalId) {
 			senderId = knownExternalId;
-		} else if (p.phone) {
-			senderId = p.phone.replace(/\D/g, "");
+		} else if (channel === "whatsapp" && p.phone) {
+			const waE164 = normalizeWhatsappE164(p.phone);
+			senderId = waE164 ? waE164.slice(1) : p.phone.replace(/\D/g, "") || null;
 		}
 		if (!senderId) continue;
 
@@ -419,8 +476,14 @@ export async function fetchInboxConversations(
 			sourceBadge = "VK Группа";
 			sourceType = "vk_group";
 		} else if (channel === "whatsapp") {
-			sourceBadge = "WA Телефон";
-			sourceType = "wa_phone";
+			const outProvider = (out.providerName ?? "").trim().toLowerCase();
+			if (outProvider === "cloud_api" || outProvider === "waba" || outProvider === "wa_waba") {
+				sourceBadge = "WA WABA";
+				sourceType = "wa_waba";
+			} else {
+				sourceBadge = "WA Телефон";
+				sourceType = "wa_phone";
+			}
 		} else if (channel === "max") {
 			sourceBadge = "MAX";
 			sourceType = "max_bot";

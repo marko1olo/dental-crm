@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { normalizePhoneToE164 } from "@dental/shared";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
@@ -112,17 +112,25 @@ export async function fetchInboxMessages(
 				.limit(1);
 			resolvedPatient = matched || null;
 		} else if (validWhatsappE164) {
+			const waDigits = validWhatsappE164.slice(1);
 			const candidates = await tx
 				.select()
 				.from(patients)
 				.where(
 					and(
 						eq(patients.organizationId, orgId),
-						inArray(patients.phone, [validWhatsappE164, validWhatsappE164.slice(1)]),
+						or(
+							inArray(patients.phone, [validWhatsappE164, waDigits]),
+							sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') = ${waDigits}`,
+						),
 					),
 				)
 				.limit(2);
-			resolvedPatient = candidates.length === 1 ? (candidates[0] ?? null) : null;
+			const exactE164Matches = candidates.filter((candidate) => {
+				const candE164 = normalizePhoneToE164(candidate.phone?.trim());
+				return candE164 === validWhatsappE164;
+			});
+			resolvedPatient = exactE164Matches.length === 1 ? (exactE164Matches[0] ?? null) : null;
 		}
 
 		let outboundRows: (typeof communicationEvents.$inferSelect)[] = [];

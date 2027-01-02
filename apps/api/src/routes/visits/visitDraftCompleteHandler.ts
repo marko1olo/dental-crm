@@ -140,7 +140,9 @@ export async function handleCompleteVisit(
 			clientMutationId:
 				typeof body.clientMutationId === "string" && body.clientMutationId.trim()
 					? body.clientMutationId.trim()
-					: generateUuidV7(),
+					: typeof body.idempotencyKey === "string" && body.idempotencyKey.trim()
+						? body.idempotencyKey.trim()
+						: generateUuidV7(),
 			baseRevision: existingVisit.revision,
 			clientSavedAt: new Date().toISOString(),
 		};

@@ -39,16 +39,15 @@ export type DbOrTx = DatabaseTransaction | typeof db | TenantDb;
  * ensureFamilyMemberSpendAuthorization
  *
  * Automatically creates or upserts a confirmed kinship link in `patient_relationships`
- * with `can_spend_family_wallet = true` between the family wallet owner (head)
- * and the added/updated family member.
- * This guarantees that `familySpendAuthorization.ts` does NOT reject member debits with 403 Forbidden!
+ * with explicit `can_spend_family_wallet` (fail-closed default: `false`) between the
+ * family wallet owner (head) and the added/updated family member.
  */
 export async function ensureFamilyMemberSpendAuthorization(
 	tx: DbOrTx,
 	organizationId: string,
 	walletOwnerId: string,
 	memberId: string,
-	canSpend = true,
+	canSpend = false,
 	relationshipType?: string,
 ) {
 	if (!walletOwnerId || !memberId || walletOwnerId === memberId) return;
