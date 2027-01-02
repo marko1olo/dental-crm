@@ -9,6 +9,7 @@ import type { CopilotFocusedEntity } from "../../../store/copilotStoreTypes";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../../lib/resolveApiUrl";
 import { readEventStream } from "../useCopilotModules/copilotStreamReader";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 /**
  * Normalizes string to a clean lowercase UUID or undefined.
@@ -83,6 +84,7 @@ export interface CopilotUiScreenPayload {
     recommendations?: string | undefined;
   } | undefined;
   focusedEntity?: CopilotFocusedEntity | null | undefined;
+  additionalContext?: Record<string, unknown> | undefined;
 }
 
 export interface StreamCopilotChatOptions {
@@ -179,11 +181,20 @@ export async function streamCopilotChat(
   );
 
   // 3. Resolve messages array
+  const isChatMessageItem = (item: unknown): item is CopilotChatMessageItem =>
+    typeof item === "object" &&
+    item !== null &&
+    !Array.isArray(item) &&
+    "role" in item &&
+    (item.role === "system" || item.role === "user" || item.role === "assistant" || item.role === "tool") &&
+    "content" in item &&
+    (typeof item.content === "string" || item.content === null);
+
   let messages: CopilotChatMessageItem[] = [];
   if (options.messages && options.messages.length > 0) {
     messages = options.messages;
   } else if (Array.isArray(raw.messages) && raw.messages.length > 0) {
-    messages = raw.messages as CopilotChatMessageItem[];
+    messages = raw.messages.filter(isChatMessageItem);
   } else if (typeof options.message === "string" && options.message.trim().length > 0) {
     messages = [{ role: "user", content: options.message.trim() }];
   } else if (typeof raw.message === "string" && raw.message.trim().length > 0) {
@@ -202,7 +213,7 @@ export async function streamCopilotChat(
 	const rawUiContext = options.uiContext;
 	const cleanUiContext = rawUiContext
 		? (() => {
-				const { focusedEntity, ...restUi } = rawUiContext;
+				const { focusedEntity, additionalContext, ...restUi } = rawUiContext;
 				return {
 					...restUi,
 					...(focusedEntity
@@ -216,6 +227,9 @@ export async function streamCopilotChat(
 										: {}),
 								},
 							}
+						: {}),
+					...(additionalContext && Object.keys(additionalContext).length > 0
+						? { additionalContext }
 						: {}),
 				};
 			})()
@@ -272,11 +286,45 @@ export async function streamCopilotChat(
   const response = await fetch(url, fetchInit);
 
   if (!response.ok || !response.body) {
+    let serverDetail = "";
+    try {
+      const contentType = response.headers?.get("content-type") ?? "";
+      const bodyText = await response.text();
+      if (bodyText.trim()) {
+        if (contentType.includes("json") || bodyText.trim().startsWith("{")) {
+          const parsedErr: unknown = JSON.parse(bodyText);
+          if (typeof parsedErr === "object" && parsedErr !== null && !Array.isArray(parsedErr)) {
+            const detail = Reflect.get(parsedErr, "detail");
+            const message = Reflect.get(parsedErr, "message");
+            const error = Reflect.get(parsedErr, "error");
+            const nestedData = Reflect.get(parsedErr, "data");
+            const nestedMsg =
+              typeof nestedData === "object" && nestedData !== null && !Array.isArray(nestedData)
+                ? Reflect.get(nestedData, "message")
+                : undefined;
+            for (const candidate of [detail, message, nestedMsg, error]) {
+              if (typeof candidate === "string" && candidate.trim()) {
+                serverDetail = candidate.trim();
+                break;
+              }
+            }
+          }
+        } else {
+          serverDetail = bodyText.trim().slice(0, 300);
+        }
+      }
+    } catch (parseErr: unknown) {
+      clientLogger.debug("[copilotStreamClient] Failed to parse HTTP error body:", parseErr);
+      serverDetail = "";
+    }
+    const fallbackStatus = response.statusText
+      ? `HTTP ${response.status}: ${response.statusText}`
+      : `HTTP ${response.status}`;
     return {
       ok: false,
       status: response.status,
       statusText: response.statusText,
-      error: `HTTP ${response.status}: ${response.statusText}`,
+      error: serverDetail || fallbackStatus,
     };
   }
 

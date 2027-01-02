@@ -181,6 +181,32 @@ export function safeJsonPreview(value: unknown, maxLen = 120): string {
 	}
 }
 
+/**
+ * Deterministic full-payload fingerprint (dual 32-bit FNV-1a + length) for fallback
+ * SSE deduplication without colliding on responses sharing a 120-char JSON prefix.
+ */
+export function hashToolResultSignature(value: unknown): string {
+	if (value === null || value === undefined) return "null";
+	let serialized: string;
+	try {
+		const raw = JSON.stringify(value);
+		serialized = typeof raw === "string" ? raw : String(value);
+	} catch (err) {
+		clientLogger.debug("[copilotStreamProtocol] Failed to serialize tool result for dedupe hash:", err);
+		return "[unserializable]";
+	}
+	let h1 = 0x811c9dc5;
+	let h2 = 0x01000193;
+	for (let i = 0; i < serialized.length; i += 1) {
+		const ch = serialized.charCodeAt(i);
+		h1 ^= ch;
+		h1 = Math.imul(h1, 0x01000193);
+		h2 ^= ch ^ ((i + 1) & 0xff);
+		h2 = Math.imul(h2, 0x85ebca6b);
+	}
+	return `${serialized.length}:${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+}
+
 function readToolArgs(data: Record<string, unknown>): Record<string, unknown> {
 	if (isPlainRecord(data.args)) return data.args;
 	if (isPlainRecord(data.arguments)) return data.arguments;
@@ -605,10 +631,10 @@ export function registerToolResultDedupe(
 	payload: ParsedToolResultPayload,
 	eventType: string,
 ): { readonly isDuplicate: boolean } {
-	const resultPreview = safeJsonPreview(payload.result);
-	const fallbackToolSig = `${payload.toolName}:${resultPreview}`;
+	const resultSig = hashToolResultSignature(payload.result);
+	const fallbackToolSig = `${payload.toolName}:${resultSig}`;
 	const explicitSig = payload.hasExplicitCallId
-		? `${payload.callId}:${resultPreview}`
+		? `${payload.callId}:${resultSig}`
 		: fallbackToolSig;
 
 	if (payload.hasExplicitCallId) {

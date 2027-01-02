@@ -66,6 +66,7 @@ const clinicalOpsAlertsListResponseSchema = z
 		ok: z.boolean().optional(),
 		items: z.array(clinicalOpsAlertItemSchema).default([]),
 		activeCount: z.number().int().nonnegative().default(0),
+		totalActiveCount: z.number().int().nonnegative().optional(),
 		clinicMode: z.string().nullable().optional(),
 	})
 	.passthrough();
@@ -107,6 +108,7 @@ export interface ClinicalOpsAlertDto {
 export interface ClinicalOpsAlertsResult {
 	readonly items: readonly ClinicalOpsAlertDto[];
 	readonly activeCount: number;
+	readonly totalActiveCount: number;
 	readonly clinicMode: string | null;
 }
 
@@ -176,6 +178,7 @@ export async function fetchClinicalOpsAlertsApi(
 			createdAt: item.createdAt,
 		})),
 		activeCount: parsed.activeCount,
+		totalActiveCount: parsed.totalActiveCount ?? parsed.activeCount,
 		clinicMode: parsed.clinicMode ?? null,
 	};
 }

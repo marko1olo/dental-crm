@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -8,6 +8,7 @@ import { safeLocalStorageGetItem } from "../../../lib/safeLocalStorage";
 import { useAppStore } from "../../../store/appStore";
 import { replaceTombstonedCopilotThread } from "../../../store/copilotStore";
 import { isPlainRecord } from "../../../utils/typeGuards";
+import type { CopilotLiveStep } from "../copilotToolHumanLabels";
 import {
 	fetchAgentProactivePendingApi,
 	type AgentHitlCard,
@@ -118,10 +119,12 @@ interface UseCopilotStreamParams {
 		React.SetStateAction<WhatsAppApprovalCard[]>
 	>;
 	cacheNames: (toolName: string, result: unknown, args?: Record<string, unknown>) => void;
+	onLiveStepsChange?: ((steps: CopilotLiveStep[]) => void) | undefined;
+	onSessionResolved?: ((sessionId: string) => void) | undefined;
+	onRunStarted?: ((runId: string) => void) | undefined;
+	onTaintedLabelsDetected?: ((labels: readonly string[]) => void) | undefined;
+	onPlanUpdated?: ((plan: unknown) => void) | undefined;
 }
-
-const mapAssistantPhase = (p: string): CopilotPhase =>
-	p === "thinking" || p === "working" || p === "writing" ? p : null;
 
 export function useCopilotStream({
 	apiBaseUrl,
@@ -132,9 +135,13 @@ export function useCopilotStream({
 	setProactiveAlerts,
 	setWhatsappHitLCards,
 	cacheNames,
+	onLiveStepsChange,
+	onSessionResolved,
+	onRunStarted,
+	onTaintedLabelsDetected,
+	onPlanUpdated,
 }: UseCopilotStreamParams) {
 	const abortControllerRef = useRef<AbortController | null>(null);
-	const streamAbortRef = useRef<AbortController | null>(null);
 
 	const loadProactivePending = useCallback(async () => {
 		if (!hasClinicalAuthToken()) {
@@ -158,10 +165,21 @@ export function useCopilotStream({
 			setWhatsappHitLCards(mapped.hitlCards);
 		} catch (err: unknown) {
 			clientLogger.warn("[useCopilotStream] loadProactivePending error:", err);
+			showToast(
+				"Не удалось загрузить входящие задачи ассистента. Нажмите «Повторить».",
+				"error",
+				6000,
+				{
+					label: "Повторить",
+					onAction: () => {
+						void loadProactivePending();
+					},
+				},
+			);
 		}
 	}, [setProactiveAlerts, setWhatsappHitLCards]);
 
-	const handleEvent = useMemo(
+	const buildFreshEventHandler = useCallback(
 		() =>
 			createStreamEventHandler({
 				apiBaseUrl,
@@ -171,6 +189,11 @@ export function useCopilotStream({
 				setProactiveAlerts,
 				setWhatsappHitLCards,
 				cacheNames,
+				onLiveStepsChange,
+				onSessionResolved,
+				onRunStarted,
+				onTaintedLabelsDetected,
+				onPlanUpdated,
 			}),
 		[
 			apiBaseUrl,
@@ -180,6 +203,11 @@ export function useCopilotStream({
 			setProactiveAlerts,
 			setWhatsappHitLCards,
 			cacheNames,
+			onLiveStepsChange,
+			onSessionResolved,
+			onRunStarted,
+			onTaintedLabelsDetected,
+			onPlanUpdated,
 		],
 	);
 
@@ -190,6 +218,8 @@ export function useCopilotStream({
 			}
 			const controller = new AbortController();
 			abortControllerRef.current = controller;
+			// Свежий обработчик на каждый ход: исключаем утечку tracker и liveSteps между сообщениями.
+			const turnEventHandler = buildFreshEventHandler();
 
 			try {
 				const raw: Record<string, unknown> = isPlainRecord(body) ? body : {};
@@ -198,7 +228,7 @@ export function useCopilotStream({
 					endpoint: pathStr,
 					rawBody: raw,
 					signal: controller.signal,
-					onEvent: handleEvent,
+					onEvent: turnEventHandler,
 				});
 
 				if (!result.ok) {
@@ -221,7 +251,7 @@ export function useCopilotStream({
 						await streamRequest(pathStr, retryBody, true);
 						return;
 					}
-					handleEvent("error", {
+					turnEventHandler("error", {
 						detail: result.error || `HTTP ${result.status}: ${result.statusText}`,
 					});
 					showToast(
@@ -239,7 +269,7 @@ export function useCopilotStream({
 				}
 			} catch (err: unknown) {
 				if (!(err instanceof Error && err.name === "AbortError")) {
-					handleEvent("error", { detail: String(err) });
+					turnEventHandler("error", { detail: String(err) });
 					showToast(
 						"Сетевой сбой при обращении к ИИ-копайлоту. Нажмите «Повторить» для повторной отправки.",
 						"error",
@@ -258,7 +288,7 @@ export function useCopilotStream({
 				}
 			}
 		},
-		[apiBaseUrl, handleEvent],
+		[apiBaseUrl, buildFreshEventHandler],
 	);
 
 	// Clinical alerts sync on drawer open (Mandate 8v: quiet background sync, zero phantom stream)
@@ -273,17 +303,12 @@ export function useCopilotStream({
 			if (abortControllerRef.current) {
 				abortControllerRef.current.abort();
 			}
-			if (streamAbortRef.current) {
-				streamAbortRef.current.abort();
-			}
 		};
 	}, []);
 
 	return {
-		handleEvent,
 		streamRequest,
 		loadProactivePending,
 		abortControllerRef,
-		streamAbortRef,
 	};
 }

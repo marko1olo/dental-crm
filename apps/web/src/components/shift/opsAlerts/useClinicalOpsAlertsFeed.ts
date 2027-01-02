@@ -25,6 +25,7 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 interface ClinicalOpsAlertsFeedState {
 	readonly scopeKey: string | null;
 	readonly items: readonly ClinicalOpsAlertDto[];
+	readonly totalActiveCount: number;
 	readonly clinicMode: string | null;
 	readonly isLoading: boolean;
 	readonly error: string | null;
@@ -37,6 +38,7 @@ const DEFAULT_STALE_MS = 10_000;
 let feedState: ClinicalOpsAlertsFeedState = {
 	scopeKey: null,
 	items: [],
+	totalActiveCount: 0,
 	clinicMode: null,
 	isLoading: false,
 	error: null,
@@ -68,6 +70,7 @@ function ensureScope(scopeKey: string): void {
 		feedState = {
 			scopeKey,
 			items: [],
+			totalActiveCount: 0,
 			clinicMode: null,
 			isLoading: false,
 			error: null,
@@ -83,6 +86,7 @@ export function resetClinicalOpsAlertsFeedForTests(): void {
 	feedState = {
 		scopeKey: null,
 		items: [],
+		totalActiveCount: 0,
 		clinicMode: null,
 		isLoading: false,
 		error: null,
@@ -129,6 +133,7 @@ export function refreshClinicalOpsAlertsFeed(options?: {
 			feedState = {
 				scopeKey,
 				items: res.items,
+				totalActiveCount: res.totalActiveCount,
 				clinicMode: res.clinicMode,
 				isLoading: false,
 				error: null,
@@ -183,6 +188,7 @@ export async function acknowledgeClinicalOpsAlertInFeed(
 	feedState = {
 		...feedState,
 		items: feedState.items.filter((item) => item.id !== alertId),
+		totalActiveCount: Math.max(0, feedState.totalActiveCount - 1),
 		lastFetchedAt: Date.now(),
 	};
 	notifySubscribers();
@@ -190,6 +196,7 @@ export async function acknowledgeClinicalOpsAlertInFeed(
 
 export interface UseClinicalOpsAlertsFeedResult {
 	readonly items: readonly ClinicalOpsAlertDto[];
+	readonly totalActiveCount: number;
 	readonly clinicMode: string | null;
 	readonly isLoading: boolean;
 	readonly error: string | null;
@@ -208,8 +215,19 @@ export function useClinicalOpsAlertsFeed(
 		const listener = () => setVersion((v) => v + 1);
 		subscribers.add(listener);
 		void refreshClinicalOpsAlertsFeed({ force: false });
+		const handleVisibilityChange = () => {
+			if (typeof document !== "undefined" && document.visibilityState === "visible") {
+				void refreshClinicalOpsAlertsFeed({ force: true });
+			}
+		};
+		if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+			document.addEventListener("visibilitychange", handleVisibilityChange);
+		}
 		return () => {
 			subscribers.delete(listener);
+			if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+				document.removeEventListener("visibilitychange", handleVisibilityChange);
+			}
 		};
 	}, [enabled, scopeKey]);
 
@@ -225,6 +243,7 @@ export function useClinicalOpsAlertsFeed(
 	if (!enabled) {
 		return {
 			items: [],
+			totalActiveCount: 0,
 			clinicMode: null,
 			isLoading: false,
 			error: null,
@@ -236,6 +255,7 @@ export function useClinicalOpsAlertsFeed(
 	const current = feedState.scopeKey === scopeKey ? feedState : null;
 	return {
 		items: current?.items ?? [],
+		totalActiveCount: current?.totalActiveCount ?? 0,
 		clinicMode: current?.clinicMode ?? null,
 		isLoading: current?.isLoading ?? false,
 		error: current?.error ?? null,

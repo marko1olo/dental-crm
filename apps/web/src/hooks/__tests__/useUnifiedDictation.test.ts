@@ -122,16 +122,16 @@ describe("F5 useUnifiedDictation & Gemini-First Auth Contracts (6G)", () => {
 			onclose: ((ev: { code: number; reason: string }) => void) | null = null;
 			constructor(_url: string, protocols?: string | string[]) {
 				capturedProtocols = protocols;
-				queueMicrotask(() => this.onopen?.());
+				queueMicrotask(() => {
+					this.onopen?.();
+					// Real speechLive.ts subprotocol auth contract sends setup_complete (not session_ready).
+					queueMicrotask(() => {
+						this.onmessage?.({ data: JSON.stringify({ type: "setup_complete" }) });
+					});
+				});
 			}
 			send(payload: string) {
 				sentFrames.push(payload);
-				const parsed = JSON.parse(payload) as { type?: unknown };
-				if (parsed.type === "session_init") {
-					queueMicrotask(() => {
-						this.onmessage?.({ data: JSON.stringify({ type: "session_ready" }) });
-					});
-				}
 			}
 			close() {
 				this.readyState = 3;

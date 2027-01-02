@@ -311,6 +311,34 @@ export function createStreamEventHandler(params: StreamEventHandlerParams) {
             : "Ошибка выполнения"),
     });
 
+    if (payload.isAwaitingConfirm) {
+      const resRec = isPlainRecord(payload.result) ? payload.result : undefined;
+      const confirmCallId = payload.hasExplicitCallId
+        ? payload.callId
+        : (typeof resRec?.callId === "string" && resRec.callId.trim()) || `act-${Date.now()}`;
+      const confirmToolName = payload.toolName || lastPendingToolName || "action";
+      const confirmArgs =
+        isPlainRecord(resRec?.args) && Object.keys(resRec.args).length > 0
+          ? resRec.args
+          : toolArgs;
+      lastPendingToolName = confirmToolName;
+      setMessages((prev) => {
+        if (prev.some((m) => m.kind === "confirmation" && m.callId === confirmCallId)) {
+          return prev;
+        }
+        const cMsg: ConfirmUiMessage = {
+          kind: "confirmation",
+          callId: confirmCallId,
+          name: confirmToolName,
+          args: confirmArgs,
+        };
+        return [...prev, cMsg];
+      });
+      setPending({ callId: confirmCallId, name: confirmToolName, args: confirmArgs });
+      syncFileDiffPreview(confirmToolName, confirmArgs, false);
+      return;
+    }
+
     if (payload.isOk) {
       syncFileDiffPreview(payload.toolName, toolArgs, true);
       if (payload.toolName) {

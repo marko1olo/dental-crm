@@ -123,6 +123,7 @@ export interface StudioContextSnapshot {
   allergies: string[] | undefined;
   somaticHistory: string | undefined;
   focusedEntity?: CopilotFocusedEntity | null | undefined;
+  additionalContext?: Record<string, unknown> | undefined;
   clinicalContextNote: string | undefined;
 }
 
@@ -555,6 +556,9 @@ export function resolveStudioContextSnapshot(params: {
     allergies: uiCtx.allergies,
     somaticHistory: uiCtx.allergies?.length ? `Аллергии: ${uiCtx.allergies.join(", ")}` : undefined,
     ...(uiCtx.focusedEntity ? { focusedEntity: uiCtx.focusedEntity } : {}),
+    ...(uiCtx.additionalContext && Object.keys(uiCtx.additionalContext).length > 0
+      ? { additionalContext: uiCtx.additionalContext }
+      : {}),
     clinicalContextNote: noteParts.length > 0 ? noteParts.join("\n") : undefined,
   };
 }

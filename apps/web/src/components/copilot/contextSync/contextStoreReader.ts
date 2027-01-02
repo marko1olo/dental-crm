@@ -274,16 +274,65 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	let patientBirthDate: string | undefined = undefined;
 	let allergies: string[] | undefined = undefined;
 
-	if (patientId && appStore.dashboard?.patients) {
-		const found = appStore.dashboard.patients.find((p) => p.id === patientId);
-		if (found?.fullName) patientName = found.fullName;
-		if (typeof found?.birthDate === "string" && found.birthDate.trim().length > 0) {
-			patientBirthDate = found.birthDate.trim().slice(0, 10);
+	if (patientId) {
+		const dashPatient = appStore.dashboard?.patients?.find((p) => p.id === patientId);
+		if (dashPatient?.fullName) patientName = dashPatient.fullName;
+		if (typeof dashPatient?.birthDate === "string" && dashPatient.birthDate.trim().length > 0) {
+			patientBirthDate = dashPatient.birthDate.trim().slice(0, 10);
 		}
-		if (found?.allergies) {
-			allergies = Array.isArray(found.allergies)
-				? found.allergies.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-				: [String(found.allergies)];
+		if (dashPatient?.allergies) {
+			allergies = Array.isArray(dashPatient.allergies)
+				? dashPatient.allergies.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+				: [String(dashPatient.allergies)];
+		}
+		// Fallback for paginated / deep-linked patients outside dashboard.patients page 1.
+		if (!patientName || !patientBirthDate || !allergies) {
+			const patientQueries = denteQueryClient.getQueriesData({ queryKey: ["clinic"] });
+			for (const [qKey, qData] of patientQueries) {
+				if (!Array.isArray(qKey) || qKey[2] !== "patients" || !qData) continue;
+				const direct = isPlainRecord(qData) && readOptionalStringProp(qData, "id") === patientId
+					? qData
+					: isPlainRecord(qData) && isPlainRecord(qData.patient) && readOptionalStringProp(qData.patient, "id") === patientId
+						? qData.patient
+						: extractRecordsArray(qData, ["items", "patients", "data"]).find(
+								(item) => readOptionalStringProp(item, "id") === patientId,
+							);
+				if (!direct) continue;
+				if (!patientName) {
+					const fn = readOptionalStringProp(direct, "fullName") ?? readOptionalStringProp(direct, "full_name");
+					if (fn?.trim()) patientName = fn.trim();
+				}
+				if (!patientBirthDate) {
+					const bd = readOptionalStringProp(direct, "birthDate") ?? readOptionalStringProp(direct, "birth_date");
+					if (bd?.trim()) patientBirthDate = bd.trim().slice(0, 10);
+				}
+				if (!allergies && direct.allergies !== undefined && direct.allergies !== null) {
+					if (Array.isArray(direct.allergies)) {
+						allergies = direct.allergies.filter(
+							(item): item is string => typeof item === "string" && item.trim().length > 0,
+						);
+					} else if (typeof direct.allergies === "string" && direct.allergies.trim()) {
+						allergies = [direct.allergies.trim()];
+					}
+				}
+				if (patientName && patientBirthDate) break;
+			}
+		}
+		const draft = patientStore.patientCoreDraft;
+		if (!patientName && draft?.fullName?.trim() && patientStore.selectedPatientId === patientId) {
+			patientName = draft.fullName.trim();
+		}
+		if (!patientBirthDate && draft?.birthDate?.trim() && patientStore.selectedPatientId === patientId) {
+			patientBirthDate = draft.birthDate.trim().slice(0, 10);
+		}
+		if (
+			!patientName &&
+			useActivePatientWorkspaceStore.getState().activePatientId === patientId &&
+			appStore.dashboard?.activeVisit?.patientId === patientId &&
+			typeof appStore.dashboard.activeVisit.patientName === "string" &&
+			appStore.dashboard.activeVisit.patientName.trim()
+		) {
+			patientName = appStore.dashboard.activeVisit.patientName.trim();
 		}
 	}
 
@@ -339,12 +388,10 @@ export function getCurrentCopilotUiContext(): CopilotUiContext {
 	const selectedTeeth = rawSelectedTeeth
 		.map((code) => Number.parseInt(String(code).trim(), 10))
 		.filter((n) => Number.isInteger(n) && ((n >= 11 && n <= 48) || (n >= 51 && n <= 85)));
-	let activeDoctor: string | null = appStore.activeDoctorName ?? null;
-	if (!activeDoctor && appStore.dashboard?.clinicSettings?.staff) {
-		const staff = appStore.dashboard.clinicSettings.staff;
-		const doc = staff.find((m: { role?: string; active?: boolean; fullName?: string }) => m.role === "doctor" && m.active);
-		if (doc?.fullName) activeDoctor = doc.fullName;
-	}
+	const activeDoctor: string | null =
+		appStore.activeDoctorName && appStore.activeDoctorName.trim().length > 0
+			? appStore.activeDoctorName.trim()
+			: null;
 
 	const toothFormula: Record<string, string> = {};
 	if (visitStore.visitToothStateByCode) {

@@ -752,6 +752,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           ...(ctxSnapshot.selectedTeeth?.length ? { selectedTeeth: ctxSnapshot.selectedTeeth } : {}),
           ...(ctxSnapshot.clinicalEmkContext ? { clinicalEmkContext: ctxSnapshot.clinicalEmkContext } : {}),
           ...(ctxSnapshot.focusedEntity ? { focusedEntity: ctxSnapshot.focusedEntity } : {}),
+          ...(ctxSnapshot.additionalContext && Object.keys(ctxSnapshot.additionalContext).length > 0
+            ? { additionalContext: ctxSnapshot.additionalContext }
+            : {}),
         },
         modelRoutingMode: settings.modelRoutingMode,
         byokProvider: settings.byokProvider,
@@ -848,10 +851,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
                 citation:
                   m.configDiffProposal || m.secretPrompt
                     ? undefined
-                    : m.citation ||
-                      (isDemoShowcaseMode() && localProposal
-                        ? "Клинический протокол СтАР"
-                        : undefined),
+                    : m.citation,
                 actionProposal: m.actionProposal ?? localProposal,
                 ...(completedSteps.length > 0 ? { executedSteps: completedSteps } : {}),
                 ...(isFallback ? { isOfflineFallback: true } : {}),

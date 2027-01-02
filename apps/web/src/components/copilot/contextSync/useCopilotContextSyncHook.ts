@@ -50,9 +50,10 @@ export function useCopilotContextSync() {
 	}, [patientRecord?.allergies]);
 
 	const effectiveDoctor = useMemo(() => {
-		if (activeDoctorName) return activeDoctorName;
-		return dashboard?.clinicSettings?.staff?.find((m: { role?: string; active?: boolean; fullName?: string }) => m.role === "doctor" && m.active)?.fullName ?? null;
-	}, [activeDoctorName, dashboard?.clinicSettings?.staff]);
+		return activeDoctorName && activeDoctorName.trim().length > 0
+			? activeDoctorName.trim()
+			: null;
+	}, [activeDoctorName]);
 
 	const toothFormula = useMemo(() => {
 		const res: Record<string, string> = {};

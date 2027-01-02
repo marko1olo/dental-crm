@@ -36,6 +36,7 @@ const DEFAULT_VISIBLE_LIMIT = 3;
 
 export interface ShiftOpsAlertsCardProps {
 	readonly items: readonly ClinicalOpsAlertDto[];
+	readonly totalActiveCount?: number | undefined;
 	readonly error?: string | null | undefined;
 	readonly actionError?: string | null | undefined;
 	readonly acknowledgingId?: string | null | undefined;
@@ -51,6 +52,7 @@ export interface ShiftOpsAlertsCardProps {
 
 export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 	items,
+	totalActiveCount,
 	error = null,
 	actionError = null,
 	acknowledgingId = null,
@@ -111,10 +113,12 @@ export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 					Задачи смены
 				</h2>
 				<span
-					className="text-xs font-medium text-[var(--ink-muted)] font-mono tabular-nums shrink-0"
+					className="text-xs font-medium text-[var(--ink-muted)] font-sans tabular-nums shrink-0"
 					data-testid="shift-ops-alerts-count"
 				>
-					{formatOpsTaskCountRu(sortedItems.length)}
+					{totalActiveCount !== undefined && totalActiveCount > sortedItems.length
+						? `Показано ${sortedItems.length} из ${totalActiveCount}`
+						: formatOpsTaskCountRu(sortedItems.length)}
 				</span>
 			</div>
 
@@ -176,7 +180,7 @@ export const ShiftOpsAlertsCard: React.FC<ShiftOpsAlertsCardProps> = ({
 									{formattedTime ? (
 										<>
 											<span className="opacity-45" aria-hidden="true">·</span>
-											<span className="font-mono tabular-nums" dir="ltr">
+											<span className="font-sans tabular-nums" dir="ltr">
 												{formattedTime}
 											</span>
 										</>
@@ -318,6 +322,7 @@ export const ShiftOpsAlertsSection: React.FC<ShiftOpsAlertsSectionProps> = ({
 	return (
 		<ShiftOpsAlertsCard
 			items={feed.items}
+			totalActiveCount={feed.totalActiveCount}
 			error={feed.error}
 			actionError={actionError}
 			acknowledgingId={acknowledgingId}

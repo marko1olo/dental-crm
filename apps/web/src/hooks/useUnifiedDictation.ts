@@ -202,6 +202,9 @@ export function useUnifiedDictation(
 	const dashboard = useAppStore((state) => state.dashboard);
 	const copilotSpeechEngine = useCopilotStore((state) => state.settings.speechEngine);
 	const copilotSpeechSensitivity = useCopilotStore((state) => state.settings.webSpeechSensitivity);
+	const copilotModelRoutingMode = useCopilotStore((state) => state.settings.modelRoutingMode);
+	const copilotByokProvider = useCopilotStore((state) => state.settings.byokProvider);
+	const copilotHasByokKey = useCopilotStore((state) => Boolean(state.settings.byokApiKey?.trim()));
 	const effectivePreferredMode = options.preferredMode ?? mapCopilotEngineToAudioMode(copilotSpeechEngine);
 
 	const [state, setState] = useState<UnifiedAudioState>("idle");
@@ -234,11 +237,11 @@ export function useUnifiedDictation(
 			return;
 		}
 		let cancelled = false;
-		let checkedToken = "";
+		let checkedSignature = "";
 
-		const checkSpeechHealth = () => {
+		const checkSpeechHealth = (force = false) => {
 			if (cancelled || !hasClinicalAuthToken()) {
-				checkedToken = "";
+				checkedSignature = "";
 				setSpeechHealth((prev) =>
 					prev.checked
 						? {
@@ -255,8 +258,9 @@ export function useUnifiedDictation(
 				return;
 			}
 			const currentToken = readDenteStaffToken() || readDenteClinicToken();
-			if (!currentToken || currentToken === checkedToken) return;
-			checkedToken = currentToken;
+			const settingsSignature = `${currentToken}::${effectivePreferredMode}::${copilotSpeechEngine ?? ""}::${copilotModelRoutingMode ?? ""}::${copilotByokProvider ?? ""}::${copilotHasByokKey ? "1" : "0"}`;
+			if (!currentToken || (!force && settingsSignature === checkedSignature)) return;
+			checkedSignature = settingsSignature;
 			void Promise.all([
 				fetchSpeechGatewayHealth(),
 				fetchSpeechLiveStatusApi().catch((liveErr: unknown) => {
@@ -322,15 +326,27 @@ export function useUnifiedDictation(
 				});
 		};
 
-		checkSpeechHealth();
-		window.addEventListener("dente:auth-updated", checkSpeechHealth);
-		window.addEventListener("storage", checkSpeechHealth);
+		const handleOnlineRefresh = () => checkSpeechHealth(true);
+		const handleAuthRefresh = () => checkSpeechHealth(false);
+		checkSpeechHealth(false);
+		window.addEventListener("dente:auth-updated", handleAuthRefresh);
+		window.addEventListener("storage", handleAuthRefresh);
+		window.addEventListener("online", handleOnlineRefresh);
 		return () => {
 			cancelled = true;
-			window.removeEventListener("dente:auth-updated", checkSpeechHealth);
-			window.removeEventListener("storage", checkSpeechHealth);
+			window.removeEventListener("dente:auth-updated", handleAuthRefresh);
+			window.removeEventListener("storage", handleAuthRefresh);
+			window.removeEventListener("online", handleOnlineRefresh);
 		};
-	}, [options.preferredMode, options.autoFallback, effectivePreferredMode, copilotSpeechEngine]);
+	}, [
+		options.preferredMode,
+		options.autoFallback,
+		effectivePreferredMode,
+		copilotSpeechEngine,
+		copilotModelRoutingMode,
+		copilotByokProvider,
+		copilotHasByokKey,
+	]);
 
 	const clientRef = useRef<UnifiedAudioClient | null>(null);
 	const fullTranscriptRef = useRef(fullTranscript);
@@ -504,12 +520,23 @@ export function useUnifiedDictation(
 		options.autoFallback,
 	]);
 
-	// Очистка и обновление контекста при смене пациента/визита (защита от утечки речи между картами)
-	const prevContextKeyRef = useRef<string>(`${targetPatientId ?? ""}:${targetVisitId ?? ""}`);
+	// Очистка и обновление контекста при смене пациента/визита (защита от утечки речи между картами).
+	// Асинхронная гидратация visitId (null -> uuid) для того же пациента НЕ стирает надиктованный текст.
+	const prevPatientIdRef = useRef<string | null>(targetPatientId);
+	const prevVisitIdRef = useRef<string | null>(targetVisitId);
 	useEffect(() => {
-		const nextContextKey = `${targetPatientId ?? ""}:${targetVisitId ?? ""}`;
-		const contextChanged = prevContextKeyRef.current !== nextContextKey;
-		prevContextKeyRef.current = nextContextKey;
+		const prevPatientId = prevPatientIdRef.current;
+		const prevVisitId = prevVisitIdRef.current;
+		const patientChanged = prevPatientId !== targetPatientId;
+		const isVisitHydrationForSamePatient =
+			!patientChanged &&
+			(prevVisitId === null || prevVisitId === "") &&
+			Boolean(targetVisitId);
+		const visitChanged =
+			prevVisitId !== targetVisitId && !isVisitHydrationForSamePatient;
+		const contextChanged = patientChanged || visitChanged;
+		prevPatientIdRef.current = targetPatientId;
+		prevVisitIdRef.current = targetVisitId;
 		initialPatientIdRef.current = targetPatientId;
 		initialVisitIdRef.current = targetVisitId;
 		if (clientRef.current) {

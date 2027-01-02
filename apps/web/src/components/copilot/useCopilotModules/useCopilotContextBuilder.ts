@@ -20,13 +20,17 @@ export function useCopilotContextBuilder({
 	setNudges,
 }: UseCopilotContextBuilderParams) {
 	const activeTooth = useAppStore((s) => s.activeTooth);
+	const activePatientId = useAppStore((s) => s.activePatientId);
 	const activeSurfaceSnapshot = useAppStore((s) => s.activeSurfaceSnapshot);
 	const visitToothStateByCode = useVisitStore((s) => s.visitToothStateByCode);
 	const visitAiDiagnosesByCode = useVisitStore((s) => s.visitAiDiagnosesByCode);
 
 	// Proactive clinical nudge generation based on active tooth & explicit pathology (Mandates 8y/8ba)
 	useEffect(() => {
-		if (!activeTooth) return;
+		if (!activeTooth) {
+			setNudges((prev) => prev.filter((n) => n.kind !== "clinical_tooth_protocol"));
+			return;
+		}
 
 		const toothCode = String(activeTooth);
 		const diag = visitAiDiagnosesByCode?.[toothCode] || "";
@@ -40,19 +44,21 @@ export function useCopilotContextBuilder({
 			lowerDiag.includes("k04.0") ||
 			lowerDiag.includes("pulpitis")
 		) {
+			const parsedIcd10 = extractIcd10Code(diag);
+			const icdLabel = parsedIcd10 ? ` ${parsedIcd10}` : "";
 			const pulpitisNudge: CopilotNudge = {
 				id: nudgeId,
 				kind: "clinical_tooth_protocol",
 				created_at: new Date().toISOString(),
 				payload: {
 					tooth: activeTooth,
-					title: `Шаблон дневника: зуб #${activeTooth} (пульпит K04.0)`,
-					icd10: "K04.0",
+					title: `Шаблон дневника: зуб #${activeTooth} (пульпит${icdLabel})`,
+					icd10: parsedIcd10 ?? "",
 					description: "Подготовить пустой шаблон дневника приёма для осмотра зуба?",
-					actionPrompt: `Открой черновик дневника приёма для зуба #${activeTooth} (диагноз пульпит K04.0, поля жалоб и осмотра оставь для врача).`,
+					actionPrompt: `Открой черновик дневника приёма для зуба #${activeTooth} (диагноз пульпит${icdLabel}, поля жалоб и осмотра оставь для врача).`,
 					visitDraft: {
 						tooth: activeTooth,
-						diagnosis: `K04.0 Пульпит зуба #${activeTooth}`,
+						diagnosis: diag.trim() || `Пульпит зуба #${activeTooth}`,
 						complaint: "",
 						anamnesis: "",
 						objectiveStatus: "",
@@ -97,7 +103,7 @@ export function useCopilotContextBuilder({
 			// Healthy, unset, or generic "treatment" tooth without explicit diagnosis: zero phantom pathology noise (8y / 8ba / 8bi)
 			setNudges((prev) => prev.filter((n) => n.kind !== "clinical_tooth_protocol"));
 		}
-	}, [activeTooth, visitToothStateByCode, visitAiDiagnosesByCode, setNudges]);
+	}, [activeTooth, activePatientId, visitToothStateByCode, visitAiDiagnosesByCode, setNudges]);
 
 	const buildClinicalContext = useCallback((): CopilotContext => {
 		const uiCtx = getCurrentCopilotUiContext();

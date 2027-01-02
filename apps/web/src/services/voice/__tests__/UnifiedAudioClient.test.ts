@@ -238,7 +238,8 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 				connectedProtocols = protocols;
 				queueMicrotask(() => {
 					this.onopen?.();
-					queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: "session_ready" }) }));
+					// Real speechLive.ts subprotocol auth contract sends setup_complete (no session_ready ack).
+					queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: "setup_complete" }) }));
 				});
 			}
 			send(data: string) {

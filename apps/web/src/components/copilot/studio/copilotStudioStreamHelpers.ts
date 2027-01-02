@@ -253,6 +253,25 @@ function applyStudioConfirmationProposal(
   }
 }
 
+const MUTATING_DIFF_FILE_TOOLS: ReadonlySet<string> = new Set([
+  "write_clinical_file",
+  "write_file",
+  "replace_file_content",
+  "edit_file",
+  "patch_file",
+]);
+
+function isMutatingFileDiffTool(toolName: string): boolean {
+  const normalized = toolName.trim().toLowerCase();
+  if (MUTATING_DIFF_FILE_TOOLS.has(normalized)) return true;
+  return (
+    normalized.includes("replace_file") ||
+    normalized.includes("edit_file") ||
+    normalized.includes("patch_file") ||
+    normalized.includes("write_clinical_file")
+  );
+}
+
 function applyStudioConfigDiffPreview(
   state: SseProcessState,
   payload: ParsedToolResultPayload,
@@ -260,28 +279,33 @@ function applyStudioConfigDiffPreview(
   domain?: string,
   action?: string,
 ): void {
+  const resultRecord = isPlainRecord(payload.result)
+    ? payload.result
+    : isPlainRecord(state.pendingToolResult)
+      ? state.pendingToolResult
+      : undefined;
   if (
     !isApplySettingsBatchToolCall(payload.toolName, resolvedEvArgs, domain, action) ||
-    !isPlainRecord(state.pendingToolResult)
+    !resultRecord
   ) {
     return;
   }
   const cfgArgs = resolveConfigArgsPayload(resolvedEvArgs);
-  const resultArgs = isPlainRecord(state.pendingToolResult.args)
-    ? resolveConfigArgsPayload(state.pendingToolResult.args)
+  const resultArgs = isPlainRecord(resultRecord.args)
+    ? resolveConfigArgsPayload(resultRecord.args)
     : undefined;
-  const previewRec = isPlainRecord(state.pendingToolResult.preview)
-    ? state.pendingToolResult.preview
+  const previewRec = isPlainRecord(resultRecord.preview)
+    ? resultRecord.preview
     : undefined;
   const patches = extractConfigPatchesFromRecord(
-    state.pendingToolResult.patches ??
+    resultRecord.patches ??
       previewRec?.patches ??
       resultArgs?.patches ??
       cfgArgs.patches ??
       resolvedEvArgs.patches,
   );
   const initialDiffs = extractConfigDiffsFromRecord(
-    state.pendingToolResult.diffs ?? previewRec?.diffs,
+    resultRecord.diffs ?? previewRec?.diffs,
   );
   if (patches.length === 0 && initialDiffs.length === 0) return;
   state.pendingConfigDiff = {
@@ -289,7 +313,7 @@ function applyStudioConfigDiffPreview(
     patches,
     initialDiffs,
     reason:
-      readOptionalStringProp(state.pendingToolResult, "reason") ??
+      readOptionalStringProp(resultRecord, "reason") ??
       (resultArgs ? readOptionalStringProp(resultArgs, "reason") : undefined) ??
       readOptionalStringProp(cfgArgs, "reason") ??
       readOptionalStringProp(resolvedEvArgs, "reason") ??
@@ -494,19 +518,39 @@ export function processCopilotSseEvent(params: ProcessCopilotSseEventParams): vo
           result: p.result,
         });
       }
-      const secretPrompt = extractSecretPromptFromResult(state.pendingToolResult);
+      const secretPrompt = extractSecretPromptFromResult(p.isAwaitingConfirm ? p.result : state.pendingToolResult);
       if (secretPrompt) {
         state.pendingSecretPrompt = secretPrompt;
         onSecretPromptDetected?.(secretPrompt);
       }
       applyStudioConfigDiffPreview(state, p, resolvedEvArgs, displayMeta.domain, displayMeta.action);
 
+      if (p.isAwaitingConfirm && !state.pendingConfigDiff) {
+        const resRec = isPlainRecord(p.result) ? p.result : undefined;
+        const confirmCallId = p.hasExplicitCallId
+          ? p.callId
+          : (typeof resRec?.callId === "string" && resRec.callId.trim()) || `act-${Date.now()}`;
+        const confirmArgs =
+          isPlainRecord(resRec?.args) && Object.keys(resRec.args).length > 0
+            ? resRec.args
+            : resolvedEvArgs;
+        applyStudioConfirmationProposal(state, {
+          toolName: p.toolName || defaultToolName,
+          callId: confirmCallId,
+          hasExplicitCallId: Boolean(p.hasExplicitCallId || (typeof resRec?.callId === "string" && resRec.callId.trim())),
+          args: confirmArgs,
+          ...(displayMeta.domain ? { domain: displayMeta.domain } : {}),
+          ...(displayMeta.action ? { action: displayMeta.action } : {}),
+          descriptionRu: displayMeta.resultSummaryRu || displayMeta.humanMeta.doneRu,
+          humanMeta: displayMeta.humanMeta,
+        });
+      }
+
       if (
         !alreadyFinished &&
         (resolvedEvArgs.beforeText ||
           resolvedEvArgs.afterText ||
-          p.toolName.includes("file") ||
-          p.toolName.includes("workstation"))
+          isMutatingFileDiffTool(p.toolName))
       ) {
         const targetFile = String(
           resolvedEvArgs.targetFile ||
@@ -606,6 +650,8 @@ export function processCopilotSseEvent(params: ProcessCopilotSseEventParams): vo
     forceMessageSync ||
     Boolean(state.accumulatedText) ||
     Boolean(state.pendingToolResult) ||
+    Boolean(state.pendingConfigDiff) ||
+    Boolean(state.pendingSecretPrompt) ||
     Boolean(state.turnSummary) ||
     hasPendingActions;
 
@@ -647,7 +693,7 @@ export function processCopilotSseEvent(params: ProcessCopilotSseEventParams): vo
             citation:
               state.pendingConfigDiff || state.pendingSecretPrompt || m.configDiffProposal || m.secretPrompt
                 ? undefined
-                : (m.citation ?? "Клинический протокол СтАР"),
+                : m.citation,
             suggestedReplies: suggestions,
             toolResult: state.pendingToolResult ?? m.toolResult,
             toolName: state.pendingToolName ?? m.toolName,
@@ -688,17 +734,18 @@ export function dispatchAppliedProposalToClinicalEvents(params: {
   const isVisitOpen = Boolean(
     ctxSnapshot.activeVisitId || window.__useVisitStore?.getState()?.visitNoteForm,
   );
+  const validStateCode = stateCode?.trim() || undefined;
   if (isVisitOpen) {
     emitClinicEvent("soap:apply-protocol", {
       tooth: targetTooth,
       toothNumber: targetTooth,
-      state: stateCode,
+      ...(validStateCode ? { state: validStateCode } : {}),
       diagnosis: targetDiag,
       diagnosisIcd10: icdCode,
       treatmentPlan: targetPlan,
-      finding: targetTooth
-        ? { toothNumber: targetTooth, state: stateCode || "caries", icd10Override: icdCode }
-        : undefined,
+      ...(targetTooth && validStateCode
+        ? { finding: { toothNumber: targetTooth, state: validStateCode, icd10Override: icdCode } }
+        : {}),
     });
     showToast("Клиническое действие применено в карту приёма", "success");
   } else {
@@ -706,11 +753,11 @@ export function dispatchAppliedProposalToClinicalEvents(params: {
     addProtocolMemory("protocols", `Протокол [${targetDiag}]: ${targetPlan}${toothSuffix}`);
     showToast("Визит не открыт: протокол сохранён в памяти ассистента.", "info");
   }
-  if (targetTooth) {
+  if (targetTooth && validStateCode) {
     emitClinicEvent("odontogram:update", {
       patientId: ctxSnapshot.patientId,
       toothNumber: targetTooth,
-      status: stateCode || "caries",
+      status: validStateCode,
     });
   }
 }

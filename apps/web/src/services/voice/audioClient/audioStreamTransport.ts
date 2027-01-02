@@ -200,20 +200,34 @@ export class AudioStreamTransport {
 	private ticketAbortController: AbortController | null = null;
 	private ticketTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
 	private fallbackInFlight = false;
+	private lastWsCloseNonRetryable = false;
 	private browserRecognitionFatalError = false;
 	private browserRecognitionRestartTimestamps: number[] = [];
 	private browserRecognitionRestartTimer: ReturnType<typeof setTimeout> | null = null;
 
-	private async triggerProviderFallbackOnce(reason: string): Promise<void> {
+	private async flushPcmBufferAndFallback(reason: string): Promise<void> {
 		if (this.fallbackInFlight || this.host.getIsDisposed()) {
 			return;
 		}
 		this.fallbackInFlight = true;
 		try {
-			await this.host.onProviderFallback(reason);
+			if (this.pcmRingBuffer.length > 0) {
+				const combinedPcm = combineBufferedPcmChunks(this.pcmRingBuffer);
+				this.pcmRingBuffer = [];
+				await this.transcribePcmViaServerWhisper(combinedPcm, {
+					suppressAutoFallback: true,
+				});
+			}
+			if (!this.host.getIsDisposed() && this.host.getState() === "listening") {
+				await this.host.onProviderFallback(reason);
+			}
 		} finally {
 			this.fallbackInFlight = false;
 		}
+	}
+
+	private async triggerProviderFallbackOnce(reason: string): Promise<void> {
+		await this.flushPcmBufferAndFallback(reason);
 	}
 
 	private clearBrowserRecognitionRestartTimer(): void {
@@ -330,6 +344,7 @@ export class AudioStreamTransport {
 		const visitUuid = toCleanUuid(opts.visitId);
 
 		let ticket = "";
+		this.lastWsCloseNonRetryable = false;
 		this.clearTicketRequest();
 		const ticketController = typeof AbortController !== "undefined" ? new AbortController() : null;
 		this.ticketAbortController = ticketController;
@@ -448,7 +463,11 @@ export class AudioStreamTransport {
 							return;
 						}
 						const msgType = readStringField(rawData, "type") ?? "";
-						if (msgType === "session_ready" || msgType === "auth_ok") {
+						if (
+							msgType === "session_ready" ||
+							msgType === "auth_ok" ||
+							msgType === "setup_complete"
+						) {
 							if (this.pcmRingBuffer.length > 0) this.flushBufferedPcmChunks();
 							finish(true);
 							return;
@@ -473,10 +492,11 @@ export class AudioStreamTransport {
 						} else if (msgType === "error" || msgType === "provider_error") {
 							const message = readStringField(rawData, "message") ?? "Ошибка распознавания";
 							logger.warn("[DENTE Voice] Gemini Live server error:", message);
+							const wasListening = this.host.getState() === "listening";
 							if (!settled) {
 								finish(false);
 							}
-							if (this.host.getOptions().autoFallback) {
+							if (this.host.getOptions().autoFallback && wasListening && !this.isReconnecting) {
 								void this.triggerProviderFallbackOnce(message);
 							}
 						}
@@ -496,23 +516,44 @@ export class AudioStreamTransport {
 				ws.onclose = (event) => {
 					if (FATAL_WS_CLOSE_CODES.has(event.code)) {
 						logger.warn(`[DENTE Voice] Gemini Live WebSocket closed fatally (${event.code})`);
+						const currentState = this.host.getState();
 						finish(false);
-						if (opts.autoFallback && this.host.getState() === "listening" && !this.host.getIsDisposed()) {
-							const reason =
-								event.code === 4001
-									? "Сессия диктовки истекла — войдите снова"
-									: event.code === 4002
-										? "Серверный ключ диктовки не настроен"
-										: event.code === 4003
-											? "Облачная диктовка отключена настройкой приватности"
-											: "Лимит диктовки исчерпан — повторите позже";
-							if (event.code === 4001 || event.code === 4003) {
-								this.host.onFatalSpeechError(reason);
-								return;
+						const reason =
+							event.code === 4001
+								? "Сессия диктовки истекла — войдите снова"
+								: event.code === 4002
+									? "Серверный ключ диктовки не настроен"
+									: event.code === 4003
+										? "Облачная диктовка отключена настройкой приватности"
+										: "Лимит диктовки исчерпан — повторите позже";
+						const isFallbackableCode = event.code === 4002 || event.code === 4029;
+						if (
+							opts.autoFallback &&
+							isFallbackableCode &&
+							!this.host.getIsDisposed() &&
+							(currentState === "listening" || currentState === "connecting")
+						) {
+							this.lastWsCloseNonRetryable = true;
+							if (currentState === "listening" && !this.isReconnecting) {
+								void this.triggerProviderFallbackOnce(reason);
 							}
-							void this.triggerProviderFallbackOnce(reason);
-						} else if (!this.host.getIsDisposed()) {
-							this.host.onFatalSpeechError("Соединение с диктовкой закрыто сервером.");
+							return;
+						}
+						if (
+							opts.autoFallback &&
+							(currentState === "listening" || currentState === "connecting") &&
+							!this.host.getIsDisposed() &&
+							(event.code === 4001 || event.code === 4003)
+						) {
+							this.host.onFatalSpeechError(reason);
+							return;
+						}
+						if (!this.host.getIsDisposed()) {
+							this.host.onFatalSpeechError(
+								event.code === 4001 || event.code === 4003
+									? reason
+									: "Соединение с диктовкой закрыто сервером.",
+							);
 						}
 						return;
 					}
@@ -548,24 +589,7 @@ export class AudioStreamTransport {
 		if (this.reconnectAttempts >= opts.maxReconnectAttempts) {
 			logger.warn(`[DENTE Voice] Max WebSocket reconnect attempts (${opts.maxReconnectAttempts}) reached.`);
 			if (opts.autoFallback) {
-				if (this.fallbackInFlight) {
-					return false;
-				}
-				this.fallbackInFlight = true;
-				try {
-					if (this.pcmRingBuffer.length > 0) {
-						const combinedPcm = combineBufferedPcmChunks(this.pcmRingBuffer);
-						this.pcmRingBuffer = [];
-						await this.transcribePcmViaServerWhisper(combinedPcm, {
-							suppressAutoFallback: true,
-						});
-					}
-					if (!this.host.getIsDisposed()) {
-						await this.host.onProviderFallback("Превышено число попыток реконнекта Gemini Live");
-					}
-				} finally {
-					this.fallbackInFlight = false;
-				}
+				await this.flushPcmBufferAndFallback("Превышено число попыток реконнекта Gemini Live");
 			}
 			return false;
 		}
@@ -595,6 +619,10 @@ export class AudioStreamTransport {
 		}
 
 		this.setReconnecting(false);
+		if (this.lastWsCloseNonRetryable && opts.autoFallback) {
+			await this.flushPcmBufferAndFallback("Серверный ключ или лимит диктовки недоступен");
+			return false;
+		}
 		if (this.host.getState() === "listening" && !this.host.getIsDisposed() && this.reconnectAttempts < opts.maxReconnectAttempts) {
 			const backoff = Math.min(opts.reconnectBackoffMs * Math.pow(1.5, this.reconnectAttempts - 1), 5000);
 			if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -605,7 +633,7 @@ export class AudioStreamTransport {
 				}
 			}, backoff);
 		} else if (this.reconnectAttempts >= opts.maxReconnectAttempts && opts.autoFallback) {
-			await this.triggerProviderFallbackOnce("Обрыв WebSocket соединения Gemini Live");
+			await this.flushPcmBufferAndFallback("Обрыв WebSocket соединения Gemini Live");
 		}
 		return false;
 	}
@@ -832,6 +860,7 @@ export class AudioStreamTransport {
 		this.clearConnectTimeout();
 		this.clearBrowserRecognitionRestartTimer();
 		this.fallbackInFlight = false;
+		this.lastWsCloseNonRetryable = false;
 		this.browserRecognitionFatalError = false;
 		this.browserRecognitionRestartTimestamps = [];
 		this.setReconnecting(false);

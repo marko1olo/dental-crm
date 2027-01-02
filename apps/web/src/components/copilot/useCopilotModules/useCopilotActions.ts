@@ -262,7 +262,9 @@ export async function executeCopilotConfirmation(
 	return result.ok;
 }
 
-function buildFullAgentUiContextPayload(uiContext: ReturnType<typeof getCurrentCopilotUiContext>) {
+export function pickAgentChatUiContextPayload(
+	uiContext: ReturnType<typeof getCurrentCopilotUiContext>,
+) {
 	return {
 		view: uiContext.view,
 		viewLabel: uiContext.viewLabel,
@@ -280,7 +282,14 @@ function buildFullAgentUiContextPayload(uiContext: ReturnType<typeof getCurrentC
 		...(uiContext.selectedTeeth?.length ? { selectedTeeth: uiContext.selectedTeeth } : {}),
 		...(uiContext.clinicalEmkContext ? { clinicalEmkContext: uiContext.clinicalEmkContext } : {}),
 		...(uiContext.focusedEntity ? { focusedEntity: uiContext.focusedEntity } : {}),
+		...(uiContext.additionalContext && Object.keys(uiContext.additionalContext).length > 0
+			? { additionalContext: uiContext.additionalContext }
+			: {}),
 	};
+}
+
+function buildFullAgentUiContextPayload(uiContext: ReturnType<typeof getCurrentCopilotUiContext>) {
+	return pickAgentChatUiContextPayload(uiContext);
 }
 
 function buildByokSettingsPayload(settings: ReturnType<typeof useCopilotStore.getState>["settings"]) {
