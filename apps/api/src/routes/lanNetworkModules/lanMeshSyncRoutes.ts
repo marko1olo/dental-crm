@@ -13,7 +13,12 @@ import {
 	queuedMeshMutationSchema,
 } from "@dental/shared";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { getRequestIdentity } from "../../security/identity.js";
+import { verifyClinicBridgeAccess } from "../../security/scopedBridgeAuth.js";
+import {
+	LAN_MESH_BRIDGE_SCOPE,
+	LAN_MESH_BRIDGE_SECRET_ENV,
+	LAN_MESH_BRIDGE_SECRET_HEADER,
+} from "../../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import { getLanMeshService } from "../../services/lanMeshService.js";
 import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -55,6 +60,20 @@ function normalizeMeshEntityKind(kind: string): SyncMutationEntityKind | null {
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+const MESH_BRIDGE_AUTH_CONFIG = {
+	secretEnvVar: LAN_MESH_BRIDGE_SECRET_ENV,
+	secretHeaderName: LAN_MESH_BRIDGE_SECRET_HEADER,
+	allowedScopes: [LAN_MESH_BRIDGE_SCOPE],
+	allowPairedDeviceClaim: false,
+	allowNodeIdClaim: false,
+	secretErrorCode: "MeshBridgeSecretRequired",
+	secretErrorMessage:
+		"Для синхронизации узлов локальной сети требуется корректный ключ межсерверного шлюза.",
+	claimErrorCode: "MeshBridgeAuthRequired",
+	claimErrorMessage:
+		"Для выполнения операций синхронизации локальной сети нужен вход сотрудника или подписанный токен узла.",
+} as const;
 
 /**
  * Registers LAN mesh handshake, status, mutations sync, P2P exchange, and WS dispatch routes.
@@ -98,9 +117,17 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				},
 			},
 		},
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ organizationId, principal, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
+			const bridgeAuth = verifyClinicBridgeAccess(request, principal, MESH_BRIDGE_AUTH_CONFIG);
+			if (!bridgeAuth.ok) {
+				return reply.code(bridgeAuth.statusCode).send({
+					ok: false,
+					error: bridgeAuth.error,
+					message: bridgeAuth.message,
+				});
 			}
 
 			const parseRes = lanMeshHandshakePayloadSchema.safeParse(request.body);
@@ -128,7 +155,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 		path: "/api/network/lan-mesh/status",
 		permission: lanReadPermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ organizationId, reply }) => {
+		handler: async ({ organizationId, principal, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });
 			}
@@ -136,12 +163,32 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 			const meshService = getLanMeshService({ clinicId: organizationId });
 			const badge = meshService.getStatusBadge();
 			const topology = meshService.getTopology();
+			const localHandshake = topology.createHandshakePayload();
+			const peers = topology.getPeerSummaries();
+
+			if (principal.authMode === "clinic_token") {
+				return reply.send({
+					ok: true,
+					localNode: {
+						nodeId: localHandshake.nodeId,
+						clinicId: localHandshake.clinicId,
+						role: localHandshake.role,
+						appVersion: localHandshake.appVersion,
+						schemaVersion: localHandshake.schemaVersion,
+					},
+					masterNode: null,
+					peers: [],
+					peersCount: peers.length,
+					statusBadge: badge,
+				});
+			}
 
 			return reply.send({
 				ok: true,
-				localNode: topology.createHandshakePayload(),
+				localNode: localHandshake,
 				masterNode: topology.getMasterNode(),
-				peers: topology.getPeerSummaries(),
+				peers,
+				peersCount: peers.length,
 				statusBadge: badge,
 			});
 		},
@@ -152,9 +199,17 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 		path: "/api/network/lan-mesh/mutations",
 		permission: lanWritePermission,
 		authOptions: lanAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ organizationId, principal, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });
+			}
+			const bridgeAuth = verifyClinicBridgeAccess(request, principal, MESH_BRIDGE_AUTH_CONFIG);
+			if (!bridgeAuth.ok) {
+				return reply.code(bridgeAuth.statusCode).send({
+					ok: false,
+					error: bridgeAuth.error,
+					message: bridgeAuth.message,
+				});
 			}
 
 			const parseRes = z
@@ -184,7 +239,6 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const identity = getRequestIdentity(request);
 			const orgId = organizationId;
 			for (const m of parseRes.data.mutations) {
 				if (isRecord(m.payload)) {
@@ -251,7 +305,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 						mutations: envelopes,
 						sentAt: new Date().toISOString(),
 					},
-					identity.userId || undefined,
+					principal.userId ?? undefined,
 					{ logger: request.log },
 				);
 				appliedCount = pushResult.appliedCount;
@@ -294,8 +348,8 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 		method: "POST",
 		path: "/api/sync/mesh/exchange",
 		permission: lanWritePermission,
-		authOptions: lanAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
+		authOptions: lanAdminWriteAuthOptions,
+		handler: async ({ organizationId, principal, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });
 			}
@@ -311,7 +365,6 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 			}
 
 			const reqData = parseRes.data;
-			const identity = getRequestIdentity(request);
 			const orgId = organizationId;
 			if (reqData.organizationId && reqData.organizationId !== orgId) {
 				return reply.code(403).send({
@@ -337,7 +390,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 							mutations: reqData.mutations,
 							sentAt: reqData.sentAt,
 						},
-						identity.userId || undefined,
+						principal.userId ?? undefined,
 						{ logger: request.log },
 					);
 				} catch (dbErr) {
@@ -412,7 +465,7 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 		path: "/api/lan/p2p/dispatch",
 		permission: lanWritePermission,
 		authOptions: lanAdminWriteAuthOptions,
-		handler: async ({ organizationId, request, reply }) => {
+		handler: async ({ organizationId, principal, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired" });
 			}
@@ -435,13 +488,12 @@ export function registerLanMeshSyncRoutes(app: FastifyInstance): void {
 					message: "Запрещена отправка P2P-сообщений для другой организации.",
 				});
 			}
-			const identity = getRequestIdentity(request);
 			wsBroker.broadcastToOrganization(organizationId, {
 				type: "LAN_P2P_EVENT",
 				payload: {
 					...msg,
 					organizationId,
-					senderUserId: identity.userId ?? null,
+					senderUserId: principal.userId ?? null,
 				},
 			});
 

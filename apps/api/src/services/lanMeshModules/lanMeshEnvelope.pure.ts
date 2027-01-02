@@ -172,6 +172,10 @@ export function parseMeshHandshakeEnvelope(rawResponse: unknown): LanMeshHandsha
 	return parsed.success ? parsed.data : null;
 }
 
+export const LAN_MESH_BRIDGE_SECRET_ENV = "DENTE_LAN_MESH_SECRET";
+export const LAN_MESH_BRIDGE_SECRET_HEADER = "x-dente-mesh-bridge-secret";
+export const LAN_MESH_BRIDGE_SCOPE = "mesh_bridge";
+
 export function buildInternalAuthHeaders(
 	clinicId: string,
 	nodeId: string,
@@ -182,13 +186,16 @@ export function buildInternalAuthHeaders(
 			organizationId: clinicId,
 			role: "clinic",
 			nodeId,
+			tokenScope: LAN_MESH_BRIDGE_SCOPE,
 		},
 		authTokenSecret(),
 		300,
 	);
+	const meshBridgeSecret = process.env[LAN_MESH_BRIDGE_SECRET_ENV]?.trim();
 	return {
 		"x-dente-clinic-token": clinicToken,
 		"Idempotency-Key": generateUuidV7(),
+		...(meshBridgeSecret ? { [LAN_MESH_BRIDGE_SECRET_HEADER]: meshBridgeSecret } : {}),
 		...extra,
 	};
 }

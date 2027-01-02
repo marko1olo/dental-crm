@@ -448,12 +448,39 @@ describe("Batch452: Audit25 Auth Wave 3b (PG18 + Fastify 6G)", () => {
 		});
 		assert.equal(mcRes.statusCode, 200, `mobile-companion/event -> ${mcRes.statusCode}: ${mcRes.body}`);
 
-		// Hybrid local PBX Asterisk AMI callback accepts clinic/device token
-		const amiRes = await app.inject({
+		// Hybrid local PBX Asterisk AMI callback rejects tablet pairedDevice without pbx_bridge scope
+		// and accepts scoped pbx_bridge token
+		const amiTabletDenied = await app.inject({
 			method: "POST",
 			url: "/api/telephony/asterisk/ami-event",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicTokenWithRole,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {
+				event: "Ringing",
+				callerIdNum: "+79004520001",
+				uniqueid: `b452-ami-deny-${Date.now()}`,
+				exten: "101",
+			},
+		});
+		assert.equal(
+			amiTabletDenied.statusCode,
+			401,
+			`asterisk/ami-event tablet pairedDevice must be rejected -> ${amiTabletDenied.statusCode}: ${amiTabletDenied.body}`,
+		);
+		assert.equal(amiTabletDenied.json<{ error?: string }>().error, "PbxBridgeAuthRequired");
+
+		const pbxBridgeToken = signToken(
+			{ organizationId: ORG_A, role: "clinic", tokenScope: "pbx_bridge" },
+			TEST_SECRET,
+			3600,
+		);
+		const amiRes = await app.inject({
+			method: "POST",
+			url: "/api/telephony/asterisk/ami-event",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: pbxBridgeToken,
 				"idempotency-key": randomUUID(),
 			},
 			payload: {

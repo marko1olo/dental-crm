@@ -19,6 +19,7 @@ import { fiscalReceiptQueue } from "../../../../db/schema.js";
 import { toPlainRecord } from "../../../../lib/safeHttpJson.js";
 import { resolveAcquiringFiscalTaxationInTx } from "../../../sberbankRoutes/fiscalTaxation.js";
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
+import { buildTransientOfflinePatch } from "../../../../services/hardware/queueModules/fiscalQueueWorker.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../../utils/httpIdempotency.js";
@@ -224,30 +225,54 @@ export async function handleFiscalSelfCorrection(
 	const queueRow = preflight.queueRow;
 
 	// Phase 2: Hardware Network I/O OUTSIDE database transaction
-	const printResult = await LanKktDriverService.printFiscalReceipt(
-		compiled,
-		preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
-	);
+	let printResult: Awaited<ReturnType<typeof LanKktDriverService.printFiscalReceipt>>;
+	try {
+		printResult = await LanKktDriverService.printFiscalReceipt(
+			compiled,
+			preflight.timeZone ? { timeZone: preflight.timeZone } : undefined,
+		);
+	} catch (err: unknown) {
+		const printErrorMsg =
+			err instanceof Error ? err.message : "Ошибка обращения к ККТ при самостоятельной коррекции";
+		request.log.warn(
+			{ err: printErrorMsg, queueId: queueRow.id },
+			"Phase 2 KKT self correction print threw; buffering in hardware_offline",
+		);
+		printResult = {
+			success: false,
+			status: "hardware_offline",
+			receiptIssuedAt: new Date().toISOString(),
+			errorCode: "PRINT_EXCEPTION",
+			errorMessage: printErrorMsg,
+		};
+	}
 	const isOffline = printResult.status === "hardware_offline";
 	const now = new Date();
+	const basePayloadToStore: Record<string, unknown> = {
+		...compiled,
+		clientMutationId,
+		fnSerial: printResult.fnSerial,
+		fiscalDocumentNumber: printResult.fiscalDocumentNumber,
+		fiscalSign: printResult.fiscalSign,
+		ofdVerificationUrl: printResult.ofdVerificationUrl,
+		receiptIssuedAt: printResult.receiptIssuedAt,
+	};
+	const offlinePatch = isOffline
+		? buildTransientOfflinePatch(basePayloadToStore, now)
+		: null;
+	const payloadToStore: Record<string, unknown> = offlinePatch
+		? offlinePatch.payloadJson
+		: { ...basePayloadToStore, offlineAttempts: 0, nextRetryAt: null };
 
 	// Phase 3: Fast Transaction (Finalize Queue Item)
 	await withTenantWriteCtx(orgId, async (tx) => {
 		await tx
 			.update(fiscalReceiptQueue)
 			.set({
-				status: printResult.status,
-				payloadJson: {
-					...compiled,
-					clientMutationId,
-					fnSerial: printResult.fnSerial,
-					fiscalDocumentNumber: printResult.fiscalDocumentNumber,
-					fiscalSign: printResult.fiscalSign,
-					ofdVerificationUrl: printResult.ofdVerificationUrl,
-					receiptIssuedAt: printResult.receiptIssuedAt,
-				},
+				status: offlinePatch ? offlinePatch.status : printResult.status,
+				payloadJson: payloadToStore,
 				lastError: isOffline ? printResult.errorMessage || "Касса оффлайн при коррекции" : null,
-				retryCount: isOffline ? 1 : 0,
+				retryCount: 0,
 				printedAt: isOffline ? null : now,
 				updatedAt: now,
 			})

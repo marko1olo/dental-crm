@@ -9,7 +9,9 @@ export interface ClinicBridgeAuthConfig {
 	readonly secretEnvVar: string;
 	readonly secretHeaderName: string;
 	readonly allowedScopes: readonly string[];
+	readonly allowPairedDeviceClaim?: boolean | undefined;
 	readonly allowNodeIdClaim?: boolean | undefined;
+	readonly denyPairedRoleForNodeId?: boolean | undefined;
 	readonly secretErrorCode: string;
 	readonly secretErrorMessage: string;
 	readonly claimErrorCode: string;
@@ -50,9 +52,11 @@ function hasNonEmptyStringClaim(
  * - `clinic_token` requests:
  *   1. If `config.secretEnvVar` is configured, fail closed unless `config.secretHeaderName` matches
  *      via constant-time comparison.
- *   2. Otherwise, fail closed unless the verified signed clinic token belongs to `organizationId`
- *      and carries a non-empty `pairedDevice` claim (or an allowed `tokenScope`, or `nodeId` when
- *      explicitly enabled for PBX/mesh bridges). Bare kiosk tokens (`{ organizationId }`) are rejected.
+ *   2. Reject non-clinic tokens (`role`, `kind`, `type`, or `userId` claims mismatch).
+ *   3. Reject explicit `tokenScope` values outside `config.allowedScopes` (even if `pairedDevice` or `nodeId` exists).
+ *   4. Otherwise allow only when `tokenScope` matches `config.allowedScopes`, OR (when enabled)
+ *      `pairedDevice` is non-empty (`allowPairedDeviceClaim !== false`), OR `nodeId` is non-empty
+ *      (`allowNodeIdClaim === true` and not an auto-joined user tablet carrying `pairedRole` unless opted out).
  */
 export function verifyClinicBridgeAccess(
 	request: FastifyRequest,
@@ -115,14 +119,48 @@ export function verifyClinicBridgeAccess(
 		};
 	}
 
-	const hasPairedDevice = hasNonEmptyStringClaim(payload, "pairedDevice");
-	const hasNodeId =
-		config.allowNodeIdClaim === true && hasNonEmptyStringClaim(payload, "nodeId");
+	const tokenRole = Reflect.get(payload, "role");
+	const tokenKind = Reflect.get(payload, "kind");
+	const tokenType = Reflect.get(payload, "type");
+	const tokenUserId = Reflect.get(payload, "userId");
+	if (
+		(tokenRole !== undefined && (typeof tokenRole !== "string" || tokenRole.trim() !== "clinic")) ||
+		(tokenKind !== undefined && (typeof tokenKind !== "string" || tokenKind.trim() !== "clinic")) ||
+		(tokenType !== undefined && (typeof tokenType !== "string" || tokenType.trim() !== "clinic")) ||
+		tokenUserId !== undefined
+	) {
+		return {
+			ok: false,
+			statusCode: 401,
+			error: config.claimErrorCode,
+			message: config.claimErrorMessage,
+		};
+	}
+
+	const hasExplicitScope =
+		Object.prototype.hasOwnProperty.call(payload, "tokenScope") &&
+		Reflect.get(payload, "tokenScope") !== undefined;
 	const tokenScope = Reflect.get(payload, "tokenScope");
 	const hasAllowedScope =
 		typeof tokenScope === "string" && config.allowedScopes.includes(tokenScope.trim());
+	if (hasExplicitScope && !hasAllowedScope) {
+		return {
+			ok: false,
+			statusCode: 401,
+			error: config.claimErrorCode,
+			message: config.claimErrorMessage,
+		};
+	}
 
-	if (hasPairedDevice || hasNodeId || hasAllowedScope) {
+	const hasPairedDevice =
+		config.allowPairedDeviceClaim !== false && hasNonEmptyStringClaim(payload, "pairedDevice");
+	const hasPairedRole = hasNonEmptyStringClaim(payload, "pairedRole");
+	const hasNodeId =
+		config.allowNodeIdClaim === true &&
+		hasNonEmptyStringClaim(payload, "nodeId") &&
+		(config.denyPairedRoleForNodeId === false || !hasPairedRole);
+
+	if (hasAllowedScope || hasPairedDevice || hasNodeId) {
 		return { ok: true };
 	}
 

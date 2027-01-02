@@ -831,10 +831,65 @@ export async function upsertWorkstationHeartbeat(input: {
 	localBridgesJson?: Record<string, unknown> | undefined;
 	lanIp?: string | null | undefined;
 	appVersion?: string | null | undefined;
+	restrictToTelemetryOnly?: boolean | undefined;
 	tx?: TenantDb | undefined;
 }) {
 	const now = new Date();
 	const run = async (tx: TenantDb) => {
+		if (input.restrictToTelemetryOnly === true) {
+			if (
+				input.nodeRole === "server_host" ||
+				input.localBridgesJson !== undefined ||
+				input.peripheralsJson !== undefined ||
+				input.lowSpecOverride !== undefined ||
+				input.clinicId !== undefined ||
+				input.chairId !== undefined
+			) {
+				throw new SettingsEngineValidationError(
+					"Изменение роли сервера, оборудования или привязки рабочего места требует входа сотрудника.",
+					403,
+				);
+			}
+			const [existingWs] = await tx
+				.select({
+					id: workstationProfiles.id,
+					nodeRole: workstationProfiles.nodeRole,
+					hardwareTier: workstationProfiles.hardwareTier,
+				})
+				.from(workstationProfiles)
+				.where(
+					and(
+						eq(workstationProfiles.organizationId, input.organizationId),
+						eq(workstationProfiles.deviceFingerprint, input.deviceFingerprint),
+					),
+				)
+				.orderBy(asc(workstationProfiles.id))
+				.for("update")
+				.limit(1);
+			if (existingWs) {
+				if (existingWs.nodeRole === "server_host") {
+					throw new SettingsEngineValidationError(
+						"Обновление профиля главного сервера требует входа сотрудника.",
+						403,
+					);
+				}
+				if (input.nodeRole !== undefined && input.nodeRole !== existingWs.nodeRole) {
+					throw new SettingsEngineValidationError(
+						"Изменение роли существующей рабочей станции требует входа сотрудника.",
+						403,
+					);
+				}
+				if (
+					input.hardwareTier !== undefined &&
+					input.hardwareTier !== existingWs.hardwareTier
+				) {
+					throw new SettingsEngineValidationError(
+						"Изменение класса производительности рабочей станции требует входа сотрудника.",
+						403,
+					);
+				}
+			}
+		}
 		if (input.clinicId) {
 			const [ownedClinic] = await tx
 				.select({ id: clinics.id })

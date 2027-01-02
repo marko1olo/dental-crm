@@ -991,11 +991,41 @@ describe("Batch439 — Audit13-RO & Audit18-RO C1-C4 / SSRF / Catalog / LAN Secu
 		assert.deepEqual(guestBody.interfaces, []);
 		assert.deepEqual(guestBody.lanAddresses, []);
 
+		// Bare clinic token MUST be denied on mesh mutations and exchange
+		const bareMutRes = await lanApp.inject({
+			method: "POST",
+			url: "/api/network/lan-mesh/mutations",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicTokenA },
+			payload: { mutations: [] },
+		});
+		assert.equal(bareMutRes.statusCode, 401);
+		assert.equal(bareMutRes.json<{ error: string }>().error, "MeshBridgeAuthRequired");
+
+		const bareExchRes = await lanApp.inject({
+			method: "POST",
+			url: "/api/sync/mesh/exchange",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicTokenA },
+			payload: {
+				exchangeId: `exch-bare-${Date.now()}`,
+				senderNodeId: "tab-1",
+				senderRole: "doctor_tablet",
+				senderVectorClock: { "tab-1": 1 },
+				mutations: [],
+				sentAt: new Date().toISOString(),
+				organizationId: ORG_A,
+			},
+		});
+		assert.equal(bareExchRes.statusCode, 401);
+		assert.equal(bareExchRes.json<{ error: string }>().error, "StaffAuthRequired");
+
 		// Unknown/unsupported mutation action "upsert" (passes schema enum, rejected by lanMeshSyncRoutes -> 400 InvalidMutationAction)
 		const badActionRes = await lanApp.inject({
 			method: "POST",
 			url: "/api/network/lan-mesh/mutations",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicTokenA },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				[STAFF_TOKEN_HEADER]: ownerStaffTokenA,
+			},
 			payload: {
 				mutations: [
 					{
@@ -1018,7 +1048,10 @@ describe("Batch439 — Audit13-RO & Audit18-RO C1-C4 / SSRF / Catalog / LAN Secu
 		const emptyExchange = await lanApp.inject({
 			method: "POST",
 			url: "/api/sync/mesh/exchange",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicTokenA },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				[STAFF_TOKEN_HEADER]: ownerStaffTokenA,
+			},
 			payload: {
 				exchangeId: `exch-empty-${Date.now()}`,
 				senderNodeId: "tab-1",

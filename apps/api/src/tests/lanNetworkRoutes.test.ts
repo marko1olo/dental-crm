@@ -33,6 +33,7 @@ import {
 	STAFF_TOKEN_HEADER,
 } from "../security/identity.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
+import { buildInternalAuthHeaders } from "../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -338,9 +339,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/network/lan-mesh/handshake",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
-			},
+			headers: buildInternalAuthHeaders(testOrgId, "remote-doctor-2"),
 			payload: {
 				nodeId: "remote-doctor-2",
 				clinicId: localInfo.clinicId,
@@ -387,12 +386,21 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		});
 		assert.ok(unauth.statusCode === 401 || unauth.statusCode === 403 || unauth.statusCode === 503);
 
-		const res = await app.inject({
+		const pairedBlocked = await app.inject({
 			method: "POST",
 			url: "/api/network/lan-mesh/mutations",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: validClinicToken,
 			},
+			payload: { mutations: [] },
+		});
+		assert.strictEqual(pairedBlocked.statusCode, 401);
+		assert.strictEqual(pairedBlocked.json().error, "MeshBridgeAuthRequired");
+
+		const res = await app.inject({
+			method: "POST",
+			url: "/api/network/lan-mesh/mutations",
+			headers: buildInternalAuthHeaders(testOrgId, "doctor-remote"),
 			payload: {
 				mutations: [
 					{
@@ -428,12 +436,32 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		}
 	});
 
-	it("13. POST /api/sync/mesh/exchange: blocks cross-tenant orgId and processes valid P2P mesh exchange", async () => {
-		const crossTenantRes = await app.inject({
+	it("13. POST /api/sync/mesh/exchange: rejects clinic-only token, blocks cross-tenant orgId, and processes valid staff P2P mesh exchange", async () => {
+		const clinicOnlyBlocked = await app.inject({
 			method: "POST",
 			url: "/api/sync/mesh/exchange",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: validClinicToken,
+			},
+			payload: {
+				exchangeId: `exch-clinic-only-${Date.now()}`,
+				senderNodeId: "tablet-dr-ivanov",
+				senderRole: "doctor_tablet",
+				senderVectorClock: { "tablet-dr-ivanov": 1 },
+				mutations: [],
+				sentAt: new Date().toISOString(),
+				organizationId: testOrgId,
+			},
+		});
+		assert.strictEqual(clinicOnlyBlocked.statusCode, 401);
+		assert.strictEqual(clinicOnlyBlocked.json().error, "StaffAuthRequired");
+
+		const crossTenantRes = await app.inject({
+			method: "POST",
+			url: "/api/sync/mesh/exchange",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: {
 				exchangeId: `exch-cross-${Date.now()}`,
@@ -452,7 +480,8 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 			method: "POST",
 			url: "/api/sync/mesh/exchange",
 			headers: {
-				[CLINIC_TOKEN_HEADER]: validClinicToken,
+				[CLINIC_TOKEN_HEADER]: staffClinicToken,
+				[STAFF_TOKEN_HEADER]: staffOwnerToken,
 			},
 			payload: {
 				exchangeId: `exch-${Date.now()}`,
@@ -473,7 +502,7 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 					},
 				],
 				sentAt: new Date().toISOString(),
-				organizationId: testOrgId,
+				organizationId: staffOrgId,
 			},
 		});
 

@@ -51,7 +51,9 @@ export const telephonySipRoutes: FastifyPluginAsync = async (server) => {
 				secretEnvVar: "DENTE_PBX_BRIDGE_SECRET",
 				secretHeaderName: "x-dente-pbx-bridge-secret",
 				allowedScopes: ["pbx_bridge"],
+				allowPairedDeviceClaim: false,
 				allowNodeIdClaim: true,
+				denyPairedRoleForNodeId: true,
 				secretErrorCode: "PbxBridgeSecretRequired",
 				secretErrorMessage:
 					"Для приёма событий локальной АТС требуется корректный ключ шлюза.",

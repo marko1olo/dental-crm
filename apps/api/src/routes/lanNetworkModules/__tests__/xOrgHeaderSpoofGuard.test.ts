@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import Fastify from "fastify";
 import { authTokenSecret } from "../../../security/authSecret.js";
+import { buildInternalAuthHeaders } from "../../../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
 import { registerFiscalReceiptRoutes } from "../../fiscal/receiptRoutes/index.js";
 import { registerLanMeshDiscoveryAndAutoJoinRoutes } from "../lanMeshDiscoveryAndAutoJoinRoutes.js";
@@ -91,11 +92,10 @@ describe("x-organization-id schema purge and BOLA spoof rejection", () => {
 			const handshakeSpoof = await app.inject({
 				method: "POST",
 				url: "/api/network/lan-mesh/handshake",
-				headers: {
-					authorization: `Bearer ${clinicTokenOrgA}`,
+				headers: buildInternalAuthHeaders(ORG_A, "node-spoof-a", {
 					"idempotency-key": "01950000-0000-7000-8000-000000000101",
 					"x-organization-id": ORG_B,
-				},
+				}),
 				payload: {
 					nodeId: "node-spoof",
 					clinicId: ORG_B,

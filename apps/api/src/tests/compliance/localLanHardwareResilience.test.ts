@@ -330,7 +330,16 @@ describe("Local LAN Hardware Integration & Resilience (54-FZ KKT, PACS/DICOM, We
 		});
 		assert.ok(queueRow);
 		assert.equal(queueRow.status, "hardware_offline");
-		assert.equal(queueRow.retryCount, 1);
+		assert.equal(queueRow.retryCount, 0);
+		assert.ok(
+			queueRow.payloadJson && typeof queueRow.payloadJson === "object" && !Array.isArray(queueRow.payloadJson),
+			"Expected object payloadJson on buffered offline receipt",
+		);
+		const offlineAttempts = Reflect.get(queueRow.payloadJson, "offlineAttempts");
+		const nextRetryAt = Reflect.get(queueRow.payloadJson, "nextRetryAt");
+		assert.equal(offlineAttempts, 1);
+		assert.equal(typeof nextRetryAt, "string");
+		assert.ok(!Number.isNaN(Date.parse(String(nextRetryAt))));
 		assert.match(queueRow.lastError || "", /лента|paper|offline/i);
 	});
 

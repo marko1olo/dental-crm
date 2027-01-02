@@ -50,6 +50,7 @@ const HEAD_DOCTOR_ID = fixtureUuid("helium200Core", 13);
 const DOCTOR_ID = fixtureUuid("helium200Core", 14);
 const ADMIN_NON_CLINICAL_ID = fixtureUuid("helium200Core", 15);
 const SYS_ADMIN_ID = fixtureUuid("helium200Core", 16);
+const DICOM_DOCTOR_ID = fixtureUuid("helium200Core", 17);
 const PATIENT_A_ID = fixtureUuid("helium200Core", 21);
 const STUDY_ID = fixtureUuid("helium200Core", 31);
 const CLINIC_ID = fixtureUuid("helium200Core", 40);
@@ -218,6 +219,16 @@ describe("Helium-200: Core, DB/TX, WebSocket, Imaging & Security Negative/Mutati
 						role: "system_admin",
 						isMedicalWorker: false,
 						canSignMedicalRecords: false,
+						isActive: true,
+						currentSessionId: null,
+					},
+					{
+						id: DICOM_DOCTOR_ID,
+						organizationId: ORG_A,
+						fullName: "Врач Рентгенолог",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
 						isActive: true,
 						currentSessionId: null,
 					},
@@ -721,8 +732,32 @@ describe("Helium-200: Core, DB/TX, WebSocket, Imaging & Security Negative/Mutati
 				headers: makeClinicHeaders(ORG_A),
 				payload: {},
 			});
-			assert.equal(clinicOnlyDicomRes.statusCode, 403);
-			assert.equal(clinicOnlyDicomRes.json().error, "AdminRoleRequired");
+			assert.equal(clinicOnlyDicomRes.statusCode, 401);
+			assert.equal(clinicOnlyDicomRes.json().error, "StaffAuthRequired");
+
+			const sysAdminDicomRes = await app.inject({
+				method: "POST",
+				url: "/api/radiology/dicom/server/stop",
+				headers: sysHeaders,
+				payload: {},
+			});
+			assert.equal(sysAdminDicomRes.statusCode, 403);
+			assert.equal(sysAdminDicomRes.json().error, "AdminRoleRequired");
+
+			const doctorDicomRes = await app.inject({
+				method: "POST",
+				url: "/api/radiology/dicom/server/stop",
+				headers: makeStaffHeaders({
+					orgId: ORG_A,
+					userId: DICOM_DOCTOR_ID,
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				}),
+				payload: {},
+			});
+			assert.equal(doctorDicomRes.statusCode, 403);
+			assert.equal(doctorDicomRes.json().error, "DoctorsNotAllowed");
 		} finally {
 			await app.close();
 		}
