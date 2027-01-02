@@ -857,7 +857,7 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 
 		const bixAlert = evaluateKraftPackShelfLife(
 			{
-				id: "bix-test-1",
+				id: "legacy-bix-test-1",
 				organizationId: ORG_A,
 				packagingType: "bix_filter",
 				status: "completed",
@@ -866,7 +866,14 @@ describe("Batch534 — Audit37-RO Family Payer, Proactive Alerts, Portal 152-FZ 
 			new Date(),
 			3,
 		);
-		assert.ok(bixAlert?.message.includes("20 суток"));
+		assert.ok(bixAlert?.message.includes("неуточнённым типом упаковки"));
+		assert.equal(bixAlert?.packagingTypeRu, "Стерильная упаковка");
+		assert.equal("bix_filter" in PACKAGING_TYPE_RU_MAP, false);
+		assert.equal("unpacked" in PACKAGING_TYPE_RU_MAP, false);
+		assert.deepEqual(
+			Object.keys(PACKAGING_TYPE_RU_MAP).sort(),
+			["kraft_heat_sealed", "kraft_self_adhesive", "laminated_heat_sealed", "metal_cassette", "other"],
+		);
 		const unknownPkgAlert = evaluateKraftPackShelfLife(
 			{
 				id: "unk-test-1",
