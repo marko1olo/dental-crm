@@ -335,7 +335,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 								)}
 							</div>
 							<div className="text-[var(--ink-muted)] break-words">
-								{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}Врач: {doctorFullName || "не назначен"}
+								{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}{doctorFullName ? `Врач: ${doctorFullName}` : "Врач не выбран"}
 								{serviceTitle ? ` · ${serviceTitle}` : ""}
 							</div>
 						</div>

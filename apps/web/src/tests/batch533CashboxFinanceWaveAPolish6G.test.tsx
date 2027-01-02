@@ -589,7 +589,43 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		assert.equal(shiftHtml.includes("Закрыть смену и напечатать Z-отчёт"), false);
 	});
 
-	it("9. waveA_r4: active payment pill (.dente-pill-active) reaches >=6.0:1 in all 5 light themes (7.88:1 in light) without touching dark themes", () => {
+	it("9. waveA_r5: active payment pill (.dente-pill-active) uses var(--ink) (>=8.4:1 in 5 light themes, 15.25:1 in light) without touching dark themes, and shows 'Врач не выбран'", () => {
+		const checkoutHtml = renderWithCurrency(
+			"RUB",
+			"ru-RU",
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: noop,
+				mode: "checkout",
+				initialTab: "checkout",
+				totalDueKopecks: 1250000n,
+				patientId: "pat-r5",
+				patientName: "Ковалёв Роман Станиславович",
+				defaultMethod: "card",
+			}),
+		);
+		assert.ok(checkoutHtml.includes("Врач не выбран"), "Empty doctor must render 'Врач не выбран'");
+		assert.equal(checkoutHtml.includes("не назначен"), false, "Must not render 'Врач: не назначен'");
+		assert.equal(checkoutHtml.includes("Врач: Врач"), false);
+
+		const withDoctorHtml = renderWithCurrency(
+			"RUB",
+			"ru-RU",
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: noop,
+				mode: "checkout",
+				initialTab: "checkout",
+				totalDueKopecks: 1250000n,
+				patientId: "pat-r5",
+				patientName: "Ковалёв Роман Станиславович",
+				doctorFullName: "Орлов А. В.",
+				defaultMethod: "card",
+			}),
+		);
+		assert.ok(withDoctorHtml.includes("Врач: Орлов А. В."), "Assigned doctor keeps 'Врач: <name>'");
+		assert.equal(withDoctorHtml.includes("Врач не выбран"), false);
+
 		const webSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 		const tokens = parseTokensCss(readFileSync(path.join(webSrc, "styles/layers/01-tokens.css"), "utf8"));
 		const contrastCss = readFileSync(path.join(webSrc, "styles/contrast-fixes.css"), "utf8");
@@ -599,12 +635,6 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 			top[3] * top[0] + (1 - top[3]) * bot[0],
 			top[3] * top[1] + (1 - top[3]) * bot[1],
 			top[3] * top[2] + (1 - top[3]) * bot[2],
-			1,
-		];
-		const mixSrgb = (c1: Rgba, w1: number, c2: Rgba, w2: number): Rgba => [
-			Math.round(c1[0] * w1 + c2[0] * w2),
-			Math.round(c1[1] * w1 + c2[1] * w2),
-			Math.round(c1[2] * w1 + c2[2] * w2),
 			1,
 		];
 
@@ -631,7 +661,8 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		});
 
 		assert.equal(baseBgDecl, "var(--primary-soft)", "Active pill keeps --primary-soft background");
-		assert.equal(darkColorDecl, "var(--primary-text)", "Dark themes keep untouched --primary-text (9.6 ACCEPT)");
+		assert.equal(darkColorDecl, "var(--primary-text)", "Dark themes keep untouched --primary-text (ACCEPT)");
+		assert.equal(lightColorDecl, "var(--ink)", "Light themes use crisp var(--ink) on --primary-soft");
 		assert.ok(lightOverrideSelector.includes(":not([data-theme]):not(.dark)"), "Must exclude html.dark:not([data-theme])");
 		for (const lightTheme of ["light", "calm_teal", "sakura", "warm_sand", "contrast"] as const) {
 			assert.ok(
@@ -640,27 +671,17 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 			);
 		}
 
-		const mixMatch = /^color-mix\(\s*in srgb,\s*var\(--primary-text\)\s+(\d+)%,\s*var\(--ink\)\s+(\d+)%\s*\)$/.exec(
-			lightColorDecl,
-		);
-		assert.ok(mixMatch, `Expected color-mix deepening --primary-text with --ink, got: "${lightColorDecl}"`);
-		const pWeight = Number(mixMatch[1]) / 100;
-		const iWeight = Number(mixMatch[2]) / 100;
-		assert.equal(Math.round((pWeight + iWeight) * 100), 100, "color-mix weights must sum to 100%");
-
 		for (const lightTheme of ["light", "calm_teal", "sakura", "warm_sand", "contrast"] as const) {
 			const paper = parseColor(resolveToken(tokens, "--paper", lightTheme)?.value ?? "");
-			const ptext = parseColor(resolveToken(tokens, "--primary-text", lightTheme)?.value ?? "");
 			const ink = parseColor(resolveToken(tokens, "--ink", lightTheme)?.value ?? "");
 			const bg = alphaOver(parseColor(resolveToken(tokens, "--primary-soft", lightTheme)?.value ?? ""), paper);
-			const fg = mixSrgb(ptext, pWeight, ink, iWeight);
-			const ratio = contrastRatio(fg, bg);
+			const ratio = contrastRatio(ink, bg);
 			assert.ok(
-				ratio >= 6.0,
-				`Expected .dente-pill-active contrast >=6.0:1 in ${lightTheme}, got ${ratio.toFixed(2)}:1`,
+				ratio >= 8.4,
+				`Expected .dente-pill-active contrast >=8.4:1 in ${lightTheme}, got ${ratio.toFixed(2)}:1`,
 			);
 			if (lightTheme === "light") {
-				assert.ok(ratio >= 7.0, `Expected light theme AAA contrast >=7.0:1, got ${ratio.toFixed(2)}:1`);
+				assert.ok(ratio >= 15.0, `Expected light theme contrast >=15.0:1, got ${ratio.toFixed(2)}:1`);
 			}
 		}
 
