@@ -70,7 +70,7 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 				<div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--line)]">
 					<div className="text-left sm:text-right">
 						<span className="text-xs font-semibold text-[var(--ink)] block">
-							{canSpend ? "Доступ к общему счету" : "Списание ограничено"}
+							{canSpend ? "Доступ к общему счёту" : "Списание ограничено"}
 						</span>
 						<span
 							className={`text-[10px] block font-medium ${canSpend ? "text-[var(--ok-fg)]" : "text-[var(--warn-fg)]"}`}
@@ -86,8 +86,8 @@ export const FamilyMemberRowItem: React.FC<FamilyMemberRowItemProps> =
 						onClick={() => onTogglePermission(member.id)}
 						title={
 							canSpend
-								? "Запретить списание с общего счета"
-								: "Разрешить списание с общего счета"
+								? "Запретить списание с общего счёта"
+								: "Разрешить списание с общего счёта"
 						}
 						aria-label={`Переключить права списания для ${member.fullName}`}
 						className={`rounded-xl whitespace-nowrap ${

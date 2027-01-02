@@ -52,6 +52,7 @@ export interface BookingSlotGridProps {
 	readonly onSelectDate?: ((dateStr: string) => void) | undefined;
 	readonly closedDayMessage?: string | null | undefined;
 	readonly clinicPhone?: string | undefined;
+	readonly countryCode?: string | null | undefined;
 	readonly slotError?: string | null | undefined;
 	readonly onRetry?: (() => void) | undefined;
 }
@@ -70,6 +71,7 @@ export const BookingSlotGrid: React.FC<BookingSlotGridProps> = ({
 	onSelectDate,
 	closedDayMessage,
 	clinicPhone,
+	countryCode,
 	slotError,
 	onRetry,
 }) => {
@@ -87,7 +89,14 @@ export const BookingSlotGrid: React.FC<BookingSlotGridProps> = ({
 	}
 
 	if (slotError && filteredSlots.length === 0) {
-		return <BookingSlotsErrorFallback slotError={slotError} clinicPhone={clinicPhone} onRetry={onRetry} />;
+		return (
+			<BookingSlotsErrorFallback
+				slotError={slotError}
+				clinicPhone={clinicPhone}
+				countryCode={countryCode}
+				onRetry={onRetry}
+			/>
+		);
 	}
 
 	if (filteredSlots.length === 0) {

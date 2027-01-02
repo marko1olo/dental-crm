@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type KeyboardEvent } from "react";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { DenteInput } from "../../ui";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
@@ -20,12 +21,14 @@ export function PatientPhoneOnlyRow({
 	isAnonymous,
 	phoneError,
 }: PatientPhoneOnlyRowProps) {
+	const { countryCode } = useClinicLocale();
+	const phonePlaceholder = getSamplePhoneForCountry(countryCode);
 	return (
 		<div className="create-patient-form-field">
 			<label htmlFor="patient-create-phone" className="create-patient-label">
 				Телефон{" "}
 				{fieldRequirements.requirePhone && !isAnonymous ? (
-					<span className="text-rose-500 font-bold">*</span>
+					<span className="text-[var(--bad-fg)] font-bold">*</span>
 				) : (
 					<span className="text-xs text-[var(--muted)] font-normal">(опция)</span>
 				)}
@@ -37,7 +40,7 @@ export function PatientPhoneOnlyRow({
 				inputMode="tel"
 				autoComplete="tel"
 				title="Телефон нового пациента"
-				placeholder="+7 (999) 000-00-00"
+				placeholder={phonePlaceholder}
 				value={effectivePhone}
 				onChange={(event: ChangeEvent<HTMLInputElement>) =>
 					onPhoneChange(formatPhoneNumber(event.target.value))

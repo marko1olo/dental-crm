@@ -135,8 +135,11 @@ describe("Batch427 — HygieneStudio Day-1 Null, Shared Perio Null, 8y Word Boun
 		assert.equal(html.includes('data-testid="ohi-s-dynamics-banner"'), false);
 		assert.equal(html.includes("Улучшение на 100%"), false);
 		assert.equal(html.includes("OHI-S: 0.0"), false);
-		assert.ok(html.includes("OHI-S: не измерено"));
-		assert.ok(html.includes("Норма (0.0)"));
+		assert.equal(html.includes("OHI-S: 0,0"), false);
+		assert.ok(html.includes("Индекс OHI-S"));
+		assert.match(html, /data-testid="hygiene-ohis-status-badge"[^>]*>.*(?:·\s*не измерено|Не измерено)<\/span>/);
+		assert.equal(UNMEASURED_OHI_S_STATE.ratingText, "OHI-S: не измерено");
+		assert.ok(html.includes("Отметить норму"));
 		assert.equal(html.includes("1 клик"), false);
 		assert.equal(html.includes('aria-pressed="true"'), false);
 
@@ -155,11 +158,13 @@ describe("Batch427 — HygieneStudio Day-1 Null, Shared Perio Null, 8y Word Boun
 				ohisTeeth={{}}
 				setOhisTeeth={noop}
 				selectedOhiS={UNMEASURED_OHI_S_STATE}
+				defaultDetailedOpen={true}
 			/>,
 		);
 		assert.ok(sectionHtml.includes("—/—"));
 		assert.equal(sectionHtml.includes("(DI:"), false);
-		assert.ok(sectionHtml.includes("✓ Норма (0.0)"));
+		assert.ok(sectionHtml.includes("Отметить норму"));
+		assert.equal(sectionHtml.includes("✓ Норма (0.0)"), false);
 	});
 
 	it("2. HygienePediatricAndPmaTabs uses 12-theme AA --ok-bg/--ok-fg & --bad-bg/--bad-fg tokens (zero bg-[var(--danger)] text-white)", () => {

@@ -155,7 +155,61 @@ describe("Batch 14: Modal 88dvh cap, hotline/tel sanitation, leads & recall debr
 				onRetry: () => {},
 			}),
 		);
-		assert.ok(gridHtml.includes('href="tel:+74951112233"'), "BookingSlotGrid must forward clinicPhone to fallback");
+		assert.ok(gridHtml.includes('href="tel:84951112233"'), "BookingSlotGrid must forward clinicPhone without blind +7 coercion");
+
+		const gridRuHtml = renderToStaticMarkup(
+			React.createElement(BookingSlotGrid, {
+				slotsLoading: false,
+				filteredSlots: [],
+				activePeriodFilter: "all",
+				morningSlots: [],
+				afternoonSlots: [],
+				eveningSlots: [],
+				selectedSlot: null,
+				onSelectSlot: () => {},
+				slotError: "Сбой соединения",
+				clinicPhone: "8 (495) 111-22-33",
+				countryCode: "RU",
+				onRetry: () => {},
+			}),
+		);
+		assert.ok(gridRuHtml.includes('href="tel:+74951112233"'), "BookingSlotGrid must forward countryCode RU to fallback");
+
+		const gridDeHtml = renderToStaticMarkup(
+			React.createElement(BookingSlotGrid, {
+				slotsLoading: false,
+				filteredSlots: [],
+				activePeriodFilter: "all",
+				morningSlots: [],
+				afternoonSlots: [],
+				eveningSlots: [],
+				selectedSlot: null,
+				onSelectSlot: () => {},
+				slotError: "Сбой соединения",
+				clinicPhone: "030 12345678",
+				countryCode: "DE",
+				onRetry: () => {},
+			}),
+		);
+		assert.ok(gridDeHtml.includes('href="tel:+493012345678"'), "BookingSlotGrid must normalize DE phone when countryCode=DE");
+
+		const gridKzHtml = renderToStaticMarkup(
+			React.createElement(BookingSlotGrid, {
+				slotsLoading: false,
+				filteredSlots: [],
+				activePeriodFilter: "all",
+				morningSlots: [],
+				afternoonSlots: [],
+				eveningSlots: [],
+				selectedSlot: null,
+				onSelectSlot: () => {},
+				slotError: "Сбой соединения",
+				clinicPhone: "8 701 123 45 67",
+				countryCode: "KZ",
+				onRetry: () => {},
+			}),
+		);
+		assert.ok(gridKzHtml.includes('href="tel:+77011234567"'), "BookingSlotGrid must normalize KZ phone when countryCode=KZ");
 	});
 
 	it("2. ChairsidePatientSummaryCard sanitizes tel: links and renders plain span for invalid phones", () => {

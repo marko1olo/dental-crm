@@ -115,16 +115,21 @@ export interface PatientCatalogItem {
 }
 
 /**
- * Нормализация номера телефона к каноническому формату (только цифры с префиксом 7).
+ * Нормализация номера телефона к цифрам E.164 (без ведущего `+`).
+ * Для национальных номеров без `+` требует явный `defaultCountryCode`
+ * (без молчаливого приведения неоднозначных цифр к `+7`).
  * Делегирует в канонический SSOT @dental/shared.
  */
-export function normalizePhoneNumber(raw: string | null | undefined): string {
-	const norm = normalizePhone(raw);
+export function normalizePhoneNumber(
+	raw: string | null | undefined,
+	defaultCountryCode?: string | null,
+): string {
+	const norm = normalizePhone(raw, defaultCountryCode);
 	return norm ? norm.replace(/^\+/, "") : "";
 }
 
 /**
- * Человекочитаемое форматирование телефона для интерфейса: +7 (999) 000-00-00.
+ * Человекочитаемое форматирование телефона для отображения в интерфейсе.
  */
 export function formatPhoneDisplay(raw: string | null | undefined): string {
 	return sharedFormatPhoneDisplay(raw).replace(/\s{2,}/g, " ");
@@ -191,14 +196,16 @@ export function transferFamilyBalance(params: {
 export function findPatientDuplicates(
 	patients: readonly PatientCatalogItem[],
 	query: { phone?: string; fullName?: string },
+	defaultCountryCode?: string | null,
 ): PatientCatalogItem[] {
-	const targetNormPhone = normalizePhoneNumber(query.phone);
+	const targetNormPhone = normalizePhoneNumber(query.phone, defaultCountryCode);
 	const targetName = query.fullName?.trim().toLowerCase() || "";
 
 	if (!targetNormPhone && !targetName) return [];
 
 	return patients.filter((p) => {
-		const matchPhone = targetNormPhone && normalizePhoneNumber(p.phone) === targetNormPhone;
+		const matchPhone =
+			targetNormPhone && normalizePhoneNumber(p.phone, defaultCountryCode) === targetNormPhone;
 		const matchName = targetName && p.fullName.trim().toLowerCase() === targetName;
 		return matchPhone || matchName;
 	});
@@ -208,10 +215,13 @@ export function findPatientDuplicates(
  * Валидация экспресс-регистрации по Мандату 8e.
  * Требуются ТОЛЬКО ФИО и Телефон. Паспорт и СНИЛС не требуются!
  */
-export function validateExpressPatientRegistration(draft: {
-	fullName: string;
-	phone: string;
-}): { isValid: boolean; errorField?: "fullName" | "phone"; guidanceMessage?: string } {
+export function validateExpressPatientRegistration(
+	draft: {
+		fullName: string;
+		phone: string;
+	},
+	defaultCountryCode?: string | null,
+): { isValid: boolean; errorField?: "fullName" | "phone"; guidanceMessage?: string } {
 	const trimmedName = draft.fullName?.trim() || "";
 	if (trimmedName.length < 2) {
 		return {
@@ -221,7 +231,7 @@ export function validateExpressPatientRegistration(draft: {
 		};
 	}
 
-	const normPhone = normalizePhoneNumber(draft.phone);
+	const normPhone = normalizePhoneNumber(draft.phone, defaultCountryCode);
 	if (normPhone.length < 10) {
 		return {
 			isValid: false,

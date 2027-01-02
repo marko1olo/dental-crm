@@ -6,15 +6,17 @@ import { DenteButton } from "../ui/DenteButton";
 export interface BookingSlotsErrorFallbackProps {
 	readonly slotError: string;
 	readonly clinicPhone?: string | undefined;
+	readonly countryCode?: string | null | undefined;
 	readonly onRetry?: (() => void) | undefined;
 }
 
 export const BookingSlotsErrorFallback: React.FC<BookingSlotsErrorFallbackProps> = ({
 	slotError,
 	clinicPhone,
+	countryCode,
 	onRetry,
 }) => {
-	const clinicTelHref = sanitizeTelHref(clinicPhone);
+	const clinicTelHref = sanitizeTelHref(clinicPhone, countryCode);
 	const isNetworkOrOffline =
 		slotError.toLowerCase().includes("интернет") ||
 		slotError.toLowerCase().includes("сетев") ||

@@ -2,12 +2,9 @@
  * apps/web/src/tests/knowledgeBaseHub.test.ts
  *
  * DENTE CRM — Knowledge Base & Learning Hub Red Team Unit Test
- *
- * Mandates:
- * - Mandate 8t: Targeted Unit Test executed via `node --import tsx --test`
- * - Mandate 8b: File line limit (<= 800 lines) across all guides and hub components
- * - Mandate 8x/8y: Zero Bird-Language & Soviet decree codes in visible headers
- * - Mandate 8e/8n: Doctor autonomy, solo practitioner workflows, 1-click ergonomics
+ * Updated after 2FP deletion of 12 legacy *Guide components (commit 30d65a6b26):
+ * verifies live CLINICAL_GUIDES registry, ILLUSTRATED_KB_ARTICLES SSR via
+ * IllustratedKnowledgeArticleView, KnowledgeBaseHubModal, and topbar label.
  */
 
 import assert from "node:assert/strict";
@@ -18,18 +15,8 @@ import { renderToString } from "react-dom/server";
 import {
 	CLINICAL_GUIDES,
 	GUIDE_CATEGORIES,
-	AnalyticsReportsGuide,
-	CashierGuide,
-	DentalLabGuide,
-	Imaging3DGuide,
-	InventoryWarehouseGuide,
-	LanMeshGuide,
-	LeadsTelephonyGuide,
-	MedicalRecordGuide,
-	OdontogramGuide,
-	SanPiNAutoclaveGuide,
-	ScheduleGuide,
-	TreatmentPlansGuide,
+	ILLUSTRATED_KB_ARTICLES,
+	IllustratedKnowledgeArticleView,
 	getGuideById,
 	getGuidesByCategory,
 	searchClinicalGuides,
@@ -86,159 +73,48 @@ describe("Knowledge Base & Learning Hub — Metadata & Registry Audit", () => {
 	});
 
 	it("executes search across titles, short titles, badges, and keywords accurately", () => {
-		// Empty query returns all guides
 		assert.equal(searchClinicalGuides("").length, 12);
 
-		// Russian clinical queries
-		const odontogramResults = searchClinicalGuides("одонтограмма");
-		assert.ok(odontogramResults.some((g) => g.id === "odontogram"));
-
-		const ctResults = searchClinicalGuides("томография");
-		assert.ok(ctResults.some((g) => g.id === "imaging"));
-
-		const splitResults = searchClinicalGuides("сплит");
-		assert.ok(splitResults.some((g) => g.id === "cashier"));
-
-		const labResults = searchClinicalGuides("VITA");
-		assert.ok(labResults.some((g) => g.id === "dental_lab"));
-
-		const overdraftResults = searchClinicalGuides("овердрафт");
-		assert.ok(overdraftResults.some((g) => g.id === "inventory"));
-
-		const meshResults = searchClinicalGuides("mesh");
-		assert.ok(meshResults.some((g) => g.id === "lan_mesh"));
-
-		// Clinical synonyms & inflection tests mandated by Red Team Inquisitor:
-		// 1. «счёт» and «счет» (handling 'ё' vs 'е' and billing concepts)
-		const invoiceResults = searchClinicalGuides("счёт");
-		assert.ok(invoiceResults.some((g) => g.id === "cashier"), "Search for 'счёт' must find Cashier");
-
-		const invoiceResultsE = searchClinicalGuides("счет");
-		assert.ok(invoiceResultsE.some((g) => g.id === "cashier"), "Search for 'счет' must find Cashier");
-
-		// 2. «оплата»
-		const paymentResults = searchClinicalGuides("оплата");
-		assert.ok(paymentResults.some((g) => g.id === "cashier"), "Search for 'оплата' must find Cashier");
-
-		// 3. «чек»
-		const receiptResults = searchClinicalGuides("чек");
-		assert.ok(receiptResults.some((g) => g.id === "cashier"), "Search for 'чек' must find Cashier");
-
-		// 4. «зубы» (plural inflection matching root)
-		const teethResults = searchClinicalGuides("зубы");
-		assert.ok(teethResults.some((g) => g.id === "odontogram"), "Search for 'зубы' must find Odontogram");
-
-		// 5. «детский» (pediatric dentition query)
-		const pediatricResults = searchClinicalGuides("детский");
-		assert.ok(pediatricResults.some((g) => g.id === "odontogram"), "Search for 'детский' must find Odontogram");
-
-		// 6. «снимок» (singular form matching plural 'снимки')
-		const xRayResults = searchClinicalGuides("снимок");
-		assert.ok(xRayResults.some((g) => g.id === "imaging"), "Search for 'снимок' must find Imaging");
+		assert.ok(searchClinicalGuides("одонтограмма").some((g) => g.id === "odontogram"));
+		assert.ok(searchClinicalGuides("томография").some((g) => g.id === "imaging"));
+		assert.ok(searchClinicalGuides("сплит").some((g) => g.id === "cashier"));
+		assert.ok(searchClinicalGuides("VITA").some((g) => g.id === "dental_lab"));
+		assert.ok(searchClinicalGuides("остатки").some((g) => g.id === "inventory"));
+		assert.ok(searchClinicalGuides("mesh").some((g) => g.id === "lan_mesh"));
+		assert.ok(searchClinicalGuides("счёт").some((g) => g.id === "cashier"), "Search for 'счёт' must find Cashier");
+		assert.ok(searchClinicalGuides("счет").some((g) => g.id === "cashier"), "Search for 'счет' must find Cashier");
+		assert.ok(searchClinicalGuides("оплата").some((g) => g.id === "cashier"), "Search for 'оплата' must find Cashier");
+		assert.ok(searchClinicalGuides("чек").some((g) => g.id === "cashier"), "Search for 'чек' must find Cashier");
+		assert.ok(searchClinicalGuides("зубы").some((g) => g.id === "odontogram"), "Search for 'зубы' must find Odontogram");
+		assert.ok(searchClinicalGuides("детский").some((g) => g.id === "odontogram"), "Search for 'детский' must find Odontogram");
+		assert.ok(searchClinicalGuides("снимок").some((g) => g.id === "imaging"), "Search for 'снимок' must find Imaging");
 	});
 });
 
-describe("Knowledge Base & Learning Hub — Component SSR Rendering & Human Russian Invariants", () => {
-	const guideComponents: Array<{
-		name: string;
-		Component: React.ComponentType;
-		expectedKeywords: string[];
-	}> = [
-		{
-			name: "ScheduleGuide",
-			Component: ScheduleGuide,
-			expectedKeywords: ["Расписание", "смен", "приём", "горячие клавиши", "вопросы"],
-		},
-		{
-			name: "OdontogramGuide",
-			Component: OdontogramGuide,
-			expectedKeywords: ["Зубная формула", "FDI", "норма", "Shift+N", "патологи"],
-		},
-		{
-			name: "MedicalRecordGuide",
-			Component: MedicalRecordGuide,
-			expectedKeywords: ["Медицинская карта", "дневник", "жалобы", "печать", "согласи"],
-		},
-		{
-			name: "CashierGuide",
-			Component: CashierGuide,
-			expectedKeywords: ["Касса", "оплата", "чек", "сплит", "QR", "СБП"],
-		},
-		{
-			name: "Imaging3DGuide",
-			Component: Imaging3DGuide,
-			expectedKeywords: ["Снимки", "томография", "MPR", "линейка", "визиограф"],
-		},
-		{
-			name: "TreatmentPlansGuide",
-			Component: TreatmentPlansGuide,
-			expectedKeywords: ["Планы лечения", "сметы", "этапы", "скидк", "сравнение"],
-		},
-		{
-			name: "DentalLabGuide",
-			Component: DentalLabGuide,
-			expectedKeywords: ["Зуботехническая лаборатория", "наряд", "VITA", "примерк"],
-		},
-		{
-			name: "InventoryWarehouseGuide",
-			Component: InventoryWarehouseGuide,
-			expectedKeywords: ["Склад", "материал", "автосписание", "овердрафт", "FEFO"],
-		},
-		{
-			name: "SanPiNAutoclaveGuide",
-			Component: SanPiNAutoclaveGuide,
-			expectedKeywords: ["Стерилизация", "автоклав", "крафт-пакет", "азопирам"],
-		},
-		{
-			name: "LeadsTelephonyGuide",
-			Component: LeadsTelephonyGuide,
-			expectedKeywords: ["Лиды", "звонки", "телефония", "воронка", "канбан"],
-		},
-		{
-			name: "LanMeshGuide",
-			Component: LanMeshGuide,
-			expectedKeywords: ["LAN", "Mesh", "планшет", "PIN", "офлайн"],
-		},
-		{
-			name: "AnalyticsReportsGuide",
-			Component: AnalyticsReportsGuide,
-			expectedKeywords: ["Аналитика", "отчёты", "выручка", "зарплат", "средний чек"],
-		},
-	];
+describe("Knowledge Base & Learning Hub — Live Illustrated Articles SSR & Clinical Language Integrity", () => {
+	it("renders all live illustrated KB articles without throwing or leaking decree codes", () => {
+		assert.equal(ILLUSTRATED_KB_ARTICLES.length, 13);
 
-	for (const { name, Component, expectedKeywords } of guideComponents) {
-		it(`${name} renders without throwing and contains plain human Russian clinical content`, () => {
-			const html = renderToString(React.createElement(Component));
-			assert.ok(html.length > 500, `${name} HTML output should be rich and detailed (>500 chars)`);
-
-			for (const kw of expectedKeywords) {
-				assert.ok(
-					html.toLowerCase().includes(kw.toLowerCase()),
-					`${name} should contain clinical keyword '${kw}'`,
-				);
-			}
-
-			// Invariant: Mandate 8x/8y — Zero Soviet decree bird-language in visible primary titles
+		for (const article of ILLUSTRATED_KB_ARTICLES) {
+			const html = renderToString(
+				React.createElement(IllustratedKnowledgeArticleView, {
+					article,
+					onLaunchTour: () => {},
+				}),
+			);
+			assert.ok(html.length > 500, `${article.id} HTML output should be rich and detailed (>500 chars)`);
+			assert.ok(html.includes(article.title), `${article.id} must render its title`);
+			assert.ok(html.includes("Спросить ассистента"), `${article.id} must expose assistant prompt action`);
 			assert.doesNotMatch(
 				html,
-				/<h[12][^>]*>.*Форма 043\/у.*<\/h[12]>/i,
-				`${name} must not use bureaucratic 'Форма 043/у' in h1/h2 headings`,
+				/<h[12][^>]*>.*(?:Форма 043\/у|54-ФЗ|Приказ 804н).*<\/h[12]>/i,
+				`${article.id} must not use bureaucratic decree codes in headings`,
 			);
-			assert.doesNotMatch(
-				html,
-				/<h[12][^>]*>.*54-ФЗ.*<\/h[12]>/i,
-				`${name} must not use bureaucratic '54-ФЗ' in h1/h2 headings`,
-			);
-			assert.doesNotMatch(
-				html,
-				/<h[12][^>]*>.*Приказ 804н.*<\/h[12]>/i,
-				`${name} must not use bureaucratic 'Приказ 804н' in h1/h2 headings`,
-			);
-		});
-	}
+			assert.equal(/овердрафт|крафт|азопирам|фенолфталеин/i.test(html), false, `${article.id} leaked banned legacy term`);
+		}
+	});
 
 	it("KnowledgeBaseHubModal renders clean closed state and open state", () => {
-		// Closed state renders null
 		const closedHtml = renderToString(
 			React.createElement(KnowledgeBaseHubModal, {
 				isOpen: false,
@@ -247,7 +123,6 @@ describe("Knowledge Base & Learning Hub — Component SSR Rendering & Human Russ
 		);
 		assert.equal(closedHtml, "");
 
-		// Open state renders complete 2-pane hub with search and guides
 		const openHtml = renderToString(
 			React.createElement(KnowledgeBaseHubModal, {
 				isOpen: true,
@@ -259,28 +134,18 @@ describe("Knowledge Base & Learning Hub — Component SSR Rendering & Human Russ
 		assert.ok(openHtml.includes("Интерактивный тренажёр"));
 		assert.ok(openHtml.includes("Клавиши"));
 		assert.ok(openHtml.includes("Расписание и приём пациентов"));
-	});
 
-	it("supports onLaunchTour callback across all guide components without errors", () => {
-		let launchedTrack: string | undefined;
-		const mockLaunch = (trackId?: string) => {
-			launchedTrack = trackId;
-		};
-
-		const htmlSchedule = renderToString(
-			React.createElement(ScheduleGuide, { onLaunchTour: mockLaunch }),
+		const cashierHtml = renderToString(
+			React.createElement(KnowledgeBaseHubModal, {
+				isOpen: true,
+				onClose: () => {},
+				initialTab: "cashier",
+			}),
 		);
-		assert.ok(htmlSchedule.includes("Интерактивный тренажёр"));
-
-		const htmlCashier = renderToString(
-			React.createElement(CashierGuide, { onLaunchTour: mockLaunch }),
-		);
-		assert.ok(htmlCashier.includes("Интерактивный тренажёр"));
-
-		const htmlImaging = renderToString(
-			React.createElement(Imaging3DGuide, { onLaunchTour: mockLaunch }),
-		);
-		assert.ok(htmlImaging.includes("Интерактивный тренажёр"));
+		assert.equal(cashierHtml.includes("Обучение и база знаний DENTE"), true);
+		assert.equal(searchClinicalGuides("КЛКТ").some((g) => g.id === "imaging"), true);
+		assert.equal(getGuidesByCategory("finance").length >= 1, true);
+		assert.equal(GUIDE_CATEGORIES.length >= 3, true);
 	});
 });
 
@@ -289,52 +154,5 @@ describe("Knowledge Base & Learning Hub — Topbar Integration & UI Labels", () 
 		assert.ok(workspaceTopbarLabels.learning, "workspaceTopbarLabels must define learning");
 		assert.equal(workspaceTopbarLabels.learning.label, "Обучение");
 		assert.ok(workspaceTopbarLabels.learning.title.includes("База знаний"));
-	});
-});
-
-describe("Knowledge Base & Learning Hub — All 12 Guides Live SSR & Clinical Language Integrity", () => {
-	const guideEntries = [
-		{ name: "AnalyticsReportsGuide", Component: AnalyticsReportsGuide, expectedFragment: "Аналитика" },
-		{ name: "CashierGuide", Component: CashierGuide, expectedFragment: "Касса" },
-		{ name: "DentalLabGuide", Component: DentalLabGuide, expectedFragment: "лаборатори" },
-		{ name: "Imaging3DGuide", Component: Imaging3DGuide, expectedFragment: "КЛКТ" },
-		{ name: "InventoryWarehouseGuide", Component: InventoryWarehouseGuide, expectedFragment: "Склад" },
-		{ name: "LanMeshGuide", Component: LanMeshGuide, expectedFragment: "LAN" },
-		{ name: "LeadsTelephonyGuide", Component: LeadsTelephonyGuide, expectedFragment: "Лиды" },
-		{ name: "MedicalRecordGuide", Component: MedicalRecordGuide, expectedFragment: "карт" },
-		{ name: "OdontogramGuide", Component: OdontogramGuide, expectedFragment: "Зубная формула" },
-		{ name: "SanPiNAutoclaveGuide", Component: SanPiNAutoclaveGuide, expectedFragment: "Стерилизац" },
-		{ name: "ScheduleGuide", Component: ScheduleGuide, expectedFragment: "Расписание" },
-		{ name: "TreatmentPlansGuide", Component: TreatmentPlansGuide, expectedFragment: "лечения" },
-		{ name: "KnowledgeBaseHubCashier", Component: CashierGuide, expectedFragment: "Интерактивный тренажёр" },
-	] as const;
-
-	for (const { name, Component, expectedFragment } of guideEntries) {
-		it(`${name} renders clean clinical UI via SSR without legacy decree codes`, () => {
-			const html = renderToString(
-				React.createElement(Component, { onLaunchTour: () => {} }),
-			);
-			assert.equal(html.length > 100, true, `${name} rendered markup must be non-empty`);
-			assert.equal(
-				html.toLowerCase().includes(expectedFragment.toLowerCase()),
-				true,
-				`${name} must render clinical section '${expectedFragment}'`,
-			);
-			assert.equal(html.includes("Приказ 804н"), false);
-		});
-	}
-
-	it("KnowledgeBaseHubModal renders clean search and category tabs across clinical sections", () => {
-		const html = renderToString(
-			React.createElement(KnowledgeBaseHubModal, {
-				isOpen: true,
-				onClose: () => {},
-				initialTab: "cashier",
-			}),
-		);
-		assert.equal(html.includes("Обучение и база знаний DENTE"), true);
-		assert.equal(searchClinicalGuides("КЛКТ").some((g) => g.id === "imaging"), true);
-		assert.equal(getGuidesByCategory("finance").length >= 1, true);
-		assert.equal(GUIDE_CATEGORIES.length >= 3, true);
 	});
 });

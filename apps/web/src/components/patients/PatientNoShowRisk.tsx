@@ -322,9 +322,9 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId,
 
 	return (
 		<div data-testid="patient-no-show-risk" className="panel p-3.5 rounded-xl border bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] shadow-2xs">
-			<h3 className="panel-heading compact-heading flex items-center gap-2 mb-3 pb-2 border-b border-[var(--line)]" title="Дисциплина визитов и статистика неявок пациента">
+			<h3 className="panel-heading compact-heading flex items-center gap-2 mb-3 pb-2 border-b border-[var(--line)]" title="Визиты и неявки пациента">
 				<CalendarClock size={16} className="text-[var(--primary-text,var(--accent-text))] shrink-0" />
-				<span className="text-sm font-semibold">Дисциплина визитов и статистика неявок</span>
+				<span className="text-sm font-semibold">Визиты и неявки</span>
 			</h3>
 
 			{loading ? (

@@ -30,6 +30,14 @@ import {
 } from "../patientCatalogData";
 import { FamilyMembersBalanceList } from "../family/familyWalletModal/FamilyMembersBalanceList";
 import { FamilyMemberAddSection } from "../family/familyWalletModal/FamilyMemberAddSection";
+import { FamilyMemberRowItem } from "../family/familyWalletModal/FamilyMemberRowItem";
+import { FamilyWalletHistoryRow } from "../family/familyWalletModal/FamilyWalletHistoryRow";
+import { PatientNameInputRow } from "../patientCreation/PatientNameInputRow";
+import { PatientPhoneBirthRow } from "../patientCreation/PatientPhoneBirthRow";
+import { PatientPhoneOnlyRow } from "../patientCreation/PatientPhoneOnlyRow";
+import { DEFAULT_PATIENT_FIELD_REQUIREMENTS } from "../patientFieldRequirementsConfig";
+import { ClinicLocaleProvider } from "../../../i18n/ClinicLocaleContext";
+import { createI18nStore } from "../../../i18n/i18nStore";
 import { PatientCardModal } from "../PatientCardModal";
 
 describe("Patient SSOT, Express Registration & Family Wallet Suite (Mandates 8e, 8n, 8am)", () => {
@@ -61,18 +69,58 @@ describe("Patient SSOT, Express Registration & Family Wallet Suite (Mandates 8e,
 		assert.ok(invalidPhone.guidanceMessage?.includes("не менее 10 цифр"));
 	});
 
-	it("2. [Нормализация и Дедупликация] Корректно нормализует телефоны и находит дубликаты", () => {
+	it("2. [Нормализация и Дедупликация] E.164 без слепого +7, явный defaultCountryCode и поиск дубликатов", () => {
+		// Явный международный префикс '+' работает без указания страны (RU/KZ/UZ/DE/ES/AE)
 		assert.equal(normalizePhoneNumber("+7 (916) 123-45-67"), "79161234567");
-		assert.equal(normalizePhoneNumber("8 (916) 123-45-67"), "79161234567");
-		assert.equal(normalizePhoneNumber("9161234567"), "79161234567");
+		assert.equal(normalizePhoneNumber("+77011234567"), "77011234567");
+		assert.equal(normalizePhoneNumber("+998901234567"), "998901234567");
+		assert.equal(normalizePhoneNumber("+491701234567"), "491701234567");
+		assert.equal(normalizePhoneNumber("+34612345678"), "34612345678");
+		assert.equal(normalizePhoneNumber("+971501234567"), "971501234567");
+
+		// Без контекста страны неоднозначные 10-значные и начинающиеся с 8 номера НЕ приводятся к +7
+		assert.equal(normalizePhoneNumber("8 (916) 123-45-67"), "");
+		assert.equal(normalizePhoneNumber("9161234567"), "");
+		assert.equal(normalizePhoneNumber(""), "");
+		assert.equal(normalizePhoneNumber("123"), "");
+
+		// С явным defaultCountryCode национальные номера нормализуются по правилам страны
+		assert.equal(normalizePhoneNumber("8 (916) 123-45-67", "RU"), "79161234567");
+		assert.equal(normalizePhoneNumber("9161234567", "RU"), "79161234567");
+		assert.equal(normalizePhoneNumber("87011234567", "KZ"), "77011234567");
+		assert.equal(normalizePhoneNumber("901234567", "UZ"), "998901234567");
+		assert.equal(normalizePhoneNumber("01701234567", "DE"), "491701234567");
+
+		// Нет коллизии slice(-10) между странами
+		assert.notEqual(normalizePhoneNumber("+19161234567"), normalizePhoneNumber("+79161234567"));
+
+		// Валидация экспресс-регистрации: RU-локальный формат требует явный "RU"
+		assert.equal(
+			validateExpressPatientRegistration({ fullName: "Иванов Алексей", phone: "89161234567" }).isValid,
+			false,
+		);
+		assert.equal(
+			validateExpressPatientRegistration({ fullName: "Иванов Алексей", phone: "89161234567" }, "RU").isValid,
+			true,
+		);
+		assert.equal(
+			validateExpressPatientRegistration({ fullName: "Алиев Бекзод", phone: "+998901234567" }).isValid,
+			true,
+		);
+		assert.equal(
+			validateExpressPatientRegistration({ fullName: "Hans Müller", phone: "+491701234567" }).isValid,
+			true,
+		);
 
 		assert.equal(formatPhoneDisplay("79161234567"), "+7 (916) 123-45-67");
 		assert.equal(formatKopecksToRub(1540000), "15 400,00 ₽");
 		assert.equal(formatKopecksToRub(-320000), "−3 200,00 ₽");
 
-		// Поиск дубликата по телефону
-		const dupesByPhone = findPatientDuplicates(DEMO_PATIENT_CATALOG, { phone: "89161234567" });
-		assert.ok(dupesByPhone.length >= 2, "Должен найти членов семьи с одинаковым номером телефона");
+		// Поиск дубликата по телефону с явным defaultCountryCode и без межстрановых коллизий
+		const dupesByPhoneRu = findPatientDuplicates(DEMO_PATIENT_CATALOG, { phone: "89161234567" }, "RU");
+		assert.ok(dupesByPhoneRu.length >= 2, "Должен найти членов семьи с одинаковым номером телефона в РФ");
+		assert.equal(findPatientDuplicates(DEMO_PATIENT_CATALOG, { phone: "89161234567" }).length, 0);
+		assert.equal(findPatientDuplicates(DEMO_PATIENT_CATALOG, { phone: "+19161234567" }).length, 0);
 
 		// Поиск дубликата по ФИО
 		const dupesByName = findPatientDuplicates(DEMO_PATIENT_CATALOG, { fullName: "Смирнов Виктор Михайлович" });
@@ -202,5 +250,86 @@ describe("Patient SSOT, Express Registration & Family Wallet Suite (Mandates 8e,
 			/>,
 		);
 		assert.ok(typeof markup === "string");
+	});
+
+	it("7. [B599 Blast-Radius] Поля создания пациента (семантический --bad-fg, локальный placeholder) и орфография счёта в семье", () => {
+		const nameHtml = renderToStaticMarkup(
+			<PatientNameInputRow
+				newPatientName=""
+				onNameChange={() => {}}
+				nameInputRef={{ current: null }}
+				fullNameError="Укажите фамилию и имя"
+				onPhoneChange={() => {}}
+				onBirthDateChange={() => {}}
+			/>,
+		);
+		assert.equal(nameHtml.includes("rose-500"), false);
+		assert.ok(nameHtml.includes("text-[var(--bad-fg)]"));
+		assert.ok(nameHtml.includes("border-[var(--bad-fg)]"));
+
+		const deStore = createI18nStore({ countryCode: "DE", staffUiLocale: "ru-RU" });
+		const phoneBirthHtml = renderToStaticMarkup(
+			<ClinicLocaleProvider store={deStore} syncDocumentDir={false}>
+				<PatientPhoneBirthRow
+					effectivePhone=""
+					onPhoneChange={() => {}}
+					effectiveBirthDate=""
+					onBirthDateChange={() => {}}
+					isChild={false}
+					onToggleChild={() => {}}
+					fieldRequirements={{
+						...DEFAULT_PATIENT_FIELD_REQUIREMENTS,
+						requirePhone: true,
+						requireBirthDate: true,
+					}}
+				/>
+			</ClinicLocaleProvider>,
+		);
+		assert.equal(phoneBirthHtml.includes("rose-500"), false);
+		assert.equal(phoneBirthHtml.includes("+7 (999)"), false);
+		assert.ok(phoneBirthHtml.includes('placeholder="+4915123456789"'));
+		assert.ok(phoneBirthHtml.includes("text-[var(--bad-fg)]"));
+		assert.ok(phoneBirthHtml.includes("ребёнка (до 18 лет)"));
+
+		const uzStore = createI18nStore({ countryCode: "UZ", staffUiLocale: "ru-RU" });
+		const phoneOnlyHtml = renderToStaticMarkup(
+			<ClinicLocaleProvider store={uzStore} syncDocumentDir={false}>
+				<PatientPhoneOnlyRow
+					effectivePhone=""
+					onPhoneChange={() => {}}
+					fieldRequirements={{ ...DEFAULT_PATIENT_FIELD_REQUIREMENTS, requirePhone: true }}
+				/>
+			</ClinicLocaleProvider>,
+		);
+		assert.equal(phoneOnlyHtml.includes("rose-500"), false);
+		assert.equal(phoneOnlyHtml.includes("+7 (999)"), false);
+		assert.ok(phoneOnlyHtml.includes('placeholder="+998901234567"'));
+		assert.ok(phoneOnlyHtml.includes("text-[var(--bad-fg)]"));
+
+		const rowHtml = renderToStaticMarkup(
+			<FamilyMemberRowItem
+				member={{ id: "pat-002", fullName: "Иванов Иван", personalBalanceRub: 0, canSpendFromPool: true }}
+				isCurrent={false}
+				isHead={false}
+				canSpend={true}
+				onTogglePermission={() => {}}
+			/>,
+		);
+		assert.ok(rowHtml.includes("Доступ к общему счёту"));
+		assert.ok(rowHtml.includes("Запретить списание с общего счёта"));
+		assert.equal(rowHtml.includes("общего счета"), false);
+
+		const historyHtml = renderToStaticMarkup(
+			<FamilyWalletHistoryRow
+				tx={{
+					id: "tx-1",
+					date: "2026-12-20T10:00:00.000Z",
+					operationType: "topup",
+					amountRub: 5000,
+				}}
+			/>,
+		);
+		assert.ok(historyHtml.includes("Пополнение семейного счёта"));
+		assert.equal(historyHtml.includes("семейного счета"), false);
 	});
 });

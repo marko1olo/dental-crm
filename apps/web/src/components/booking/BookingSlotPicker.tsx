@@ -31,6 +31,7 @@ export interface BookingSlotPickerProps {
 	readonly closedDayMessage?: string | null | undefined;
 	readonly nextOpenDate?: NextOpenBookingDate | null | undefined;
 	readonly clinicPhone?: string | undefined;
+	readonly countryCode?: string | null | undefined;
 	readonly className?: string;
 	readonly onJoinWaitlist?: (() => void) | undefined;
 	readonly onRetry?: (() => void) | undefined;
@@ -54,6 +55,7 @@ export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
 	closedDayMessage,
 	nextOpenDate,
 	clinicPhone,
+	countryCode,
 	className = "",
 	onJoinWaitlist,
 	onRetry,
@@ -116,6 +118,7 @@ export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
 				slotError={slotError}
 				closedDayMessage={closedDayMessage}
 				clinicPhone={clinicPhone}
+				countryCode={countryCode}
 				onRetry={onRetry}
 			/>
 		</div>

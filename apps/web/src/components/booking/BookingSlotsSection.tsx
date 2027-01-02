@@ -31,6 +31,7 @@ export interface BookingSlotsSectionProps {
 	closedDayMessage?: string | null | undefined;
 	nextOpenDate?: NextOpenBookingDate | null | undefined;
 	clinicPhone?: string | undefined;
+	countryCode?: string | null | undefined;
 	onNextStep: () => void;
 	onJoinWaitlist?: (() => void) | undefined;
 	onRetry?: (() => void) | undefined;
@@ -54,6 +55,7 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 	closedDayMessage,
 	nextOpenDate,
 	clinicPhone,
+	countryCode,
 	onNextStep,
 	onJoinWaitlist,
 	onRetry,
@@ -82,6 +84,7 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 				closedDayMessage={closedDayMessage}
 				nextOpenDate={nextOpenDate}
 				clinicPhone={clinicPhone}
+				countryCode={countryCode}
 				onJoinWaitlist={onJoinWaitlist}
 				onRetry={onRetry}
 				clinicTimezone={clinicTimezone}

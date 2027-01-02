@@ -66,7 +66,7 @@ export const FamilyWalletHistoryRow: React.FC<FamilyWalletHistoryRowProps> =
 					<div className="min-w-0">
 						<div className="flex items-center gap-2 flex-wrap">
 							<span className="text-xs font-semibold text-[var(--ink)]">
-								{isTopup && "Пополнение семейного счета"}
+								{isTopup && "Пополнение семейного счёта"}
 								{isSpend && "Оплата стоматологического лечения"}
 								{isTransfer && "Внутрисемейный перевод"}
 							</span>

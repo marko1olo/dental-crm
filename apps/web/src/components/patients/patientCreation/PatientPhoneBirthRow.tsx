@@ -1,6 +1,7 @@
 import { Baby } from "lucide-react";
 import React from "react";
 import type { ChangeEvent } from "react";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { DenteButton, DenteDateInput, DenteInput } from "../../ui";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
@@ -32,13 +33,15 @@ export function PatientPhoneBirthRow({
 	phoneError,
 	birthDateError,
 }: PatientPhoneBirthRowProps) {
+	const { countryCode } = useClinicLocale();
+	const phonePlaceholder = getSamplePhoneForCountry(countryCode);
 	return (
 		<div className="create-patient-grid-2">
 			<div className="create-patient-form-field">
 				<label htmlFor="patient-create-phone" className="create-patient-label">
 					Телефон{" "}
 					{fieldRequirements.requirePhone && !isAnonymous ? (
-						<span className="text-rose-500 font-bold">*</span>
+						<span className="text-[var(--bad-fg)] font-bold">*</span>
 					) : (
 						<span className="text-xs text-[var(--muted)] font-normal">(опция)</span>
 					)}
@@ -50,7 +53,7 @@ export function PatientPhoneBirthRow({
 					inputMode="tel"
 					autoComplete="tel"
 					title="Телефон нового пациента"
-					placeholder="+7 (999) 000-00-00"
+					placeholder={phonePlaceholder}
 					value={effectivePhone}
 					onChange={(event: ChangeEvent<HTMLInputElement>) =>
 						onPhoneChange(formatPhoneNumber(event.target.value))
@@ -65,7 +68,7 @@ export function PatientPhoneBirthRow({
 					<label htmlFor="patient-create-birth-date" className="create-patient-label">
 						Дата рождения{" "}
 						{fieldRequirements.requireBirthDate ? (
-							<span className="text-rose-500 font-bold">*</span>
+							<span className="text-[var(--bad-fg)] font-bold">*</span>
 						) : (
 							<span className="text-xs text-[var(--muted)] font-normal">(опция)</span>
 						)}
@@ -82,7 +85,7 @@ export function PatientPhoneBirthRow({
 								? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] ring-1 ring-[var(--primary)]/25"
 								: ""
 						}`}
-						title="Переключить режим ребенка (<18 лет) для привязки родителя"
+						title="Переключить режим ребёнка (до 18 лет) для привязки родителя"
 						leftIcon={<Baby size={12} className="shrink-0" />}
 					>
 						<span>{isChild ? "Ребёнок (<18)" : "+ Ребёнок"}</span>

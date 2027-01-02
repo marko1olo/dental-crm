@@ -38,7 +38,7 @@ export function PatientNameInputRow({
 		<div className="create-patient-form-field">
 			<div className="create-patient-label-row">
 				<label htmlFor="patient-create-full-name" className="create-patient-label">
-					ФИО пациента <span className="text-rose-500 font-bold">*</span>
+					ФИО пациента <span className="text-[var(--bad-fg)] font-bold">*</span>
 				</label>
 				<div className="flex items-center gap-1.5">
 					<DenteButton
@@ -80,7 +80,7 @@ export function PatientNameInputRow({
 					onChange={(event: ChangeEvent<HTMLInputElement>) => onNameChange(event.target.value)}
 					onKeyDown={onQuickCreateKeyDown}
 					placeholder="Фамилия Имя Отчество"
-					className={`create-patient-input pr-11 ${fullNameError ? "border-rose-500" : ""}`}
+					className={`create-patient-input pr-11 ${fullNameError ? "border-[var(--bad-fg)]" : ""}`}
 					aria-invalid={!!fullNameError}
 				/>
 				<span data-testid="express-patient-name-input" style={{ display: "none" }} aria-hidden="true" />
@@ -127,7 +127,7 @@ export function PatientNameInputRow({
 					/>
 				)}
 			</div>
-			{fullNameError && <span className="text-xs text-rose-500 font-semibold mt-1">{fullNameError}</span>}
+			{fullNameError && <span className="text-xs text-[var(--bad-fg)] font-semibold mt-1">{fullNameError}</span>}
 		</div>
 	);
 }

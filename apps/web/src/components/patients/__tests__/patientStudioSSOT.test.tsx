@@ -113,11 +113,15 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 		assert.equal(formatKopecksToRub(sum), "12 200,00 ₽");
 	});
 
-	it("6. [Нормализация телефона] Поддерживает все форматы РФ (+7, 8, без кода)", () => {
+	it("6. [Нормализация телефона] Явный E.164 и RU opt-in (без слепого +7)", () => {
 		assert.equal(normalizePhoneNumber("+7 (916) 123-45-67"), "79161234567");
-		assert.equal(normalizePhoneNumber("8 (916) 123-45-67"), "79161234567");
-		assert.equal(normalizePhoneNumber("9161234567"), "79161234567");
+		assert.equal(normalizePhoneNumber("8 (916) 123-45-67", "RU"), "79161234567");
+		assert.equal(normalizePhoneNumber("9161234567", "RU"), "79161234567");
 		assert.equal(normalizePhoneNumber("+79161234567"), "79161234567");
+		assert.equal(normalizePhoneNumber("8 (916) 123-45-67"), "");
+		assert.equal(normalizePhoneNumber("9161234567"), "");
+		assert.equal(normalizePhoneNumber("01701234567", "DE"), "491701234567");
+		assert.equal(normalizePhoneNumber("901234567", "UZ"), "998901234567");
 
 		assert.equal(formatPhoneDisplay("79161234567"), "+7 (916) 123-45-67");
 		assert.equal(formatPhoneDisplay(""), "—");
