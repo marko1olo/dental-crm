@@ -4,10 +4,8 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	defineTenantMutation,
-	defineTenantQuery,
-} from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
+import { verifyClinicBridgeAccess } from "../../security/scopedBridgeAuth.js";
 import { OfflineMergeReconcilerService } from "../../services/sync/offlineMergeReconcilerService.js";
 import { PgOfflineReconcilerStore } from "../../services/sync/pgOfflineReconcilerStore.js";
 import { SyncQueueManager } from "../../services/sync/syncGateway/syncQueueManager.js";
@@ -75,9 +73,24 @@ const syncPullQuerySchema = z
 	})
 	.strict();
 
-// GET /api/sync/pull stays accessible to clinic-level Electron branchCacheNodeDaemon replication token.
+// GET /api/sync/pull requires either an active staff session OR a signed branch replication token
+// (`tokenScope: "sync_replicate"` / `DENTE_SYNC_REPLICATION_SECRET`). Bare pre-PIN `clinic_token` is denied.
 const SYNC_PULL_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
+} as const;
+
+const SYNC_REPLICATION_BRIDGE_AUTH_CONFIG = {
+	secretEnvVar: "DENTE_SYNC_REPLICATION_SECRET",
+	secretHeaderName: "x-dente-sync-replication-secret",
+	allowedScopes: ["sync_replicate"],
+	allowPairedDeviceClaim: false,
+	allowNodeIdClaim: false,
+	secretErrorCode: "SyncReplicationSecretRequired",
+	secretErrorMessage:
+		"Для репликации данных филиала требуется корректный ключ межсерверного шлюза.",
+	claimErrorCode: "SyncReplicationAuthRequired",
+	claimErrorMessage:
+		"Для выгрузки данных синхронизации нужен вход сотрудника или подписанный токен репликации узла.",
 } as const;
 
 const SYNC_STAFF_AUTH_OPTIONS = {
@@ -190,7 +203,23 @@ export async function registerSyncRoutes(app: FastifyInstance) {
 		path: "/api/sync/pull",
 		permission: SYNC_READ_PERMISSION,
 		authOptions: SYNC_PULL_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId, request, reply }) => {
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
+			const bridgeAuth = verifyClinicBridgeAccess(
+				request,
+				principal,
+				SYNC_REPLICATION_BRIDGE_AUTH_CONFIG,
+			);
+			if (!bridgeAuth.ok) {
+				request.log.warn(
+					{ organizationId, authMode: principal.authMode, error: bridgeAuth.error },
+					"[SyncRoutes] Blocked unauthorized /api/sync/pull with bare clinic token",
+				);
+				return reply.code(bridgeAuth.statusCode).send({
+					error: bridgeAuth.error,
+					message: bridgeAuth.message,
+				});
+			}
+
 			const parsed = syncPullQuerySchema.safeParse(request.query ?? {});
 			if (!parsed.success) {
 				return reply.code(400).send({

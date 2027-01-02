@@ -72,7 +72,7 @@ export const addFamilyMemberSchema = z
 	.object({
 		patientId: z.string().uuid(),
 		relationshipType: z.string().trim().min(1).optional().default("relative"),
-		canSpendFamilyWallet: z.boolean().optional().default(true),
+		canSpendFamilyWallet: z.boolean().optional().default(false),
 	})
 	.strict();
 

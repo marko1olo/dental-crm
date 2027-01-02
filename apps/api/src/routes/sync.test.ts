@@ -182,7 +182,7 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 		assert.strictEqual(unverifiedRes.json().error, "AuthRequired");
 	});
 
-	test("2. Guard: POST /api/sync/gateway enforces routeFactories auth perimeter and validates body with clinic token", async () => {
+	test("2. Guard: POST /api/sync/gateway enforces routeFactories auth perimeter and rejects bare clinic token", async () => {
 		const noAuthRes = await app.inject({
 			method: "POST",
 			url: "/api/sync/gateway",
@@ -210,8 +210,8 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 			},
 			payload: {},
 		});
-		assert.strictEqual(clinicTokenRes.statusCode, 400);
-		assert.strictEqual(clinicTokenRes.json().error, "SyncBatchValidationError");
+		assert.strictEqual(clinicTokenRes.statusCode, 401);
+		assert.strictEqual(clinicTokenRes.json().error, "StaffAuthRequired");
 	});
 
 	test("3. Guard: GET /api/sync/pull rejects request without read access (401 AuthRequired)", async () => {

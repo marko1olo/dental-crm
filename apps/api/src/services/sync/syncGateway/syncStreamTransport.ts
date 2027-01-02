@@ -368,6 +368,48 @@ export class SyncStreamTransport {
 		return chunks;
 	}
 
+	private static selectSafePatientsProjection(
+		tx: TenantDb,
+		organizationId: string,
+		whereExpr: SQL | undefined,
+		limitCount: number,
+		orderByMode: "id" | "updated_at_id",
+	) {
+		const patientColumns = {
+			id: patients.id,
+			organizationId: patients.organizationId,
+			status: patients.status,
+			fullName: patients.fullName,
+			birthDate: patients.birthDate,
+			phone: patients.phone,
+			email: patients.email,
+			familyGroupId: patients.familyGroupId,
+			homeClinicId: patients.homeClinicId,
+			mergedIntoPatientId: patients.mergedIntoPatientId,
+			isSynced: patients.isSynced,
+			isTrainingSandbox: patients.isTrainingSandbox,
+			version: patients.version,
+			createdAt: patients.createdAt,
+			updatedAt: patients.updatedAt,
+		};
+		const whereClause = whereExpr
+			? and(eq(patients.organizationId, organizationId), whereExpr)
+			: eq(patients.organizationId, organizationId);
+		return orderByMode === "updated_at_id"
+			? tx
+					.select(patientColumns)
+					.from(patients)
+					.where(whereClause)
+					.orderBy(asc(patients.updatedAt), asc(patients.id))
+					.limit(limitCount)
+			: tx
+					.select(patientColumns)
+					.from(patients)
+					.where(whereClause)
+					.orderBy(asc(patients.id))
+					.limit(limitCount);
+	}
+
 	private static selectSafeUsersProjection(
 		tx: TenantDb,
 		organizationId: string,
@@ -380,8 +422,6 @@ export class SyncStreamTransport {
 				organizationId: users.organizationId,
 				fullName: users.fullName,
 				role: users.role,
-				phone: users.phone,
-				email: users.email,
 				isActive: users.isActive,
 				specialties: users.specialties,
 				allowedClinicIds: users.allowedClinicIds,
@@ -577,11 +617,13 @@ export class SyncStreamTransport {
 
 				const changedPatients =
 					patientIds.length > 0
-						? await tx
-								.select()
-								.from(patients)
-								.where(and(eq(patients.organizationId, organizationId), inArray(patients.id, patientIds)))
-								.orderBy(asc(patients.id))
+						? await this.selectSafePatientsProjection(
+								tx,
+								organizationId,
+								inArray(patients.id, patientIds),
+								patientIds.length,
+								"id",
+							)
 						: [];
 				const changedVisits =
 					visitIds.length > 0
@@ -1110,7 +1152,13 @@ export class SyncStreamTransport {
 			const dmsLettersKeyset = buildTupleKeysetWhere(dmsGuaranteeLetters.updatedAt, dmsGuaranteeLetters.id, legacyCursor?.dmsGuaranteeLetters, since, isInitialSync);
 
 			const rawVectors = await tx.select().from(syncEntityVectors).where(vectorsKeyset ? and(eq(syncEntityVectors.organizationId, organizationId), vectorsKeyset) : eq(syncEntityVectors.organizationId, organizationId)).orderBy(asc(syncEntityVectors.updatedAt), asc(syncEntityVectors.id)).limit(queryLimit);
-			const rawPatients = await tx.select().from(patients).where(patientsKeyset ? and(eq(patients.organizationId, organizationId), patientsKeyset) : eq(patients.organizationId, organizationId)).orderBy(asc(patients.updatedAt), asc(patients.id)).limit(queryLimit);
+			const rawPatients = await this.selectSafePatientsProjection(
+				tx,
+				organizationId,
+				patientsKeyset,
+				queryLimit,
+				"updated_at_id",
+			);
 			const rawVisits = await tx.select().from(visits).where(visitsKeyset ? and(eq(visits.organizationId, organizationId), visitsKeyset) : eq(visits.organizationId, organizationId)).orderBy(asc(visits.updatedAt), asc(visits.id)).limit(queryLimit);
 			const rawDiaries = await tx.select().from(visitDiaries).where(diariesKeyset ? and(eq(visitDiaries.organizationId, organizationId), diariesKeyset) : eq(visitDiaries.organizationId, organizationId)).orderBy(asc(visitDiaries.updatedAt), asc(visitDiaries.id)).limit(queryLimit);
 			const rawPayments = await tx.select().from(payments).where(paymentsKeyset ? and(eq(payments.organizationId, organizationId), paymentsKeyset) : eq(payments.organizationId, organizationId)).orderBy(asc(payments.updatedAt), asc(payments.id)).limit(queryLimit);

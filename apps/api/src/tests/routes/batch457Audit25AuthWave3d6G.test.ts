@@ -621,7 +621,6 @@ describe("Batch457 — Audit25 Auth Wave 3d (final requireStaffToken closure on 
 		const bareClinicAllowedGets = [
 			"/api/bootstrap",
 			"/api/workspace/profile",
-			"/api/sync/pull",
 			"/api/onboarding/status",
 			"/api/onboarding/v2/checklist",
 			"/api/onboarding/v2/my-progress",

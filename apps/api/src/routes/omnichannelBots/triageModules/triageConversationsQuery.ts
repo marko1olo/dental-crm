@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { normalizePhoneToE164 } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	communicationEvents,
@@ -44,6 +45,41 @@ function toInboundRawPayload(raw: unknown): InboundRawPayload {
 		out[key] = value;
 	}
 	return out;
+}
+
+const MAX_CHAT_LINKS_LOOKUP = 500;
+const MAX_PATIENTS_LOOKUP = 500;
+const MAX_LEADS_LOOKUP = 500;
+
+function normalizeWhatsappE164(raw: string | null | undefined): string | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	const digits = trimmed.replace(/\D/g, "");
+	if (digits.length < 10) return null;
+	const normalized = normalizePhoneToE164(trimmed);
+	return normalized && /^\+\d{10,15}$/.test(normalized) ? normalized : null;
+}
+
+function buildUniqueE164Map<T extends { phone: string | null }>(
+	rows: readonly T[],
+): Map<string, T> {
+	const counts = new Map<string, number>();
+	const firstByE164 = new Map<string, T>();
+	for (const row of rows) {
+		const e164 = normalizeWhatsappE164(row.phone);
+		if (!e164) continue;
+		counts.set(e164, (counts.get(e164) ?? 0) + 1);
+		if (!firstByE164.has(e164)) {
+			firstByE164.set(e164, row);
+		}
+	}
+	const unique = new Map<string, T>();
+	for (const [e164, row] of firstByE164.entries()) {
+		if (counts.get(e164) === 1) {
+			unique.set(e164, row);
+		}
+	}
+	return unique;
 }
 
 type ClinicPatientRecord = {
@@ -96,7 +132,8 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 				eq(denteTelegramChatLinks.subjectType, "patient"),
 				eq(denteTelegramChatLinks.status, "active"),
 			),
-		);
+		)
+		.limit(MAX_CHAT_LINKS_LOOKUP);
 
 	const chatRefToPatientId = new Map<string, string>();
 	const patientIdToChatRef = new Map<string, string>();
@@ -108,17 +145,19 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 		}
 	}
 
-	// Собираем нормализованные 10-значные суффиксы телефонов
-	const searchPhones = new Set<string>();
+	// Телефонный матч разрешён ТОЛЬКО для телефонных каналов (whatsapp) и ТОЛЬКО по полному E.164
+	// (Telegram/VK/MAX senderId — это идентификаторы мессенджера, а не телефоны; slice(-10) запрещён).
+	const searchPhonesE164 = new Set<string>();
 	for (const evt of inboundEvents) {
-		const digits = evt.externalChatId.replace(/\D/g, "");
-		if (digits.length >= 10) {
-			searchPhones.add(digits.slice(-10));
+		if (parseBotChannel(evt.channel) !== "whatsapp") continue;
+		const e164 = normalizeWhatsappE164(evt.externalChatId);
+		if (e164) {
+			searchPhonesE164.add(e164);
 		}
 	}
 
 	const patientIdList = Array.from(patientIds);
-	const phoneList = Array.from(searchPhones);
+	const phoneE164List = Array.from(searchPhonesE164);
 	let clinicPatients: ClinicPatientRecord[] = [];
 
 	if (patientIdList.length > 0) {
@@ -134,11 +173,18 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 					eq(patients.organizationId, orgId),
 					inArray(patients.id, patientIdList),
 				),
-			);
+			)
+			.limit(MAX_PATIENTS_LOOKUP);
 		clinicPatients = byIds;
 	}
 
-	if (phoneList.length > 0) {
+	const phoneCandidates: ClinicPatientRecord[] = [];
+	if (phoneE164List.length > 0) {
+		const rawPhoneVariants = new Set<string>();
+		for (const e164 of phoneE164List) {
+			rawPhoneVariants.add(e164);
+			rawPhoneVariants.add(e164.slice(1));
+		}
 		const byPhones = await tx
 			.select({
 				id: patients.id,
@@ -149,31 +195,27 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 			.where(
 				and(
 					eq(patients.organizationId, orgId),
-					or(
-						...phoneList.map((p) => sql`right(regexp_replace(coalesce(${patients.phone}, ''), '\\D', '', 'g'), 10) = ${p}`),
-					),
+					inArray(patients.phone, Array.from(rawPhoneVariants)),
 				),
-			);
+			)
+			.limit(MAX_PATIENTS_LOOKUP);
 		for (const p of byPhones) {
-			if (!clinicPatients.some((cp) => cp.id === p.id)) {
-				clinicPatients.push(p);
+			if (normalizeWhatsappE164(p.phone)) {
+				phoneCandidates.push(p);
+				if (!clinicPatients.some((cp) => cp.id === p.id)) {
+					clinicPatients.push(p);
+				}
 			}
 		}
 	}
 
 	const patientMap = new Map<string, ClinicPatientRecord>();
-	const patientPhoneMap = new Map<string, ClinicPatientRecord>();
 	for (const p of clinicPatients) {
 		patientMap.set(p.id, p);
-		if (p.phone) {
-			const digits = p.phone.replace(/\D/g, "");
-			if (digits.length >= 10) {
-				patientPhoneMap.set(digits.slice(-10), p);
-			}
-		}
 	}
+	const patientPhoneMap = buildUniqueE164Map(phoneCandidates);
 
-	// 4. Получаем список лидов клиники по совпадению нормализованных номеров телефонов
+	// 4. Получаем список лидов клиники только по точному E.164 для whatsapp-диалогов
 	let leads: {
 		id: string;
 		name: string | null;
@@ -183,7 +225,12 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 		status: string;
 	}[] = [];
 
-	if (phoneList.length > 0) {
+	if (phoneE164List.length > 0) {
+		const rawPhoneVariants = new Set<string>();
+		for (const e164 of phoneE164List) {
+			rawPhoneVariants.add(e164);
+			rawPhoneVariants.add(e164.slice(1));
+		}
 		leads = await tx
 			.select({
 				id: crmLeads.id,
@@ -197,11 +244,10 @@ async function loadInboxDataFromTx(tx: TenantDb, orgId: string) {
 			.where(
 				and(
 					eq(crmLeads.organizationId, orgId),
-					or(
-						...phoneList.map((p) => sql`right(regexp_replace(coalesce(${crmLeads.phone}, ''), '\\D', '', 'g'), 10) = ${p}`),
-					),
+					inArray(crmLeads.phone, Array.from(rawPhoneVariants)),
 				),
-			);
+			)
+			.limit(MAX_LEADS_LOOKUP);
 	}
 
 	return {
@@ -234,15 +280,7 @@ export async function fetchInboxConversations(
 		? await loadInboxDataFromTx(existingTx, orgId)
 		: await withTenantReadCtx(orgId, (tx) => loadInboxDataFromTx(tx, orgId));
 
-	const leadPhoneMap = new Map<string, (typeof leads)[0]>();
-	for (const l of leads) {
-		if (l.phone) {
-			const digits = l.phone.replace(/\D/g, "");
-			if (digits.length >= 10) {
-				leadPhoneMap.set(digits.slice(-10), l);
-			}
-		}
-	}
+	const leadPhoneMap = buildUniqueE164Map(leads);
 
 	// Агрегируем диалоги по ключу: `${channel}:${senderId}`
 	const convMap = new Map<string, InboxConversation>();
@@ -294,11 +332,10 @@ export async function fetchInboxConversations(
 			rawPayload.senderData?.senderName ||
 			null;
 
-		const digits = senderId.replace(/\D/g, "");
-		const phoneKey = digits.length >= 10 ? digits.slice(-10) : null;
+		const phoneKey = channel === "whatsapp" ? normalizeWhatsappE164(senderId) : null;
 
 		let matchedPatient = evt.patientId ? patientMap.get(evt.patientId) : undefined;
-		const linkedPatientId = chatRefToPatientId.get(senderId);
+		const linkedPatientId = channel === "telegram" ? chatRefToPatientId.get(senderId) : undefined;
 		if (!matchedPatient && linkedPatientId) {
 			matchedPatient = patientMap.get(linkedPatientId);
 		}

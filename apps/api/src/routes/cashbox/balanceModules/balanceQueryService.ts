@@ -107,32 +107,32 @@ export async function getDetailedPatientBalance(
 			const headOrPrimaryIds = [family.headPatientId, family.primaryPatientId].filter(
 				(id): id is string => Boolean(id),
 			);
-			const relRows = await tx
-				.select()
-				.from(patientRelationships)
-				.where(
-					and(
-						eq(patientRelationships.organizationId, orgId),
-						or(
-							eq(patientRelationships.canSpendFamilyWallet, true),
-							eq(patientRelationships.isLegalRepresentative, true),
-						),
-						or(
-							eq(patientRelationships.patientId, patient.id),
-							eq(patientRelationships.relatedPatientId, patient.id),
-						),
-					),
-				)
-				.orderBy(asc(patientRelationships.id));
-
 			const preferredRel =
 				headOrPrimaryIds.length > 0
-					? relRows.find(
-							(r) =>
-								headOrPrimaryIds.includes(r.patientId) ||
-								headOrPrimaryIds.includes(r.relatedPatientId),
-						)
-					: relRows[0];
+					? (
+							await tx
+								.select()
+								.from(patientRelationships)
+								.where(
+									and(
+										eq(patientRelationships.organizationId, orgId),
+										eq(patientRelationships.canSpendFamilyWallet, true),
+										or(
+											and(
+												eq(patientRelationships.patientId, patient.id),
+												inArray(patientRelationships.relatedPatientId, headOrPrimaryIds),
+											),
+											and(
+												inArray(patientRelationships.patientId, headOrPrimaryIds),
+												eq(patientRelationships.relatedPatientId, patient.id),
+											),
+										),
+									),
+								)
+								.orderBy(asc(patientRelationships.id))
+								.limit(1)
+						)[0]
+					: undefined;
 
 			if (preferredRel) {
 				canSpend = true;

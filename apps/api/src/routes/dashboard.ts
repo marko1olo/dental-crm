@@ -15,6 +15,7 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import {
 	ClinicOrganizationMissingError,
@@ -26,6 +27,12 @@ import {
 	DEMO_SHOWCASE_ORG_ID,
 	ensureDemoShowcaseTenant,
 } from "../services/demo/deepDemoSeeder.js";
+
+const loungeQueueQuerySchema = z
+	.object({
+		clinicId: z.string().uuid().optional(),
+	})
+	.strict();
 
 export async function registerDashboardRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
@@ -139,7 +146,8 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 		},
-		handler: async ({ tx, organizationId }): Promise<LoungeQueueResponseDto> => {
+		querySchema: loungeQueueQuerySchema,
+		handler: async ({ tx, principal, organizationId, query, reply }): Promise<LoungeQueueResponseDto> => {
 			const [orgRow] = await tx
 				.select({
 					name: organizations.name,
@@ -148,50 +156,83 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				.where(eq(organizations.id, organizationId))
 				.limit(1);
 
+			const requestedClinicId = query?.clinicId;
 			const [clinicRow] = await tx
 				.select({
+					id: clinics.id,
 					name: clinics.name,
 					phone: clinics.phone,
 					timezone: clinics.timezone,
 				})
 				.from(clinics)
-				.where(eq(clinics.organizationId, organizationId))
-				.orderBy(asc(clinics.createdAt))
+				.where(
+					requestedClinicId
+						? and(
+								eq(clinics.organizationId, organizationId),
+								eq(clinics.id, requestedClinicId),
+							)
+						: eq(clinics.organizationId, organizationId),
+				)
+				.orderBy(asc(clinics.createdAt), asc(clinics.id))
 				.limit(1);
+
+			if (requestedClinicId && !clinicRow) {
+				reply.code(404).send({
+					error: "ClinicNotFound",
+					message: "Выбранный филиал не найден в текущей клинике.",
+				});
+				return {
+					clinic: { name: null, phone: null, guestWifiSsid: null, timezone: resolveClinicTimeZone(null) },
+					dateYmd: getClinicTodayYmd(resolveClinicTimeZone(null), new Date()),
+					items: [],
+				};
+			}
+
+			const isPrePinClinicToken = principal.authMode === "clinic_token";
+			const scopedClinicChairs = clinicRow
+				? await tx
+						.select({ id: chairs.id, name: chairs.name })
+						.from(chairs)
+						.where(
+							and(
+								eq(chairs.organizationId, organizationId),
+								eq(chairs.clinicId, clinicRow.id),
+							),
+						)
+				: [];
+			const scopedChairIds = scopedClinicChairs.map((row) => row.id);
+			const scopedChairNameById = new Map(scopedClinicChairs.map((row) => [row.id, row.name]));
 
 			const timezone = resolveClinicTimeZone(clinicRow?.timezone);
 			const now = new Date();
 			const dateYmd = getClinicTodayYmd(timezone, now);
 			const { startUtc, endUtc } = getClinicDayBoundsUtc(dateYmd, timezone);
 
-			const todayAppointments = await tx
-				.select({
-					id: appointments.id,
-					startsAt: appointments.startsAt,
-					status: appointments.status,
-					chairId: appointments.chairId,
-					doctorUserId: appointments.doctorUserId,
-					patientId: appointments.patientId,
-				})
-				.from(appointments)
-				.where(
-					and(
-						eq(appointments.organizationId, organizationId),
-						inArray(appointments.status, ["planned", "confirmed", "arrived", "in_treatment"]),
-						gte(appointments.startsAt, startUtc),
-						lt(appointments.startsAt, endUtc),
-					),
-				)
-				.orderBy(asc(appointments.startsAt), asc(appointments.id))
-				.limit(12);
+			const todayAppointments =
+				scopedChairIds.length > 0
+					? await tx
+							.select({
+								id: appointments.id,
+								startsAt: appointments.startsAt,
+								status: appointments.status,
+								chairId: appointments.chairId,
+								doctorUserId: appointments.doctorUserId,
+								patientId: appointments.patientId,
+							})
+							.from(appointments)
+							.where(
+								and(
+									eq(appointments.organizationId, organizationId),
+									inArray(appointments.chairId, scopedChairIds),
+									inArray(appointments.status, ["planned", "confirmed", "arrived", "in_treatment"]),
+									gte(appointments.startsAt, startUtc),
+									lt(appointments.startsAt, endUtc),
+								),
+							)
+							.orderBy(asc(appointments.startsAt), asc(appointments.id))
+							.limit(12)
+					: [];
 
-			const chairIds = [
-				...new Set(
-					todayAppointments
-						.map((row) => row.chairId)
-						.filter((id): id is string => typeof id === "string" && id.length > 0),
-				),
-			];
 			const doctorIds = [
 				...new Set(
 					todayAppointments
@@ -206,20 +247,6 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						.filter((id): id is string => typeof id === "string" && id.length > 0),
 				),
 			];
-
-			const chairRows =
-				chairIds.length > 0
-					? await tx
-							.select({ id: chairs.id, name: chairs.name })
-							.from(chairs)
-							.where(
-								and(
-									eq(chairs.organizationId, organizationId),
-									inArray(chairs.id, chairIds),
-								),
-							)
-					: [];
-			const chairNameById = new Map(chairRows.map((row) => [row.id, row.name]));
 
 			const doctorRows =
 				doctorIds.length > 0
@@ -258,7 +285,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			const patientNameById = new Map(patientRows.map((row) => [row.id, row.fullName]));
 
 			const items: LoungeQueueItemDto[] = todayAppointments.slice(0, 6).map((appt, index) => {
-				const chairName = appt.chairId ? chairNameById.get(appt.chairId) : undefined;
+				const chairName = appt.chairId ? scopedChairNameById.get(appt.chairId) : undefined;
 				const doctor = appt.doctorUserId ? doctorById.get(appt.doctorUserId) : undefined;
 				const rawPatientName = appt.patientId ? patientNameById.get(appt.patientId) : undefined;
 				const cabinet = resolveLoungeCabinetMeta(chairName, index);
@@ -267,20 +294,21 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 				if (appt.status === "arrived") status = "calling";
 				else if (appt.status === "in_treatment") status = "in_treatment";
 
+				const scheduledTime = formatInClinicTz(appt.startsAt, timezone, "HH:mm");
 				return {
-					id: appt.id,
+					id: isPrePinClinicToken ? `slot-${index + 1}-${scheduledTime}` : appt.id,
 					cabinetNumber: cabinet.cabinetNumber,
 					cabinetName: cabinet.cabinetName,
 					doctorName: formatLoungeDoctorDisplay(doctor?.fullName),
 					doctorRole: formatLoungeDoctorRoleRu(doctor?.role),
 					patientDisplay: maskLoungePatientName(rawPatientName),
 					status,
-					scheduledTime: formatInClinicTz(appt.startsAt, timezone, "HH:mm"),
+					scheduledTime,
 				};
 			});
 
 			const clinicName = clinicRow?.name?.trim() || orgRow?.name?.trim() || null;
-			const clinicPhone = clinicRow?.phone?.trim() || null;
+			const clinicPhone = isPrePinClinicToken ? null : (clinicRow?.phone?.trim() || null);
 
 			return {
 				clinic: {

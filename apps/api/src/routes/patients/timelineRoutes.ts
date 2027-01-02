@@ -366,9 +366,19 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 					});
 				}
 
+				const minimalPatient = {
+					id: patientRow.id,
+					organizationId: patientRow.organizationId,
+					status: patientRow.status,
+					fullName: patientRow.fullName,
+					birthDate: patientRow.birthDate,
+					familyGroupId: patientRow.familyGroupId,
+					homeClinicId: patientRow.homeClinicId,
+				};
+
 				return {
 					success: true,
-					patient: stripDiagnosisPayload(sanitizedPatient, sanitizeOpts),
+					patient: stripDiagnosisPayload(minimalPatient, sanitizeOpts),
 					visits: [],
 					plans: safePlans,
 					invoices: safeInvoices,

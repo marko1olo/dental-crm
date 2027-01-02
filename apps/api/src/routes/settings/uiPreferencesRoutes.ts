@@ -34,6 +34,9 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 			allowClinicTokenWithoutStaff: true,
 		},
 		handler: async ({ tx, principal, organizationId }) => {
+			if (!principal.userId) {
+				return { preferences: null };
+			}
 			const prefs = await getUiPreferencesFromDb(
 				organizationId,
 				principal.userId,

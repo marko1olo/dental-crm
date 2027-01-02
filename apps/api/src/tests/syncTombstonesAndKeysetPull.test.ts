@@ -14,8 +14,15 @@ import {
 	syncIdempotencyRecords,
 	syncTombstones,
 	toothStates,
+	users,
 	visits,
 } from "../db/schema.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { registerSyncRoutes } from "../routes/sync/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { SyncGatewayService } from "../services/sync/syncGatewayService.js";
@@ -403,11 +410,25 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 
 	it("5. Cross-tenant BOLA via /api/sync/gateway, /api/sync/reconcile, and /api/sync/pull returns 403 and leaks 0 rows", async () => {
 		const orgBPatientId = fixtureUuid(NS, 501);
+		const orgAOwnerId = fixtureUuid(NS, 502);
 		await withFixtureTenant(CHAOS_ORG_A, async (tx) => {
 			await tx
 				.insert(organizations)
 				.values({ id: CHAOS_ORG_A, name: "BOLA Attacker Org A" })
 				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: orgAOwnerId,
+					organizationId: CHAOS_ORG_A,
+					fullName: "BOLA Attacker Owner A",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: { role: "owner", isActive: true },
+				});
 		});
 		await withFixtureTenant(CHAOS_ORG_B, async (tx) => {
 			await tx
@@ -431,7 +452,22 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 		await app.ready();
 
 		try {
-			const tokenOrgA = signToken({ organizationId: CHAOS_ORG_A, role: "admin" }, authTokenSecret());
+			const clinicTokenOrgA = signToken(
+				{ organizationId: CHAOS_ORG_A, role: "clinic" },
+				authTokenSecret(),
+			);
+			const staffSessionOrgA = await issueStaffSession({
+				organizationId: CHAOS_ORG_A,
+				user: { id: orgAOwnerId, fullName: "BOLA Attacker Owner A", role: "owner" },
+			});
+			const staffHeadersOrgA = {
+				[CLINIC_TOKEN_HEADER]: clinicTokenOrgA,
+				[STAFF_TOKEN_HEADER]: staffSessionOrgA.staffToken,
+			};
+			const syncPullTokenOrgA = signToken(
+				{ organizationId: CHAOS_ORG_A, role: "clinic", tokenScope: "sync_replicate" },
+				authTokenSecret(),
+			);
 
 			// 5a. Spoofed payload.organizationId = Org B with Org A token -> HTTP 403 TenantBoundaryViolation
 			const spoofPayload = {
@@ -442,7 +478,7 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 			const gatewayBolaRes = await app.inject({
 				method: "POST",
 				url: "/api/sync/gateway",
-				headers: { authorization: `Bearer ${tokenOrgA}` },
+				headers: staffHeadersOrgA,
 				payload: {
 					syncBatchId: generateUuidV7(),
 					clientId: "bola-attacker",
@@ -468,7 +504,7 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 			const reconcileBolaRes = await app.inject({
 				method: "POST",
 				url: "/api/sync/reconcile",
-				headers: { authorization: `Bearer ${tokenOrgA}` },
+				headers: staffHeadersOrgA,
 				payload: {
 					mutations: [
 						{
@@ -496,7 +532,7 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 			const crossOdoRes = await app.inject({
 				method: "POST",
 				url: "/api/sync/gateway",
-				headers: { authorization: `Bearer ${tokenOrgA}` },
+				headers: staffHeadersOrgA,
 				payload: {
 					syncBatchId: generateUuidV7(),
 					clientId: "bola-attacker",
@@ -524,7 +560,7 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 			const pullOrgARes = await app.inject({
 				method: "GET",
 				url: "/api/sync/pull",
-				headers: { authorization: `Bearer ${tokenOrgA}` },
+				headers: { authorization: `Bearer ${syncPullTokenOrgA}` },
 			});
 			assert.equal(pullOrgARes.statusCode, 200);
 			const pullBody = pullOrgARes.json();
@@ -547,6 +583,7 @@ describe("Sync Tombstones & Tuple Keyset Pagination (PG18 Integration)", () => {
 				assert.equal(victimTeeth.length, 0);
 			});
 		} finally {
+			invalidateStaffSessionCache(orgAOwnerId, CHAOS_ORG_A);
 			await app.close();
 		}
 	});

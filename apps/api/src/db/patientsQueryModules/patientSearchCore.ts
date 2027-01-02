@@ -801,7 +801,7 @@ export async function updatePatientInDb(
 							isLegalRepresentative: false,
 							canViewMedicalRecord: false,
 							canSignConsents: false,
-							canSpendFamilyWallet: true,
+							canSpendFamilyWallet: false,
 							isPrimaryPayer: false,
 							canViewRecords: false,
 						});

@@ -89,7 +89,7 @@ export const managePatientSchema = z.discriminatedUnion("action", [
 		patientId: z.string().uuid(),
 		relatedPatientId: z.string().uuid(),
 		relationshipType: z.string().trim().min(2).max(40).default("relative"),
-		canSpendFamilyWallet: z.boolean().default(true),
+		canSpendFamilyWallet: z.boolean().default(false),
 		isLegalRepresentative: z.boolean().default(false),
 		canSignConsents: z.boolean().default(false),
 		groupName: z.string().trim().max(120).optional(),

@@ -1,4 +1,5 @@
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { normalizePhoneToE164 } from "@dental/shared";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
@@ -53,13 +54,14 @@ export async function fetchInboxMessages(
 	intercept: { isIntercepted: boolean; interceptedBy: string | null; interceptedAt: string | null };
 }> {
 	const loadMessages = async (tx: TenantDb) => {
-		// 1. Входящие сообщения
+		// 1. Входящие сообщения (строго в рамках выбранного канала, чтобы TG и VK senderId не смешивались)
 		const inboundRows = await tx
 			.select()
 			.from(messengerInboundEvents)
 			.where(
 				and(
 					eq(messengerInboundEvents.organizationId, orgId),
+					eq(messengerInboundEvents.channel, channel),
 					eq(messengerInboundEvents.externalChatId, senderId),
 				),
 			)
@@ -93,8 +95,13 @@ export async function fetchInboxMessages(
 			}
 		}
 
-		const phoneDigits = senderId.replace(/\D/g, "");
-		const national10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
+		// Телефонный матч разрешён ТОЛЬКО для whatsapp по полному E.164 при единственном совпадении (count === 1).
+		const normalizedWhatsappE164 =
+			channel === "whatsapp" ? normalizePhoneToE164(senderId.trim()) : null;
+		const validWhatsappE164 =
+			normalizedWhatsappE164 && /^\+\d{10,15}$/.test(normalizedWhatsappE164)
+				? normalizedWhatsappE164
+				: null;
 
 		let resolvedPatient: (typeof patients.$inferSelect) | null = null;
 		if (resolvedPatientId) {
@@ -104,21 +111,18 @@ export async function fetchInboxMessages(
 				.where(and(eq(patients.organizationId, orgId), eq(patients.id, resolvedPatientId)))
 				.limit(1);
 			resolvedPatient = matched || null;
-		} else if (national10) {
-			const [matched] = await tx
+		} else if (validWhatsappE164) {
+			const candidates = await tx
 				.select()
 				.from(patients)
 				.where(
 					and(
 						eq(patients.organizationId, orgId),
-						or(
-							eq(patients.phone, senderId),
-							sql`regexp_replace(coalesce(${patients.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${national10}%`}`,
-						),
+						inArray(patients.phone, [validWhatsappE164, validWhatsappE164.slice(1)]),
 					),
 				)
-				.limit(1);
-			resolvedPatient = matched || null;
+				.limit(2);
+			resolvedPatient = candidates.length === 1 ? (candidates[0] ?? null) : null;
 		}
 
 		let outboundRows: (typeof communicationEvents.$inferSelect)[] = [];

@@ -82,9 +82,10 @@ describe("Slot 3 Wave 5: clinicTime boundary accuracy across MSK / Vladivostok /
 		assert.equal(isPatientAdultInClinicTz("2009-01-02", "Europe/Moscow", nyEveLateUtc), false);
 		assert.equal(isPatientAdultInClinicTz("2009-01-02", "Asia/Vladivostok", nyEveLateUtc), false);
 
-		// Missing or invalid birthDate stays permissive (matches existing domain behavior)
-		assert.equal(isPatientAdultInClinicTz(null, "Europe/Moscow", nyEveLateUtc), true);
-		assert.equal(isPatientAdultInClinicTz("not-a-date", "Europe/Moscow", nyEveLateUtc), true);
+		// Missing or invalid birthDate fails closed (never treated as adult)
+		assert.equal(isPatientAdultInClinicTz(null, "Europe/Moscow", nyEveLateUtc), false);
+		assert.equal(isPatientAdultInClinicTz("not-a-date", "Europe/Moscow", nyEveLateUtc), false);
+		assert.equal(isPatientAdultInClinicTz("2000-02-30", "Europe/Moscow", nyEveLateUtc), false);
 	});
 
 	it("getClinicWallClockParts and formatInClinicTz roll over year/date for taxYear, invoice dates, and lab codes", () => {

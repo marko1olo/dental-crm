@@ -1,5 +1,5 @@
 import { type UiPreferences, uiPreferencesSchema } from "@dental/shared";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
@@ -49,31 +49,19 @@ async function uiPreferencesRow(
 	organizationId: string,
 	userId?: string | null,
 ): Promise<{ id: string; uiPreferences: unknown } | null> {
-	if (userId) {
-		const [exactUser] = await tx
-			.select({ id: schema.users.id, uiPreferences: schema.users.uiPreferences })
-			.from(schema.users)
-			.where(
-				and(
-					eq(schema.users.organizationId, organizationId),
-					eq(schema.users.id, userId),
-				),
-			)
-			.limit(1);
-		if (exactUser) return exactUser;
-	}
-
-	const [row] = await tx
+	// Fail-closed: never fall back to another user's (e.g. owner's) personal UI preferences.
+	if (!userId) return null;
+	const [exactUser] = await tx
 		.select({ id: schema.users.id, uiPreferences: schema.users.uiPreferences })
 		.from(schema.users)
-		.where(eq(schema.users.organizationId, organizationId))
-		.orderBy(
-			sql`${schema.users.uiPreferences} is null`,
-			asc(schema.users.createdAt),
-			asc(schema.users.id),
+		.where(
+			and(
+				eq(schema.users.organizationId, organizationId),
+				eq(schema.users.id, userId),
+			),
 		)
 		.limit(1);
-	return row ?? null;
+	return exactUser ?? null;
 }
 
 export async function getUiPreferencesFromDb(
@@ -81,12 +69,9 @@ export async function getUiPreferencesFromDb(
 	userId?: string | null,
 	externalTx?: TenantDb | undefined,
 ): Promise<UiPreferences | null> {
+	if (!userId) return null;
 	if (useInMemory()) {
-		return (
-			memoryUiPreferences.get(memoryKey(organizationId, userId)) ??
-			memoryUiPreferences.get(organizationId) ??
-			null
-		);
+		return memoryUiPreferences.get(memoryKey(organizationId, userId)) ?? null;
 	}
 	const run = async (tx: TenantDb) => {
 		const row = await uiPreferencesRow(tx, organizationId, userId);
@@ -103,12 +88,12 @@ export async function saveUiPreferencesInDb(
 	userId?: string | null,
 	externalTx?: TenantDb | undefined,
 ): Promise<UiPreferencesSaveOutcome> {
+	if (!userId) {
+		throw new Error("Не указан пользователь для сохранения настроек интерфейса.");
+	}
 	if (useInMemory()) {
 		const key = memoryKey(organizationId, userId);
-		const stored =
-			memoryUiPreferences.get(key) ??
-			memoryUiPreferences.get(organizationId) ??
-			null;
+		const stored = memoryUiPreferences.get(key) ?? null;
 		if (
 			stored &&
 			uiPreferencesSaveIsSuperseded(stored.savedAt, prefs.savedAt)

@@ -375,7 +375,7 @@ export async function executeAddFamilyMember(params: {
 	relationshipType?: string | undefined;
 	txClient: TenantDb;
 }): Promise<ExecuteAddFamilyMemberResult> {
-	const { organizationId, familyGroupId, patientId, canSpendFamilyWallet = true, relationshipType, txClient: tx } = params;
+	const { organizationId, familyGroupId, patientId, canSpendFamilyWallet = false, relationshipType, txClient: tx } = params;
 
 	const [family] = await tx.select().from(familyGroups)
 		.where(and(eq(familyGroups.id, familyGroupId), eq(familyGroups.organizationId, organizationId)))
@@ -406,7 +406,8 @@ export function isPatientAdultInClinicTz(
 	ianaTz: string,
 	now: Date = new Date(),
 ): boolean {
-	if (!birthDate) return true;
+	// Fail-closed: unknown or invalid birth date must NOT be treated as adult.
+	if (!birthDate) return false;
 	const tz = resolveValidIanaTimeZone(ianaTz);
 	const todayParts = getClinicWallClockParts(now, tz);
 	const rawBirth = typeof birthDate === "string" ? birthDate.trim() : "";
@@ -418,9 +419,18 @@ export function isPatientAdultInClinicTz(
 		birthYear = Number(ymdMatch[1]);
 		birthMonth = Number(ymdMatch[2]);
 		birthDay = Number(ymdMatch[3]);
+		const probeUtc = new Date(Date.UTC(birthYear, birthMonth - 1, birthDay));
+		if (
+			Number.isNaN(probeUtc.getTime()) ||
+			probeUtc.getUTCFullYear() !== birthYear ||
+			probeUtc.getUTCMonth() !== birthMonth - 1 ||
+			probeUtc.getUTCDate() !== birthDay
+		) {
+			return false;
+		}
 	} else {
 		const b = new Date(birthDate);
-		if (Number.isNaN(b.getTime())) return true;
+		if (Number.isNaN(b.getTime())) return false;
 		const bParts = getClinicWallClockParts(b, tz);
 		birthYear = bParts.year;
 		birthMonth = bParts.month;
@@ -903,7 +913,7 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 			return { error: "FamilyNotFound", message: "Семейная группа не найдена" };
 		}
 
-		const headId = family.headPatientId || family.primaryPatientId || data.patientId;
+		const headId = family.headPatientId || family.primaryPatientId;
 		if (!headId) {
 			reply.code(400);
 			return { error: "MissingHead", message: "В семье не назначен владелец кошелька" };
