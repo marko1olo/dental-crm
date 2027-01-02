@@ -70,8 +70,9 @@
 
 @layer components {
 	.schedule-tooth-chip {
-		background-color: var(--paper);
+		background-color: var(--paper-soft);
 		color: var(--ink);
-		border-color: var(--line-strong);
+		border: 0;
+		border-color: transparent;
 	}
 }

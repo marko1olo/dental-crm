@@ -83,7 +83,6 @@
 	.entity-card,
 	.data-card,
 	.summary-card,
-	.patients-panel,
 	.documents-panel,
 	.visit-zone,
 	.imaging-zone,
@@ -257,8 +256,8 @@
 	input::placeholder,
 	textarea::placeholder
 ) {
-	color: var(--muted) !important;
-	opacity: 0.85;
+	color: var(--ink-2);
+	opacity: 0.92;
 }
 
 /* ── 8. PRINT MEDIA IMMUNITY (ZERO TONER WASTE & WHITE PAPER PURITY) ─────── */

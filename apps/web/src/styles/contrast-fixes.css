@@ -317,9 +317,10 @@ html.dark:not([data-theme]) .document-package-item-sub {
 /* --- Контрастность плейсхолдеров в Cyber X-Ray и темных темах (WCAG AA >= 4.5:1) ---
  * Файл подключён в layer(overrides), поэтому правила побеждают tokens/base/legacy/components/utilities по порядку слоёв.
  */
-:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"]) textarea::placeholder,
-:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"]) input::placeholder {
-	color: #cbd5e1; /* slate-300: высокий контраст плейсхолдеров на темных фонах */
+:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], html.dark:not([data-theme])) textarea::placeholder,
+:is([data-theme="cyber_xray"], [data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], html.dark:not([data-theme])) input::placeholder {
+	color: var(--ink-2);
+	opacity: 0.92;
 }
 
 /* --- 10. Автоматическая контрастность текста на бирюзовых заливках (WCAG AAA) ---
@@ -362,7 +363,8 @@ html.dark:not([data-theme]) .document-package-item-sub {
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="cyber_xray"], [data-theme="emerald"], html.dark:not([data-theme]))
 	.dente-pill-active {
-	color: var(--primary-text);
+	color: var(--ink);
+	font-weight: 700;
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark:not([data-theme]))

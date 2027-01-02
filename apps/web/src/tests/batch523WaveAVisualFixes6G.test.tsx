@@ -689,7 +689,11 @@ describe("Batch523 waveA_r2 Visual & P0 Runtime Fixes (6G Live SUT)", () => {
 			<PatientCardModal isOpen={true} onClose={() => {}} mode="view" initialTab="general" patient={DEMO_PATIENT_CATALOG[0]} />,
 		);
 		assert.equal(generalModalHtml.includes('data-testid="btn-somatic-healthy-norm"'), false, "Norm CTA must be hidden on non-clinical general tab");
-		assert.ok(generalModalHtml.includes("Основные данные"));
+		const generalTabTag = generalModalHtml.match(/<button\b[^>]*data-testid="tab-patient-general"[^>]*>/)?.[0] ?? "";
+		assert.ok(generalTabTag.includes('title="Паспорт"'), `Expected tab-patient-general title="Паспорт", got: ${generalTabTag}`);
+		assert.equal(generalTabTag.includes("Основные данные"), false);
+		const mobileTabBarHtml = generalModalHtml.slice(0, generalModalHtml.indexOf('data-testid="patient-studio-detail-view"'));
+		assert.equal(mobileTabBarHtml.includes("Основные данные"), false, "Tab bar & mobile dropdown must not contain 'Основные данные'");
 		assert.ok(generalModalHtml.includes("Лаборатория"));
 		assert.equal(generalModalHtml.includes("Лаборатория (ЗТЛ)"), false);
 		assert.ok(generalModalHtml.includes("max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0"), "Mobile More button must be compact 44x44 square");

@@ -36,7 +36,9 @@ describe("Patient Card Modal Canonical Suite (6G Live SUT)", () => {
 
 		assert.ok(markup.includes('data-testid="patient-card-modal"'), "Контейнер модалки");
 		assert.ok(markup.includes(patient.fullName), "ФИО пациента в шапке");
-		assert.ok(markup.includes("Основные данные"), "Вкладка 'Основные данные'");
+		const tabBarHtml = markup.slice(0, markup.indexOf('data-testid="patient-studio-detail-view"'));
+		assert.ok(tabBarHtml.includes("Паспорт"), "Вкладка 'Паспорт'");
+		assert.equal(tabBarHtml.includes("Основные данные"), false, "Мобильный и десктопный лейблы первой вкладки синхронизированы");
 		assert.ok(markup.includes("Анамнез"), "Вкладка 'Анамнез'");
 		assert.ok(markup.includes("Визиты и файлы"), "Вкладка 'Визиты и файлы'");
 		assert.ok(markup.includes("Счета и баланс"), "Вкладка 'Счета и баланс'");

@@ -182,7 +182,8 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		assert.equal(html.includes(">Сверить<"), false);
 
 		// Closed shift truth (cashboxLedgerStage.ts does NOT auto-open a shift)
-		assert.ok(html.includes("Смена закрыта — оплата запишется без привязки к смене"));
+		assert.ok(html.includes("Смена не открыта — оплата попадёт в общий журнал"));
+		assert.equal(html.includes("без привязки к смене"), false);
 		assert.equal(html.includes("откроет смену"), false);
 
 		// Advance panel at 0 balance moves inside Zone 3 without duplicate "Аванс: 0 ₽" + "Аванс" button
@@ -635,7 +636,7 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		assert.equal(shiftHtml.includes("Закрыть смену и напечатать Z-отчёт"), false);
 	});
 
-	it("9. waveA_r5: active payment pill (.dente-pill-active) uses var(--ink) (>=8.4:1 in 5 light themes, 15.25:1 in light) without touching dark themes, and shows 'Врач не выбран'", () => {
+	it("9. waveA_r8: active payment pill (.dente-pill-active) uses var(--ink) (>=8.4:1 light, >=9.2:1 dark on --paper), omits dead 'Врач не выбран' and deduplicates closed-shift subtitle", () => {
 		const checkoutHtml = renderWithCurrency(
 			"RUB",
 			"ru-RU",
@@ -647,12 +648,35 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 				totalDueKopecks: 1250000n,
 				patientId: "pat-r5",
 				patientName: "Ковалёв Роман Станиславович",
+				patientPhone: "+79991234567",
+				isShiftOpen: false,
 				defaultMethod: "card",
 			}),
 		);
-		assert.ok(checkoutHtml.includes("Врач не выбран"), "Empty doctor must render 'Врач не выбран'");
+		assert.equal(checkoutHtml.includes("Врач не выбран"), false, "Must omit dead 'Врач не выбран' line when no doctor is passed");
 		assert.equal(checkoutHtml.includes("не назначен"), false, "Must not render 'Врач: не назначен'");
 		assert.equal(checkoutHtml.includes("Врач: Врач"), false);
+		assert.equal(checkoutHtml.includes("Смена закрыта"), false, "Checkout tab must not repeat 'Смена закрыта' in subtitle");
+		assert.ok(checkoutHtml.includes("Смена не открыта — оплата попадёт в общий журнал"));
+		assert.equal(checkoutHtml.includes("· <"), false, "Must not render orphan separator dot when doctor omitted");
+
+		const deCheckoutHtml = renderWithCurrency(
+			"USD",
+			"en-US",
+			React.createElement(CashRegisterStudioModal, {
+				isOpen: true,
+				onClose: noop,
+				mode: "checkout",
+				initialTab: "checkout",
+				totalDueKopecks: 1250000n,
+				patientId: "pat-r8-intl",
+				patientName: "Max Mustermann",
+				patientPhone: "+49301234567",
+				defaultMethod: "card",
+			}),
+		);
+		assert.equal(deCheckoutHtml.includes("+7"), false, "Non-RU phone must not be forced through RU +7 formatter");
+		assert.ok(deCheckoutHtml.includes("+49"));
 
 		const withDoctorHtml = renderWithCurrency(
 			"RUB",
@@ -707,7 +731,7 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		});
 
 		assert.equal(baseBgDecl, "var(--primary-soft)", "Active pill keeps --primary-soft background");
-		assert.equal(darkColorDecl, "var(--primary-text)", "Dark themes keep untouched --primary-text (ACCEPT)");
+		assert.equal(darkColorDecl, "var(--ink)", "Dark themes use crisp var(--ink) on --primary-soft (>=9.2:1)");
 		assert.equal(lightColorDecl, "var(--ink)", "Light themes use crisp var(--ink) on --primary-soft");
 		assert.ok(lightOverrideSelector.includes(":not([data-theme]):not(.dark)"), "Must exclude html.dark:not([data-theme])");
 		for (const lightTheme of ["light", "calm_teal", "sakura", "warm_sand", "contrast"] as const) {
@@ -733,12 +757,12 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 
 		for (const darkTheme of ["dark", "night", "oled", "ocean", "emerald", "cyber_xray"] as const) {
 			const paper = parseColor(resolveToken(tokens, "--paper", darkTheme)?.value ?? "");
-			const ptext = parseColor(resolveToken(tokens, "--primary-text", darkTheme)?.value ?? "");
+			const ink = parseColor(resolveToken(tokens, "--ink", darkTheme)?.value ?? "");
 			const bg = alphaOver(parseColor(resolveToken(tokens, "--primary-soft", darkTheme)?.value ?? ""), paper);
-			const ratio = contrastRatio(ptext, bg);
+			const ratio = contrastRatio(ink, bg);
 			assert.ok(
-				ratio >= 5.4,
-				`Expected .dente-pill-active dark contrast >=5.4:1 in ${darkTheme}, got ${ratio.toFixed(2)}:1`,
+				ratio >= 9.2,
+				`Expected .dente-pill-active dark contrast >=9.2:1 in ${darkTheme}, got ${ratio.toFixed(2)}:1`,
 			);
 		}
 	});
@@ -760,8 +784,24 @@ describe("Batch533: WaveA r2 CashRegisterStudioModal & #finance polish (6G)", ()
 		);
 		const cardBtnTag = checkoutHtml.match(/<button\b[^>]*data-testid="btn-tender-card"[^>]*>/)?.[0] ?? "";
 		const ctaBtnTag = checkoutHtml.match(/<button\b[^>]*class="[^"]*cashier-primary-cta[^"]*"[^>]*>/)?.[0] ?? "";
+		const uiPrimitivesCss = readFileSync(
+			path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../components/ui/uiPrimitives.css"),
+			"utf8",
+		);
+		let secondaryShadowDecl = "";
+		postcss.parse(uiPrimitivesCss).walkRules((rule) => {
+			if (rule.selector === ':where(.dente-ui-btn[data-variant="secondary"])') {
+				rule.walkDecls("box-shadow", (decl) => {
+					secondaryShadowDecl = decl.value;
+				});
+			}
+		});
 		assert.ok(cardBtnTag.includes("dente-pill-active"), "Active card tender must render .dente-pill-active");
-		assert.ok(cardBtnTag.includes("shadow-xs"), "Active card tender inherits shadow-xs from DenteButton");
+		assert.ok(cardBtnTag.includes('data-variant="secondary"'), "Active card tender renders secondary DenteButton variant");
+		assert.ok(
+			secondaryShadowDecl.includes("var(--shadow-1"),
+			`Expected uiPrimitives.css secondary button box-shadow to use var(--shadow-1), got "${secondaryShadowDecl}"`,
+		);
 		assert.ok(ctaBtnTag.includes("border-transparent"), "Primary CTA uses border-transparent");
 		assert.ok(ctaBtnTag.includes("shadow-md"), "Primary CTA uses shadow-md");
 

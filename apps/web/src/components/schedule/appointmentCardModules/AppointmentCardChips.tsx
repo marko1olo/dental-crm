@@ -107,7 +107,7 @@ export const AppointmentToothChip: React.FC<AppointmentToothChipProps> = ({
 			ariaLabel={formatTeethCompactLabel(teethList) || fullTeethTitle}
 			testId={`appointment-teeth-badge-${appointmentId}`}
 			wrapperClassName="shrink-0 whitespace-nowrap"
-			className="schedule-tooth-chip font-semibold"
+			className="schedule-tooth-chip border-0 font-semibold"
 		>
 			{numericLabel}
 		</AppointmentCardChip>

@@ -519,7 +519,7 @@ describe("Batch189 — A4 print contrast, schedule panels, AbortSignal, ok-fg=0,
 			const optionsBtn = runner.findByTestId("schedule-toolbar-options-btn");
 			const primaryBtn = runner.findByTestId("schedule-toolbar-primary-quick-booking-btn");
 			assert.equal(toolbar?.props["aria-label"], "Панель инструментов расписания");
-			assert.equal(optionsBtn?.props["aria-label"], "Опции расписания");
+			assert.equal(optionsBtn?.props["aria-label"], "Вид и фильтры расписания");
 			assert.equal(primaryBtn?.props["aria-label"], "Новая запись (N)");
 			let unmountError: unknown = null;
 			try {

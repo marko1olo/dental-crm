@@ -21,26 +21,15 @@
   display: inline-flex;
   align-items: center;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--teal-soft);
-  border: 1px solid var(--teal-border);
-  color: var(--teal-text);
+  background: var(--paper-soft);
+  border: 1px solid transparent;
+  color: var(--ink-muted);
   white-space: nowrap;
   letter-spacing: 0.01em;
   line-height: 1.2;
-}
-
-:is(
-  :root:not([data-theme]):not(.dark),
-  :root[data-theme="light"],
-  :root[data-theme="calm_teal"],
-  :root[data-theme="sakura"],
-  :root[data-theme="warm_sand"],
-  :root[data-theme="contrast"]
-) .schedule-mobile-tooth-badge {
-  color: color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%);
 }
 
 .schedule-mobile-patient-name {

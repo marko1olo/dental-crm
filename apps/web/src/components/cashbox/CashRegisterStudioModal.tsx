@@ -118,7 +118,9 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 			? isValidShiftNumber
 				? `Смена №${effectiveShiftNumber} активна${cashierSuffix}`
 				: `Смена активна${cashierSuffix}`
-			: `Смена закрыта${cashierSuffix}`;
+			: state.activeTab === "checkout"
+				? `Приём оплаты${cashierSuffix}`
+				: `Смена закрыта${cashierSuffix}`;
 
 	return (
 		<ResponsiveModalSurface

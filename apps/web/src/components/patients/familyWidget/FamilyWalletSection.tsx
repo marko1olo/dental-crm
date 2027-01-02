@@ -41,7 +41,7 @@ export const FamilyWalletSection: React.FC<FamilyWalletSectionProps> = React.mem
 				</div>
 			) : (
 				<p className="text-xs text-[var(--muted)] m-0 leading-relaxed">
-					Сейчас открыт личный счёт. Объедините карты родственников, чтобы оплачивать приёмы с общего семейного счёта.
+					Работает личный баланс. Объедините карты семьи, чтобы платить с одного счёта.
 				</p>
 			)}
 			<DenteButton

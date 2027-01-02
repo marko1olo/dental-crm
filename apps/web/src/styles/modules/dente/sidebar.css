@@ -242,26 +242,30 @@ html.dark:not([data-theme]) .sidebar .nav-item.active,
 
 [data-theme="dark"] .sidebar .nav-copy small,
 [data-theme="dark"] .nav-copy small,
+[data-theme="dark"] .sidebar .nav-hint,
 html.dark:not([data-theme]) .sidebar .nav-copy small,
 html.dark:not([data-theme]) .nav-copy small,
+html.dark:not([data-theme]) .sidebar .nav-hint,
 .dark .sidebar .nav-copy small,
 .dark .nav-copy small,
+.dark .sidebar .nav-hint,
 [data-theme="night"] .sidebar .nav-copy small,
+[data-theme="night"] .sidebar .nav-hint,
 [data-theme="oled"] .sidebar .nav-copy small,
+[data-theme="oled"] .sidebar .nav-hint,
 [data-theme="ocean"] .sidebar .nav-copy small,
+[data-theme="ocean"] .sidebar .nav-hint,
 [data-theme="emerald"] .sidebar .nav-copy small,
+[data-theme="emerald"] .sidebar .nav-hint,
 [data-theme="cyber_xray"] .sidebar .nav-copy small,
+[data-theme="cyber_xray"] .sidebar .nav-hint,
 [data-theme="night"] .nav-copy small,
 [data-theme="oled"] .nav-copy small,
 [data-theme="ocean"] .nav-copy small,
 [data-theme="emerald"] .nav-copy small,
 [data-theme="cyber_xray"] .nav-copy small {
-	color: var(--ink-muted, #94a3b8);
-}
-
-[data-theme="night"] .sidebar .nav-copy small,
-[data-theme="night"] .nav-copy small {
-	color: var(--ink-muted, #a1a1aa);
+	color: var(--ink-2);
+	opacity: 0.92;
 }
 
 [data-theme="dark"] .sidebar .nav-item:hover .nav-copy small,

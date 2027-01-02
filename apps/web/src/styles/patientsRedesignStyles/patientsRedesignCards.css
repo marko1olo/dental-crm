@@ -47,7 +47,6 @@
 .mobile-patient-item {
 	display: flex; align-items: center; justify-content: space-between;
 	min-height: 52px; padding: 10px 14px;
-	border-bottom: 1px solid var(--line);
 	color: var(--ink); text-decoration: none;
 	transition: background-color 0.15s ease;
 	cursor: pointer; -webkit-tap-highlight-color: transparent;

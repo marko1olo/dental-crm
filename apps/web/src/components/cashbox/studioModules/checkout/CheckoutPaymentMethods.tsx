@@ -307,7 +307,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 			className={`px-2.5 sm:px-3 max-md:min-h-[48px] max-md:h-12 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
 				method === t.id
 					? "dente-pill-active"
-					: ""
+					: "border-[var(--line-strong)]"
 			}`}
 		>
 			{isCompactScreen
@@ -347,7 +347,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						className={`px-2.5 sm:px-3 max-md:min-h-[48px] max-md:h-12 md:min-h-[36px] md:h-9 rounded-xl justify-center text-xs font-semibold [&>span]:overflow-visible ${
 							showMoreMethods || isSecondaryMethod
 								? "border-[var(--teal-border)] text-[var(--primary-text)]"
-								: "text-[var(--ink)]"
+								: "border-[var(--line-strong)] text-[var(--ink)]"
 						}`}
 					>
 						{showMoreMethods ? "Скрыть" : "Частями"}

@@ -51,7 +51,7 @@ import type { PatientCardTab, PatientModalMode, PatientCardModalProps } from "./
 import { toCanonicalPatient, createPatientCreationOptions } from "./patientCardModalModules/patientCardModalTypes";
 
 const TABS = [
-	{ id: "general", testId: "tab-patient-general", label: "Паспорт", fullLabel: "Основные данные", primary: true, Icon: FileText },
+	{ id: "general", testId: "tab-patient-general", label: "Паспорт", fullLabel: "Паспорт", primary: true, Icon: FileText },
 	{ id: "anamnesis", testId: "tab-patient-anamnesis", label: "Анамнез", fullLabel: "Анамнез", primary: true, Icon: HeartPulse },
 	{ id: "treatmentPlans", testId: "tab-patient-treatment-plans", label: "План", fullLabel: "План лечения", primary: true, Icon: ClipboardList },
 	{ id: "visits", testId: "tab-patient-visits", label: "Визиты", fullLabel: "Визиты и файлы", primary: true, Icon: History },
@@ -545,7 +545,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 				{/* ── ТЕЛО МОДАЛКИ (ОСНОВНОЙ КОНТЕНТ) ── */}
 				<div
 					data-testid={isCreateMode ? "patient-express-registration-form" : "patient-studio-detail-view"}
-					className="flex-1 min-h-0 overflow-x-clip"
+					className="flex-1 min-h-0 overflow-x-clip max-md:pb-6"
 				>
 						{isCreateMode ? (
 							<PatientCreationModalBody

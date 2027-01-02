@@ -48,7 +48,7 @@ describe("Clinical Workspace Fixer A — Regressions Verification (VAP-R1-*)", (
 		const btnMatch = html.match(/<button[^>]*data-testid="widget-open-family-wallet-btn"[^>]*>[\s\S]*?<\/button>/);
 		assert.ok(btnMatch, "Must render widget-open-family-wallet-btn");
 		assert.ok(btnMatch[0].includes("Открыть семейный счёт"));
-		assert.ok(html.includes("Сейчас открыт личный счёт."));
+		assert.ok(html.includes("Работает личный баланс."));
 		assert.ok(btnMatch[0].includes("whitespace-normal"), "Button must pass whitespace-normal to wrap cleanly without clipping at 101px");
 	});
 

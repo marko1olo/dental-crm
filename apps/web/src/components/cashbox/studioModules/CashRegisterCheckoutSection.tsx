@@ -32,7 +32,7 @@ import {
 	CashRegisterPatientAdvancePanel,
 } from "./checkout/index.js";
 import { useAppStore } from "../../../store/appStore";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneInputForLocale } from "../../../i18n/phoneSample.js";
 import type { SbpPaymentSuccessResult } from "../../billing/sbp/sbpTypes.js";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -288,6 +288,14 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			? [String(patientAllergies)]
 			: [];
 
+	const patientMetaLine = [
+		patientPhone ? formatPhoneInputForLocale(patientPhone, clinicLocale.countryCode) : null,
+		doctorFullName?.trim() ? `Врач: ${doctorFullName.trim()}` : null,
+		serviceTitle?.trim() || null,
+	]
+		.filter((part): part is string => Boolean(part))
+		.join(" · ");
+
 	return (
 		<div className="space-y-5 pb-4" data-testid="checkout-zones-container">
 			{/* Zone 1: К оплате (пациент, сумма, активный аванс/долг/ДМС в одной спокойной карточке) */}
@@ -334,10 +342,11 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 									</span>
 								)}
 							</div>
-							<div className="text-[var(--ink-muted)] break-words">
-								{patientPhone ? `${formatPhoneNumber(patientPhone)} · ` : ""}{doctorFullName ? `Врач: ${doctorFullName}` : "Врач не выбран"}
-								{serviceTitle ? ` · ${serviceTitle}` : ""}
-							</div>
+							{patientMetaLine ? (
+								<div className="text-[var(--ink-muted)] break-words">
+									{patientMetaLine}
+								</div>
+							) : null}
 						</div>
 						{patientId && patientId !== "pat-walkin" && effectivePastDebtKopecks > 0n && (
 							<span
@@ -457,7 +466,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 						</div>
 					) : shiftStatusLoaded && !isShiftActive ? (
 						<div className="text-xs text-[var(--ink-muted)]" data-testid="checkout-closed-shift-hint">
-							Смена закрыта — оплата запишется без привязки к смене
+							Смена не открыта — оплата попадёт в общий журнал
 						</div>
 					) : (
 						<div className="text-xs text-[var(--ink-muted)]">
@@ -540,7 +549,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				open={isExtraOpen}
 				onToggle={(e) => setIsExtraOpen(e.currentTarget.open)}
 				data-testid="checkout-zone-extra-details"
-				className="group rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden"
+				className="group rounded-2xl bg-[var(--paper-soft)] border border-[var(--line-strong)] overflow-hidden"
 			>
 				<summary
 					data-testid="checkout-extra-options-summary"

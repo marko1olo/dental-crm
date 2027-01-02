@@ -448,17 +448,19 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 			assert.ok(ratio >= 5.0, `${theme}: tooth/avatar mixed fg contrast ${ratio.toFixed(2)} < 5.0:1`);
 		}
 		const cardMetaRoot = postcss.parse(cardMetaCss);
-		let hasToothLightMix = false;
+		let toothUsesNeutralBg = false;
+		let toothUsesMutedFg = false;
 		cardMetaRoot.walkRules((rule) => {
-			if (rule.selector.includes('data-theme="light"') && rule.selector.includes(".schedule-mobile-tooth-badge")) {
+			if (rule.selector.trim() === ".schedule-mobile-tooth-badge") {
+				rule.walkDecls("background", (d) => {
+					if (d.value.trim() === "var(--paper-soft)") toothUsesNeutralBg = true;
+				});
 				rule.walkDecls("color", (d) => {
-					if (d.value.includes("color-mix(in srgb, var(--primary-text) 60%, var(--ink) 40%)")) {
-						hasToothLightMix = true;
-					}
+					if (d.value.trim() === "var(--ink-muted)") toothUsesMutedFg = true;
 				});
 			}
 		});
-		assert.equal(hasToothLightMix, true, "Tooth badge light themes must deepen text contrast with color-mix");
+		assert.equal(toothUsesNeutralBg && toothUsesMutedFg, true, "Mobile tooth badge uses calm neutral var(--paper-soft) + var(--ink-muted)");
 
 		const patientsMobRoot = postcss.parse(patientsMobCss);
 		let hasAvatarLightMix = false;
@@ -608,23 +610,25 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 		assert.equal(toothChipUsesInk, true, "Tooth chip uses high-contrast --ink token");
 
 		const patientsMobRoot = postcss.parse(readFileSync(path.join(WEB_SRC, "styles/modules/mobile-patients-list.css"), "utf8"));
-		let chatColor = "";
-		let chatBg: readonly [number, number, number, number] | null = null;
+		let actionsUseUnifiedNeutral = false;
+		let chevronVisible = false;
 		patientsMobRoot.walkRules((rule) => {
-			if (rule.selector.trim() === ".mobile-patient-chat-btn") {
-				rule.walkDecls("color", (d) => {
-					chatColor = d.value.trim();
-				});
-				rule.walkDecls("background", (d) => {
-					chatBg = parseRgbaTuple(d.value);
+			const sel = rule.selector.replace(/\s+/g, " ").trim();
+			if (sel.includes(".mobile-patient-call-btn") && sel.includes(".mobile-patient-chat-btn") && !sel.includes("data-theme")) {
+				let bg = "";
+				let fg = "";
+				rule.walkDecls("background", (d) => { bg = d.value.trim(); });
+				rule.walkDecls("color", (d) => { fg = d.value.trim(); });
+				if (bg === "var(--paper-soft)" && fg === "var(--ink)") actionsUseUnifiedNeutral = true;
+			}
+			if (sel === ".mobile-patient-chevron") {
+				rule.walkDecls("display", (d) => {
+					if (d.value.trim() === "inline-flex") chevronVisible = true;
 				});
 			}
 		});
-		assert.ok(chatColor.startsWith("#") && chatBg, "Light chat button must define explicit hex color and rgba background");
-		const chatBgTuple = chatBg;
-		const effChatBg = mixRgb([chatBgTuple[0], chatBgTuple[1], chatBgTuple[2]], [255, 255, 255], chatBgTuple[3]);
-		const chatRatio = contrastRatio(parseHexRgb(chatColor), effChatBg);
-		assert.ok(chatRatio >= 4.5, `Light mobile chat icon contrast ${chatRatio.toFixed(2)} < 4.5:1`);
+		assert.equal(actionsUseUnifiedNeutral, true, "Mobile patient Call & Chat buttons must share unified neutral tokens (no mini traffic light)");
+		assert.equal(chevronVisible, true, "Mobile patient row must display ChevronRight navigation indicator");
 
 		const toothHtml = renderToStaticMarkup(
 			<AppointmentToothChip teethList={[36]} fullTeethTitle="Зуб 36" appointmentId="a-tooth" />,
@@ -723,5 +727,38 @@ describe("Batch556 waveA_r4 -> waveA_r5 Visual & Contrast Fixes (6G Live SUT)", 
 			/>,
 		);
 		assert.ok(headerDefault.includes('data-testid="patient-card-whatsapp-btn"'), "Standalone header retains WhatsApp button by default");
+
+		const checklistHtml = renderToStaticMarkup(
+			<QueryClientProvider client={new QueryClient()}>
+				<ProgressiveSetupChecklistWidget
+					role="owner"
+					variant="sidebar"
+					collapsed={false}
+					forceVisible={true}
+					initialChecklist={{
+						onboardingCompleted: false,
+						completionPercent: 50,
+						items: [
+							{ key: "k1", title: "1", href: "/settings", completed: true },
+							{ key: "k2", title: "2", href: "/settings", completed: true },
+							{ key: "k3", title: "3", href: "/settings", completed: true },
+							{ key: "k4", title: "4", href: "/settings", completed: false },
+							{ key: "k5", title: "5", href: "/settings", completed: false },
+							{ key: "k6", title: "6", href: "/settings", completed: false },
+						],
+					}}
+				/>
+			</QueryClientProvider>,
+		);
+		assert.ok(
+			checklistHtml.includes("[&amp;&gt;span:nth-child(2)]:flex-1") &&
+				checklistHtml.includes("[&amp;&gt;span:nth-child(2)]:truncate"),
+			"Sidebar setup checklist must flex/truncate ONLY label span (nth-child(2)), never left/right icon spans",
+		);
+		assert.equal(
+			checklistHtml.includes("[&amp;&gt;span]:flex-1"),
+			false,
+			"Must NOT apply flex-1 to all 3 DenteButton spans (overlaps chevron with digit 6)",
+		);
 	});
 });

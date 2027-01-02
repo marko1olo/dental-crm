@@ -107,13 +107,13 @@ export function ScheduleOptionsMenu({
 				onClick={onToggle}
 				leftIcon={<MoreVertical size={14} className="shrink-0" aria-hidden="true" />}
 				className="schedule-toolbar-options-btn secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-xs rounded-lg"
-				title="Дополнительные режимы и списки расписания"
-				aria-label="Опции расписания"
+				title="Вид сетки и фильтры расписания"
+				aria-label="Вид и фильтры расписания"
 				aria-expanded={isOpen}
 				data-testid="schedule-toolbar-options-btn"
 			>
 				<span className="hidden sm:inline-flex items-center gap-1.5 font-medium">
-					<span>Опции</span>
+					<span>Вид и фильтры</span>
 					{((waitlistCount ?? 0) + (pendingOnlineBookingsCount ?? 0)) > 0 && (
 						<span className="px-1.5 py-0.5 rounded-full text-[11px] leading-none font-semibold bg-[var(--primary-soft)] text-[var(--primary-text,var(--primary))] tabular-nums">
 							{(waitlistCount ?? 0) + (pendingOnlineBookingsCount ?? 0)}

@@ -250,7 +250,8 @@ describe("CoreFlow R4 Final Fixes (54-PNG e2c60476: Invoices Priority, Notes All
 				}),
 			),
 		);
-		assert.ok(cockpitHtml.includes("По клинике:"));
+		assert.ok(cockpitHtml.includes("Баланс:"));
+		assert.equal(cockpitHtml.includes("По клинике:"), false);
 		assert.ok(cockpitHtml.includes("3 390 190"));
 
 		const familyWidgetHtml = renderToStaticMarkup(
@@ -263,7 +264,7 @@ describe("CoreFlow R4 Final Fixes (54-PNG e2c60476: Invoices Priority, Notes All
 		// Matches committed FamilyWalletSection copy (6ca5f67f0d, ACCEPT 9.7/10): unified "семейный счёт" terminology instead of mixed "кошелёк"
 		assert.ok(
 			familyWidgetHtml.includes(
-				"Сейчас открыт личный счёт. Объедините карты родственников, чтобы оплачивать приёмы с общего семейного счёта.",
+				"Работает личный баланс. Объедините карты семьи, чтобы платить с одного счёта.",
 			),
 		);
 

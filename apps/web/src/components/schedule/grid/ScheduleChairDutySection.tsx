@@ -71,16 +71,15 @@ export function ScheduleChairDutySection({
     );
   }
 
-  // Unassigned chair: clear, consolidated single CTA with data-testid
+  // Unassigned chair: clear, compact single CTA with data-testid (no stretched 540px dashed bar)
   return (
     <div className="w-full flex flex-col gap-0.5">
-      <div className="flex items-center gap-1 w-full min-w-0">
+      <div className="flex items-center justify-center w-full min-w-0">
         <DenteButton
           variant="secondary"
           size="sm"
-          fullWidth
           onClick={() => openAssignModal(chair.id)}
-          className="justify-between border-dashed border-[var(--primary)]/50 hover:border-[var(--primary)] text-[var(--primary-text)]"
+          className="w-auto max-md:min-h-[44px] max-md:h-11 md:h-7 md:min-h-[28px] px-2.5 justify-center border-dashed border-[var(--primary)]/50 hover:border-[var(--primary)] text-[var(--primary-text)]"
           title={`Назначить врача на кресло «${chair.name}»`}
           aria-label={`Назначить врача на кресло ${chair.name}`}
           data-testid={`btn-assign-doctor-${chair.id}`}
@@ -91,7 +90,7 @@ export function ScheduleChairDutySection({
             <span aria-hidden="true">Назначить врача</span>
           </span>
           <span
-            className="flex items-center gap-1 shrink-0 text-[10px] text-[var(--ink-muted)] font-normal"
+            className="sr-only"
             data-testid={`chair-shift-strip-${chair.id}`}
           >
             <span

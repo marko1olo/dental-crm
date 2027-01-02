@@ -302,37 +302,40 @@ export const ScheduleMobileTimelineRow: React.FC<
 							</span>
 						</div>
 
-						<div className="flex items-center gap-1 shrink-0">
+						<div className="flex items-center shrink-0">
 							<span
 								className={`schedule-mobile-status-badge text-[11px] font-semibold px-2 py-0.5 rounded-lg ${statusTheme.badgeBg} whitespace-nowrap`}
 							>
 								{statusTheme.label}
 							</span>
-							<ChevronRightIcon
-								size={15}
-								className="text-[var(--muted)] opacity-60 shrink-0"
-							/>
 						</div>
 					</div>
 
-					{/* Row 2: Full Patient Name (100% width, zero clipping) + Tooth Badge */}
-					<div className="schedule-mobile-card-row flex items-center gap-1.5 min-w-0 flex-wrap">
-						<span
-							className="text-[15px] font-bold text-[var(--ink)] break-words leading-snug"
-							title={fullPatientName}
-						>
-							{pName}
-						</span>
-						{toothBadge && (
-							<AppointmentCardChip
-								tone="neutral"
-								tabularNums
-								title={fullTeethTitle}
-								className="schedule-mobile-tooth-badge"
+					{/* Row 2: Full Patient Name (100% width, zero clipping) + Tooth Badge + Card Navigation Chevron */}
+					<div className="schedule-mobile-card-row flex items-center justify-between gap-2 min-w-0">
+						<div className="flex items-center gap-1.5 min-w-0 flex-wrap flex-1">
+							<span
+								className="text-[15px] font-bold text-[var(--ink)] break-words leading-snug"
+								title={fullPatientName}
 							>
-								{toothBadge}
-							</AppointmentCardChip>
-						)}
+								{pName}
+							</span>
+							{toothBadge && (
+								<AppointmentCardChip
+									tone="neutral"
+									tabularNums
+									title={fullTeethTitle}
+									className="schedule-mobile-tooth-badge border-0"
+								>
+									{toothBadge}
+								</AppointmentCardChip>
+							)}
+						</div>
+						<ChevronRightIcon
+							size={16}
+							aria-hidden="true"
+							className="text-[var(--ink-muted)] opacity-70 shrink-0"
+						/>
 					</div>
 
 					{/* Procedure / Reason */}
