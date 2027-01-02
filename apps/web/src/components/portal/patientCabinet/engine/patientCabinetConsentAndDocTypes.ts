@@ -24,7 +24,7 @@ export type ThreeTierOption = TreatmentPlanTier;
 export type PatientThreeTierTreatmentPlan = ThreeTierTreatmentPlanModel;
 
 export interface ThreeTierTreatmentPlanModel {
-	readonly selectedTier: "basic" | "standard" | "premium";
+	readonly selectedTier: "basic" | "standard" | "premium" | null;
 	readonly tiers: readonly TreatmentPlanTier[];
 }
 

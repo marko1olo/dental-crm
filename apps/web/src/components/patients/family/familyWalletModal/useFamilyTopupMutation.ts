@@ -130,7 +130,7 @@ export function useFamilyTopupMutation({
 			await notifyChanged(parsedBalance);
 		} catch (err: unknown) {
 			const msg =
-				err instanceof Error ? err.message : "Не удалось пополнить счет";
+				err instanceof Error ? err.message : "Не удалось пополнить счёт";
 			showToast(msg, "error");
 		} finally {
 			inFlightRef.current = false;

@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
-import { formatRussianPhone } from "../engine/bookingPhoneUtils";
+import { formatPhoneInputForLocale } from "../../../i18n/phoneSample";
 
-export function useBookingFormState(initialName?: string, initialPhone?: string, initialComment?: string) {
+export function useBookingFormState(
+	initialName?: string,
+	initialPhone?: string,
+	initialComment?: string,
+	countryCode?: string | null | undefined,
+) {
 	const [patientName, setPatientName] = useState(initialName || "");
-	const [patientPhone, setPatientPhone] = useState(initialPhone ? formatRussianPhone(initialPhone) : "");
+	const [patientPhone, setPatientPhone] = useState(
+		initialPhone ? formatPhoneInputForLocale(initialPhone, countryCode) : "",
+	);
 	const [patientComment, setPatientComment] = useState(initialComment || "");
 	const [hasAgreedToPrivacy, setHasAgreedToPrivacy] = useState(true);
 
@@ -15,9 +22,9 @@ export function useBookingFormState(initialName?: string, initialPhone?: string,
 
 	useEffect(() => {
 		if (initialPhone && !patientPhone) {
-			setPatientPhone(formatRussianPhone(initialPhone));
+			setPatientPhone(formatPhoneInputForLocale(initialPhone, countryCode));
 		}
-	}, [initialPhone, patientPhone]);
+	}, [initialPhone, patientPhone, countryCode]);
 
 	useEffect(() => {
 		if (initialComment && !patientComment) {
@@ -27,7 +34,7 @@ export function useBookingFormState(initialName?: string, initialPhone?: string,
 
 	const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const raw = e.target.value;
-		setPatientPhone(formatRussianPhone(raw));
+		setPatientPhone(formatPhoneInputForLocale(raw, countryCode));
 	};
 
 	return {

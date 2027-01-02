@@ -639,7 +639,7 @@ export const esEsNav = {
 	shiftMobileFilterEmpty: "No hay pacientes en esta cola.",
 	shiftMobileSectionAria: "Sección del turno móvil",
 	shiftMobileTabQueue: "Cola ({count})",
-	shiftMobileTabRental: "Subarriendo ({amount})",
+	shiftMobileTabRental: "Alquiler ({amount})",
 	shiftMobileCashBtn: "Caja",
 	shiftMobileConsumablesBtn: "Material",
 	shiftMobileCloseShiftBtn: "Cerrar turno",

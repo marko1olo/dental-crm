@@ -40,6 +40,7 @@ export interface BookingSpecialistStepProps {
 	selectedDoctorId: string | null;
 	onSelectDoctorId: (id: string | null) => void;
 	clinicPhone?: string | undefined;
+	countryCode?: string | null | undefined;
 	showDoctorExperience?: boolean | undefined;
 	showDoctorPhoto?: boolean | undefined;
 	doctorsLoading?: boolean | undefined;
@@ -63,6 +64,7 @@ export interface BookingDateTimeStepProps {
 	closedDayMessage?: string | null | undefined;
 	nextOpenDate?: NextOpenBookingDate | null | undefined;
 	clinicPhone?: string | undefined;
+	countryCode?: string | null | undefined;
 	onNextStep: () => void;
 	onJoinWaitlist?: (() => void) | undefined;
 	onRetry?: (() => void) | undefined;
@@ -128,4 +130,5 @@ export interface BookingSuccessConfirmationProps {
 	artBackground?: boolean | undefined;
 	theme?: "light" | "dark" | "night" | "calm_teal" | "contrast" | "auto" | undefined;
 	clinicTimezone?: string | undefined;
+	countryCode?: string | null | undefined;
 }

@@ -108,6 +108,7 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 						artBackground={artBackground}
 						theme={theme}
 						clinicTimezone={state.clinicTimezone}
+						countryCode={state.countryCode}
 					/>
 				)}
 			</div>

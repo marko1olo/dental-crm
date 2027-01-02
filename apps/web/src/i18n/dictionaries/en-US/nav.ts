@@ -639,7 +639,7 @@ export const enUsNav = {
 	shiftMobileFilterEmpty: "No patients in this queue.",
 	shiftMobileSectionAria: "Mobile shift section",
 	shiftMobileTabQueue: "Queue ({count})",
-	shiftMobileTabRental: "Sublease ({amount})",
+	shiftMobileTabRental: "Rental ({amount})",
 	shiftMobileCashBtn: "Cashbox",
 	shiftMobileConsumablesBtn: "Supplies",
 	shiftMobileCloseShiftBtn: "Close shift",

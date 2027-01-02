@@ -6,8 +6,8 @@ import {
 	unwrapApiEnvelope,
 } from "../../../lib/apiResponseHandler";
 import { createCombinedAbortSignal } from "../../../lib/query/combinedAbortSignal";
+import { isValidPhoneForLocale } from "../../../i18n/phoneSample";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { isValidRussianPhone } from "../engine/bookingPhoneUtils";
 
 const BOOKING_SMS_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -17,6 +17,7 @@ export function useBookingSmsState(
 	patientPhone: string,
 	requireSmsVerification?: boolean,
 	showToast?: (msg: string, type?: "info" | "warning" | "error" | "success") => void,
+	countryCode?: string | null | undefined,
 ) {
 	const showSmsVerification = Boolean(requireSmsVerification);
 	const [smsCodeSent, setSmsCodeSent] = useState(false);
@@ -40,7 +41,7 @@ export function useBookingSmsState(
 	}, [showToast]);
 
 	const handleSendSmsCode = async () => {
-		if (!isValidRussianPhone(patientPhone)) {
+		if (!isValidPhoneForLocale(patientPhone, countryCode)) {
 			setSmsError("Введите корректный номер телефона");
 			return;
 		}

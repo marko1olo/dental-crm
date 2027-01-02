@@ -638,7 +638,7 @@ export const kkKzNav = {
 	shiftMobileFilterEmpty: "Бұл кезекте пациент жоқ.",
 	shiftMobileSectionAria: "Мобильді ауысым бөлімі",
 	shiftMobileTabQueue: "Кезек ({count})",
-	shiftMobileTabRental: "Қосалқы жалдау ({amount})",
+	shiftMobileTabRental: "Жалдау ({amount})",
 	shiftMobileCashBtn: "Касса",
 	shiftMobileConsumablesBtn: "Шығын материалдары",
 	shiftMobileCloseShiftBtn: "Ауысымды жабу",

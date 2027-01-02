@@ -1,6 +1,5 @@
 import React, { type ChangeEvent, type KeyboardEvent } from "react";
-import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import { DenteInput } from "../../ui";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 
@@ -43,7 +42,7 @@ export function PatientPhoneOnlyRow({
 				placeholder={phonePlaceholder}
 				value={effectivePhone}
 				onChange={(event: ChangeEvent<HTMLInputElement>) =>
-					onPhoneChange(formatPhoneNumber(event.target.value))
+					onPhoneChange(formatPhoneInputForLocale(event.target.value, countryCode))
 				}
 				onKeyDown={onQuickCreateKeyDown}
 				error={phoneError}

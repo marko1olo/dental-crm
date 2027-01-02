@@ -56,7 +56,9 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 }) => {
 	const isDemo = isDemoShowcaseMode();
 	const basePlan = data.treatmentPlans[0] ?? (isDemo ? PATIENT_CABINET_PRESET_ALEXEY.treatmentPlans[0] : undefined);
-	const [selectedTier, setSelectedTier] = useState<"basic" | "standard" | "premium">(data.threeTierModel?.selectedTier || "standard");
+	const [selectedTier, setSelectedTier] = useState<"basic" | "standard" | "premium" | null>(
+		data.threeTierModel?.selectedTier ?? null,
+	);
 	const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({ "stage-0": true });
 	const [isPassportExpanded, setIsPassportExpanded] = useState(false);
 	const [localApproved, setLocalApproved] = useState<boolean>(!!basePlan?.approvedByPatient);
@@ -85,7 +87,7 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 	}, [planPepCooldownSec]);
 
 	const activeTierObj = useMemo(() => {
-		if (!data.threeTierModel) return undefined;
+		if (!data.threeTierModel || !selectedTier) return undefined;
 		if (Array.isArray(data.threeTierModel.tiers)) {
 			return data.threeTierModel.tiers.find((t) => t.tierId === selectedTier);
 		}
@@ -123,7 +125,8 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 				parseStrictRublesToKopecks(basePlan.totalCostRub) ??
 				toExactKopecks(0);
 			const tierStages = activeTierObj.stages;
-			const isDefaultTier = selectedTier === (data.threeTierModel?.selectedTier || "standard");
+			const isDefaultTier =
+				selectedTier !== null && selectedTier === (data.threeTierModel?.selectedTier ?? null);
 			let completedStagesKop = toExactKopecks(0);
 			for (const s of tierStages) {
 				if (s.status !== "completed") continue;
@@ -212,7 +215,14 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 		setPlanPepError(null);
 		setIsPlanPepSubmitting(true);
 		try {
-			await approvePortalTreatmentPlanApi(basePlan.id, { pepCode: cleanCode, selectedTier }, token);
+			await approvePortalTreatmentPlanApi(
+				basePlan.id,
+				{
+					pepCode: cleanCode,
+					...(selectedTier ? { selectedTier } : {}),
+				},
+				token,
+			);
 			const signed = signTreatmentPlanWithPep(currentPlan, data.phone, cleanCode, data.fullName);
 			setLocalApproved(true);
 			setIsPlanPepOpen(false);

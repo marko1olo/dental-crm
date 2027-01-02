@@ -1,8 +1,7 @@
 import { Baby } from "lucide-react";
 import React from "react";
 import type { ChangeEvent } from "react";
-import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { formatPhoneInputForLocale, getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import { DenteButton, DenteDateInput, DenteInput } from "../../ui";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 
@@ -56,7 +55,7 @@ export function PatientPhoneBirthRow({
 					placeholder={phonePlaceholder}
 					value={effectivePhone}
 					onChange={(event: ChangeEvent<HTMLInputElement>) =>
-						onPhoneChange(formatPhoneNumber(event.target.value))
+						onPhoneChange(formatPhoneInputForLocale(event.target.value, countryCode))
 					}
 					onKeyDown={onQuickCreateKeyDown}
 					error={phoneError}

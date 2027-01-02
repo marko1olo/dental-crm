@@ -171,10 +171,10 @@ export function buildTaxCertificateHtml(
 		</tbody>
 	</table>
 
-	<p><strong>Расчетный налоговый вычет 13% к возврату:</strong> ${safeRefund13}</p>
+	<p><strong>Расчётный налоговый вычет 13% к возврату:</strong> ${safeRefund13}</p>
 
 	<div class="stamp-area">
-		М.П. клиники • Официальный документ строгой отчетности
+		М.П. клиники • Официальный документ строгой отчётности
 	</div>
 
 	<div class="signatures">

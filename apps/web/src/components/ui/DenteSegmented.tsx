@@ -14,7 +14,7 @@ export interface DenteSegmentedOption<T extends string> {
 
 export interface DenteSegmentedProps<T extends string> {
 	readonly options: readonly DenteSegmentedOption<T>[];
-	readonly value: T;
+	readonly value: T | null;
 	readonly onChange: (value: T) => void;
 	readonly size?: "sm" | "md" | undefined;
 	readonly fullWidth?: boolean | undefined;
@@ -50,6 +50,7 @@ export function DenteSegmented<T extends string>({
 	const [pill, setPill] = useState<PillGeometry | null>(null);
 
 	const activeIndex = options.findIndex((opt) => opt.value === value);
+	const firstEnabledIndex = options.findIndex((opt) => !opt.disabled);
 
 	const measurePill = useCallback(() => {
 		const bar = barRef.current;
@@ -172,7 +173,7 @@ export function DenteSegmented<T extends string>({
 						role="tab"
 						aria-selected={isActive}
 						{...(hasDistinctShortLabel ? { "aria-label": opt.label } : {})}
-						tabIndex={isActive ? 0 : -1}
+						tabIndex={isActive || (activeIndex === -1 && index === firstEnabledIndex) ? 0 : -1}
 						disabled={opt.disabled}
 						title={opt.title}
 						data-testid={opt.testId}

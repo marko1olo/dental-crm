@@ -639,7 +639,7 @@ export const ruRuNav = {
 	shiftMobileFilterEmpty: "Пациентов в этой очереди нет.",
 	shiftMobileSectionAria: "Раздел мобильной смены врача",
 	shiftMobileTabQueue: "Очередь ({count})",
-	shiftMobileTabRental: "Субаренда ({amount})",
+	shiftMobileTabRental: "Аренда ({amount})",
 	shiftMobileCashBtn: "Касса",
 	shiftMobileConsumablesBtn: "Расходники",
 	shiftMobileCloseShiftBtn: "Закрыть смену",

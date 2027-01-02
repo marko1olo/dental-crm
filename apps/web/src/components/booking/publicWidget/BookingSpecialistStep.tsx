@@ -13,6 +13,7 @@ export const BookingSpecialistStep: React.FC<BookingSpecialistStepProps> = ({
 	selectedDoctorId,
 	onSelectDoctorId,
 	clinicPhone,
+	countryCode,
 	showDoctorExperience = true,
 	showDoctorPhoto = true,
 	doctorsLoading = false,
@@ -39,6 +40,7 @@ export const BookingSpecialistStep: React.FC<BookingSpecialistStepProps> = ({
 					selectedDoctorId={selectedDoctorId}
 					onSelectDoctorId={onSelectDoctorId}
 					clinicPhone={clinicPhone}
+					countryCode={countryCode}
 					showDoctorExperience={showDoctorExperience}
 					showDoctorPhoto={showDoctorPhoto}
 					doctorsLoading={doctorsLoading}

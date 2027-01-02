@@ -1,7 +1,8 @@
 import type { Patient } from "@dental/shared";
 import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { usePatientStore } from "../../../store/patientStore";
-import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { activeStaffUiLocaleState } from "../../../i18n/activeLocaleState";
+import { formatPhoneInputForLocale } from "../../../i18n/phoneSample";
 import { showToast } from "../../GlobalToast";
 import {
 	EMERGENCY_PATIENT_FALLBACK_NAME,
@@ -61,7 +62,10 @@ export async function executePatientCreate(params: ExecutePatientCreateParams, o
 		}
 	}
 	if (newPatientPhone.trim()) {
-		const formatted = formatPhoneNumber(newPatientPhone.trim());
+		const formatted = formatPhoneInputForLocale(
+			newPatientPhone.trim(),
+			activeStaffUiLocaleState.countryCode,
+		).trim();
 		setNewPatientPhone(formatted);
 		usePatientStore.getState().setNewPatientPhone(formatted);
 	}

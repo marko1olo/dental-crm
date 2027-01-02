@@ -36,7 +36,7 @@ function notifyParentBookingSuccess(finalData: BookingConfirmationData): void {
 }
 
 export function usePublicBookingState(props: PublicBookingWidgetProps) {
-	const { organizationId = null, clinicTimezone, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, showDoctorExperience = true, showDoctorPhoto = true, allowedServicesMode, bookingHorizonDays, honeypotSpamShield = true, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
+	const { organizationId = null, clinicTimezone, countryCode = null, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, showDoctorExperience = true, showDoctorPhoto = true, allowedServicesMode, bookingHorizonDays, honeypotSpamShield = true, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
 	const widgetInstanceId = useId();
 	const [step, setStep] = useState<number>(initialStep);
 	const [websiteHoneypot, setWebsiteHoneypot] = useState("");
@@ -48,8 +48,8 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const [confirmationData, setConfirmationData] = useState<BookingConfirmationData | null>(null);
 
 	const cal = useBookingCalendarNavigation(undefined, clinicTimezone);
-	const form = useBookingFormState(initialPatientName, initialPatientPhone, initialComment);
-	const tg = useBookingTelegramContext(embedMode, form.patientName, form.setPatientName, form.patientPhone, form.setPatientPhone, showToast);
+	const form = useBookingFormState(initialPatientName, initialPatientPhone, initialComment, countryCode);
+	const tg = useBookingTelegramContext(embedMode, form.patientName, form.setPatientName, form.patientPhone, form.setPatientPhone, showToast, countryCode);
 	const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(() => {
 		if (initialDoctorId) return initialDoctorId;
 		return customDoctors?.length === 1 && customDoctors[0] ? customDoctors[0].id : null;
@@ -62,7 +62,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		onAutoSelectInitialDate: cal.setSelectedDate,
 	});
 	const effectiveOrgId = avail.effectiveOrgId ?? organizationId ?? null;
-	const sms = useBookingSmsState(effectiveOrgId, apiBaseUrl, form.patientPhone, requireSmsVerification, showToast);
+	const sms = useBookingSmsState(effectiveOrgId, apiBaseUrl, form.patientPhone, requireSmsVerification, showToast, countryCode);
 	const allowedCategories = useMemo(() => {
 		if (!allowedServicesMode) return CANONICAL_BOOKING_CATEGORIES;
 		const filtered = CANONICAL_BOOKING_CATEGORIES.filter((cat) =>
@@ -163,6 +163,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			patientName: form.patientName,
 			patientPhone: form.patientPhone,
 			hasAgreedToPrivacy: form.hasAgreedToPrivacy,
+			countryCode,
 		});
 		if (!validation.ok) {
 			setSubmitError(validation.message);
@@ -294,5 +295,5 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		handleStepChange(1);
 	};
 
-	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, hasUserSelectedSlot, setHasUserSelectedSlot, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, alternativeSlots, setAlternativeSlots, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
+	return { widgetInstanceId, clinicTimezone, countryCode, step, setStep, isWaitlistMode, setIsWaitlistMode, hasUserSelectedSlot, setHasUserSelectedSlot, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, alternativeSlots, setAlternativeSlots, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
 }

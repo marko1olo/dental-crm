@@ -26,7 +26,7 @@ export const InsurancePolicySection: React.FC<InsurancePolicySectionProps> = Rea
 		setPolicy(cleanPolicy);
 		if (onUpdatePolicy) {
 			onUpdatePolicy(cleanPolicy);
-			showToast("Полис ДМС / ОМС обновлен", "success");
+			showToast("Полис ДМС / ОМС обновлён", "success");
 		}
 	};
 

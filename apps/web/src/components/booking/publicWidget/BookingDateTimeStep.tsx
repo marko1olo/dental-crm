@@ -18,6 +18,7 @@ export const BookingDateTimeStep: React.FC<BookingDateTimeStepProps> = ({
 	closedDayMessage,
 	nextOpenDate,
 	clinicPhone,
+	countryCode,
 	onNextStep,
 	onJoinWaitlist,
 	onRetry,
@@ -42,6 +43,7 @@ export const BookingDateTimeStep: React.FC<BookingDateTimeStepProps> = ({
 				closedDayMessage={closedDayMessage}
 				nextOpenDate={nextOpenDate}
 				clinicPhone={clinicPhone}
+				countryCode={countryCode}
 				onNextStep={onNextStep}
 				onJoinWaitlist={onJoinWaitlist}
 				onRetry={onRetry}

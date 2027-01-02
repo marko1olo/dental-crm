@@ -1,11 +1,12 @@
+import { isValidPhoneForLocale } from "../../../i18n/phoneSample";
 import { clientLogger } from "../../../utils/logger";
-import { isValidRussianPhone } from "../bookingUtils";
 import type { BookingSlotItem } from "../contracts/bookingContracts";
 
 export interface BookingFormValidationInput {
 	readonly patientName: string;
 	readonly patientPhone: string;
 	readonly hasAgreedToPrivacy: boolean;
+	readonly countryCode?: string | null | undefined;
 }
 
 export type BookingFormValidationResult =
@@ -18,8 +19,18 @@ export function validatePublicBookingForm(
 	if (!input.patientName.trim()) {
 		return { ok: false, message: "Пожалуйста, введите ваше имя" };
 	}
-	if (!isValidRussianPhone(input.patientPhone)) {
-		return { ok: false, message: "Введите корректный номер телефона (11 цифр)" };
+	if (!isValidPhoneForLocale(input.patientPhone, input.countryCode)) {
+		const trimmedPhone = input.patientPhone.trim();
+		const isNonRu =
+			Boolean(input.countryCode && input.countryCode.trim().toUpperCase() !== "RU") ||
+			(trimmedPhone.startsWith("+") && !trimmedPhone.startsWith("+7")) ||
+			trimmedPhone.startsWith("00");
+		return {
+			ok: false,
+			message: isNonRu
+				? "Введите корректный номер телефона в международном формате"
+				: "Введите корректный номер телефона (11 цифр)",
+		};
 	}
 	if (!input.hasAgreedToPrivacy) {
 		return {

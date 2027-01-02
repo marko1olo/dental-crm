@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { formatRussianPhone } from "../engine/bookingPhoneUtils";
+import { formatPhoneInputForLocale } from "../../../i18n/phoneSample";
 
 export interface TelegramWebAppUser {
 	id?: number | undefined;
@@ -43,6 +43,7 @@ export function useBookingTelegramContext(
 	patientPhone?: string | undefined,
 	setPatientPhone?: ((phone: string) => void) | undefined,
 	showToast?: ((msg: string, type?: "info" | "warning" | "error" | "success" | undefined) => void) | undefined,
+	countryCode?: string | null | undefined,
 ) {
 	const isTelegramContext = useMemo(() => {
 		if (embedMode === "telegram") return true;
@@ -75,10 +76,10 @@ export function useBookingTelegramContext(
 				if (full) setPatientName(full);
 			}
 			if (user?.phone_number && !patientPhone && setPatientPhone) {
-				setPatientPhone(formatRussianPhone(user.phone_number));
+				setPatientPhone(formatPhoneInputForLocale(user.phone_number, countryCode));
 			}
 		}
-	}, [patientName, patientPhone, setPatientName, setPatientPhone]);
+	}, [patientName, patientPhone, setPatientName, setPatientPhone, countryCode]);
 
 	const handleTelegramShareContact = () => {
 		if (typeof window === "undefined") return;
@@ -86,12 +87,12 @@ export function useBookingTelegramContext(
 		if (tg?.requestContact) {
 			tg.requestContact((shared: boolean) => {
 				if (shared && tg.initDataUnsafe?.user?.phone_number && setPatientPhone) {
-					setPatientPhone(formatRussianPhone(tg.initDataUnsafe.user.phone_number));
+					setPatientPhone(formatPhoneInputForLocale(tg.initDataUnsafe.user.phone_number, countryCode));
 					showToast?.("Номер получен из Telegram", "success");
 				}
 			});
 		} else if (tg?.initDataUnsafe?.user?.phone_number && setPatientPhone) {
-			setPatientPhone(formatRussianPhone(tg.initDataUnsafe.user.phone_number));
+			setPatientPhone(formatPhoneInputForLocale(tg.initDataUnsafe.user.phone_number, countryCode));
 			showToast?.("Номер получен из профиля Telegram", "success");
 		} else {
 			document.getElementById("patient-phone-input")?.focus();

@@ -83,7 +83,11 @@ export {
 	type SampleToothCondition,
 } from "./LocalizedDentalChartPreview";
 
-export { getSamplePhoneForCountry } from "./phoneSample";
+export {
+	formatPhoneInputForLocale,
+	getSamplePhoneForCountry,
+	isValidPhoneForLocale,
+} from "./phoneSample";
 
 export {
 	getLocalizedViewLabel,

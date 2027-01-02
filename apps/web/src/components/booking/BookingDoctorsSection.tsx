@@ -22,6 +22,7 @@ export interface BookingDoctorsSectionProps {
 	selectedDoctorId: string | null;
 	onSelectDoctorId: (id: string | null) => void;
 	clinicPhone?: string | undefined;
+	countryCode?: string | null | undefined;
 	showDoctorExperience?: boolean | undefined;
 	showDoctorPhoto?: boolean | undefined;
 	doctorsLoading?: boolean | undefined;
@@ -51,6 +52,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 	selectedDoctorId,
 	onSelectDoctorId,
 	clinicPhone,
+	countryCode,
 	showDoctorExperience = true,
 	showDoctorPhoto = true,
 	doctorsLoading = false,
@@ -58,7 +60,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 	onRetryDoctors,
 }) => {
 	const cleanedPhone = clinicPhone?.trim() ?? "";
-	const clinicTelHref = sanitizeTelHref(cleanedPhone);
+	const clinicTelHref = sanitizeTelHref(cleanedPhone, countryCode);
 	const normalizedError = doctorsError?.trim() ?? "";
 	if (activeDoctors.length === 0 && normalizedError) {
 		const displayError = /^не удалось загрузить список врачей[.:!—\s]*/i.test(normalizedError)

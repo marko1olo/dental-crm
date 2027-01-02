@@ -639,7 +639,7 @@ export const deDeNav = {
 	shiftMobileFilterEmpty: "Keine Patienten in dieser Liste.",
 	shiftMobileSectionAria: "Bereich der mobilen Schicht",
 	shiftMobileTabQueue: "Warteliste ({count})",
-	shiftMobileTabRental: "Untermiete ({amount})",
+	shiftMobileTabRental: "Miete ({amount})",
 	shiftMobileCashBtn: "Kasse",
 	shiftMobileConsumablesBtn: "Material",
 	shiftMobileCloseShiftBtn: "Schicht beenden",

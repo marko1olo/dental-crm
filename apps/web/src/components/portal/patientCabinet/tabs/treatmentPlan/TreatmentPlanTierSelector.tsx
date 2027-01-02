@@ -6,7 +6,7 @@ import { formatRubles } from "../../patientCabinetEngine.js";
 
 interface TreatmentPlanTierSelectorProps {
 	readonly threeTierModel: NonNullable<PatientPersonalCabinetData["threeTierModel"]>;
-	readonly selectedTier: "basic" | "standard" | "premium";
+	readonly selectedTier: "basic" | "standard" | "premium" | null;
 	readonly onSelectTier: (tier: "basic" | "standard" | "premium") => void;
 }
 
@@ -24,7 +24,7 @@ export const TreatmentPlanTierSelector: React.FC<TreatmentPlanTierSelectorProps>
 		return undefined;
 	};
 
-	const currentTierObj = getTier(selectedTier);
+	const currentTierObj = selectedTier ? getTier(selectedTier) : undefined;
 	const benefitsList: readonly string[] = currentTierObj?.advantagesRu ?? currentTierObj?.benefits ?? [];
 	const summaryText: string = currentTierObj?.summaryRu ?? currentTierObj?.subtitleRu ?? "";
 
@@ -35,7 +35,13 @@ export const TreatmentPlanTierSelector: React.FC<TreatmentPlanTierSelectorProps>
 				<span className="pc-tier-current-badge">
 					Выбран тариф:{" "}
 					<strong>
-						{selectedTier === "basic" ? "Эконом" : selectedTier === "premium" ? "Премиум" : "Оптимум"}
+						{selectedTier === "basic"
+							? "Эконом"
+							: selectedTier === "standard"
+								? "Оптимум"
+								: selectedTier === "premium"
+									? "Премиум"
+									: "Не выбран"}
 					</strong>
 				</span>
 			</div>

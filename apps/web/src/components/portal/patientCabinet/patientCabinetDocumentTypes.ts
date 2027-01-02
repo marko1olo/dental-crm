@@ -77,7 +77,7 @@ export interface TreatmentPlanTier {
 }
 
 export interface ThreeTierTreatmentPlanModel {
-	readonly selectedTier: "basic" | "standard" | "premium";
+	readonly selectedTier: "basic" | "standard" | "premium" | null;
 	readonly tiers: readonly TreatmentPlanTier[];
 }
 

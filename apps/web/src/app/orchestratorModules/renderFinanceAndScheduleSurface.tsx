@@ -1,5 +1,6 @@
 import React from "react";
 import { type Dashboard, staffRoleSchema } from "@dental/shared";
+import { activeStaffUiLocaleState } from "../../i18n/activeLocaleState.js";
 import { lazyWithRetry } from "../../lib/lazyWithRetry.js";
 import { resolveClinicMode } from "../../lib/clinicCapabilities.js";
 import {
@@ -307,7 +308,10 @@ export function renderFinanceAndScheduleSurface(
 					size="xl"
 					testId="public-booking-modal"
 				>
-					<PublicBookingWidget compact={false} />
+					<PublicBookingWidget
+						compact={false}
+						countryCode={activeStaffUiLocaleState.countryCode}
+					/>
 				</ResponsiveModalSurface>
 			);
 		case "doctor_wallet":

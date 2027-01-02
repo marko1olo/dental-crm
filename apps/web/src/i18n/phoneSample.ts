@@ -1,4 +1,10 @@
-import { type CountryCode, formatPhoneForLocale } from "@dental/shared/intl";
+import {
+	type CountryCode,
+	findCountryCompliancePack,
+	formatPhoneForLocale,
+	normalizePhoneToE164,
+} from "@dental/shared/intl";
+import { formatPhoneNumber, isValidRussianPhone } from "../utils/inputSanitation";
 
 const COUNTRY_SAMPLE_LOCAL_PHONE: Readonly<Record<CountryCode, string>> = {
 	RU: "9991234567",
@@ -32,4 +38,57 @@ const COUNTRY_SAMPLE_LOCAL_PHONE: Readonly<Record<CountryCode, string>> = {
 export function getSamplePhoneForCountry(countryCode: CountryCode = "RU"): string {
 	const localSample = COUNTRY_SAMPLE_LOCAL_PHONE[countryCode] ?? COUNTRY_SAMPLE_LOCAL_PHONE.RU;
 	return formatPhoneForLocale(localSample, countryCode);
+}
+
+function resolveNormalizedCountryCode(countryCode?: string | null | undefined): CountryCode {
+	const pack = countryCode ? findCountryCompliancePack(countryCode) : null;
+	return pack ? pack.countryCode : "RU";
+}
+
+function hasExplicitForeignPhonePrefix(trimmed: string): boolean {
+	return (trimmed.startsWith("+") && !trimmed.startsWith("+7")) || trimmed.startsWith("00");
+}
+
+/**
+ * Formats live phone input without hijacking non-RU numbers with a `+7` mask.
+ * - Uses smooth `+7 (XXX) ...` typing mask strictly for RU numbers without a foreign `+` or `00` prefix.
+ * - Delegates all international prefixes (`+49`, `+998`, `+971`, `+1`, `0049`, etc.) and non-RU locales
+ *   (including KZ `701...` / `8701...` mobile codes) to `@dental/shared/intl` `formatPhoneForLocale`,
+ *   preserving trailing whitespace while the user is still typing a partial number.
+ */
+export function formatPhoneInputForLocale(
+	raw: string | null | undefined,
+	countryCode: string | null | undefined = "RU",
+): string {
+	if (!raw) return "";
+	const trimmed = raw.trim();
+	if (!trimmed) return "";
+	const resolvedCountry = resolveNormalizedCountryCode(countryCode);
+	if (!hasExplicitForeignPhonePrefix(trimmed) && resolvedCountry === "RU") {
+		return formatPhoneNumber(raw);
+	}
+	const sanitized = raw.replace(/[^\d+\s().\-]/g, "");
+	const normalized = formatPhoneForLocale(sanitized, resolvedCountry);
+	if (normalized === sanitized.trim()) {
+		return sanitized;
+	}
+	return normalized;
+}
+
+/**
+ * Validates a phone number using E.164 rules for non-RU clinics and explicit international prefixes
+ * (`+49`, `+998`, `+971`, `+1`, `00...`), while keeping strict RU validation for bare Russian numbers.
+ */
+export function isValidPhoneForLocale(
+	raw: string | null | undefined,
+	countryCode: string | null | undefined = "RU",
+): boolean {
+	if (!raw) return false;
+	const trimmed = raw.trim();
+	if (!trimmed) return false;
+	const resolvedCountry = resolveNormalizedCountryCode(countryCode);
+	if (resolvedCountry === "RU" && !hasExplicitForeignPhonePrefix(trimmed)) {
+		return isValidRussianPhone(trimmed);
+	}
+	return normalizePhoneToE164(trimmed, resolvedCountry) !== null;
 }

@@ -9,7 +9,7 @@
  * - Ошибки 4xx/5xx выбрасываются как `SettingsApiError` с `fieldErrors` (для подсветки полей без сброса формы).
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, type SignedOfflineLicenseCertificate } from "@dental/shared";
 import { z } from "zod";
 import {
 	extractApiFieldErrors,
@@ -1578,7 +1578,7 @@ export async function fetchClinicLicenseStatusApi(
 }
 
 export async function activateOfflineLicenseCertificateApi(
-	certificate: unknown,
+	certificate: SignedOfflineLicenseCertificate | string,
 	options?: SettingsRequestOptions,
 ): Promise<ClinicLicenseStatusDto> {
 	const res = await fetch(

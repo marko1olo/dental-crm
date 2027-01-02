@@ -25,6 +25,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				selectedDoctorId={state.selectedDoctorId}
 				onSelectDoctorId={state.setSelectedDoctorId}
 				clinicPhone={state.selectedBranch?.phone || undefined}
+				countryCode={state.countryCode}
 				showDoctorExperience={state.showDoctorExperience}
 				showDoctorPhoto={state.showDoctorPhoto}
 				doctorsLoading={state.doctorsLoading}
@@ -59,6 +60,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				closedDayMessage={state.closedDayMessage}
 				nextOpenDate={state.nextOpenDate}
 				clinicPhone={state.selectedBranch?.phone || undefined}
+				countryCode={state.countryCode}
 				onRetry={state.refetch}
 				clinicTimezone={state.clinicTimezone}
 				bookingHorizonDays={state.bookingHorizonDays}

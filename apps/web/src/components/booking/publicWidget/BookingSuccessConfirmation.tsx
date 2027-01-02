@@ -14,6 +14,7 @@ export const BookingSuccessConfirmation: React.FC<BookingSuccessConfirmationProp
 	artBackground = false,
 	theme = "auto",
 	clinicTimezone,
+	countryCode,
 }) => {
 	return (
 		<BookingConfirmationView
@@ -30,6 +31,7 @@ export const BookingSuccessConfirmation: React.FC<BookingSuccessConfirmationProp
 			theme={theme}
 			isFloating={true}
 			clinicTimezone={clinicTimezone}
+			countryCode={countryCode}
 		/>
 	);
 };
